@@ -17,8 +17,8 @@ sources:
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T08:15:50Z }
-verified: { by: human:jjloneman, at: 2026-11-27T23:20:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # Which repo files a decision record cites in sources
@@ -47,7 +47,9 @@ As of 2026-11-26:
 
 ## Links
 
+- [Issue #124](https://github.com/jjloneman/okf-tools/issues/124), whose review found drafts that had drifted from their code
 - [Issue #133](https://github.com/jjloneman/okf-tools/issues/133)
+- [Issue #135](https://github.com/jjloneman/okf-tools/issues/135), which put the rule in `okf guide`'s rules
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 

@@ -25,8 +25,8 @@ sources:
     resource: https://nodejs.org/api/typescript.html
     title: Node.js, modules and TypeScript
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:13:02Z }
-verified: { by: human:jjloneman, at: 2026-11-26T22:59:21Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # How changelog lines are built
@@ -62,6 +62,11 @@ As of 2026-11-11, from `scripts/changelog.ts`[^changelog] and `.changeset/config
 
 - A PR title is the changelog line's prefix, so it has to follow the commit conventions; a non-conventional title just drops the prefix.
 - Raising `devEngines` doesn't affect consumers; raising `engines` does, and is a breaking change.
+
+## Links
+
+- [#2](https://github.com/jjloneman/okf-tools/pull/2) — the PR whose review thread asked for changelog lines like the commit history.
+- [#3](https://github.com/jjloneman/okf-tools/issues/3) — the issue that thread was filed as.
 
 [^changesets-changelog]: changesets lets `changelog` name a module exporting `getReleaseLine` and `getDependencyReleaseLine`.
 

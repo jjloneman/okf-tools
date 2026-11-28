@@ -27,8 +27,8 @@ sources:
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T08:43:00Z }
-verified: { by: human:jjloneman, at: 2026-11-28T08:52:55Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
@@ -69,8 +69,11 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 ## Links
 
 - [Issue #49](https://github.com/jjloneman/okf-tools/issues/49)
+- [Issue #50](https://github.com/jjloneman/okf-tools/issues/50), which added `okf guide`
 - [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), which added the skills
+- [Issue #53](https://github.com/jjloneman/okf-tools/issues/53), which added `okf tags`
 - [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which added the tags rules to the block's plan
+- [Issue #66](https://github.com/jjloneman/okf-tools/issues/66), which added the tag rules the block ends with
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)

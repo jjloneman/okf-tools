@@ -30,8 +30,8 @@ sources:
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T20:14:53Z }
-verified: { by: human:jjloneman, at: 2026-11-28T21:37:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # What the library accepts, and how it refuses
@@ -69,6 +69,7 @@ The types promised what the functions couldn't keep, and the fix had to be addit
 - [#161](https://github.com/jjloneman/okf-tools/issues/161) — `okf touch --reason`, and the sign-off that takes the reason out.
 - [#36](https://github.com/jjloneman/okf-tools/issues/36) — validate the timestamp and export the frontmatter checks.
 - [#25](https://github.com/jjloneman/okf-tools/issues/25) — the code audit that found it.
+- [#48](https://github.com/jjloneman/okf-tools/issues/48) — `verifyRecord`'s optional `style` for a new entry.
 
 [^frontmatter-edit]: `src/frontmatter/edit.ts`, `verifyRecord` and `findEditProblem`.
 

@@ -16,8 +16,8 @@ sources:
     resource: ../../src/git.ts
     title: src/git.ts, every git call
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T01:36:56Z }
-verified: { by: human:jjloneman, at: 2026-11-27T02:04:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # What a record counts as changed against
@@ -49,5 +49,9 @@ As of 2026-11-11, from `readBaseRef` and `listChangedPaths` in `src/git.ts`[^git
 ## Consequences
 
 - A repo whose default branch isn't `main` works once `origin/HEAD` is set (`git remote set-head origin --auto`).
+
+## Links
+
+- [#34](https://github.com/jjloneman/okf-tools/issues/34) — returning an outcome instead of throwing when a file or git call fails.
 
 [^git]: `src/git.ts`, every git call.

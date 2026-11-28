@@ -21,8 +21,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T08:43:00Z }
-verified: { by: human:jjloneman, at: 2026-11-28T08:52:55Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # Who verifies a record
@@ -52,6 +52,10 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts`, and t
 
 - An agent that verifies unasked is breaking documented guidance, not working around a guard; the guidance lives where agents read it.
 - A later GitHub Actions approval flow can call `okf-verify --yes --by <approver> <paths>` with no new mode.
+
+## Links
+
+- [#1](https://github.com/jjloneman/okf-tools/issues/1) — extracting okf:verify into this package, where this was decided.
 
 [^okf-spec]: OKF v0.3 §5.3's trust tiers derive from the current `verified` events: unverified, machine-confirmed, or human-reviewed.
 

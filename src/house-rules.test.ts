@@ -7,6 +7,13 @@ import type { HouseRules } from "./house-rules.ts";
 import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
 import { buildHouseRules, readHouseRules } from "./house-rules.ts";
 
+/** The issue URL the `issue-links` tests name. */
+const ISSUES = "https://github.com/o/r/issues/";
+
+/** Why `readHouseRules` refuses `issue-links` without a usable `url`. */
+const ISSUE_LINKS_REASON =
+  '`okf.rules` in package.json: "issue-links" needs the URL an issue\'s number follows, ending in "/", as [level, { "url": "https://github.com/<owner>/<repo>/issues/" }].';
+
 /** A record of the type `Decision`, with more frontmatter lines. */
 function concept(lines: readonly string[]): string {
   return record(["type: Decision", ...lines]);
@@ -114,6 +121,11 @@ describe("readHouseRules", () => {
       value: { "tags-layout": ["error", { layout: "block" }] },
     },
     {
+      description: "issue-links' url",
+      expected: { "issue-links": { level: "error", url: ISSUES } },
+      value: { "issue-links": ["error", { url: ISSUES }] },
+    },
+    {
       description: "key-order's order",
       expected: { "key-order": { level: "warn", order: ["type", "title"] } },
       value: { "key-order": ["warn", { order: ["type", "title"] }] },
@@ -145,7 +157,7 @@ describe("readHouseRules", () => {
     {
       description: "an unknown rule",
       reason:
-        "`okf.rules` in package.json: there's no house rule \"tag-case\"; they're index-entry-missing, index-entry-order, index-entry-stale, key-order, source-uncited, sources-sorted, tags-count, tags-kebab-case, tags-layout, tags-required, tags-sorted, tags-vocabulary, wikilink.",
+        "`okf.rules` in package.json: there's no house rule \"tag-case\"; they're index-entry-missing, index-entry-order, index-entry-stale, issue-links, key-order, source-uncited, sources-sorted, tags-count, tags-kebab-case, tags-layout, tags-required, tags-sorted, tags-vocabulary, wikilink.",
       value: { "tag-case": "warn" },
     },
     {
@@ -231,6 +243,28 @@ describe("readHouseRules", () => {
       reason:
         '`okf.rules` in package.json: "key-order" needs its keys, each once, as [level, { "order": [...] }].',
       value: { "key-order": ["warn", { order: ["type", "type"] }] },
+    },
+    {
+      description: "issue-links with no url",
+      reason: ISSUE_LINKS_REASON,
+      value: { "issue-links": "warn" },
+    },
+    {
+      description: "an issue url that isn't text",
+      reason: ISSUE_LINKS_REASON,
+      value: { "issue-links": ["warn", { url: 1 }] },
+    },
+    {
+      description: "an issue url with no scheme",
+      reason: ISSUE_LINKS_REASON,
+      value: { "issue-links": ["warn", { url: "github.com/o/r/issues/" }] },
+    },
+    {
+      description: "an issue url not ending in a slash",
+      reason: ISSUE_LINKS_REASON,
+      value: {
+        "issue-links": ["warn", { url: "https://github.com/o/r/issues" }],
+      },
     },
     {
       description: "a vocabulary with no tags",
@@ -742,6 +776,170 @@ describe("H013 sources-sorted", () => {
     ).toStrictEqual([
       {
         message: 'sources aren\'t sorted by `id`: "a" comes after "b"',
+        severity: "error",
+      },
+    ]);
+  });
+});
+
+describe("H014 issue-links", () => {
+  test.each([
+    {
+      description: "an issue linked in the Links section",
+      expected: [],
+      text: `${concept([])}\nSee #12.\n\n## Links\n\n- [#12](${ISSUES}12) — it.\n`,
+    },
+    {
+      description: "an unlinked issue, once, at its first mention",
+      expected: ["kb/a.md:9 H014"],
+      text: `${concept([])}\nSee #12.\n\nAgain #12, as (#12).\n`,
+    },
+    {
+      description: "two unlinked issues on a line",
+      expected: ["kb/a.md:9 H014", "kb/a.md:9 H014"],
+      text: `${concept([])}\n#12 and #13.\n`,
+    },
+    {
+      description: "an issue linked by its pull request's URL",
+      expected: [],
+      text: `${concept([])}\nPR #12 ([it](https://github.com/o/r/pull/12)).\n`,
+    },
+    {
+      description: "an issue linked to a comment, by any text",
+      expected: [],
+      text: `${concept([])}\n#12, as [its comment](${ISSUES}12#issuecomment-1) says.\n`,
+    },
+    {
+      description: "an issue linked by a reference definition",
+      expected: [],
+      text: `${concept([])}\n#12 [here][it].\n\n[it]: <${ISSUES}12>\n`,
+    },
+    {
+      description: "a number written with a leading zero",
+      expected: [],
+      text: `${concept([])}\n#012\n\n[#12](${ISSUES}12)\n`,
+    },
+    {
+      description: "a link to another repo's issue of that number",
+      expected: ["kb/a.md:9 H014"],
+      text: `${concept([])}\n#12, and [#12](https://github.com/o/other/issues/12).\n`,
+    },
+    {
+      description: "a link whose number runs on past the issue's",
+      expected: ["kb/a.md:9 H014"],
+      text: `${concept([])}\n#12 [#123](${ISSUES}123)\n`,
+    },
+    {
+      description: "a number only inside a link's text",
+      expected: [],
+      text: `${concept([])}\n[upstream #7](https://github.com/u/s/issues/7)\n`,
+    },
+    {
+      description: "numbers in code, anchors, words, entities and paths",
+      expected: [],
+      text: `${concept([])}\n\`#1\` [A](a.md#2) C#3 &#4; o/r#5 #6a #7-b\n\n\`\`\`\n#8\n\`\`\`\n`,
+    },
+    {
+      description: "a footnote definition, which is no link",
+      expected: ["kb/a.md:9 H014"],
+      text: `${concept([])}\n#12[^a]\n\n[^a]: ${ISSUES}12\n`,
+    },
+    {
+      description: "a range of issues",
+      expected: ["kb/a.md:9 H014", "kb/a.md:9 H014"],
+      text: `${concept([])}\nas #12-#14 settled\n`,
+    },
+    {
+      description: "an issue in brackets before a footnote",
+      expected: ["kb/a.md:9 H014"],
+      text: `${concept([])}\nin [#12][^a]\n\n[^a]: the review\n`,
+    },
+    {
+      description: "a number too long for a float, linked",
+      expected: [],
+      text: `${concept([])}\n#12345678901234567890\n\n[x](${ISSUES}12345678901234567890)\n`,
+    },
+    {
+      description: "an issue in emphasis",
+      expected: ["kb/a.md:9 H014"],
+      text: `${concept([])}\nas _#12_ settled\n`,
+    },
+    {
+      description: "an issue linked by an autolink",
+      expected: [],
+      text: `${concept([])}\n#12\n\n- <${ISSUES}12>\n`,
+    },
+    {
+      description: "a number only inside a reference-style link's text",
+      expected: [],
+      text: `${concept([])}\n[upstream #7][up]\n\n[up]: https://github.com/u/s/issues/7\n`,
+    },
+    {
+      description: "a file that isn't a concept",
+      expected: [],
+      text: "# A\n\n#12\n",
+    },
+  ])("checks $description", ({ expected, text }) => {
+    // When/Then - what it reports
+    expect(
+      findLines({
+        files: { "kb/a.md": text },
+        rules: { "issue-links": { level: "warn", url: ISSUES } },
+      })
+    ).toStrictEqual(expected);
+  });
+
+  test("links an issue by its URL alone when it isn't an issues page", () => {
+    // Given - a URL with no `issues/` to swap for `pull/`
+    const url = "https://example.com/tickets/";
+    const text = `${concept([])}\n#12 and #13\n\n[x](${url}12) [y](https://example.com/pull/13)\n`;
+
+    // When - checking it
+    const found = findLines({
+      files: { "kb/a.md": text },
+      rules: { "issue-links": { level: "warn", url } },
+    });
+
+    // Then - only the issue under the URL itself is linked
+    expect(found).toStrictEqual(["kb/a.md:9 H014"]);
+  });
+
+  test("names the issue and the link to add", () => {
+    // Given - an unlinked issue
+    const text = `${concept([])}\nSee #12.\n`;
+
+    // When - checking it
+    const report = buildCheckReport({
+      bundles: [
+        {
+          bundleDir: "kb",
+          files: [
+            readCheckedFile({
+              bundleDir: "kb",
+              doesExist: () => true,
+              filePath: "kb/a.md",
+              text,
+            }),
+          ],
+        },
+      ],
+      rules: buildHouseRules({
+        "issue-links": { level: "error", url: ISSUES },
+      }),
+      skipped: [],
+    });
+
+    // Then - the message, at error
+    expect(
+      report.findings.map(({ code, message, severity }) => ({
+        code,
+        message,
+        severity,
+      }))
+    ).toStrictEqual([
+      {
+        code: "H014",
+        message: `#12 isn't linked; add [#12](${ISSUES}12) to the record's links`,
         severity: "error",
       },
     ]);

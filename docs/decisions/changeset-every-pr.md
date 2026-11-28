@@ -21,8 +21,8 @@ sources:
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, the ruleset that protects main
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T02:15:34Z }
-verified: { by: human:jjloneman, at: 2026-11-27T02:33:04Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # Why every PR adds a changeset
@@ -52,6 +52,12 @@ As of 2026-11-11, from `.github/workflows/ci.yml`[^ci-workflow] and `.github/rul
 - Docs-only PRs, like the one that added this bundle, still add a changeset.
 - Renaming a CI job or changing the test matrix means updating `required_status_checks` in the ruleset and reapplying it, or every PR waits on a check that never reports.
 - Merging a version PR has one manual step: approving its CI run.
+
+## Links
+
+- [#2](https://github.com/jjloneman/okf-tools/pull/2) — the PR whose review thread asked for a changeset on every PR.
+- [#3](https://github.com/jjloneman/okf-tools/issues/3) — the issue that thread was filed as.
+- [#9](https://github.com/jjloneman/okf-tools/pull/9) — the PR whose review made every job required.
 
 [^changesets-empty]: `changeset --empty` adds a changeset that bumps no package.
 

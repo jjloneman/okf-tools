@@ -21,8 +21,8 @@ sources:
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:13:02Z }
-verified: { by: human:jjloneman, at: 2026-11-26T22:59:21Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # How okf-tools lays out its commands
@@ -52,6 +52,7 @@ As of 2026-11-25, from `package.json`, `src/okf-bin.ts`[^okf-bin], `src/bin.ts`[
 ## Links
 
 - [Issue #41](https://github.com/jjloneman/okf-tools/issues/41)
+- [Issue #59](https://github.com/jjloneman/okf-tools/issues/59), which added the OKF version to `okf --version`
 - [Who verifies a record](who-verifies.md)
 - [What `--yes` verifies, and how it exits](yes-selection.md)
 

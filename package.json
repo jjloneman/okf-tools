@@ -117,6 +117,12 @@
       "docs/references"
     ],
     "rules": {
+      "issue-links": [
+        "error",
+        {
+          "url": "https://github.com/jjloneman/okf-tools/issues/"
+        }
+      ],
       "sources-sorted": "error"
     },
     "verifiedBy": "human:jjloneman"

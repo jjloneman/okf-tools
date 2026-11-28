@@ -27,8 +27,8 @@ sources:
     resource: ../../src/house-rules.ts
     title: src/house-rules.ts, the opt-in house rules
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T08:15:50Z }
-verified: { by: human:jjloneman, at: 2026-11-27T23:20:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # What okf check --fix fixes, and how it writes
@@ -80,8 +80,11 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 
 - [#47](https://github.com/jjloneman/okf-tools/issues/47) — `okf check --fix` and `okf format`, with the comment that aligned it with v0.3.
 - [#65](https://github.com/jjloneman/okf-tools/issues/65) — the block `tags` fix.
+- [#130](https://github.com/jjloneman/okf-tools/pull/130) — the first `okf check --fix`, which left a record with a `T007` finding unfixed.
+- [#144](https://github.com/jjloneman/okf-tools/issues/144) — counting only a record's re-stamps and sign-offs as having seen its sources.
 - [#149](https://github.com/jjloneman/okf-tools/issues/149) — fixing records with a `T007` finding, once #144 made a fix unable to hide a source change.
 - [#150](https://github.com/jjloneman/okf-tools/issues/150) — the `sources` sort.
+- [#151](https://github.com/jjloneman/okf-tools/issues/151) — judging an uncommitted edit by whether it re-stamps the record.
 - [Which house rules okf check runs, and how a repo turns them on](house-rules.md) — the rules these fix.
 
 [^fix]: `src/fix.ts`, which plans and writes the `--fix` fixes.

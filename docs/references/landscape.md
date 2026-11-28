@@ -29,8 +29,8 @@ sources:
     title: open-knowledge-format/open-knowledge-format
 status: stable
 stale_after: 2027-01-26T20:51:28Z
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T01:09:40Z }
-verified: { by: human:jjloneman, at: 2026-11-26T20:51:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # Other OKF tools, and what okf-tools does differently
@@ -165,6 +165,11 @@ From the above:
 - Re-read the sources above, update each date and number, and re-stamp `generated`; leave `stale_after` to the sign-off's `--stale-in P2M`, which counts from the sign-off.
 - Keep the read and tried labels honest: a claim no one ran again stays "read".
 - #116 tracks listing okf-tools in okf.md's directory.
+
+## Links
+
+- [#40](https://github.com/jjloneman/okf-tools/issues/40) — the trial of okfit, okf-lint and okf-kit.
+- [#116](https://github.com/jjloneman/okf-tools/issues/116) — listing okf-tools in okf.md's directory.
 
 [^okf-md]: A community directory of OKF projects, with each one's runtime, license and links.
 

@@ -32,8 +32,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T22:20:41Z }
-verified: { by: human:jjloneman, at: 2026-11-28T22:27:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -94,6 +94,7 @@ As of 2026-11-25, from `src/check.ts`[^check], `src/check-engine.ts`[^check-engi
 - [#44](https://github.com/jjloneman/okf-tools/issues/44) — the engine and the spec rules, with the comment that aligned them with v0.3.
 - [#40](https://github.com/jjloneman/okf-tools/issues/40) — the trial that settled who owns the rules.
 - [#45](https://github.com/jjloneman/okf-tools/issues/45) — the trust rules, next on the engine.
+- [#46](https://github.com/jjloneman/okf-tools/issues/46) — the house rules, which settled the v0.2 fallback for links.
 - [#164](https://github.com/jjloneman/okf-tools/issues/164) — an alias before its anchor, reported as `E002`.
 - [#169](https://github.com/jjloneman/okf-tools/issues/169) — an anchor set twice, reported as `E002`, and which of several problems is reported.
 - [#177](https://github.com/jjloneman/okf-tools/issues/177) — refusing an anchor set twice before an edit, as `okf check` now reports it.

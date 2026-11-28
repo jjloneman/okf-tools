@@ -621,6 +621,7 @@ Conventions the spec leaves open, which a repo turns on in `okf.rules`; their `H
 | H011 | `wikilink`            |                                          | A `[[wikilink]]` in a record's body, which OKF doesn't read as a link (§6.1).          |
 | H012 | `key-order`           | `order`, the keys to put first; required | A top-level key out of that order; keys it doesn't list belong after it, as they were. |
 | H013 | `sources-sorted`      |                                          | A `sources` entry whose `id` sorts before the one above it, at the first out of place. |
+| H014 | `issue-links`         | `url`, the issues' URL; required         | An issue cited as `#N` in a record's body, outside code, that no link there points to. |
 
 - **`warn` reports a warning, and `error` an error,** which fails the run.
 - **A name, level, or option `okf check` doesn't know is refused**, so a typo can't turn a rule off unnoticed.
@@ -628,6 +629,10 @@ Conventions the spec leaves open, which a repo turns on in `okf.rules`; their `H
   - Each reports on the record, naming its index line, so `--changed` catches a record a branch retitled.
   - An index `okf index` can't read is reported under each index rule turned on.
   - A line linking to a record that's gone is `W115`'s.
+- **`issue-links` judges a link by its target**, whatever its text: `url` then the number, such as `https://github.com/<owner>/<repo>/issues/` then `12`.
+  - Under a `url` ending in `issues/`, the same number under `pull/` counts too, since GitHub redirects between them.
+  - It reports each issue once, at its first mention; a `#N` inside a link's text, in code, right after a letter, a digit, a `/`, a `#` or `&`, as in `owner/repo#12`, or followed by a letter, a digit, or a `-` and one of those, isn't one; an autolink, `<url>`, counts as a link.
+  - `okf check --fix` leaves it, since it can't write what the link is for.
 - **A footnote with no source and a broken link are spec rules**, `W108` and `W115`, since upstream checks both.
 
 ### 🧹 Fixes

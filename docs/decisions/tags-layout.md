@@ -28,8 +28,8 @@ sources:
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T08:43:00Z }
-verified: { by: human:jjloneman, at: 2026-11-28T08:52:55Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # How a record's tags are laid out
@@ -80,7 +80,12 @@ So a block list is the only layout that holds at any length with no config in ea
 
 ## Links
 
-- Issue #65, which chose the layout.
+- [Issue #46](https://github.com/jjloneman/okf-tools/issues/46), which added the `tags-layout` house rule
+- [Issue #47](https://github.com/jjloneman/okf-tools/issues/47), which added `check --fix`
+- [Issue #49](https://github.com/jjloneman/okf-tools/issues/49), which added the agent-instructions block
+- [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), which added the record skill
+- [Issue #53](https://github.com/jjloneman/okf-tools/issues/53), which added `okf tags`
+- [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which chose the layout.
 
 [^prettier-print-width]: Prettier's `printWidth` defaults to 80, the line length it wraps at.
 

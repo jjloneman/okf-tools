@@ -24,8 +24,8 @@ sources:
     resource: ../../src/repo.ts
     title: src/repo.ts, the file-system work on records
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T09:22:45Z }
-verified: { by: human:jjloneman, at: 2026-11-28T09:56:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # Which files in a bundle are records
@@ -67,7 +67,7 @@ As of 2026-11-25, from `src/repo.ts`[^repo] and `src/config.ts`[^config]:
 
 ## Links
 
-- Issue #42.
+- [Issue #42](https://github.com/jjloneman/okf-tools/issues/42).
 
 [^okf-spec]: OKF v0.3 §3, the bundle layout, §3.1, the reserved file names, and §9, `log.md` at any level of the hierarchy.
 
