@@ -33,6 +33,9 @@ sources:
   - id: ruleset
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, which protects main
+  - id: trust-rules
+    resource: ../../src/trust-rules.ts
+    title: src/trust-rules.ts, the T rules, which word T001
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T09:17:47Z }
 verified: { by: human:jjloneman, at: 2026-11-28T09:59:04Z }
@@ -69,6 +72,8 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
   - The finding's first clause as a sentence, and each clause after it, up to the last, as a bullet, splitting the message where `okf check` joins its clauses with `; `.
     - **The reason `okf touch --reason` wrote stays one bullet**, even when it holds a `; ` itself, as #171 asked: the comment finds it by the lead `T001` opens it with, `; it was re-stamped because "`, and keeps it whole up to the last clause, the sign-off step[^review-plan], as the sources are found by their phrase.
       - It takes the last lead in the message, since the clauses before the reason can hold a record's own text, such as the signer's `by` in the summary; a reason that holds the lead itself is cut there, which the owner's own words would have to do on purpose.
+      - `src/trust-rules.ts` exports the lead as `RESTAMP_REASON_LEAD`, builds `T001`'s clause from it, and the comment imports it, so rewording the clause moves both, as #178 asked[^trust-rules]; a test words a comment from `T001`'s own finding, so a clause written out by hand again fails it.
+      - **Rejected: a builder for the whole clause**, as `nameSources` builds the sources' phrase, since the comment doesn't know the reason until it has found it, so it would still need the bare lead; and owning the lead in `cited-sources.ts` beside `nameSources`, which is about sources, not the rule that words the reason.
     - **Rejected:** carrying the reason as its own field on the finding, beside `sources`, which changes the JSON report's shape and so bumps `CHECK_SCHEMA_VERSION`, a breaking change, for text the comment can already find.
     - **Rejected:** refusing a `; ` in `--reason`, which would bend the owner's own words to a layout only the review comment has; the text and JSON reports quote it fine.
   - Times, actors, the `generated` and `verified` fields, and `okf` commands set as code.
@@ -126,6 +131,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 - [PR #147](https://github.com/jjloneman/okf-tools/pull/147) — where the owner asked for the layout, and for the logic to leave the workflow's YAML.
 - [PR #162](https://github.com/jjloneman/okf-tools/pull/162) — where the owner asked for the sources to link to their diffs.
 - [#171](https://github.com/jjloneman/okf-tools/issues/171) — a re-stamp reason holding `; ` kept in one bullet.
+- [#178](https://github.com/jjloneman/okf-tools/issues/178) — the reason's lead shared between `T001` and the comment.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
 [^okf-check-yml]: `.github/workflows/okf-check.yml`, the reusable workflow.
@@ -135,6 +141,8 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 [^review-comments]: `src/review-comments.ts`, the `okf review-comments` command.
 
 [^review-plan]: `src/review-plan.ts`, what a run posts, edits, or resolves.
+
+[^trust-rules]: `src/trust-rules.ts`, the `T` rules, which word `T001`.
 
 [^github-client]: `src/github-client.ts`, the GitHub calls.
 

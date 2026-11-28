@@ -1,13 +1,17 @@
 import { describe, expect, test } from "vitest";
 
+import { record } from "#test/repo";
+
 import type { CheckFinding } from "./check-engine.ts";
 import type { ReviewThread } from "./review-plan.ts";
 
+import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
 import {
   planReviewComments,
   readReviewThread,
   wordComment,
 } from "./review-plan.ts";
+import { buildTrustRules } from "./trust-rules.ts";
 
 /** A blob the fabricated record holds at the head. */
 const BLOB = "aaaa1111";
@@ -207,6 +211,45 @@ describe("wordComment", () => {
       "**What to do**, one or the other:",
       "",
       "- **Sign it off:** `okf verify` signs it off again, and the next run resolves this thread.",
+    ]);
+  });
+
+  test("keeps the reason whole in the message T001 words", () => {
+    // Given - T001's own finding on a draft whose reason holds a `; `
+    const text = record([
+      "type: Decision",
+      "status: draft",
+      "generated: { by: claude-code/1.0, at: 2026-10-03T15:00:00Z }",
+      "x-okf-restamp-reason: checked it; still holds",
+      "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]",
+    ]);
+    const { findings } = buildCheckReport({
+      bundles: [
+        {
+          bundleDir: "kb",
+          files: [
+            readCheckedFile({
+              baseText: undefined,
+              bundleDir: "kb",
+              doesExist: () => true,
+              filePath: "kb/a.md",
+              text,
+            }),
+          ],
+        },
+      ],
+      rules: buildTrustRules(undefined).filter(({ code }) => code === "T001"),
+      skipped: [],
+    });
+
+    // When - wording it
+    const bullets = findings.map((finding) =>
+      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+    );
+
+    // Then - the reason one bullet, ending the alert
+    expect(bullets).toStrictEqual([
+      ['> - It was re-stamped because "checked it; still holds".', ""],
     ]);
   });
 
