@@ -44,6 +44,9 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 - **The intro and the rules are one text, `RECORDS_INTRO` and `RECORD_RULES` in `src/guide.ts`.** The guide prints them, `AGENT_BLOCK` is built from them, and the README's Agents section quotes the block, with tests keeping all three the same.
   - **The edits that keep a record's `generated` and `status` are one list too,** in `src/restamp-exceptions.ts`: the record rules and the `okf-record` skill quote it in the grammar each sentence needs, and the tag rules quote its reorders, so a new exception reaches every copy at once (#166).[^restamp-exceptions]
     - **Rejected:** writing the list out in each sentence, with a test pinning each copy, which let one copy go unchanged when an exception was added.
+    - **The builders take only a list with one entry or more,** a non-empty tuple type, so none can build an empty phrase, and the list's type holds `tags` first and alone, then one reorder or more, the shape the tag rules' sentence assumes; a new exception that isn't a reorder changes that type, and the sentence with it (#183).[^restamp-exceptions]
+      - **Rejected:** refusing an empty list when the phrase is built, since the phrases are module constants, so a refusal would fail every command at import rather than the typecheck.
+    - **The tag rules write "A change to `tags` alone" by hand,** with a test that the list's first entry is that `tags`, since the sentence is about tags in a text about tags, and building it from the list would read worse without letting the entry change on its own (#183).
   - **The block keeps the rules inline,** and adds one line pointing at `okf guide` for the commands.
     - The line says to run it through the repo's package manager, such as `pnpm exec okf guide`, since okf-tools is a dev dependency and `okf` may not be on the path.
     - **Rejected:** a block that only says "run `okf guide`", since an agent can skip running it, and the rule against verifying unasked must reach it anyway.
@@ -60,6 +63,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 
 - [Issue #50](https://github.com/jjloneman/okf-tools/issues/50)
 - [Issue #166](https://github.com/jjloneman/okf-tools/issues/166)
+- [Issue #183](https://github.com/jjloneman/okf-tools/issues/183)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [Who verifies a record](who-verifies.md)
 - [How okf-tools lays out its commands](command-layout.md)
