@@ -14,7 +14,7 @@
  */
 import type { Document, YAMLError, YAMLMap } from "yaml";
 
-import { isMap, isNode } from "yaml";
+import { CST, isMap, isNode, Parser } from "yaml";
 
 import {
   describeRepeatedAnchor,
@@ -677,6 +677,48 @@ function countSeverity(params: {
 }
 
 /**
+ * Find where each `&` token that sets an anchor starts, in text order.
+ *
+ * - The tokens are the yaml package's CST, so a comment or a quoted string
+ *   that names the anchor is never one of them.
+ *
+ * - They're sorted, since `CST.visit` reads an item's own tokens before the
+ *   items of a key that is itself a collection, such as `? - &t a`.
+ */
+function findAnchorOffsets(params: {
+  /**
+   * The anchor's name, without its `&`.
+   *
+   * @example "t"
+   */
+  anchor: string;
+
+  /**
+   * The frontmatter's text, parsed again into tokens.
+   *
+   * @example "title: &t A"
+   */
+  text: string;
+}): number[] {
+  const { anchor, text } = params;
+  const offsets: number[] = [];
+
+  for (const token of new Parser().parse(text)) {
+    if (token.type === "document") {
+      CST.visit(token, (item) => {
+        for (const property of [...item.start, ...(item.sep ?? [])]) {
+          if (property.type === "anchor" && property.source === `&${anchor}`) {
+            offsets.push(property.offset);
+          }
+        }
+      });
+    }
+  }
+
+  return offsets.sort((left, right) => left - right);
+}
+
+/**
  * Find what stops a frontmatter block loading as upstream's `validate.py`
  * loads it with PyYAML, or `undefined` when nothing does.
  *
@@ -702,7 +744,7 @@ function findParseProblem(params: {
           reason: describeUnresolvedAlias(alias),
         }
       : undefined,
-    readAnchorProblem({ doc, text }),
+    ...readAnchorProblem({ doc, text }),
   ].filter((problem) => problem !== undefined);
 
   return problems.sort(
@@ -713,10 +755,14 @@ function findParseProblem(params: {
 }
 
 /**
- * Read the first anchor set a second time as a problem.
+ * Read the first anchor set a second time as a problem, as a list of none or
+ * one, for `findParseProblem` to spread.
  *
- * - It's placed at the second `&` that sets the anchor, since a node's range
- *   starts after its anchor, on the next line for a block collection.
+ * - It's placed at the second `&` token that sets the anchor, since a node's
+ *   range starts after its anchor, past any comment for a block collection.
+ *
+ * - The tokens always hold that second `&`, since the parser read the anchor
+ *   from them; taking it from a list leaves no branch for its absence.
  */
 function readAnchorProblem(params: {
   /**
@@ -727,26 +773,28 @@ function readAnchorProblem(params: {
   doc: Document;
 
   /**
-   * The frontmatter's text, searched for the `&` that sets it again.
+   * The frontmatter's text, parsed into tokens for the `&` that sets it again.
    *
    * @example "title: &t A"
    */
   text: string;
-}): ParseProblem | undefined {
+}): ParseProblem[] {
   const { doc, text } = params;
   const repeated = findRepeatedAnchor(doc);
 
   if (repeated === undefined) {
-    return undefined;
+    return [];
   }
 
-  const { anchor, node } = repeated;
+  const { anchor } = repeated;
 
-  return {
-    index: text.lastIndexOf(`&${anchor}`, node.range[0]),
-    isDuplicateKey: false,
-    reason: describeRepeatedAnchor(anchor),
-  };
+  return findAnchorOffsets({ anchor, text })
+    .slice(1, 2)
+    .map((index) => ({
+      index,
+      isDuplicateKey: false,
+      reason: describeRepeatedAnchor(anchor),
+    }));
 }
 
 /** Read one of the yaml package's errors as a problem, on one line. */
