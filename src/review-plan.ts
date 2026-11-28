@@ -395,7 +395,7 @@ export function wordComment(params: {
     `[!${SEVERITY_ALERTS[finding.severity]}]`,
     `**${linkCode(finding.code)} ${finding.rule}** · ${finding.severity}`,
     "",
-    ...splitLines(summary),
+    ...splitClauseLines(summary),
     ...(details.length === 0 ? [] : ["", ...details.flatMap(formatBullet)]),
   ];
   const steps =
@@ -438,7 +438,7 @@ function decodePath(encoded: string): string | undefined {
  * blank line in a record's own text keeps the rest in the same bullet.
  */
 function formatBullet(clause: string): string[] {
-  return splitLines(clause).map((line, index) => {
+  return splitClauseLines(clause).map((line, index) => {
     if (index === 0) {
       return `- ${line}`;
     }
@@ -536,6 +536,22 @@ function linkCode(code: string): string {
 }
 
 /**
+ * Split a clause into its lines at any line ending Markdown reads, so each
+ * line can be quoted into the alert.
+ *
+ * - A line's leading `>` is escaped, so a record's own `> [!CAUTION]` can't
+ *   open an alert of its own once a resolved thread takes the finding out
+ *   of its alert.
+ */
+function splitClauseLines(clause: string): string[] {
+  return clause
+    .split(/\r\n|\r|\n/u)
+    .map((line) =>
+      line.replace(/^(?<indent> {0,3})>/u, String.raw`$<indent>\>`)
+    );
+}
+
+/**
  * Split a finding's message into its clauses at each `; `, but keep the
  * reason `T001` quotes whole, from its lead to the last clause, since the
  * reason is the owner's own text and may hold a `; ` itself.
@@ -562,22 +578,6 @@ function splitClauses(message: string): string[] {
     message.slice(at + 2, end),
     message.slice(end + 2),
   ];
-}
-
-/**
- * Split a clause into its lines at any line ending Markdown reads, so each
- * line can be quoted into the alert.
- *
- * - A line's leading `>` is escaped, so a record's own `> [!CAUTION]` can't
- *   open an alert of its own once a resolved thread takes the finding out
- *   of its alert.
- */
-function splitLines(clause: string): string[] {
-  return clause
-    .split(/\r\n|\r|\n/u)
-    .map((line) =>
-      line.replace(/^(?<indent> {0,3})>/u, String.raw`$<indent>\>`)
-    );
 }
 
 /** Make a clause a sentence: a capital first letter and a full stop. */
