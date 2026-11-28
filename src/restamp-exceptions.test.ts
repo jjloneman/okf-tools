@@ -1,13 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, expectTypeOf, test } from "vitest";
 
 import {
   listExceptions,
   listReorders,
+  type NonEmptyList,
   OWNED_RESTAMP_EXCEPTIONS,
   RESTAMP_EXCEPTION_LIST,
   RESTAMP_EXCEPTIONS,
   RESTAMP_REORDERS,
 } from "./restamp-exceptions.ts";
+import { TAG_RULES } from "./tag-rules.ts";
 
 describe("restamp exceptions", () => {
   test.each([
@@ -39,25 +41,31 @@ describe("restamp exceptions", () => {
     expect(phrase).toBe(expected);
   });
 
-  test("holds `tags` as its one non-reorder, beside a reorder", () => {
-    // Given - the list the tag rules name as `tags` and the reorders beside it
+  test("names `tags` first, as the tag rules write it by hand", () => {
+    // Given - the list, whose type holds `tags` first and the reorders after
 
-    // When - its entries are split into reorders and the rest
-    const nonReorders = RESTAMP_EXCEPTION_LIST.filter(
-      ({ reorderOf }) => reorderOf === undefined
-    );
-    const reorders = RESTAMP_EXCEPTION_LIST.filter(
-      ({ reorderOf }) => reorderOf !== undefined
-    );
+    // When - its first entry is read
+    const [{ bare }] = RESTAMP_EXCEPTION_LIST;
 
-    // Then - only `tags` isn't a reorder, so the tag rules' sentence holds
-    expect(nonReorders.map(({ bare }) => bare)).toEqual(["`tags`"]);
-    expect(reorders.length).toBeGreaterThan(0);
+    // Then - it's the `tags` the tag rules' sentence names
+    expect(bare).toBe("`tags`");
+    expect(TAG_RULES).toContain(`**A change to ${bare} alone keeps`);
   });
 });
 
 describe("listExceptions", () => {
-  test.each([
+  test("takes no empty list", () => {
+    // Given - an empty list of edits
+
+    // When/Then - the type of what it lists refuses it
+    expectTypeOf<[]>().not.toExtend<Parameters<typeof listExceptions>[0]>();
+  });
+
+  test.each<{
+    description: string;
+    edits: NonEmptyList<string>;
+    expected: string;
+  }>([
     { description: "one edit alone", edits: ["a"], expected: "a" },
     {
       description: "two edits, or both",
@@ -86,7 +94,18 @@ describe("listExceptions", () => {
 });
 
 describe("listReorders", () => {
-  test.each([
+  test("takes no empty list", () => {
+    // Given - an empty list of reorders
+
+    // When/Then - the type of what it lists refuses it
+    expectTypeOf<[]>().not.toExtend<Parameters<typeof listReorders>[0]>();
+  });
+
+  test.each<{
+    description: string;
+    expected: string;
+    objects: NonEmptyList<string>;
+  }>([
     {
       description: "one reorder",
       expected: "a reorder of a",

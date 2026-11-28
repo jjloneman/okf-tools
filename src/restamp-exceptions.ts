@@ -10,9 +10,15 @@
  *   others bare `tags`, so each entry holds every form, and a new one can't
  *   miss a form.
  *
- * - The builders join one, two, or more entries as English lists, and the
- *   tests pin the list's shape that the tag rules' sentence assumes.
+ * - The builders join one, two, or more entries as English lists, and take
+ *   only a list that holds one, so no phrase they build can be empty.
+ *
+ * - The list's type holds the shape the tag rules' sentence assumes: `tags`
+ *   first and alone, then one reorder or more.
  */
+
+/** A list that holds at least one entry. */
+export type NonEmptyList<T> = readonly [T, ...T[]];
 
 /** An edit that keeps a record's `generated` and `status`. */
 type RestampException = {
@@ -29,25 +35,35 @@ type RestampException = {
    * @example "the order of its `sources`"
    */
   owned: string;
-
-  /**
-   * What the edit reorders, after "a reorder", or `undefined` for one that
-   * isn't a reorder.
-   *
-   * @example "of the top-level keys"
-   */
-  reorderOf: string | undefined;
 };
 
 /**
- * Every edit that keeps `generated` and `status`, in the order named.
+ * Every edit that keeps `generated` and `status`: the change to `tags` alone,
+ * then the reorders.
  *
- * - The tag rules name `tags` on its own and every other entry as a reorder
- *   beside it, so a test fails until their sentence is reworded for a new
- *   entry that isn't a reorder.
+ * - The tag rules name `tags` by hand and every other entry as a reorder
+ *   beside it, so a new entry that isn't a reorder changes this type, and
+ *   their sentence with it.
  */
-export const RESTAMP_EXCEPTION_LIST: readonly RestampException[] = [
-  { bare: "`tags`", owned: "its `tags`", reorderOf: undefined },
+type RestampExceptionList = readonly [
+  RestampException,
+  RestampReorder,
+  ...RestampReorder[],
+];
+
+/** An edit that keeps `generated` and `status` by only reordering. */
+type RestampReorder = {
+  /**
+   * What the edit reorders, after "a reorder".
+   *
+   * @example "of the top-level keys"
+   */
+  reorderOf: string;
+} & RestampException;
+
+/** Every edit that keeps `generated` and `status`, in the order named. */
+export const RESTAMP_EXCEPTION_LIST: RestampExceptionList = [
+  { bare: "`tags`", owned: "its `tags`" },
   {
     bare: "the order of `sources`",
     owned: "the order of its `sources`",
@@ -60,21 +76,22 @@ export const RESTAMP_EXCEPTION_LIST: readonly RestampException[] = [
   },
 ];
 
+/** The reorders among the edits that keep `generated`, in the order named. */
+const [, ...RESTAMP_REORDER_LIST] = RESTAMP_EXCEPTION_LIST;
+
 /** The edits that keep `generated`, after "only", naming parts bare. */
 export const RESTAMP_EXCEPTIONS: string = listExceptions(
-  RESTAMP_EXCEPTION_LIST.map(({ bare }) => bare)
+  mapList({ list: RESTAMP_EXCEPTION_LIST, read: ({ bare }) => bare })
 );
 
 /** The edits that keep `generated`, after "only", as the record's own. */
 export const OWNED_RESTAMP_EXCEPTIONS: string = listExceptions(
-  RESTAMP_EXCEPTION_LIST.map(({ owned }) => owned)
+  mapList({ list: RESTAMP_EXCEPTION_LIST, read: ({ owned }) => owned })
 );
 
 /** The reorders that keep `generated`, as "a reorder of …". */
 export const RESTAMP_REORDERS: string = listReorders(
-  RESTAMP_EXCEPTION_LIST.flatMap(({ reorderOf }) =>
-    reorderOf === undefined ? [] : [reorderOf]
-  )
+  mapList({ list: RESTAMP_REORDER_LIST, read: ({ reorderOf }) => reorderOf })
 );
 
 /**
@@ -82,14 +99,14 @@ export const RESTAMP_REORDERS: string = listReorders(
  *
  * @example listExceptions(["a", "b"]) // "a or b, or both"
  */
-export function listExceptions(edits: readonly string[]): string {
-  if (edits.length < 2) {
-    return joinWithOr(edits);
-  }
+export function listExceptions(edits: NonEmptyList<string>): string {
   if (edits.length === 2) {
-    return [joinWithOr(edits), "both"].join(", or ");
+    return `${joinWithOr(edits)}, or both`;
   }
-  return joinWithOr([...edits, "several of these"]);
+  if (edits.length > 2) {
+    return joinWithOr([...edits, "several of these"]);
+  }
+  return joinWithOr(edits);
 }
 
 /**
@@ -97,8 +114,8 @@ export function listExceptions(edits: readonly string[]): string {
  *
  * @example listReorders(["of a", "of b"]) // "a reorder of a or of b"
  */
-export function listReorders(objects: readonly string[]): string {
-  return ["a reorder", joinWithOr(objects)].join(" ");
+export function listReorders(objects: NonEmptyList<string>): string {
+  return `a reorder ${joinWithOr(objects)}`;
 }
 
 /**
@@ -106,9 +123,31 @@ export function listReorders(objects: readonly string[]): string {
  *
  * @example joinWithOr(["a", "b", "c"]) // "a, b, or c"
  */
-function joinWithOr(phrases: readonly string[]): string {
-  if (phrases.length <= 2) {
-    return phrases.join(" or ");
+function joinWithOr(phrases: NonEmptyList<string>): string {
+  const [first, ...rest] = phrases;
+  const last = rest.pop();
+  if (last === undefined) {
+    return first;
   }
-  return [phrases.slice(0, -1).join(", "), ...phrases.slice(-1)].join(", or ");
+  const separator = rest.length === 0 ? " or " : ", or ";
+  return `${[first, ...rest].join(", ")}${separator}${last}`;
+}
+
+/**
+ * Read one value from each entry of a list, keeping it non-empty.
+ *
+ * @example `mapList({ list: [1, 2], read: String })` // ["1", "2"]
+ */
+function mapList<Entry, Value>({
+  list,
+  read,
+}: {
+  /** The entries to read. @example `[1, 2]` */
+  list: NonEmptyList<Entry>;
+
+  /** Read the value from one entry. @example `String` */
+  read: (entry: Entry) => Value;
+}): NonEmptyList<Value> {
+  const [first, ...rest] = list;
+  return [read(first), ...rest.map((entry) => read(entry))];
 }
