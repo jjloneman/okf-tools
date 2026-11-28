@@ -253,6 +253,76 @@ describe("wordComment", () => {
     ]);
   });
 
+  test("keeps a reason holding line breaks inside the alert, as one bullet", () => {
+    // Given - T001's own finding on a draft whose reason holds a blank line
+    const text = record([
+      "type: Decision",
+      "status: draft",
+      "generated: { by: claude-code/1.0, at: 2026-10-03T15:00:00Z }",
+      String.raw`x-okf-restamp-reason: "checked it\n\n# still holds"`,
+      "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]",
+    ]);
+    const { findings } = buildCheckReport({
+      bundles: [
+        {
+          bundleDir: "kb",
+          files: [
+            readCheckedFile({
+              baseText: undefined,
+              bundleDir: "kb",
+              doesExist: () => true,
+              filePath: "kb/a.md",
+              text,
+            }),
+          ],
+        },
+      ],
+      rules: buildTrustRules(undefined).filter(({ code }) => code === "T001"),
+      skipped: [],
+    });
+
+    // When - wording it
+    const bullets = findings.map((finding) =>
+      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 9)
+    );
+
+    // Then - every line quoted, the later ones indented into the bullet
+    expect(bullets).toStrictEqual([
+      [
+        '> - It was re-stamped because "checked it',
+        ">",
+        '>   # still holds".',
+        "",
+      ],
+    ]);
+  });
+
+  test.each([
+    { description: "LF", ending: "\n" },
+    { description: "CRLF", ending: "\r\n" },
+    { description: "a lone CR", ending: "\r" },
+  ])("quotes each line of a summary split by $description", (row) => {
+    // Given - a signer's name holding a blank line and a heading
+    const finding: CheckFinding = {
+      ...DRAFT,
+      message: DRAFT.message.replace(
+        "human:a's",
+        `human:a${row.ending}${row.ending}# b's`
+      ),
+    };
+
+    // When - wording it
+    const lines = wordComment({ blob: BLOB, finding }).split("\n");
+
+    // Then - each line quoted, so the alert holds the rest
+    expect(lines.slice(3, 7)).toStrictEqual([
+      "> The record is a draft, and human:a",
+      ">",
+      expect.stringMatching(/^> # b's sign-off at `2026-10-02T15:00:00Z`/u),
+      "",
+    ]);
+  });
+
   test.each([
     {
       by: "human:a",
@@ -551,6 +621,32 @@ describe("planReviewComments", () => {
         threads: [thread({ id: "T1" }), thread({ id: "T2", isResolved: true })],
       }).map((action) => action.kind === "resolve" && action.threadId)
     ).toStrictEqual(["T1"]);
+  });
+
+  test("keeps a line of a record's own text that reads as an alert's marker", () => {
+    // Given - a thread whose summary holds a line `[!TIP]`
+    const finding: CheckFinding = {
+      ...DRAFT,
+      message: DRAFT.message.replace("human:a's", "human:a\n[!TIP]\nb's"),
+    };
+
+    // When - its draft is no longer reported
+    const [action] = planReviewComments({
+      commitId: HEAD,
+      drafts: [],
+      files,
+      pullUrl: PULL,
+      threads: [thread({ commentBody: wordComment({ blob: BLOB, finding }) })],
+    });
+
+    // Then - only the alert's own marker is dropped
+    expect(
+      action?.kind === "resolve" && action.body.split("\n").slice(5, 8)
+    ).toStrictEqual([
+      "The record is a draft, and human:a",
+      "[!TIP]",
+      expect.stringMatching(/^b's sign-off/u),
+    ]);
   });
 
   test("words a thread whose draft is gone as resolved, the sign-off struck out", () => {

@@ -353,6 +353,10 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
  *
  * - A record's own text can reach the message, so it can't mention anyone,
  *   open an HTML comment, or forge a marker.
+ *
+ * - Every line of a clause is quoted, so a line break in a record's own
+ *   text, such as a hand-written re-stamp reason's, keeps the rest inside
+ *   the alert.
  */
 export function wordComment(params: {
   /**
@@ -391,10 +395,8 @@ export function wordComment(params: {
     `[!${SEVERITY_ALERTS[finding.severity]}]`,
     `**${linkCode(finding.code)} ${finding.rule}** · ${finding.severity}`,
     "",
-    summary,
-    ...(details.length === 0
-      ? []
-      : ["", ...details.map((detail) => `- ${detail}`)]),
+    ...splitLines(summary),
+    ...(details.length === 0 ? [] : ["", ...details.flatMap(formatBullet)]),
   ];
   const steps =
     settle === undefined
@@ -429,6 +431,20 @@ function decodePath(encoded: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Write a clause as a bullet, its later lines indented two spaces, so a
+ * blank line in a record's own text keeps the rest in the same bullet.
+ */
+function formatBullet(clause: string): string[] {
+  return splitLines(clause).map((line, index) => {
+    if (index === 0) {
+      return `- ${line}`;
+    }
+
+    return line === "" ? "" : `  ${line}`;
+  });
 }
 
 /**
@@ -548,6 +564,14 @@ function splitClauses(message: string): string[] {
   ];
 }
 
+/**
+ * Split a clause into its lines at any line ending Markdown reads, so each
+ * line can be quoted into the alert.
+ */
+function splitLines(clause: string): string[] {
+  return clause.split(/\r\n|\r|\n/u);
+}
+
 /** Make a clause a sentence: a capital first letter and a full stop. */
 function toSentence(clause: string): string {
   return `${clause.charAt(0).toUpperCase()}${clause.slice(1)}.`;
@@ -586,7 +610,7 @@ function wordRelease(params: {
     .replace(MARKER, "")
     .trimEnd()
     .split("\n")
-    .filter((line) => !/^> \[!\w+\]$/u.test(line))
+    .filter((line, index) => index > 0 || !/^> \[!\w+\]$/u.test(line))
     .map((line) => line.replace(/^> ?/u, ""))
     .map((line) =>
       !isReported && line.startsWith("- **Sign it off:** ")
