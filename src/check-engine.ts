@@ -719,7 +719,18 @@ function findParseProblem(params: {
  *   starts after its anchor, on the next line for a block collection.
  */
 function readAnchorProblem(params: {
+  /**
+   * The parsed frontmatter, walked for an anchor set a second time.
+   *
+   * @example `parseDocument(text)`
+   */
   doc: Document;
+
+  /**
+   * The frontmatter's text, searched for the `&` that sets it again.
+   *
+   * @example "title: &t A"
+   */
   text: string;
 }): ParseProblem | undefined {
   const { doc, text } = params;
