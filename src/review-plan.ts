@@ -567,9 +567,17 @@ function splitClauses(message: string): string[] {
 /**
  * Split a clause into its lines at any line ending Markdown reads, so each
  * line can be quoted into the alert.
+ *
+ * - A line's leading `>` is escaped, so a record's own `> [!CAUTION]` can't
+ *   open an alert of its own once a resolved thread takes the finding out
+ *   of its alert.
  */
 function splitLines(clause: string): string[] {
-  return clause.split(/\r\n|\r|\n/u);
+  return clause
+    .split(/\r\n|\r|\n/u)
+    .map((line) =>
+      line.replace(/^(?<indent> {0,3})>/u, String.raw`$<indent>\>`)
+    );
 }
 
 /** Make a clause a sentence: a capital first letter and a full stop. */

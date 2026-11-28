@@ -81,6 +81,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
       - A bullet's later lines are indented two spaces, so a blank line in the reason keeps the rest in the same bullet, not in a paragraph after the list.
       - The text reads as the record wrote it, so a line such as `# …` renders as Markdown inside the alert, as inline markup in a clause already did; a line ending is any of LF, CRLF or a lone CR, as Markdown reads them.
       - A thread `okf check` resolves drops only the comment's first line as the alert's marker, so a line of the record's own text that reads as one, such as `[!TIP]`, stays.
+      - A line's leading `>`, after at most three spaces, is escaped as `\>`, which GitHub renders as a plain `>`, so a record's own `> [!CAUTION]` can't open an alert of its own once a resolved thread takes the finding out of its alert.
       - **Rejected:** folding a line break to a space before wording the clause, which would change the record's text as it reads in the comment.
   - Times, actors, the `generated` and `verified` fields, and `okf` commands set as code.
   - **Each cited source the finding names links to its file on the Files changed tab**, as the owner asked on PR #162[^review-plan]: set as code, its fence longer than any backtick in it, and linked to `<pull request>/files#diff-<SHA-256 of its path>`, the anchor GitHub gives each file of a pull request's diff, as tried on PR #162 on 2026-11-27.

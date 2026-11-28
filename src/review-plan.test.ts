@@ -649,6 +649,32 @@ describe("planReviewComments", () => {
     ]);
   });
 
+  test("keeps a resolved thread's bullet whole, and a record's > as text", () => {
+    // Given - a thread whose reason spans lines, one of them `> [!CAUTION]`
+    const finding: CheckFinding = {
+      ...DRAFT,
+      message: `${DRAFT.message.replace("; okf verify signs it off again", "")}; it was re-stamped because "checked it\n\n> [!CAUTION]"; okf verify signs it off again`,
+    };
+
+    // When - its draft is no longer reported
+    const [action] = planReviewComments({
+      commitId: HEAD,
+      drafts: [],
+      files,
+      pullUrl: PULL,
+      threads: [thread({ commentBody: wordComment({ blob: BLOB, finding }) })],
+    });
+
+    // Then - the bullet's lines still indented, the > escaped
+    expect(
+      action?.kind === "resolve" && action.body.split("\n").slice(7, 10)
+    ).toStrictEqual([
+      '- It was re-stamped because "checked it',
+      "",
+      String.raw`  \> [!CAUTION]".`,
+    ]);
+  });
+
   test("words a thread whose draft is gone as resolved, the sign-off struck out", () => {
     // When - its draft is no longer reported
     const [action] = planReviewComments({
