@@ -2,7 +2,8 @@
  * Guards on what a frontmatter means, rather than how it is written.
  *
  * - `findAmbiguity` refuses a frontmatter before any edit when its meaning
- *   isn't clear: an unresolved alias, or two keys that mean the same.
+ *   isn't clear: an unresolved alias, an anchor set twice, or two keys that
+ *   mean the same.
  *
  * - `checkMeaning` refuses an edited result that isn't valid YAML, or
  *   doesn't parse to the original plus the intended changes.
@@ -20,10 +21,12 @@ import type {
 import type { VerifyRecordParams } from "./types.ts";
 
 import {
+  describeRepeatedAnchor,
   describeUnresolvedAlias,
   describeYamlErrors,
   ENTRY_KEYS,
   findOwnEntry,
+  findRepeatedAnchor,
   findUnresolvedAlias,
   FRONTMATTER_KEYS,
   isNullScalar,
@@ -134,14 +137,21 @@ export function createEntry(params: FormatEntryParams): YAMLMap {
 
 /**
  * Say why a frontmatter's meaning is ambiguous before any edit: an alias
- * whose anchor isn't set before it, or a mapping with two keys that mean the
- * same, such as an alias key repeating another, or `~` beside `null`.
+ * whose anchor isn't set before it, an anchor set a second time, or a mapping
+ * with two keys that mean the same, such as an alias key repeating another,
+ * or `~` beside `null`.
  */
 export function findAmbiguity(doc: Document): string | undefined {
   const unresolved = findUnresolvedAlias(doc);
 
   if (unresolved !== undefined) {
     return describeUnresolvedAlias(unresolved);
+  }
+
+  const repeated = findRepeatedAnchor(doc);
+
+  if (repeated !== undefined) {
+    return describeRepeatedAnchor(repeated.anchor);
   }
 
   try {

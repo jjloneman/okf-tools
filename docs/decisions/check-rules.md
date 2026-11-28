@@ -21,7 +21,7 @@ sources:
     title: src/check-engine.ts, the check engine
   - id: frontmatter-shared
     resource: ../../src/frontmatter/shared.ts
-    title: src/frontmatter/shared.ts, the frontmatter parse and its alias check
+    title: src/frontmatter/shared.ts, the frontmatter parse and its alias and anchor checks
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -32,8 +32,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T09:19:26Z }
-verified: { by: human:jjloneman, at: 2026-11-28T09:58:49Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:34:01Z }
+verified: { by: human:jjloneman, at: 2026-11-28T21:37:45Z }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -53,7 +53,7 @@ As of 2026-11-25, from `src/check.ts`[^check], `src/check-engine.ts`[^check-engi
     - **Rejected:** YAML 1.2's reading, which lets an anchor be set again and is how the yaml package reads it. The spec says only that frontmatter is valid YAML, but a record `okf check` passes would then fail upstream's checker, and an anchor set twice is never needed in frontmatter.
   - **When frontmatter has more than one problem, `okf check` reports the code `validate.py` does** (#169)[^check-engine]. PyYAML reads the whole block before it builds a value, so a syntax error, an alias whose anchor isn't set before it, or an anchor set again is reported first, whichever comes first in the text, as an `E002`; a key given twice is an `E007` only when nothing else is wrong.
     - Among the `E002`s, the reason and line can still differ from `validate.py`'s, since the yaml package doesn't always place a syntax error where PyYAML gives up.
-    - As of 2026-11-28, `okf verify` and the other edits still accept an anchor set twice (#177).
+    - As of 2026-11-28, `okf verify` and the other edits refuse an anchor set twice before any edit, found by the same finder in `src/frontmatter/shared.ts`[^frontmatter-shared], so they never write a record this rule fails (#177; see [How okf-verify writes and commits records](writes.md)).
   - **Rejected:** a missing `type` and a timestamp without an offset as errors, as #44 first planned. v0.3 makes a file without `type` "not a concept", which consumers skip, and keeps the bundle conformant; upstream warns about both.
 - **v0.3's tolerances, as upstream reads them:**
   - a date-only timestamp is valid, the start of that day in UTC, so a date-only `stale_after` passes; a date-only `generated.at` or `verified[].at` is a warning (`W122`), since the two are compared;

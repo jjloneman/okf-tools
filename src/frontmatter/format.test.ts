@@ -307,6 +307,12 @@ describe("formatRecord", () => {
       reason: "the frontmatter has two keys that mean the same",
     },
     {
+      description: "an anchor set twice",
+      fixes: { shouldSortTags: true },
+      frontmatter: ["title: &t A", "description: &t B", "tags: [b, a]"],
+      reason: "the anchor `&t` is set a second time",
+    },
+    {
       description: "a flow mapping",
       fixes: { shouldSortTags: true },
       frontmatter: ["{ tags: [b, a] }"],
