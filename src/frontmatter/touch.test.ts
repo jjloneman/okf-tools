@@ -330,6 +330,11 @@ describe("touchRecord", () => {
       problem: "the alias `*nope` names no anchor set before it",
     },
     {
+      description: "an anchor set twice",
+      lines: ["title: &t A", "description: &t B"],
+      problem: "the anchor `&t` is set a second time",
+    },
+    {
       description: "two keys that mean the same",
       lines: ["? ~", ": a", "? null", ": b"],
       problem: "the frontmatter has two keys that mean the same",

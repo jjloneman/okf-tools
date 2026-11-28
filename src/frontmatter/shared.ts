@@ -207,6 +207,23 @@ export type Placed<T extends Node> = {
   range: Range;
 } & T;
 
+/** An anchor set a second time, and the node that sets it again. */
+export type RepeatedAnchor = {
+  /**
+   * The anchor's name, without its `&`.
+   *
+   * @example "t"
+   */
+  anchor: string;
+
+  /**
+   * The node that sets it the second time, whose range starts after the `&`.
+   *
+   * @example `doc.get("description", true)`
+   */
+  node: Placed<Node>;
+};
+
 /** What `resolveAlias` needs: the document holding the anchor, the node. */
 export type ResolveAliasParams = {
   /**
@@ -287,6 +304,11 @@ type ReadFieldParams = {
    */
   map: unknown;
 } & Pick<ResolveAliasParams, "doc">;
+
+/** Say why a frontmatter whose anchor is set a second time is refused. */
+export function describeRepeatedAnchor(anchor: string): string {
+  return `the anchor \`&${anchor}\` is set a second time`;
+}
 
 /** Say why an alias whose anchor isn't set before it can't be read. */
 export function describeUnresolvedAlias(alias: Alias): string {
@@ -441,6 +463,38 @@ export function findPair(params: FindPairParams): KeyedPair | undefined {
     (pair): pair is KeyedPair =>
       isScalar(pair.key) && isPlaced(pair.key) && pair.key.value === key
   );
+}
+
+/**
+ * Find the first node that sets an anchor a second time, which YAML 1.2
+ * allows and the yaml package reads without an error, though PyYAML refuses
+ * it, so upstream's `validate.py` fails the record.
+ */
+export function findRepeatedAnchor(doc: Document): RepeatedAnchor | undefined {
+  const anchors = new Set<string>();
+  let found: RepeatedAnchor | undefined;
+
+  visit(doc, {
+    Node(_key, node) {
+      const { anchor } = node;
+
+      if (anchor === undefined || !isPlaced(node)) {
+        return undefined;
+      }
+
+      if (anchors.has(anchor)) {
+        found = { anchor, node };
+
+        return visit.BREAK;
+      }
+
+      anchors.add(anchor);
+
+      return undefined;
+    },
+  });
+
+  return found;
 }
 
 /**

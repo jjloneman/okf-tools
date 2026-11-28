@@ -186,6 +186,15 @@ describe("writeFields", () => {
       text: record(["status: *a"]),
     },
     {
+      description: "an anchor set twice",
+      expected: {
+        isOk: false,
+        kind: "unsupportedLayout",
+        reason: `the anchor \`&t\` is set a second time; ${HAND_EDIT_HINT}`,
+      },
+      text: record(["title: &t A", "description: &t B"]),
+    },
+    {
       description: "frontmatter that's a flow mapping",
       expected: {
         isOk: false,

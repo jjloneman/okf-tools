@@ -60,7 +60,7 @@ The layouts it edits:
 - `verified`: absent; empty or null (`~`, `null`); one `{ by, at }` entry, inline, or a block mapping when it's the signer's; an inline list on one line; or a `-` list;
 - every entry's `by`, and the signer's own `at`: one value on one line, quoted or not, empty (`at:`), or absent (a bare key with no colon, `{ by: x, at }`, is refused).
 
-It refuses an anchor, alias, or tag on any of these, a value spread over several lines, a quoted or `?` key for `status` or `verified`, a `verified` holding a single value, and someone else's entry written as a block mapping when it's the whole `verified` value (in a `-` list it's fine). It also refuses, anywhere in the frontmatter, a carriage return that doesn't end a line, an alias whose anchor isn't set before it, and two keys that mean the same. A record it would refuse is reported when the records are listed, so it never stops the others from being written. Every other field may take any form YAML allows, and comments are fine anywhere.
+It refuses an anchor, alias, or tag on any of these, a value spread over several lines, a quoted or `?` key for `status` or `verified`, a `verified` holding a single value, and someone else's entry written as a block mapping when it's the whole `verified` value (in a `-` list it's fine). It also refuses, anywhere in the frontmatter, a carriage return that doesn't end a line, an alias whose anchor isn't set before it, an anchor set a second time, and two keys that mean the same. A record it would refuse is reported when the records are listed, so it never stops the others from being written. Every other field may take any form YAML allows, and comments are fine anywhere.
 
 ## 📦 Install
 
