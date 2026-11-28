@@ -36,9 +36,9 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T22:19:16Z }
-verified: { by: human:jjloneman, at: 2026-11-28T21:38:53Z }
+verified: { by: human:jjloneman, at: 2026-11-28T22:24:34Z }
 ---
 
 # How okf-check.yml posts drafts as review comments
