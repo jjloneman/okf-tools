@@ -47,9 +47,9 @@ sources:
   - id: repo
     resource: ../../src/repo.ts
     title: src/repo.ts, the file-system work on records
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T20:14:53Z }
-verified: { by: human:jjloneman, at: 2026-11-28T09:56:47Z }
+verified: { by: human:jjloneman, at: 2026-11-28T21:37:45Z }
 ---
 
 # How okf-verify writes and commits records
