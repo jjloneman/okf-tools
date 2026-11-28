@@ -111,7 +111,10 @@ const { repo } = useTestRepo();
 
 /** Run `okf-verify` in a pseudo-terminal, typing each step's keys. */
 function runInTerminal(steps: readonly (readonly string[])[]): {
+  /** The exit code `okf-verify` ended with. @example 0 */
   code: number;
+
+  /** Everything the terminal showed, which the keys' answers produced. */
   output: string;
 } {
   // Without pnpm's variables, the paths resolve from the scratch repo.
@@ -132,7 +135,13 @@ function runInTerminal(steps: readonly (readonly string[])[]): {
     });
   }
 
-  return JSON.parse(result.stdout) as { code: number; output: string };
+  return JSON.parse(result.stdout) as {
+    /** The exit code `okf-verify` ended with. @example 0 */
+    code: number;
+
+    /** Everything the terminal showed. @example "[okf-verify] Done." */
+    output: string;
+  };
 }
 
 describe("okf-verify in a terminal", () => {

@@ -47,7 +47,7 @@ const ROOT_SPEC_PATH = "SPEC.md";
 /** The spec's version line, such as `**Version 0.2**`. */
 const VERSION_PATTERN = /^\*\*Version (?<version>[^*\n]+)\*\*/mu;
 
-/*
+/**
  * Read a repo's spec: at the pin's `path`, then at the root.
  *
  * - Only a file with a version line counts, since `SPEC.md` is a common name

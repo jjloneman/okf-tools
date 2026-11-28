@@ -262,8 +262,13 @@ export function touchRecord(params: TouchRecordParams): RecordVerification {
  * it's a block.
  */
 function addFields(params: {
+  /** The `key: value` items to add. @example ["at: 2026-11-25T21:24:51Z"] */
   fields: readonly string[];
+
+  /** The `generated` mapping to add them to. @example `new YAMLMap()` */
   map: Placed<YAMLMap>;
+
+  /** The record's text, frontmatter included. @example `"---\n---\n"` */
   text: string;
 }): TextEdit {
   const { fields, map, text } = params;
@@ -315,10 +320,23 @@ function addFields(params: {
  * @returns why it doesn't, or `undefined` when it does.
  */
 function checkTouch(params: {
+  /** The time written as `generated.at`. @example "2026-11-25T21:24:51Z" */
   at: Timestamp;
+
+  /** Who edited the record, written as `generated.by`. @example "human:jj" */
   by: string;
+
+  /**
+   * The record's frontmatter before the edits.
+   *
+   * @example `parseFrontmatter("type: Decision\n")`
+   */
   doc: Frontmatter;
+
+  /** The frontmatter's text after the edits. @example `"type: Decision\n"` */
   edited: string;
+
+  /** Whether the edits set the status back to `draft`. @example false */
   isDrafted: boolean;
 }): string | undefined {
   const { at, by, doc, edited, isDrafted } = params;
@@ -365,9 +383,16 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  * holds them, renewing each that's a single value and adding each missing.
  */
 function planGeneratedFields(params: {
+  /** The time to write as `generated.at`. @example "2026-11-25T21:24:51Z" */
   at: Timestamp;
+
+  /** Who edited the record, to write as `generated.by`. @example "human:jj" */
   by: string;
+
+  /** The `generated` mapping to write into. @example `new YAMLMap()` */
   map: Placed<YAMLMap>;
+
+  /** The record's text, frontmatter included. @example `"---\n---\n"` */
   text: string;
 }): TouchPlan {
   const { map, text } = params;
@@ -402,11 +427,26 @@ function planGeneratedFields(params: {
 
 /** Plan every edit: the status, when asked, and `generated`. */
 function planTouch(params: {
+  /** The time to write as `generated.at`. @example "2026-11-25T21:24:51Z" */
   at: Timestamp;
+
+  /** Who edited the record, to write as `generated.by`. @example "human:jj" */
   by: string;
+
+  /**
+   * The record's parsed frontmatter.
+   *
+   * @example `parseFrontmatter("type: Decision\n")`
+   */
   doc: Frontmatter;
+
+  /** The record's line break, which new lines use. @example `"\n"` */
   lineBreak: string;
+
+  /** Whether to set a `stable` record back to `draft`. @example true */
   shouldDraft: boolean;
+
+  /** The record's text, frontmatter included. @example `"---\n---\n"` */
   text: string;
 }): TouchPlan {
   const { at, by, doc, shouldDraft, text } = params;

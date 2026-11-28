@@ -72,7 +72,17 @@ type PlannedSync =
        */
       text: string;
     }
-  | Extract<SyncResult, { kind: "refused" }>;
+  | Extract<
+      SyncResult,
+      {
+        /**
+         * It couldn't be synced.
+         *
+         * @example "refused"
+         */
+        kind: "refused";
+      }
+    >;
 
 /** What syncing one index came to. */
 type SyncResult =
@@ -116,8 +126,16 @@ type SyncResult =
  * the bundle has one.
  */
 export function findNearestIndex(params: {
+  /**
+   * The bundle folders, relative to the repo root.
+   *
+   * @example ["docs/decisions"]
+   */
   bundleDirs: readonly string[];
+
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string | undefined {
   const { bundleDirs, filePath, repoRoot } = params;
@@ -148,9 +166,34 @@ export function findNearestIndex(params: {
  * synced can't, naming it.
  */
 export function planIndexSyncs(params: {
+  /**
+   * The repo, config and bundles this run reads.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: BundleContext;
+
+  /**
+   * The indexes to plan, from the repo root.
+   *
+   * @example ["docs/decisions/index.md"]
+   */
   indexPaths: readonly string[];
-}): Outcome<{ edits: RecordEdit[]; refusals: string[] }> {
+}): Outcome<{
+  /**
+   * The edits to write, one for each index that differs.
+   *
+   * @example []
+   */
+  edits: RecordEdit[];
+
+  /**
+   * Why each index that can't be synced can't, naming it.
+   *
+   * @example ["docs/decisions/index.md: it has a stray tag-index marker"]
+   */
+  refusals: string[];
+}> {
   const { context, indexPaths } = params;
   const { bundleDirs, excludeGlobs, repoRoot } = context;
 
@@ -215,7 +258,18 @@ export function planIndexSyncs(params: {
  * when no folder up to the bundle has an index; or why it can't be synced.
  */
 export function planIndexWithRecord(params: {
+  /**
+   * The repo, config and bundles this run reads.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: BundleContext;
+
+  /**
+   * The record to list, as it will be written.
+   *
+   * @example `{ path: "docs/decisions/a.md", … }`
+   */
   record: IndexRecord;
 }): Outcome<RecordEdit | undefined> {
   const { context, record } = params;
@@ -280,7 +334,18 @@ export function planIndexWithRecord(params: {
  *   that index can't be written without its line.
  */
 export function runIndex(params: {
+  /**
+   * The repo, config and bundles this run reads.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: BundleContext;
+
+  /**
+   * Whether to only report out-of-date indexes, writing nothing.
+   *
+   * @example false
+   */
   isCheck: boolean;
 }): ExitCode {
   const { context, isCheck } = params;
@@ -378,10 +443,20 @@ export function toIndexRecord(candidate: Candidate): IndexRecord {
  * were all removed still loses their lines.
  */
 function groupByIndex(params: {
+  /**
+   * The bundle folders, relative to the repo root.
+   *
+   * @example ["docs/decisions"]
+   */
   bundleDirs: readonly string[];
+
+  /** Globs for files left out of the bundles. @example ["notes/draft.md"] */
   excludeGlobs: readonly string[];
+  /** Every record in the bundles. @example [] */
   records: readonly IndexRecord[];
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+  /** The files that couldn't be read as records. @example [] */
   skipped: readonly SkippedRecord[];
 }): Map<string, IndexScope> {
   const { bundleDirs, excludeGlobs, records, repoRoot, skipped } = params;
@@ -441,7 +516,14 @@ function groupByIndex(params: {
 
 /** Whether a folder, from the repo root, is a bundle or inside one. */
 function isInsideBundle(params: {
+  /**
+   * The bundle folders, relative to the repo root.
+   *
+   * @example ["docs/decisions"]
+   */
   bundleDirs: readonly string[];
+
+  /** The folder, from the repo root. @example "docs/decisions" */
   folder: string;
 }): boolean {
   const { bundleDirs, folder } = params;
@@ -462,9 +544,18 @@ function isInsideBundle(params: {
  *   file it points to.
  */
 function planSync(params: {
+  /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+  /** Every record in the bundles. @example [] */
   records: readonly IndexRecord[];
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
+  /**
+   * The records the index lists, and the ones it can't read.
+   *
+   * @example `{ records: [], skipped: [] }`
+   */
   scope: IndexScope;
 }): PlannedSync {
   const { indexPath, records, repoRoot, scope } = params;
@@ -508,10 +599,20 @@ function planSync(params: {
 
 /** Sync one index, and write it back when it changed, unless `isCheck`. */
 function syncOne(params: {
+  /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+  /** Whether to only report, writing nothing. @example false */
   isCheck: boolean;
+  /** Every record in the bundles. @example [] */
   records: readonly IndexRecord[];
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
+  /**
+   * The records the index lists, and the ones it can't read.
+   *
+   * @example `{ records: [], skipped: [] }`
+   */
   scope: IndexScope;
 }): SyncResult {
   const { indexPath, isCheck, repoRoot } = params;

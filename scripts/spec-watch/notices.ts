@@ -101,7 +101,9 @@ export function findLinkedRepos(text: string): string[] {
   );
 }
 
-/** The lines of a file's new text that may be notices and weren't in the old. */
+/**
+ * The lines of a file's new text that may be notices and weren't in the old.
+ */
 export function findNewNotices({
   file,
   headText,
@@ -172,7 +174,14 @@ function readParagraph({
   index,
   lines,
 }: {
+  /** The position of the line in `lines`. @example 4 */
   index: number;
+
+  /**
+   * The lines of the file the line is in.
+   *
+   * @example ["# Notes", "", "Moved."]
+   */
   lines: string[];
 }): string {
   const isBreak = (line: string): boolean => PARAGRAPH_BREAK_PATTERN.test(line);

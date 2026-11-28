@@ -11,7 +11,10 @@ const TOKEN = "fake-token";
 
 /** A client over a fake `fetch` that answers only the given routes. */
 function createClient(routes: FakeRoute[]): {
+  /** The client under test, calling the fake `fetch`. */
   client: ReturnType<typeof createGitHubClient>;
+
+  /** The fake `fetch`, which records every request it answers. */
   fake: ReturnType<typeof createFakeFetch>;
 } {
   const fake = createFakeFetch(routes);
@@ -32,7 +35,10 @@ function makePage({
 
   /** The first item's number. */
   start: number;
-}): { number: number }[] {
+}): {
+  /** The item's number. @example 3 */
+  number: number;
+}[] {
   return Array.from({ length: count }, (_, index) => ({
     number: start + index,
   }));

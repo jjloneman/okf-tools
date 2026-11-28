@@ -202,8 +202,25 @@ const GROUP_HEADINGS: Record<StatusGroup, (verifiedBy: string) => string> = {
  * filter, or all of them with none.
  */
 export function buildStatusReport(params: {
+  /**
+   * The filters asked for; a record matching any is kept.
+   *
+   * @example ["draft"]
+   */
   filters: readonly StatusFilter[];
+
+  /**
+   * The records read from the bundles, and the files skipped.
+   *
+   * @example `{ candidates: […], skipped: […] }`
+   */
   loaded: LoadedRecords;
+
+  /**
+   * The actor whose sign-offs the report goes by.
+   *
+   * @example "human:jjloneman"
+   */
   verifiedBy: string;
 }): StatusReport {
   const { filters, loaded, verifiedBy } = params;
@@ -232,7 +249,14 @@ export function buildStatusReport(params: {
  * heading with a count, then the skipped files.
  */
 export function formatStatusText(params: {
+  /**
+   * Whether a filter narrowed the report, so an empty one says so.
+   *
+   * @example true
+   */
   hasFilters: boolean;
+
+  /** The report to word. @example `{ records: […], … }` */
   report: StatusReport;
 }): string {
   const { hasFilters, report } = params;
@@ -269,8 +293,13 @@ export function formatStatusText(params: {
 
 /** Group a record: the first of `STATUS_GROUPS` that fits it. */
 export function groupRecord(params: {
+  /** Whether the record's `stale_after` has passed. @example false */
   isStale: boolean;
+
+  /** Where the record stands against its sign-off. @example "verified" */
   state: RecordState;
+
+  /** The record's `status` field, if it has one. @example "draft" */
   status: string | undefined;
 }): StatusGroup {
   const { state, status } = params;
@@ -297,7 +326,14 @@ export function groupRecord(params: {
  *   usage error; anything it finds in the records doesn't.
  */
 export function runStatus(params: {
+  /**
+   * The repo, bundles, and actor the run works with.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: RunContext;
+
+  /** The parsed `okf status` flags. @example `{ format: "text", … }` */
   options: StatusOptions;
 }): ExitCode {
   const { context, options } = params;
@@ -384,7 +420,18 @@ function indentReason(reason: string): string {
  *   was asked for.
  */
 function loadStatusRecords(params: {
+  /**
+   * The repo, bundles, and actor the run works with.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: RunContext;
+
+  /**
+   * The record paths named, or none to scan the bundles.
+   *
+   * @example ["docs/a.md"]
+   */
   recordPaths: readonly string[];
 }): Outcome<LoadedRecords> {
   const { context, recordPaths } = params;
@@ -435,7 +482,14 @@ function loadStatusRecords(params: {
 
 /** Whether a record matches one filter. */
 function matchesFilter(params: {
+  /** The filter to test the record against. @example "stale" */
   filter: StatusFilter;
+
+  /**
+   * The record to test.
+   *
+   * @example `{ filePath: "docs/decisions/a.md", group: "changed", … }`
+   */
   record: StatusRecord;
 }): boolean {
   const { filter, record } = params;

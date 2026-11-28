@@ -252,7 +252,17 @@ describe("okf status", () => {
 
     // Then - each tier by OKF v0.3's rules, beside the signer's state
     const report = JSON.parse(infos.join("")) as {
-      records: { path: string; state: string; tier: string }[];
+      /** The records the report lists. */
+      records: {
+        /** The record's path from the repo root. @example "docs/a.md" */
+        path: string;
+
+        /** Where the record stands. @example "verified" */
+        state: string;
+
+        /** The record's OKF v0.3 trust tier. @example "human-reviewed" */
+        tier: string;
+      }[];
     };
 
     expect(
@@ -300,8 +310,17 @@ describe("okf status", () => {
 
     // Then - only the matching records, and still the skipped one
     const report = JSON.parse(infos.join("")) as {
-      records: { path: string }[];
-      skipped: { path: string }[];
+      /** The records the report lists. */
+      records: {
+        /** The record's path from the repo root. @example "docs/a.md" */
+        path: string;
+      }[];
+
+      /** The files that couldn't be read. */
+      skipped: {
+        /** The file's path from the repo root. @example "docs/b.md" */
+        path: string;
+      }[];
     };
 
     expect(code).toBe(EXIT_CODES.ok);
@@ -375,7 +394,11 @@ describe("okf status", () => {
 
     // Then - in the order a scan lists them
     const report = JSON.parse(infos.join("")) as {
-      records: { path: string }[];
+      /** The records the report lists. */
+      records: {
+        /** The record's path from the repo root. @example "docs/a.md" */
+        path: string;
+      }[];
     };
 
     expect(report.records.map((entry) => entry.path)).toStrictEqual([
@@ -462,7 +485,17 @@ describe("okf status", () => {
 
     // Then - the list as written, and the empty one as none, as its type is
     const report = JSON.parse(infos.join("")) as {
-      records: { path: string; status: null | string; type: null | string }[];
+      /** The records the report lists. */
+      records: {
+        /** The record's path from the repo root. @example "docs/a.md" */
+        path: string;
+
+        /** The record's `status` as written. @example "[draft, wip]" */
+        status: null | string;
+
+        /** The record's `type` as written. @example "Decision" */
+        type: null | string;
+      }[];
     };
 
     expect(report.records).toMatchObject([

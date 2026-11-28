@@ -34,7 +34,10 @@ type FakeRequest = {
 
 /** Build a client on pull request 5 of `acme/kb`, against a fake GitHub. */
 function fakeClient(answers: FakeAnswer[]): {
+  /** The client under test. @example `createGitHubClient({ … })` */
   client: GitHubClient;
+
+  /** Every request it has sent, in order. @example `[]` */
   requests: FakeRequest[];
 } {
   const queue = [...answers];

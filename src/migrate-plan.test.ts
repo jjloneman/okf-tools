@@ -79,7 +79,20 @@ function planRecord(params: {
    * @example `"---\nresource: a.md\n---\n"`
    */
   text: string;
-}): { after: string | undefined; notes: MigrateNote[]; plan: BundlePlan } {
+}): {
+  /**
+   * The record's text after the plan, or `undefined` when unchanged.
+   *
+   * @example `"---\n---\n"`
+   */
+  after: string | undefined;
+
+  /** The notes the plan raised. @example [] */
+  notes: MigrateNote[];
+
+  /** The whole plan for the bundle. @example `{ changes: [], notes: [] }` */
+  plan: BundlePlan;
+} {
   const { extraFiles, text } = params;
   const plan = planRecords({
     extraFiles,

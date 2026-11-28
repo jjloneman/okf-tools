@@ -59,7 +59,13 @@ function buildContext(
 }
 
 /** A finding of a rule on a file, as `okf check` reports it. */
-function finding(params: { path: string; rule: string }): CheckFinding {
+function finding(params: {
+  /** The file the finding is on. @example "kb/a.md" */
+  path: string;
+
+  /** The name of the rule that made it. @example "sources-sorted" */
+  rule: string;
+}): CheckFinding {
   return {
     code: "H002",
     line: 1,
@@ -86,7 +92,13 @@ function readBundle(filePaths: readonly string[]): CheckedBundle {
 }
 
 /** A file in the bundle `kb`, as `okf check` read it. */
-function readFile(params: { filePath: string; text: string }): CheckedFile {
+function readFile(params: {
+  /** The file's path from the repo root. @example "kb/a.md" */
+  filePath: string;
+
+  /** The file's text. @example "# A" */
+  text: string;
+}): CheckedFile {
   return readCheckedFile({
     bundleDir: "kb",
     doesExist: () => true,

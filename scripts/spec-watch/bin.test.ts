@@ -5,12 +5,23 @@ import type { Printer } from "./watch.ts";
 import { runSpecWatch } from "./watch.ts";
 
 vi.mock(import("./watch.ts"), () => ({
-  runSpecWatch: vi.fn(({ printer }: { printer: Printer }) => {
-    printer.error("an error line");
-    printer.info("an info line");
+  runSpecWatch: vi.fn(
+    ({
+      printer,
+    }: {
+      /**
+       * The printer the watch writes its lines to.
+       *
+       * @example `{ error: vi.fn(), info: vi.fn() }`
+       */
+      printer: Printer;
+    }) => {
+      printer.error("an error line");
+      printer.info("an info line");
 
-    return Promise.resolve(1);
-  }),
+      return Promise.resolve(1);
+    }
+  ),
 }));
 
 afterEach(() => {

@@ -98,6 +98,20 @@ export type RunParams = {
 };
 
 /**
+ * What a command that reads only its arguments and the directory is run with.
+ */
+type CommandParams = {
+  /** The arguments after the command's name. @example ["--strict"] */
+  args: readonly string[];
+
+  /** The directory the command was run from. @example "/repo" */
+  cwd: string;
+
+  /** Where the command prints. @example `createOutput("okf")` */
+  output: Output;
+};
+
+/**
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
  * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf index`,
  * `okf init`, `okf migrate`, `okf new`, `okf review-comments`,
@@ -202,8 +216,13 @@ export async function run(params: RunParams): Promise<ExitCode> {
  * `okf new`, `okf tags`, and `okf touch`.
  */
 function buildBundleContext(params: {
+  /** The bundle directories asked for, over the config's. @example [] */
   bundles: readonly string[];
+
+  /** The directory the command was run from. @example "/repo" */
   cwd: string;
+
+  /** Where the command prints. @example `createOutput("okf")` */
   output: Output;
 }): Outcome<BundleContext & Pick<OkfConfig, "drafts" | "rules">> {
   const { bundles, output } = params;
@@ -250,10 +269,19 @@ function buildBundleContext(params: {
 
 /** Resolve the repo, config, bundles, and actor a run works with. */
 function buildContext(params: {
+  /** The directory the command was run from. @example "/repo" */
   cwd: string;
+
+  /**
+   * The flags that decide the bundles and the actor.
+   *
+   * @example `{ bundles: [] }`
+   */
   options: Pick<CliOptions, "bundles" | "by" | "shouldCommit" | "staleIn">;
+
+  /** Where the command prints. @example `createOutput("okf")` */
   output: Output;
-}): { isOk: false; reason: string } | { isOk: true; value: RunContext } {
+}): Outcome<RunContext> {
   const { options, output } = params;
   const repo = readRepo(params.cwd);
 
@@ -301,9 +329,20 @@ function buildContext(params: {
  * Find the repo the command was run in, spell the directory as its root
  * does, and read the `okf` block of its `package.json`.
  */
-function readRepo(
-  runFrom: string
-): Outcome<{ config: OkfConfig; cwd: string; repoRoot: string }> {
+function readRepo(runFrom: string): Outcome<{
+  /**
+   * The `okf` block of the repo's `package.json`.
+   *
+   * @example `{ bundles: ["docs/decisions"], … }`
+   */
+  config: OkfConfig;
+
+  /** The directory, spelled as the repo's root is. @example "/repo/docs" */
+  cwd: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}> {
   const root = findRepoRoot(runFrom);
 
   if (!root.isOk) {
@@ -332,12 +371,12 @@ function readRepo(
  * and config, then report what the rules find in the bundles, fixing first
  * what has one obvious fix when asked.
  */
-function runCheckCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  isFormat: boolean;
-  output: Output;
-}): ExitCode {
+function runCheckCommand(
+  params: {
+    /** Whether it was run as `okf format`, not `okf check`. @example false */
+    isFormat: boolean;
+  } & CommandParams
+): ExitCode {
   const { args, cwd, isFormat, output } = params;
   const parsed = isFormat ? parseFormatArgs(args) : parseCheckArgs(args);
   const usage = isFormat ? FORMAT_USAGE : CHECK_USAGE;
@@ -394,11 +433,7 @@ function runCheckCommand(params: {
  * Run `okf deprecate`: read its arguments and config, then deprecate each
  * record.
  */
-function runDeprecateCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  output: Output;
-}): ExitCode {
+function runDeprecateCommand(params: CommandParams): ExitCode {
   const { args, cwd, output } = params;
   const parsed = parseDeprecateArgs(args);
 
@@ -441,11 +476,7 @@ function runDeprecateCommand(params: {
  * Run the diff command: read its arguments and config, then print each
  * record's changes since its last sign-off.
  */
-function runDiffCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  output: Output;
-}): ExitCode {
+function runDiffCommand(params: CommandParams): ExitCode {
   const { args, cwd, output } = params;
   const parsed = parseDiffArgs(args);
 
@@ -491,11 +522,7 @@ function runDiffCommand(params: {
  * Run `okf index`: read its arguments and config, then sync each index, or
  * with `--check` report the ones out of date.
  */
-function runIndexCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  output: Output;
-}): ExitCode {
+function runIndexCommand(params: CommandParams): ExitCode {
   const { args, cwd, output } = params;
   const parsed = parseIndexArgs(args);
 
@@ -538,11 +565,7 @@ function runIndexCommand(params: {
  * Run `okf migrate`: read its arguments and config, then plan each bundle's
  * migration, and print, write, or check it.
  */
-function runMigrateCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  output: Output;
-}): ExitCode {
+function runMigrateCommand(params: CommandParams): ExitCode {
   const { args, cwd, output } = params;
   const parsed = parseMigrateArgs(args);
 
@@ -585,11 +608,7 @@ function runMigrateCommand(params: {
  * Run `okf new`: read its arguments and config, then write the record and its
  * index line.
  */
-function runNewCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  output: Output;
-}): ExitCode {
+function runNewCommand(params: CommandParams): ExitCode {
   const { args, cwd, output } = params;
   const parsed = parseNewArgs(args);
 
@@ -676,11 +695,7 @@ async function runReviewCommentsCommand(params: {
  *   can't use, a named path that isn't a record in the bundles, or a bundle
  *   it can't list exits `1`.
  */
-function runStatusCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  output: Output;
-}): ExitCode {
+function runStatusCommand(params: CommandParams): ExitCode {
   const { args, cwd, output } = params;
   const parsed = parseStatusArgs(args);
 
@@ -723,11 +738,7 @@ function runStatusCommand(params: {
  * Run `okf tags`: read its arguments and config, then print every tag with
  * its record count.
  */
-function runTagsCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  output: Output;
-}): ExitCode {
+function runTagsCommand(params: CommandParams): ExitCode {
   const { args, cwd, output } = params;
   const parsed = parseTagsArgs(args);
 
@@ -770,11 +781,7 @@ function runTagsCommand(params: {
  * Run `okf touch`: read its arguments and config, then re-stamp each record's
  * `generated`.
  */
-function runTouchCommand(params: {
-  args: readonly string[];
-  cwd: string;
-  output: Output;
-}): ExitCode {
+function runTouchCommand(params: CommandParams): ExitCode {
   const { args, cwd, output } = params;
   const parsed = parseTouchArgs(args);
 
@@ -817,13 +824,15 @@ function runTouchCommand(params: {
  * Run the verify command: read its arguments and config, then verify records
  * with prompts, or with none under `--yes`.
  */
-async function runVerify(params: {
-  args: readonly string[];
-  cwd: string;
-  isInteractive: boolean;
-  output: Output;
-  program: Program;
-}): Promise<ExitCode> {
+async function runVerify(
+  params: {
+    /** Whether a terminal is attached to prompt in. @example true */
+    isInteractive: boolean;
+
+    /** The program's name, which says how it was run. @example "okf" */
+    program: Program;
+  } & CommandParams
+): Promise<ExitCode> {
   const { args, cwd, isInteractive, output, program } = params;
   const command = program === "okf" ? "okf verify" : "okf-verify";
   const parsed = parseCliArgs(args);

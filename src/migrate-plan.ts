@@ -21,6 +21,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Document, isAlias, isMap, isScalar, isSeq, parse, visit } from "yaml";
 
 import type { Frontmatter, Placed } from "./frontmatter/shared.ts";
+import type { Outcome } from "./outcome.ts";
 
 import {
   describeYamlErrors,
@@ -222,6 +223,23 @@ type IndexLine = {
    * @example "Records      keeps."
    */
   masked: string;
+};
+
+/** A value an edit is meant to set, at its keys from the frontmatter's top. */
+type IntendedChange = {
+  /**
+   * The keys and list positions from the top of the frontmatter.
+   *
+   * @example `["sources", 0, "resource"]`
+   */
+  keys: (number | string)[];
+
+  /**
+   * The value to set.
+   *
+   * @example "../metrics/margin.md"
+   */
+  value: string;
 };
 
 /** Where a frontmatter path field sits: its keys from the top, and its node. */
@@ -439,7 +457,20 @@ export function planBundle(params: PlanBundleParams): BundlePlan {
 
   const changes: FileChange[] = [];
   const notes: MigrateNote[] = [];
-  const files: { filePath: string; plan: FilePlan; text: string }[] = [
+  const files: {
+    /** The file's path from the repo root. @example "docs/a/b.md" */
+    filePath: string;
+
+    /** What planning the file came to. */
+    plan: FilePlan;
+
+    /**
+     * The file's text as read.
+     *
+     * @example `"---\ntype: Decision\n---\n"`
+     */
+    text: string;
+  }[] = [
     {
       filePath: indexPath,
       plan: planIndex({ indexPath, text: indexText }),
@@ -469,7 +500,17 @@ export function planBundle(params: PlanBundleParams): BundlePlan {
 }
 
 /** Apply edits to a text, from the last to the first, so positions hold. */
-function applyEdits(params: { edits: readonly Edit[]; text: string }): string {
+function applyEdits(params: {
+  /** The edits to apply, in any order, none overlapping another. */
+  edits: readonly Edit[];
+
+  /**
+   * The text the edits' positions refer to.
+   *
+   * @example `"---\nsources: []\n---\n"`
+   */
+  text: string;
+}): string {
   const { edits } = params;
   let { text } = params;
 
@@ -489,9 +530,22 @@ function applyEdits(params: { edits: readonly Edit[]; text: string }): string {
  * @returns why it doesn't, or `undefined` when it does.
  */
 function checkFrontmatter(params: {
+  /**
+   * The text after the edits.
+   *
+   * @example `"---\nokf_version: \"0.3\"\n---\n"`
+   */
   after: string;
+
+  /**
+   * The text before the edits.
+   *
+   * @example `"---\ntitle: Decisions\n---\n"`
+   */
   before: string;
-  intended: readonly { keys: readonly (number | string)[]; value: string }[];
+
+  /** The values the edits are meant to set, and nothing else. */
+  intended: readonly IntendedChange[];
 }): string | undefined {
   const { after, before, intended } = params;
   const edited = readFrontmatterDoc(after);
@@ -515,7 +569,18 @@ function checkFrontmatter(params: {
  * @returns below `0`, `0`, or above `0`, or `undefined` when either isn't one.
  */
 function compareVersions(params: {
+  /**
+   * The first version, as `<major>.<minor>`.
+   *
+   * @example "0.2"
+   */
   left: string;
+
+  /**
+   * The second version, as `<major>.<minor>`.
+   *
+   * @example "0.3"
+   */
   right: string;
 }): number | undefined {
   const left = VERSION.exec(params.left)?.groups;
@@ -542,8 +607,21 @@ function decodePath(value: string): string {
 
 /** Describe a path that names different files under the two rules. */
 function describeAmbiguity(params: {
+  /**
+   * The path field, as the note names it.
+   *
+   * @example `resource "../b.md"`
+   */
   label: string;
-  resolution: Extract<Resolution, { kind: "ambiguous" }>;
+
+  /** The resolution that found the path names a file under each rule. */
+  resolution: Extract<
+    Resolution,
+    {
+      /** Which resolution this is; `"ambiguous"` picks the ambiguous one. */
+      kind: "ambiguous";
+    }
+  >;
 }): string {
   const { label, resolution } = params;
 
@@ -552,7 +630,14 @@ function describeAmbiguity(params: {
 
 /** Say why a bundle's `title` or `description` couldn't be filled in. */
 function describeMissing(params: {
+  /** Whether the index has a first heading at all. */
   hasHeading: boolean;
+
+  /**
+   * Which bundle key couldn't be filled in.
+   *
+   * @example "title"
+   */
   key: "description" | "title";
 }): string {
   const { hasHeading, key } = params;
@@ -573,7 +658,14 @@ function describeMissing(params: {
  * @returns the text, or `undefined` when the heading isn't followed by one.
  */
 function findDescription(params: {
+  /**
+   * The index of the first heading among `lines`.
+   *
+   * @example 2
+   */
   headingLine: number;
+
+  /** The index body's lines. */
   lines: readonly IndexLine[];
 }): string | undefined {
   const { headingLine, lines } = params;
@@ -668,13 +760,27 @@ function listTargets(masked: string): TargetMatch[] {
  * Plan a bundle-root `index.md`: declare v0.3, and fill in a missing `title`
  * and `description` from its first heading and the paragraph after it.
  */
-function planIndex(params: { indexPath: string; text: string }): FilePlan {
+function planIndex(params: {
+  /**
+   * The index's path from the repo root.
+   *
+   * @example "docs/decisions/index.md"
+   */
+  indexPath: string;
+
+  /**
+   * The index's text as read.
+   *
+   * @example `"# Decisions\n"`
+   */
+  text: string;
+}): FilePlan {
   const { indexPath, text } = params;
   const block = splitFrontmatter(text);
   const doc = parseFrontmatter(block?.text ?? "");
   const lineBreak = block?.lineBreak ?? (text.includes("\r\n") ? "\r\n" : "\n");
   const notes: MigrateNote[] = [];
-  const intended: { keys: string[]; value: string }[] = [
+  const intended: IntendedChange[] = [
     { keys: [BUNDLE_KEYS.version], value: SUPPORTED_SPEC_VERSION },
   ];
   const edits: Edit[] = [];
@@ -800,20 +906,39 @@ function planIndex(params: { indexPath: string; text: string }): FilePlan {
  */
 function planPathFields(
   params: {
-    block: { start: number };
+    /** Where the record's frontmatter sits in its text. */
+    block: {
+      /** Where the frontmatter's text starts in the file. @example 4 */
+      start: number;
+    };
+
+    /** The record's frontmatter, parsed. */
     doc: Document;
+
+    /** The record being planned. */
     file: PlannedFile;
+
+    /**
+     * The record's folder, relative to the bundle root.
+     *
+     * @example "metrics"
+     */
     fileDir: string;
   } & PlanBundleParams
 ): {
+  /** The rewrites of the path fields, by position. */
   edits: Edit[];
-  intended: { keys: (number | string)[]; value: string }[];
+
+  /** The values the edits set, for the meaning check. */
+  intended: IntendedChange[];
+
+  /** What the fields report, such as an ambiguous or dangling path. */
   notes: MigrateNote[];
 } {
   const { block, bundleDir, doc, doesExist, file, fileDir } = params;
   const { filePath } = file;
   const edits: Edit[] = [];
-  const intended: { keys: (number | string)[]; value: string }[] = [];
+  const intended: IntendedChange[] = [];
   const notes: MigrateNote[] = [];
 
   for (const { keys, node } of listPathFields(doc)) {
@@ -866,7 +991,10 @@ function planPathFields(
  * longer reads.
  */
 function planRecord(
-  params: { file: PlannedFile } & PlanBundleParams
+  params: {
+    /** The record being planned. */
+    file: PlannedFile;
+  } & PlanBundleParams
 ): FilePlan {
   const { bundleDir, doesExist, file } = params;
   const { filePath, text } = file;
@@ -972,9 +1100,28 @@ function planRecord(
  * @returns the text, or `undefined` when there's none to take.
  */
 function readBundleValue(params: {
+  /**
+   * The first heading's line, as written.
+   *
+   * @example "# Decisions"
+   */
   heading: string;
+
+  /**
+   * The index of the first heading among `lines`.
+   *
+   * @example 2
+   */
   headingLine: number;
+
+  /**
+   * Which bundle key to read.
+   *
+   * @example "title"
+   */
   key: "description" | "title";
+
+  /** The index body's lines. */
   lines: readonly IndexLine[];
 }): string | undefined {
   const { heading, headingLine, key, lines } = params;
@@ -989,9 +1136,7 @@ function readBundleValue(params: {
  *
  * @returns the version, `undefined` for none, or why it can't be read.
  */
-function readDeclaredVersion(
-  text: string
-): { isOk: false; reason: string } | { isOk: true; value: string | undefined } {
+function readDeclaredVersion(text: string): Outcome<string | undefined> {
   const block = splitFrontmatter(text);
 
   if (block === undefined) {
@@ -1050,7 +1195,14 @@ function readIndexLines(body: string): IndexLine[] {
 
 /** A plan that migrates nothing, for a bundle a person must settle first. */
 function refuse(params: {
+  /**
+   * The `okf_version` the index declares, or `undefined` when it has none.
+   *
+   * @example "0.2"
+   */
   declared: string | undefined;
+
+  /** Why the bundle is refused. */
   notes: MigrateNote[];
 }): BundlePlan {
   return { changes: [], ...params, state: "refused" };
@@ -1066,9 +1218,28 @@ function refuse(params: {
  * - A path that climbs out of the bundle names no file in it.
  */
 function resolveBare(params: {
+  /**
+   * The bundle's folder, from the repo root.
+   *
+   * @example "docs/decisions"
+   */
   bundleDir: string;
+
+  /** Whether a path from the repo root names a file or folder on disk. */
   doesExist: (filePath: string) => boolean;
+
+  /**
+   * The file's folder, relative to the bundle root.
+   *
+   * @example "metrics"
+   */
   fileDir: string;
+
+  /**
+   * The path as written, with no `#fragment` or `?query`.
+   *
+   * @example "metrics/margin.md"
+   */
   value: string;
 }): Resolution {
   const { bundleDir, doesExist, fileDir, value } = params;
@@ -1119,7 +1290,13 @@ function resolveBare(params: {
 }
 
 /** Split a path from its `#fragment` or `?query`, which resolve with it. */
-function splitSuffix(written: string): { suffix: string; value: string } {
+function splitSuffix(written: string): {
+  /** The `#fragment` or `?query`, or `""` when there's none. @example "#top" */
+  suffix: string;
+
+  /** The path before it. @example "metrics/margin.md" */
+  value: string;
+} {
   const cut = written.search(/[#?]/u);
 
   return cut === -1
@@ -1131,7 +1308,17 @@ function splitSuffix(written: string): { suffix: string; value: string } {
  * Write a path as a YAML scalar in the style it was written in, quoting a
  * plain one that would no longer read back as plain text.
  */
-function writeScalar(params: { type: Scalar["type"]; value: string }): string {
+function writeScalar(params: {
+  /** How the path was written, which the result keeps. */
+  type: Scalar["type"];
+
+  /**
+   * The path to write.
+   *
+   * @example "../metrics/margin.md"
+   */
+  value: string;
+}): string {
   const { type, value } = params;
 
   if (type === "QUOTE_SINGLE") {

@@ -1892,7 +1892,13 @@ describe.each(INVOCATIONS)("as $command", (current) => {
     }
 
     /** Write a file's bytes, relative to the repo root. */
-    function writeBytes(params: { bytes: Buffer; filePath: string }): void {
+    function writeBytes(params: {
+      /** The bytes to write. @example Buffer.from("a") */
+      bytes: Buffer;
+
+      /** The file's path, relative to the repo root. @example "a.md" */
+      filePath: string;
+    }): void {
       const { bytes, filePath } = params;
 
       writeFileSync(path.join(repo.root, filePath), bytes);

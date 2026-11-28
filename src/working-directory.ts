@@ -24,7 +24,10 @@ import { findRepoRoot } from "./git.ts";
  *   spelling of the same folder still matches; git resolves the repo roots.
  */
 export function resolveWorkingDirectory(params: {
+  /** The process's working directory. @example "/repo" */
   cwd: string;
+
+  /** The process's environment. @example `{ INIT_CWD: "/repo/docs" }` */
   env: Readonly<Partial<Record<string, string>>>;
 }): string {
   const { cwd, env } = params;
@@ -52,7 +55,10 @@ export function resolveWorkingDirectory(params: {
  *   form, as git resolves its root.
  */
 export function spellLikeRepoRoot(params: {
+  /** The working directory to spell. @example "/repo/docs" */
   cwd: string;
+
+  /** The repo's root as git spells it. @example "/repo" */
   repoRoot: string;
 }): string {
   const { cwd, repoRoot } = params;
@@ -67,7 +73,13 @@ export function spellLikeRepoRoot(params: {
 }
 
 /** Whether `initCwd` is in the same git repo as `cwd`; false outside any. */
-function isInSameRepo(params: { cwd: string; initCwd: string }): boolean {
+function isInSameRepo(params: {
+  /** The package's working directory. @example "/repo" */
+  cwd: string;
+
+  /** The folder pnpm was started from. @example "/repo/docs" */
+  initCwd: string;
+}): boolean {
   const { cwd, initCwd } = params;
   const cwdRoot = findRepoRoot(cwd);
   const initCwdRoot = findRepoRoot(initCwd);

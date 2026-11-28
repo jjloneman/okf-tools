@@ -616,10 +616,19 @@ export function maskLinks(content: string): string {
 
 /** Read each `verified` event, a bare mapping as one (§5.2). */
 export function readEvents(parsed: ParsedFile): {
+  /** The event's `at` node. @example `new Scalar("2026-11-25T21:24:51Z")` */
   at: unknown;
+
+  /** The event's `by` node. @example `new Scalar("human:jjloneman")` */
   by: unknown;
+
+  /** The event's position in `verified`. @example 0 */
   index: number;
+
+  /** Whether the event has both a `by` and an `at`. @example true */
   isComplete: boolean;
+
+  /** The event's mapping node. @example `new YAMLMap()` */
   node: unknown;
 }[] {
   const verified = parsed.get("verified");
@@ -649,9 +658,20 @@ export function readEvents(parsed: ParsedFile): {
  * Read each footnote label in a body's prose, wherever it's used, and
  * whether that use is the footnote's definition, `[^label]:` opening a line.
  */
-export function readFootnotes(
-  file: CheckedFile
-): { isDefinition: boolean; label: string; line: number }[] {
+export function readFootnotes(file: CheckedFile): {
+  /**
+   * Whether this use opens a line as the footnote's definition.
+   *
+   * @example true
+   */
+  isDefinition: boolean;
+
+  /** The footnote's label, without the `[^` and `]`. @example "1" */
+  label: string;
+
+  /** The 1-based line of the use in the file. @example 12 */
+  line: number;
+}[] {
   return readProseLines(file).flatMap(({ content, line }) =>
     [...content.matchAll(FOOTNOTE)].map((match) => ({
       isDefinition:
@@ -696,9 +716,13 @@ export function readParsed(file: CheckedFile): ParsedFile | undefined {
  * Read a body's lines with fenced code and inline code blanked out, each with
  * its 1-based line in the file.
  */
-export function readProseLines(
-  file: CheckedFile
-): { content: string; line: number }[] {
+export function readProseLines(file: CheckedFile): {
+  /** The line's text, with code blanked out. @example "See [A](a.md)." */
+  content: string;
+
+  /** The 1-based line of the file it came from. @example 12 */
+  line: number;
+}[] {
   const bodyStart = findBodyStart(file.text);
   const lineOffset = file.text.slice(0, bodyStart).split("\n").length - 1;
 
@@ -711,9 +735,13 @@ export function readProseLines(
  * Read the `id` of each `sources` entry that has one as text, a bare mapping
  * as one entry (§11.2).
  */
-export function readSourceIds(
-  parsed: ParsedFile
-): { id: string; node: unknown }[] {
+export function readSourceIds(parsed: ParsedFile): {
+  /** The entry's `id`, as text. @example "adr-1" */
+  id: string;
+
+  /** The entry's `id` node. @example `new Scalar("../../src/git.ts")` */
+  node: unknown;
+}[] {
   const sources = parsed.get("sources");
   const entries: unknown[] = isSeq(sources) ? sources.items : [sources];
 
@@ -725,7 +753,9 @@ export function readSourceIds(
   });
 }
 
-/** Run a check over a concept's frontmatter, or find nothing in any other file. */
+/**
+ * Run a check over a concept's frontmatter, or find nothing in any other file.
+ */
 export function withConcept(
   file: CheckedFile,
   check: (parsed: ParsedFile) => RuleHit[]
@@ -742,7 +772,14 @@ export function withConcept(
  * bare path from its root too, and name each finding's file.
  */
 export function withEachFile(params: {
+  /**
+   * The bundle whose files to check.
+   *
+   * @example `{ bundleDir: "docs/decisions", files: […] }`
+   */
   bundle: CheckedBundle;
+
+  /** The check to run on each file. @example `(file, canFallBack) => []` */
   check: (file: CheckedFile, canFallBack: boolean) => RuleHit[];
 }): BundleHit[] {
   const { bundle, check } = params;
@@ -755,8 +792,13 @@ export function withEachFile(params: {
 
 /** Warn about an actor in neither of §7's forms. */
 function checkActor(params: {
+  /** The frontmatter key, for the message. @example "generated.by" */
   field: string;
+
+  /** The file being checked. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+
+  /** The YAML node the finding would point at. @example `new YAMLMap()` */
   node: unknown;
 }): RuleHit[] {
   const { field, file, node } = params;
@@ -819,7 +861,15 @@ function checkFootnotes(parsed: ParsedFile): RuleHit[] {
  *   bundles wrote them.
  */
 function checkLinks(params: {
+  /**
+   * Whether a bare path that resolves only from the bundle root counts as
+   * found, as in a bundle declared v0.2 or earlier.
+   *
+   * @example false
+   */
   canFallBack: boolean;
+
+  /** The file being checked. @example `readCheckedFile({ … })` */
   file: CheckedFile;
 }): RuleHit[] {
   const { canFallBack, file } = params;
@@ -840,8 +890,13 @@ function checkLinks(params: {
 
 /** Warn about a text key written so YAML's core schema reads a non-string. */
 function checkQuoted(params: {
+  /** The file being checked. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+
+  /** The frontmatter key, for the message. @example "title" */
   key: string;
+
+  /** The YAML node the finding would point at. @example `new YAMLMap()` */
   node: unknown;
 }): RuleHit[] {
   const { file, key, node } = params;
@@ -861,7 +916,10 @@ function checkQuoted(params: {
 
 /** Warn about a `stale_after` that can't be read, so is never fresh. */
 function checkStaleAfter(params: {
+  /** The file being checked. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+
+  /** The YAML node the finding would point at. @example `new YAMLMap()` */
   node: unknown;
 }): RuleHit[] {
   const { file, node } = params;
@@ -881,8 +939,18 @@ function checkStaleAfter(params: {
  * bundle, or, apart, one that resolves only through v0.2's fallback.
  */
 function checkSupersededBy(params: {
+  /**
+   * Whether a bare path that resolves only from the bundle root counts as
+   * found, as in a bundle declared v0.2 or earlier.
+   *
+   * @example false
+   */
   canFallBack: boolean;
+
+  /** The file being checked. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+
+  /** Which of the two findings to report. @example "missing" */
   kind: "fallback" | "missing";
 }): RuleHit[] {
   const { canFallBack, file, kind } = params;
@@ -912,8 +980,13 @@ function checkSupersededBy(params: {
 
 /** Warn about a timestamp in neither of §5's forms. */
 function checkTimestamp(params: {
+  /** The frontmatter key, for the message. @example "generated.at" */
   field: string;
+
+  /** The file being checked. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+
+  /** The YAML node the finding would point at. @example `new YAMLMap()` */
   node: unknown;
 }): RuleHit[] {
   const { field, file, node } = params;
@@ -958,9 +1031,13 @@ function isDateOnly(value: string): boolean {
 }
 
 /** Read `generated.at` when `generated` has a `by` and a non-blank `at`. */
-function readGeneratedAt(
-  parsed: ParsedFile
-): { field: string; node: unknown }[] {
+function readGeneratedAt(parsed: ParsedFile): {
+  /** The key the node was read from. @example "generated.at" */
+  field: string;
+
+  /** The `generated.at` node. @example `new Scalar("2026-11-25T21:24:51Z")` */
+  node: unknown;
+}[] {
   const at = parsed.read(parsed.get("generated"), "at");
 
   return readGeneratedBy(parsed).length === 0 || isBlank(at)
@@ -980,8 +1057,17 @@ function readGeneratedBy(parsed: ParsedFile): unknown[] {
  * when it's one.
  */
 function readLogHeadings(file: CheckedFile): {
+  /**
+   * The heading's date, or `undefined` when it isn't one.
+   *
+   * @example "2026-11-11"
+   */
   date: string | undefined;
+
+  /** The heading's text after `## `. @example "2026-11-11" */
   heading: string;
+
+  /** The 1-based line of the heading. @example 5 */
   line: number;
 }[] {
   if (file.kind !== "log") {
@@ -1005,7 +1091,10 @@ function readLogHeadings(file: CheckedFile): {
   });
 }
 
-/** Whether a file's frontmatter is OKF's to read: a concept's or the root index's. */
+/**
+ * Whether a file's frontmatter is OKF's to read: a concept's or the root
+ * index's.
+ */
 function readsFrontmatter(file: CheckedFile): boolean {
   return (
     file.kind === "markdown" || (file.kind === "index" && file.isAtBundleRoot)
@@ -1022,8 +1111,18 @@ function readsFrontmatter(file: CheckedFile): boolean {
  *   is `fallback`, v0.2's reading (§6.2).
  */
 function resolvePath(params: {
+  /**
+   * Whether a bare path that resolves only from the bundle root counts as
+   * found, as in a bundle declared v0.2 or earlier.
+   *
+   * @example false
+   */
   canFallBack: boolean;
+
+  /** The file being checked. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+
+  /** The link target as written. @example "../a.md#usage" */
   target: string;
 }): "external" | "fallback" | "found" | "missing" {
   const { canFallBack, file, target } = params;
@@ -1057,7 +1156,9 @@ function resolvePath(params: {
   return isFallback ? "fallback" : "missing";
 }
 
-/** Run a check over the root `index.md`'s parsed frontmatter, or find nothing. */
+/**
+ * Run a check over the root `index.md`'s parsed frontmatter, or find nothing.
+ */
 function withRootIndex(
   file: CheckedFile,
   check: (parsed: ParsedFile) => RuleHit[]

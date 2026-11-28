@@ -318,14 +318,34 @@ async function readCommits({
   client,
   pin,
 }: {
+  /**
+   * The GitHub client to read through.
+   *
+   * @example `createGitHubClient({ fetch, token })`
+   */
   client: GitHubClient;
+
+  /**
+   * The pin naming the repo and spec path to watch.
+   *
+   * @example `{ repo: "owner/repo", path: "SPEC.md", … }`
+   */
   pin: SpecPin;
 }): Promise<
   | {
+      /** The commits to the spec, newest first, down to the pin. @example [] */
       commits: SpecCommit[];
+
+      /** The newest commit's SHA, if any. @example "3fcbb9f" */
       headSha: string | undefined;
+
+      /** Whether the read worked; `true` here. @example true */
       isOk: true;
+
+      /** Whether the pin's commit is among those read. @example true */
       isPinFound: boolean;
+
+      /** The pin's commit time in ms since the epoch. @example 1787300000000 */
       pinTime: number | undefined;
     }
   | Failure
@@ -368,7 +388,7 @@ async function readCommits({
   };
 }
 
-/*
+/**
  * Read the spec, the README, and the README in the spec's own folder, now and
  * at the pin.
  *
@@ -382,11 +402,38 @@ async function readFiles({
   headSha,
   pin,
 }: {
+  /**
+   * The GitHub client to read through.
+   *
+   * @example `createGitHubClient({ fetch, token })`
+   */
   client: GitHubClient;
+
+  /** The newest commit's SHA, if any. @example "3fcbb9f" */
   headSha: string | undefined;
+
+  /**
+   * The pin naming the repo and spec path to watch.
+   *
+   * @example `{ repo: "owner/repo", path: "SPEC.md", … }`
+   */
   pin: SpecPin;
 }): Promise<
-  { isOk: true; notices: Notice[]; specText: string | undefined } | Failure
+  | {
+      /** Whether the read worked; `true` here. @example true */
+      isOk: true;
+
+      /** The new notices found in the READMEs and the spec. @example [] */
+      notices: Notice[];
+
+      /**
+       * The spec's text now, or `undefined` when it's gone.
+       *
+       * @example "# OKF"
+       */
+      specText: string | undefined;
+    }
+  | Failure
 > {
   const specPath = `/repos/${pin.repo}/contents/${encodePath(pin.path)}`;
   const readmePath = `/repos/${pin.repo}/readme`;
@@ -448,7 +495,7 @@ async function readFiles({
   };
 }
 
-/*
+/**
  * Look for the spec's next home: public candidates, repos the new notices
  * link to, and new repos beside the home.
  */
@@ -459,13 +506,39 @@ async function readNextHomes({
   pin,
   pinTime,
 }: {
+  /**
+   * The GitHub client to read through.
+   *
+   * @example `createGitHubClient({ fetch, token })`
+   */
   client: GitHubClient;
+
+  /** The repo's canonical name as GitHub reports it. @example "owner/repo" */
   fullName: string;
+
+  /** The new notices that may link to the spec's next home. @example [] */
   notices: Notice[];
+
+  /**
+   * The pin naming the repo and spec path to watch.
+   *
+   * @example `{ repo: "owner/repo", path: "SPEC.md", … }`
+   */
   pin: SpecPin;
+
+  /** The pin's commit time in ms since the epoch. @example 1787300000000 */
   pinTime: number | undefined;
 }): Promise<
-  | { foundHomes: FoundHome[]; isOk: true; publicCandidates: CandidateHome[] }
+  | {
+      /** The repos that may hold the spec's next home. @example [] */
+      foundHomes: FoundHome[];
+
+      /** Whether the read worked; `true` here. @example true */
+      isOk: true;
+
+      /** The candidate repos that are public. @example [] */
+      publicCandidates: CandidateHome[];
+    }
   | Failure
 > {
   const candidatesAnswer = await readPublicCandidates({ client, pin });
@@ -506,9 +579,29 @@ async function readPullRequests({
   client,
   pin,
 }: {
+  /**
+   * The GitHub client to read through.
+   *
+   * @example `createGitHubClient({ fetch, token })`
+   */
   client: GitHubClient;
+
+  /**
+   * The pin naming the repo and spec path to watch.
+   *
+   * @example `{ repo: "owner/repo", path: "SPEC.md", … }`
+   */
   pin: SpecPin;
-}): Promise<{ isOk: true; pullRequests: SpecPullRequest[] } | Failure> {
+}): Promise<
+  | {
+      /** Whether the read worked; `true` here. @example true */
+      isOk: true;
+
+      /** The open pull requests that touch the spec. @example [] */
+      pullRequests: SpecPullRequest[];
+    }
+  | Failure
+> {
   const listAnswer = await client.listAll(
     `/repos/${pin.repo}/pulls?state=open`
   );

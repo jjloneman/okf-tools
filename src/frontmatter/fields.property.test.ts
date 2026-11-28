@@ -35,7 +35,13 @@ type RecordModel = {
    *
    * @example `[{ key: "title", value: "A" }]`
    */
-  fields: { key: string; value: string }[];
+  fields: {
+    /** The field's key. @example "title" */
+    key: string;
+
+    /** The field's value, as plain text. @example "A" */
+    value: string;
+  }[];
 
   /**
    * How far every top-level key is indented.
@@ -153,7 +159,18 @@ const RECORD_ARB: fc.Arbitrary<RecordModel> = fc
 
 /** Check the promises every edit keeps, for one record and its fields. */
 function checkEdit(params: {
+  /**
+   * The writes to make, in order.
+   *
+   * @example `[{ key: "status", value: "x" }]`
+   */
   fields: readonly FieldWrite[];
+
+  /**
+   * The record the writes are made to.
+   *
+   * @example `{ body: "\n# Title\n", … }`
+   */
   model: RecordModel;
 }): void {
   const { fields, model } = params;
@@ -226,8 +243,17 @@ function renderRecord(model: RecordModel): string {
 
 /** Lay out one field the edits may write, or nothing when it's absent. */
 function renderValue(params: {
+  /** The field's key. @example "title" */
   key: string;
+
+  /**
+   * How the field's value is written, or `"absent"` for no field.
+   *
+   * @example "plain"
+   */
   layout: ValueLayout;
+
+  /** The value to write. @example "A" */
   value: string;
 }): string[] {
   const { key, layout, value } = params;

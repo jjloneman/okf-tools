@@ -291,7 +291,10 @@ export function refusedRecord(type: string): string {
  * - Its own `beforeEach` runs before any the file registers later, so those
  *   can already fill the repo.
  */
-export function useTestRepo(): { repo: TestRepo } {
+export function useTestRepo(): {
+  /** The current test's scratch repo. @example `createTestRepo()` */
+  repo: TestRepo;
+} {
   let current: TestRepo | undefined;
 
   beforeEach(() => {
@@ -335,7 +338,13 @@ export function useTestRepo(): { repo: TestRepo } {
 }
 
 /** A fabricated record signed off by `by` after it was generated. */
-export function verifiedRecord(params: { by: string; title: string }): string {
+export function verifiedRecord(params: {
+  /** Who signed the record off. @example "human:jjloneman" */
+  by: string;
+
+  /** The record's `title`. @example "What every export promises" */
+  title: string;
+}): string {
   const { by, title } = params;
 
   return record([

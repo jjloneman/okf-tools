@@ -504,7 +504,17 @@ export type ParsedGuideArgs =
        */
       kind: "guide";
     }
-  | Extract<ParsedArgs, { kind: "help" | "invalid" }>;
+  | Extract<
+      ParsedArgs,
+      {
+        /**
+         * The arguments asked for help, or aren't valid.
+         *
+         * @example "help"
+         */
+        kind: "help" | "invalid";
+      }
+    >;
 
 /** How to call `okf guide`, printed for its `--help` and after a usage error. */
 export const GUIDE_USAGE = `usage: okf guide
@@ -1210,8 +1220,13 @@ export function parseTagsArgs(
  * @returns the problem, or `undefined` when there is none.
  */
 function findBundlesProblem(params: {
+  /** The `--bundle` values given. @example ["docs/decisions"] */
   bundles: readonly string[];
+
+  /** The command's name, for the message. @example "okf guide" */
   command: string;
+
+  /** The arguments that aren't flags. @example [] */
   positionals: readonly string[];
 }): string | undefined {
   const { bundles, command, positionals } = params;
@@ -1284,7 +1299,10 @@ function isStatusFormat(format: string): format is StatusFormat {
 
 /** Read `okf check`'s flags under the name the command was run by. */
 function parseCheckCommandArgs(params: {
+  /** The arguments after the command's name. @example ["--strict"] */
   args: readonly string[];
+
+  /** The name the command was run by. @example "okf check" */
   command: "okf check" | "okf format";
 }): ParsedArgs<CheckOptions> {
   const { args, command } = params;

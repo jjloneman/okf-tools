@@ -164,7 +164,17 @@ type ParsedRecord =
   | Refusal;
 
 /** A refusal to edit a record, with its kind and its reason. */
-type Refusal = Extract<RecordVerification, { isOk: false }>;
+type Refusal = Extract<
+  RecordVerification,
+  {
+    /**
+     * Whether the edit can be made; `false` picks the refusals.
+     *
+     * @example false
+     */
+    isOk: false;
+  }
+>;
 
 /**
  * Take a top-level field out of a record, with its whole line or lines, or
@@ -296,8 +306,17 @@ export function writeFields(params: WriteFieldsParams): RecordVerification {
  * @returns why it doesn't, or `undefined` when it does.
  */
 function checkFields(params: {
+  /** The record's frontmatter before the edits, parsed. */
   doc: Frontmatter;
+
+  /**
+   * The record's whole text after the edits.
+   *
+   * @example `"---\nstatus: stable\n---\n"`
+   */
   edited: string;
+
+  /** The fields the edits write. */
   fields: readonly FieldWrite[];
 }): string | undefined {
   const { doc, edited, fields } = params;
@@ -385,8 +404,17 @@ function parseRecord(recordText: string): ParsedRecord {
  *   the value.
  */
 function planFields(params: {
+  /** The fields to write, each named once. */
   fields: readonly FieldWrite[];
+
+  /** The frontmatter's top-level mapping, placed in the text. */
   map: Placed<YAMLMap>;
+
+  /**
+   * The record's text, frontmatter included.
+   *
+   * @example `"---\nstatus: draft\n---\n"`
+   */
   text: string;
 }): FieldsPlan {
   const { fields, map, text } = params;

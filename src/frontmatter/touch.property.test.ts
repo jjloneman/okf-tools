@@ -52,7 +52,13 @@ type RecordModel = {
    *
    * @example `[{ key: "title", value: "A" }]`
    */
-  fields: { key: string; value: string }[];
+  fields: {
+    /** The field's key. @example "title" */
+    key: string;
+
+    /** The field's value. @example "A" */
+    value: string;
+  }[];
 
   /**
    * How `generated` is laid out.
@@ -94,7 +100,15 @@ type RecordModel = {
    *
    * @example `{ index: 0, value: "stable" }`
    */
-  status: { index: number; value: string } | undefined;
+  status:
+    | {
+        /** Where the status goes among the fields. @example 0 */
+        index: number;
+
+        /** The status's value. @example "stable" */
+        value: string;
+      }
+    | undefined;
 };
 
 /*

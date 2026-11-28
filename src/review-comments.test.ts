@@ -89,7 +89,13 @@ async function runAgainst(params: {
 
   /** The event the run is for. @example `{ push: {} }` */
   event?: unknown;
-}): Promise<{ code: number; requests: FakeRequest[] }> {
+}): Promise<{
+  /** The exit code the run returned. @example 0 */
+  code: number;
+
+  /** The requests the fake GitHub received. @example [] */
+  requests: FakeRequest[];
+}> {
   const {
     answers,
     drafts = [DRAFT],

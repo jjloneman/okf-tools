@@ -30,7 +30,10 @@ import {
  *   removes the record again.
  */
 export function runNew(params: {
+  /** The repo, config, and bundles the command runs over. */
   context: BundleContext;
+
+  /** The parsed `okf new` arguments. */
   options: NewOptions;
 }): ExitCode {
   const { context, options } = params;

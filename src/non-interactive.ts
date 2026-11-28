@@ -72,7 +72,18 @@ type LoadResult =
  *   committing run then commits it as it is.
  */
 export function runNonInteractive(params: {
+  /**
+   * The run's repo, signer, and flags.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: RunContext;
+
+  /**
+   * Which records to verify: the changed ones, or those named.
+   *
+   * @example `{ isChanged: true, recordPaths: [] }`
+   */
   options: Pick<CliOptions, "isChanged" | "recordPaths">;
 }): ExitCode {
   const { context, options } = params;
@@ -136,9 +147,27 @@ export function runNonInteractive(params: {
 
 /** Edit, then commit unless told not to, reporting each step. */
 function applySelection(params: {
+  /**
+   * The run's repo, signer, and flags.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: RunContext;
+  /** The records chosen to sign off. @example [] */
   selected: readonly Candidate[];
+
+  /**
+   * What `git status` reported for the records, when loading asked.
+   *
+   * @example new Set(["kb/a.md"])
+   */
   statusPaths: ReadonlySet<string> | undefined;
+
+  /**
+   * The sign-offs already made but not yet committed.
+   *
+   * @example `{ paths: new Set(), signOffOnlyPaths: new Set() }`
+   */
   uncommitted: UncommittedSignOffs;
 }): ExitCode {
   const { context, selected, uncommitted } = params;
@@ -244,7 +273,13 @@ function loadChanged(context: RunContext): LoadResult {
 
 /** Load the records named on the command line. */
 function loadNamed(params: {
+  /**
+   * The run's repo, signer, and flags.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: RunContext;
+  /** The records named on the command line, as typed. @example ["kb/a.md"] */
   recordPaths: readonly string[];
 }): LoadResult {
   const { context, recordPaths } = params;
@@ -285,8 +320,20 @@ function loadNamed(params: {
  *   run that never commits never needs `git status`.
  */
 function readChosenStatus(params: {
+  /**
+   * The run's repo, signer, and flags.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: RunContext;
+  /** The records chosen to sign off. @example [] */
   selected: readonly Candidate[];
+
+  /**
+   * What `git status` reported for the records, when loading asked.
+   *
+   * @example new Set(["kb/a.md"])
+   */
   statusPaths: ReadonlySet<string> | undefined;
 }): Outcome<ReadonlySet<string>> {
   const { context, selected, statusPaths } = params;

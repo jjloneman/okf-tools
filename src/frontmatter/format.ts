@@ -100,7 +100,13 @@ type WrittenSource = {
    *
    * @example `{ end: 64, start: 12 }`
    */
-  place: { end: number; start: number };
+  place: {
+    /** The index just past the entry's text. @example 64 */
+    end: number;
+
+    /** The index where the entry's text starts. @example 12 */
+    start: number;
+  };
 
   /**
    * The entry exactly as written, from its first key to its last value.
@@ -157,10 +163,31 @@ const MOVABLE_TYPES: ReadonlySet<Scalar["type"]> = new Set([
  * @returns why it doesn't, or `undefined` when it does.
  */
 export function checkFormatted(params: {
+  /**
+   * The record's frontmatter before it was formatted.
+   *
+   * @example `parseFrontmatter(text)`
+   */
   doc: Frontmatter;
+
+  /**
+   * The frontmatter text after formatting, which is checked against the
+   * original.
+   *
+   * @example "id: spec"
+   */
   edited: string;
+
+  /**
+   * The order to put the top-level keys in, or `undefined` to leave them.
+   *
+   * @example `["id", "tags"]`
+   */
   keyOrder: readonly string[] | undefined;
+
+  /** Whether `sources` was sorted by `id`. @example true */
   shouldSortSources: boolean;
+  /** Whether `tags` was sorted. @example true */
   shouldSortTags: boolean;
 }): string | undefined {
   const { doc, edited, keyOrder, shouldSortSources, shouldSortTags } = params;
@@ -311,7 +338,9 @@ export function formatRecord(params: FormatRecordParams): RecordVerification {
 
 /** Order key names: the ones `keyOrder` lists first, then the rest. */
 export function orderKeyNames(params: {
+  /** The key names to put first, in order. @example `["id", "tags"]` */
   keyOrder: readonly string[];
+  /** The key names to order. @example `["tags", "id"]` */
   names: readonly string[];
 }): string[] {
   const { keyOrder, names } = params;
@@ -328,10 +357,31 @@ export function orderKeyNames(params: {
  * @returns why they differ, or `undefined` when they don't.
  */
 function compareFormatted(params: {
+  /**
+   * The frontmatter before it was formatted.
+   *
+   * @example `parseFrontmatter(text)`
+   */
   doc: Frontmatter;
+
+  /**
+   * The frontmatter after it was formatted.
+   *
+   * @example `parseFrontmatter(edited)`
+   */
   editedDoc: Frontmatter;
+
+  /**
+   * The order the top-level keys should now be in, or `undefined` to expect
+   * them unmoved.
+   *
+   * @example `["id", "tags"]`
+   */
   keyOrder: readonly string[] | undefined;
+
+  /** Whether `sources` should now be sorted by `id`. @example true */
   shouldSortSources: boolean;
+  /** Whether `tags` should now be sorted. @example true */
   shouldSortTags: boolean;
 }): string | undefined {
   const { doc, editedDoc, keyOrder, shouldSortSources, shouldSortTags } =
@@ -353,9 +403,12 @@ function compareFormatted(params: {
   // The sort refuses an entry that isn't a mapping with a single-value `id`,
   // so a list it sorted holds only those; `sort` is stable, as it is.
   if (shouldSortSources && Array.isArray(sources)) {
-    expected[SOURCE_KEYS.sources] = [...(sources as { id: string }[])].sort(
-      (left, right) => compareTags(left.id, right.id)
-    );
+    expected[SOURCE_KEYS.sources] = [
+      ...(sources as {
+        /** The source's `id`. @example "spec" */
+        id: string;
+      }[]),
+    ].sort((left, right) => compareTags(left.id, right.id));
   }
 
   const formatted = editedDoc.toJS() as Record<string, unknown>;
@@ -393,8 +446,11 @@ function compareTags(left: string, right: string): number {
  *   `- tag`, and a comment after a flow list moves up to the `tags:` line.
  */
 function formatTags(params: {
+  /** Whether to rewrite a flow list as a block list. @example true */
   shouldBlockTags: boolean;
+  /** Whether to sort the tags. @example true */
   shouldSortTags: boolean;
+  /** The frontmatter text to format. @example "tags: [b, a]" */
   text: string;
 }): Outcome<string> {
   const { shouldBlockTags, shouldSortTags, text } = params;
@@ -501,7 +557,13 @@ function hasAnchorOrAlias(node: Node): boolean {
  *
  * - A comment at the left edge heads the next top-level key, so it stays.
  */
-function hasTrailingComment(params: { index: number; text: string }): boolean {
+function hasTrailingComment(params: {
+  /** The index just past the list's last entry. @example 64 */
+  index: number;
+
+  /** The frontmatter text. @example "tags: [a]" */
+  text: string;
+}): boolean {
   const { index, text } = params;
   const [rest = "", ...below] = text.slice(index).split(LF);
   const next = below.find((line) => line.trim() !== "");
@@ -516,12 +578,25 @@ function hasTrailingComment(params: { index: number; text: string }): boolean {
  * - Lines before the first key stay where they are.
  */
 function orderKeys(params: {
+  /** The names to put first, in order. @example `["id", "tags"]` */
   keyOrder: readonly string[];
+
+  /**
+   * The frontmatter text whose top-level keys are moved.
+   *
+   * @example `"tags: [a]\nid: spec"`
+   */
   text: string;
 }): Outcome<string> {
   const { keyOrder, text } = params;
   const map = parseFrontmatter(text).contents as Placed<YAMLMap>;
-  const keys: { name: string; start: number }[] = [];
+  const keys: {
+    /** The key's name. @example "tags" */
+    name: string;
+
+    /** The index where the key starts. @example 12 */
+    start: number;
+  }[] = [];
 
   for (const { key } of map.items) {
     const name = readString(key);
@@ -593,8 +668,17 @@ function readKeyNames(doc: Frontmatter): string[] {
  * entries can't be moved as they are.
  */
 function readWrittenSources(params: {
+  /** The index where the `sources` key ends, before its entries. @example 12 */
   keyEnd: number;
+
+  /**
+   * The `sources` list, with where it sits in the text.
+   *
+   * @example `{ items: [], range: [8, 40, 40] }`
+   */
   seq: Placed<YAMLSeq>;
+
+  /** The frontmatter text. @example `"sources:\n  - id: spec"` */
   text: string;
 }): Outcome<WrittenSource[]> {
   const { keyEnd, seq, text } = params;
@@ -680,7 +764,14 @@ function readWrittenSources(params: {
  * moved as they are.
  */
 function readWrittenTags(params: {
+  /**
+   * The `tags` list, with where it sits in the text.
+   *
+   * @example `{ items: [], range: [0, 12, 12] }`
+   */
   seq: Placed<YAMLSeq>;
+
+  /** The frontmatter text. @example "tags: [a, b]" */
   text: string;
 }): Outcome<WrittenTag[]> {
   const { seq, text } = params;

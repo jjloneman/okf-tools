@@ -132,8 +132,21 @@ function maskInlineCode(content: string): string {
  * @returns the open fence after this line, or `undefined` once it closes.
  */
 function trackFence(params: {
+  /**
+   * The fence still open before this line, or `undefined` outside one.
+   *
+   * @example "~~~"
+   */
   fence: string | undefined;
+
+  /** The fence this line opens, if it is one. @example "~~~" */
   fenceMark: string | undefined;
+
+  /**
+   * The line, split from its line break.
+   *
+   * @example `{ content: "~~~", ending: "" }`
+   */
   line: BodyLine;
 }): string | undefined {
   const { fence, fenceMark, line } = params;

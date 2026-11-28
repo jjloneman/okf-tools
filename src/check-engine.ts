@@ -333,7 +333,23 @@ export type FileChange = {
    *
    * @example `{ hash: "1a2b3c4d…", shortHash: "1a2b3c4" }`
    */
-  commit: { hash: string; shortHash: string } | undefined;
+  commit:
+    | {
+        /**
+         * The full hash.
+         *
+         * @example "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b"
+         */
+        hash: string;
+
+        /**
+         * The abbreviated hash.
+         *
+         * @example "1a2b3c4"
+         */
+        shortHash: string;
+      }
+    | undefined;
 };
 
 /** What OKF makes of a Markdown file by its name. */
@@ -597,14 +613,62 @@ export function buildCheckReport(params: {
 
 /** Read a Markdown file once, for every rule to check. */
 export function readCheckedFile(params: {
+  /**
+   * The file's text at the commit the branch is judged against.
+   *
+   * @example `"---\ntype: Decision\n---\n"`
+   */
   baseText?: string | undefined;
+
+  /**
+   * The folder of the bundle that holds the file, from the repo root.
+   *
+   * @example "docs/decisions"
+   */
   bundleDir: string;
+
+  /**
+   * Whether a path from the repo root names a file or folder that exists.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
   doesExist: (filePath: string) => boolean;
+
+  /**
+   * The file's path from the repo root.
+   *
+   * @example "docs/decisions/a.md"
+   */
   filePath: string;
+
+  /**
+   * Whether a change to a path is the branch's own, when it differs from
+   * counting only uncommitted changes.
+   *
+   * @example `({ commit }) => commit === undefined`
+   */
   isOnBranch?: ((change: FileChange) => boolean) | undefined;
+
+  /**
+   * The changes git knows to a path from the repo root.
+   *
+   * @example `(filePath) => changes.get(filePath) ?? []`
+   */
   readChanges?: ((filePath: string) => readonly FileChange[]) | undefined;
+
+  /**
+   * The commits to cited paths that the record's own history doesn't hold.
+   *
+   * @example `(filePath) => unseen.get(filePath)`
+   */
   readUnseenCommits?:
     ((filePath: string) => undefined | UnseenCommits) | undefined;
+
+  /**
+   * The file's text, as read.
+   *
+   * @example `"---\ntype: Decision\n---\n"`
+   */
   text: string;
 }): CheckedFile {
   const {
@@ -644,7 +708,10 @@ export function readCheckedFile(params: {
  * fence when it has none to point at.
  */
 export function readNodeLine(params: {
+  /** The file the node is in. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+
+  /** The parsed YAML node to find. @example doc.get("title", true) */
   node: unknown;
 }): number {
   const { file, node } = params;
@@ -668,7 +735,10 @@ function compareFindings(left: CheckFinding, right: CheckFinding): number {
 
 /** Count the findings at one severity. */
 function countSeverity(params: {
+  /** The findings to count. @example [] */
   findings: readonly CheckFinding[];
+
+  /** The severity to count. @example "warning" */
   severity: CheckSeverity;
 }): number {
   const { findings, severity } = params;
@@ -730,7 +800,10 @@ function findAnchorOffsets(params: {
  *   when nothing else is wrong.
  */
 function findParseProblem(params: {
+  /** The parsed frontmatter block. @example parseFrontmatter(block.text) */
   doc: Document;
+
+  /** The frontmatter block's text. @example `"type: Decision\n"` */
   text: string;
 }): ParseProblem | undefined {
   const { doc, text } = params;
@@ -816,7 +889,10 @@ function readErrorProblem(error: YAMLError): ParseProblem {
  *   or a `----` break isn't taken for broken frontmatter.
  */
 function readFrontmatterState(params: {
+  /** Whether the file's first line is exactly `---`. @example true */
   doesOpenWithFence: boolean;
+
+  /** The file's whole text. @example `"---\ntype: Decision\n---\n"` */
   text: string;
 }): FrontmatterState {
   const { doesOpenWithFence, text } = params;
@@ -871,7 +947,13 @@ function readKind(name: string): FileKind {
 }
 
 /** Find the 1-based line a position in a text is on. */
-function toLine(params: { index: number; text: string }): number {
+function toLine(params: {
+  /** The position, as an offset into the text. @example 12 */
+  index: number;
+
+  /** The text the position is in. @example `"a\nb\nc"` */
+  text: string;
+}): number {
   const { index, text } = params;
 
   return text.slice(0, index).split("\n").length;

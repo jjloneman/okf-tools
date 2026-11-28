@@ -99,7 +99,13 @@ export type HouseRules = {
    *
    * @example `{ level: "warn", order: ["type", "title", "description"] }`
    */
-  "key-order"?: { level: HouseLevel; order: readonly string[] };
+  "key-order"?: {
+    /** How serious a finding is. @example "warn" */
+    level: HouseLevel;
+
+    /** The keys, in the order they belong. @example ["type", "title"] */
+    order: readonly string[];
+  };
 
   /**
    * A `sources` entry no footnote in the body cites by its `id`.
@@ -120,7 +126,16 @@ export type HouseRules = {
    *
    * @example `{ level: "warn", max: 10, min: 5 }`
    */
-  "tags-count"?: { level: HouseLevel; max: number; min: number };
+  "tags-count"?: {
+    /** How serious a finding is. @example "warn" */
+    level: HouseLevel;
+
+    /** The most tags a record may have. @example 10 */
+    max: number;
+
+    /** The fewest tags a record may have. @example 5 */
+    min: number;
+  };
 
   /**
    * A tag that isn't kebab-case.
@@ -134,7 +149,13 @@ export type HouseRules = {
    *
    * @example `{ layout: "block", level: "warn" }`
    */
-  "tags-layout"?: { layout: TagsLayout; level: HouseLevel };
+  "tags-layout"?: {
+    /** How `tags` must be written. @example "block" */
+    layout: TagsLayout;
+
+    /** How serious a finding is. @example "warn" */
+    level: HouseLevel;
+  };
 
   /**
    * A record with no tags.
@@ -155,7 +176,13 @@ export type HouseRules = {
    *
    * @example `{ level: "error", tags: ["checks", "cli"] }`
    */
-  "tags-vocabulary"?: { level: HouseLevel; tags: readonly string[] };
+  "tags-vocabulary"?: {
+    /** How serious a finding is. @example "error" */
+    level: HouseLevel;
+
+    /** The tags a record may use. @example ["checks", "cli"] */
+    tags: readonly string[];
+  };
 
   /**
    * A `[[wikilink]]` in a body, which OKF doesn't read as a link (§6.1).
@@ -279,9 +306,16 @@ const WIKILINK = /\[\[[^\n\]]+\]\]/gu;
 /** Every house rule, by name: its code, and what it checks once on. */
 const HOUSE_RULES: {
   readonly [Name in HouseRuleName]: {
+    /**
+     * Builds the rule's checks from the repo's setting for it.
+     *
+     * @example `(setting) => ({ checkFile: … })`
+     */
     build: (
       setting: NonNullable<HouseRules[Name]>
     ) => Pick<CheckRule, "checkBundle" | "checkFile">;
+
+    /** The code `okf check` reports its findings under. @example "H002" */
     code: string;
   };
 } = {
@@ -516,7 +550,10 @@ export function buildHouseRules(rules: HouseRules): CheckRule[] {
  *   judged.
  */
 export function judgeIndexes(bundle: CheckedBundle): {
+  /** Where the index differs from what `okf index` would write. @example [] */
   found: ReturnType<typeof findIndexDrift>;
+
+  /** The index's path from the repo root. @example "kb/index.md" */
   indexPath: string;
 }[] {
   const indexes = new Map(
@@ -589,7 +626,14 @@ export function readHouseRules(value: unknown): HouseRulesResult {
 
 /** Build one house rule when the repo turned it on. */
 function buildHouseRule<Name extends HouseRuleName>(params: {
+  /** The rule's name. @example "tags-sorted" */
   name: Name;
+
+  /**
+   * The repo's settings, narrowed to this rule.
+   *
+   * @example `{ "tags-sorted": "warn" }`
+   */
   rules: Pick<HouseRules, Name>;
 }): CheckRule[] {
   const { name, rules } = params;
@@ -610,7 +654,13 @@ function buildHouseRule<Name extends HouseRuleName>(params: {
  * write, in one way: a missing record on the record, a line on the index.
  */
 function checkIndexes(params: {
+  /**
+   * The bundle whose indexes are judged.
+   *
+   * @example `{ bundleDir: "docs/decisions", files: […] }`
+   */
   bundle: CheckedBundle;
+  /** The kind of drift this rule reports. @example "missing" */
   kind: IndexDrift["kind"];
 }): BundleHit[] {
   const { bundle, kind } = params;
@@ -721,7 +771,9 @@ function checkIssueLinks(params: {
  * that belongs where another sits.
  */
 function checkKeyOrder(params: {
+  /** The keys, in the order they belong. @example ["type", "title"] */
   order: readonly string[];
+  /** The record, parsed. @example `{ file, get: (key) => …, … }` */
   parsed: ParsedFile;
 }): RuleHit[] {
   const { order, parsed } = params;
@@ -757,7 +809,14 @@ function checkKeyOrder(params: {
  * the files a branch changed.
  */
 function describeDrift(params: {
+  /**
+   * Where the index differs from its record.
+   *
+   * @example `{ kind: "stale", line: 7, recordPath: "kb/a.md" }`
+   */
   drift: IndexDrift;
+
+  /** The index's path from the repo root. @example "kb/index.md" */
   indexPath: string;
 }): BundleHit {
   const { drift, indexPath } = params;
@@ -776,8 +835,15 @@ function describeDrift(params: {
  * `index.md` in its folder or one above it, up to the bundle's own.
  */
 function findNearestIndex(params: {
+  /**
+   * The bundle the record is in.
+   *
+   * @example `{ bundleDir: "docs/decisions", files: […] }`
+   */
   bundle: CheckedBundle;
+  /** The record's folder, from the repo root. @example "kb/notes" */
   folder: string;
+  /** The bundle's index files, by path. @example new Map() */
   indexes: ReadonlyMap<string, CheckedFile>;
 }): string | undefined {
   const { bundle, folder, indexes } = params;
@@ -797,8 +863,11 @@ function findNearestIndex(params: {
  * passing over an item that isn't a single value.
  */
 function findUnsorted(params: {
+  /** The file the items are in. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+  /** The items to check, in file order. @example [] */
   items: readonly TagItem[];
+  /** What the items are, for the finding's message. @example "tags" */
   what: string;
 }): RuleHit[] {
   const { file, items, what } = params;
@@ -846,11 +915,41 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 /** Read one rule's setting, or `undefined` for `off`, or why it's refused. */
 function readHouseRule(params: {
+  /** The rule's name, as written in the config. @example "tags-sorted" */
   name: string;
+  /** Its setting, as written. @example "warn" */
   setting: unknown;
 }):
-  | { isOk: false; reason: string }
-  | { isOk: true; rule: HouseRules[HouseRuleName] } {
+  | {
+      /**
+       * Whether the setting was read; `false` here.
+       *
+       * @example false
+       */
+      isOk: false;
+
+      /**
+       * Why it was refused.
+       *
+       * @example "unknown rule name"
+       */
+      reason: string;
+    }
+  | {
+      /**
+       * Whether the setting was read; `true` here.
+       *
+       * @example true
+       */
+      isOk: true;
+
+      /**
+       * The rule's setting, read against its own shape.
+       *
+       * @example "warn"
+       */
+      rule: HouseRules[HouseRuleName];
+    } {
   const { name, setting } = params;
 
   if (!isHouseRuleName(name)) {
@@ -946,12 +1045,43 @@ function readIssueNumber(params: {
 
 /** Read a turned-on rule's options against its own shape. */
 function readRuleOptions(params: {
+  /** The rule's level, already read. @example "warn" */
   level: HouseLevel;
+  /** The rule's name. @example "tags-count" */
   name: HouseRuleName;
+  /** The rule's options, as written. @example `{ max: 10, min: 5 }` */
   options: Record<string, unknown>;
 }):
-  | { isOk: false; reason: string }
-  | { isOk: true; rule: HouseRules[HouseRuleName] } {
+  | {
+      /**
+       * Whether the setting was read; `false` here.
+       *
+       * @example false
+       */
+      isOk: false;
+
+      /**
+       * Why it was refused.
+       *
+       * @example "unknown rule name"
+       */
+      reason: string;
+    }
+  | {
+      /**
+       * Whether the setting was read; `true` here.
+       *
+       * @example true
+       */
+      isOk: true;
+
+      /**
+       * The rule's setting, read against its own shape.
+       *
+       * @example "warn"
+       */
+      rule: HouseRules[HouseRuleName];
+    } {
   const { level, name, options } = params;
 
   if (name === "issue-links") {
