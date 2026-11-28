@@ -51,6 +51,11 @@ As of 2026-11-25, from `src/check.ts`[^check], `src/check-engine.ts`[^check-engi
   - As of 2026-11-28, an alias whose anchor isn't set before it, below it or nowhere, is an `E002` too (#164): the yaml package parses it without an error, but can't load it[^frontmatter-shared], and PyYAML raises on it, which `validate.py` reports as `E002`. `okf check` puts it on the alias's line, where `validate.py` puts every `E002` on line 1.
   - As of 2026-11-28, an anchor set a second time, such as `title: &t A` above `description: &t B`, is an `E002` too (#169), on the line of its second `&`[^check-engine]: PyYAML refuses it (tried, PyYAML 6.0.3), which `validate.py` reports as `E002`.
     - **Rejected:** YAML 1.2's reading, which lets an anchor be set again and is how the yaml package reads it. The spec says only that frontmatter is valid YAML, but a record `okf check` passes would then fail upstream's checker, and an anchor set twice is never needed in frontmatter.
+    - **Its second `&` is read from the yaml package's tokens** (#186)[^check-engine]: the block is parsed again into the parser's CST, whose tokens give each `&` that sets an anchor where it starts, so a comment or a quoted string naming the anchor is never taken for it. Which anchor is set twice still comes from the finder in `src/frontmatter/shared.ts`[^frontmatter-shared] the edits share.
+      - **Rejected:** searching the text back from the node that sets it again. A block collection's range starts at its first key, after any comment, so a comment naming the anchor, or that key's own anchor of the same name, took the finding (tried on 2026-11-28).
+      - **Rejected:** the node's own `srcToken`, kept with `keepSourceTokens`. A node's token holds no anchor, which sits in its parent's tokens, so reading it needs a case for each kind of parent, and the root has none.
+      - **Rejected:** a forward search that skips comments. It would still have to skip a quoted string or a block scalar that names the anchor, which the tokens already do.
+    - An alias needs none of this: it's one token, so its range starts at its own `*`, and a comment beside it never moves it.
   - **When frontmatter has more than one problem, `okf check` reports the code `validate.py` does** (#169)[^check-engine]. PyYAML reads the whole block before it builds a value, so a syntax error, an alias whose anchor isn't set before it, or an anchor set again is reported first, whichever comes first in the text, as an `E002`; a key given twice is an `E007` only when nothing else is wrong.
     - Among the `E002`s, the reason and line can still differ from `validate.py`'s, since the yaml package doesn't always place a syntax error where PyYAML gives up.
     - As of 2026-11-28, `okf verify` and the other edits refuse an anchor set twice before any edit, found by the same finder in `src/frontmatter/shared.ts`[^frontmatter-shared], so they never write a record this rule fails (#177; see [How okf-verify writes and commits records](writes.md)).
@@ -92,6 +97,7 @@ As of 2026-11-25, from `src/check.ts`[^check], `src/check-engine.ts`[^check-engi
 - [#164](https://github.com/jjloneman/okf-tools/issues/164) — an alias before its anchor, reported as `E002`.
 - [#169](https://github.com/jjloneman/okf-tools/issues/169) — an anchor set twice, reported as `E002`, and which of several problems is reported.
 - [#177](https://github.com/jjloneman/okf-tools/issues/177) — refusing an anchor set twice before an edit, as `okf check` now reports it.
+- [#186](https://github.com/jjloneman/okf-tools/issues/186) — placing an anchor set twice at its own `&`, not at a comment naming it.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
