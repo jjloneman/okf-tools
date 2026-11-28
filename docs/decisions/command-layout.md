@@ -20,8 +20,8 @@ sources:
   - id: output
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:13:02Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
 verified: { by: human:jjloneman, at: 2026-11-26T22:59:21Z }
 ---
 

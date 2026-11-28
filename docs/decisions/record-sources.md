@@ -16,8 +16,8 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T08:15:50Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
 verified: { by: human:jjloneman, at: 2026-11-27T23:20:58Z }
 ---
 

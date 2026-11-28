@@ -24,8 +24,8 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T09:22:45Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
 verified: { by: human:jjloneman, at: 2026-11-28T09:56:47Z }
 ---
 

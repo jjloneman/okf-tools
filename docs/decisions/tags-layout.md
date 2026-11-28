@@ -27,8 +27,8 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T08:43:00Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
 verified: { by: human:jjloneman, at: 2026-11-28T08:52:55Z }
 ---
 
