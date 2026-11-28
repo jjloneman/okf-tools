@@ -10,15 +10,17 @@
  *   `verify` read a record's values alike.
  *
  * - `check` also refuses what upstream's PyYAML refuses and the yaml package
- *   reads, such as an anchor set twice, which `verify` still accepts.
+ *   reads, such as an anchor set twice, which the edits refuse too.
  */
 import type { Document, YAMLError, YAMLMap } from "yaml";
 
-import { isMap, isNode, visit } from "yaml";
+import { isMap, isNode } from "yaml";
 
 import {
+  describeRepeatedAnchor,
   describeUnresolvedAlias,
   findFenceProblem,
+  findRepeatedAnchor,
   findUnresolvedAlias,
   isPlaced,
   parseFrontmatter,
@@ -675,48 +677,6 @@ function countSeverity(params: {
 }
 
 /**
- * Find the first anchor set a second time, which YAML 1.2 allows and the yaml
- * package reads without an error, though PyYAML refuses it.
- *
- * - It's placed at the second `&` that sets the anchor, since a node's range
- *   starts after its anchor, on the next line for a block collection.
- */
-function findAnchorProblem(params: {
-  doc: Document;
-  text: string;
-}): ParseProblem | undefined {
-  const { doc, text } = params;
-  const anchors = new Set<string>();
-  let found: ParseProblem | undefined;
-
-  visit(doc, {
-    Node(_key, node) {
-      const { anchor } = node;
-
-      if (anchor === undefined || !isPlaced(node)) {
-        return undefined;
-      }
-
-      if (anchors.has(anchor)) {
-        found = {
-          index: text.lastIndexOf(`&${anchor}`, node.range[0]),
-          isDuplicateKey: false,
-          reason: `the anchor \`&${anchor}\` is set a second time`,
-        };
-
-        return visit.BREAK;
-      }
-
-      anchors.add(anchor);
-
-      return undefined;
-    },
-  });
-
-  return found;
-}
-
-/**
  * Find what stops a frontmatter block loading as upstream's `validate.py`
  * loads it with PyYAML, or `undefined` when nothing does.
  *
@@ -742,7 +702,7 @@ function findParseProblem(params: {
           reason: describeUnresolvedAlias(alias),
         }
       : undefined,
-    findAnchorProblem({ doc, text }),
+    readAnchorProblem({ doc, text }),
   ].filter((problem) => problem !== undefined);
 
   return problems.sort(
@@ -750,6 +710,32 @@ function findParseProblem(params: {
       Number(left.isDuplicateKey) - Number(right.isDuplicateKey) ||
       left.index - right.index
   )[0];
+}
+
+/**
+ * Read the first anchor set a second time as a problem.
+ *
+ * - It's placed at the second `&` that sets the anchor, since a node's range
+ *   starts after its anchor, on the next line for a block collection.
+ */
+function readAnchorProblem(params: {
+  doc: Document;
+  text: string;
+}): ParseProblem | undefined {
+  const { doc, text } = params;
+  const repeated = findRepeatedAnchor(doc);
+
+  if (repeated === undefined) {
+    return undefined;
+  }
+
+  const { anchor, node } = repeated;
+
+  return {
+    index: text.lastIndexOf(`&${anchor}`, node.range[0]),
+    isDuplicateKey: false,
+    reason: describeRepeatedAnchor(anchor),
+  };
 }
 
 /** Read one of the yaml package's errors as a problem, on one line. */

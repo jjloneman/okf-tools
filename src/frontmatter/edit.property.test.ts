@@ -41,7 +41,7 @@ type EntryModel = {
   /**
    * An anchor or tag on the first key, when written as a block mapping.
    *
-   * @example "&k "
+   * @example "&key "
    */
   keyProperty: string;
 
@@ -63,7 +63,8 @@ type FieldModel = {
   key: string;
 
   /**
-   * An anchor or tag on the key, which the edits must indent past.
+   * An anchor or tag on the key, which the edits must indent past, each
+   * `&key` numbered once the record is written.
    *
    * @example "!!str "
    */
@@ -330,6 +331,8 @@ type VerifiedModel =
 const AT = "2026-10-02T13:30:00Z";
 const BODY = "\n# Title\n\nBody text.\n";
 const HAND_EDIT_HINT = "; edit the record by hand";
+/** The anchor a key may carry, numbered in each record so none repeats. */
+const KEY_ANCHOR = "&key";
 const LATER_AT = "2026-10-03T08:15:00Z";
 const OLD_ATS = ["2026-09-01T00:00:00Z", "2026-09-28T09:00:00Z"];
 const RUN_OPTIONS = { numRuns: 400, seed: 13 };
@@ -337,10 +340,10 @@ const RUN_OPTIONS = { numRuns: 400, seed: 13 };
 /** Ten years in milliseconds, the most the clock lags a generation by. */
 const TEN_YEARS_MS = 10 * 365 * 24 * 60 * 60 * 1000;
 
-/** Names that are safe unquoted, in flow and block context alike. */
 /** The comment line that trails an inline entry, in the generated layouts. */
 const TRAILING_COMMENT = "  # theirs";
 
+/** Names that are safe unquoted, in flow and block context alike. */
 const SAFE_NAMES = ["claude-code/model", "human:jjloneman", "human:someone"];
 
 /** Names YAML would misread unquoted, so they're always quoted. */
@@ -561,7 +564,7 @@ function verifiedArb(verifiedBy: string): fc.Arbitrary<VerifiedModel> {
 }
 
 /** No mark on a key, mostly, or an anchor or tag the edits must indent past. */
-const KEY_PROPERTY_ARB = fc.constantFrom("", "", "&k ", "!!str ");
+const KEY_PROPERTY_ARB = fc.constantFrom("", "", `${KEY_ANCHOR} `, "!!str ");
 
 /** A field other than `status` and `verified`. */
 const FIELD_ARB: fc.Arbitrary<FieldModel> = fc.oneof(
@@ -760,6 +763,22 @@ function isSubsequence(params: {
   return position === params.needle.length;
 }
 
+/**
+ * Number each key's anchor in a record's lines, since an anchor set a second
+ * time is refused before any edit.
+ */
+function numberKeyAnchors(lines: readonly string[]): string[] {
+  let count = 0;
+
+  return lines.map((line) =>
+    line.replaceAll(`${KEY_ANCHOR} `, () => {
+      count += 1;
+
+      return `${KEY_ANCHOR}${String(count)} `;
+    })
+  );
+}
+
 /** Read a record's frontmatter as YAML's failsafe schema means it. */
 function readMeaning(text: string): unknown {
   const frontmatter =
@@ -825,12 +844,13 @@ function render(model: RecordModel): Rendered {
   ];
 
   const touchable = new Set<number>();
-  const lines = all.map(({ isTouchable, line }, index) => {
+  const numbered = numberKeyAnchors(all.map(({ line }) => line));
+  const lines = all.map(({ isTouchable }, index) => {
     if (isTouchable) {
       touchable.add(index);
     }
 
-    return `${line}${model.lineBreaks[index % model.lineBreaks.length] ?? "\n"}`;
+    return `${numbered[index] ?? ""}${model.lineBreaks[index % model.lineBreaks.length] ?? "\n"}`;
   });
 
   return { lines, touchable };
@@ -1131,7 +1151,7 @@ describe("verifyRecord over generated layouts", () => {
 
           blocks.splice(Math.min(index, blocks.length), 0, fragment);
 
-          const lines = blocks.flat();
+          const lines = numberKeyAnchors(blocks.flat());
 
           const text = `${["---", ...lines, "---"].join(lineBreak)}${BODY}`;
 

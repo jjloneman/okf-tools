@@ -1678,6 +1678,21 @@ describe("verifyRecord", () => {
     });
   });
 
+  test("refuses an anchor set a second time", () => {
+    // Given - one anchor set on two values, which PyYAML refuses to load
+    const text = record(["title: &t A", "description: &t B", "status: draft"]);
+
+    // When - verifying it
+    const result = verifyRecord({ ...VERIFY_OPTIONS, text });
+
+    // Then - refused, naming the anchor `okf check` reports as `E002`
+    expect(result).toStrictEqual({
+      isOk: false,
+      kind: "unsupportedLayout",
+      reason: `the anchor \`&t\` is set a second time; ${HAND_EDIT_HINT}`,
+    });
+  });
+
   test("refuses two collection keys that mean the same", () => {
     // Given - two equal collection keys, whose values a check can't tell apart
     const text = record(["? [a]", ": 1", "? [a]", ": 2", "status: draft"]);
