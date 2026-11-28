@@ -29,9 +29,9 @@ sources:
   - id: index
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
-verified: { by: human:jjloneman, at: 2026-11-28T21:37:45Z }
+verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 ---
 
 # What the library accepts, and how it refuses
