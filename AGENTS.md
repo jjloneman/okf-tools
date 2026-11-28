@@ -131,6 +131,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 ## ✅ Pre-commit checks
 
 - Run `pnpm check` before committing; it rewrites files, so read the diff after.
+  - It ends with `pnpm okf:check`, `okf check --strict` on both bundles as CI runs it, so a record left unstamped after a file it cites changed fails here as `T007`, not first in CI.
 - `pnpm install` points `core.hooksPath` at `.githooks/`: `pre-commit` lints and formats the staged files, and `pre-push` typechecks the project.
 - Don't bypass the hooks (`--no-verify`) without the owner's approval.
 

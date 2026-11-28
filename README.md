@@ -843,11 +843,12 @@ import {
 
 | Script                   | Does                                                    |
 | ------------------------ | ------------------------------------------------------- |
-| `pnpm check`             | Lint with fixes, format, then typecheck.                |
+| `pnpm check`             | Lint with fixes, format, typecheck, then `okf:check`.   |
 | `pnpm test`              | Run the tests.                                          |
 | `pnpm test:coverage`     | Run them with the 100% coverage gate.                   |
 | `pnpm lint:package`      | Build, then run publint and Are the Types Wrong.        |
 | `pnpm okf <command>`     | Run `okf` from source.                                  |
+| `pnpm okf:check`         | Run `okf check --strict` on both bundles, as CI does.   |
 | `pnpm okf:verify`        | Run the CLI from source.                                |
 | `pnpm changeset`         | Add a changeset for the next release.                   |
 | `pnpm changeset --empty` | Add an empty changeset, for a PR that releases nothing. |
