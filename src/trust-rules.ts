@@ -78,6 +78,12 @@ type TrustEvent = {
   node: unknown;
 };
 
+/**
+ * How `T001` opens the clause quoting `okf touch --reason`'s reason, which
+ * the review comment finds the reason by.
+ */
+export const RESTAMP_REASON_LEAD = '; it was re-stamped because "';
+
 /** The severity the draft rule takes under each `okf.drafts` policy. */
 const DRAFT_SEVERITIES = {
   block: "error",
@@ -199,7 +205,7 @@ function checkDraft(file: CheckedFile): RuleHit[] {
     const { clause, sources } = describeTextChange(parsed);
     const reason = readTimestamp(parsed.get(FRONTMATTER_KEYS.restampReason));
     const reasonClause =
-      reason === undefined ? "" : `; it was re-stamped because "${reason}"`;
+      reason === undefined ? "" : `${RESTAMP_REASON_LEAD}${reason}"`;
 
     return [
       {

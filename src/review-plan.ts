@@ -17,6 +17,7 @@ import type {
 
 import { nameSources } from "./cited-sources.ts";
 import { readArray, readPath } from "./json.ts";
+import { RESTAMP_REASON_LEAD } from "./trust-rules.ts";
 
 /** One thing a run does: post, edit, resolve, or annotate instead. */
 export type ReviewAction =
@@ -174,9 +175,6 @@ const RULE_CODE = /\b[EHITW]\d{3}\b/gu;
  */
 const CODE_TOKEN =
   /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z|\b[a-z][a-z0-9-]*:[\w.-]+(?='s\b)|\b(?:generated|verified)\.(?:at|by)\b|\bokf [a-z-]+/gu;
-
-/** How `T001` opens the clause quoting `okf touch --reason`'s reason. */
-const RESTAMP_REASON_LEAD = '; it was re-stamped because "';
 
 /** What follows an `@` so it mentions no one, written as its code point. */
 const ZERO_WIDTH_SPACE = String.fromCodePoint(0x20_0b);
