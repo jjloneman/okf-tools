@@ -14,9 +14,6 @@ tags:
   - timestamps
   - verification
 sources:
-  - id: check
-    resource: ../../src/check.ts
-    title: src/check.ts, the okf check command
   - id: cited-sources
     resource: ../../src/cited-sources.ts
     title: src/cited-sources.ts, the paths a record's sources cite
@@ -52,7 +49,7 @@ verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 
 ## Decision
 
-As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`[^source-rules], `src/spec-rules.ts`[^spec-rules], `src/check.ts`[^check], and `src/config.ts`[^config]:
+As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`[^source-rules], `src/spec-rules.ts`[^spec-rules], `src/check.ts`, and `src/config.ts`[^config]:
 
 - **A sign-off is current as OKF v0.3 counts one**[^okf-spec]: its `at` is at or after `generated.at`, to the whole second, and not ahead of the clock. §5.3's "only current verifications count" is the basis for "changed since sign-off", not house policy.
   - A sign-off ahead of the clock isn't current, as #92 settled for listings.
@@ -94,12 +91,12 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** the author time. A rebase or a cherry-pick keeps it, so a commit written before the record was re-stamped but landed after it read as already seen, and the record never warned about a change it never saw.
     - **Rejected:** counting a commit when either its ancestry or its time says it's new. The time alone is what warned after a rebase, so it still would.
     - A commit that re-stamped the record too is in its history, so it doesn't count, as a squash-merged pull request that re-stamps the record changes both in one commit.
-    - An edit that changes neither `generated` nor `verified` doesn't count as having seen anything: a change to `tags` alone, which keeps `generated` as it was, an `okf format` or `okf migrate` rewrite, or a merge that only took one side's re-stamp. The two are compared by what they mean, at each commit and each of its parents, so a change of layout or key order isn't a re-stamp, and a commit counts only when they differ from every parent's[^check].
+    - An edit that changes neither `generated` nor `verified` doesn't count as having seen anything: a change to `tags` alone, which keeps `generated` as it was, an `okf format` or `okf migrate` rewrite, or a merge that only took one side's re-stamp. The two are compared by what they mean, at each commit and each of its parents, so a change of layout or key order isn't a re-stamp, and a commit counts only when they differ from every parent's[^source-rules].
     - A commit whose parent held frontmatter that can't be read doesn't count, so repairing a broken frontmatter isn't a re-stamp.
     - A commit that added the record counts, a `git mv` included, since the history is read without following renames, so a moved record's sources aren't checked against what came before the move.
     - **Rejected:** counting any commit that changed the record, which #140 chose. It couldn't tell an edit that checked the sources from one that didn't, so a tags-only commit hid a change the clock rule before it had warned about.
     - **Rejected:** `git log -G` on the `generated` and `verified` lines. A line pattern misses a change inside a flow mapping or one entry of a sign-off list, and matches a body line, so each commit's frontmatter is parsed instead, read for every record in one `git cat-file --batch`[^git].
-  - Uncommitted changes to the path count, unless the record has an uncommitted re-stamp or sign-off too: its `generated` or `verified` in the working tree differs from `HEAD`'s, read by what they mean, by the same test as a commit against its parents, so a stamp that can't be read on either side isn't one[^check].
+  - Uncommitted changes to the path count, unless the record has an uncommitted re-stamp or sign-off too: its `generated` or `verified` in the working tree differs from `HEAD`'s, read by what they mean, by the same test as a commit against its parents, so a stamp that can't be read on either side isn't one[^source-rules].
     - **Known limitation (#160):** during an uncommitted merge, the working tree is tested against `HEAD` alone, so a merge that only takes the other side's re-stamp counts as an uncommitted re-stamp, and a source change it would warn about once committed stays hidden until then. CI checks commits, so it never sees this state. A cherry-pick or a rebase stopped at a conflict agrees with its commit, since each replays the re-stamp onto `HEAD` as a commit with one parent.
     - **Rejected:** testing the working tree against `HEAD` and every `MERGE_HEAD` commit, but reading the history from `HEAD` alone. Tried on #160: a merge of a branch that re-stamped its record then warned until committed, since the other side's re-stamps and source commits looked unseen or uncommitted.
     - **Rejected:** judging the uncommitted merge as the commit it will become, by reading each path's history from `HEAD` and the merge heads, and counting a path as changed only when it differs from every parent. It reworks the history reads for a state that lasts only until the merge is committed, and that CI never checks.
@@ -160,8 +157,6 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^source-rules]: `src/source-rules.ts`, the rules on a record's sources.
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
-
-[^check]: `src/check.ts`, the `okf check` command.
 
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
 

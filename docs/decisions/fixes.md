@@ -14,9 +14,6 @@ tags:
   - tags
   - yaml
 sources:
-  - id: check
-    resource: ../../src/check.ts
-    title: src/check.ts, the okf check command
   - id: fix
     resource: ../../src/fix.ts
     title: src/fix.ts, which plans and writes the --fix fixes
@@ -37,7 +34,7 @@ verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 
 ## Decision
 
-As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmatter-format], `src/check.ts`[^check], and `src/house-rules.ts`[^house-rules]:
+As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmatter-format], `src/check.ts`, and `src/house-rules.ts`[^house-rules]:
 
 - **It fixes only what `okf check` reported**, so the house rules `okf.rules` turns on and `okf.exclude` decide what it touches; then it reports what's left, with the same exit code `okf check` gives, so a refused fix counts by the findings it leaves.
   - Under `--changed`, it fixes the files the branch changed, the indexes that list them, and the records reported for citing a changed file.
@@ -90,7 +87,5 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 [^fix]: `src/fix.ts`, which plans and writes the `--fix` fixes.
 
 [^frontmatter-format]: `src/frontmatter/format.ts`, the `--fix` formatting edits.
-
-[^check]: `src/check.ts`, the `okf check` command.
 
 [^house-rules]: `src/house-rules.ts`, the opt-in house rules.

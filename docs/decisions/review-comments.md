@@ -12,9 +12,6 @@ tags:
   - rulesets
   - verification
 sources:
-  - id: check
-    resource: ../../src/check.ts
-    title: src/check.ts, the okf check command
   - id: ci-yml
     resource: ../../.github/workflows/ci.yml
     title: .github/workflows/ci.yml, which calls it on this repo's records
@@ -55,7 +52,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
   - When the threads can't be read, such as when the calling job grants no `pull-requests` access, every draft is an annotation.
 - **Only `T001` becomes a comment**, the one finding that's about whether a record may merge as it is.
   - Every other finding stays an annotation, and an error such as `T006` or `T008` still fails the check job, so resolving a thread can't wave it through.
-  - With `review-comments` on, the check job runs `okf check --review-file`, which writes the drafts as JSON and leaves them out of the annotations, and prints every finding as a line as before[^check].
+  - With `review-comments` on, the check job runs `okf check --review-file`[^okf-check-yml], which writes the drafts as JSON and leaves them out of the annotations, and prints every finding as a line as before.
 - **A file-level comment, not a line comment**, so it never needs a line inside the diff, and never moves with one.
 - **A hidden marker, `<!-- okf-check: <path> <code> <blob> -->`, finds a comment again**, with the record's git blob at the pull request's head, so a run tells a changed record from an acknowledged one by its text, not its line, and a change to the record on the base branch, which the merge checkout holds, asks for no new acknowledgment:
   - a thread for the same blob is kept as it is, resolved or not, its text edited only when the wording changed;
@@ -143,8 +140,6 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
 [^okf-check-yml]: `.github/workflows/okf-check.yml`, the reusable workflow.
-
-[^check]: `src/check.ts`, the `okf check` command.
 
 [^review-comments]: `src/review-comments.ts`, the `okf review-comments` command.
 

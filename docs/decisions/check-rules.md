@@ -13,9 +13,6 @@ tags:
   - upstream
   - validation
 sources:
-  - id: check
-    resource: ../../src/check.ts
-    title: src/check.ts, the okf check command
   - id: check-engine
     resource: ../../src/check-engine.ts
     title: src/check-engine.ts, the check engine
@@ -42,7 +39,7 @@ verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
 
 ## Decision
 
-As of 2026-11-25, from `src/check.ts`[^check], `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules], and `src/options.ts`:
+As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules], `src/check.ts`, and `src/options.ts`:
 
 - **Rules run on a pure engine.** A rule gets one file, read once with the frontmatter parser `okf verify` uses, or a whole bundle, and returns lines and messages; the engine adds its code, name, severity, and path. Later rule sets, such as #45's trust rules, add to a list.
 - **Each rule takes the code, severity, and wording of upstream's `validate.py`** at the pinned commit, and a kebab-case name beside it, so the two tools report a finding the same way.
@@ -103,8 +100,6 @@ As of 2026-11-25, from `src/check.ts`[^check], `src/check-engine.ts`[^check-engi
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
 [^validate-py]: The checker in the spec repo's `okf-generate` skill, Python and PyYAML.
-
-[^check]: `src/check.ts`, the `okf check` command.
 
 [^check-engine]: `src/check-engine.ts`, the check engine.
 
