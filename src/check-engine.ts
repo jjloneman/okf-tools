@@ -681,6 +681,9 @@ function countSeverity(params: {
  *
  * - The tokens are the yaml package's CST, so a comment or a quoted string
  *   that names the anchor is never one of them.
+ *
+ * - They're sorted, since `CST.visit` reads an item's own tokens before the
+ *   items of a key that is itself a collection, such as `? - &t a`.
  */
 function findAnchorOffsets(params: {
   /**
@@ -712,7 +715,7 @@ function findAnchorOffsets(params: {
     }
   }
 
-  return offsets;
+  return offsets.sort((left, right) => left - right);
 }
 
 /**

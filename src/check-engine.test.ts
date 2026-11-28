@@ -225,6 +225,46 @@ describe("readCheckedFile", () => {
       text: "---\ntitle: &t A\ngenerated: &t\n  &t by: human:a\n---\n",
     },
     {
+      description: "an anchor set twice below a quoted string naming it",
+      expected: {
+        isDuplicateKey: false,
+        kind: "broken",
+        line: 4,
+        reason: "the anchor `&t` is set a second time",
+      },
+      text: '---\ntitle: "&t"\nsummary: &t A\ndescription: &t B\n---\n',
+    },
+    {
+      description: "an anchor set twice around one whose name starts with it",
+      expected: {
+        isDuplicateKey: false,
+        kind: "broken",
+        line: 4,
+        reason: "the anchor `&t` is set a second time",
+      },
+      text: "---\ntitle: &t A\nsummary: &tt B\ndescription: &t C\n---\n",
+    },
+    {
+      description: "an anchor set again inside a key that is a sequence",
+      expected: {
+        isDuplicateKey: false,
+        kind: "broken",
+        line: 3,
+        reason: "the anchor `&t` is set a second time",
+      },
+      text: "---\ntitle: &t A\n? - &t a\n: &t b\n---\n",
+    },
+    {
+      description: "an anchor set again inside a key that is a flow mapping",
+      expected: {
+        isDuplicateKey: false,
+        kind: "broken",
+        line: 3,
+        reason: "the anchor `&t` is set a second time",
+      },
+      text: "---\ntitle: &t A\n{&t k: 1}:\n  &t v\n---\n",
+    },
+    {
       description: "an anchor set a second time before a document end",
       expected: {
         isDuplicateKey: false,
