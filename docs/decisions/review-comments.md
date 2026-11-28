@@ -37,8 +37,8 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T20:08:01Z }
-verified: { by: human:jjloneman, at: 2026-11-28T21:38:53Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T22:19:16Z }
+verified: { by: human:jjloneman, at: 2026-11-28T22:24:34Z }
 ---
 
 # How okf-check.yml posts drafts as review comments
@@ -76,6 +76,13 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
       - **Rejected: a builder for the whole clause**, as `nameSources` builds the sources' phrase, since the comment doesn't know the reason until it has found it, so it would still need the bare lead; and owning the lead in `cited-sources.ts` beside `nameSources`, which is about sources, not the rule that words the reason.
     - **Rejected:** carrying the reason as its own field on the finding, beside `sources`, which changes the JSON report's shape and so bumps `CHECK_SCHEMA_VERSION`, a breaking change, for text the comment can already find.
     - **Rejected:** refusing a `; ` in `--reason`, which would bend the owner's own words to a layout only the review comment has; the text and JSON reports quote it fine.
+    - **Every line of a clause is quoted with `> `, and a blank line with a bare `>`**, as the owner chose on #179, so a line break in a record's own text keeps the rest of the finding inside the alert[^review-plan]. `okf touch --reason` refuses a newline, but a hand-written `x-okf-restamp-reason`, as a block scalar or a quoted `\n`, reaches `T001`'s message as it is, and so can a signer's `by` in the summary.
+      - GitHub's renderer, tried with `gh api markdown` in `gfm` mode on 2026-11-28, ends the alert at a blank line or a line that opens a block, such as `# …`, when the line isn't quoted; an unquoted plain line stays in only as a lazy continuation.
+      - A bullet's later lines are indented two spaces, so a blank line in the reason keeps the rest in the same bullet, not in a paragraph after the list.
+      - The text reads as the record wrote it, so a line such as `# …` renders as Markdown inside the alert, as inline markup in a clause already did; a line ending is any of LF, CRLF or a lone CR, as Markdown reads them.
+      - A thread `okf check` resolves drops only the comment's first line as the alert's marker, so a line of the record's own text that reads as one, such as `[!TIP]`, stays.
+      - A line's leading `>`, after at most three spaces, is escaped as `\>`, which GitHub renders as a plain `>`, so a record's own `> [!CAUTION]` can't open an alert of its own once a resolved thread takes the finding out of its alert. GitHub renders an alert only in a top-level blockquote, as tried on 2026-11-28, so a `>` inside a bullet, after a list marker, or after four columns of indent can't open one, and stays as written.
+      - **Rejected:** folding a line break to a space before wording the clause, which would change the record's text as it reads in the comment.
   - Times, actors, the `generated` and `verified` fields, and `okf` commands set as code.
   - **Each cited source the finding names links to its file on the Files changed tab**, as the owner asked on PR #162[^review-plan]: set as code, its fence longer than any backtick in it, and linked to `<pull request>/files#diff-<SHA-256 of its path>`, the anchor GitHub gives each file of a pull request's diff, as tried on PR #162 on 2026-11-27.
     - The finding carries each source's path from the repo root in `sources`, since the message names it as the record wrote it; the comment finds the sources by the phrase `T001` builds with `nameSources`, so a path is never matched inside other text.
@@ -132,6 +139,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 - [PR #162](https://github.com/jjloneman/okf-tools/pull/162) — where the owner asked for the sources to link to their diffs.
 - [#171](https://github.com/jjloneman/okf-tools/issues/171) — a re-stamp reason holding `; ` kept in one bullet.
 - [#178](https://github.com/jjloneman/okf-tools/issues/178) — the reason's lead shared between `T001` and the comment.
+- [#179](https://github.com/jjloneman/okf-tools/issues/179) — a line break in a clause kept inside the alert.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
 [^okf-check-yml]: `.github/workflows/okf-check.yml`, the reusable workflow.

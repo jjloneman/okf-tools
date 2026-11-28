@@ -353,6 +353,10 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
  *
  * - A record's own text can reach the message, so it can't mention anyone,
  *   open an HTML comment, or forge a marker.
+ *
+ * - Every line of a clause is quoted, so a line break in a record's own
+ *   text, such as a hand-written re-stamp reason's, keeps the rest inside
+ *   the alert.
  */
 export function wordComment(params: {
   /**
@@ -391,10 +395,8 @@ export function wordComment(params: {
     `[!${SEVERITY_ALERTS[finding.severity]}]`,
     `**${linkCode(finding.code)} ${finding.rule}** · ${finding.severity}`,
     "",
-    summary,
-    ...(details.length === 0
-      ? []
-      : ["", ...details.map((detail) => `- ${detail}`)]),
+    ...splitClauseLines(summary),
+    ...(details.length === 0 ? [] : ["", ...details.flatMap(formatBullet)]),
   ];
   const steps =
     settle === undefined
@@ -429,6 +431,20 @@ function decodePath(encoded: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Write a clause as a bullet, its later lines indented two spaces, so a
+ * blank line in a record's own text keeps the rest in the same bullet.
+ */
+function formatBullet(clause: string): string[] {
+  return splitClauseLines(clause).map((line, index) => {
+    if (index === 0) {
+      return `- ${line}`;
+    }
+
+    return line === "" ? "" : `  ${line}`;
+  });
 }
 
 /**
@@ -520,6 +536,22 @@ function linkCode(code: string): string {
 }
 
 /**
+ * Split a clause into its lines at any line ending Markdown reads, so each
+ * line can be quoted into the alert.
+ *
+ * - A line's leading `>` is escaped, so a record's own `> [!CAUTION]` can't
+ *   open an alert of its own once a resolved thread takes the finding out
+ *   of its alert.
+ */
+function splitClauseLines(clause: string): string[] {
+  return clause
+    .split(/\r\n|\r|\n/u)
+    .map((line) =>
+      line.replace(/^(?<indent> {0,3})>/u, String.raw`$<indent>\>`)
+    );
+}
+
+/**
  * Split a finding's message into its clauses at each `; `, but keep the
  * reason `T001` quotes whole, from its lead to the last clause, since the
  * reason is the owner's own text and may hold a `; ` itself.
@@ -586,7 +618,7 @@ function wordRelease(params: {
     .replace(MARKER, "")
     .trimEnd()
     .split("\n")
-    .filter((line) => !/^> \[!\w+\]$/u.test(line))
+    .filter((line, index) => index > 0 || !/^> \[!\w+\]$/u.test(line))
     .map((line) => line.replace(/^> ?/u, ""))
     .map((line) =>
       !isReported && line.startsWith("- **Sign it off:** ")
