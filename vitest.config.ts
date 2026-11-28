@@ -26,6 +26,16 @@ const CONFIG: ViteUserConfig = defineConfig({
     },
     environment: "node",
     include: ["{scripts,src}/**/*.test.ts"],
+
+    /*
+     * Three times the slowest test measured under two coverage runs at once,
+     * in place of vitest's 5 seconds, which a fast-check property crossed.
+     *
+     * - The slowest was `src/repo.test.ts`'s byte-reading property, at 6.8
+     *   seconds, in no `*.property.test.ts` file, so the timeout is global
+     *   (see docs/decisions/tooling.md).
+     */
+    testTimeout: 20_000,
   },
 });
 
