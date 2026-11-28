@@ -62,6 +62,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 ## Links
 
 - [Issue #50](https://github.com/jjloneman/okf-tools/issues/50)
+- [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), which added the skills the guide lists
 - [Issue #166](https://github.com/jjloneman/okf-tools/issues/166)
 - [Issue #183](https://github.com/jjloneman/okf-tools/issues/183)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)

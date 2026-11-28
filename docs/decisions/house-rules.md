@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Which house rules okf check runs, and how a repo turns them on
-description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources and wikilinks, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
+description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks and unlinked issues, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
 tags:
   - checks
   - config
@@ -51,14 +51,29 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/spec-rules.ts`[^
   - **Rejected:** an object per rule, `{ "level": "warn", "max": 10 }`. ESLint's pair is the shape users already know, and a level alone stays a string.
 - **A name, level or option `okf check` doesn't know refuses the config**, so a typo can't silently leave a rule off.
 - **Codes start with `H`**, a range `validate.py` doesn't use, like the trust rules' `T`.
-- **The rules, as of 2026-11-27:**
+- **The rules, as of 2026-11-28:**
   - tags: `tags-required`, `tags-sorted`, `tags-kebab-case`, `tags-vocabulary` with its `tags`, `tags-layout` with `block`, `flow` or `any` (the default; see [How a record's tags are laid out](tags-layout.md)), and `tags-count` with `min` and `max`, by default 5 and 10, from #66;
   - keys: `key-order` with its `order`, from #47 (see [What okf check --fix fixes, and how it writes](fixes.md));
   - index: `index-entry-missing`, `index-entry-stale` and `index-entry-order`;
   - sources: `source-uncited`, a `sources` entry no footnote cites, and `sources-sorted`, the first entry whose `id` sorts before the one above it, from #150;
-  - links: `wikilink`, a `[[wikilink]]`, which §6.1 says isn't a link[^okf-spec].
+  - links: `wikilink`, a `[[wikilink]]`, which §6.1 says isn't a link[^okf-spec], and `issue-links` with its `url`, an issue cited as `#N` that no link points to, from #168.
 - **`sources-sorted` is off by default, like the rest**, though this repo turns it on: some repos list a record's main source first, and that order carries meaning.
   - It compares `id`s by code unit, as `tags-sorted` compares tags, and passes over an entry with no `id`.
+- **`issue-links` takes the URL an issue's number follows**, such as `https://github.com/jjloneman/okf-tools/issues/`, and has no default, so a repo names its own tracker; this repo turns it on at `error`, after #167's review found a `#160` with no link.
+  - **Rejected:** a `repo` option, `owner/name`, that builds a GitHub URL. A `url` works for any tracker whose issue URLs end in the number after a `/`.
+- **A link counts by its target alone**, `url` then the number, ending there or at a `#`, `/` or `?`, whatever its text says; the prefix is matched as written, so an `http:` link under an `https:` `url` doesn't count.
+  - Under a `url` ending in `issues/`, the same number under `pull/` counts too: GitHub redirects an issue's URL to its pull request's and back, tried on 2026-11-28, so a PR linked as `pull/N` is linked.
+  - **Rejected:** matching a link's text, `[#N]`, alone. A link to another repo's `#N` would count.
+  - **Rejected:** needing both the text and the target. A link such as `[the review thread](…/pull/2)` would fail though it links the PR.
+- **What counts as citing an issue:** a `#N` in the body, outside code, not right after a letter, a digit, a `/`, a `#` or `&`, and not followed by a letter, a digit, or a `-` and one of those.
+  - So an anchor such as `a.md#2`, `C#3`, an entity such as `&#4;`, and `owner/repo#5`, which names another repo's issue, aren't citations.
+  - Emphasis such as `_#12_` and a range such as `#12-#14` still cite it.
+  - A `#N` inside a link's text, inline, full or collapsed reference-style, points where its link does, so it's never reported; a reference definition, `[label]: url`, and an autolink, `<url>`, link like an inline link.
+  - **Rejected:** reading bare URLs and HTML anchors as links. Records link in Markdown, and recognizing a bare URL's end is guesswork.
+  - The frontmatter isn't read: a `sources` entry citing an issue is evidence for a claim, while the Links section is where a reader follows the issue.
+  - Each issue is reported once, on the line of its first mention, since one Links line clears them all.
+- **`okf check --fix` doesn't fix `issue-links`.** The line it would add to `## Links` needs a description of what the issue settled, which only the record's author can write.
+  - **Rejected:** adding `- [#N](url)` with no description. It would pass the rule with a line that says nothing, in a section another tool doesn't own.
 - **The vocabulary is `tags-vocabulary`'s own option**, a list in `package.json`.
   - **Rejected:** reading it from the tag index in `index.md`. `okf index` adds every tag a record carries there, so it would never refuse one.
 - **The index rules judge an index against what `okf index` would write**, so running it clears them all.
@@ -96,6 +111,8 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/spec-rules.ts`[^
 - [#65](https://github.com/jjloneman/okf-tools/issues/65) — `tags-layout`.
 - [#66](https://github.com/jjloneman/okf-tools/issues/66) — `tags-count`, and the tag audit that reads it.
 - [#150](https://github.com/jjloneman/okf-tools/issues/150) — `sources-sorted`.
+- [#167](https://github.com/jjloneman/okf-tools/pull/167) — the PR whose review found `#160` unlinked.
+- [#168](https://github.com/jjloneman/okf-tools/issues/168) — `issue-links`.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 

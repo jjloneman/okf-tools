@@ -166,6 +166,11 @@ From the above:
 - Keep the read and tried labels honest: a claim no one ran again stays "read".
 - #116 tracks listing okf-tools in okf.md's directory.
 
+## Links
+
+- [#40](https://github.com/jjloneman/okf-tools/issues/40) — the trial of okfit, okf-lint and okf-kit.
+- [#116](https://github.com/jjloneman/okf-tools/issues/116) — listing okf-tools in okf.md's directory.
+
 [^okf-md]: A community directory of OKF projects, with each one's runtime, license and links.
 
 [^upstream]: The spec's home since 2026-11-18, with the v0.3 text okf-tools pins, a Python reference agent, and the okf-generate and okf-consume skills.

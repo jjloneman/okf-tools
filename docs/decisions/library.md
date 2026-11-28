@@ -69,6 +69,7 @@ The types promised what the functions couldn't keep, and the fix had to be addit
 - [#161](https://github.com/jjloneman/okf-tools/issues/161) — `okf touch --reason`, and the sign-off that takes the reason out.
 - [#36](https://github.com/jjloneman/okf-tools/issues/36) — validate the timestamp and export the frontmatter checks.
 - [#25](https://github.com/jjloneman/okf-tools/issues/25) — the code audit that found it.
+- [#48](https://github.com/jjloneman/okf-tools/issues/48) — `verifyRecord`'s optional `style` for a new entry.
 
 [^frontmatter-edit]: `src/frontmatter/edit.ts`, `verifyRecord` and `findEditProblem`.
 

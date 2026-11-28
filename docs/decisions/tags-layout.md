@@ -80,7 +80,12 @@ So a block list is the only layout that holds at any length with no config in ea
 
 ## Links
 
-- Issue #65, which chose the layout.
+- [Issue #46](https://github.com/jjloneman/okf-tools/issues/46), which added the `tags-layout` house rule
+- [Issue #47](https://github.com/jjloneman/okf-tools/issues/47), which added `check --fix`
+- [Issue #49](https://github.com/jjloneman/okf-tools/issues/49), which added the agent-instructions block
+- [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), which added the record skill
+- [Issue #53](https://github.com/jjloneman/okf-tools/issues/53), which added `okf tags`
+- [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which chose the layout.
 
 [^prettier-print-width]: Prettier's `printWidth` defaults to 80, the line length it wraps at.
 

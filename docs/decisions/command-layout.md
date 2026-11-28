@@ -52,6 +52,7 @@ As of 2026-11-25, from `package.json`, `src/okf-bin.ts`[^okf-bin], `src/bin.ts`[
 ## Links
 
 - [Issue #41](https://github.com/jjloneman/okf-tools/issues/41)
+- [Issue #59](https://github.com/jjloneman/okf-tools/issues/59), which added the OKF version to `okf --version`
 - [Who verifies a record](who-verifies.md)
 - [What `--yes` verifies, and how it exits](yes-selection.md)
 

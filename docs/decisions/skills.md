@@ -69,6 +69,8 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 - [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), and its comment of 2026-11-25 comparing it with OKF v0.3
 - [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which added the block-list tags to its plan
 - [Issue #66](https://github.com/jjloneman/okf-tools/issues/66), which added the tag rules and the tag audit
+- [Issue #133](https://github.com/jjloneman/okf-tools/issues/133), which added citing a record's repo files in `sources`
+- [Issue #135](https://github.com/jjloneman/okf-tools/issues/135), which put the same rule in `okf guide`'s record rules
 - [Upstream's okf-generate skill](https://github.com/open-knowledge-format/open-knowledge-format/tree/527e81aff55992be21507e97004286789126f88c/skills/okf-generate)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [What `okf guide` prints, and where the agent rules are written](guide.md)

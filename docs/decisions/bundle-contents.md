@@ -67,7 +67,7 @@ As of 2026-11-25, from `src/repo.ts`[^repo] and `src/config.ts`[^config]:
 
 ## Links
 
-- Issue #42.
+- [Issue #42](https://github.com/jjloneman/okf-tools/issues/42).
 
 [^okf-spec]: OKF v0.3 §3, the bundle layout, §3.1, the reserved file names, and §9, `log.md` at any level of the hierarchy.
 

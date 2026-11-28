@@ -609,6 +609,11 @@ export function isValidTimestamp(value: string): boolean {
   );
 }
 
+/** Blank out each inline link on a line, keeping every offset. */
+export function maskLinks(content: string): string {
+  return content.replaceAll(LINK, (link) => " ".repeat(link.length));
+}
+
 /** Read each `verified` event, a bare mapping as one (§5.2). */
 export function readEvents(parsed: ParsedFile): {
   at: unknown;
@@ -656,6 +661,11 @@ export function readFootnotes(
       line,
     }))
   );
+}
+
+/** Read the target of each inline link on a line, not an image's. */
+export function readLinkTargets(content: string): string[] {
+  return [...content.matchAll(LINK)].map((match) => match.slice(1).join(""));
 }
 
 /** Read a file's parsed frontmatter, or `undefined` when it has none. */
@@ -815,18 +825,16 @@ function checkLinks(params: {
   const { canFallBack, file } = params;
 
   return readProseLines(file).flatMap(({ content, line }) =>
-    [...content.matchAll(LINK)].flatMap((match) => {
-      const target = match.slice(1).join("");
-
-      return resolvePath({ canFallBack, file, target }) === "missing"
+    readLinkTargets(content).flatMap((target) =>
+      resolvePath({ canFallBack, file, target }) === "missing"
         ? [
             {
               line,
               message: `link target "${target}" is not in the bundle (§6.1)`,
             },
           ]
-        : [];
-    })
+        : []
+    )
   );
 }
 

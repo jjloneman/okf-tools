@@ -101,6 +101,20 @@ As of 2026-11-12, from `src/options.ts`, `src/non-interactive.ts`[^non-interacti
 - Agents should prefer named paths over `--changed` (see [Who verifies a record](who-verifies.md)).
 - Changing an exit code or a valid combination is a breaking change to the CLI, and needs a changeset that says so.
 
+## Links
+
+- [#8](https://github.com/jjloneman/okf-tools/issues/8) — failing a run that skips a changed record it can't read.
+- [#26](https://github.com/jjloneman/okf-tools/issues/26) — ignoring `INIT_CWD` when it points outside the package's repo.
+- [#29](https://github.com/jjloneman/okf-tools/issues/29) — committing a sign-off left uncommitted.
+- [#30](https://github.com/jjloneman/okf-tools/issues/30) — comparing record and bundle paths as files, not as strings.
+- [#31](https://github.com/jjloneman/okf-tools/issues/31) — reserving `log.md`, and reporting a near-miss frontmatter block.
+- [#32](https://github.com/jjloneman/okf-tools/issues/32) — making every sign-off clear the record's state.
+- [#42](https://github.com/jjloneman/okf-tools/issues/42) — reading bundles recursively, with `okf.exclude`.
+- [#77](https://github.com/jjloneman/okf-tools/issues/77) — a `generated.at` ahead of the clock.
+- [#92](https://github.com/jjloneman/okf-tools/issues/92) — a `verified.at` ahead of the clock.
+- [#100](https://github.com/jjloneman/okf-tools/issues/100) — following git's spelling after a rename only in case.
+- [#105](https://github.com/jjloneman/okf-tools/issues/105) — finding new records in a bundle folder renamed only in case.
+
 [^non-interactive]: `src/non-interactive.ts`, the `--yes` verify mode.
 
 [^exit-codes]: `src/exit-codes.ts`, the exit codes.

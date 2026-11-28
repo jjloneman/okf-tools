@@ -63,6 +63,11 @@ As of 2026-11-11, from `scripts/changelog.ts`[^changelog] and `.changeset/config
 - A PR title is the changelog line's prefix, so it has to follow the commit conventions; a non-conventional title just drops the prefix.
 - Raising `devEngines` doesn't affect consumers; raising `engines` does, and is a breaking change.
 
+## Links
+
+- [#2](https://github.com/jjloneman/okf-tools/pull/2) — the PR whose review thread asked for changelog lines like the commit history.
+- [#3](https://github.com/jjloneman/okf-tools/issues/3) — the issue that thread was filed as.
+
 [^changesets-changelog]: changesets lets `changelog` name a module exporting `getReleaseLine` and `getDependencyReleaseLine`.
 
 [^node-type-stripping]: Node strips erasable TypeScript syntax when it loads a `.ts` file, unflagged from 22.18; it refuses to for files under `node_modules`.

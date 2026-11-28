@@ -50,4 +50,8 @@ As of 2026-11-11, from `readBaseRef` and `listChangedPaths` in `src/git.ts`[^git
 
 - A repo whose default branch isn't `main` works once `origin/HEAD` is set (`git remote set-head origin --auto`).
 
+## Links
+
+- [#34](https://github.com/jjloneman/okf-tools/issues/34) — returning an outcome instead of throwing when a file or git call fails.
+
 [^git]: `src/git.ts`, every git call.

@@ -47,7 +47,9 @@ As of 2026-11-26:
 
 ## Links
 
+- [Issue #124](https://github.com/jjloneman/okf-tools/issues/124), whose review found drafts that had drifted from their code
 - [Issue #133](https://github.com/jjloneman/okf-tools/issues/133)
+- [Issue #135](https://github.com/jjloneman/okf-tools/issues/135), which put the rule in `okf guide`'s rules
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 
