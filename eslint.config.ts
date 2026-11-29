@@ -207,6 +207,9 @@ const CONFIG: Linter.Config[] = defineConfig(
           contexts: [
             "ExportDefaultDeclaration[declaration.type!='Identifier']",
             "ExportNamedDeclaration:not([source])",
+            "PropertyDefinition",
+            "TSIndexSignature",
+            "TSMethodSignature",
             "TSPropertySignature",
           ],
           enableFixer: false,

@@ -3,11 +3,12 @@ type: Decision
 title: How the repo's own checks catch problems before CI
 description: Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, or any property of a type, inline literals included.
 tags:
-  - checks
   - ci
   - eslint
   - okf-check
+  - sources
   - testing
+  - tsdoc
 sources:
   - id: ci-workflow
     resource: ../../.github/workflows/ci.yml
@@ -39,13 +40,15 @@ As of 2026-11-28:
   - **Rejected:** a timeout on the five `*.property.test.ts` files alone, by a vitest project of their own or a per-file option, which misses `src/repo.test.ts`, the slowest of all, and any property test written in a unit test's file later.
   - **Rejected:** a smaller `numRuns`, which tests less to save time only on a busy machine.
 - **`pnpm check` ends with `pnpm okf:check`**, which runs `okf check --strict` on `okf.bundles`, both bundles, as CI's `📚 Decision records` job does.[^ci-workflow]
+  - Locally it compares against `origin/HEAD`, as [What a record counts as changed against](base-ref.md) says, where CI first points `origin/HEAD` at the pull request's base, so a stale local `origin/HEAD` can judge a different base.
   - It runs last, after `lint:fix` and `format` have rewritten what they will, so it judges the files as they'll be committed.
   - A warning fails it under `--strict`, so a record left unstamped after a file it cites changed fails as `T007` before the push, as tried on 2026-11-28 by appending a line to `vitest.config.ts`.
   - Uncommitted changes to a cited file count too, so it fails before the code commit until the records citing that file are re-stamped; an `okf touch` clears it, and the re-stamp can stay uncommitted until a commit of its own, as this repo's PRs make it.
   - **Rejected:** running it in the pre-commit hook, which would refuse every commit until then, a work-in-progress commit included, while `pnpm check` runs only when asked.
   - **Rejected:** `okf check --changed`, which CI doesn't pass, so a finding on a record the branch didn't touch would still show first in CI.
 - **`eslint-plugin-jsdoc`'s `require-jsdoc` fails a missing doc comment**[^eslint-config] on every export, every function declaration, and every property of a type, a named `type` alias's or an inline literal's, such as a function's object parameter, a return type, or a type argument like `Outcome<{ … }>`, as AGENTS.md's "TSDoc every export, and give every property of a named type its own doc comment" asks.
-  - It checks function declarations by default, not arrow functions or methods; its `contexts` take AST selectors[^eslint-plugin-jsdoc]: `ExportNamedDeclaration`, `TSPropertySignature`, and an `ExportDefaultDeclaration` of anything but a bare name, since `export default CONFIG` names a constant declared above.
+  - It checks function declarations by default, not arrow functions or methods; its `contexts` take AST selectors[^eslint-plugin-jsdoc]: `ExportNamedDeclaration`, `TSPropertySignature`, `TSMethodSignature`, `TSIndexSignature`, `PropertyDefinition`, and an `ExportDefaultDeclaration` of anything but a bare name, since `export default CONFIG` names a constant declared above.
+  - The method, index and class-property selectors found nothing on 2026-11-28; they keep a member written that way from passing undocumented.
   - Its fixer is off: on 2026-11-28 it inserted an empty doc comment, which the rule then passed.
   - `tsdoc/syntax` still checks what a comment says; this rule checks that there is one, and neither judges whether it's right, which stays the reviewer's.
   - On 2026-11-28 it found 857 missing doc comments in 66 files, 619 of them on functions' object parameters, all fixed in the same PR with no rule disabled: most by a doc comment, a few by an `Outcome<T>` return type or by one named type for a literal a file's functions repeat.
