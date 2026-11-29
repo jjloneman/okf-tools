@@ -358,7 +358,7 @@ describe("applyFixes", () => {
       isOk: true,
       value: {
         refusals: [
-          expect.stringMatching(/^kb\/sub\/index\.md can't be synced: /u),
+          "kb/sub/index.md can't be synced: it has a tag-index:start marker but no tag-index:end",
         ],
         written: [],
       },

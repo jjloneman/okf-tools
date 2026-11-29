@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { record } from "#test/repo";
 
+import type { CheckReport } from "./check-engine.ts";
 import type { HouseRules } from "./house-rules.ts";
 
 import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
@@ -14,16 +15,8 @@ const ISSUES = "https://github.com/o/r/issues/";
 const ISSUE_LINKS_REASON =
   '`okf.rules` in package.json: "issue-links" needs the URL an issue\'s number follows, ending in "/", as [level, { "url": "https://github.com/<owner>/<repo>/issues/" }].';
 
-/** A record of the type `Decision`, with more frontmatter lines. */
-function concept(lines: readonly string[]): string {
-  return record(["type: Decision", ...lines]);
-}
-
-/**
- * Run the house rules over files in the bundle `kb`, and keep each finding
- * as `path:line code`.
- */
-function findLines(params: {
+/** Run the house rules over files in the bundle `kb`, as `okf check` would. */
+function checkFiles(params: {
   /**
    * The bundle's files, by path from the repo root.
    *
@@ -37,10 +30,11 @@ function findLines(params: {
    * @example `{ "tags-sorted": "error" }`
    */
   rules: HouseRules;
-}): string[] {
+}): CheckReport {
   const { files, rules } = params;
   const doesExist = (filePath: string): boolean => filePath in files;
-  const report = buildCheckReport({
+
+  return buildCheckReport({
     bundles: [
       {
         bundleDir: "kb",
@@ -52,8 +46,19 @@ function findLines(params: {
     rules: buildHouseRules(rules),
     skipped: [],
   });
+}
 
-  return report.findings.map(
+/** A record of the type `Decision`, with more frontmatter lines. */
+function concept(lines: readonly string[]): string {
+  return record(["type: Decision", ...lines]);
+}
+
+/**
+ * Run the house rules over files in the bundle `kb`, and keep each finding
+ * as `path:line code`.
+ */
+function findLines(params: Parameters<typeof checkFiles>[0]): string[] {
+  return checkFiles(params).findings.map(
     ({ code, line, path }) => `${path}:${String(line)} ${code}`
   );
 }
@@ -585,13 +590,33 @@ describe("H007, H008 and H009 on an index okf index can't read", () => {
       "kb/index.md": "- [Old](a.md)\n<!-- tag-index:start -->\n",
     };
 
-    // When/Then - one finding a rule, on the index
+    // When - checking it under all three index rules
+    const report = checkFiles({
+      files,
+      rules: {
+        "index-entry-missing": "warn",
+        "index-entry-order": "warn",
+        "index-entry-stale": "error",
+      },
+    });
+
+    // Then - one finding a rule, on the index, saying why
     expect(
-      findLines({
-        files,
-        rules: { "index-entry-missing": "warn", "index-entry-stale": "error" },
-      })
-    ).toStrictEqual(["kb/index.md:1 H007", "kb/index.md:1 H008"]);
+      report.findings.map(({ code, line, message, path }) => ({
+        code,
+        line,
+        message,
+        path,
+      }))
+    ).toStrictEqual(
+      ["H007", "H008", "H009"].map((code) => ({
+        code,
+        line: 1,
+        message:
+          "can't judge kb/index.md against its records, since okf index can't read it: it has a tag-index:start marker but no tag-index:end",
+        path: "kb/index.md",
+      }))
+    );
   });
 });
 
