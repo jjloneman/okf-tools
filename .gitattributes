@@ -1,0 +1,5 @@
+# okf:start
+# Written by `okf init` from @jjloneman/okf-tools, so git merges the records with `okf merge-driver`. Run it again to refresh these lines.
+docs/decisions/**/*.md merge=okf
+docs/references/**/*.md merge=okf
+# okf:end

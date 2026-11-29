@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf merge-driver merges a record whose only conflict is its stamps
-description: "`okf merge-driver`, a git merge driver a repo enables through `.gitattributes`, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and re-stamps a stamp-only merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
+description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and re-stamps a stamp-only merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
 tags:
   - frontmatter
   - git
@@ -23,6 +23,9 @@ sources:
   - id: git
     resource: ../../src/git.ts
     title: src/git.ts, whose mergeFile runs git merge-file
+  - id: merge-config
+    resource: ../../src/merge-config.ts
+    title: src/merge-config.ts, the git config that turns the driver on
   - id: merge-driver
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
@@ -37,11 +40,14 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 
 ## Decision
 
-- **A git merge driver, `okf merge-driver`**, that a repo enables for its records with a `merge=okf` line in `.gitattributes` and two `git config` lines per clone, which the README and `okf merge-driver --help` print, so a stamp-only conflict resolves during the merge itself (#163).[^merge-driver]
+- **A git merge driver, `okf merge-driver`**, that a repo enables for its records with a `merge=okf` line in `.gitattributes` and two `git config` settings per clone, so a stamp-only conflict resolves during the merge itself (#163).[^merge-driver]
   - Git passes it `%O %A %B %P`, the three versions and the path, after a `--`, and `--marker-size=%L` and the labels `%S`, `%X` and `%Y` as flags, so the markers it leaves match git's own. Each value follows its flag's `=`, so a label that starts with `-`, such as a patch's subject under `git am -3`, isn't read as a flag.
   - It needs no repo config, bundle, or signer: git chose the file by its attribute.
   - **Rejected:** an `okf resolve <paths>` command run after a conflicting merge, the owner's call on #163: the merge stops first, and someone has to notice and run it.
-  - **Rejected:** `okf init` writing the setup now: a `git config` line isn't committed, so how a clone gets it is a decision of its own, left to #198.
+- **`okf init` sets it up**, as of 2026-11-29 (#198): it writes the `.gitattributes` lines for each bundle between markers, sets `merge.okf.name` and `merge.okf.driver` in the clone it's run in, and fails `okf init --check` while either is missing or out of date, the owner's call on #198. The details, and the options each beat, are in [What `okf init` writes](init.md).[^merge-config]
+  - **Rejected:** `.gitattributes` alone, with a README step for each clone, which a clone that skips it gets wrong silently: git ignores `merge=okf` and merges the records as text.
+  - **Rejected:** a committed file each clone pulls in with `include.path`, which still takes one `git config` per clone.
+  - The driver runs `node_modules/.bin/okf`, or `node src/okf-bin.ts` in okf-tools' own clone, and `git merge-file` when that can't start, so git stops with its own markers rather than the current side alone. okf-tools turns it on for `docs/decisions` and `docs/references`, and its `prepare` script sets each clone up on `pnpm install`.
 - **It merges as git would first**, with `git merge-file`, run from the repo so its `merge.conflictStyle` applies, and with the histogram diff, which git's own `ort` merge uses, and keeps a clean merge as git made it, with one exception; a conflict sends it on to the stamps.[^git]
   - **The exception:** a clean merge that differs from either side beyond the stamps, under a sign-off that still reads as current by OKF v0.3's trust tier, is re-stamped as a stamp-only merge is, below.[^frontmatter-read] When that re-stamp refuses, it exits `1`, so git stops rather than commit a sign-off over text no one reviewed. That happens when the stamp lines aren't adjacent, such as one side re-stamping a body edit while the other signs off the old body: git merges them cleanly, and the result would read as signed off for a text no one reviewed.
   - A clean merge equal to a side, or to both apart from the stamps, such as two sign-offs renewed on lines apart, or with no current sign-off, is kept byte for byte, so a file that isn't a record merges as it always did.
@@ -89,6 +95,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - [Issue #163](https://github.com/jjloneman/okf-tools/issues/163), where the driver and the draft were decided
 - [Issue #198](https://github.com/jjloneman/okf-tools/issues/198), setting the driver up from `okf init`
 - [How okf new and okf touch stamp generated](new-and-touch.md)
+- [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Who verifies a record](who-verifies.md)
 
@@ -99,5 +106,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [^frontmatter-touch]: `src/frontmatter/touch.ts`, the re-stamp the merge ends with.
 
 [^git]: `src/git.ts`, whose `mergeFile` runs `git merge-file`.
+
+[^merge-config]: `src/merge-config.ts`, the git config that turns the driver on, and the command it runs.
 
 [^merge-driver]: `src/merge-driver.ts`, the `okf merge-driver` command.

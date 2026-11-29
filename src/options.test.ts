@@ -373,6 +373,7 @@ describe("parseInitArgs", () => {
   const INIT_DEFAULTS = {
     bundles: [],
     by: undefined,
+    gitConfig: "include",
     isCheck: false,
     shouldWriteCopilot: false,
   };
@@ -388,6 +389,16 @@ describe("parseInitArgs", () => {
       args: ["--check", "--copilot"],
       description: "--check with --copilot",
       options: { isCheck: true, shouldWriteCopilot: true },
+    },
+    {
+      args: ["--no-git-config"],
+      description: "--no-git-config",
+      options: { gitConfig: "skip" },
+    },
+    {
+      args: ["--check", "--git-config-only"],
+      description: "--check with --git-config-only",
+      options: { gitConfig: "only", isCheck: true },
     },
   ])("reads $description", ({ args, options }) => {
     // When - parsing the arguments
@@ -435,6 +446,20 @@ describe("parseInitArgs", () => {
       description: "--check with --by",
       message: /^--check writes nothing, so it takes no --bundle or --by\.$/u,
     },
+    {
+      args: ["--git-config-only", "--no-git-config"],
+      description: "both git config flags",
+      message:
+        /^--git-config-only and --no-git-config can't be used together\.$/u,
+    },
+    ...[["--bundle", "docs"], ["--by", "human:x"], ["--copilot"]].map(
+      (flag) => ({
+        args: ["--git-config-only", ...flag],
+        description: `--git-config-only with ${flag[0] ?? ""}`,
+        message:
+          /^--git-config-only sets only this clone's git config, so it takes no --bundle, --by, or --copilot\.$/u,
+      })
+    ),
   ])("refuses $description", ({ args, message }) => {
     // When - parsing the arguments
     const parsed = parseInitArgs(args);
