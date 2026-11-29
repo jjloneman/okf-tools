@@ -37,7 +37,7 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: draft
-generated: { by: claude-code/claude-fable-5-2, at: 2026-11-29T08:24:06Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2026-11-29T14:01:36Z }
 verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
 ---
 
@@ -111,13 +111,17 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
     - **A draft at `error`, as `okf.drafts: block` makes one, gets the sign-off step alone**, with a line saying the repo blocks drafts, since its check fails whatever happens to the thread, so replying and resolving wouldn't let it merge.
     - **A draft at `warning` adds that a check run with `--strict` still fails** until the record is signed off, since the comment can't tell whether the run was strict.
     - One word for each idea: "sign off" throughout, with `okf verify` named once as the command that does it, and "CI run", not "check", for the run, since "check" is what the reader does to the record.
-  - **A thread `okf check` resolves gets a `TIP` on top** saying why and at which commit, and the finding below it, out of its alert, since GitHub nests no alert in another and advises against two in a row:
-    - ✅ **Resolved** when its draft is gone, as when the record was signed off, with the sign-off step struck out, or the one step of a blocked draft;
+  - **A thread `okf check` resolves gets a plain quote on top** saying why and at which commit, linked to that commit on the pull request, then the finding as it was, folded into `<details>` as the original report, as the owner asked on #203:
+    - ✅ **Resolved** when its draft is gone, as when the record was signed off;
     - ↪️ **Superseded** when the draft is still reported, as a newer thread for the record's new text replaces it.
-    - `TIP`, green, replaces the `NOTE` it had, which a live draft at `info` now uses.
-    - It drops only the comment's first line as the alert's marker, and strikes the sign-off step of a thread in the layout before #203 too, since such a thread may be resolved before a run rewords it.
+    - **The report is history**: its summary line reads "Original report: draft record needed a new sign-off", with the code, its sentences are in the past tense, and its steps are left out, since nothing is left to do.
+    - It says "no longer reported as a draft" and not how it was settled, since the run sees only that the finding is gone.
+    - A thread in a layout before #203 keeps its text as it was, without its steps, under a summary that names only its code, since such a thread may be resolved before a run rewords it.
+    - It drops only the comment's first line as the alert's marker, so a line of the record's own text that reads as one stays.
+    - **Rejected:** a `TIP` alert, tried first on #203, and the `NOTE` it had before, which a live draft at `info` now uses: no alert's label fits, since a resolved thread is neither a tip nor a note to act on.
+    - **Rejected:** the report left open under the quote with its sign-off step struck out, as before #203. It still said "needs a new sign-off" in the present tense under "Resolved", the step struck out was the one that was done while the other still read as an instruction, and many screen readers don't announce a strikethrough.
   - **Every version was rendered before it was chosen**, with `gh api markdown` in `gfm` mode on 2026-11-29, as the layout before it was on 2026-11-28.
-    - GitHub renders an alert only at the top level of a comment: not in a list item, and not inside `<details>`, as tried on 2026-11-29.
+    - GitHub renders an alert only at the top level of a comment: not in a list item, and not inside `<details>`, as tried on 2026-11-29; Markdown inside `<details>` renders when a blank line follows the summary, as tried the same day.
     - An unquoted blank line, or a line that opens a block, ends an alert, which is why every line of the alert is quoted and the facts sit after it.
   - **The wording follows published guidance**, read on 2026-11-29: the Nielsen Norman Group's on error messages (plain language, the exact problem, a way forward, codes kept for diagnosis) and on scanning (keywords set apart, lists, half the words); Google's developer style guide (reuse the noun where "it" is unclear, state a step's goal before its action, write dates in words); Digital.gov's plain language guide (one idea in each sentence); and GitHub's Primer (info for context, warning for a possible problem).
   - **Rejected versions**, each rendered on #203:
