@@ -24,8 +24,8 @@ sources:
     resource: ../../src/house-rules.ts
     title: src/house-rules.ts, the opt-in house rules
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:51Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:19:45Z }
+verified: { by: human:jjloneman, at: 2026-11-29T05:09:25Z }
 ---
 
 # What okf check --fix fixes, and how it writes
