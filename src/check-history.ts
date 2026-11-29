@@ -6,23 +6,22 @@
  * - Each path a record's `sources` cite in the repo has its history read
  *   once, with the record's own.
  *
- * - The record's frontmatter at each of its commits and their parents is
- *   read in one `git cat-file --batch`, to tell its re-stamps and sign-offs
- *   apart from its other commits.
+ * - Which of a record's commits re-stamped or signed it off is read by
+ *   `restamp-commits.ts`.
  */
 import { DateTime } from "luxon";
 
 import type { CheckedFile, FileChange, UnseenCommits } from "./check-engine.ts";
-import type { PathChanges, PathCommit } from "./git.ts";
+import type { PathChanges } from "./git.ts";
 import type { Outcome } from "./outcome.ts";
+import type { RecordStamps } from "./restamp-commits.ts";
 
 import {
   listPathChanges,
   listPathChangesTogether,
   listUnreachedCommits,
-  readTextsAt,
 } from "./git.ts";
-import { readStamp } from "./source-rules.ts";
+import { listRestampCommits } from "./restamp-commits.ts";
 
 /** A file `okf check` read, with the paths in the repo its `sources` cite. */
 export type CitingFile = {
@@ -32,6 +31,12 @@ export type CitingFile = {
   /** The paths it cites, from the repo root. @example `["src/a.ts"]` */
   paths: readonly string[];
 };
+
+/**
+ * Every commit read, newest first, when every path was read at once from a
+ * history with no merge; else `undefined`, and git places each commit.
+ */
+type CommitOrder = readonly string[] | undefined;
 
 /**
  * Read the history the source rules judge each file that cites a path by:
@@ -71,226 +76,26 @@ export function readSourceHistory(params: {
   unseen: Map<string, UnseenCommits>;
 }): string[] {
   const { cited, hasHead, history, repoRoot, unseen } = params;
-  const commits = new Map<string, readonly PathCommit[]>();
+  const pathChanges = new Map<string, PathChanges>();
   const { failures, order } = readHistory({
-    commits,
     filePaths: cited.flatMap(({ file, paths }) =>
       paths.length === 0 ? [] : [file.filePath, ...paths]
     ),
     hasHead,
     history,
+    pathChanges,
     repoRoot,
   });
-  const stamped = listStampCommits({ cited, commits, repoRoot });
+  const stamped = listRestampCommits({ cited, pathChanges, repoRoot });
   const unseenFailures = listUnseenCommits({
     cited,
     order,
     repoRoot,
     stamps: stamped.stamps,
-    uncommittedStamps: stamped.uncommittedStamps,
     unseen,
   });
 
   return [...failures.values(), ...stamped.failures, ...unseenFailures];
-}
-
-/**
- * Say whether a version of a record re-stamped or signed it off: its
- * `generated` and `verified` can be read, and differ from those of every
- * version it follows that held the record, each of which can be read too.
- */
-function isRestamp(params: {
-  /**
-   * The text of each version it follows, a commit's parents or the working
-   * tree's `HEAD`, or `undefined` for one that didn't hold the record.
-   *
-   * @example `["---\ngenerated: …\n---\n"]`
-   */
-  parentTexts: readonly (string | undefined)[];
-
-  /** Its stamp, by `readStamp`. @example `'[{"at":"…","by":"…"},null]'` */
-  stamp: string | undefined;
-}): boolean {
-  const { parentTexts, stamp } = params;
-
-  return (
-    stamp !== undefined &&
-    parentTexts.every((text) => {
-      const parentStamp = readStamp(text);
-
-      return (
-        text === undefined ||
-        (parentStamp !== undefined && parentStamp !== stamp)
-      );
-    })
-  );
-}
-
-/**
- * List, for each record that cites a path, the commits that re-stamped or
- * signed it off: changed its `generated` or `verified` from what every
- * parent held, by `readStamp`, in one `git cat-file --batch` for them all.
- *
- * - A commit that added the record counts, and one that deleted it doesn't.
- *
- * - A commit whose parent held frontmatter that can't be read doesn't count,
- *   since what changed can't be told, so repairing a broken frontmatter
- *   isn't a re-stamp.
- *
- * - A merge that took the record from one side doesn't count, since that
- *   side's own commit did.
- *
- * - A record whose own history couldn't be read gets nothing, and so does
- *   one whose path has a line break, which `git cat-file --batch` can't
- *   name, and every record when git can't read the files, so the source
- *   rules skip them.
- *
- * - A record with uncommitted changes counts as re-stamped in the working
- *   tree by the same test, against the newest commit that changed it, which
- *   holds it as `HEAD` does: its stamp there, `generated` and `verified`
- *   together, can be read and differs from that commit's, or no commit has
- *   changed it yet; a clean one never does, and nor does one whose newest
- *   commit has no blob for it.
- *
- * @returns the commits, by the record's path from the repo root, the records
- *   re-stamped in the working tree, and why git couldn't say, for each
- *   record.
- */
-function listStampCommits(params: {
-  /**
-   * Each file read, with the paths in the repo its `sources` cite.
-   *
-   * @example `[{ file, paths: ["src/check.ts"] }]`
-   */
-  cited: readonly CitingFile[];
-
-  /**
-   * The commits git knows to each path, newest first, by path from the repo
-   * root.
-   *
-   * @example `new Map([["kb/a.md", [{ committedAt: 1790000000, … }]]])`
-   */
-  commits: ReadonlyMap<string, readonly PathCommit[]>;
-
-  /** The repo's root folder. @example "/home/me/repo" */
-  repoRoot: string;
-}): {
-  /**
-   * Why git couldn't say, one line a record.
-   *
-   * @example `["Couldn't tell which commits re-stamped or signed off kb/a.md: …"]`
-   */
-  failures: string[];
-
-  /**
-   * The full hashes of each record's re-stamps and sign-offs, by its path
-   * from the repo root.
-   *
-   * @example `new Map([["kb/a.md", new Set(["1a2b3c4d…"])]])`
-   */
-  stamps: Map<string, ReadonlySet<string>>;
-
-  /**
-   * The records re-stamped or signed off in the working tree, by path from
-   * the repo root, as `UnseenCommits.hasUncommittedStamp` says.
-   *
-   * @example `new Set(["kb/a.md"])`
-   */
-  uncommittedStamps: Set<string>;
-} {
-  const { cited, commits, repoRoot } = params;
-  const failures: string[] = [];
-  const records = cited.flatMap(({ file, paths }) => {
-    const own = commits.get(file.filePath);
-
-    if (paths.length === 0 || own === undefined) {
-      return [];
-    }
-
-    if (file.filePath.includes("\n")) {
-      failures.push(
-        `Couldn't tell which commits re-stamped or signed off ${file.filePath}: git cat-file can't read a path with a line break`
-      );
-
-      return [];
-    }
-
-    return [
-      {
-        filePath: file.filePath,
-        isDirty: file
-          .readChanges(file.filePath)
-          .some(({ commit }) => commit === undefined),
-        own,
-        text: file.text,
-      },
-    ];
-  });
-  const names = records.flatMap(({ filePath, own }) =>
-    own.flatMap(({ hash, parents }) =>
-      [hash, ...parents].map((commit) => `${commit}:${filePath}`)
-    )
-  );
-  const read =
-    names.length === 0
-      ? { isOk: true as const, value: new Map<string, string | undefined>() }
-      : readTextsAt({ names: [...new Set(names)], repoRoot });
-  const uncommittedStamps = new Set<string>();
-  const stamps = new Map<string, ReadonlySet<string>>();
-
-  if (!read.isOk) {
-    return {
-      failures: [
-        ...failures,
-        ...records.map(
-          ({ filePath }) =>
-            `Couldn't tell which commits re-stamped or signed off ${filePath}: ${read.reason}`
-        ),
-      ],
-      stamps,
-      uncommittedStamps,
-    };
-  }
-
-  const texts = read.value;
-
-  for (const { filePath, isDirty, own, text } of records) {
-    const [newest] = own;
-    const held =
-      newest === undefined
-        ? undefined
-        : texts.get(`${newest.hash}:${filePath}`);
-
-    // The newest commit to change the record holds it as `HEAD` does; one
-    // with no blob for it, as when it deleted the record, or git names the
-    // path another way, isn't a version to judge against, so the record
-    // keeps its warnings.
-    if (
-      isDirty &&
-      (newest === undefined || held !== undefined) &&
-      isRestamp({ parentTexts: [held], stamp: readStamp(text) })
-    ) {
-      uncommittedStamps.add(filePath);
-    }
-
-    stamps.set(
-      filePath,
-      new Set(
-        own
-          .filter(({ hash, parents }) =>
-            isRestamp({
-              parentTexts: parents.map((parent) =>
-                texts.get(`${parent}:${filePath}`)
-              ),
-              stamp: readStamp(texts.get(`${hash}:${filePath}`)),
-            })
-          )
-          .map(({ hash }) => hash)
-      )
-    );
-  }
-
-  return { failures, stamps, uncommittedStamps };
 }
 
 /**
@@ -307,8 +112,8 @@ function listStampCommits(params: {
  *
  * - A record no commit re-stamped or signed off has seen none of them.
  *
- * - A record with no `stamps` gets nothing, and so does one whose commits
- *   git couldn't place, so the source rules skip it.
+ * - A record with no entry in `stamps.commits` gets nothing, and so does
+ *   one whose commits git couldn't place, so the source rules skip it.
  *
  * @returns why git couldn't say, for each record.
  */
@@ -320,32 +125,14 @@ function listUnseenCommits(params: {
    */
   cited: readonly CitingFile[];
 
-  /**
-   * Every commit read, newest first, from a history with no merge; else
-   * `undefined`.
-   *
-   * @example `["1a2b3c4d…", "5e6f7a8b…"]`
-   */
-  order: readonly string[] | undefined;
+  /** The commits' order. @example `["1a2b3c4d…", "5e6f7a8b…"]` */
+  order: CommitOrder;
 
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
 
-  /**
-   * The full hashes of each record's re-stamps and sign-offs, by its path
-   * from the repo root.
-   *
-   * @example `new Map([["kb/a.md", new Set(["1a2b3c4d…"])]])`
-   */
-  stamps: ReadonlyMap<string, ReadonlySet<string>>;
-
-  /**
-   * The records re-stamped or signed off in the working tree, by path from
-   * the repo root, as `UnseenCommits.hasUncommittedStamp` says.
-   *
-   * @example `new Set(["kb/a.md"])`
-   */
-  uncommittedStamps: ReadonlySet<string>;
+  /** Each record's re-stamps and sign-offs. @example `{ commits, … }` */
+  stamps: RecordStamps;
 
   /**
    * Where each record's unseen commits go, by its path from the repo root.
@@ -354,7 +141,7 @@ function listUnseenCommits(params: {
    */
   unseen: Map<string, UnseenCommits>;
 }): string[] {
-  const { cited, order, repoRoot, stamps, uncommittedStamps, unseen } = params;
+  const { cited, order, repoRoot, stamps, unseen } = params;
   const failures: string[] = [];
   const groups = new Map<
     string,
@@ -392,7 +179,7 @@ function listUnseenCommits(params: {
   >();
 
   for (const { file, paths } of cited) {
-    const stamped = stamps.get(file.filePath);
+    const stamped = stamps.commits.get(file.filePath);
 
     if (paths.length === 0 || stamped === undefined) {
       continue;
@@ -439,7 +226,7 @@ function listUnseenCommits(params: {
 
     for (const { filePath, lastSeen } of records) {
       unseen.set(filePath, {
-        hasUncommittedStamp: uncommittedStamps.has(filePath),
+        hasUncommittedStamp: stamps.uncommitted.has(filePath),
         lastSeen,
         unseen: listed.value,
       });
@@ -474,13 +261,8 @@ function placeCommits(params: {
    */
   from: readonly string[];
 
-  /**
-   * Every commit read, newest first, from a history with no merge; else
-   * `undefined`.
-   *
-   * @example `["1a2b3c4d…", "5e6f7a8b…"]`
-   */
-  order: readonly string[] | undefined;
+  /** The commits' order. @example `["1a2b3c4d…", "5e6f7a8b…"]` */
+  order: CommitOrder;
 
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
@@ -508,8 +290,8 @@ function placeCommits(params: {
 
 /**
  * Read the history of each path into `history`: its uncommitted changes as
- * one change at the current time, then its commits, newest first, and its
- * commits as git read them, parents included, into `commits`.
+ * one change at the current time, then its commits, newest first, and what
+ * git read of it, its commits with their parents, into `pathChanges`.
  *
  * - Every path's history is read at once, and one path at a time only when
  *   that fails, as in a history with a merge, so a failure names its path.
@@ -521,14 +303,6 @@ function placeCommits(params: {
  * @returns why git couldn't read a path's history, and the commits' order.
  */
 function readHistory(params: {
-  /**
-   * Where each path's commits go, as git read them, by path from the repo
-   * root.
-   *
-   * @example `new Map()`
-   */
-  commits: Map<string, readonly PathCommit[]>;
-
   /** The paths to read, from the repo root. @example `["src/a.ts"]` */
   filePaths: readonly string[];
 
@@ -542,6 +316,13 @@ function readHistory(params: {
    */
   history: Map<string, readonly FileChange[]>;
 
+  /**
+   * Where what git read of each path goes, by path from the repo root.
+   *
+   * @example `new Map()`
+   */
+  pathChanges: Map<string, PathChanges>;
+
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
 }): {
@@ -552,21 +333,10 @@ function readHistory(params: {
    */
   failures: Map<string, string>;
 
-  /**
-   * Every commit read, newest first, when every path was read at once from a
-   * history with no merge; else `undefined`.
-   *
-   * @example `["1a2b3c4d…", "5e6f7a8b…"]`
-   */
-  order: readonly string[] | undefined;
+  /** The commits' order. @example `["1a2b3c4d…", "5e6f7a8b…"]` */
+  order: CommitOrder;
 } {
-  const {
-    commits: pathCommits,
-    filePaths,
-    hasHead,
-    history,
-    repoRoot,
-  } = params;
+  const { filePaths, hasHead, history, pathChanges, repoRoot } = params;
   const failures = new Map<string, string>();
   const now = Math.floor(DateTime.utc().toSeconds());
   const uniquePaths = [...new Set(filePaths)];
@@ -605,7 +375,7 @@ function readHistory(params: {
 
     const { commits, isDirty } = changes.value;
 
-    pathCommits.set(filePath, commits);
+    pathChanges.set(filePath, changes.value);
     history.set(filePath, [
       ...(isDirty ? [{ at: now, commit: undefined }] : []),
       ...commits.map(({ committedAt, hash, shortHash }) => ({
