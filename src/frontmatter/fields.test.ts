@@ -4,9 +4,16 @@ import type { FieldWrite } from "./fields.ts";
 
 import { removeField, writeFields } from "./fields.ts";
 
+/** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
+
+/** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "edit the record by hand";
+
+/** The key a re-stamp's reason is written under. */
 const REASON = "x-okf-restamp-reason";
+
+/** The `stale_after` time the tests write. */
 const STALE = "2027-02-23T10:00:00Z";
 
 /** The fields `okf deprecate` writes with a replacement. */

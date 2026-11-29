@@ -10,6 +10,7 @@ import { listPathChanges } from "./git.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
 import { readSourcePaths } from "./source-rules.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** Aliases that expand past the parser's limit, so no stamp can be read. */

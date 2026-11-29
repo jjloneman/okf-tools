@@ -14,6 +14,7 @@ import {
 
 import { describeSignOffDiff, readSignOffDiff } from "./sign-off-diff.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** Where every record in these tests lives. */

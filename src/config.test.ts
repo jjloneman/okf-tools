@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { readOkfConfig, resolveSettings } from "./config.ts";
 
+/** The config read when nothing is configured, every setting unset. */
 const EMPTY = {
   bundles: undefined,
   drafts: undefined,
@@ -10,6 +11,8 @@ const EMPTY = {
   style: undefined,
   verifiedBy: undefined,
 };
+
+/** The repo root the settings are resolved against. */
 const REPO_ROOT = "/repo";
 
 describe("readOkfConfig", () => {

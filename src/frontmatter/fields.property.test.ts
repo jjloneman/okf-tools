@@ -97,15 +97,17 @@ type ValueLayout =
   | "single"
   | "tilde";
 
-/*
+/**
  * Runs per property, and the seed that makes them repeatable.
  *
  * - To replay a failure, add the `seed` and `path` it printed here.
  */
 const RUN_OPTIONS = { numRuns: 300, seed: 55 };
 
+/** The other top-level keys a generated record may hold. */
 const FIELD_KEYS = ["type", "title", "description", "note"];
 
+/** How `stale_after`, `status` and `superseded_by` are written, if at all. */
 const VALUE_LAYOUTS: readonly ValueLayout[] = [
   "absent",
   "double",
@@ -134,6 +136,7 @@ const AT_ARB = fc
     )
   );
 
+/** A record whose other fields, field layouts, indent and line breaks vary. */
 const RECORD_ARB: fc.Arbitrary<RecordModel> = fc
   .record({
     body: fc.constantFrom("", "\n# Title\n", "\n---\nnot: frontmatter\n---\n"),

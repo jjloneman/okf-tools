@@ -21,6 +21,7 @@ vi.mock(import("node:child_process"), async (importOriginal) => {
   };
 });
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 describe("commitFiles when the new commit's hash can't be read", () => {

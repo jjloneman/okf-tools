@@ -2,11 +2,22 @@ import { describe, expect, test } from "vitest";
 
 import { deprecateRecord } from "./deprecate.ts";
 
+/** The time each deprecation re-stamps `generated.at` to. */
 const AT = "2026-11-25T10:00:00Z";
+
+/** The producer each deprecation re-stamps `generated.by` to. */
 const BY = "claude-code/2.2.0";
+
+/** The `generated` mapping a deprecation writes, from `BY` and `AT`. */
 const NEW = `{ by: ${BY}, at: ${AT} }`;
+
+/** The `generated` mapping a record holds before it's deprecated. */
 const OLD = "{ by: claude-code/2.1.0, at: 2026-10-01T15:00:00Z }";
+
+/** The `verified` line of a record signed off before it's deprecated. */
 const SIGNED = "verified: { by: human:a, at: 2026-10-02T13:30:00Z }";
+
+/** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
 
 /** Build a fabricated record from its frontmatter lines. */

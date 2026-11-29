@@ -22,6 +22,7 @@ vi.mock(import("node:child_process"), async (importOriginal) => {
   };
 });
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 describe("runCheck when git can't place a source's commits", () => {

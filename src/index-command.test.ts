@@ -11,6 +11,7 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { findNearestIndex, runIndex, toIndexRecord } from "./index-command.ts";
 import { TAG_INDEX_START } from "./index-sync.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 let errors: string[];

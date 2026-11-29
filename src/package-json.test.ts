@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { writeOkfMember } from "./package-json.ts";
 
+/** The `okf` member each test writes. */
 const VALUE = { bundles: ["docs"], verifiedBy: "human:x" };
 
 describe("writeOkfMember", () => {

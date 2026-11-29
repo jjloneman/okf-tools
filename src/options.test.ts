@@ -19,6 +19,7 @@ import {
   parseTouchArgs,
 } from "./options.ts";
 
+/** The `okf status` options when no flag is passed. */
 const STATUS_DEFAULTS = {
   bundles: [],
   by: undefined,
@@ -27,6 +28,7 @@ const STATUS_DEFAULTS = {
   recordPaths: [],
 };
 
+/** The verify options when no flag is passed. */
 const DEFAULTS = {
   bundles: [],
   by: undefined,

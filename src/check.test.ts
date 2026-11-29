@@ -24,6 +24,7 @@ import {
 } from "./check.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** A valid root `index.md`. */

@@ -13,6 +13,7 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { formatDiff, runMigrate } from "./migrate.ts";
 import { runStatus } from "./status.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** A v0.2 root index.md that already has a title and a description. */

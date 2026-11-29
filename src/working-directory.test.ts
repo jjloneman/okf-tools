@@ -51,6 +51,7 @@ type Folders = {
   subfolder: string;
 };
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 let other: TestRepo | undefined;

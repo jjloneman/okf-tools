@@ -31,7 +31,7 @@ export type Notice = {
 /** Which file a notice is in. */
 export type NoticeFile = "FOLDER_README" | "README" | "SPEC";
 
-/*
+/**
  * A line that may announce a deprecation or a move.
  *
  * - Only lines new since the pin count, since the spec itself defines a
@@ -40,7 +40,7 @@ export type NoticeFile = "FOLDER_README" | "README" | "SPEC";
 const NOTICE_PATTERN =
   /\b(?:archived|deprecated|deprecation|frozen|has moved|moved to|no longer (?:maintained|supported|updated)|now lives)\b/iu;
 
-/*
+/**
  * A link to a GitHub repo, or to anything inside one.
  *
  * - Only `github.com` itself counts, not a host such as `api.github.com` or
@@ -52,7 +52,7 @@ const NOTICE_PATTERN =
 const REPO_LINK_PATTERN =
   /(?<=(?:^|[^\w.-])(?:www\.)?github\.com\/)[\w-]+\/[\w.-]+/gu;
 
-/*
+/**
  * The first path segments of github.com pages that aren't an account's repos,
  * so a badge or an attachment never spends one of a run's linked-repo reads.
  */
@@ -80,7 +80,7 @@ const NON_REPO_OWNERS = new Set([
   "user-attachments",
 ]);
 
-/*
+/**
  * A line that ends a paragraph: blank, or a blockquote's bare `>`, as in a
  * GitHub alert.
  */

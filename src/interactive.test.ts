@@ -29,7 +29,7 @@ import type { RunContext } from "./run-context.ts";
 import { runInteractive } from "./interactive.ts";
 import { createOutput } from "./output.ts";
 
-/*
+/**
  * Stands in for clack's cancel value, which it types as its own
  * `unique symbol` and doesn't export.
  *
@@ -58,6 +58,7 @@ vi.mock(import("@clack/prompts"), async (importOriginal) => ({
   updateSettings: vi.fn(),
 }));
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 beforeEach(() => {

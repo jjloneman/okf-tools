@@ -5,10 +5,19 @@ import { VERIFIED_BY } from "#test/repo";
 import { findEditProblem, verifyRecord } from "./edit.ts";
 import { readRecordSummary } from "./read.ts";
 
+/** The time each sign-off writes as `verified.at`. */
 const AT = "2026-10-02T13:30:00Z";
+
+/** An earlier sign-off time, from before `AT`. */
 const OLD_AT = "2026-09-28T09:00:00Z";
+
+/** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
+
+/** The sign-off most tests make: `VERIFIED_BY` at `AT`. */
 const VERIFY_OPTIONS = { at: AT, verifiedBy: VERIFIED_BY };
+
+/** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "edit the record by hand";
 
 /** Build a record's text from its frontmatter lines and the shared body. */
@@ -16,6 +25,7 @@ function record(frontmatter: string[]): string {
   return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
 }
 
+/** A draft record's frontmatter lines, never signed off. */
 const DRAFT_LINES = [
   "type: Decision",
   'title: "What every export promises"',

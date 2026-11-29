@@ -9,7 +9,7 @@ import type { Output } from "./output.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runNew } from "./new-record.ts";
 
-/*
+/**
  * Which disk calls fail from now on, as on a disk that starts refusing them
  * mid-run.
  *
@@ -47,6 +47,7 @@ vi.mock(import("node:fs"), async (importOriginal) => {
   };
 });
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** The record every test writes. */

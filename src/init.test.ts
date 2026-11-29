@@ -21,6 +21,7 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { MERGE_DRIVER_ARGUMENTS } from "./merge-config.ts";
 import { SKILL_MARKER_PREFIX, skillFilePath, SKILLS } from "./skills.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** The block as `okf init` writes it. */

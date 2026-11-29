@@ -2,11 +2,22 @@ import { describe, expect, test } from "vitest";
 
 import { touchRecord } from "./touch.ts";
 
+/** The time each re-stamp writes as `generated.at`. */
 const AT = "2026-11-25T10:00:00Z";
+
+/** The producer each re-stamp writes as `generated.by`. */
 const BY = "claude-code/2.2.0";
+
+/** The `generated` mapping a record holds before it's re-stamped. */
 const OLD = "{ by: claude-code/2.1.0, at: 2026-10-01T15:00:00Z }";
+
+/** The `generated` mapping a re-stamp writes, from `BY` and `AT`. */
 const NEW = `{ by: ${BY}, at: ${AT} }`;
+
+/** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
+
+/** How every refusal's reason ends. */
 const HAND_EDIT_HINT = "edit the record by hand";
 
 /** Build a fabricated record from its frontmatter lines. */

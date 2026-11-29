@@ -36,6 +36,7 @@ import {
   writeRecords,
 } from "./repo.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** The value of an outcome a test expects to succeed. */

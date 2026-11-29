@@ -11,6 +11,7 @@ import {
   SUPPORTED_SPEC_VERSION,
 } from "./version.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** Read a field of a JSON file in this repo, from the repo root. */

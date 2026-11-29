@@ -11,6 +11,7 @@ vi.mock(import("./cli.ts"), () => ({
   run: vi.fn(() => Promise.resolve(EXIT_CODES.nothingToVerify)),
 }));
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 afterEach(() => {

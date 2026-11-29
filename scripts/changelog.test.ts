@@ -15,8 +15,10 @@ import {
   REPO_ROOT,
 } from "./changelog.ts";
 
+/** The full hash of the commit that added the changeset. */
 const HASH = "b4fc42d0d5a0e1f2c3b4a5968778695a4b3c2d1e";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 describe("buildReleaseLine", () => {

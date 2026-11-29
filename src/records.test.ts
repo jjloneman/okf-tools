@@ -12,6 +12,7 @@ import {
   prepareEdits,
 } from "./records.ts";
 
+/** The time of the sign-off each test makes. */
 const AT = "2026-10-02T13:30:00Z";
 
 /** The bundles every commit-message test's records sit in. */

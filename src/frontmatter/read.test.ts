@@ -15,8 +15,13 @@ import {
   readStatusText,
 } from "./read.ts";
 
+/** The time of the sign-offs the records hold. */
 const AT = "2026-10-02T13:30:00Z";
+
+/** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
+
+/** The time the clock-reading functions are asked to judge at. */
 const NOW = "2026-11-20T12:00:00.400Z";
 
 /** Build a record from its frontmatter lines and the shared body. */
@@ -24,6 +29,7 @@ function record(frontmatter: string[]): string {
   return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
 }
 
+/** A draft record's frontmatter lines, never signed off. */
 const DRAFT_LINES = [
   "type: Decision",
   'title: "What every export promises"',

@@ -29,6 +29,7 @@ vi.mock(import("./git.ts"), async (importOriginal) => {
   return { ...actual, mergeFile: vi.fn(actual.mergeFile) };
 });
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** The clock the re-stamp reads. */

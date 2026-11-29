@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How the repo's own checks catch problems before CI
-description: Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, or any property of a type, inline literals included.
+description: Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a module constant, or any property of a type, inline literals included.
 tags:
   - ci
   - eslint
@@ -47,8 +47,8 @@ As of 2026-11-28:
   - Uncommitted changes to a cited file count too, so it fails before the code commit until the records citing that file are re-stamped; an `okf touch` clears it, and the re-stamp can stay uncommitted until a commit of its own, as this repo's PRs make it.
   - **Rejected:** running it in the pre-commit hook, which would refuse every commit until then, a work-in-progress commit included, while `pnpm check` runs only when asked.
   - **Rejected:** `okf check --changed`, which CI doesn't pass, so a finding on a record the branch didn't touch would still show first in CI.
-- **`eslint-plugin-jsdoc`'s `require-jsdoc` fails a missing doc comment**[^eslint-config] on every export, every function declaration, and every property of a type, a named `type` alias's or an inline literal's, such as a function's object parameter, a return type, or a type argument like `Outcome<{ … }>`, as AGENTS.md's "TSDoc every export, and give every property of a named type its own doc comment" asks.
-  - It checks function declarations by default, not arrow functions or methods; its `contexts` take AST selectors[^eslint-plugin-jsdoc]: `ExportNamedDeclaration`, `TSPropertySignature`, `TSMethodSignature`, `TSIndexSignature`, `PropertyDefinition`, and an `ExportDefaultDeclaration` of anything but a bare name, since `export default CONFIG` names a constant declared above.
+- **`eslint-plugin-jsdoc`'s `require-jsdoc` fails a missing doc comment**[^eslint-config] on every export, every function declaration, every module constant, and every property of a type, a named `type` alias's or an inline literal's, such as a function's object parameter, a return type, or a type argument like `Outcome<{ … }>`, as AGENTS.md's "TSDoc every export, and give every property of a named type its own doc comment" asks.
+  - It checks function declarations by default, not arrow functions or methods; its `contexts` take AST selectors[^eslint-plugin-jsdoc]: `ExportNamedDeclaration`, `TSPropertySignature`, `TSMethodSignature`, `TSIndexSignature`, `PropertyDefinition`, an `ExportDefaultDeclaration` of anything but a bare name, since `export default CONFIG` names a constant declared above, and `Program > VariableDeclaration[kind='const']`, a `const` at a file's top level.
   - The method, index and class-property selectors found nothing on 2026-11-28; they keep a member written that way from passing undocumented.
   - Its fixer is off: on 2026-11-28 it inserted an empty doc comment, which the rule then passed.
   - `tsdoc/syntax` still checks what a comment says; this rule checks that there is one, and neither judges whether it's right, which stays the reviewer's.
@@ -56,7 +56,11 @@ As of 2026-11-28:
   - Version 65.5.1, the newest published at least 7 days before, as the moratorium asks.
   - **Rejected:** a local rule beside `eslint-rules/no-dotted-jsdoc-param.ts`. The plugin's selectors already reach every place a doc belongs, and a local rule would be one more thing to test and keep.
   - **Rejected:** only named types' properties and function parameters. A return type or a type argument is read in the same tooltip, and #177's undocumented parameter was the kind of gap this leaves open.
-  - **Rejected:** a doc comment on every module constant too, which the owner's standards ask: 119 were missing, more than this PR should hold, so it's #191.
+  - **Every module constant gets one too**, exported or not, test fixtures included, as the owner's standards ask: each its own, with none shared by a group of constants.
+    - On 2026-11-29 the selector found 123 missing in 60 files, 29 of them a test file's `const { repo } = useTestRepo()`, all fixed in #191's PR with no rule disabled: 23 by turning the block comment above into a doc comment, the rest by a new one.
+    - An exported constant was already checked, as an `ExportNamedDeclaration`; the selector reaches the rest, and never a constant inside a function.
+    - **Rejected:** `VariableDeclaration[kind='const']` with no `Program >`, which reaches every constant inside a function too.
+    - **Rejected:** leaving it to #156's PR, which already held 857 fixes, so it was #191.
 
 ## Why
 
@@ -76,7 +80,7 @@ As of 2026-11-28:
 - [Issue #169](https://github.com/jjloneman/okf-tools/issues/169), whose session met a property-test timeout under coverage
 - [Issue #172](https://github.com/jjloneman/okf-tools/issues/172), whose session met one too
 - [Issue #177](https://github.com/jjloneman/okf-tools/issues/177), whose session met one too, and whose review found an undocumented object parameter
-- [Issue #191](https://github.com/jjloneman/okf-tools/issues/191), a doc comment on every module constant
+- [Issue #191](https://github.com/jjloneman/okf-tools/issues/191), which added a doc comment on every module constant
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 

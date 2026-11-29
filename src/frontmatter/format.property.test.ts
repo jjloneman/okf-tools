@@ -90,7 +90,7 @@ type RecordModel = {
 /** How a generated `tags` list is laid out. */
 type TagsLayout = "block" | "flow" | "flowComment" | "wrapped";
 
-/*
+/**
  * Runs per property, and the seed that makes them repeatable.
  *
  * - To replay a failure, add the `seed` and `path` it printed here.
@@ -120,6 +120,7 @@ const TAG_ARB = fc
     return `${quotes}${tag}${quotes}`;
   });
 
+/** A record whose fields, key order, tags and their layout vary. */
 const RECORD_ARB: fc.Arbitrary<RecordModel> = fc
   .record({
     body: fc.constantFrom("", "\n# Title\n", "\n---\nnot: frontmatter\n---\n"),

@@ -5,8 +5,13 @@ import { VERIFIED_BY } from "#test/repo";
 import { verifyRecord } from "./edit.ts";
 import { findSignOffProblem, signOffRecord } from "./sign-off.ts";
 
+/** The time each sign-off writes as `verified.at`. */
 const AT = "2026-11-28T09:00:00Z";
+
+/** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
+
+/** The `generated` line every record in these tests holds. */
 const GENERATED = "generated: { by: claude-code/x, at: 2026-11-27T09:00:00Z }";
 
 /** Build a fabricated record from its frontmatter lines. */
