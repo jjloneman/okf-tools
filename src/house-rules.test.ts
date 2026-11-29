@@ -590,10 +590,14 @@ describe("H007, H008 and H009 on an index okf index can't read", () => {
       "kb/index.md": "- [Old](a.md)\n<!-- tag-index:start -->\n",
     };
 
-    // When - checking it under two index rules
+    // When - checking it under all three index rules
     const report = checkFiles({
       files,
-      rules: { "index-entry-missing": "warn", "index-entry-stale": "error" },
+      rules: {
+        "index-entry-missing": "warn",
+        "index-entry-order": "warn",
+        "index-entry-stale": "error",
+      },
     });
 
     // Then - one finding a rule, on the index, saying why
@@ -605,7 +609,7 @@ describe("H007, H008 and H009 on an index okf index can't read", () => {
         path,
       }))
     ).toStrictEqual(
-      ["H007", "H008"].map((code) => ({
+      ["H007", "H008", "H009"].map((code) => ({
         code,
         line: 1,
         message:
