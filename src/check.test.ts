@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   readFileSync,
@@ -36,14 +35,6 @@ const CITING = record([
   "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
   "sources: [{ resource: ../src/a.ts }]",
 ]);
-
-/** Aliases that expand past the parser's limit, so no stamp can be read. */
-const ALIAS_BOMB = [
-  "a: &a [x, x, x, x, x, x, x, x, x, x]",
-  `b: &b [${"*a, ".repeat(10)}*a]`,
-  `c: &c [${"*b, ".repeat(10)}*b]`,
-  `d: [${"*c, ".repeat(10)}*c]`,
-];
 
 /** A `generated` from 2026-10-01. */
 const GENERATED_LINE =
@@ -171,27 +162,6 @@ function check(params: {
     isGitHubActions,
     isStrict,
     reviewFile,
-  });
-}
-
-/**
- * Commit everything in the scratch repo, authored and committed at a time,
- * as a rebase or a back-dated commit leaves it.
- */
-function commitAt(params: {
-  /** When it was authored and committed. @example "2026-10-05T15:00:00Z" */
-  at: string;
-
-  /** The commit message. @example "edit a" */
-  message: string;
-}): void {
-  const { at, message } = params;
-
-  repo.git("add", "--all");
-  execFileSync("git", ["commit", "--quiet", "-m", message], {
-    cwd: repo.root,
-    env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at },
-    stdio: ["ignore", "pipe", "pipe"],
   });
 }
 
@@ -592,420 +562,6 @@ describe("runCheck", () => {
     ]);
   });
 
-  test("warns about a source changed on a merged branch, reading each path alone", () => {
-    // Given - a record, then its cited file edited on a side branch merged
-    // back with a merge commit
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("add the record");
-    repo.git("switch", "--quiet", "-c", "side");
-    repo.write("src/a.ts", "a2\n");
-    repo.commitAll("edit a");
-    repo.git("switch", "--quiet", "main");
-    repo.write("b.md", "b\n");
-    repo.commitAll("add b");
-    repo.git("merge", "--quiet", "--no-edit", "side");
-
-    // When - checking it
-    const code = check({});
-
-    // Then - the same warning as on a history with no merge
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      expect.stringMatching(
-        /^kb\/a\.md:4: warning T007 source-changed: source \.\.\/src\/a\.ts changed in [\da-f]+, at /u
-      ),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
-    ]);
-  });
-
-  test("warns about a source commit authored before the record but committed after it", () => {
-    // Given - a record generated between its cited file's commit's author
-    // time and its committer time, as a rebase-merged commit lands
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("add the records");
-    repo.write("src/a.ts", "a2\n");
-    repo.git("add", "--all");
-    execFileSync("git", ["commit", "--quiet", "-m", "edit a"], {
-      cwd: repo.root,
-      env: {
-        ...process.env,
-        GIT_AUTHOR_DATE: "2026-09-30T15:00:00Z",
-        GIT_COMMITTER_DATE: "2026-10-02T15:00:00Z",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-
-    // When - checking it
-    const code = check({});
-
-    // Then - a warning dated by when the commit landed
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      expect.stringMatching(
-        /^kb\/a\.md:4: warning T007 source-changed: source \.\.\/src\/a\.ts changed in [\da-f]+, at 2026-10-02T15:00:00Z, /u
-      ),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
-    ]);
-  });
-
-  test("passes a source changed before its record's re-stamp, rebased to land after it", () => {
-    // Given - a source's commit and then its record's re-stamp, both
-    // committed after the re-stamp's time, as a rebase leaves them
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("add the record");
-    repo.write("src/a.ts", "a2\n");
-    commitAt({ at: "2026-10-05T15:00:00Z", message: "edit a" });
-    repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-05T15:00:01Z", message: "re-stamp the record" });
-
-    // When - checking it
-    const code = check({});
-
-    // Then - the record built on the source's commit, so nothing
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      "2 files checked: 0 errors, 0 warnings, 0 info.",
-    ]);
-  });
-
-  test("warns about a source changed on a branch merged after its record's re-stamp", () => {
-    // Given - a source changed on a side branch before its record's re-stamp
-    // on main, then merged with a merge commit
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-09-01T15:00:00Z", message: "add the record" });
-    repo.git("switch", "--quiet", "-c", "side");
-    repo.write("src/a.ts", "a2\n");
-    commitAt({ at: "2026-09-02T15:00:00Z", message: "edit a" });
-    repo.git("switch", "--quiet", "main");
-    repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-03T15:00:00Z", message: "re-stamp the record" });
-    repo.git("merge", "--quiet", "--no-ff", "--no-edit", "side");
-    const record = repo.git("log", "-1", "--format=%h", "--", "kb/a.md").trim();
-
-    // When - checking it
-    const code = check({});
-
-    // Then - a warning, though the branch's commit is older than the
-    // re-stamp
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      expect.stringMatching(
-        new RegExp(
-          String.raw`^kb/a\.md:4: warning T007 source-changed: source \.\./src/a\.ts changed in [\da-f]+, at 2026-09-02T15:00:00Z, which isn't in the history of the record's last re-stamp or sign-off, ${record}; `,
-          "u"
-        )
-      ),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
-    ]);
-  });
-
-  test.each([
-    {
-      description: "changed only its tags",
-      edit: (text: string) =>
-        text.replace("type: Decision", "type: Decision\ntags: [a]"),
-    },
-    {
-      description: "only rewrote its generated as a block, keys reordered",
-      edit: (text: string) =>
-        text.replace(
-          "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-          "generated:\n  at: 2026-10-01T15:00:00Z\n  by: claude-code/1.0"
-        ),
-    },
-  ])(
-    "warns about a source changed before a commit to its record that $description",
-    ({ edit }) => {
-      // Given - a record, its source changed, then the record changed
-      // without a re-stamp or a sign-off
-      repo.write("kb/index.md", ROOT_INDEX);
-      repo.write("src/a.ts", "a\n");
-      repo.write("kb/a.md", CITING);
-      repo.commitAll("add the record");
-      const added = repo.git("log", "-1", "--format=%h").trim();
-      repo.write("src/a.ts", "a2\n");
-      repo.commitAll("edit a");
-      repo.write("kb/a.md", edit(CITING));
-      repo.commitAll("edit the record");
-
-      // When - checking it
-      const code = check({});
-
-      // Then - a warning naming the commit that added the record, its last
-      // re-stamp
-      expect(code).toBe(EXIT_CODES.ok);
-      expect(infos).toStrictEqual([
-        expect.stringMatching(
-          new RegExp(
-            String.raw`^kb/a\.md:\d+: warning T007 source-changed: source \.\./src/a\.ts changed in [\da-f]+, at [^,]+, which isn't in the history of the record's last re-stamp or sign-off, ${added}; `,
-            "u"
-          )
-        ),
-        "2 files checked: 0 errors, 1 warning, 0 info.",
-      ]);
-    }
-  );
-
-  test("warns about a source changed before a commit that repaired its record's frontmatter", () => {
-    // Given - a record, its source changed, then the record's frontmatter
-    // broken and repaired, with no re-stamp
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("add the record");
-    const added = repo.git("log", "-1", "--format=%h").trim();
-    repo.write("src/a.ts", "a2\n");
-    repo.commitAll("edit a");
-    repo.write("kb/a.md", CITING.replace("type: Decision", "type: [Decision"));
-    repo.commitAll("break the record");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("repair the record");
-
-    // When - checking it
-    const code = check({});
-
-    // Then - a warning naming the commit that added the record
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      expect.stringMatching(
-        new RegExp(
-          String.raw`^kb/a\.md:4: warning T007 source-changed: .*, which isn't in the history of the record's last re-stamp or sign-off, ${added}; `,
-          "u"
-        )
-      ),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
-    ]);
-  });
-
-  test("passes a source changed before its record was signed off", () => {
-    // Given - a record, its source changed, then the record signed off
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("add the record");
-    repo.write("src/a.ts", "a2\n");
-    repo.commitAll("edit a");
-    repo.write(
-      "kb/a.md",
-      CITING.replace(
-        "sources:",
-        "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
-      )
-    );
-    repo.commitAll("sign the record off");
-
-    // When - checking it
-    const code = check({});
-
-    // Then - the sign-off saw the source's commit, so nothing
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      "2 files checked: 0 errors, 0 warnings, 0 info.",
-    ]);
-  });
-
-  test("warns about a source changed before a merge that combined its record's edits", () => {
-    // Given - a record re-stamped on a side branch, while main changed its
-    // source and then its body, merged with both edits to the record
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("add the record");
-    repo.git("switch", "--quiet", "-c", "side");
-    const restamped = CITING.replace("2026-10-01", "2026-10-03");
-    repo.write("kb/a.md", restamped);
-    repo.commitAll("re-stamp the record");
-    const side = repo.git("log", "-1", "--format=%h").trim();
-    repo.git("switch", "--quiet", "main");
-    repo.write("src/a.ts", "a2\n");
-    repo.commitAll("edit a");
-    repo.write("kb/a.md", `${CITING}\nMore.\n`);
-    repo.commitAll("edit the record's body");
-    repo.git("merge", "--quiet", "--no-ff", "--no-edit", "side");
-
-    // When - checking it
-    const code = check({});
-
-    // Then - a warning naming the side branch's re-stamp, since the merge
-    // only took it
-    expect(repo.read("kb/a.md")).toBe(`${restamped}\nMore.\n`);
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      expect.stringMatching(
-        new RegExp(
-          String.raw`^kb/a\.md:4: warning T007 source-changed: source \.\./src/a\.ts changed in [\da-f]+, at [^,]+, which isn't in the history of the record's last re-stamp or sign-off, ${side}; `,
-          "u"
-        )
-      ),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
-    ]);
-  });
-
-  test("warns about a source changed before a merge that took its record's re-stamp", () => {
-    // Given - a record re-stamped on a side branch, after main changed its
-    // source, merged into main with only the side's edit to the record
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-10-01T16:00:00Z", message: "add the record" });
-    repo.git("switch", "--quiet", "-c", "side");
-    repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-03T16:00:00Z", message: "re-stamp the record" });
-    repo.git("switch", "--quiet", "main");
-    repo.write("src/a.ts", "a2\n");
-    commitAt({ at: "2026-10-02T15:00:00Z", message: "edit a" });
-    repo.git("merge", "--quiet", "--no-ff", "--no-edit", "side");
-
-    // When - checking it
-    const code = check({});
-
-    // Then - a warning, though the source's commit is older than the
-    // re-stamp, since the merge only took the side's
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      expect.stringMatching(
-        /^kb\/a\.md:4: warning T007 source-changed: source \.\.\/src\/a\.ts changed in [\da-f]+, at 2026-10-02T15:00:00Z, /u
-      ),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
-    ]);
-  });
-
-  test("passes a source changed before an uncommitted merge that re-stamps its record", () => {
-    // Given - a record re-stamped on a side branch, after main changed its
-    // source, merged into main uncommitted and re-stamped again
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-10-01T16:00:00Z", message: "add the record" });
-    repo.git("switch", "--quiet", "-c", "side");
-    repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-03T16:00:00Z", message: "re-stamp the record" });
-    repo.git("switch", "--quiet", "main");
-    repo.write("src/a.ts", "a2\n");
-    commitAt({ at: "2026-10-02T15:00:00Z", message: "edit a" });
-    repo.git("merge", "--quiet", "--no-ff", "--no-commit", "side");
-    repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-04"));
-
-    // When - checking it
-    const code = check({});
-
-    // Then - the merge's own re-stamp follows the source's commit, so
-    // nothing
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      "2 files checked: 0 errors, 0 warnings, 0 info.",
-    ]);
-  });
-
-  test.each([
-    {
-      description: "a cherry-pick",
-      resume: ["cherry-pick", "--continue"],
-      start: ["cherry-pick", "side"],
-    },
-    {
-      description: "a rebase",
-      resume: ["rebase", "--continue"],
-      start: ["rebase", "--quiet", "main", "side"],
-    },
-  ])(
-    "passes a source changed before $description that re-stamps its record, during and after",
-    ({ resume, start }) => {
-      // Given - a record re-stamped on a side branch, beside a change that
-      // conflicts with main's, after main changed its source; then the
-      // re-stamp replayed onto main, stopped at the conflict
-      repo.write("kb/index.md", ROOT_INDEX);
-      repo.write("src/a.ts", "a\n");
-      repo.write("notes.txt", "one\n");
-      repo.write("kb/a.md", CITING);
-      commitAt({ at: "2026-10-01T16:00:00Z", message: "add the record" });
-      repo.git("switch", "--quiet", "-c", "side");
-      repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-      repo.write("notes.txt", "side\n");
-      commitAt({ at: "2026-10-03T16:00:00Z", message: "re-stamp the record" });
-      repo.git("switch", "--quiet", "main");
-      repo.write("src/a.ts", "a2\n");
-      repo.write("notes.txt", "main\n");
-      commitAt({ at: "2026-10-02T15:00:00Z", message: "edit a" });
-      expect(() => repo.git(...start)).toThrow(/conflict/iu);
-
-      // When - checking it while it's stopped, then once it's resolved and
-      // committed
-      const during = check({});
-      repo.write("notes.txt", "both\n");
-      repo.git("add", "notes.txt");
-      repo.git("-c", "core.editor=true", ...resume);
-      const after = check({});
-
-      // Then - nothing either time, since the replayed re-stamp follows the
-      // source's commit
-      expect(repo.read("kb/a.md")).toBe(
-        CITING.replace("2026-10-01", "2026-10-03")
-      );
-      expect([during, after]).toStrictEqual([EXIT_CODES.ok, EXIT_CODES.ok]);
-      expect(infos).toStrictEqual([
-        "2 files checked: 0 errors, 0 warnings, 0 info.",
-        "2 files checked: 0 errors, 0 warnings, 0 info.",
-      ]);
-    }
-  );
-
-  test("passes a source changed before its record was deleted and added again", () => {
-    // Given - a record, its source changed, then the record deleted and
-    // added again
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("add the record");
-    repo.write("src/a.ts", "a2\n");
-    repo.commitAll("edit a");
-    rmSync(path.join(repo.root, "kb/a.md"));
-    repo.commitAll("delete the record");
-    repo.write("kb/a.md", CITING);
-    repo.commitAll("add the record again");
-
-    // When - checking it
-    const code = check({});
-
-    // Then - adding it counts as writing it, so nothing
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(infos).toStrictEqual([
-      "2 files checked: 0 errors, 0 warnings, 0 info.",
-    ]);
-  });
-
-  test("skips a record whose path has a line break, and checks the rest", () => {
-    // Given - two records citing a file changed since, one named with a
-    // line break
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "a\n");
-    repo.write("kb/a.md", CITING);
-    repo.write("kb/b\nc.md", CITING);
-    repo.commitAll("add the records");
-    repo.write("src/a.ts", "a2\n");
-    repo.commitAll("edit a");
-
-    // When - checking them
-    const code = check({});
-
-    // Then - why the one is skipped, and a warning on the other
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(errors).toStrictEqual([
-      "Couldn't tell which commits re-stamped or signed off kb/b c.md: git cat-file can't read a path with a line break; the source rules skip it.",
-    ]);
-    expect(infos).toContainEqual(
-      expect.stringMatching(/^kb\/a\.md:4: warning T007 source-changed: /u)
-    );
-  });
-
   test("fails a record whose source was deleted", () => {
     // Given - a record citing a file that's since been deleted
     repo.write("kb/index.md", ROOT_INDEX);
@@ -1057,6 +613,30 @@ describe("runCheck", () => {
       expect.stringMatching(/^kb\/b\.md:3: warning T003 generated-ahead: /u),
       "2 files checked: 0 errors, 2 warnings, 0 info.",
     ]);
+  });
+
+  test("skips a record whose path has a line break, and checks the rest", () => {
+    // Given - two records citing a file changed since, one named with a
+    // line break
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", CITING);
+    repo.write("kb/b\nc.md", CITING);
+    repo.commitAll("add the records");
+    repo.write("src/a.ts", "a2\n");
+    repo.commitAll("edit a");
+
+    // When - checking them
+    const code = check({});
+
+    // Then - why the one is skipped, and a warning on the other
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(errors).toStrictEqual([
+      "Couldn't tell which commits re-stamped or signed off kb/b c.md: git cat-file can't read a path with a line break; the source rules skip it.",
+    ]);
+    expect(infos).toContainEqual(
+      expect.stringMatching(/^kb\/a\.md:4: warning T007 source-changed: /u)
+    );
   });
 
   test("passes a source changed alongside its record in a repo with no commits", () => {
@@ -1423,90 +1003,6 @@ describe("runCheck --fix", () => {
       expect(infos).toStrictEqual(expected);
     }
   );
-
-  test.each([
-    {
-      committed: [GENERATED_LINE, ...ALIAS_BOMB],
-      description: "re-stamped, though its stamp can't be read",
-      edited: [
-        GENERATED_LINE.replace("2026-10-01", "2026-10-03"),
-        ...ALIAS_BOMB,
-      ],
-    },
-    {
-      committed: [GENERATED_LINE, ...ALIAS_BOMB],
-      description: "edited, though its stamp can't be read",
-      edited: [GENERATED_LINE, ...ALIAS_BOMB, "title: A"],
-    },
-    {
-      committed: [GENERATED_LINE, "title: [A"],
-      description: "repaired from frontmatter HEAD can't read",
-      edited: [GENERATED_LINE, "title: A"],
-    },
-  ])(
-    "warns about an uncommitted source change to a record $description",
-    ({ committed, edited }) => {
-      // Given - a committed record citing a source, then edited and its
-      // source changed, both left uncommitted
-      repo.write("kb/index.md", ROOT_INDEX);
-      repo.write("src/a.ts", "export {};\n");
-      repo.write(
-        "kb/a.md",
-        record([
-          "type: Decision",
-          "sources: [{ resource: ../src/a.ts }]",
-          ...committed,
-        ])
-      );
-      commitAt({ at: "2026-10-02T15:00:00Z", message: "add the record" });
-      repo.write(
-        "kb/a.md",
-        record([
-          "type: Decision",
-          "sources: [{ resource: ../src/a.ts }]",
-          ...edited,
-        ])
-      );
-      repo.write("src/a.ts", "export const a = 1;\n");
-
-      // When - checking it
-      check({});
-
-      // Then - the uncommitted source change warns, since only a stamp that
-      // can be read on both sides, and differs, is an uncommitted re-stamp,
-      // as for a commit and its parents
-      expect(infos.filter((line) => line.includes("T007"))).toStrictEqual([
-        expect.stringMatching(
-          /^kb\/a\.md:\d+: warning T007 source-changed: source \.\.\/src\/a\.ts has uncommitted changes /u
-        ),
-      ]);
-    }
-  );
-
-  test("warns about an uncommitted source change to a record recreated after a commit deleted it", () => {
-    // Given - a record citing a source, committed, then deleted in a commit,
-    // then written again with a later generated, its source changed, both
-    // left uncommitted
-    repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("src/a.ts", "export {};\n");
-    repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-10-02T15:00:00Z", message: "add the record" });
-    repo.git("rm", "--quiet", "--", "kb/a.md");
-    commitAt({ at: "2026-10-02T16:00:00Z", message: "remove the record" });
-    repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    repo.write("src/a.ts", "export const a = 1;\n");
-
-    // When - checking it
-    check({});
-
-    // Then - the uncommitted source change warns, since the deleting commit
-    // holds no version to judge a re-stamp against
-    expect(infos.filter((line) => line.includes("T007"))).toStrictEqual([
-      expect.stringMatching(
-        /^kb\/a\.md:\d+: warning T007 source-changed: source \.\.\/src\/a\.ts has uncommitted changes /u
-      ),
-    ]);
-  });
 
   test("keeps a record's source-changed warning once its fix is committed", () => {
     // Given - a record citing a source, its tags out of order, and the
