@@ -48,8 +48,8 @@ sources:
     resource: ../../src/repo.ts
     title: src/repo.ts, the file-system work on records
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:56Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:56Z }
+verified: { by: human:jjloneman, at: 2026-11-29T03:00:38Z }
 ---
 
 # How okf-verify writes and commits records

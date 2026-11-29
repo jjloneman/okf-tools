@@ -7,7 +7,7 @@
  */
 import type { ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
 import type { Outcome } from "./outcome.ts";
 
@@ -125,6 +125,24 @@ export type GitFailure = {
    * @example "eslint found 1 problem"
    */
   stdout: string | undefined;
+};
+
+/** A three-way merge of one file, as `mergeFile` reads it. */
+export type MergedFile = {
+  /**
+   * How many conflicts git left markers for, at most 127; `0` for a clean
+   * merge.
+   *
+   * @example 1
+   */
+  conflicts: number;
+
+  /**
+   * The merged file's bytes, as git wrote them.
+   *
+   * @example `Buffer.from("# Title\n")`
+   */
+  merged: Buffer;
 };
 
 /** The changes git knows to a path, as `listPathChanges` reads them. */
@@ -895,6 +913,99 @@ export function listWorkingPaths(repoRoot: string): string[] {
   const listed = readWorkingPaths(repoRoot);
 
   return listed.isOk ? listed.value : [];
+}
+
+/**
+ * Merge three versions of a file with `git merge-file`, git's own three-way
+ * merge, writing nothing.
+ *
+ * - It runs from `cwd`, so the repo's `merge.conflictStyle` shapes the
+ *   markers, as it does for git's own merge.
+ *
+ * - Bytes in and bytes out, so a file that isn't UTF-8 merges unchanged.
+ *
+ * @returns the merge and its conflict count, or why git couldn't merge.
+ */
+export function mergeFile(params: {
+  /** The common ancestor's file. @example "/tmp/okf-merge/base" */
+  basePath: string;
+
+  /** Where git runs, for the repo's config. @example "/repo" */
+  cwd: string;
+
+  /**
+   * The labels after the markers: ancestor, ours, theirs.
+   *
+   * @example `{ base: "base", ours: "HEAD", theirs: "main" }`
+   */
+  labels: {
+    /**
+     * The ancestor's label, after `|||||||`.
+     *
+     * @example "merged common ancestors"
+     */
+    base: string;
+
+    /** The current side's label, after `<<<<<<<`. @example "HEAD" */
+    ours: string;
+
+    /** The other side's label, after `>>>>>>>`. @example "feature/x" */
+    theirs: string;
+  };
+
+  /** How many characters each conflict marker is. @example 7 */
+  markerSize: number;
+
+  /** The current side's file. @example "/tmp/okf-merge/ours" */
+  oursPath: string;
+
+  /** The other side's file. @example "/tmp/okf-merge/theirs" */
+  theirsPath: string;
+}): Outcome<MergedFile> {
+  const { basePath, cwd, labels, markerSize, oursPath, theirsPath } = params;
+  const result = spawnSync(
+    "git",
+    [
+      "merge-file",
+      "--stdout",
+      "--quiet",
+      // As merge-ort diffs, so a body merges as git's own merge would.
+      "--diff-algorithm=histogram",
+      `--marker-size=${String(markerSize)}`,
+      "-L",
+      labels.ours,
+      "-L",
+      labels.base,
+      "-L",
+      labels.theirs,
+      oursPath,
+      basePath,
+      theirsPath,
+    ],
+    // Unbounded, as for every other git call: a merge's output is the file.
+    { cwd, maxBuffer: Infinity, stdio: ["ignore", "pipe", "pipe"] }
+  );
+
+  // At most 127 conflicts are counted; anything above is git's own error.
+  if (
+    result.error !== undefined ||
+    result.status === null ||
+    result.status > 127
+  ) {
+    return {
+      isOk: false,
+      reason: `git merge-file failed: ${
+        result.error === undefined
+          ? result.stderr.toString("utf8").trim()
+          : describeError(result.error)
+      }`,
+    };
+  }
+
+  return {
+    isOk: true,
+    value: { conflicts: result.status, merged: result.stdout },
+  };
 }
 
 /**

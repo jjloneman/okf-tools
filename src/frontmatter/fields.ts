@@ -70,6 +70,45 @@ export type FieldWrite = {
   value: string;
 };
 
+/** A record's frontmatter, parsed, or why it can't be edited. */
+export type ParsedRecord =
+  | {
+      /**
+       * Where the frontmatter sits in the record.
+       *
+       * @example `splitFrontmatter("---\nstatus: draft\n---\n")`
+       */
+      block: FrontmatterBlock;
+
+      /**
+       * The frontmatter, parsed.
+       *
+       * @example `parseFrontmatter("status: draft\n")`
+       */
+      doc: Frontmatter;
+
+      /**
+       * Whether it can be edited; `true` here.
+       *
+       * @example true
+       */
+      isOk: true;
+    }
+  | Refusal;
+
+/** A refusal to edit a record, with its kind and its reason. */
+export type Refusal = Extract<
+  RecordVerification,
+  {
+    /**
+     * Always `false`, which picks the refusals out of `RecordVerification`.
+     *
+     * @example false
+     */
+    isOk: false;
+  }
+>;
+
 /** What `removeField` needs: the field, and the record it's taken from. */
 export type RemoveFieldParams = {
   /**
@@ -137,44 +176,47 @@ type FieldsPlan =
       reason: string;
     };
 
-/** A record's frontmatter, parsed, or why it can't be edited. */
-type ParsedRecord =
-  | {
-      /**
-       * Where the frontmatter sits in the record.
-       *
-       * @example `splitFrontmatter("---\nstatus: draft\n---\n")`
-       */
-      block: FrontmatterBlock;
+/**
+ * Parse a record's frontmatter for an edit, refusing what `verifyRecord`
+ * refuses before it plans one: no frontmatter, YAML that isn't valid or
+ * whose meaning is ambiguous, and a lone carriage return.
+ */
+export function parseRecord(recordText: string): ParsedRecord {
+  const block = splitFrontmatter(recordText);
 
-      /**
-       * The frontmatter, parsed.
-       *
-       * @example `parseFrontmatter("status: draft\n")`
-       */
-      doc: Frontmatter;
-
-      /**
-       * Whether it can be edited; `true` here.
-       *
-       * @example true
-       */
-      isOk: true;
-    }
-  | Refusal;
-
-/** A refusal to edit a record, with its kind and its reason. */
-type Refusal = Extract<
-  RecordVerification,
-  {
-    /**
-     * Always `false`, which picks the refusals out of `RecordVerification`.
-     *
-     * @example false
-     */
-    isOk: false;
+  if (block === undefined) {
+    return {
+      isOk: false,
+      kind: REFUSAL_KINDS.noFrontmatter,
+      reason: findFenceProblem(recordText) ?? "no frontmatter block",
+    };
   }
->;
+
+  const doc = parseFrontmatter(block.text);
+  const inputProblem = describeYamlErrors(doc);
+
+  if (inputProblem !== undefined) {
+    return {
+      isOk: false,
+      kind: REFUSAL_KINDS.invalidYaml,
+      reason: inputProblem,
+    };
+  }
+
+  // YAML 1.2 ends a line at a lone carriage return, though the parser reads
+  // it as text, so other tools could read the edited record differently.
+  if (/\r(?!\n)/u.test(block.text)) {
+    return refuseLayout(
+      "the frontmatter holds a carriage return that doesn't end a line"
+    );
+  }
+
+  const ambiguity = findAmbiguity(doc);
+
+  return ambiguity === undefined
+    ? { block, doc, isOk: true }
+    : refuseLayout(ambiguity);
+}
 
 /**
  * Take a top-level field out of a record, with its whole line or lines, or
@@ -355,48 +397,6 @@ function checkFields(params: {
  */
 function formatValue(value: string): string {
   return stringify(value, { lineWidth: 0 }).trimEnd();
-}
-
-/**
- * Parse a record's frontmatter for an edit, refusing what `verifyRecord`
- * refuses before it plans one: no frontmatter, YAML that isn't valid or
- * whose meaning is ambiguous, and a lone carriage return.
- */
-function parseRecord(recordText: string): ParsedRecord {
-  const block = splitFrontmatter(recordText);
-
-  if (block === undefined) {
-    return {
-      isOk: false,
-      kind: REFUSAL_KINDS.noFrontmatter,
-      reason: findFenceProblem(recordText) ?? "no frontmatter block",
-    };
-  }
-
-  const doc = parseFrontmatter(block.text);
-  const inputProblem = describeYamlErrors(doc);
-
-  if (inputProblem !== undefined) {
-    return {
-      isOk: false,
-      kind: REFUSAL_KINDS.invalidYaml,
-      reason: inputProblem,
-    };
-  }
-
-  // YAML 1.2 ends a line at a lone carriage return, though the parser reads
-  // it as text, so other tools could read the edited record differently.
-  if (/\r(?!\n)/u.test(block.text)) {
-    return refuseLayout(
-      "the frontmatter holds a carriage return that doesn't end a line"
-    );
-  }
-
-  const ambiguity = findAmbiguity(doc);
-
-  return ambiguity === undefined
-    ? { block, doc, isOk: true }
-    : refuseLayout(ambiguity);
 }
 
 /**

@@ -21,8 +21,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
-verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:55Z }
+verified: { by: human:jjloneman, at: 2026-11-29T03:00:38Z }
 ---
 
 # Who verifies a record

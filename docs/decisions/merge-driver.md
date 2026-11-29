@@ -1,0 +1,103 @@
+---
+type: Decision
+title: How okf merge-driver merges a record whose only conflict is its stamps
+description: "`okf merge-driver`, a git merge driver a repo enables through `.gitattributes`, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and re-stamps a stamp-only merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
+tags:
+  - frontmatter
+  - git
+  - merges
+  - okf-merge-driver
+  - refusals
+  - status
+  - verification
+sources:
+  - id: frontmatter-merge
+    resource: ../../src/frontmatter/merge.ts
+    title: src/frontmatter/merge.ts, which masks and restores the stamps
+  - id: frontmatter-read
+    resource: ../../src/frontmatter/read.ts
+    title: src/frontmatter/read.ts, whose trust tier judges a clean merge
+  - id: frontmatter-touch
+    resource: ../../src/frontmatter/touch.ts
+    title: src/frontmatter/touch.ts, the re-stamp the merge ends with
+  - id: git
+    resource: ../../src/git.ts
+    title: src/git.ts, whose mergeFile runs git merge-file
+  - id: merge-driver
+    resource: ../../src/merge-driver.ts
+    title: src/merge-driver.ts, the okf merge-driver command
+status: stable
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:56Z }
+verified: { by: human:jjloneman, at: 2026-11-29T03:00:38Z }
+---
+
+# How okf merge-driver merges a record whose only conflict is its stamps
+
+Every `okf verify` rewrites a record's `verified` and `status`, and every `okf touch` its `generated`, so two branches that each signed off or re-stamped the same record conflict on those lines even when the body merged cleanly. As of 2026-11-28, one pull request in a personal project hit it twice in an hour, and each time the session hand-merged the stamp, re-verified and pushed again. The resolution is mechanical, so okf-tools makes it.
+
+## Decision
+
+- **A git merge driver, `okf merge-driver`**, that a repo enables for its records with a `merge=okf` line in `.gitattributes` and two `git config` lines per clone, which the README and `okf merge-driver --help` print, so a stamp-only conflict resolves during the merge itself (#163).[^merge-driver]
+  - Git passes it `%O %A %B %P`, the three versions and the path, after a `--`, and `--marker-size=%L` and the labels `%S`, `%X` and `%Y` as flags, so the markers it leaves match git's own. Each value follows its flag's `=`, so a label that starts with `-`, such as a patch's subject under `git am -3`, isn't read as a flag.
+  - It needs no repo config, bundle, or signer: git chose the file by its attribute.
+  - **Rejected:** an `okf resolve <paths>` command run after a conflicting merge, the owner's call on #163: the merge stops first, and someone has to notice and run it.
+  - **Rejected:** `okf init` writing the setup now: a `git config` line isn't committed, so how a clone gets it is a decision of its own, left to #198.
+- **It merges as git would first**, with `git merge-file`, run from the repo so its `merge.conflictStyle` applies, and with the histogram diff, which git's own `ort` merge uses, and keeps a clean merge as git made it, with one exception; a conflict sends it on to the stamps.[^git]
+  - **The exception:** a clean merge that differs from either side beyond the stamps, under a sign-off that still reads as current by OKF v0.3's trust tier, is re-stamped as a stamp-only merge is, below.[^frontmatter-read] When that re-stamp refuses, it exits `1`, so git stops rather than commit a sign-off over text no one reviewed. That happens when the stamp lines aren't adjacent, such as one side re-stamping a body edit while the other signs off the old body: git merges them cleanly, and the result would read as signed off for a text no one reviewed.
+  - A clean merge equal to a side, or to both apart from the stamps, such as two sign-offs renewed on lines apart, or with no current sign-off, is kept byte for byte, so a file that isn't a record merges as it always did.
+  - An edit the re-stamp rules exempt, such as a change to `tags` alone, still counts as an edit here, so it can send a clean merge back for sign-off; that's left, since telling one apart needs the whole diff of both sides.
+  - **Rejected:** keeping every clean merge as git made it, which left that case reading as signed off.
+  - Git doesn't pass a driver its `-X` options, such as `-X theirs`, so a conflict one of them would have settled stops at markers instead.
+- **The stamps are `verified`, `generated`, `x-okf-restamp-reason`, and a `status` that's `draft` or `stable`**: the fields `okf verify` and `okf touch` write.[^frontmatter-merge]
+  - A status of anything else, such as `deprecated`, is a change someone meant, so it merges, or conflicts, like any other line.
+  - `stale_after`, which `okf verify --stale-in` writes, isn't a stamp: it's a person's choice of how long a sign-off holds, so two different ones conflict for that person to settle.
+  - **Rejected:** `verified` and `generated` alone, as the issue first named them: a sign-off also sets `status: stable`, and a re-stamp writes its reason, so each side's own stamp would still conflict.
+- **It masks each run of stamp fields on adjacent lines as one placeholder line**, named for the field above the run, in each of the three versions, then merges again with `git merge-file`; when that's clean, only the stamps conflicted.[^frontmatter-merge]
+  - One line for a whole run means a sign-off's `verified` and a re-stamp's reason, both written after `generated`, don't conflict for being added in the same place, which is the common case when one branch re-stamps a record a cited file changed under and another signs it off.
+  - Masking edits by position, through the frontmatter module's own parse and refusals, so every byte outside the stamps is merged by git, untouched.
+  - **Rejected:** one placeholder per field, which left that common case as a conflict.
+  - **Rejected:** taking the stamp lines out of all three versions and merging the rest, which would make two edits on either side of the stamps adjacent, and git conflicts on adjacent edits.
+  - **Rejected:** a text diff of its own, which would merge the body differently from git, and drop the repo's `merge.conflictStyle`.
+- **The merged record keeps the current side's stamps**, `%A`'s, and adds each stamp field only the other side has, so neither side's field is lost, unless the common ancestor had the field and one side took it out, as a sign-off takes out a re-stamp's reason: that removal is a change like any other, so it merges as one.[^frontmatter-merge]
+  - A field goes back in the placeholder its side wrote it under, else the other side's, else the first the merge kept, as when one side added a field just above the run, which renames its placeholder. Only a merge that kept no placeholder at all leaves git's markers for a person.
+  - **Rejected:** combining both sides' `verified` entries, which needs list edits in every layout the editor allows, and changes nothing that counts: neither entry is current once `generated` is re-stamped, and `okf verify` writes a fresh one.
+  - **Rejected:** keeping the side with the newer sign-off, which is no more right, since neither side signed off the merged text.
+- **Then it re-stamps the record as `okf touch --draft --reason` would**, so the merge comes out to be signed off again, the owner's call on #163.[^frontmatter-touch]
+  - `generated.at` is the clock, normally later than either sign-off, so the record shows as changed, and `okf check` reports it, until someone signs off the merged text. A sign-off in the same second as the merge, or one from a clock that runs ahead, still reads as current; that case is left, since it needs a sign-off and a merge within one second.
+  - A `stable` record goes back to `status: draft`; any other status is kept.
+  - `x-okf-restamp-reason` says a merge combined two versions, so no sign-off covers the merged text, which `okf check`'s `T001` quotes to whoever signs it off.
+  - **Rejected:** keeping the newer of the two stamps as they were, the owner's call on #163: neither side signed off the combined body.
+- **`generated.by` is `okf-tools/<version>`**, the producer of the merged text, and there's no `--by`.[^merge-driver]
+  - The `git config` line is shared by everyone who merges in that clone, so a name in it would credit the wrong person, and git passes the driver no actor.
+  - **Rejected:** keeping the current side's `generated.by`, which would credit that producer with a text it never wrote.
+  - **Rejected:** a `--by` flag in the `git config` line, for the reason above.
+- **Anything else gets git's own merge, markers and all, and exits `1`**, so git stops the merge as it would without the driver.[^merge-driver]
+  - That covers a conflict in the body or in any other field, a file the pattern catches that has no frontmatter, isn't UTF-8 text, or whose frontmatter the editor refuses, and a record the re-stamp refuses. For a file both sides added, git passes an empty ancestor, which it reads as one with no stamps.
+  - A file that merged cleanly is written as git merged it, whatever it holds, so a non-record the pattern catches merges as it always did.
+  - It prints why it left markers, one line, so a person knows the driver ran, on stderr, since git passes a driver's stdout through to its own, where `git merge-tree` prints a tree.
+  - Anything thrown while it plans, such as a scratch folder it can't make, keeps git's own merge, so git's result is never lost, and exits `1`, since a clean merge it couldn't judge may need a sign-off.
+- **It never adds or changes a `verified` entry of its own, and never commits**: git commits a merge it resolved, as it would any clean merge, and signing off stays the person's call (see [Who verifies a record](who-verifies.md)).
+
+## Why
+
+- The conflict is in lines that record who signed off which text, not in what the record says, so a machine can resolve it, but only by sending the merged text back for review.
+- Resolving during the merge means a session merging `main` never stops for it, where a command run after would.
+- Reusing `git merge-file` and the frontmatter editor means the driver adds no merge logic of its own that could disagree with git's, or edit a record differently from `okf touch`.
+
+## Links
+
+- [Issue #163](https://github.com/jjloneman/okf-tools/issues/163), where the driver and the draft were decided
+- [Issue #198](https://github.com/jjloneman/okf-tools/issues/198), setting the driver up from `okf init`
+- [How okf new and okf touch stamp generated](new-and-touch.md)
+- [How okf check judges whether a sign-off still holds](trust-rules.md)
+- [Who verifies a record](who-verifies.md)
+
+[^frontmatter-merge]: `src/frontmatter/merge.ts`, which masks and restores the stamps.
+
+[^frontmatter-read]: `src/frontmatter/read.ts`, whose trust tier judges a clean merge.
+
+[^frontmatter-touch]: `src/frontmatter/touch.ts`, the re-stamp the merge ends with.
+
+[^git]: `src/git.ts`, whose `mergeFile` runs `git merge-file`.
+
+[^merge-driver]: `src/merge-driver.ts`, the `okf merge-driver` command.

@@ -23,6 +23,7 @@ import { runGuide } from "./guide.ts";
 import { runIndex } from "./index-command.ts";
 import { runInit } from "./init.ts";
 import { runInteractive } from "./interactive.ts";
+import { runMergeDriver } from "./merge-driver.ts";
 import { runMigrate } from "./migrate.ts";
 import { runNew } from "./new-record.ts";
 import { runNonInteractive } from "./non-interactive.ts";
@@ -33,6 +34,7 @@ import {
   FORMAT_USAGE,
   formatVerifyUsage,
   INDEX_USAGE,
+  MERGE_DRIVER_USAGE,
   MIGRATE_USAGE,
   NEW_USAGE,
   OKF_USAGE,
@@ -43,6 +45,7 @@ import {
   parseDiffArgs,
   parseFormatArgs,
   parseIndexArgs,
+  parseMergeDriverArgs,
   parseMigrateArgs,
   parseNewArgs,
   parseReviewCommentsArgs,
@@ -114,10 +117,9 @@ type CommandParams = {
 /**
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
  * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf index`,
- * `okf init`, `okf migrate`, `okf new`, `okf review-comments`,
- * `okf status`, `okf tags`,
- * `okf touch`, or `okf verify`; `okf --version` prints the installed
- * version.
+ * `okf init`, `okf merge-driver`, `okf migrate`, `okf new`,
+ * `okf review-comments`, `okf status`, `okf tags`, `okf touch`, or
+ * `okf verify`; `okf --version` prints the installed version.
  *
  * - `okf-verify <args>` runs as `okf verify <args>` does, printing under its
  *   own name.
@@ -205,6 +207,10 @@ export async function run(params: RunParams): Promise<ExitCode> {
 
   if (parsed.kind === "migrate") {
     return runMigrateCommand({ args: parsed.args, cwd, output });
+  }
+
+  if (parsed.kind === "merge-driver") {
+    return runMergeDriverCommand({ args: parsed.args, output });
   }
 
   return runVerify({ args: parsed.args, cwd, isInteractive, output, program });
@@ -559,6 +565,38 @@ function runIndexCommand(params: CommandParams): ExitCode {
 
     return EXIT_CODES.failure;
   }
+}
+
+/**
+ * Run `okf merge-driver`: read the files git passed, then merge them over
+ * the current side's.
+ *
+ * - It needs no repo, config, or bundles: git runs it on the files the
+ *   `.gitattributes` line names.
+ */
+function runMergeDriverCommand(params: Omit<CommandParams, "cwd">): ExitCode {
+  const { args, output } = params;
+  const parsed = parseMergeDriverArgs(args);
+
+  if (parsed.kind === "help") {
+    output.info(MERGE_DRIVER_USAGE);
+
+    return EXIT_CODES.ok;
+  }
+
+  if (parsed.kind === "invalid") {
+    output.error(`${parsed.message}\n\n${MERGE_DRIVER_USAGE}`);
+
+    return EXIT_CODES.failure;
+  }
+
+  // Git's paths are from where it ran the driver, the repo root, not from
+  // the `INIT_CWD` a pnpm script may have left set, which `cwd` can be.
+  return runMergeDriver({
+    cwd: process.cwd(),
+    options: parsed.options,
+    output,
+  });
 }
 
 /**
