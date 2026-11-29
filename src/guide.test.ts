@@ -131,7 +131,7 @@ describe("GUIDE", () => {
   test("names every command okf --help lists", () => {
     // Given - the commands in okf's usage
     const commands = [
-      ...OKF_USAGE.matchAll(/^ {2}(?<name>[a-z][a-z0-9-]*) /gmu),
+      ...OKF_USAGE.matchAll(/^ {2}(?<name>[a-z][a-z0-9-]*)(?: |$)/gmu),
     ].map((match) => match.groups?.name);
 
     // When/Then - each has a line saying when an agent may run it

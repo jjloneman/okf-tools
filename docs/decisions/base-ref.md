@@ -16,8 +16,8 @@ sources:
     resource: ../../src/git.ts
     title: src/git.ts, every git call
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:52Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:44:02Z }
+verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
 ---
 
 # What a record counts as changed against

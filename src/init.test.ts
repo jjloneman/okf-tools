@@ -18,6 +18,7 @@ import { useTestRepo } from "#test/repo";
 import { AGENT_BLOCK, BLOCK_END, BLOCK_START } from "./agent-block.ts";
 import { run } from "./cli.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
+import { MERGE_DRIVER_ARGUMENTS } from "./merge-config.ts";
 import { SKILL_MARKER_PREFIX, skillFilePath, SKILLS } from "./skills.ts";
 
 const { repo } = useTestRepo();
@@ -30,6 +31,31 @@ const SKILL_PATHS = SKILLS.map(({ name }) => skillFilePath(name));
 
 /** The record skill's `SKILL.md`, which the tests change alone. */
 const RECORD_PATH = skillFilePath("okf-record");
+
+/** The driver `okf init` sets in a repo that doesn't hold okf's source. */
+const DRIVER = `if node_modules/.bin/okf --version >/dev/null 2>&1; then node_modules/.bin/okf ${MERGE_DRIVER_ARGUMENTS}; else git merge-file --marker-size=%L -L %X -L %S -L %Y %A %O %B; fi`;
+
+/** The `.gitattributes` `okf init` writes for `docs/decisions` alone. */
+const LINES = [
+  "# okf:start",
+  "# Written by `okf init` from @jjloneman/okf-tools, so git merges the records with `okf merge-driver`. Run it again to refresh these lines.",
+  "docs/decisions/**/*.md merge=okf",
+  "# okf:end",
+  "",
+].join("\n");
+
+/** What `okf init` says of a current `.gitattributes` and git config. */
+const MERGE_CURRENT = [
+  "[okf] .gitattributes's okf lines are up to date.",
+  "[okf] This clone's merge.okf.driver is up to date.",
+  "[okf] This clone's merge.okf.name is up to date.",
+];
+
+/** What `okf init` says when it sets the clone's git config. */
+const MERGE_SET = [
+  "[okf] Set merge.okf.driver in this clone's git config.",
+  "[okf] Set merge.okf.name in this clone's git config.",
+];
 
 /** A block an older version wrote. */
 const STALE_BLOCK = `${BLOCK_START}\n- an old rule\n${BLOCK_END}`;
@@ -60,6 +86,15 @@ function installSkills(): void {
   }
 }
 
+/** Read a git config value from the scratch repo, or `undefined`. */
+function readConfig(key: string): string | undefined {
+  try {
+    return repo.git("config", "--get", key).trim();
+  } catch {
+    return undefined;
+  }
+}
+
 /** The scratch repo's `package.json`, parsed. */
 function readManifest(): unknown {
   return JSON.parse(repo.read("package.json"));
@@ -86,6 +121,17 @@ function runInit(args: readonly string[], directory = "."): Promise<number> {
   });
 }
 
+/**
+ * Configure `docs/decisions`, and write its `.gitattributes` lines and the
+ * clone's git config as this version would.
+ */
+function setUpMergeDriver(): void {
+  repo.write("package.json", '{ "okf": { "bundles": ["docs/decisions"] } }\n');
+  repo.write(".gitattributes", LINES);
+  repo.git("config", "merge.okf.name", "okf sign-off stamps");
+  repo.git("config", "merge.okf.driver", DRIVER);
+}
+
 describe("okf init", () => {
   test("writes the config and creates AGENTS.md in a fresh repo", async () => {
     // Given - a repo with a bundle folder and an empty package.json
@@ -110,10 +156,15 @@ describe("okf init", () => {
       "[okf] Updated package.json.",
       "[okf] Created AGENTS.md.",
       ...SKILL_PATHS.map((filePath) => `[okf] Created ${filePath}.`),
+      "[okf] Created .gitattributes.",
+      ...MERGE_SET,
     ]);
     for (const { name, text } of SKILLS) {
       expect(repo.read(skillFilePath(name))).toBe(text);
     }
+    expect(repo.read(".gitattributes")).toBe(LINES);
+    expect(readConfig("merge.okf.name")).toBe("okf sign-off stamps");
+    expect(readConfig("merge.okf.driver")).toBe(DRIVER);
   });
 
   test("keeps every other key, the layout, and the file's own rules", async () => {
@@ -183,6 +234,7 @@ describe("okf init", () => {
       "[okf] package.json's okf config is up to date.",
       "[okf] AGENTS.md's okf block is up to date.",
       ...SKILL_PATHS.map((filePath) => `[okf] ${filePath} is up to date.`),
+      ...MERGE_CURRENT,
     ]);
   });
 
@@ -207,6 +259,8 @@ describe("okf init", () => {
       "[okf] package.json's okf config is up to date.",
       ...SKILL_PATHS.map((filePath) => `[okf] ${filePath} is up to date.`),
       "[okf] Updated AGENTS.md.",
+      "[okf] Created .gitattributes.",
+      ...MERGE_SET,
     ]);
   });
 
@@ -647,6 +701,7 @@ describe("okf init --check", () => {
       "[okf] AGENTS.md's okf block is up to date.",
       "[okf] .github/copilot-instructions.md's okf block is up to date.",
       ...SKILL_PATHS.map((filePath) => `[okf] ${filePath} is up to date.`),
+      ...MERGE_CURRENT,
     ]);
   });
 
@@ -674,8 +729,9 @@ describe("okf init --check", () => {
       text: `${BLOCK_END}\n`,
     },
   ])("fails on $description, writing nothing", async ({ error, text }) => {
-    // Given - the AGENTS.md, and current skills
+    // Given - the AGENTS.md, and current skills and merge setup
     installSkills();
+    setUpMergeDriver();
     if (text !== undefined) {
       repo.write("AGENTS.md", text);
     }
@@ -694,9 +750,10 @@ describe("okf init --check", () => {
   });
 
   test("fails on a missing Copilot file under --copilot", async () => {
-    // Given - a current AGENTS.md and skills, and no Copilot file
+    // Given - a current AGENTS.md, skills and merge setup, no Copilot file
     repo.write("AGENTS.md", `${BLOCK}\n`);
     installSkills();
+    setUpMergeDriver();
 
     // When - checking with --copilot
     const code = await runInit(["--check", "--copilot"]);
@@ -706,6 +763,7 @@ describe("okf init --check", () => {
     expect(infos).toStrictEqual([
       "[okf] AGENTS.md's okf block is up to date.",
       ...SKILL_PATHS.map((filePath) => `[okf] ${filePath} is up to date.`),
+      ...MERGE_CURRENT,
     ]);
     expect(errors).toStrictEqual([
       "[okf] .github/copilot-instructions.md doesn't exist; run okf init to write it.",
@@ -730,9 +788,10 @@ describe("okf init --check", () => {
       text: "# Ours\n",
     },
   ])("fails on $description, writing nothing", async ({ error, text }) => {
-    // Given - a current block, and every skill current but the record's
+    // Given - a current block and merge setup, every skill but the record's
     repo.write("AGENTS.md", `${BLOCK}\n`);
     installSkills();
+    setUpMergeDriver();
     const filePath = RECORD_PATH;
     rmSync(path.join(repo.root, filePath));
     if (text !== undefined) {

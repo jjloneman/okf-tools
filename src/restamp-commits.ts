@@ -1,0 +1,222 @@
+/*
+ * Which commits re-stamped or signed off each record that cites a path, for
+ * the source rules, by its frontmatter at each commit and its parents.
+ *
+ * - A re-stamp or sign-off is a change to `generated` or `verified` from
+ *   what every parent held, each read by what it means, by `readStamp`.
+ *
+ * - The frontmatter at every commit is read in one `git cat-file --batch`
+ *   for every record.
+ */
+import type { CitingFile } from "./check-history.ts";
+import type { PathChanges } from "./git.ts";
+
+import { readTextsAt } from "./git.ts";
+import { readStamp } from "./source-rules.ts";
+
+/**
+ * Which commits re-stamped or signed off each record, and which records the
+ * working tree re-stamps.
+ */
+export type RecordStamps = {
+  /**
+   * The full hashes of each record's re-stamps and sign-offs, by its path
+   * from the repo root.
+   *
+   * @example `new Map([["kb/a.md", new Set(["1a2b3c4d…"])]])`
+   */
+  commits: ReadonlyMap<string, ReadonlySet<string>>;
+
+  /**
+   * The records re-stamped or signed off in the working tree, by path from
+   * the repo root, as `UnseenCommits.hasUncommittedStamp` says.
+   *
+   * @example `new Set(["kb/a.md"])`
+   */
+  uncommitted: ReadonlySet<string>;
+};
+
+/**
+ * List, for each record that cites a path, the commits that re-stamped or
+ * signed it off: changed its `generated` or `verified` from what every
+ * parent held, by `readStamp`, in one `git cat-file --batch` for them all.
+ *
+ * - A commit that added the record counts, and one that deleted it doesn't.
+ *
+ * - A commit whose parent held frontmatter that can't be read doesn't count,
+ *   since what changed can't be told, so repairing a broken frontmatter
+ *   isn't a re-stamp.
+ *
+ * - A merge that took the record from one side doesn't count, since that
+ *   side's own commit did.
+ *
+ * - A record whose own history couldn't be read gets nothing, and so does
+ *   one whose path has a line break, which `git cat-file --batch` can't
+ *   name, and every record when git can't read the files, so the source
+ *   rules skip them.
+ *
+ * - A record with uncommitted changes counts as re-stamped in the working
+ *   tree by the same test, against the newest commit that changed it, which
+ *   holds it as `HEAD` does: its stamp there, `generated` and `verified`
+ *   together, can be read and differs from that commit's, or no commit has
+ *   changed it yet; a clean one never does, and nor does one whose newest
+ *   commit has no blob for it.
+ *
+ * @returns each record's re-stamps and sign-offs, and why git couldn't say,
+ *   for each record.
+ */
+export function listRestampCommits(params: {
+  /**
+   * Each file read, with the paths in the repo its `sources` cite.
+   *
+   * @example `[{ file, paths: ["src/check.ts"] }]`
+   */
+  cited: readonly CitingFile[];
+
+  /**
+   * What git read of each path: its commits, newest first, and whether it
+   * has uncommitted changes, by path from the repo root.
+   *
+   * @example `new Map([["kb/a.md", { commits: [], isDirty: true }]])`
+   */
+  pathChanges: ReadonlyMap<string, PathChanges>;
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): {
+  /**
+   * Why git couldn't say, one line a record.
+   *
+   * @example `["Couldn't tell which commits re-stamped or signed off kb/a.md: …"]`
+   */
+  failures: string[];
+
+  /** Each record's re-stamps and sign-offs. @example `{ commits, … }` */
+  stamps: RecordStamps;
+} {
+  const { cited, pathChanges, repoRoot } = params;
+  const failures: string[] = [];
+  const records = cited.flatMap(({ file, paths }) => {
+    const changes = pathChanges.get(file.filePath);
+
+    if (paths.length === 0 || changes === undefined) {
+      return [];
+    }
+
+    if (file.filePath.includes("\n")) {
+      failures.push(
+        `Couldn't tell which commits re-stamped or signed off ${file.filePath}: git cat-file can't read a path with a line break`
+      );
+
+      return [];
+    }
+
+    return [
+      {
+        filePath: file.filePath,
+        isDirty: changes.isDirty,
+        own: changes.commits,
+        text: file.text,
+      },
+    ];
+  });
+  const names = records.flatMap(({ filePath, own }) =>
+    own.flatMap(({ hash, parents }) =>
+      [hash, ...parents].map((commit) => `${commit}:${filePath}`)
+    )
+  );
+  const read =
+    names.length === 0
+      ? { isOk: true as const, value: new Map<string, string | undefined>() }
+      : readTextsAt({ names: [...new Set(names)], repoRoot });
+  const uncommittedStamps = new Set<string>();
+  const stamps = new Map<string, ReadonlySet<string>>();
+
+  if (!read.isOk) {
+    return {
+      failures: [
+        ...failures,
+        ...records.map(
+          ({ filePath }) =>
+            `Couldn't tell which commits re-stamped or signed off ${filePath}: ${read.reason}`
+        ),
+      ],
+      stamps: { commits: stamps, uncommitted: uncommittedStamps },
+    };
+  }
+
+  const texts = read.value;
+
+  for (const { filePath, isDirty, own, text } of records) {
+    const [newest] = own;
+    const held =
+      newest === undefined
+        ? undefined
+        : texts.get(`${newest.hash}:${filePath}`);
+
+    // The newest commit to change the record holds it as `HEAD` does; one
+    // with no blob for it, as when it deleted the record, or git names the
+    // path another way, isn't a version to judge against, so the record
+    // keeps its warnings.
+    if (
+      isDirty &&
+      (newest === undefined || held !== undefined) &&
+      isRestamp({ parentTexts: [held], stamp: readStamp(text) })
+    ) {
+      uncommittedStamps.add(filePath);
+    }
+
+    stamps.set(
+      filePath,
+      new Set(
+        own
+          .filter(({ hash, parents }) =>
+            isRestamp({
+              parentTexts: parents.map((parent) =>
+                texts.get(`${parent}:${filePath}`)
+              ),
+              stamp: readStamp(texts.get(`${hash}:${filePath}`)),
+            })
+          )
+          .map(({ hash }) => hash)
+      )
+    );
+  }
+
+  return {
+    failures,
+    stamps: { commits: stamps, uncommitted: uncommittedStamps },
+  };
+}
+
+/**
+ * Say whether a version of a record re-stamped or signed it off: its
+ * `generated` and `verified` can be read, and differ from those of every
+ * version it follows that held the record, each of which can be read too.
+ */
+function isRestamp(params: {
+  /**
+   * The text of each version it follows, a commit's parents or the working
+   * tree's `HEAD`, or `undefined` for one that didn't hold the record.
+   *
+   * @example `["---\ngenerated: …\n---\n"]`
+   */
+  parentTexts: readonly (string | undefined)[];
+
+  /** Its stamp, by `readStamp`. @example `'[{"at":"…","by":"…"},null]'` */
+  stamp: string | undefined;
+}): boolean {
+  const { parentTexts, stamp } = params;
+
+  return (
+    stamp !== undefined &&
+    parentTexts.every((text) => {
+      const parentStamp = readStamp(text);
+
+      return (
+        text === undefined ||
+        (parentStamp !== undefined && parentStamp !== stamp)
+      );
+    })
+  );
+}

@@ -676,7 +676,7 @@ function checkIndexes(params: {
       return [
         {
           line: 1,
-          message: `can't judge ${indexPath} against its records, since okf index can't read it: ${found.problem}`,
+          message: `can't judge ${indexPath} against its records, since okf index can't read it: it ${found.problem}`,
           path: indexPath,
         },
       ];

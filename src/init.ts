@@ -1,23 +1,19 @@
 /*
- * `okf init`: write the `okf` config, the agent-instructions block, and the
- * okf skills, or, with `--check`, only say whether the block and the skills
- * are current.
+ * `okf init`: write the `okf` config, the agent-instructions block, the okf
+ * skills, and the `.gitattributes` lines for the merge driver, then set the
+ * driver in the clone's git config, or, with `--check`, only say whether
+ * each is current.
  *
  * - Every file is planned before any is written, so a refusal in one leaves
- *   all of them untouched.
+ *   all of them untouched; the git config is set after the files.
  *
  * - It never commits; the person reviews and commits what it wrote.
  */
-import {
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { ExitCode } from "./exit-codes.ts";
+import type { MergeSetting } from "./merge-config.ts";
 import type { InitOptions } from "./options.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
@@ -34,12 +30,38 @@ import {
 } from "./config.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { findRepoRoot } from "./git.ts";
+import { GITATTRIBUTES_PATH } from "./gitattributes.ts";
+import {
+  checkGitattributes,
+  checkSettings,
+  planGitattributes,
+  writeSettings,
+} from "./init-merge.ts";
+import { OKF_BIN_PATH, planMergeSettings } from "./merge-config.ts";
 import { INIT_USAGE, parseInitArgs } from "./options.ts";
 import { describeError } from "./output.ts";
 import { writeOkfMember } from "./package-json.ts";
+import { readRepoFile } from "./repo-file.ts";
 import { resolveBundleDirs } from "./repo.ts";
 import { judgeSkill, skillFilePath, SKILLS } from "./skills.ts";
 import { spellLikeRepoRoot } from "./working-directory.ts";
+
+/** The `okf` config `okf init` plans, and the bundles it names. */
+type PlannedConfig = {
+  /**
+   * The bundles' folders, from the repo root, with `/` separators.
+   *
+   * @example `["docs/decisions"]`
+   */
+  bundleDirs: string[];
+
+  /**
+   * The new `package.json` text, or `undefined` when it wouldn't change.
+   *
+   * @example `"{\n  \"okf\": { … }\n}\n"`
+   */
+  text: string | undefined;
+};
 
 /** A file `okf init` will write, and the text it will hold. */
 type PlannedWrite = {
@@ -136,6 +158,14 @@ export function runInit(params: {
   args: readonly string[];
 
   /**
+   * The `okf` entry that's running, which the merge driver runs okf
+   * through; this module's sibling unless a test names another.
+   *
+   * @example "/repo/src/okf-bin.ts"
+   */
+  binPath?: string;
+
+  /**
    * The directory the command was run from.
    *
    * @example "/repo"
@@ -176,6 +206,20 @@ export function runInit(params: {
     const repoRoot = root.value;
     const cwd = spellLikeRepoRoot({ cwd: params.cwd, repoRoot });
     const { options } = parsed;
+    const settings =
+      options.gitConfig === "skip"
+        ? []
+        : planMergeSettings({
+            binPath: params.binPath ?? OKF_BIN_PATH,
+            repoRoot,
+          });
+
+    if (options.gitConfig === "only") {
+      return options.isCheck
+        ? toExitCode(checkSettings({ output, settings }))
+        : writeSettings({ output, repoRoot, settings });
+    }
+
     const targets = readTargets({ options, repoRoot });
 
     if (!targets.isOk) {
@@ -193,12 +237,19 @@ export function runInit(params: {
     }
 
     return options.isCheck
-      ? checkAll({ output, skills: skills.value, targets: targets.value })
+      ? checkAll({
+          output,
+          repoRoot,
+          settings,
+          skills: skills.value,
+          targets: targets.value,
+        })
       : writeAll({
           cwd,
           options,
           output,
           repoRoot,
+          settings,
           skills: skills.value,
           targets: targets.value,
         });
@@ -210,14 +261,25 @@ export function runInit(params: {
 }
 
 /**
- * Say whether each target holds the current block, and each skill is
- * current, writing nothing.
+ * Say whether each target holds the current block, each skill is current,
+ * `.gitattributes` holds the current lines, and the clone's git config
+ * turns the driver on, writing nothing.
  *
- * @returns `0` when every block and skill is current, else `1`.
+ * @returns `0` when every one is current, else `1`.
  */
 function checkAll(params: {
   /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+
+  /**
+   * The git config to check, none under `--no-git-config`.
+   *
+   * @example []
+   */
+  settings: readonly MergeSetting[];
 
   /**
    * The skills to check, each with its file and what is installed.
@@ -229,7 +291,7 @@ function checkAll(params: {
   /** The instruction files to check, each with its text. @example [] */
   targets: readonly Target[];
 }): ExitCode {
-  const { output, skills, targets } = params;
+  const { output, repoRoot, settings, skills, targets } = params;
   let isCurrent = true;
 
   for (const { filePath, text } of targets) {
@@ -254,7 +316,10 @@ function checkAll(params: {
     }
   }
 
-  return isCurrent ? EXIT_CODES.ok : EXIT_CODES.failure;
+  const hasCurrentLines = checkGitattributes({ output, repoRoot });
+  const hasCurrentSettings = checkSettings({ output, settings });
+
+  return toExitCode(isCurrent && hasCurrentLines && hasCurrentSettings);
 }
 
 /**
@@ -283,20 +348,6 @@ function findCheckProblem(text: string | undefined): string | undefined {
 }
 
 /**
- * Whether anything is at a path, a broken symlink included, which
- * `existsSync` reports as missing.
- */
-function isPresent(filePath: string): boolean {
-  try {
-    lstatSync(filePath);
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Plan the `okf` block of `package.json`: the flags over what's there.
  *
  * - `--bundle` replaces `okf.bundles`, stored from the repo root; `--by`
@@ -309,7 +360,8 @@ function isPresent(filePath: string): boolean {
  * - The bundles must exist inside the repo, as `okf verify` needs them; an
  *   actor is optional, since `okf verify --by` can name one instead.
  *
- * @returns the new text, or `undefined` when the block wouldn't change.
+ * @returns the new text, or `undefined` when the block wouldn't change, and
+ *   the bundles it names.
  */
 function planConfig(params: {
   /** The directory the command was run from. @example "/repo" */
@@ -320,7 +372,7 @@ function planConfig(params: {
   output: Output;
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
-}): Outcome<string | undefined> {
+}): Outcome<PlannedConfig> {
   const { cwd, options, output, repoRoot } = params;
   const packageJsonPath = path.join(repoRoot, "package.json");
   const read = readRepoFile({ filePath: "package.json", repoRoot });
@@ -388,79 +440,16 @@ function planConfig(params: {
     ...(verifiedBy === undefined ? {} : { verifiedBy }),
   };
 
-  if (JSON.stringify(next) === JSON.stringify(current)) {
-    return { isOk: true, value: undefined };
-  }
-
-  return { isOk: true, value: writeOkfMember({ text, value: next }) };
-}
-
-/**
- * Read a file the run may write, or `undefined` when it doesn't exist.
- *
- * - It, or its nearest existing folder, must resolve inside the repo; an
- *   existing one must be a file, and the nearest existing ancestor of a
- *   missing one a folder, so a write can't fail after others have landed.
- */
-function readRepoFile(params: {
-  /**
-   * The file's path from the repo root, with `/` separators.
-   *
-   * @example "AGENTS.md"
-   */
-  filePath: string;
-
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): Outcome<string | undefined> {
-  const { filePath, repoRoot } = params;
-  const absolutePath = path.join(repoRoot, filePath);
-  let existing = absolutePath;
-
-  while (!isPresent(existing)) {
-    existing = path.dirname(existing);
-  }
-
-  let realPath: string;
-
-  try {
-    realPath = realpathSync.native(existing);
-  } catch (error) {
-    return {
-      isOk: false,
-      reason: `Couldn't follow ${path.relative(repoRoot, existing)}, a broken symlink or one that can't be read: ${describeError(error)}`,
-    };
-  }
-
-  const relative = path.relative(realpathSync.native(repoRoot), realPath);
-
-  if (
-    relative === ".." ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  ) {
-    return {
-      isOk: false,
-      reason: `${filePath} leads through a symlink to ${realPath}, outside the repo; okf init writes only inside it.`,
-    };
-  }
-
-  const stats = lstatSync(realPath);
-
-  if (existing !== absolutePath) {
-    return stats.isDirectory()
-      ? { isOk: true, value: undefined }
-      : {
-          isOk: false,
-          reason: `${path.relative(repoRoot, existing)} isn't a folder, so ${filePath} can't be written.`,
-        };
-  }
-
-  if (!stats.isFile()) {
-    return { isOk: false, reason: `${filePath} isn't a file.` };
-  }
-
-  return { isOk: true, value: readFileSync(absolutePath, "utf8") };
+  return {
+    isOk: true,
+    value: {
+      bundleDirs: bundles.value,
+      text:
+        JSON.stringify(next) === JSON.stringify(current)
+          ? undefined
+          : writeOkfMember({ text, value: next }),
+    },
+  };
 }
 
 /**
@@ -524,6 +513,11 @@ function readTargets(params: {
   return { isOk: true, value: targets };
 }
 
+/** Turn whether everything was current into `--check`'s exit code. */
+function toExitCode(isCurrent: boolean): ExitCode {
+  return isCurrent ? EXIT_CODES.ok : EXIT_CODES.failure;
+}
+
 /**
  * Plan the config, every block, and every skill, then write the files that
  * change.
@@ -543,6 +537,13 @@ function writeAll(params: {
   repoRoot: string;
 
   /**
+   * The git config to set after the files, none under `--no-git-config`.
+   *
+   * @example []
+   */
+  settings: readonly MergeSetting[];
+
+  /**
    * The skills to install, each with its file and what is installed.
    *
    * @example []
@@ -556,7 +557,7 @@ function writeAll(params: {
    */
   targets: readonly Target[];
 }): ExitCode {
-  const { cwd, options, output, repoRoot, skills, targets } = params;
+  const { cwd, options, output, repoRoot, settings, skills, targets } = params;
   const config = planConfig({ cwd, options, output, repoRoot });
 
   if (!config.isOk) {
@@ -567,10 +568,14 @@ function writeAll(params: {
 
   const writes: PlannedWrite[] = [];
 
-  if (config.value === undefined) {
+  if (config.value.text === undefined) {
     output.info("package.json's okf config is up to date.");
   } else {
-    writes.push({ filePath: "package.json", isNew: false, text: config.value });
+    writes.push({
+      filePath: "package.json",
+      isNew: false,
+      text: config.value.text,
+    });
   }
 
   for (const { filePath, text } of targets) {
@@ -609,6 +614,23 @@ function writeAll(params: {
     }
   }
 
+  const attributes = planGitattributes({
+    bundleDirs: config.value.bundleDirs,
+    repoRoot,
+  });
+
+  if (!attributes.isOk) {
+    output.error(`${attributes.reason} Nothing was written.`);
+
+    return EXIT_CODES.failure;
+  }
+
+  if (attributes.value === undefined) {
+    output.info(`${GITATTRIBUTES_PATH}'s okf lines are up to date.`);
+  } else {
+    writes.push({ filePath: GITATTRIBUTES_PATH, ...attributes.value });
+  }
+
   const written: string[] = [];
 
   for (const { filePath, isNew, text } of writes) {
@@ -631,5 +653,5 @@ function writeAll(params: {
     output.info(`${isNew ? "Created" : "Updated"} ${filePath}.`);
   }
 
-  return EXIT_CODES.ok;
+  return writeSettings({ output, repoRoot, settings });
 }
