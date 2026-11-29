@@ -17,8 +17,8 @@ sources:
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:51Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T01:40:35Z }
+verified: { by: human:jjloneman, at: 2026-11-29T01:49:10Z }
 ---
 
 # Which repo files a decision record cites in sources
@@ -37,7 +37,7 @@ As of 2026-11-26:
   - `src/options.ts` and `src/cli.ts`, which nearly every feature edits; nine and six records cited them, so most PRs would have had to re-stamp up to nine signed-off records.
   - `src/check.ts`, which nearly every `okf check` feature edits: as of 2026-11-28, 13 of the 79 commits on `main` since 2026-11-20 changed it, and four records cited it, so most of those PRs re-stamped them for it alone (#156).
     - Each claim moved to the narrower file it comes from, such as `src/source-rules.ts`'s `readStamp` for how a re-stamp is read; a claim only `src/check.ts` holds, such as how it lists a bundle's files, names it in prose without a footnote.
-    - #192 would move how `T007` reads a record's history out of `src/check.ts`, so `trust-rules.md` can cite it.
+    - How `T007` reads a record's history moved out of `src/check.ts` to `src/check-history.ts` and `src/restamp-commits.ts` (#192), so `trust-rules.md` cites them.
     - **Rejected:** keeping it cited, since a record's footnotes on it covered a handful of its claims, while the file changes with every new rule.
   - `README.md` and `AGENTS.md`, which change in most PRs.
   - **Rejected:** citing them anyway, which would teach a reviewer to re-stamp records without re-reading them.
@@ -55,7 +55,7 @@ As of 2026-11-26:
 - [Issue #133](https://github.com/jjloneman/okf-tools/issues/133)
 - [Issue #135](https://github.com/jjloneman/okf-tools/issues/135), which put the rule in `okf guide`'s rules
 - [Issue #156](https://github.com/jjloneman/okf-tools/issues/156), which left `src/check.ts` out
-- [Issue #192](https://github.com/jjloneman/okf-tools/issues/192), which would move `T007`'s history reading out of it
+- [Issue #192](https://github.com/jjloneman/okf-tools/issues/192), which moved `T007`'s history reading out of it
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 
