@@ -91,9 +91,9 @@ type SyncResult =
       kind: "refused";
 
       /**
-       * Why, worded to follow the index's path.
+       * Why, worded to follow the index's path and "can't be synced:".
        *
-       * @example "has a tag-index:start marker but no tag-index:end"
+       * @example "it has a tag-index:start marker but no tag-index:end"
        */
       reason: string;
     }

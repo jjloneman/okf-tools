@@ -93,7 +93,8 @@ export type IndexSync =
       isOk: false;
 
       /**
-       * Why not, worded to follow the index's path.
+       * Why not, worded to follow a subject such as "it", without the index's
+       * path.
        *
        * @example "has a tag-index:start marker but no tag-index:end"
        */
@@ -361,7 +362,8 @@ export function findIndexDrift(params: SyncIndexParams):
       isOk: false;
 
       /**
-       * Why it can't be synced, worded to follow the index's path.
+       * Why it can't be synced, worded to follow a subject such as "it",
+       * without the index's path.
        *
        * @example "has a tag-index:start marker but no tag-index:end"
        */
@@ -703,7 +705,8 @@ function readIndex(params: SyncIndexParams):
       isOk: false;
 
       /**
-       * Why it can't be synced, worded to follow the index's path.
+       * Why it can't be synced, worded to follow a subject such as "it",
+       * without the index's path.
        *
        * @example "has a tag-index:start marker but no tag-index:end"
        */
