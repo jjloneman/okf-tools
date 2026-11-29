@@ -24,9 +24,10 @@ sources:
   - id: sign-off-diff
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:44:02Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T06:01:28Z }
 verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
+x-okf-restamp-reason: src/interactive.ts changed
 ---
 
 # What a re-verification shows as changed
