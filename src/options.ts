@@ -412,6 +412,7 @@ export const OKF_COMMANDS = [
   "guide",
   "index",
   "init",
+  "merge-driver",
   "migrate",
   "new",
   "review-comments",
@@ -442,6 +443,9 @@ commands:
           records' frontmatter, or check they're current
   init    write the \`okf\` config, the agent-instructions block, and the
           okf skills, or check the block and the skills are current
+  merge-driver
+          a git merge driver that merges a record whose only conflict
+          is its sign-off stamps, setting it back to draft
   migrate move bundles from OKF v0.1 or v0.2 to v0.3, rewriting the paths
           whose meaning changes; a dry run unless --write
   new     write a new draft record's frontmatter, stamped from the clock,
@@ -1780,6 +1784,62 @@ options:
                    (default: \`okf.bundles\` in package.json)
   --help, -h       print this help`;
 
+/** The files and labels git passes an `okf merge-driver` run. */
+export type MergeDriverOptions = {
+  /**
+   * The common ancestor's version, git's `%O`.
+   *
+   * @example ".merge_file_a1b2c3"
+   */
+  basePath: string;
+
+  /**
+   * The labels after the conflict markers, from `--base-label`,
+   * `--ours-label` and `--theirs-label`.
+   *
+   * @example `{ base: "merged common ancestors", ours: "HEAD", theirs: "main" }`
+   */
+  labels: {
+    /** The ancestor's label, git's `%S`. @example "merged common ancestors" */
+    base: string;
+
+    /** The current side's label, git's `%X`. @example "HEAD" */
+    ours: string;
+
+    /** The other side's label, git's `%Y`. @example "main" */
+    theirs: string;
+  };
+
+  /**
+   * How many characters each conflict marker is, git's `%L`, from
+   * `--marker-size`.
+   *
+   * @example 7
+   */
+  markerSize: number;
+
+  /**
+   * The current side's version, git's `%A`, which the merge is written over.
+   *
+   * @example ".merge_file_d4e5f6"
+   */
+  oursPath: string;
+
+  /**
+   * The path the merge is for, git's `%P`, for messages only.
+   *
+   * @example "docs/decisions/actor.md"
+   */
+  recordPath: string;
+
+  /**
+   * The other side's version, git's `%B`.
+   *
+   * @example ".merge_file_g7h8i9"
+   */
+  theirsPath: string;
+};
+
 /** Read `okf new`'s command line into options, or say why it can't run. */
 export function parseNewArgs(args: readonly string[]): ParsedArgs<NewOptions> {
   let parsed: ReturnType<typeof parseNewLine>;
@@ -1996,6 +2056,133 @@ function parseTouchLine(args: readonly string[]) {
       draft: { type: "boolean" },
       help: { short: "h", type: "boolean" },
       reason: { type: "string" },
+    },
+    strict: true,
+  });
+}
+
+/**
+ * How to call `okf merge-driver`, printed for its `--help` and after a usage
+ * error.
+ */
+export const MERGE_DRIVER_USAGE = `usage: okf merge-driver [options] <base> <ours> <theirs> <path>
+
+A git merge driver for records. When the only lines that conflict are a
+record's sign-off stamps (\`verified\`, \`generated\`, a \`draft\` or
+\`stable\` \`status\`, and \`x-okf-restamp-reason\`), it merges the rest,
+keeps the current side's stamps, adds each field only the other side has,
+and re-stamps \`generated\` from the clock, a \`stable\` record back to
+\`status: draft\`, since neither side signed off the merged text; so too a
+clean merge of both sides' edits under a sign-off that still reads as
+current. Any other conflict, or a file it can't read as a record, gets
+git's own merge, conflict markers and all.
+
+It writes the merge over <ours> and exits 0 when it's clean, or 1 when it
+left markers or a merge it couldn't re-stamp, which stops git's merge.
+Git runs it; enable it once per clone, through the repo's
+package manager, such as:
+
+  git config merge.okf.name "okf sign-off stamps"
+  git config merge.okf.driver "pnpm exec okf merge-driver --marker-size=%L --base-label=%S --ours-label=%X --theirs-label=%Y -- %O %A %B %P"
+
+and name the records in .gitattributes, such as:
+
+  docs/decisions/*.md merge=okf
+
+options:
+  --marker-size <n>       how long each conflict marker is (default: 7)
+  --base-label <label>    the ancestor's label (default: base)
+  --ours-label <label>    the current side's label (default: ours)
+  --theirs-label <label>  the other side's label (default: theirs)
+  --help, -h              print this help`;
+
+/** The conflict marker size git uses when nothing sets one. */
+const DEFAULT_MARKER_SIZE = 7;
+
+/**
+ * Read `okf merge-driver`'s command line into options, or say why it can't
+ * run.
+ */
+export function parseMergeDriverArgs(
+  args: readonly string[]
+): ParsedArgs<MergeDriverOptions> {
+  let parsed: ReturnType<typeof parseMergeDriverLine>;
+
+  try {
+    parsed = parseMergeDriverLine(args);
+  } catch (error) {
+    // Asking for help is never a usage error, even beside a flag that is.
+    return isHelpAsked(args)
+      ? { kind: "help" }
+      : { kind: "invalid", message: describeError(error) };
+  }
+
+  const { positionals, values } = parsed;
+
+  if (values.help === true) {
+    return { kind: "help" };
+  }
+
+  const [basePath, oursPath, theirsPath, recordPath, extra] = positionals;
+
+  // Four positionals means the first three are there too.
+  if (
+    recordPath === undefined ||
+    extra !== undefined ||
+    basePath === undefined ||
+    oursPath === undefined ||
+    theirsPath === undefined
+  ) {
+    return {
+      kind: "invalid",
+      message: "Name the base, ours and theirs files, then the path.",
+    };
+  }
+
+  const markerText = values["marker-size"] ?? String(DEFAULT_MARKER_SIZE);
+  const markerSize = Number(markerText);
+
+  // Only the plain whole number git's `%L` gives, not `0x10` or `1e1`.
+  if (!/^\d+$/u.test(markerText) || markerSize < 1) {
+    return {
+      kind: "invalid",
+      message: "--marker-size takes a whole number above 0.",
+    };
+  }
+
+  return {
+    kind: "options",
+    options: {
+      basePath,
+      labels: {
+        base: values["base-label"] ?? "base",
+        ours: values["ours-label"] ?? "ours",
+        theirs: values["theirs-label"] ?? "theirs",
+      },
+      markerSize,
+      oursPath,
+      recordPath,
+      theirsPath,
+    },
+  };
+}
+
+/**
+ * Run `parseArgs` over `okf merge-driver`'s flags.
+ *
+ * - It throws on an unknown flag or a missing value, which the caller turns
+ *   into a usage error.
+ */
+function parseMergeDriverLine(args: readonly string[]) {
+  return parseArgs({
+    allowPositionals: true,
+    args: [...args],
+    options: {
+      "base-label": { type: "string" },
+      help: { short: "h", type: "boolean" },
+      "marker-size": { type: "string" },
+      "ours-label": { type: "string" },
+      "theirs-label": { type: "string" },
     },
     strict: true,
   });

@@ -12,6 +12,7 @@ description: okf-tools' design decisions, one record per decision, each saying w
 - [How okf check numbers, ranks and reports its rules](check-rules.md) - `okf check` runs the spec rules on a pure engine, with upstream validate.py's codes and severities: an error only where OKF v0.3's §11.1 breaks conformance, a warning otherwise, and no finding for a key the spec doesn't define; it exits 1 on an error, or a warning under --strict, and annotates files in GitHub Actions.
 - [How okf deprecate and --stale-in write a record's lifecycle](lifecycle.md) - `okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`, and `okf verify --stale-in` writes `stale_after` as an ISO 8601 duration past the sign-off, in UTC.
 - [How okf index keeps an index.md in step with its records](index-sync.md) - `okf index` rewrites each top-level list line that links to a record from its title and description, sorted by title within its run, adds missing records, drops gone ones, and keeps a tag index between markers; everything else in the file stays as written, and `--check` fails when an index differs.
+- [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md) - `okf merge-driver`, a git merge driver a repo enables through `.gitattributes`, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and re-stamps a stamp-only merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers.
 - [How okf migrate moves a bundle to OKF v0.3](migrate.md) - `okf migrate` declares v0.3 in the root `index.md`, fills a missing `title` and `description`, and rewrites each bare path that names a file only from the bundle root to the relative path v0.3 reads, by position; it never touches `generated` or `verified`, refuses a bundle whose paths are ambiguous, and is a dry run unless `--write`.
 - [How okf new and okf touch stamp generated](new-and-touch.md) - `okf new` writes a draft record's frontmatter and syncs its index, and `okf touch` re-stamps `generated` in place, both from the clock with no flag for the time; neither adds `verified` or commits, and each writes nothing when any part refuses; a change to `tags` alone, or to the order of `sources` or of the top-level keys alone, isn't re-stamped.
 - [How okf status reports a bundle's trust state](status-report.md) - `okf status` lists every record under the first group that fits, changed, draft, never signed off, stale, or settled, judged against the signer's sign-off; it writes nothing, exits `0` whatever it finds, and prints a versioned JSON shape for programs.
@@ -129,6 +130,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `json` — Output for programs to read, and how its shape is versioned.
 - `landscape` — Other OKF tools, and how okf-tools compares.
 - `links` — How docs and records link to the spec and to each other.
+- `merges` — How the tool merges two branches' versions of a record.
 - `node` — Node.js versions and features the tool relies on.
 - `npm` — The npm registry and package metadata.
 - `ntfy` — Push notifications sent through ntfy.
@@ -139,6 +141,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `okf-guide` — `okf guide`.
 - `okf-index` — `okf index`.
 - `okf-init` — `okf init`.
+- `okf-merge-driver` — `okf merge-driver`.
 - `okf-migrate` — `okf migrate`.
 - `okf-new` — `okf new`.
 - `okf-status` — `okf status`.

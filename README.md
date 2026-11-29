@@ -20,6 +20,7 @@ It follows OKF v0.3 as of commit [`527e81a`](https://github.com/open-knowledge-f
   - [🔖 Tag index](#-tag-index)
 - [✏️ New and touch](#️-new-and-touch)
 - [🪦 Deprecate](#-deprecate)
+- [🔀 Merge driver](#-merge-driver)
 - [🚚 Migrate](#-migrate)
 - [🩺 Check](#-check)
   - [🤖 In GitHub Actions](#-in-github-actions)
@@ -110,7 +111,7 @@ Node 22 or later, and git, are required.
 
 ## 🚀 Usage
 
-- `okf --help` lists the commands, and `okf verify --help` prints the flags below; `okf diff --help` prints [its own](#-diff), `okf status --help` prints the ones in [Status](#-status), `okf index --help` the ones in [Index](#️-index), `okf tags --help` the ones in [Listing tags](#-listing-tags), `okf new --help` and `okf touch --help` the ones in [New and touch](#️-new-and-touch), `okf deprecate --help` the ones in [Deprecate](#-deprecate), and `okf migrate --help` the ones in [Migrate](#-migrate).
+- `okf --help` lists the commands, and `okf verify --help` prints the flags below; `okf diff --help` prints [its own](#-diff), `okf status --help` prints the ones in [Status](#-status), `okf index --help` the ones in [Index](#️-index), `okf tags --help` the ones in [Listing tags](#-listing-tags), `okf new --help` and `okf touch --help` the ones in [New and touch](#️-new-and-touch), `okf deprecate --help` the ones in [Deprecate](#-deprecate), `okf merge-driver --help` the ones in [Merge driver](#-merge-driver), and `okf migrate --help` the ones in [Migrate](#-migrate).
 - `okf --version` prints the installed version and the OKF version it follows, such as `okf-tools 0.1.0 (OKF v0.3)`.
 - `okf guide` prints the guidance for agents (see [Agents](#-agents)).
 - `okf` with no command, or one it doesn't know, prints the command list and exits `1`.
@@ -395,6 +396,40 @@ OKF v0.3 retires a record by keeping the file with `status: deprecated`, and nam
 | `--superseded-by <record>` | The record that replaces it, in the same bundle.                       |
 | `--bundle <dir>`           | A bundle the records are in, relative to where you run it; repeatable. |
 | `--help`, `-h`             | Print the usage.                                                       |
+
+## 🔀 Merge driver
+
+```sh
+# Once per clone: tell git how to run the driver
+git config merge.okf.name "okf sign-off stamps"
+git config merge.okf.driver "pnpm exec okf merge-driver --marker-size=%L --base-label=%S --ours-label=%X --theirs-label=%Y -- %O %A %B %P"
+```
+
+```gitattributes
+# .gitattributes, committed: the records git merges with it
+docs/decisions/*.md merge=okf
+```
+
+Every sign-off rewrites a record's `verified` and `status`, and every re-stamp its `generated`, so two branches that each signed off or re-stamped the same record conflict on those lines even when the body merged cleanly. `okf merge-driver` is a [git merge driver](https://git-scm.com/docs/gitattributes#_defining_a_custom_merge_driver) that resolves that conflict and leaves the rest to git.
+
+- **It merges as git would first**, with `git merge-file` and the histogram diff git's own `ort` merge uses, and keeps a clean merge as git made it, unless it differs from either side beyond the stamps, under a sign-off that still reads as current: then no one signed off the merged text, so it re-stamps it, as below, or stops the merge when it can't. The repo's `merge.conflictStyle` shapes the markers, as it does for git.
+- **On a conflict, it merges again with each side's stamps masked**: `verified`, `generated`, `x-okf-restamp-reason`, and a `draft` or `stable` `status`. Each run of them on adjacent lines is masked as one line, so a sign-off's `verified` on one side and a re-stamp's reason on the other, both added after `generated`, don't conflict either.
+- **When only the stamps conflicted**, it keeps the current side's stamps, adds each stamp field only the other side has, unless one side took out a field the common ancestor had, then re-stamps the record as `okf touch --draft --reason` would: `generated.by` is `okf-tools/<version>`, `generated.at` the clock, a `stable` record goes back to `status: draft`, and `x-okf-restamp-reason` says a merge combined two versions, which `okf check` quotes. Neither side signed off the merged text, so it shows as changed until it's signed off again.
+- **Anything else gets git's own merge, markers and all**, and stops the merge: a conflict in the body or any other field, a file with no frontmatter or that isn't UTF-8 text, and a record the re-stamp refuses. A file both sides added merges the same way, with nothing for its ancestor.
+- Git doesn't pass a driver its `-X` options, such as `-X theirs`, so a conflict one of them would have settled stops at markers instead.
+- It never adds or changes a `verified` entry of its own, and never commits; git commits a merge it resolved, as it would any clean merge. Its notes go to stderr.
+- `.gitattributes` is committed, but `git config` isn't, so each clone runs the two lines above; without them git ignores `merge=okf` and merges the records as text.
+- `%S`, `%X` and `%Y` are newer placeholders than the others; on a git that doesn't fill them, drop those three flags, and the markers say `base`, `ours` and `theirs`. Each flag takes its value after `=`, so a label that starts with `-`, such as a patch's subject in `git am -3`, still reads as one.
+- It needs a git whose `merge-file` takes `--diff-algorithm`, as git 2.56 does.
+- Exit codes: `0` merged cleanly, `1` left conflict markers, or a merge it couldn't re-stamp, or couldn't merge, which git reads as a conflict.
+
+| Flag                     | Does                                                     |
+| ------------------------ | -------------------------------------------------------- |
+| `--marker-size <n>`      | How long each conflict marker is, git's `%L`; default 7. |
+| `--base-label <label>`   | The common ancestor's label, git's `%S`.                 |
+| `--ours-label <label>`   | The current side's label, git's `%X`.                    |
+| `--theirs-label <label>` | The other side's label, git's `%Y`.                      |
+| `--help`, `-h`           | Print the usage.                                         |
 
 ## 🚚 Migrate
 
