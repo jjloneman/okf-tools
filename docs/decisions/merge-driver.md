@@ -29,8 +29,8 @@ sources:
   - id: merge-driver
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:44:02Z }
 verified: { by: human:jjloneman, at: 2026-11-29T03:00:38Z }
 ---
 
