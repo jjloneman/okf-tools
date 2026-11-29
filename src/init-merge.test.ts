@@ -51,7 +51,10 @@ const SETTINGS_CURRENT = [
   "[okf] This clone's merge.okf.name is up to date.",
 ];
 
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

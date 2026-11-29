@@ -61,7 +61,10 @@ const MERGE_SET = [
 /** A block an older version wrote. */
 const STALE_BLOCK = `${BLOCK_START}\n- an old rule\n${BLOCK_END}`;
 
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

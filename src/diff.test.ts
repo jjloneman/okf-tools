@@ -14,7 +14,10 @@ import { run } from "./cli.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

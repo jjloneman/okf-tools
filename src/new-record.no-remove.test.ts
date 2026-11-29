@@ -56,6 +56,7 @@ const RECORD_PATH = "docs/decisions/new.md";
 /** Root can write a read-only file, so the index write can't fail for it. */
 const isRoot = process.getuid?.() === 0;
 
+/** The run's error lines, cleared before each test. */
 let errors: string[];
 
 beforeEach(() => {

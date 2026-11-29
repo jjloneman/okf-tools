@@ -65,7 +65,10 @@ const CHANGED_ROUTES: FakeRoute[] = createUpstreamRoutes({
   version: "0.2",
 });
 
+/** A scratch folder made before each test, which holds the pin. */
 let directory = "";
+
+/** The pin file in `directory`, written before each test. */
 let pinPath = "";
 
 beforeEach(() => {

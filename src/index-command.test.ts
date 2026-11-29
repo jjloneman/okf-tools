@@ -14,7 +14,10 @@ import { TAG_INDEX_START } from "./index-sync.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** The run's info and data lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

@@ -194,9 +194,9 @@ const CONFIG: Linter.Config[] = defineConfig(
 
       /*
        * A doc comment on every export, every function declaration, every
-       * module constant, and every property of a type, named or an inline
-       * literal, a function's object parameter included, as AGENTS.md asks
-       * (see docs/decisions/tooling.md).
+       * top-level `const` and `let`, and every property of a type, named or an
+       * inline literal, a function's object parameter included, as AGENTS.md
+       * asks (see docs/decisions/tooling.md).
        *
        * - `export default CONFIG` is left out: it names a constant declared
        *   above, not a declaration of its own.
@@ -209,7 +209,7 @@ const CONFIG: Linter.Config[] = defineConfig(
           contexts: [
             "ExportDefaultDeclaration[declaration.type!='Identifier']",
             "ExportNamedDeclaration:not([source])",
-            "Program > VariableDeclaration[kind='const']",
+            "Program > VariableDeclaration[kind=/^(?:const|let)$/]",
             "PropertyDefinition",
             "TSIndexSignature",
             "TSMethodSignature",

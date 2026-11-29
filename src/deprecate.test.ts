@@ -40,7 +40,10 @@ const REFUSED = record(["type: Decision", "status: [stable]"]);
 /** Root can write a read-only file, so the write can't fail for it. */
 const isRoot = process.getuid?.() === 0;
 
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** The run's info and data lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

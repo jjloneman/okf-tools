@@ -71,9 +71,16 @@ const INVOCATIONS = [
   },
 ] as const;
 
+/** The name the current test runs verify under, set by `describe.each`. */
 let invocation: (typeof INVOCATIONS)[number];
+
+/** The current test's scratch repo, made with `CONFIG` before each test. */
 let repo: TestRepo;
+
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

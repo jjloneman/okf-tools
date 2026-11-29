@@ -58,7 +58,10 @@ const NEW_OPTIONS: NewOptions = {
 /** Root can write to a read-only file or folder, so no write fails for it. */
 const isRoot = process.getuid?.() === 0;
 
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** The run's info and data lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

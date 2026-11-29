@@ -376,7 +376,7 @@ const KEY_ANCHOR = "&key";
 /** A sign-off time after `AT`, for a second sign-off by the same signer. */
 const LATER_AT = "2026-10-03T08:15:00Z";
 
-/** Earlier sign-off times a generated `verified` entry may hold. */
+/** Old times a generated `verified` or `generated` entry may hold. */
 const OLD_ATS = ["2026-09-01T00:00:00Z", "2026-09-28T09:00:00Z"];
 
 /** Runs per property, and the seed that makes them repeatable. */
