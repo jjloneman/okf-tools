@@ -1,6 +1,6 @@
 # ✅ okf-tools
 
-Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) (OKF) bundles, run as `okf <command>`. Today that's `okf verify`, which signs records off; `okf diff`, which shows what changed since a sign-off; `okf init`, which writes a repo's config and keeps a block of agent instructions and the okf skills current; `okf status`, which reports where every record stands; `okf index`, which keeps each `index.md` in step with its records; `okf tags`, which lists every tag with its record count; `okf migrate`, which moves a v0.1 or v0.2 bundle to v0.3; `okf check`, which reports problems against the spec's rules; and `okf format`, which fixes the ones with one obvious fix. `okf-verify` is the alias for `okf verify`, and prints its lines under its own name.
+Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) (OKF) bundles, run as `okf <command>`. Today that's `okf verify`, which signs records off; `okf diff`, which shows what changed since a sign-off; `okf init`, which writes a repo's config, keeps a block of agent instructions and the okf skills current, and turns the merge driver on; `okf status`, which reports where every record stands; `okf index`, which keeps each `index.md` in step with its records; `okf tags`, which lists every tag with its record count; `okf migrate`, which moves a v0.1 or v0.2 bundle to v0.3; `okf check`, which reports problems against the spec's rules; and `okf format`, which fixes the ones with one obvious fix. `okf-verify` is the alias for `okf verify`, and prints its lines under its own name.
 
 It follows OKF v0.3 as of commit [`527e81a`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) (2026-11-18) of the spec's home, `open-knowledge-format/open-knowledge-format`, and every spec link in this repo points to that commit. `okf --version` prints the installed version and the OKF version it follows.
 
@@ -121,14 +121,17 @@ Node 22 or later, and git, are required.
 ### 🧰 Setting up
 
 ```sh
-# Write the config, the agent block, and the skills
+# Write the config, the agent block, the skills, and the merge driver's setup
 pnpm exec okf init --bundle docs/decisions --by human:jjloneman
 
-# Refresh the block and the skills after an upgrade; the config is kept
+# Refresh them after an upgrade; the config is kept
 pnpm exec okf init
 
-# In CI: fail when the block or a skill is missing or out of date
-pnpm exec okf init --check
+# In every other clone: turn the merge driver on, writing no file
+pnpm exec okf init --git-config-only
+
+# In CI: fail when a file it writes is missing or out of date
+pnpm exec okf init --check --no-git-config
 ```
 
 - **It writes the `okf` block of `package.json`.** `--bundle` replaces `okf.bundles`, relative to where you run it, and stored from the repo root; `--by` sets `okf.verifiedBy`. Every other key, and the rest of the file, is kept.
@@ -141,7 +144,18 @@ pnpm exec okf init --check
   - A marker missing its pair, repeated, or out of order is refused, and nothing is written.
 - **It writes the okf skills to `.claude/skills/<name>/SKILL.md`** (see [Skills](#-skills)), whole, rewriting a skill an earlier `okf init` wrote.
   - A `SKILL.md` there that it didn't write is refused, and nothing is written.
-- **`--check` writes nothing**, and exits `1` when a block or a skill is missing or out of date, a block's markers are malformed, or a skill there isn't its own.
+- **It writes `.gitattributes` lines that hand each bundle's records to [the merge driver](#-merge-driver)**, `<bundle>/**/*.md merge=okf`, between `# okf:start` and `# okf:end` lines, as it writes the agent block.
+  - Every Markdown file in the bundle is named, at any depth, its `index.md` included, which the driver merges as git would.
+  - A line outside the markers that sets `merge` for the same pattern, or for `<bundle>/*.md`, to anything but `merge=okf` is refused, and nothing is written: someone chose that driver.
+  - A bundle path is escaped and quoted as git reads it, so a wildcard, a quote, a space or a leading `!` in it matches itself.
+- **It sets `merge.okf.name` and `merge.okf.driver` in the clone's git config**, after the files, since git never reads them from the repo.
+  - The driver runs `node_modules/.bin/okf`, or, when the `okf` running is a file in the repo outside `node_modules`, as in okf-tools' own clone, `node <that file>`.
+  - It first runs that command with `--version`, and when that fails, such as before an install or with no `node` on `PATH`, it runs `git merge-file` instead, so the record gets git's own markers rather than the current side with none.
+  - The driver is set before the name, since git refuses to merge at all when a clone has the name and no driver.
+  - git runs a merge driver from the top of the working tree, so the relative path works in a linked worktree too.
+  - `--no-git-config` leaves the git config alone, as in CI or a read-only clone; `--git-config-only` sets only it, writing no file, as in a `prepare` script.
+- **`--check` writes nothing**, and exits `1` when a block, a skill or the `.gitattributes` lines are missing or out of date, a block's markers are malformed, a skill there isn't its own, or the clone's git config is unset or differs.
+  - `--no-git-config` skips the git config, as a CI clone never has it, and `--git-config-only` checks only it.
 - It never commits: review what it wrote, then commit it.
 - Exit codes: `0` worked or up to date, `1` failed or out of date.
 
@@ -400,14 +414,18 @@ OKF v0.3 retires a record by keeping the file with `status: deprecated`, and nam
 ## 🔀 Merge driver
 
 ```sh
-# Once per clone: tell git how to run the driver
-git config merge.okf.name "okf sign-off stamps"
-git config merge.okf.driver "pnpm exec okf merge-driver --marker-size=%L --base-label=%S --ours-label=%X --theirs-label=%Y -- %O %A %B %P"
+# Once: name each bundle's records in .gitattributes, and set this clone's git config
+pnpm exec okf init
+
+# In every other clone: set only its git config
+pnpm exec okf init --git-config-only
 ```
 
 ```gitattributes
-# .gitattributes, committed: the records git merges with it
-docs/decisions/*.md merge=okf
+# okf:start
+# Written by `okf init` from @jjloneman/okf-tools, so git merges the records with `okf merge-driver`. Run it again to refresh these lines.
+docs/decisions/**/*.md merge=okf
+# okf:end
 ```
 
 Every sign-off rewrites a record's `verified` and `status`, and every re-stamp its `generated`, so two branches that each signed off or re-stamped the same record conflict on those lines even when the body merged cleanly. `okf merge-driver` is a [git merge driver](https://git-scm.com/docs/gitattributes#_defining_a_custom_merge_driver) that resolves that conflict and leaves the rest to git.
@@ -418,7 +436,8 @@ Every sign-off rewrites a record's `verified` and `status`, and every re-stamp i
 - **Anything else gets git's own merge, markers and all**, and stops the merge: a conflict in the body or any other field, a file with no frontmatter or that isn't UTF-8 text, and a record the re-stamp refuses. A file both sides added merges the same way, with nothing for its ancestor.
 - Git doesn't pass a driver its `-X` options, such as `-X theirs`, so a conflict one of them would have settled stops at markers instead.
 - It never adds or changes a `verified` entry of its own, and never commits; git commits a merge it resolved, as it would any clean merge. Its notes go to stderr.
-- `.gitattributes` is committed, but `git config` isn't, so each clone runs the two lines above; without them git ignores `merge=okf` and merges the records as text.
+- `.gitattributes` is committed, but `git config` isn't, so each clone runs `okf init --git-config-only` once, or a `prepare` script runs it on install (see [Setting up](#-setting-up)); without it git ignores `merge=okf` and merges the records as text.
+  - By hand, the two settings are `git config merge.okf.name "okf sign-off stamps"` and `git config merge.okf.driver "if node_modules/.bin/okf --version >/dev/null 2>&1; then node_modules/.bin/okf merge-driver --marker-size=%L --base-label=%S --ours-label=%X --theirs-label=%Y -- %O %A %B %P; else git merge-file --marker-size=%L -L %X -L %S -L %Y %A %O %B; fi"`.
 - `%S`, `%X` and `%Y` are newer placeholders than the others; on a git that doesn't fill them, drop those three flags, and the markers say `base`, `ours` and `theirs`. Each flag takes its value after `=`, so a label that starts with `-`, such as a patch's subject in `git am -3`, still reads as one.
 - It needs a git whose `merge-file` takes `--diff-algorithm`, as git 2.56 does.
 - Exit codes: `0` merged cleanly, `1` left conflict markers, or a merge it couldn't re-stamp, or couldn't merge, which git reads as a conflict.
@@ -887,6 +906,8 @@ import {
 | `pnpm okf:verify`        | Run the CLI from source.                                |
 | `pnpm changeset`         | Add a changeset for the next release.                   |
 | `pnpm changeset --empty` | Add an empty changeset, for a PR that releases nothing. |
+
+`pnpm install` sets this clone up: its `prepare` script points `core.hooksPath` at `.githooks/` and runs `okf init --git-config-only` from source, so git merges both bundles' records with the merge driver.
 
 This repo dogfoods the tool: its design decisions are an OKF bundle in [docs/decisions/](docs/decisions/index.md), and what it knows of other OKF tools is a second, in [docs/references/](docs/references/index.md), each signed off with `pnpm okf:verify`.
 

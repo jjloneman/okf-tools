@@ -1053,6 +1053,22 @@ export function readCommittedText(params: {
 }
 
 /**
+ * Read a git config value as git would use it, from every scope.
+ *
+ * @returns the value, or `undefined` when it's unset or git can't read it.
+ */
+export function readConfigValue(params: {
+  /** The config key. @example "merge.okf.driver" */
+  key: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): string | undefined {
+  const { key, repoRoot } = params;
+
+  return tryGit({ args: ["config", "--get", key], repoRoot });
+}
+
+/**
  * Read what a failed `execFileSync` call attached to its error.
  *
  * - A `catch` binding is `unknown`, and Node documents these fields rather
@@ -1289,6 +1305,29 @@ export function runGit(params: {
  */
 export function toPathKey(filePath: string): string {
   return filePath.normalize("NFC");
+}
+
+/** Set a git config value in the repo's own config, `.git/config`. */
+export function writeConfigValue(params: {
+  /** The config key. @example "merge.okf.driver" */
+  key: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+  /** The value to set. @example "okf sign-off stamps" */
+  value: string;
+}): Outcome<undefined> {
+  const { key, repoRoot, value } = params;
+
+  try {
+    runGit({ args: ["config", "--local", key, value], repoRoot });
+
+    return { isOk: true, value: undefined };
+  } catch (error) {
+    return {
+      isOk: false,
+      reason: `Couldn't set ${key}: ${describeGitFailure(error)}`,
+    };
+  }
 }
 
 /** Say why a git call failed: what it printed to stderr, else its error. */

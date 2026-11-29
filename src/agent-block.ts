@@ -217,8 +217,19 @@ export function findMarkedBlock(params: {
   return { end: end.end, kind: "found", start: start.start };
 }
 
+/** Write the agent block into a file's text, as `writeMarkedBlock` does. */
+export function writeBlock(text: string): BlockUpdate {
+  return writeMarkedBlock({
+    block: FULL_BLOCK,
+    endMarker: BLOCK_END,
+    startMarker: BLOCK_START,
+    text,
+  });
+}
+
 /**
- * Write the current block into a file's text.
+ * Write a block between two marker lines into a file's text, such as
+ * `okf init`'s agent block or its `.gitattributes` lines.
  *
  * - An existing block is replaced in place; a file with none gets it at the
  *   end, after a blank line; an empty file gets the block alone.
@@ -226,15 +237,44 @@ export function findMarkedBlock(params: {
  * - The block takes the file's line breaks: CRLF when its first line break
  *   is one, else LF.
  */
-export function writeBlock(text: string): BlockUpdate {
-  const search = findBlock(text);
+export function writeMarkedBlock(params: {
+  /**
+   * The whole block, markers included, with `\n` line breaks.
+   *
+   * @example `"# okf:start\ndocs/a.md merge=okf\n# okf:end"`
+   */
+  block: string;
+
+  /**
+   * The line that closes the block.
+   *
+   * @example `"# okf:end"`
+   */
+  endMarker: string;
+
+  /**
+   * The line that opens the block.
+   *
+   * @example `"# okf:start"`
+   */
+  startMarker: string;
+
+  /**
+   * The file's text.
+   *
+   * @example `"*.png binary\n"`
+   */
+  text: string;
+}): BlockUpdate {
+  const { endMarker, startMarker, text } = params;
+  const search = findMarkedBlock({ endMarker, startMarker, text });
 
   if (search.kind === "malformed") {
     return { isOk: false, problem: search.problem };
   }
 
   const lineBreak = /^[^\n]*\r\n/u.test(text) ? "\r\n" : "\n";
-  const block = FULL_BLOCK.replaceAll("\n", lineBreak);
+  const block = params.block.replaceAll("\n", lineBreak);
 
   if (search.kind === "found") {
     const before = text.slice(0, search.start);
@@ -322,9 +362,12 @@ function findMarkerLines(params: {
   return lines;
 }
 
-/** Name a marker by the text inside its comment: `okf:start`. */
+/**
+ * Name a marker by the text inside its comment: `okf:start` for
+ * `<!-- okf:start -->` or `# okf:start`.
+ */
 function nameMarker(marker: string): string {
-  return marker.replace(/^<!--\s*/u, "").replace(/\s*-->$/u, "");
+  return marker.replace(/^(?:<!--|#)\s*/u, "").replace(/\s*-->$/u, "");
 }
 
 /** Put "a" or "an" before a marker's name, by the sound of its first letter. */

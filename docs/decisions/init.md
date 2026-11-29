@@ -1,13 +1,16 @@
 ---
 type: Decision
 title: What `okf init` writes, and how it keeps the agent block current
-description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, and the okf skills in `.claude/skills`; malformed markers and skills it didn't write are refused, and `--check` fails when a block or a skill is missing or stale."
+description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, and marked `.gitattributes` lines for the merge driver, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, and `--check` fails when any of them is missing or stale."
 tags:
   - agents
   - config
   - copilot
+  - git
+  - gitattributes
   - instructions
   - okf-init
+  - okf-merge-driver
   - package-json
   - refusals
   - safety
@@ -17,18 +20,27 @@ sources:
   - id: agent-block
     resource: ../../src/agent-block.ts
     title: src/agent-block.ts, the agent block's text and markers
+  - id: gitattributes
+    resource: ../../src/gitattributes.ts
+    title: src/gitattributes.ts, the okf lines okf init keeps in .gitattributes
   - id: guide
     resource: ../../src/guide.ts
     title: src/guide.ts, the okf guide text and record rules
   - id: init
     resource: ../../src/init.ts
     title: src/init.ts, the okf init command
+  - id: init-merge
+    resource: ../../src/init-merge.ts
+    title: src/init-merge.ts, okf init's merge-driver half
+  - id: merge-config
+    resource: ../../src/merge-config.ts
+    title: src/merge-config.ts, the git config that turns the merge driver on
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:55Z }
-verified: { by: human:jjloneman, at: 2026-11-29T03:00:38Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:44:02Z }
+verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
@@ -54,7 +66,35 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
   - **Rejected:** creating a `package.json` when there's none; `okf init` refuses and says to add one.
 - **Every file is planned before any is written,** so a refusal in one writes none. Each file, `package.json` included, must resolve inside the repo, an existing one must be a file, and a missing one's nearest existing ancestor must be a folder, so a write can't fail on a known problem after others have landed. A write that fails midway names the files already written. It never commits.
 - **It writes the okf skills to `.claude/skills/<name>/SKILL.md`,** whole, refreshing only a file an earlier `okf init` wrote, and refusing one it didn't, writing nothing (#51); see [Which skills okf-tools ships, and how okf init installs them](skills.md).
-- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers, or when a skill is missing, stale, or not its own; it checks the blocks and the skills, not the config. `--check` takes no `--bundle` or `--by`.
+- **As of 2026-11-29, it writes `.gitattributes` lines that hand each bundle's records to `okf merge-driver`** (#198; see [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)), between `# okf:start` and `# okf:end` lines, by the agent block's rules: rewritten in place, else added at the end, with malformed markers refused.[^gitattributes]
+  - Each bundle gets `<bundle>/**/*.md merge=okf`, every Markdown file at any depth, its `index.md` included, which the driver merges as git would, since it has no stamps; a bundle at the root gets `*.md`.
+    - **Rejected:** `<bundle>/*.md`, as the README named it before, which misses a record in a subfolder.
+  - A bundle path is escaped and quoted as git reads it: a wildcard, a backslash and a leading `!` take a backslash, and a path with a space, a quote, a backslash or a control character, or a leading `#`, goes in C-style quotes, so each matches itself.
+    - **Rejected:** refusing such a path, which left a repo whose bundle has one unable to run `okf init` at all.
+  - **A line outside the markers that sets `merge` for the same pattern, or for `<bundle>/*.md`, to anything but `merge=okf`, is refused, and nothing is written**: someone chose that driver.
+    - A line that already says `merge=okf`, as the README once said to add by hand, is kept.
+    - **Rejected:** overriding it, since the okf lines come last and git takes the last match, which would silently undo someone's choice.
+    - **Rejected:** a warning alone, which leaves which driver runs to the lines' order.
+    - Only the same pattern counts: a broader one written after the markers, such as `*.md merge=union`, still wins, as git reads it.
+- **Then it sets `merge.okf.name` and `merge.okf.driver` in the clone it's run in**, the owner's call on #198, since git never reads its config from the repo.[^init-merge]
+  - **Rejected:** writing `.gitattributes` alone, with a README step for each clone, which a clone that skips it gets wrong silently: git ignores `merge=okf` and merges the records as text.
+  - **Rejected:** a committed file each clone pulls in with `include.path`, which still takes one `git config` per clone.
+  - The settings are set after every file is written, with `git config --local`, and one already current, from any scope, is left alone. A failure prints git's reason; the files stay written.
+  - The driver is set before the name, since git refuses to merge at all, `custom merge driver okf lacks command line`, in a clone with the name and no driver.
+  - **The driver runs `node_modules/.bin/okf`**, which every package manager links, since git runs a merge driver from the top of the working tree, a linked worktree's included.[^merge-config]
+    - In a repo that holds the source of the okf running, outside `node_modules`, it runs `node <that file>` instead, such as `node src/okf-bin.ts` in okf-tools' own clone, whose package isn't built on install.
+    - **Rejected:** `pnpm exec okf`, as the README named it before, which assumes pnpm.
+    - **Rejected:** a flag that names the command, which okf-tools alone would need.
+    - **The driver runs that command with `--version` first**, and when that fails, such as in a worktree before its install, or with no `node` on `PATH`, it runs `git merge-file` instead, so git stops with its own markers.
+      - **Rejected:** testing only that `node_modules/.bin/okf` or `node_modules` exists, which misses an install that can't start.
+      - **Rejected:** running the command regardless, since a driver that can't start leaves the current side in the file with no markers, which a `git add` would take as resolved, losing the other side.
+  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by` or `--copilot`.
+    - **Rejected:** no flag, which would fail `okf init --check` in every CI clone, and leave an install script rewriting the repo's files.
+- **okf-tools sets its own clones up on `pnpm install`**: its `prepare` script runs `node src/okf-bin.ts init --git-config-only || true` after it sets `core.hooksPath`, so the source runs before `dist/` exists, and an install never fails for it. Its `.gitattributes` names `docs/decisions` and `docs/references`.
+  - **Rejected:** the two `git config` lines written into `package.json` by hand, which would drift from what `okf init` sets and `--check` expects.
+- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; or when the clone's git config doesn't turn the driver on. It doesn't check the `okf` config, though it reads `okf.bundles`. `--check` takes no `--bundle` or `--by`.
+  - For `.gitattributes`, that's a missing file, no okf lines, stale ones, malformed markers, or a line naming another driver for the same records; it reads `okf.bundles` to know the lines, and fails when there are none.
+  - **A clone missing only the git config fails too**, naming each setting unset or out of date, the owner's call on #198: that clone merges the records as text. `--no-git-config` skips the git config, since a CI clone never has it, and `--git-config-only` checks only it.
 - **The block's text is one constant, `AGENT_BLOCK`,** which the README's Agents section quotes, and a test keeps the two the same, so the rules are written once.
   - Its intro and rules come from `src/guide.ts`[^guide], which `okf guide` prints too, and it ends with a line pointing at `okf guide` for the commands (#50); see [What `okf guide` prints](guide.md).
   - It names only commands that exist: `okf tags` (#53) is how its tag rules list the bundles' tags, and `okf init` then brings every repo up to date.
@@ -74,16 +114,24 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #53](https://github.com/jjloneman/okf-tools/issues/53), which added `okf tags`
 - [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which added the tags rules to the block's plan
 - [Issue #66](https://github.com/jjloneman/okf-tools/issues/66), which added the tag rules the block ends with
+- [Issue #198](https://github.com/jjloneman/okf-tools/issues/198), where `okf init` came to set the merge driver up
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 - [How a record's tags are laid out](tags-layout.md)
+- [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
 - [Who verifies a record](who-verifies.md)
 
 [^init]: `src/init.ts`, the `okf init` command.
 
 [^agent-block]: `src/agent-block.ts`, the agent block's text and markers.
 
+[^gitattributes]: `src/gitattributes.ts`, the okf lines `okf init` keeps in `.gitattributes`.
+
 [^guide]: `src/guide.ts`, the `okf guide` text and record rules.
+
+[^init-merge]: `src/init-merge.ts`, which checks or sets the lines and the clone's git config.
+
+[^merge-config]: `src/merge-config.ts`, the git config that turns the driver on, and the command it runs.
 
 [^tag-rules]: `src/tag-rules.ts`, how an agent chooses a record's tags.
