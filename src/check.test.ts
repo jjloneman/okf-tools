@@ -889,7 +889,7 @@ describe("runCheck --fix", () => {
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual([
       "Not fixed: kb/a.md: `tags` has an anchor or a tag; fix the record by hand",
-      expect.stringMatching(/^Not fixed: kb\/index\.md can't be synced: /u),
+      "Not fixed: kb/index.md can't be synced: it has a tag-index:start marker but no tag-index:end",
     ]);
     expect(infos.filter((line) => line.startsWith("Fixed"))).toStrictEqual([]);
     expect(infos.at(-1)).toBe("3 files checked: 1 error, 2 warnings, 0 info.");
