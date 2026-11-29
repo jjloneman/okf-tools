@@ -3,7 +3,10 @@ import { parseDocument } from "yaml";
 
 import { scaffoldRecord } from "./scaffold.ts";
 
+/** The time a scaffolded record's `generated.at` is set to. */
 const AT = "2026-11-25T10:00:00Z";
+
+/** The producer a scaffolded record's `generated.by` is set to. */
 const BY = "claude-code/2.2.0";
 
 describe("scaffoldRecord", () => {

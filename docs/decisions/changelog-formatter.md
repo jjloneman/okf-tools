@@ -25,8 +25,8 @@ sources:
     resource: https://nodejs.org/api/typescript.html
     title: Node.js, modules and TypeScript
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
-verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T06:01:28Z }
+verified: { by: human:jjloneman, at: 2026-11-29T07:38:48Z }
 ---
 
 # How changelog lines are built

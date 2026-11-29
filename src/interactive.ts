@@ -30,7 +30,7 @@ import { describeState, needsSignOff } from "./records.ts";
 import { listBundleChanges, loadCandidates } from "./repo.ts";
 import { describeSignOffDiff, readSignOffDiff } from "./sign-off-diff.ts";
 
-/*
+/**
  * Ctrl-D's byte, which clack doesn't treat as a cancel.
  *
  * - readline closes its interface on it, so a prompt left listening would

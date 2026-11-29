@@ -63,6 +63,7 @@ function documentedOrder({
   };
 }
 
+/** The lint config: the ignores, then each file type's plugins and rules. */
 const CONFIG: Linter.Config[] = defineConfig(
   /*
    * ESLint doesn't read `.gitignore` on its own, so load it — one list of
@@ -192,9 +193,10 @@ const CONFIG: Linter.Config[] = defineConfig(
       curly: ["error", "all"],
 
       /*
-       * A doc comment on every export, every function declaration, and every
-       * property of a type, named or an inline literal, a function's object
-       * parameter included, as AGENTS.md asks (see docs/decisions/tooling.md).
+       * A doc comment on every export, every function declaration, every
+       * top-level `const` and `let`, and every property of a type, named or an
+       * inline literal, a function's object parameter included, as AGENTS.md
+       * asks (see docs/decisions/tooling.md).
        *
        * - `export default CONFIG` is left out: it names a constant declared
        *   above, not a declaration of its own.
@@ -207,6 +209,7 @@ const CONFIG: Linter.Config[] = defineConfig(
           contexts: [
             "ExportDefaultDeclaration[declaration.type!='Identifier']",
             "ExportNamedDeclaration:not([source])",
+            "Program > VariableDeclaration[kind=/^(?:const|let)$/]",
             "PropertyDefinition",
             "TSIndexSignature",
             "TSMethodSignature",

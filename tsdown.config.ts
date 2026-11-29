@@ -2,7 +2,7 @@ import type { UserConfig } from "tsdown";
 
 import { defineConfig } from "tsdown";
 
-/*
+/**
  * ESM only, for Node: the package is a CLI plus the frontmatter functions it
  * uses, and every consumer runs it under Node 22 or later.
  *

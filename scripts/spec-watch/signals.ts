@@ -104,7 +104,7 @@ const NOTICE_FILE_NAMES: Record<NoticeFile, string> = {
 /** A version line's draft suffix, such as `0.3 (draft)`. */
 const DRAFT_PATTERN = /\(draft\)$/iu;
 
-/*
+/**
  * The marker that carries an issue's signal keys.
  *
  * - It counts only at the very start of the body: anything later may be

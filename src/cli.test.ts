@@ -40,6 +40,7 @@ vi.mock(import("./interactive.ts"), () => ({
   runInteractive: vi.fn(() => Promise.resolve(EXIT_CODES.ok)),
 }));
 
+/** Each test repo's `package.json`: both bundles, and one human signer. */
 const CONFIG = JSON.stringify({
   okf: {
     bundles: ["docs/decisions", "docs/references"],
@@ -47,7 +48,7 @@ const CONFIG = JSON.stringify({
   },
 });
 
-/*
+/**
  * The two names the verify command runs under, each test running under both.
  *
  * - `okf verify` takes the command as `okf`'s first argument, and prints
@@ -70,9 +71,16 @@ const INVOCATIONS = [
   },
 ] as const;
 
+/** The name the current test runs verify under, set by `describe.each`. */
 let invocation: (typeof INVOCATIONS)[number];
+
+/** The current test's scratch repo, made with `CONFIG` before each test. */
 let repo: TestRepo;
+
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

@@ -1,13 +1,15 @@
 import type { Rule } from "eslint";
 
-/*
- * `getAllComments` hands back the comment's *value* — its delimiters stripped —
- * so a match on the first line sits two characters right of where the comment
- * itself starts.
+/**
+ * The width of a block comment's opening `/*`.
+ *
+ * - `getAllComments` hands back the comment's *value*, its delimiters
+ *   stripped, so a match on the first line sits this many characters right of
+ *   where the comment itself starts.
  */
 const BLOCK_DELIMITER_WIDTH = "/*".length;
 
-/*
+/**
  * Matches one TSDoc line whose `@param` names a key of an object param.
  *
  * - The dot is the whole rule. A non-dotted `@param value - …` documents a

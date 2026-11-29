@@ -73,7 +73,7 @@ type Link = {
   repo: string;
 };
 
-/*
+/**
  * The most linked repos one run reads.
  *
  * - Following a found home's own README can chain from move to move, so the

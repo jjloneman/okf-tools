@@ -29,6 +29,7 @@ vi.mock(import("./git.ts"), async (importOriginal) => {
   return { ...actual, mergeFile: vi.fn(actual.mergeFile) };
 });
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** The clock the re-stamp reads. */
@@ -49,7 +50,10 @@ const BODY = ["# Title", "", "First paragraph.", "", "Last paragraph.", ""];
 /** A fabricated draft, never signed off, the common ancestor in most tests. */
 const BASE = draft(BODY);
 
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** The run's info and data lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

@@ -51,9 +51,13 @@ type Folders = {
   subfolder: string;
 };
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
+/** A second scratch repo, made before each test and removed after it. */
 let other: TestRepo | undefined;
+
+/** A scratch folder outside every repo, by real path, made before each test. */
 let outside = "";
 
 beforeEach(() => {

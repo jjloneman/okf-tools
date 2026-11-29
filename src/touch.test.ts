@@ -11,9 +11,13 @@ import type { BundleContext } from "./run-context.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runTouch } from "./touch.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
+/** The time the fake clock is set to, so every `generated.at` reads it. */
 const AT = "2026-11-25T10:00:00Z";
+
+/** The producer each run is given as its `by`, written as `generated.by`. */
 const BY = "claude-code/2.2.0";
 
 /** A fabricated draft whose `generated` an edit has made stale. */
@@ -29,7 +33,10 @@ const REFUSED = record(["type: Decision", "generated: [claude-code/2.1.316]"]);
 /** Root can write a read-only file, so the write can't fail for it. */
 const isRoot = process.getuid?.() === 0;
 
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** The run's info and data lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

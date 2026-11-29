@@ -99,7 +99,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - **Dates go through luxon.**
 - **Comments say only _why_.** A comment of three lines or more is a block comment: a lead sentence, then `-` bullets.
 - **TSDoc every export**, and give every property of a named type its own doc comment with one `@example`.
-  - `jsdoc/require-jsdoc` fails a missing one on an export, a function declaration, or any property of a type, an inline literal's included, such as a function's object parameter or a return type; it can't tell whether the doc is right, so a reviewer still reads it.
+  - `jsdoc/require-jsdoc` fails a missing one on an export, a function declaration, a top-level `const` or `let`, or any property of a type, an inline literal's included, such as a function's object parameter or a return type; it can't tell whether the doc is right, so a reviewer still reads it.
 - **American English** in all prose.
 
 ## ✍️ Commit conventions

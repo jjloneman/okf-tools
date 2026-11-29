@@ -158,7 +158,7 @@ const API_ROOT = "https://api.github.com";
 /** The page size `listAll` asks for, which is GitHub's largest. */
 const PAGE_SIZE = 100;
 
-/*
+/**
  * The most pages `listAll` reads before it fails rather than answer with part
  * of a list.
  *

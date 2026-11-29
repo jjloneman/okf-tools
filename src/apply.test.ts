@@ -17,6 +17,7 @@ import { applyVerification, planVerification } from "./apply.ts";
 import { getRecordState, readRecordSummary } from "./frontmatter/read.ts";
 import { loadCandidatesAt } from "./repo.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** Build the candidate a record's text would be listed as. */

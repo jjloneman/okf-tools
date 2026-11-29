@@ -21,6 +21,7 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { MERGE_DRIVER_ARGUMENTS } from "./merge-config.ts";
 import { SKILL_MARKER_PREFIX, skillFilePath, SKILLS } from "./skills.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** The block as `okf init` writes it. */
@@ -60,7 +61,10 @@ const MERGE_SET = [
 /** A block an older version wrote. */
 const STALE_BLOCK = `${BLOCK_START}\n- an old rule\n${BLOCK_END}`;
 
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

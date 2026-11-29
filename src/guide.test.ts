@@ -15,7 +15,10 @@ import { TAG_RULES } from "./tag-rules.ts";
 /** A directory that doesn't exist, since the guide reads nothing. */
 const NOWHERE = "/nonexistent/okf-guide";
 
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

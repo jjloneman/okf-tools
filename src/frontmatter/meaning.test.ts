@@ -5,7 +5,10 @@ import { VERIFIED_BY } from "#test/repo";
 
 import { checkMeaning } from "./meaning.ts";
 
+/** The time the sign-off writes as `verified.at`. */
 const AT = "2026-10-02T13:30:00Z";
+
+/** The sign-off each test checks the meaning of: `VERIFIED_BY` at `AT`. */
 const VERIFY_OPTIONS = { at: AT, verifiedBy: VERIFIED_BY };
 
 describe("checkMeaning", () => {

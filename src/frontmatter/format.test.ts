@@ -6,7 +6,10 @@ import { checkFormatted, formatRecord, orderKeyNames } from "./format.ts";
 import { parseFrontmatter } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";
 
+/** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
+
+/** How a refusal's reason ends when it asks for a hand fix. */
 const HAND_EDIT_HINT = "fix the record by hand";
 
 /** Every fix off, for a test to turn on the ones it needs. */

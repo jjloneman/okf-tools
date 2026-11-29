@@ -17,6 +17,7 @@ import { runInit as runInitWith } from "./init.ts";
 import { MERGE_DRIVER_ARGUMENTS, OKF_BIN_PATH } from "./merge-config.ts";
 import { createOutput } from "./output.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** The `okf` entry in this checkout, which a scratch repo's shim runs. */
@@ -50,7 +51,10 @@ const SETTINGS_CURRENT = [
   "[okf] This clone's merge.okf.name is up to date.",
 ];
 
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

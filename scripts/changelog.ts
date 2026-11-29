@@ -57,18 +57,24 @@ export type ConventionalSubject = {
   scope?: string;
 };
 
-/*
- * One gitmoji: a pictograph with an optional skin tone and variation
- * selector, optionally joined to more of the same.
- *
- * - `🏗️` and `⬆️` match whole, and a plain first word never does.
+/**
+ * One pictograph, with an optional skin tone and variation selector.
  *
  * - Escapes rather than the literal characters, since the variation selector
- *   and the joiner are invisible in an editor.
+ *   is invisible in an editor.
  */
 const PICTOGRAPH_SOURCE =
   String.raw`\p{Extended_Pictographic}` +
   String.raw`\p{Emoji_Modifier}?\u{FE0F}?`;
+
+/**
+ * One gitmoji: a pictograph, optionally joined to more of the same.
+ *
+ * - `🏗️` and `⬆️` match whole, and a plain first word never does.
+ *
+ * - Escapes the joiner rather than writing it, since it's invisible in an
+ *   editor.
+ */
 const GITMOJI_SOURCE =
   PICTOGRAPH_SOURCE + String.raw`(?:\u{200D}${PICTOGRAPH_SOURCE})*`;
 
@@ -78,7 +84,7 @@ const COMMIT_NOT_FOUND_PATTERN = /bad object|bad revision|unknown revision/u;
 /** The repo root, which this file sits one directory below. */
 export const REPO_ROOT: string = path.resolve(import.meta.dirname, "..");
 
-/*
+/**
  * Subjects already read, keyed by repo root and hash.
  *
  * - changesets asks for one line at a time, so the calls can't be batched;
@@ -89,7 +95,7 @@ const SUBJECT_CACHE = new Map<string, string | undefined>();
 /** The length git abbreviates a hash to in this repo's history. */
 const SHORT_HASH_LENGTH = 7;
 
-/*
+/**
  * A conventional-commit subject: the type, an optional scope and `!`, then
  * an optional gitmoji before the description.
  */

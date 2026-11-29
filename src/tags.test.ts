@@ -17,10 +17,16 @@ import {
   TAGS_SCHEMA_VERSION,
 } from "./tags.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
+/** The run's data lines, printed as they are, cleared before each test. */
 let data: string[];
+
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** The run's info lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

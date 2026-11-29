@@ -1,5 +1,6 @@
 import type { Config } from "prettier";
 
+/** Prettier's config: its plugins, es5 commas, and per-file overrides. */
 const CONFIG: Config = {
   overrides: [
     /*

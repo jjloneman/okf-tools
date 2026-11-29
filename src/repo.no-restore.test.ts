@@ -4,7 +4,7 @@ import { useTestRepo } from "#test/repo";
 
 import { writeRecords } from "./repo.ts";
 
-/*
+/**
  * What each write from the next one on does, in order; once the list runs
  * out, writes go to disk.
  *
@@ -58,6 +58,7 @@ vi.mock(import("node:fs"), async (importOriginal) => {
   };
 });
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** The edits for two records, `docs/a.md` and `docs/b.md`. */

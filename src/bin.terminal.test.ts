@@ -10,9 +10,10 @@ const BIN = path.resolve(import.meta.dirname, "bin.ts");
 /** The bundle the scratch repo's records live in. */
 const BUNDLE = "docs/decisions";
 
-/*
- * A Python driver runs the command in a pseudo-terminal, since the bug only
- * shows when stdin and stdout are a TTY and Node has no pty of its own.
+/**
+ * The source of a Python driver that runs the command in a pseudo-terminal,
+ * since the bug only shows when stdin and stdout are a TTY and Node has no pty
+ * of its own.
  *
  * - The terminal is given a size, since clack renders nothing at zero columns.
  *
@@ -86,7 +87,7 @@ const CANCEL_KEYS = [
   { keys: "\u001b", name: "Esc" },
 ];
 
-/*
+/**
  * Each prompt: the answers that reach it from the scope question, then the
  * text it shows.
  */
@@ -107,6 +108,7 @@ const PROMPTS = [
   },
 ];
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** Run `okf-verify` in a pseudo-terminal, typing each step's keys. */

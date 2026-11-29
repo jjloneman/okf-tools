@@ -13,6 +13,7 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { formatDiff, runMigrate } from "./migrate.ts";
 import { runStatus } from "./status.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** A v0.2 root index.md that already has a title and a description. */
@@ -28,8 +29,13 @@ description: What we know.
 /** A record below the bundle root, linking to a file from the root. */
 const NESTED = record(["type: Decision", "resource: a.md"]);
 
+/** The run's data lines, printed as they are, cleared before each test. */
 let data: string[];
+
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** The run's info lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

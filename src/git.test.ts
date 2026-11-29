@@ -25,6 +25,7 @@ import {
   readWorkingPaths,
 } from "./git.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 describe("checkCommittable", () => {

@@ -14,6 +14,7 @@ import type { BundleContext } from "./run-context.ts";
 import { readCheckedFile } from "./check-engine.ts";
 import { applyFixes } from "./fix.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** Whether the tests run as root, who can write a read-only file. */

@@ -361,13 +361,25 @@ type VerifiedModel =
       spelling: string;
     };
 
+/** The time each sign-off writes as `verified.at`. */
 const AT = "2026-10-02T13:30:00Z";
+
+/** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
+
+/** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "; edit the record by hand";
+
 /** The anchor a key may carry, numbered in each record so none repeats. */
 const KEY_ANCHOR = "&key";
+
+/** A sign-off time after `AT`, for a second sign-off by the same signer. */
 const LATER_AT = "2026-10-03T08:15:00Z";
+
+/** Old times a generated `verified` or `generated` entry may hold. */
 const OLD_ATS = ["2026-09-01T00:00:00Z", "2026-09-28T09:00:00Z"];
+
+/** Runs per property, and the seed that makes them repeatable. */
 const RUN_OPTIONS = { numRuns: 400, seed: 13 };
 
 /** Ten years in milliseconds, the most the clock lags a generation by. */
@@ -382,6 +394,7 @@ const SAFE_NAMES = ["claude-code/model", "human:jjloneman", "human:someone"];
 /** Names YAML would misread unquoted, so they're always quoted. */
 const UNSAFE_NAMES = ["- x", "#x", "'x'", "[x]", "human: x", "x # y", "x, y"];
 
+/** Every way YAML spells a plain null. */
 const NULL_SPELLINGS = ["", "NULL", "Null", "null", "~"];
 
 /** Characters that drive YAML's grammar, plus a few letters and digits. */
@@ -423,6 +436,7 @@ const YAMLISH_CHARACTERS = [
   "\uFEFF",
 ];
 
+/** The `status` values a generated record draws from, `draft` twice. */
 const STATUSES = ["deprecated", "draft", "draft", "stable", "wip"];
 
 /** Fragments of `status` or `verified` the edits refuse, each whole. */

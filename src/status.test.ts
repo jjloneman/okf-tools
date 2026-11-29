@@ -18,6 +18,7 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { STATUS_USAGE } from "./options.ts";
 import { groupRecord } from "./status.ts";
 
+/** Each test repo's `package.json`: one bundle, `VERIFIED_BY` its signer. */
 const CONFIG = JSON.stringify({
   okf: { bundles: ["docs/decisions"], verifiedBy: VERIFIED_BY },
 });
@@ -28,8 +29,13 @@ const SIGNED = "2026-10-02T13:30:00Z";
 /** When the fabricated records were generated. */
 const GENERATED = "2026-10-01T15:00:00Z";
 
+/** The current test's scratch repo, made with `CONFIG` before each test. */
 let repo: TestRepo;
+
+/** The lines the run wrote to `console.error`, cleared before each test. */
 let errors: string[];
+
+/** The lines the run wrote to `console.log`, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

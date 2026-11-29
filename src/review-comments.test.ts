@@ -57,9 +57,16 @@ const HEAD: FakeAnswer = { body: { head: { sha: "head1" } } };
 /** The REST path of the fabricated pull request's comments and files. */
 const PULLS = `${API}/repos/acme/kb/pulls`;
 
+/** The run's data lines, printed as they are, cleared before each test. */
 let data: string[];
+
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** A scratch folder for the drafts and event files, made before each test. */
 let folder: string;
+
+/** The run's info lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

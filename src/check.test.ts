@@ -24,6 +24,7 @@ import {
 } from "./check.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** A valid root `index.md`. */
@@ -50,8 +51,13 @@ const NO_BASE =
 /** A record signed off by `human:jjloneman` after it was generated. */
 const SIGNED = verifiedRecord({ by: VERIFIED_BY, title: "A" });
 
+/** The run's data lines, printed as they are, cleared before each test. */
 let data: string[];
+
+/** The run's error lines, cleared before each test. */
 let errors: string[];
+
+/** The run's info lines, cleared before each test. */
 let infos: string[];
 
 beforeEach(() => {

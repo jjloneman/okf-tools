@@ -111,23 +111,27 @@ type RecordModel = {
     | undefined;
 };
 
-/*
+/**
  * Runs per property, and the seed that makes them repeatable.
  *
  * - To replay a failure, add the `seed` and `path` it printed here.
  */
 const RUN_OPTIONS = { numRuns: 300, seed: 54 };
 
-/** The old `generated` values every layout that holds them writes. */
+/** The old `generated.at` every layout that holds one writes. */
 const OLD_AT = "2026-10-01T15:00:00Z";
+
+/** The old `generated.by` every layout that holds one writes. */
 const OLD_BY = "claude-code/2.1.0";
 
 /** The `verified` line a signed-off record carries. */
 const VERIFIED_LINE =
   "verified: { by: human:jjloneman, at: 2026-10-02T13:30:00Z }";
 
+/** The other top-level keys a generated record may hold. */
 const FIELD_KEYS = ["type", "title", "description", "tags", "note"];
 
+/** Each way a generated record may write `generated`, or leave it out. */
 const GENERATED_LAYOUTS: readonly GeneratedLayout[] = [
   "absent",
   "block",
@@ -156,6 +160,7 @@ const AT_ARB = fc
     )
   );
 
+/** A record whose fields, `generated`, comments, indent and breaks vary. */
 const RECORD_ARB: fc.Arbitrary<RecordModel> = fc
   .record({
     body: fc.constantFrom("", "\n# Title\n", "\n---\nnot: frontmatter\n---\n"),

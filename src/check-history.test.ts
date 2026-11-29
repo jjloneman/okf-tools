@@ -12,6 +12,7 @@ import { readCheckedFile } from "./check-engine.ts";
 import { readSourceHistory } from "./check-history.ts";
 import { readSourcePaths } from "./source-rules.ts";
 
+/** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
 /** A record generated in 2026 that cites `src/a.ts`. */
