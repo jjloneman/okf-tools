@@ -23,7 +23,7 @@ sources:
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:35:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:51Z }
 ---
 
 # How the repo's own checks catch problems before CI
