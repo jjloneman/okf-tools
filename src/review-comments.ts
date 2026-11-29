@@ -26,6 +26,7 @@ import type { Output } from "./output.ts";
 import type { ReviewAction } from "./review-plan.ts";
 
 import { formatAnnotation } from "./check.ts";
+import { readDraftFacts } from "./draft-facts.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { createGitHubClient } from "./github-client.ts";
 import { readArray, readPath } from "./json.ts";
@@ -253,6 +254,7 @@ function readDraftsFile(draftsFile: string): Outcome<CheckFinding[]> {
 /** Read one finding from a drafts file, or nothing when it isn't one. */
 function readFinding(value: unknown): CheckFinding | undefined {
   const code = readPath({ keys: ["code"], value });
+  const draft = readDraftFacts(readPath({ keys: ["draft"], value }));
   const line = readPath({ keys: ["line"], value });
   const message = readPath({ keys: ["message"], value });
   const path = readPath({ keys: ["path"], value });
@@ -272,6 +274,7 @@ function readFinding(value: unknown): CheckFinding | undefined {
     severity !== undefined
     ? {
         code,
+        ...(draft === undefined ? {} : { draft }),
         line,
         message,
         path,

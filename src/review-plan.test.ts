@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { record } from "#test/repo";
 
 import type { CheckFinding } from "./check-engine.ts";
+import type { DraftFacts } from "./draft-facts.ts";
 import type { ReviewThread } from "./review-plan.ts";
 
 import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
@@ -26,16 +27,47 @@ const PULL = "https://github.com/o/r/pull/1";
 const CHECK_TS_ANCHOR =
   "diff-4295313f2bea265fca91c3a1c1cab1a5926078b23aebc256a942944bdcc7e1b7";
 
+/** The facts of the fabricated record's outdated sign-off. */
+const FACTS: DraftFacts = {
+  changedAt: "2026-10-03T09:05:00Z",
+  signedOffAt: "2026-10-02T15:00:00Z",
+  signedOffBy: "human:a",
+};
+
 /** A draft finding on the fabricated record. */
 const DRAFT: CheckFinding = {
   code: "T001",
+  draft: FACTS,
   line: 3,
   message:
-    "the record is a draft, and human:a's sign-off at 2026-10-02T15:00:00Z no longer counts, since generated.at is later (§5.3); okf verify signs it off again",
+    "the record was marked as changed at 2026-10-03T09:05:00Z, after human:a's sign-off at 2026-10-02T15:00:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft; okf verify signs it off again",
   path: "kb/a.md",
   rule: "draft",
   severity: "info",
 };
+
+/** The heading of a comment on a draft signed off before, in its alert. */
+const HEADING =
+  "> **Draft record: needs a new sign-off** · [`T001`](https://github.com/jjloneman/okf-tools#-trust-rules)";
+
+/** Why an outdated sign-off makes a record a draft, as a comment says it. */
+const OUTDATED =
+  "That sign-off no longer covers the record ([§5.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)), so its status is back to **draft**.";
+
+/** The two steps that end a comment on a draft signed off before. */
+const STEPS = [
+  "**What to do next** (pick one):",
+  "",
+  "- **To sign off again,** run `okf verify` and push. The next CI run resolves this thread.",
+  "- **To leave the record unsigned,** reply with the line below, then resolve this thread. It stays resolved until the record changes again.",
+  "",
+  "  ```text",
+  "  🚫 Intentionally leaving this record unsigned.",
+  "  ```",
+];
+
+/** What a comment puts after an `@`, so it mentions no one. */
+const ZERO_WIDTH_SPACE = String.fromCodePoint(0x20_0b);
 
 /** A thread as `readReviewThread` reads it. */
 function thread(params: Partial<ReviewThread>): ReviewThread {
@@ -86,25 +118,21 @@ function threadNode(params: {
 }
 
 describe("wordComment", () => {
-  const SPEC =
-    "https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md";
-  const TRUST = "https://github.com/jjloneman/okf-tools#-trust-rules";
-
-  test("lays a draft out in an alert, with its two steps", () => {
-    // When - wording a draft
+  test("lays a draft out in an alert, then its facts and its two steps", () => {
+    // When - wording a draft signed off before, with no base copy
     const body = wordComment({ blob: BLOB, finding: DRAFT });
 
-    // Then - the finding in an important alert, then the steps outside it
+    // Then - the heading and why in a note, the rest outside it
     expect(body.split("\n")).toStrictEqual([
-      "> [!IMPORTANT]",
-      `> **[\`T001\`](${TRUST}) draft** · info`,
+      "> [!NOTE]",
+      HEADING,
       ">",
-      `> The record is a draft, and \`human:a\`'s sign-off at \`2026-10-02T15:00:00Z\` no longer counts, since \`generated.at\` is later ([§5.3](${SPEC})).`,
+      `> This record was marked as changed after its last sign-off. ${OUTDATED}`,
       "",
-      "**What to do**, one or the other:",
+      "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "- **Marked as changed:** October 3, 2026, 09:05 UTC",
       "",
-      "- **Sign it off:** `okf verify` signs it off again, and the next run resolves this thread.",
-      "- **Or merge it as a draft:** resolve this thread yourself to acknowledge it. It stays resolved until the record changes again.",
+      ...STEPS,
       "",
       "<!-- okf-check: kb%2Fa.md T001 aaaa1111 -->",
     ]);
@@ -122,100 +150,215 @@ describe("wordComment", () => {
     ).toBe(alert);
   });
 
-  test("lists the clauses between the summary and what to do, linking codes", () => {
-    // Given - a draft with two clauses in the middle, one naming a code
+  test("words a draft with no facts as a draft, whatever its sign-offs", () => {
+    // Given - a draft's finding without `draft`, under a spec rule's code
     const finding: CheckFinding = {
-      ...DRAFT,
-      code: "H002",
-      message:
-        "the record is a draft; its text changed, as W101 found; generated.by is new; okf verify signs it off",
+      code: "W101",
+      line: DRAFT.line,
+      message: DRAFT.message,
+      path: DRAFT.path,
+      rule: DRAFT.rule,
+      severity: DRAFT.severity,
     };
 
-    // When/Then - each as a bullet, every code linked to its rules
-    expect(
-      wordComment({ blob: BLOB, finding }).split("\n").slice(1, 8)
-    ).toStrictEqual([
-      "> **[`H002`](https://github.com/jjloneman/okf-tools#-house-rules) draft** · info",
+    // When - wording it
+    const body = wordComment({ blob: BLOB, finding });
+
+    // Then - no facts, and no claim about a sign-off it may still hold
+    expect(body.split("\n")).toStrictEqual([
+      "> [!NOTE]",
+      "> **Draft record: needs a sign-off** · [`W101`](https://github.com/jjloneman/okf-tools#-rules)",
       ">",
-      "> The record is a draft.",
-      ">",
-      "> - Its text changed, as [`W101`](https://github.com/jjloneman/okf-tools#-rules) found.",
-      "> - `generated.by` is new.",
+      "> This record's status is **draft**, so the record doesn't count as signed off.",
+      "",
+      "**What to do next** (pick one):",
+      "",
+      "- **To sign the record off,** run `okf verify` and push. The next CI run resolves this thread.",
+      ...STEPS.slice(3),
+      "",
+      "<!-- okf-check: kb%2Fa.md W101 aaaa1111 -->",
+    ]);
+  });
+
+  test("says the text changed, without saying when it was edited", () => {
+    // Given - a draft whose text differs from the base branch's, which a
+    // sign-off on the branch may have covered before a later re-stamp
+    const finding: CheckFinding = {
+      ...DRAFT,
+      draft: { ...FACTS, change: "text", changedBy: "claude-code/1.0" },
+    };
+
+    // When - wording it
+    const body = wordComment({ blob: BLOB, finding });
+
+    // Then - marked as changed, by whom, and the text as changed
+    expect(body.split("\n").slice(3, 9)).toStrictEqual([
+      `> This record was marked as changed after its last sign-off. ${OUTDATED}`,
+      "",
+      "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "- **Marked as changed:** October 3, 2026, 09:05 UTC, by `claude-code/1.0`",
+      "- **Record text:** changed since the base branch",
       "",
     ]);
   });
 
-  test("lists the cited sources a branch changed as a bullet, linking each", () => {
-    // Given - a re-stamped draft naming two sources, one in the diff
+  test("gives a blocked draft the sign-off step alone", () => {
+    // Given - a draft at error, as okf.drafts block makes it, citing a file
     const finding: CheckFinding = {
       ...DRAFT,
-      message: `${DRAFT.message.replace("; okf verify signs it off again", "")}; its text is the same as on the base branch, and its sources ../../src/check.ts and ../../src/ changed on this branch, so check the record still holds against them; okf verify signs it off again`,
+      draft: { ...FACTS, change: "sources" },
+      severity: "error",
+      sources: [{ path: "src/a.ts", resource: "../src/a.ts" }],
+    };
+
+    // When - wording it
+    const body = wordComment({ blob: BLOB, finding });
+
+    // Then - one step, and why there's no other
+    expect(body.split("\n").slice(8)).toStrictEqual([
+      "",
+      "**What to do next:** check the record against `src/a.ts`, then run `okf verify` and push. The next CI run resolves this thread. This repo blocks drafts with `okf.drafts: block`, so the record can't merge unsigned.",
+      "",
+      "<!-- okf-check: kb%2Fa.md T001 aaaa1111 -->",
+    ]);
+  });
+
+  test("leaves out a reason that's only white space", () => {
+    // Given - a draft whose recorded reason is a line break
+    const finding: CheckFinding = {
+      ...DRAFT,
+      draft: { ...FACTS, reason: "\n" },
+    };
+
+    // When/Then - the same comment as with no reason
+    expect(wordComment({ blob: BLOB, finding })).toBe(
+      wordComment({ blob: BLOB, finding: DRAFT })
+    );
+  });
+
+  test("tells a warning's reader that --strict still fails", () => {
+    // Given - a draft at warning, as okf.drafts warn makes it
+    const finding: CheckFinding = { ...DRAFT, severity: "warning" };
+
+    // When/Then - the second step says resolving may not be enough
+    expect(wordComment({ blob: BLOB, finding }).split("\n")[11]).toBe(
+      `${STEPS[3] ?? ""} A check run with \`--strict\` still fails until the record is signed off.`
+    );
+  });
+
+  test("says a cited file changed when the finding names none", () => {
+    // Given - a draft re-stamped for a cited file its finding doesn't list
+    const finding: CheckFinding = {
+      ...DRAFT,
+      draft: { ...FACTS, change: "sources" },
+    };
+
+    // When/Then - the text bullet still says what changed
+    expect(wordComment({ blob: BLOB, finding }).split("\n")[7]).toBe(
+      "- **Record text:** unchanged since the base branch; a file the record cites changed on this branch"
+    );
+  });
+
+  test("writes two times in the same minute to the second", () => {
+    // Given - a re-stamp half a minute after the sign-off
+    const finding: CheckFinding = {
+      ...DRAFT,
+      draft: {
+        ...FACTS,
+        changedAt: "2026-10-02T15:00:40Z",
+        signedOffAt: "2026-10-02T15:00:10Z",
+      },
+    };
+
+    // When/Then - the seconds show which came first
+    expect(
+      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+    ).toStrictEqual([
+      "- **Last sign-off:** October 2, 2026, 15:00:10 UTC, by `human:a`",
+      "- **Marked as changed:** October 2, 2026, 15:00:40 UTC",
+    ]);
+  });
+
+  test("writes a day alone as a day, with no time it never had", () => {
+    // Given - a sign-off dated by its day alone
+    const finding: CheckFinding = {
+      ...DRAFT,
+      draft: { ...FACTS, signedOffAt: "2026-10-02" },
+    };
+
+    // When/Then - the day, and the change's time to the minute
+    expect(
+      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+    ).toStrictEqual([
+      "- **Last sign-off:** October 2, 2026, by `human:a`",
+      "- **Marked as changed:** October 3, 2026, 09:05 UTC",
+    ]);
+  });
+
+  test("names the cited files a branch changed, linking each in the diff", () => {
+    // Given - a draft re-stamped for two files, one in the diff, with a
+    // reason
+    const finding: CheckFinding = {
+      ...DRAFT,
+      draft: { ...FACTS, change: "sources", reason: "src/check.ts changed" },
       sources: [
         { path: "src/check.ts", resource: "../../src/check.ts" },
-        { path: "src", resource: "../../src/" },
+        { path: "src/old.ts", resource: "../../src/old.ts" },
       ],
     };
 
-    // When - wording it, with only the first file in the diff
-    const lines = wordComment({
+    // When - wording it
+    const body = wordComment({
       blob: BLOB,
-      diffUrl: (path) =>
-        path === "src/check.ts"
-          ? `${PULL}/files#${CHECK_TS_ANCHOR}`
-          : undefined,
+      diffUrl: (path) => (path === "src/check.ts" ? "https://d" : undefined),
       finding,
-    }).split("\n");
+    });
 
-    // Then - the reason as its own bullet, each source as code, one linked
-    expect(lines.slice(3, 7)).toStrictEqual([
-      `> The record is a draft, and \`human:a\`'s sign-off at \`2026-10-02T15:00:00Z\` no longer counts, since \`generated.at\` is later ([§5.3](${SPEC})).`,
-      ">",
-      `> - Its text is the same as on the base branch, and its sources [\`../../src/check.ts\`](${PULL}/files#${CHECK_TS_ANCHOR}) and \`../../src/\` changed on this branch, so check the record still holds against them.`,
+    // Then - each by its path from the root, in the facts and the step
+    expect(body.split("\n").slice(5, 12)).toStrictEqual([
+      "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "- **Marked as changed:** October 3, 2026, 09:05 UTC",
+      '- **Recorded reason:** "src/check.ts changed"',
+      "- **Record text:** unchanged since the base branch; [`src/check.ts`](https://d) and `src/old.ts`, which the record cites, changed on this branch",
+      "",
+      "**What to do next** (pick one):",
       "",
     ]);
+    expect(body.split("\n")[12]).toBe(
+      "- **To sign off again,** check the record against [`src/check.ts`](https://d) and `src/old.ts`, then run `okf verify` and push. The next CI run resolves this thread."
+    );
   });
 
-  test("quotes okf touch's reason as a bullet, defusing a mention or a comment", () => {
-    // Given - a re-stamped draft whose reason holds an @ and a <
+  test("links no cited file when it isn't told where the diff is", () => {
+    // Given - a draft re-stamped for a file whose name holds a backtick
+    // and a line break
     const finding: CheckFinding = {
       ...DRAFT,
-      message: `${DRAFT.message.replace("; okf verify signs it off again", "")}; its text is the same as on the base branch, and only its frontmatter differs; it was re-stamped because "@a checked it <!-- x"; okf verify signs it off again`,
+      draft: { ...FACTS, change: "sources" },
+      sources: [{ path: "src/`a\n.ts", resource: "../src/`a\n.ts" }],
     };
 
-    // When - wording it
-    const lines = wordComment({ blob: BLOB, finding }).split("\n");
-
-    // Then - the reason its own bullet, unable to mention or hide anything
-    expect(lines.slice(5, 8)).toStrictEqual([
-      "> - Its text is the same as on the base branch, and only its frontmatter differs.",
-      `> - It was re-stamped because "@\u200Ba checked it &lt;!-- x".`,
-      "",
-    ]);
+    // When/Then - the file as code it can't close, with no link
+    expect(wordComment({ blob: BLOB, finding }).split("\n")[7]).toBe(
+      "- **Record text:** unchanged since the base branch; ``src/`a .ts``, which the record cites, changed on this branch"
+    );
   });
 
-  test("keeps a reason holding a semicolon whole, as one bullet", () => {
-    // Given - a re-stamped draft whose reason holds two `; `
+  test("says only the frontmatter changed when no cited file did", () => {
+    // Given - a draft whose frontmatter alone differs from the base
     const finding: CheckFinding = {
       ...DRAFT,
-      message: `${DRAFT.message.replace("; okf verify signs it off again", "")}; its text changed since the base branch; it was re-stamped because "checked it; still holds; mostly"; okf verify signs it off again`,
+      draft: { ...FACTS, change: "frontmatter" },
     };
 
-    // When - wording it
-    const lines = wordComment({ blob: BLOB, finding }).split("\n");
-
-    // Then - the reason one bullet, and the sign-off step still its own
-    expect(lines.slice(5, 11)).toStrictEqual([
-      "> - Its text changed since the base branch.",
-      '> - It was re-stamped because "checked it; still holds; mostly".',
-      "",
-      "**What to do**, one or the other:",
-      "",
-      "- **Sign it off:** `okf verify` signs it off again, and the next run resolves this thread.",
-    ]);
+    // When/Then - the text bullet names the frontmatter
+    expect(wordComment({ blob: BLOB, finding }).split("\n")[7]).toBe(
+      "- **Record text:** unchanged since the base branch; only its frontmatter changed"
+    );
   });
 
-  test("keeps the reason whole in the message T001 words", () => {
-    // Given - T001's own finding on a draft whose reason holds a `; `
+  test("words the finding T001 itself makes, with every fact", () => {
+    // Given - T001's own finding on a re-stamped draft with a reason
     const text = record([
       "type: Decision",
       "status: draft",
@@ -243,55 +386,16 @@ describe("wordComment", () => {
     });
 
     // When - wording it
-    const bullets = findings.map((finding) =>
-      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
-    );
-
-    // Then - the reason one bullet, ending the alert
-    expect(bullets).toStrictEqual([
-      ['> - It was re-stamped because "checked it; still holds".', ""],
-    ]);
-  });
-
-  test("keeps a reason holding line breaks inside the alert, as one bullet", () => {
-    // Given - T001's own finding on a draft whose reason holds a blank line
-    const text = record([
-      "type: Decision",
-      "status: draft",
-      "generated: { by: claude-code/1.0, at: 2026-10-03T15:00:00Z }",
-      String.raw`x-okf-restamp-reason: "checked it\n\n# still holds"`,
-      "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]",
-    ]);
-    const { findings } = buildCheckReport({
-      bundles: [
-        {
-          bundleDir: "kb",
-          files: [
-            readCheckedFile({
-              baseText: undefined,
-              bundleDir: "kb",
-              doesExist: () => true,
-              filePath: "kb/a.md",
-              text,
-            }),
-          ],
-        },
-      ],
-      rules: buildTrustRules(undefined).filter(({ code }) => code === "T001"),
-      skipped: [],
-    });
-
-    // When - wording it
-    const bullets = findings.map((finding) =>
+    const facts = findings.map((finding) =>
       wordComment({ blob: BLOB, finding }).split("\n").slice(5, 9)
     );
 
-    // Then - every line quoted, the later ones indented into the bullet
-    expect(bullets).toStrictEqual([
+    // Then - the sign-off, the change and who made it, and the reason whole
+    expect(facts).toStrictEqual([
       [
-        '> - It was re-stamped because "checked it',
-        ">",
-        '>   # still holds".',
+        "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+        "- **Marked as changed:** October 3, 2026, 15:00 UTC, by `claude-code/1.0`",
+        '- **Recorded reason:** "checked it; still holds"',
         "",
       ],
     ]);
@@ -301,136 +405,67 @@ describe("wordComment", () => {
     { description: "LF", ending: "\n" },
     { description: "CRLF", ending: "\r\n" },
     { description: "a lone CR", ending: "\r" },
-  ])("quotes each line of a summary split by $description", (row) => {
-    // Given - a signer's name holding a blank line and a heading
-    const finding: CheckFinding = {
-      ...DRAFT,
-      message: DRAFT.message.replace(
-        "human:a's",
-        `human:a${row.ending}${row.ending}# b's`
-      ),
-    };
-
-    // When - wording it
-    const lines = wordComment({ blob: BLOB, finding }).split("\n");
-
-    // Then - each line quoted, so the alert holds the rest
-    expect(lines.slice(3, 7)).toStrictEqual([
-      "> The record is a draft, and human:a",
-      ">",
-      expect.stringMatching(/^> # b's sign-off at `2026-10-02T15:00:00Z`/u),
-      "",
-    ]);
-  });
-
-  test.each([
-    {
-      by: "human:a",
-      description: "no clause comes between the summary and the reason",
-      summary: "> The record is a draft, and `human:a`'s sign-off",
-    },
-    {
-      by: 'human:a; it was re-stamped because "x',
-      description: "the signer's name holds the reason's lead",
-      summary: "> The record is a draft, and human:a.",
-    },
-  ])("keeps the reason one bullet when $description", (row) => {
-    // Given - a reason with `; `, right after the summary
-    const finding: CheckFinding = {
-      ...DRAFT,
-      message: DRAFT.message
-        .replace("human:a", row.by)
-        .replace(
-          "; okf verify signs it off again",
-          '; it was re-stamped because "a; b"; okf verify signs it off again'
-        ),
-    };
-
-    // When - wording it
-    const lines = wordComment({ blob: BLOB, finding }).split("\n");
-
-    // Then - the summary first, and the real reason the last bullet
-    expect(lines[3]?.startsWith(row.summary)).toBe(true);
-    expect(lines.slice(-8, -3)).toStrictEqual([
-      '> - It was re-stamped because "a; b".',
-      "",
-      "**What to do**, one or the other:",
-      "",
-      "- **Sign it off:** `okf verify` signs it off again, and the next run resolves this thread.",
-    ]);
-  });
-
-  test.each([
-    { description: "a backtick", expected: "``a`b.ts``", resource: "a`b.ts" },
-    {
-      description: "a leading backtick",
-      expected: "`` `a.ts ``",
-      resource: "`a.ts",
-    },
-    {
-      description: "an @ and a <",
-      expected: "`@a<b.ts`",
-      resource: "@a<b.ts",
-    },
   ])(
-    "sets a source with $description as code it can't close",
-    ({ expected, resource }) => {
-      // Given - a draft naming the source
-      const finding: CheckFinding = {
-        ...DRAFT,
-        message: `the record is a draft; its source ${resource} changed on this branch; okf verify signs it off`,
-        sources: [{ path: "a.ts", resource }],
-      };
+    "keeps a reason split by $description in one bullet, defused",
+    ({ ending }) => {
+      // Given - a reason that mentions someone, opens a comment, leaves a
+      // line blank, opens a quote, and ends in a line break, as a block
+      // scalar does
+      const reason = ["cc @b <!-- x", "", "> [!CAUTION]", ""].join(ending);
+      const finding: CheckFinding = { ...DRAFT, draft: { ...FACTS, reason } };
 
-      // When/Then - the whole resource in one code span
-      expect(wordComment({ blob: BLOB, finding }).split("\n")[5]).toBe(
-        `> - Its source ${expected} changed on this branch.`
-      );
+      // When - wording it
+      const body = wordComment({ blob: BLOB, finding });
+
+      // Then - one bullet, its later lines indented, nothing live in it
+      expect(body.split("\n").slice(7, 11)).toStrictEqual([
+        `- **Recorded reason:** "cc @${ZERO_WIDTH_SPACE}b &lt;!-- x`,
+        "",
+        String.raw`  \> [!CAUTION]"`,
+        "",
+      ]);
     }
   );
 
-  test("links no source in the summary, which holds a record's own text", () => {
-    // Given - an actor whose name holds the phrase
+  test("sets an actor and a time that can't be read as code, on one line", () => {
+    // Given - a signer whose name holds a line break, a backtick and a bidi
+    // mark, and a time no one can read
     const finding: CheckFinding = {
       ...DRAFT,
-      message:
-        "x its source a.ts signed it off; nothing else; okf verify signs it off",
-      sources: [{ path: "a.ts", resource: "a.ts" }],
+      draft: {
+        ...FACTS,
+        changedBy: "`bot`",
+        signedOffAt: "soon",
+        signedOffBy: "human:a\n\n> `x`\u202E @b",
+      },
     };
 
-    // When/Then - the summary formatted as any other
+    // When/Then - each as code it can't close, the break a space
     expect(
-      wordComment({ blob: BLOB, diffUrl: () => PULL, finding }).split("\n")[3]
-    ).toBe("> X its source a.ts signed it off.");
+      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+    ).toStrictEqual([
+      "- **Last sign-off:** `soon`, by ``human:a > `x` @b``",
+      "- **Marked as changed:** October 3, 2026, 09:05 UTC, by `` `bot` ``",
+    ]);
   });
 
-  test("formats the clause as before when it doesn't name its sources", () => {
-    // Given - sources the message words some other way
+  test("reads a time in SQL form, and writes it in UTC", () => {
+    // Given - a sign-off in SQL form, and a change with an offset
     const finding: CheckFinding = {
       ...DRAFT,
-      message:
-        "the record is a draft; a.ts changed at 2026-10-02T15:00:00Z; okf verify signs it off",
-      sources: [{ path: "a.ts", resource: "a.ts" }],
+      draft: {
+        ...FACTS,
+        changedAt: "2026-10-03T09:05:00+02:00",
+        signedOffAt: "2026-10-02 15:00:00",
+      },
     };
 
-    // When/Then - no link, the time still set as code
-    expect(wordComment({ blob: BLOB, finding }).split("\n")[5]).toBe(
-      "> - A.ts changed at `2026-10-02T15:00:00Z`."
-    );
-  });
-
-  test("keeps a record's text from mentioning anyone or opening a comment", () => {
-    // Given - a message quoting a record's own text, with no command
-    const finding = { ...DRAFT, message: "by @someone <!-- okf-check: x -->" };
-
-    // When - wording it
-    const lines = wordComment({ blob: BLOB, finding }).split("\n");
-
-    // Then - the mention and the comment defused, and only the draft step
-    expect(lines.slice(3, 6)).toStrictEqual([
-      "> By @\u200Bsomeone &lt;!-- okf-check: x -->.",
-      "",
-      "**What to do:** resolve this thread yourself to acknowledge it. It stays resolved until the record changes again.",
+    // When/Then - both in words, in UTC
+    expect(
+      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+    ).toStrictEqual([
+      "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "- **Marked as changed:** October 3, 2026, 07:05 UTC",
     ]);
   });
 });
@@ -488,13 +523,12 @@ describe("planReviewComments", () => {
     ]);
   });
 
-  test("links a cited source in the diff to its file, by its path's hash", () => {
-    // Given - a draft naming a source the pull request changes, and one it
+  test("links a cited file in the diff to its file, by its path's hash", () => {
+    // Given - a draft naming a file the pull request changes, and one it
     // doesn't
     const finding: CheckFinding = {
       ...DRAFT,
-      message:
-        "the record is a draft; its sources ../../src/check.ts and ../../src/old.ts changed; okf verify signs it off",
+      draft: { ...FACTS, change: "sources" },
       sources: [
         { path: "src/check.ts", resource: "../../src/check.ts" },
         { path: "src/old.ts", resource: "../../src/old.ts" },
@@ -513,7 +547,7 @@ describe("planReviewComments", () => {
     // Then - the first linked into the diff, the second only as code
     expect(action).toMatchObject({
       body: expect.stringContaining(
-        `> - Its sources [\`../../src/check.ts\`](${PULL}/files#${CHECK_TS_ANCHOR}) and \`../../src/old.ts\` changed.`
+        `; [\`src/check.ts\`](${PULL}/files#${CHECK_TS_ANCHOR}) and \`src/old.ts\`, which the record cites, changed on this branch`
       ) as unknown,
     });
   });
@@ -578,7 +612,7 @@ describe("planReviewComments", () => {
     expect(actions[0]).toMatchObject({ commentId: 8 });
     expect(actions[1]).toMatchObject({
       body: expect.stringMatching(
-        /^> \[!NOTE\]\n> ↪️ \*\*Superseded\*\* at `e8da364`[\s\S]*<!-- okf-check: kb%2Fa\.md T001 0 -->$/u
+        /^> \[!TIP\]\n> ↪️ \*\*Superseded\*\* at `e8da364`[\s\S]*<!-- okf-check: kb%2Fa\.md T001 0 -->$/u
       ) as unknown,
       threadId: "T1",
     });
@@ -623,37 +657,11 @@ describe("planReviewComments", () => {
     ).toStrictEqual(["T1"]);
   });
 
-  test("keeps a line of a record's own text that reads as an alert's marker", () => {
-    // Given - a thread whose summary holds a line `[!TIP]`
-    const finding: CheckFinding = {
-      ...DRAFT,
-      message: DRAFT.message.replace("human:a's", "human:a\n[!TIP]\nb's"),
-    };
-
-    // When - its draft is no longer reported
-    const [action] = planReviewComments({
-      commitId: HEAD,
-      drafts: [],
-      files,
-      pullUrl: PULL,
-      threads: [thread({ commentBody: wordComment({ blob: BLOB, finding }) })],
-    });
-
-    // Then - only the alert's own marker is dropped
-    expect(
-      action?.kind === "resolve" && action.body.split("\n").slice(5, 8)
-    ).toStrictEqual([
-      "The record is a draft, and human:a",
-      "[!TIP]",
-      expect.stringMatching(/^b's sign-off/u),
-    ]);
-  });
-
   test("keeps a resolved thread's bullet whole, and a record's > as text", () => {
     // Given - a thread whose reason spans lines, one of them `> [!CAUTION]`
     const finding: CheckFinding = {
       ...DRAFT,
-      message: `${DRAFT.message.replace("; okf verify signs it off again", "")}; it was re-stamped because "checked it\n\n> [!CAUTION]"; okf verify signs it off again`,
+      draft: { ...FACTS, reason: "checked it\n\n> [!CAUTION]" },
     };
 
     // When - its draft is no longer reported
@@ -667,11 +675,11 @@ describe("planReviewComments", () => {
 
     // Then - the bullet's lines still indented, the > escaped
     expect(
-      action?.kind === "resolve" && action.body.split("\n").slice(7, 10)
+      action?.kind === "resolve" && action.body.split("\n").slice(9, 12)
     ).toStrictEqual([
-      '- It was re-stamped because "checked it',
+      '- **Recorded reason:** "checked it',
       "",
-      String.raw`  \> [!CAUTION]".`,
+      String.raw`  \> [!CAUTION]"`,
     ]);
   });
 
@@ -685,23 +693,77 @@ describe("planReviewComments", () => {
       threads: [thread({})],
     });
 
-    // Then - a note on top, then the finding out of its alert
+    // Then - a tip on top, then the finding out of its alert
     expect(action?.kind === "resolve" && action.body.split("\n")).toStrictEqual(
       [
-        "> [!NOTE]",
+        "> [!TIP]",
         "> ✅ **Resolved by `okf check`** at `e8da364`: the record is no longer reported as a draft.",
         "",
-        "**[`T001`](https://github.com/jjloneman/okf-tools#-trust-rules) draft** · info",
+        HEADING.slice(2),
         "",
-        expect.stringMatching(/^The record is a draft/u) as unknown,
+        `This record was marked as changed after its last sign-off. ${OUTDATED}`,
         "",
-        "**What to do**, one or the other:",
+        "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+        "- **Marked as changed:** October 3, 2026, 09:05 UTC",
         "",
-        "- ~~**Sign it off:** `okf verify` signs it off again, and the next run resolves this thread.~~",
-        "- **Or merge it as a draft:** resolve this thread yourself to acknowledge it. It stays resolved until the record changes again.",
+        ...STEPS.slice(0, 2),
+        "- ~~**To sign off again,** run `okf verify` and push. The next CI run resolves this thread.~~",
+        ...STEPS.slice(3),
         "",
         "<!-- okf-check: kb%2Fa.md T001 0 -->",
       ]
     );
+  });
+
+  test("strikes out the one step of a blocked draft that was signed off", () => {
+    // Given - a thread on a draft at error
+    const finding: CheckFinding = { ...DRAFT, severity: "error" };
+
+    // When - its draft is no longer reported
+    const [action] = planReviewComments({
+      commitId: HEAD,
+      drafts: [],
+      files,
+      pullUrl: PULL,
+      threads: [thread({ commentBody: wordComment({ blob: BLOB, finding }) })],
+    });
+
+    // Then - the step struck out whole
+    expect(action?.kind === "resolve" && action.body.split("\n")[10]).toBe(
+      "~~**What to do next:** run `okf verify` and push. The next CI run resolves this thread. This repo blocks drafts with `okf.drafts: block`, so the record can't merge unsigned.~~"
+    );
+  });
+
+  test("strikes out the sign-off step of a thread in the layout before", () => {
+    // Given - a thread an earlier version worded, its alert's own marker
+    // followed by a line of the record's text that reads as one
+    const commentBody = [
+      "> [!IMPORTANT]",
+      "> [!TIP]",
+      "",
+      "- **Sign it off:** `okf verify` signs it off again.",
+      "- **Or merge it as a draft:** resolve this thread yourself.",
+      "",
+      "<!-- okf-check: kb%2Fa.md T001 aaaa1111 -->",
+    ].join("\n");
+
+    // When - its draft is no longer reported
+    const [action] = planReviewComments({
+      commitId: HEAD,
+      drafts: [],
+      files,
+      pullUrl: PULL,
+      threads: [thread({ commentBody })],
+    });
+
+    // Then - only the alert's own marker dropped, and its step struck out
+    expect(
+      action?.kind === "resolve" && action.body.split("\n").slice(3, 7)
+    ).toStrictEqual([
+      "[!TIP]",
+      "",
+      "- ~~**Sign it off:** `okf verify` signs it off again.~~",
+      "- **Or merge it as a draft:** resolve this thread yourself.",
+    ]);
   });
 });

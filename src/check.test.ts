@@ -375,7 +375,7 @@ describe("runCheck", () => {
         code: "T001",
         line: 3,
         message:
-          "the record is a draft, so no one has signed it off as settled; okf verify signs it off",
+          "the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
         path: "kb/a.md",
         rule: "draft",
         severity: "info",
@@ -385,7 +385,7 @@ describe("runCheck", () => {
       '::error file=kb/log.md,line=3,title=E005 log-date-heading::a log.md date heading must be YYYY-MM-DD (§9); found "May 1"',
     ]);
     expect(infos).toContain(
-      "kb/a.md:3: info T001 draft: the record is a draft, so no one has signed it off as settled; okf verify signs it off"
+      "kb/a.md:3: info T001 draft: the record's status is draft, so it doesn't count as signed off; okf verify signs it off"
     );
   });
 
@@ -404,7 +404,7 @@ describe("runCheck", () => {
       expect.stringMatching(/^Couldn't write .*drafts\.json: /u),
     ]);
     expect(data).toStrictEqual([
-      "::notice file=kb/a.md,line=3,title=T001 draft::the record is a draft, so no one has signed it off as settled; okf verify signs it off",
+      "::notice file=kb/a.md,line=3,title=T001 draft::the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
     ]);
   });
 
@@ -487,7 +487,7 @@ describe("runCheck", () => {
     expect(code).toBe(EXIT_CODES.failure);
     expect(infos).toStrictEqual([
       "kb/a.md:5: error T006 unstamped-change: the body changed since the base branch, but human:jjloneman's sign-off at 2026-10-02T13:30:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
-      "kb/c.md:3: info T001 draft: the record is a draft, so no one has signed it off as settled; okf verify signs it off",
+      "kb/c.md:3: info T001 draft: the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
       "2 files checked: 1 error, 0 warnings, 1 info.",
     ]);
   });
@@ -530,10 +530,19 @@ describe("runCheck", () => {
     // its draft carries the source for a review comment to link
     expect(code).toBe(EXIT_CODES.ok);
     expect(JSON.parse(readFileSync(reviewFile, "utf8"))).toMatchObject([
-      { sources: [{ path: "src/a.ts", resource: "../src/a.ts" }] },
+      {
+        draft: {
+          change: "sources",
+          changedAt: "2026-10-03T15:00:00Z",
+          changedBy: "claude-code/1.0",
+          signedOffAt: "2026-10-02T13:30:00Z",
+          signedOffBy: VERIFIED_BY,
+        },
+        sources: [{ path: "src/a.ts", resource: "../src/a.ts" }],
+      },
     ]);
     expect(infos).toStrictEqual([
-      `kb/a.md:3: info T001 draft: the record is a draft, and ${VERIFIED_BY}'s sign-off at 2026-10-02T13:30:00Z no longer counts, since generated.at is later (§5.3); its text is the same as on the base branch, and its source ../src/a.ts changed on this branch, so check the record still holds against it; okf verify signs it off again`,
+      `kb/a.md:3: info T001 draft: the record was marked as changed at 2026-10-03T15:00:00Z, after ${VERIFIED_BY}'s sign-off at 2026-10-02T13:30:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft; its text is the same as on the base branch, and its source ../src/a.ts changed on this branch, so check the record still holds against it; okf verify signs it off again`,
       "2 files checked: 0 errors, 0 warnings, 1 info.",
     ]);
   });
@@ -709,7 +718,7 @@ describe("runCheck", () => {
     // Then - the draft is an error
     expect(code).toBe(EXIT_CODES.failure);
     expect(infos).toStrictEqual([
-      "kb/a.md:3: error T001 draft: the record is a draft, so no one has signed it off as settled; okf verify signs it off",
+      "kb/a.md:3: error T001 draft: the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
       "2 files checked: 1 error, 0 warnings, 0 info.",
     ]);
   });
