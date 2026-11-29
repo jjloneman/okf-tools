@@ -27,9 +27,10 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:19:45Z }
 verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+x-okf-restamp-reason: src/house-rules.ts changed
 ---
 
 # How a record's tags are laid out

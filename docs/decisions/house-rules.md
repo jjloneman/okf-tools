@@ -32,9 +32,10 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:53Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:19:45Z }
 verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+x-okf-restamp-reason: src/house-rules.ts changed
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
