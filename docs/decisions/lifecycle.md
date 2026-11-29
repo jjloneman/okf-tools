@@ -29,9 +29,10 @@ sources:
   - id: records
     resource: ../../src/records.ts
     title: src/records.ts, the record edits and stale_after from --stale-in
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:54Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:56Z }
 verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+x-okf-restamp-reason: src/frontmatter/fields.ts changed
 ---
 
 # How okf deprecate and --stale-in write a record's lifecycle

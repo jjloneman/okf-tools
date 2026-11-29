@@ -27,7 +27,7 @@ sources:
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T01:47:37Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:56Z }
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps
