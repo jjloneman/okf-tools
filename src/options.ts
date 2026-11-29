@@ -507,11 +507,7 @@ export type ParsedGuideArgs =
   | Extract<
       ParsedArgs,
       {
-        /**
-         * The arguments asked for help, or aren't valid.
-         *
-         * @example "help"
-         */
+        /** The arguments asked for help, or aren't valid. @example "help" */
         kind: "help" | "invalid";
       }
     >;

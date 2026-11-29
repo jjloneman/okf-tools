@@ -294,10 +294,18 @@ function findCandidateSignals({
   pin,
   upstream,
 }: {
-  /** The pin the candidates' spec versions are compared against. */
+  /**
+   * The pin the candidates' spec versions are compared against.
+   *
+   * @example `{ path: "SPEC.md", repo: "acme/spec", sha: "527e81a…", … }`
+   */
   pin: SpecPin;
 
-  /** What the run read upstream, including the public candidates. */
+  /**
+   * What the run read upstream, including the public candidates.
+   *
+   * @example `{ fullName: "acme/spec", publicCandidates: [], … }`
+   */
   upstream: UpstreamState;
 }): Signal[] {
   return upstream.publicCandidates.flatMap(({ repo, spec }) => [
@@ -324,13 +332,25 @@ function findCommitSignals({
   pin,
   upstream,
 }: {
-  /** The watched repo's current name, as `<owner>/<name>`. */
+  /**
+   * The watched repo's current name, as `<owner>/<name>`.
+   *
+   * @example "open-knowledge-format/open-knowledge-format"
+   */
   fullName: string;
 
-  /** The pin the commits are compared against. */
+  /**
+   * The pin the commits are compared against.
+   *
+   * @example `{ path: "SPEC.md", repo: "acme/spec", sha: "527e81a…", … }`
+   */
   pin: SpecPin;
 
-  /** What the run read upstream, including the spec's commits. */
+  /**
+   * What the run read upstream, including the spec's commits.
+   *
+   * @example `{ commits: [], headSha: "3fcbb9f…", … }`
+   */
   upstream: UpstreamState;
 }): Signal[] {
   const { commits, headSha, isPinFound } = upstream;
@@ -363,13 +383,25 @@ function findFileSignals({
   scope,
   upstream,
 }: {
-  /** The pin the spec's file is compared against. */
+  /**
+   * The pin the spec's file is compared against.
+   *
+   * @example `{ path: "SPEC.md", repo: "acme/spec", sha: "527e81a…", … }`
+   */
   pin: SpecPin;
 
-  /** The watched repo, URL-encoded, which starts each signal's key. */
+  /**
+   * The watched repo, URL-encoded, which starts each signal's key.
+   *
+   * @example "acme%2Fspec"
+   */
   scope: string;
 
-  /** What the run read upstream, including the spec's file. */
+  /**
+   * What the run read upstream, including the spec's file.
+   *
+   * @example `{ isSpecMissing: false, version: "0.3", … }`
+   */
   upstream: UpstreamState;
 }): Signal[] {
   const { headSha, isSpecMissing, version } = upstream;
@@ -448,10 +480,18 @@ function renderSignals({
   pin,
   signals,
 }: {
-  /** The pin, whose spec path heads a pull request's lead bullet. */
+  /**
+   * The pin, whose spec path heads a pull request's lead bullet.
+   *
+   * @example `{ path: "SPEC.md", repo: "acme/spec", sha: "527e81a…", … }`
+   */
   pin: SpecPin;
 
-  /** The signals to list, in order. */
+  /**
+   * The signals to list, in order.
+   *
+   * @example `[{ key: "archived:acme%2Fspec", kind: "archived", text: "…" }]`
+   */
   signals: Signal[];
 }): string[] {
   const firstPullRequest = signals.findIndex(

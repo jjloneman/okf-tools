@@ -114,7 +114,11 @@ function runInTerminal(steps: readonly (readonly string[])[]): {
   /** The exit code `okf-verify` ended with. @example 0 */
   code: number;
 
-  /** Everything the terminal showed, which the keys' answers produced. */
+  /**
+   * Everything the terminal showed, escape codes included.
+   *
+   * @example "[okf-verify] Nothing changed."
+   */
   output: string;
 } {
   // Without pnpm's variables, the paths resolve from the scratch repo.
@@ -139,7 +143,11 @@ function runInTerminal(steps: readonly (readonly string[])[]): {
     /** The exit code `okf-verify` ended with. @example 0 */
     code: number;
 
-    /** Everything the terminal showed. @example "[okf-verify] Done." */
+    /**
+     * Everything the terminal showed, escape codes included.
+     *
+     * @example "[okf-verify] Nothing changed."
+     */
     output: string;
   };
 }

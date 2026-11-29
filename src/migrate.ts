@@ -81,18 +81,10 @@ type DiffLine = {
  * lines, under `--- a/<path>` and `+++ b/<path>` headers.
  */
 export function formatDiff(params: {
-  /**
-   * The text after the change.
-   *
-   * @example `"okf_version: \"0.3\"\n"`
-   */
+  /** The text after the change. @example `"okf_version: \"0.3\"\n"` */
   after: string;
 
-  /**
-   * The text before the change.
-   *
-   * @example `"okf_version: \"0.2\"\n"`
-   */
+  /** The text before the change. @example `"okf_version: \"0.2\"\n"` */
   before: string;
 
   /**
@@ -153,10 +145,18 @@ export function formatDiff(params: {
  *   still needs migrating; a dry run that plans changes exits `0`.
  */
 export function runMigrate(params: {
-  /** The repo, config, and bundles the command runs over. */
+  /**
+   * Where the command runs: the repo root, its bundles, and the output.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], cwd, repoRoot, … }`
+   */
   context: BundleContext;
 
-  /** What to do with the plans: print, write, or only check. */
+  /**
+   * What to do with the plans: print, write, or only check.
+   *
+   * @example "dry-run"
+   */
   mode: MigrateMode;
 }): ExitCode {
   const { context, mode } = params;
@@ -225,18 +225,10 @@ export function runMigrate(params: {
  * - Within a run of changes, every removed line comes before every added one.
  */
 function diffLines(params: {
-  /**
-   * The lines after the change.
-   *
-   * @example ["okf_version: \"0.3\""]
-   */
+  /** The lines after the change. @example ["okf_version: \"0.3\""] */
   after: readonly string[];
 
-  /**
-   * The lines before the change.
-   *
-   * @example ["okf_version: \"0.2\""]
-   */
+  /** The lines before the change. @example ["okf_version: \"0.2\""] */
   before: readonly string[];
 }): DiffLine[] {
   const { after, before } = params;
@@ -278,32 +270,16 @@ function diffLines(params: {
  * two lists hold the same line, or their ends when there's none.
  */
 function findSharedLine(params: {
-  /**
-   * The lines after the change.
-   *
-   * @example ["a", "b"]
-   */
+  /** The lines after the change. @example ["a", "b"] */
   after: readonly string[];
 
-  /**
-   * The lines before the change.
-   *
-   * @example ["a", "c"]
-   */
+  /** The lines before the change. @example ["a", "c"] */
   before: readonly string[];
 
-  /**
-   * Where to start looking in `before`.
-   *
-   * @example 1
-   */
+  /** Where to start looking in `before`. @example 1 */
   left: number;
 
-  /**
-   * Where to start looking in `after`.
-   *
-   * @example 1
-   */
+  /** Where to start looking in `after`. @example 1 */
   right: number;
 }): {
   /** The shared line's position in `before`. @example 3 */
@@ -332,18 +308,10 @@ function findSharedLine(params: {
 
 /** Write a hunk range: its start line, and its line count unless it's one. */
 function formatRange(params: {
-  /**
-   * How many lines the range holds.
-   *
-   * @example 2
-   */
+  /** How many lines the range holds. @example 2 */
   count: number;
 
-  /**
-   * The range's first line, counting from 1.
-   *
-   * @example 5
-   */
+  /** The range's first line, counting from 1. @example 5 */
   start: number;
 }): string {
   const { count, start } = params;
@@ -362,10 +330,18 @@ function indexPathOf(bundleDir: string): string {
 
 /** Print a note on the stream its level goes to. */
 function printNote(params: {
-  /** The run's output streams. */
+  /**
+   * Where the command runs, whose output streams the note goes to.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], output, repoRoot, … }`
+   */
   context: BundleContext;
 
-  /** The note to print. */
+  /**
+   * The note to print.
+   *
+   * @example `{ filePath: "docs/a/b.md", level: "check", message: "…" }`
+   */
   note: MigrateNote;
 }): void {
   const { context, note } = params;
@@ -385,11 +361,7 @@ function printNote(params: {
  * each record counted in the deepest bundle that holds it.
  */
 function readBundleFiles(params: {
-  /**
-   * The bundle's folder, from the repo root.
-   *
-   * @example "docs/decisions"
-   */
+  /** The bundle's folder, from the repo root. @example "docs/decisions" */
   bundleDir: string;
 
   /**
@@ -399,27 +371,31 @@ function readBundleFiles(params: {
    */
   bundleDirs: readonly string[];
 
-  /**
-   * The globs of files the run leaves out.
-   *
-   * @example ["docs/drafts/**"]
-   */
+  /** The globs of files the run leaves out. @example ["docs/drafts/**"] */
   excludeGlobs: readonly string[];
 
-  /** What loading the records found, across every bundle. */
+  /**
+   * What loading the records found, across every bundle.
+   *
+   * @example `{ candidates: [], skipped: [] }`
+   */
   loaded: {
-    /** The records that could be read. */
+    /**
+     * The records that could be read.
+     *
+     * @example `[{ filePath: "docs/decisions/a.md", text: "---\n…" }]`
+     */
     candidates: readonly PlannedFile[];
 
-    /** The records that couldn't be read. */
+    /**
+     * The records that couldn't be read.
+     *
+     * @example `[{ filePath: "docs/decisions/b.md", reason: "…" }]`
+     */
     skipped: readonly SkippedRecord[];
   };
 
-  /**
-   * The repo's root, as an absolute path.
-   *
-   * @example "/repo"
-   */
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 
   /**
@@ -495,18 +471,10 @@ function readBundleFiles(params: {
  * symlink, as records are, since a write would go through it.
  */
 function readLinkedFile(params: {
-  /**
-   * The file's path from the repo root.
-   *
-   * @example "docs/decisions/index.md"
-   */
+  /** The file's path from the repo root. @example "docs/decisions/index.md" */
   filePath: string;
 
-  /**
-   * The repo's root, as an absolute path.
-   *
-   * @example "/repo"
-   */
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string> {
   const { filePath, repoRoot } = params;
@@ -535,20 +503,28 @@ function readLinkedFile(params: {
  * migrated or migratable outside `--check`.
  */
 function reportPlan(params: {
-  /**
-   * The bundle's folder, from the repo root.
-   *
-   * @example "docs/decisions"
-   */
+  /** The bundle's folder, from the repo root. @example "docs/decisions" */
   bundleDir: string;
 
-  /** The repo, config, and output the run uses. */
+  /**
+   * Where the command runs: the repo root, its bundles, and the output.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], cwd, repoRoot, … }`
+   */
   context: BundleContext;
 
-  /** What to do with the plan: print, write, or only check. */
+  /**
+   * What to do with the plan: print, write, or only check.
+   *
+   * @example "dry-run"
+   */
   mode: MigrateMode;
 
-  /** The bundle's plan. */
+  /**
+   * The bundle's plan.
+   *
+   * @example `{ changes: [], declared: "0.3", notes: [], state: "current" }`
+   */
   plan: BundlePlan;
 }): boolean {
   const { bundleDir, context, mode, plan } = params;

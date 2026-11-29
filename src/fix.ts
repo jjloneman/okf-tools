@@ -247,9 +247,9 @@ function planRecordFixes(params: {
   edits: RecordEdit[];
 
   /**
-   * Why each record left alone wasn't fixed.
+   * Each record left alone, by its path and why it wasn't fixed.
    *
-   * @example ["a.md can't be read"]
+   * @example ["docs/decisions/a.md: `tags` is an alias"]
    */
   refusals: string[];
 } {

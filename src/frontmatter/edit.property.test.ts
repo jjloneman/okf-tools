@@ -87,18 +87,10 @@ type GeneratedModel = {
    */
   at: Scalar;
 
-  /**
-   * The mapping's `by`.
-   *
-   * @example `{ style: "double", value: "human: x" }`
-   */
+  /** The mapping's `by`. @example `{ style: "double", value: "human: x" }` */
   by: Scalar;
 
-  /**
-   * Whether it's a block mapping rather than inline.
-   *
-   * @example true
-   */
+  /** Whether it's a block mapping rather than inline. @example true */
   isBlock: boolean;
 };
 
@@ -166,7 +158,7 @@ type RecordModel = {
         /** Whether a comment trails the field's value. @example true */
         comment: boolean;
 
-        /** The field index `status` goes at. @example 1 */
+        /** Where `status` is placed among the other fields. @example 1 */
         index: number;
 
         /** The `status` value. @example `{ style: "plain", value: "draft" }` */
@@ -187,7 +179,7 @@ type RecordModel = {
    * @example `{ index: 0, layout: { kind: "absent" } }`
    */
   verified: {
-    /** The field index `verified` goes at. @example 0 */
+    /** Where `verified` is placed among the other fields. @example 0 */
     index: number;
 
     /** How `verified` is written. @example `{ kind: "absent" }` */
@@ -539,7 +531,11 @@ function entryArb(verifiedBy: string): fc.Arbitrary<EntryModel> {
  * when the signer has none.
  */
 function findRenewedIndex(params: {
-  /** The `verified` entries to look through, in order. */
+  /**
+   * The `verified` entries to look through, in order.
+   *
+   * @example `[{ at, by, keyProperty: "", note: undefined }]`
+   */
   entries: readonly EntryModel[];
 
   /**
@@ -571,7 +567,11 @@ function findRenewedIndex(params: {
 
 /** Whether an entry is the signer's. */
 function isOwn(params: {
-  /** The entry to judge. */
+  /**
+   * The entry to judge.
+   *
+   * @example `{ at, by, keyProperty: "", note: undefined }`
+   */
   entry: EntryModel;
 
   /**
@@ -805,18 +805,10 @@ function isBlockExpected(model: RecordModel): boolean {
 
 /** Whether `needle` appears in `haystack` in order, with gaps allowed. */
 function isSubsequence(params: {
-  /**
-   * The lines to look through.
-   *
-   * @example ["---", "status: draft", "---"]
-   */
+  /** The lines to look through. @example ["---", "status: draft", "---"] */
   haystack: string[];
 
-  /**
-   * The lines that must appear in order.
-   *
-   * @example ["---", "---"]
-   */
+  /** The lines that must appear in order. @example ["---", "---"] */
   needle: string[];
 }): boolean {
   let position = 0;
@@ -925,14 +917,14 @@ function render(model: RecordModel): Rendered {
 
 /** Write an entry as block mapping lines, each at `indent`. */
 function renderBlockEntry(params: {
-  /** The entry to write. */
+  /**
+   * The entry to write.
+   *
+   * @example `{ at, by, keyProperty: "", note: undefined }`
+   */
   entry: EntryModel;
 
-  /**
-   * The indent of each line.
-   *
-   * @example "  "
-   */
+  /** The indent of each line. @example "  " */
   indent: string;
 }): string[] {
   const { entry, indent } = params;
@@ -953,14 +945,10 @@ function renderBlockEntry(params: {
 
 /** Write a field other than `status` and `verified`. */
 function renderField(params: {
-  /** The field to write. */
+  /** The field to write. @example `{ key: "title", keyProperty: "", value }` */
   field: FieldModel;
 
-  /**
-   * The indent of each line.
-   *
-   * @example "  "
-   */
+  /** The indent of each line. @example "  " */
   indent: string;
 }): string[] {
   const { field, indent } = params;
@@ -1007,21 +995,13 @@ function renderFlowEntry(entry: EntryModel): string {
 
 /** Write the lines of a `verified` layout an edit may rewrite throughout. */
 function renderTouchableVerified(params: {
-  /**
-   * How far the key is indented.
-   *
-   * @example ""
-   */
+  /** How far the key is indented. @example "" */
   indent: string;
 
-  /**
-   * The key's line, indent included, with its colon.
-   *
-   * @example "verified:"
-   */
+  /** The key's line, indent included, with its colon. @example "verified:" */
   key: string;
 
-  /** How `verified` is written. */
+  /** How `verified` is written. @example `{ kind: "absent" }` */
   layout: VerifiedModel;
 }): string[] {
   const { indent, key, layout } = params;
@@ -1084,14 +1064,10 @@ function renderTouchableVerified(params: {
  *   so a key line above it and the comment line trailing it must survive.
  */
 function renderVerified(params: {
-  /**
-   * How far the key is indented.
-   *
-   * @example ""
-   */
+  /** How far the key is indented. @example "" */
   indent: string;
 
-  /** How `verified` is written. */
+  /** How `verified` is written. @example `{ kind: "absent" }` */
   layout: VerifiedModel;
 }): RenderedLine[] {
   const { indent, layout } = params;

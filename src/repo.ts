@@ -345,7 +345,7 @@ export function loadCandidate(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 
-  /** Who is signing off. @example "human:jjloneman" */
+  /** The actor each state is read for. @example "human:jjloneman" */
   verifiedBy: string;
 }): LoadedRecord {
   const { filePath, isReadOnly = false, repoRoot, verifiedBy } = params;
@@ -462,7 +462,7 @@ export function loadCandidates(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 
-  /** Who is signing off. @example "human:jjloneman" */
+  /** The actor each state is read for. @example "human:jjloneman" */
   verifiedBy: string;
 }): Outcome<LoadedRecords> {
   const { bundleDirs, excludeGlobs, repoRoot } = params;
@@ -550,7 +550,7 @@ export function loadCandidatesAt(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 
-  /** Who is signing off. @example "human:jjloneman" */
+  /** The actor each state is read for. @example "human:jjloneman" */
   verifiedBy: string;
 }): LoadedRecords {
   const {
@@ -897,7 +897,11 @@ export function writeRecords(params: {
  * @returns the index's spelling, or `undefined` when it holds none.
  */
 function findIndexSpelling(params: {
-  /** The record's path from the repo root. @example "docs/decisions/a.md" */
+  /**
+   * The path to spell, a file or a folder, from the repo root.
+   *
+   * @example "docs/decisions/a.md"
+   */
   filePath: string;
 
   /**
@@ -931,7 +935,11 @@ function findIndexSpelling(params: {
  * through, or it can be read and holds the given text.
  */
 function holdsText(params: {
-  /** The record's path from the repo root. @example "docs/decisions/a.md" */
+  /**
+   * The record's path, as an absolute path.
+   *
+   * @example "/repo/docs/decisions/a.md"
+   */
   filePath: string;
 
   /**
@@ -1158,7 +1166,7 @@ function listFiles(params: {
  * - Throws when the path is gone.
  */
 function readDiskSpelling(params: {
-  /** The record's path from the repo root. @example "docs/decisions/a.md" */
+  /** The path to spell, from the repo root. @example "docs/Decisions/a.md" */
   filePath: string;
 
   /** The repo's root, as an absolute path. @example "/repo" */
@@ -1301,7 +1309,8 @@ function spellForGit(params: {
   index: GitIndex;
 
   /**
-   * The disk's spelling of a name, for a name the index doesn't hold.
+   * Reads the disk's spelling of a path's last name, for one the index
+   * doesn't hold.
    *
    * @example `(givenPath) => path.posix.basename(givenPath)`
    */
@@ -1333,10 +1342,14 @@ function spellListedPath(params: {
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
 
-  /** The repo's root, as an absolute path. @example "/repo" */
+  /**
+   * Git's index, read as a tree.
+   *
+   * @example `{ entries: new Map(…), paths: new Set(…) }`
+   */
   index: GitIndex;
 
-  /** Git's index, read as a tree. @example `"/repo"` */
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string {
   return spellForGit({

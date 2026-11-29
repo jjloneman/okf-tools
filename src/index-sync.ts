@@ -610,7 +610,7 @@ function listLinkedKeys(params: {
   /**
    * Whether a path from the repo root exists on disk.
    *
-   * @example `(filePath) => existsSync(filePath)`
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
    */
   doesExist: (filePath: string) => boolean;
 
@@ -769,7 +769,7 @@ function readItem(params: {
   /**
    * Whether a path from the repo root exists on disk.
    *
-   * @example `(filePath) => existsSync(filePath)`
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
    */
   doesExist: (filePath: string) => boolean;
 
@@ -847,7 +847,7 @@ function readPieces(params: {
   /**
    * Whether a path from the repo root exists on disk.
    *
-   * @example `(filePath) => existsSync(filePath)`
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
    */
   doesExist: (filePath: string) => boolean;
 
@@ -1163,7 +1163,7 @@ function writeTagIndex(params: {
   /**
    * The lines of the tag index as written, which hold each tag's meaning.
    *
-   * @example `[{ content: "- api: The API.", ending: "\n" }]`
+   * @example `[{ content: "<!-- tag-index:start -->", ending: "\n" }, …]`
    */
   regionLines: readonly BodyLine[];
 

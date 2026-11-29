@@ -268,7 +268,7 @@ function addFields(params: {
   /** The `generated` mapping to add them to. @example `new YAMLMap()` */
   map: Placed<YAMLMap>;
 
-  /** The record's text, frontmatter included. @example `"---\n---\n"` */
+  /** The frontmatter, without its fences. @example `"type: Decision\n"` */
   text: string;
 }): TextEdit {
   const { fields, map, text } = params;
@@ -392,7 +392,7 @@ function planGeneratedFields(params: {
   /** The `generated` mapping to write into. @example `new YAMLMap()` */
   map: Placed<YAMLMap>;
 
-  /** The record's text, frontmatter included. @example `"---\n---\n"` */
+  /** The frontmatter, without its fences. @example `"type: Decision\n"` */
   text: string;
 }): TouchPlan {
   const { map, text } = params;
@@ -446,7 +446,7 @@ function planTouch(params: {
   /** Whether to set a `stable` record back to `draft`. @example true */
   shouldDraft: boolean;
 
-  /** The record's text, frontmatter included. @example `"---\n---\n"` */
+  /** The frontmatter, without its fences. @example `"type: Decision\n"` */
   text: string;
 }): TouchPlan {
   const { at, by, doc, shouldDraft, text } = params;

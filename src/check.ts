@@ -876,7 +876,7 @@ function readBundles(context: BundleContext): Outcome<{
   /**
    * The reasons a path's history couldn't be read.
    *
-   * @example `["Couldn't read history of a.md"]`
+   * @example `["Couldn't read the history of docs/a.md: …"]`
    */
   historyFailures: string[];
 

@@ -232,13 +232,9 @@ type IntendedChange = {
    *
    * @example `["sources", 0, "resource"]`
    */
-  keys: (number | string)[];
+  keys: readonly (number | string)[];
 
-  /**
-   * The value to set.
-   *
-   * @example "../metrics/margin.md"
-   */
+  /** The value to set. @example "../metrics/margin.md" */
   value: string;
 };
 
@@ -458,17 +454,13 @@ export function planBundle(params: PlanBundleParams): BundlePlan {
   const changes: FileChange[] = [];
   const notes: MigrateNote[] = [];
   const files: {
-    /** The file's path from the repo root. @example "docs/a/b.md" */
+    /** The file's path from the repo root. @example "docs/decisions/a/b.md" */
     filePath: string;
 
-    /** What planning the file came to. */
+    /** What planning the file came to. @example `{ edits: [], notes: [] }` */
     plan: FilePlan;
 
-    /**
-     * The file's text as read.
-     *
-     * @example `"---\ntype: Decision\n---\n"`
-     */
+    /** The file's text as read. @example `"---\ntype: Decision\n---\n"` */
     text: string;
   }[] = [
     {
@@ -501,7 +493,11 @@ export function planBundle(params: PlanBundleParams): BundlePlan {
 
 /** Apply edits to a text, from the last to the first, so positions hold. */
 function applyEdits(params: {
-  /** The edits to apply, in any order, none overlapping another. */
+  /**
+   * The edits to apply, in any order, none overlapping another.
+   *
+   * @example `[{ end: 24, start: 14, text: "../b.md" }]`
+   */
   edits: readonly Edit[];
 
   /**
@@ -530,21 +526,17 @@ function applyEdits(params: {
  * @returns why it doesn't, or `undefined` when it does.
  */
 function checkFrontmatter(params: {
-  /**
-   * The text after the edits.
-   *
-   * @example `"---\nokf_version: \"0.3\"\n---\n"`
-   */
+  /** The text after the edits. @example `"---\nokf_version: \"0.3\"\n---\n"` */
   after: string;
 
-  /**
-   * The text before the edits.
-   *
-   * @example `"---\ntitle: Decisions\n---\n"`
-   */
+  /** The text before the edits. @example `"---\ntitle: Decisions\n---\n"` */
   before: string;
 
-  /** The values the edits are meant to set, and nothing else. */
+  /**
+   * The values the edits are meant to set, and nothing else.
+   *
+   * @example `[{ keys: ["okf_version"], value: "0.3" }]`
+   */
   intended: readonly IntendedChange[];
 }): string | undefined {
   const { after, before, intended } = params;
@@ -569,18 +561,10 @@ function checkFrontmatter(params: {
  * @returns below `0`, `0`, or above `0`, or `undefined` when either isn't one.
  */
 function compareVersions(params: {
-  /**
-   * The first version, as `<major>.<minor>`.
-   *
-   * @example "0.2"
-   */
+  /** The first version, as `<major>.<minor>`. @example "0.2" */
   left: string;
 
-  /**
-   * The second version, as `<major>.<minor>`.
-   *
-   * @example "0.3"
-   */
+  /** The second version, as `<major>.<minor>`. @example "0.3" */
   right: string;
 }): number | undefined {
   const left = VERSION.exec(params.left)?.groups;
@@ -608,17 +592,25 @@ function decodePath(value: string): string {
 /** Describe a path that names different files under the two rules. */
 function describeAmbiguity(params: {
   /**
-   * The path field, as the note names it.
+   * The path field and its value, as the note names them.
    *
-   * @example `resource "../b.md"`
+   * @example `sources.0.resource "metrics/margin.md"`
    */
   label: string;
 
-  /** The resolution that found the path names a file under each rule. */
+  /**
+   * The finding that the path names a different file under each rule.
+   *
+   * @example `{ fromFile: "docs/a/b.md", fromRoot: "docs/b.md", … }`
+   */
   resolution: Extract<
     Resolution,
     {
-      /** Which resolution this is; `"ambiguous"` picks the ambiguous one. */
+      /**
+       * Which resolution this is; `"ambiguous"` picks the ambiguous one.
+       *
+       * @example "ambiguous"
+       */
       kind: "ambiguous";
     }
   >;
@@ -630,14 +622,10 @@ function describeAmbiguity(params: {
 
 /** Say why a bundle's `title` or `description` couldn't be filled in. */
 function describeMissing(params: {
-  /** Whether the index has a first heading at all. */
+  /** Whether the index has a first heading at all. @example false */
   hasHeading: boolean;
 
-  /**
-   * Which bundle key couldn't be filled in.
-   *
-   * @example "title"
-   */
+  /** Which bundle key couldn't be filled in. @example "title" */
   key: "description" | "title";
 }): string {
   const { hasHeading, key } = params;
@@ -658,14 +646,14 @@ function describeMissing(params: {
  * @returns the text, or `undefined` when the heading isn't followed by one.
  */
 function findDescription(params: {
-  /**
-   * The index of the first heading among `lines`.
-   *
-   * @example 2
-   */
+  /** The index of the first heading among `lines`. @example 2 */
   headingLine: number;
 
-  /** The index body's lines. */
+  /**
+   * The index body's lines.
+   *
+   * @example `[{ content: "# Decisions", masked: "# Decisions" }]`
+   */
   lines: readonly IndexLine[];
 }): string | undefined {
   const { headingLine, lines } = params;
@@ -761,18 +749,10 @@ function listTargets(masked: string): TargetMatch[] {
  * and `description` from its first heading and the paragraph after it.
  */
 function planIndex(params: {
-  /**
-   * The index's path from the repo root.
-   *
-   * @example "docs/decisions/index.md"
-   */
+  /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
 
-  /**
-   * The index's text as read.
-   *
-   * @example `"# Decisions\n"`
-   */
+  /** The index's text as read. @example `"# Decisions\n"` */
   text: string;
 }): FilePlan {
   const { indexPath, text } = params;
@@ -906,33 +886,53 @@ function planIndex(params: {
  */
 function planPathFields(
   params: {
-    /** Where the record's frontmatter sits in its text. */
+    /**
+     * Where the record's frontmatter sits in its text.
+     *
+     * @example `{ start: 4 }`
+     */
     block: {
       /** Where the frontmatter's text starts in the file. @example 4 */
       start: number;
     };
 
-    /** The record's frontmatter, parsed. */
+    /**
+     * The record's frontmatter, parsed.
+     *
+     * @example `parseFrontmatter("type: Decision\n")`
+     */
     doc: Document;
 
-    /** The record being planned. */
+    /**
+     * The record being planned.
+     *
+     * @example `{ filePath: "docs/decisions/a/b.md", text: "---\n…" }`
+     */
     file: PlannedFile;
 
-    /**
-     * The record's folder, relative to the bundle root.
-     *
-     * @example "metrics"
-     */
+    /** The record's folder, relative to the bundle root. @example "metrics" */
     fileDir: string;
   } & PlanBundleParams
 ): {
-  /** The rewrites of the path fields, by position. */
+  /**
+   * The rewrites of the path fields, by position.
+   *
+   * @example `[{ end: 24, start: 14, text: "../b.md" }]`
+   */
   edits: Edit[];
 
-  /** The values the edits set, for the meaning check. */
+  /**
+   * The values the edits set, for the meaning check.
+   *
+   * @example `[{ keys: ["sources", 0, "resource"], value: "../b.md" }]`
+   */
   intended: IntendedChange[];
 
-  /** What the fields report, such as an ambiguous or dangling path. */
+  /**
+   * What the fields report, such as an ambiguous or dangling path.
+   *
+   * @example `[{ filePath: "docs/a/b.md", level: "check", message: "…" }]`
+   */
   notes: MigrateNote[];
 } {
   const { block, bundleDir, doc, doesExist, file, fileDir } = params;
@@ -992,7 +992,11 @@ function planPathFields(
  */
 function planRecord(
   params: {
-    /** The record being planned. */
+    /**
+     * The record being planned.
+     *
+     * @example `{ filePath: "docs/decisions/a/b.md", text: "---\n…" }`
+     */
     file: PlannedFile;
   } & PlanBundleParams
 ): FilePlan {
@@ -1100,28 +1104,20 @@ function planRecord(
  * @returns the text, or `undefined` when there's none to take.
  */
 function readBundleValue(params: {
-  /**
-   * The first heading's line, as written.
-   *
-   * @example "# Decisions"
-   */
+  /** The first heading's line, as written. @example "# Decisions" */
   heading: string;
 
-  /**
-   * The index of the first heading among `lines`.
-   *
-   * @example 2
-   */
+  /** The index of the first heading among `lines`. @example 2 */
   headingLine: number;
 
-  /**
-   * Which bundle key to read.
-   *
-   * @example "title"
-   */
+  /** Which bundle key to read. @example "title" */
   key: "description" | "title";
 
-  /** The index body's lines. */
+  /**
+   * The index body's lines.
+   *
+   * @example `[{ content: "# Decisions", masked: "# Decisions" }]`
+   */
   lines: readonly IndexLine[];
 }): string | undefined {
   const { heading, headingLine, key, lines } = params;
@@ -1202,7 +1198,11 @@ function refuse(params: {
    */
   declared: string | undefined;
 
-  /** Why the bundle is refused. */
+  /**
+   * Why the bundle is refused.
+   *
+   * @example `[{ filePath: "docs/decisions/index.md", level: "blocked", … }]`
+   */
   notes: MigrateNote[];
 }): BundlePlan {
   return { changes: [], ...params, state: "refused" };
@@ -1218,21 +1218,17 @@ function refuse(params: {
  * - A path that climbs out of the bundle names no file in it.
  */
 function resolveBare(params: {
-  /**
-   * The bundle's folder, from the repo root.
-   *
-   * @example "docs/decisions"
-   */
+  /** The bundle's folder, from the repo root. @example "docs/decisions" */
   bundleDir: string;
 
-  /** Whether a path from the repo root names a file or folder on disk. */
+  /**
+   * Whether a path from the repo root names a file or folder on disk.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
   doesExist: (filePath: string) => boolean;
 
-  /**
-   * The file's folder, relative to the bundle root.
-   *
-   * @example "metrics"
-   */
+  /** The file's folder, relative to the bundle root. @example "metrics" */
   fileDir: string;
 
   /**
@@ -1309,14 +1305,14 @@ function splitSuffix(written: string): {
  * plain one that would no longer read back as plain text.
  */
 function writeScalar(params: {
-  /** How the path was written, which the result keeps. */
+  /**
+   * How the path was written, which the result keeps.
+   *
+   * @example "QUOTE_DOUBLE"
+   */
   type: Scalar["type"];
 
-  /**
-   * The path to write.
-   *
-   * @example "../metrics/margin.md"
-   */
+  /** The path to write. @example "../metrics/margin.md" */
   value: string;
 }): string {
   const { type, value } = params;

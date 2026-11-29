@@ -739,7 +739,7 @@ export function readSourceIds(parsed: ParsedFile): {
   /** The entry's `id`, as text. @example "adr-1" */
   id: string;
 
-  /** The entry's `id` node. @example `new Scalar("../../src/git.ts")` */
+  /** The entry's `id` node. @example `new Scalar("adr-1")` */
   node: unknown;
 }[] {
   const sources = parsed.get("sources");
@@ -862,8 +862,8 @@ function checkFootnotes(parsed: ParsedFile): RuleHit[] {
  */
 function checkLinks(params: {
   /**
-   * Whether a bare path that resolves only from the bundle root counts as
-   * found, as in a bundle declared v0.2 or earlier.
+   * Whether a bare path that resolves only from the bundle root is read as
+   * `fallback`, not `missing`, as in a bundle declared v0.2 or earlier.
    *
    * @example false
    */
@@ -940,8 +940,8 @@ function checkStaleAfter(params: {
  */
 function checkSupersededBy(params: {
   /**
-   * Whether a bare path that resolves only from the bundle root counts as
-   * found, as in a bundle declared v0.2 or earlier.
+   * Whether a bare path that resolves only from the bundle root is read as
+   * `fallback`, not `missing`, as in a bundle declared v0.2 or earlier.
    *
    * @example false
    */
@@ -1112,8 +1112,8 @@ function readsFrontmatter(file: CheckedFile): boolean {
  */
 function resolvePath(params: {
   /**
-   * Whether a bare path that resolves only from the bundle root counts as
-   * found, as in a bundle declared v0.2 or earlier.
+   * Whether a bare path that resolves only from the bundle root is read as
+   * `fallback`, not `missing`, as in a bundle declared v0.2 or earlier.
    *
    * @example false
    */

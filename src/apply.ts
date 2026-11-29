@@ -442,14 +442,14 @@ export function planVerification(params: {
  */
 function isLater(params: {
   /**
-   * The record's summary, whose sign-off is compared with the later time.
+   * The record as `HEAD` holds it, whose sign-off is the one compared with.
    *
    * @example `{ … }`
    */
   earlier: RecordSummary;
 
   /**
-   * The time to test whether the sign-off is later than.
+   * The sign-off time of the record on disk, tested as later than `earlier`'s.
    *
    * @example "2026-11-28T00:00:00Z"
    */
@@ -475,17 +475,14 @@ function isLater(params: {
  */
 function isSignOffOf(params: {
   /**
-   * The sign-off time to write, as the person would have made it now.
+   * The sign-off time the record on disk holds, replayed against `HEAD`'s
+   * text.
    *
    * @example "2026-11-28T00:00:00Z"
    */
   at: Timestamp;
 
-  /**
-   * The record's text as `HEAD` holds it.
-   *
-   * @example "---…"
-   */
+  /** The record's text as `HEAD` holds it. @example "---…" */
   headText: string;
 
   /** The record's text on disk. @example "---…" */

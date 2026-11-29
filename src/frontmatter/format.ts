@@ -179,7 +179,8 @@ export function checkFormatted(params: {
   edited: string;
 
   /**
-   * The order to put the top-level keys in, or `undefined` to leave them.
+   * The top-level keys to put first, in order, or `undefined` to leave the
+   * order alone.
    *
    * @example `["id", "tags"]`
    */
@@ -372,8 +373,8 @@ function compareFormatted(params: {
   editedDoc: Frontmatter;
 
   /**
-   * The order the top-level keys should now be in, or `undefined` to expect
-   * them unmoved.
+   * The top-level keys that should now come first, in order, or `undefined`
+   * to expect the order unchanged.
    *
    * @example `["id", "tags"]`
    */
@@ -558,7 +559,7 @@ function hasAnchorOrAlias(node: Node): boolean {
  * - A comment at the left edge heads the next top-level key, so it stays.
  */
 function hasTrailingComment(params: {
-  /** The index just past the list's last entry. @example 64 */
+  /** The index just past the list's last entry. @example 9 */
   index: number;
 
   /** The frontmatter text. @example "tags: [a]" */

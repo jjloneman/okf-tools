@@ -145,13 +145,13 @@ async function loadPin({
   pinPath,
   shaOverride,
 }: {
-  /** The path of the pin file. @example "spec/upstream.json" */
+  /** The path of the pin file. @example "/repo/spec/upstream.json" */
   pinPath: string;
 
   /**
-   * A commit SHA to compare against instead of the pin's.
+   * A full commit SHA to compare against instead of the pin's.
    *
-   * @example "3fcbb9f"
+   * @example "3fcbb9f828c2f23d109c855ee403c3a4c81f3a96"
    */
   shaOverride: string | undefined;
 }): Promise<
@@ -203,11 +203,7 @@ async function readReported({
   client,
   repository,
 }: {
-  /**
-   * The GitHub client to read through.
-   *
-   * @example `createGitHubClient({ … })`
-   */
+  /** The GitHub client to read through. @example `createGitHubClient({ … })` */
   client: GitHubClient;
 
   /** The repo whose issues to read, as `owner/name`. @example "owner/repo" */
@@ -220,7 +216,7 @@ async function readReported({
       /**
        * The keys earlier issues reported.
        *
-       * @example new Set(["commit:3fcbb9f"])
+       * @example `new Set(["sha:3fcbb9f…"])`
        */
       keys: Set<string>;
     }
@@ -300,7 +296,7 @@ async function watch({
   /** The `fetch` to call GitHub and ntfy with. @example `globalThis.fetch` */
   fetch: Fetch;
 
-  /** The path of the pin file. @example "spec/upstream.json" */
+  /** The path of the pin file. @example "/repo/spec/upstream.json" */
   pinPath: string;
 
   /**

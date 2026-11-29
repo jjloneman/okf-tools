@@ -210,14 +210,14 @@ function readRewrites(params: {
   /** The pieces the record was written from. @example [] */
   pieces: readonly Piece[];
 
-  /** The record's text after the plan. @example "See [A](x.md)" */
+  /** The record's text after the plan. @example "[L](x.md)" */
   text: string;
 }):
   | {
       /** Whether the kept text held; `false` here. @example false */
       isOk: false;
 
-      /** What changed in the kept text. @example "expected \"a\" at 0" */
+      /** What changed in the kept text. @example `extra text after 9` */
       reason: string;
     }
   | {

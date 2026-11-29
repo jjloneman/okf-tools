@@ -550,7 +550,12 @@ export function buildHouseRules(rules: HouseRules): CheckRule[] {
  *   judged.
  */
 export function judgeIndexes(bundle: CheckedBundle): {
-  /** Where the index differs from what `okf index` would write. @example [] */
+  /**
+   * Where the index differs from what `okf index` would write, or why it
+   * can't be judged.
+   *
+   * @example `{ drift: [], isOk: true }`
+   */
   found: ReturnType<typeof findIndexDrift>;
 
   /** The index's path from the repo root. @example "kb/index.md" */
@@ -921,33 +926,21 @@ function readHouseRule(params: {
   setting: unknown;
 }):
   | {
-      /**
-       * Whether the setting was read; `false` here.
-       *
-       * @example false
-       */
+      /** Whether the setting was read; `false` here. @example false */
       isOk: false;
 
       /**
        * Why it was refused.
        *
-       * @example "unknown rule name"
+       * @example `there's no house rule "tag-count"; they're …`
        */
       reason: string;
     }
   | {
-      /**
-       * Whether the setting was read; `true` here.
-       *
-       * @example true
-       */
+      /** Whether the setting was read; `true` here. @example true */
       isOk: true;
 
-      /**
-       * The rule's setting, read against its own shape.
-       *
-       * @example "warn"
-       */
+      /** The rule's setting, read against its own shape. @example "warn" */
       rule: HouseRules[HouseRuleName];
     } {
   const { name, setting } = params;
@@ -1053,33 +1046,21 @@ function readRuleOptions(params: {
   options: Record<string, unknown>;
 }):
   | {
-      /**
-       * Whether the setting was read; `false` here.
-       *
-       * @example false
-       */
+      /** Whether the setting was read; `false` here. @example false */
       isOk: false;
 
       /**
        * Why it was refused.
        *
-       * @example "unknown rule name"
+       * @example `"tags-count" takes a whole-number min and max, …`
        */
       reason: string;
     }
   | {
-      /**
-       * Whether the setting was read; `true` here.
-       *
-       * @example true
-       */
+      /** Whether the setting was read; `true` here. @example true */
       isOk: true;
 
-      /**
-       * The rule's setting, read against its own shape.
-       *
-       * @example "warn"
-       */
+      /** The rule's setting, read against its own shape. @example "warn" */
       rule: HouseRules[HouseRuleName];
     } {
   const { level, name, options } = params;

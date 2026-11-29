@@ -333,10 +333,18 @@ async function readCommits({
   pin: SpecPin;
 }): Promise<
   | {
-      /** The commits to the spec, newest first, down to the pin. @example [] */
+      /**
+       * The commits to the spec newer than the pin, newest first.
+       *
+       * @example []
+       */
       commits: SpecCommit[];
 
-      /** The newest commit's SHA, if any. @example "3fcbb9f" */
+      /**
+       * The newest commit's SHA, if any.
+       *
+       * @example "3fcbb9f828c2f23d109c855ee403c3a4c81f3a96"
+       */
       headSha: string | undefined;
 
       /** Whether the read worked; `true` here. @example true */
@@ -409,7 +417,11 @@ async function readFiles({
    */
   client: GitHubClient;
 
-  /** The newest commit's SHA, if any. @example "3fcbb9f" */
+  /**
+   * The newest commit's SHA, if any.
+   *
+   * @example "3fcbb9f828c2f23d109c855ee403c3a4c81f3a96"
+   */
   headSha: string | undefined;
 
   /**

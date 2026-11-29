@@ -342,11 +342,7 @@ export type FileChange = {
          */
         hash: string;
 
-        /**
-         * The abbreviated hash.
-         *
-         * @example "1a2b3c4"
-         */
+        /** The abbreviated hash. @example "1a2b3c4" */
         shortHash: string;
       }
     | undefined;
@@ -634,11 +630,7 @@ export function readCheckedFile(params: {
    */
   doesExist: (filePath: string) => boolean;
 
-  /**
-   * The file's path from the repo root.
-   *
-   * @example "docs/decisions/a.md"
-   */
+  /** The file's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
 
   /**
@@ -664,11 +656,7 @@ export function readCheckedFile(params: {
   readUnseenCommits?:
     ((filePath: string) => undefined | UnseenCommits) | undefined;
 
-  /**
-   * The file's text, as read.
-   *
-   * @example `"---\ntype: Decision\n---\n"`
-   */
+  /** The file's text, as read. @example `"---\ntype: Decision\n---\n"` */
   text: string;
 }): CheckedFile {
   const {

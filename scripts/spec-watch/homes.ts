@@ -249,11 +249,7 @@ export async function readSiblingHomes({
   since: number | undefined;
 }): Promise<
   | {
-      /**
-       * The new repos beside the home that hold a spec.
-       *
-       * @example []
-       */
+      /** The new repos beside the home that hold a spec. @example [] */
       homes: FoundHome[];
 
       /**

@@ -322,7 +322,11 @@ export function readOkfConfig(
  * - There's no default bundle and no default actor: a run names both.
  */
 export function resolveSettings(params: {
-  /** The `okf` block of `package.json`, read. */
+  /**
+   * The `okf` block of `package.json`, read.
+   *
+   * @example `{ bundles: ["docs/decisions"], verifiedBy: "human:jjloneman" }`
+   */
   config: OkfConfig;
 
   /**
@@ -332,14 +336,14 @@ export function resolveSettings(params: {
    */
   cwd: string;
 
-  /** The flags that override the config: `--bundle` and `--by`. */
+  /**
+   * The flags that override the config: `--bundle` and `--by`.
+   *
+   * @example `{ bundles: ["decisions"], by: "human:jjloneman" }`
+   */
   options: Pick<CliOptions, "bundles" | "by">;
 
-  /**
-   * The repo's root, as an absolute path.
-   *
-   * @example "/repo"
-   */
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): SettingsResult {
   const { config, cwd, options, repoRoot } = params;
@@ -385,7 +389,11 @@ export function resolveSettings(params: {
  * @returns the directories, empty when neither names any.
  */
 export function selectBundleDirs(params: {
-  /** The config, of which only `okf.bundles` counts. */
+  /**
+   * The config, of which only `okf.bundles` counts.
+   *
+   * @example `{ bundles: ["docs/decisions"] }`
+   */
   config: Pick<OkfConfig, "bundles">;
 
   /**
@@ -395,11 +403,15 @@ export function selectBundleDirs(params: {
    */
   cwd: string;
 
-  /** The flags, of which only `--bundle` counts. */
+  /**
+   * The flags, of which only `--bundle` counts.
+   *
+   * @example `{ bundles: ["decisions"] }`
+   */
   options: Pick<CliOptions, "bundles">;
 
   /**
-   * The repo's root, as an absolute path, which config bundles are relative to.
+   * The repo's root, as an absolute path, which config bundles resolve from.
    *
    * @example "/repo"
    */

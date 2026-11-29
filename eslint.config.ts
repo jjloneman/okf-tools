@@ -192,9 +192,9 @@ const CONFIG: Linter.Config[] = defineConfig(
       curly: ["error", "all"],
 
       /*
-       * A doc comment on every export, every function, and every property of
-       * a type, named or an inline literal, a function's object parameter
-       * included, as AGENTS.md asks (see docs/decisions/tooling.md).
+       * A doc comment on every export, every function declaration, and every
+       * property of a type, named or an inline literal, a function's object
+       * parameter included, as AGENTS.md asks (see docs/decisions/tooling.md).
        *
        * - `export default CONFIG` is left out: it names a constant declared
        *   above, not a declaration of its own.

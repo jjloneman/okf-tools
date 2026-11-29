@@ -75,11 +75,7 @@ type PlannedSync =
   | Extract<
       SyncResult,
       {
-        /**
-         * It couldn't be synced.
-         *
-         * @example "refused"
-         */
+        /** It couldn't be synced. @example "refused" */
         kind: "refused";
       }
     >;
@@ -180,17 +176,13 @@ export function planIndexSyncs(params: {
    */
   indexPaths: readonly string[];
 }): Outcome<{
-  /**
-   * The edits to write, one for each index that differs.
-   *
-   * @example []
-   */
+  /** The edits to write, one for each index that differs. @example [] */
   edits: RecordEdit[];
 
   /**
    * Why each index that can't be synced can't, naming it.
    *
-   * @example ["docs/decisions/index.md: it has a stray tag-index marker"]
+   * @example `["docs/decisions/index.md can't be synced: it's a symlink; …"]`
    */
   refusals: string[];
 }> {

@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How the repo's own checks catch problems before CI
-description: Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function, or any property of a type, inline literals included.
+description: Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, or any property of a type, inline literals included.
 tags:
   - checks
   - ci
@@ -41,13 +41,14 @@ As of 2026-11-28:
 - **`pnpm check` ends with `pnpm okf:check`**, which runs `okf check --strict` on `okf.bundles`, both bundles, as CI's `📚 Decision records` job does.[^ci-workflow]
   - It runs last, after `lint:fix` and `format` have rewritten what they will, so it judges the files as they'll be committed.
   - A warning fails it under `--strict`, so a record left unstamped after a file it cites changed fails as `T007` before the push, as tried on 2026-11-28 by appending a line to `vitest.config.ts`.
-  - **Rejected:** running it in the pre-commit hook, which runs on every commit, such as a code commit whose records are re-stamped in the next one, as this repo's PRs do.
+  - Uncommitted changes to a cited file count too, so it fails before the code commit until the records citing that file are re-stamped; an `okf touch` clears it, and the re-stamp can stay uncommitted until a commit of its own, as this repo's PRs make it.
+  - **Rejected:** running it in the pre-commit hook, which would refuse every commit until then, a work-in-progress commit included, while `pnpm check` runs only when asked.
   - **Rejected:** `okf check --changed`, which CI doesn't pass, so a finding on a record the branch didn't touch would still show first in CI.
 - **`eslint-plugin-jsdoc`'s `require-jsdoc` fails a missing doc comment**[^eslint-config] on every export, every function declaration, and every property of a type, a named `type` alias's or an inline literal's, such as a function's object parameter, a return type, or a type argument like `Outcome<{ … }>`, as AGENTS.md's "TSDoc every export, and give every property of a named type its own doc comment" asks.
-  - Its `contexts` take AST selectors[^eslint-plugin-jsdoc]: `ExportNamedDeclaration`, `TSPropertySignature`, and an `ExportDefaultDeclaration` of anything but a bare name, since `export default CONFIG` names a constant declared above.
+  - It checks function declarations by default, not arrow functions or methods; its `contexts` take AST selectors[^eslint-plugin-jsdoc]: `ExportNamedDeclaration`, `TSPropertySignature`, and an `ExportDefaultDeclaration` of anything but a bare name, since `export default CONFIG` names a constant declared above.
   - Its fixer is off: on 2026-11-28 it inserted an empty doc comment, which the rule then passed.
   - `tsdoc/syntax` still checks what a comment says; this rule checks that there is one, and neither judges whether it's right, which stays the reviewer's.
-  - On 2026-11-28 it found 857 missing doc comments in 66 files, 619 of them on functions' object parameters, all added in the same PR, with no rule disabled.
+  - On 2026-11-28 it found 857 missing doc comments in 66 files, 619 of them on functions' object parameters, all fixed in the same PR with no rule disabled: most by a doc comment, a few by an `Outcome<T>` return type or by one named type for a literal a file's functions repeat.
   - Version 65.5.1, the newest published at least 7 days before, as the moratorium asks.
   - **Rejected:** a local rule beside `eslint-rules/no-dotted-jsdoc-param.ts`. The plugin's selectors already reach every place a doc belongs, and a local rule would be one more thing to test and keep.
   - **Rejected:** only named types' properties and function parameters. A return type or a type argument is read in the same tooltip, and #177's undocumented parameter was the kind of gap this leaves open.

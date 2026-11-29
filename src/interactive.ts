@@ -235,7 +235,8 @@ async function chooseScope(params: {
   changed: readonly Candidate[];
 
   /**
-   * Whether a changed record was skipped, so it isn't among the others.
+   * Whether a record changed on this branch was skipped as unreadable, which
+   * is why none is listed as changed.
    *
    * @example false
    */

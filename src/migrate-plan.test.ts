@@ -90,7 +90,7 @@ function planRecord(params: {
   /** The notes the plan raised. @example [] */
   notes: MigrateNote[];
 
-  /** The whole plan for the bundle. @example `{ changes: [], notes: [] }` */
+  /** The whole plan for the bundle. @example `{ changes: [], … }` */
   plan: BundlePlan;
 } {
   const { extraFiles, text } = params;
