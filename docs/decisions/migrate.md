@@ -26,10 +26,9 @@ sources:
   - id: okf-spec-v02
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/0b87c52c6ef999286c745e19998fdfcd03d5dbee/SPEC.md
     title: Open Knowledge Format specification, v0.2
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:54Z }
-verified: { by: human:jjloneman, at: 2026-11-26T22:59:21Z }
-x-okf-restamp-reason: src/migrate-plan.ts and src/migrate.ts changed
+verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3

@@ -15,10 +15,9 @@ sources:
   - id: git
     resource: ../../src/git.ts
     title: src/git.ts, every git call
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:52Z }
-verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
-x-okf-restamp-reason: src/git.ts changed
+verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
 ---
 
 # What a record counts as changed against

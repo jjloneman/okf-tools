@@ -25,10 +25,9 @@ sources:
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:55Z }
-verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
-x-okf-restamp-reason: src/spec-rules.ts changed
+verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
 ---
 
 # Who owns the spec rules `okf check` runs
