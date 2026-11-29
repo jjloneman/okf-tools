@@ -2067,25 +2067,36 @@ function parseTouchLine(args: readonly string[]) {
  */
 export const MERGE_DRIVER_USAGE = `usage: okf merge-driver [options] <base> <ours> <theirs> <path>
 
-A git merge driver for records. When the only lines that conflict are a
-record's sign-off stamps (\`verified\`, \`generated\`, a \`draft\` or
-\`stable\` \`status\`, and \`x-okf-restamp-reason\`), it merges the rest,
-keeps the current side's stamps, adds each field only the other side has,
-and re-stamps \`generated\` from the clock, a \`stable\` record back to
-\`status: draft\`, since neither side signed off the merged text; so too a
-clean merge of both sides' edits under a sign-off that still reads as
-current. Any other conflict, or a file it can't read as a record, gets
-git's own merge, conflict markers and all.
+A git merge driver for records, which git runs, writing the merge over
+<ours>.
 
-It writes the merge over <ours> and exits 0 when it's clean, or 1 when it
-left markers or a merge it couldn't re-stamp, which stops git's merge.
-Git runs it; enable it once per clone, through the repo's
-package manager, such as:
+- It merges as git does first, and keeps a clean merge.
+  - A clean merge that differs from both sides beyond the stamps, under a
+    sign-off that still reads as current, is re-stamped as below.
+
+- When only a record's sign-off stamps conflict, it merges the rest:
+  - the stamps are \`verified\`, \`generated\`, \`x-okf-restamp-reason\`,
+    and a \`draft\` or \`stable\` \`status\`;
+
+  - it keeps the current side's stamps and adds each field only the other
+    side has;
+
+  - it re-stamps \`generated\` from the clock and sets a \`stable\` record
+    back to \`status: draft\`, since neither side signed off the merged
+    text.
+
+- Any other conflict, or a file it can't read as a record, keeps git's own
+  merge, conflict markers and all.
+
+- It exits 0 for a clean merge, and 1 when it left markers or a merge it
+  couldn't re-stamp, which stops git's merge.
+
+Enable it once per clone, through the repo's package manager, such as:
 
   git config merge.okf.name "okf sign-off stamps"
   git config merge.okf.driver "pnpm exec okf merge-driver --marker-size=%L --base-label=%S --ours-label=%X --theirs-label=%Y -- %O %A %B %P"
 
-and name the records in .gitattributes, such as:
+Then name the records in .gitattributes, such as:
 
   docs/decisions/*.md merge=okf
 
