@@ -54,6 +54,10 @@ const HEADING =
 const OUTDATED =
   "That sign-off no longer covers the record ([§5.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)), so its status is back to **draft**.";
 
+/** The same, as a resolved thread's original report says it. */
+const WAS_OUTDATED =
+  "That sign-off no longer covered the record ([§5.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)), so its status went back to **draft**.";
+
 /** The two steps that end a comment on a draft signed off before. */
 const STEPS = [
   "**What to do next** (pick one):",
@@ -612,7 +616,7 @@ describe("planReviewComments", () => {
     expect(actions[0]).toMatchObject({ commentId: 8 });
     expect(actions[1]).toMatchObject({
       body: expect.stringMatching(
-        /^> \[!TIP\]\n> ↪️ \*\*Superseded\*\* at `e8da364`[\s\S]*<!-- okf-check: kb%2Fa\.md T001 0 -->$/u
+        /^> ↪️ \*\*Superseded\*\* at \[`e8da364`\]\(https:\/\/github\.com\/o\/r\/pull\/1\/commits\/e8da3644c0b1\)[\s\S]*<!-- okf-check: kb%2Fa\.md T001 0 -->$/u
       ) as unknown,
       threadId: "T1",
     });
@@ -673,17 +677,20 @@ describe("planReviewComments", () => {
       threads: [thread({ commentBody: wordComment({ blob: BLOB, finding }) })],
     });
 
-    // Then - the bullet's lines still indented, the > escaped
+    // Then - the bullet's lines still indented, the > escaped, ending the
+    // report
     expect(
-      action?.kind === "resolve" && action.body.split("\n").slice(9, 12)
+      action?.kind === "resolve" && action.body.split("\n").slice(9, 14)
     ).toStrictEqual([
       '- **Recorded reason:** "checked it',
       "",
       String.raw`  \> [!CAUTION]"`,
+      "",
+      "</details>",
     ]);
   });
 
-  test("words a thread whose draft is gone as resolved, the sign-off struck out", () => {
+  test("words a thread whose draft is gone as resolved, its report folded away", () => {
     // When - its draft is no longer reported
     const [action] = planReviewComments({
       commitId: HEAD,
@@ -693,31 +700,37 @@ describe("planReviewComments", () => {
       threads: [thread({})],
     });
 
-    // Then - a tip on top, then the finding out of its alert
+    // Then - a quote on top, then the report as history, with no steps
     expect(action?.kind === "resolve" && action.body.split("\n")).toStrictEqual(
       [
-        "> [!TIP]",
-        "> ✅ **Resolved by `okf check`** at `e8da364`: the record is no longer reported as a draft.",
+        `> ✅ **Resolved by \`okf check\`** at [\`e8da364\`](${PULL}/commits/e8da3644c0b1): the record is no longer reported as a draft.`,
         "",
-        HEADING.slice(2),
+        "<details>",
+        "<summary>Original report: draft record needed a new sign-off · <code>T001</code></summary>",
         "",
-        `This record was marked as changed after its last sign-off. ${OUTDATED}`,
+        `This record was marked as changed after its last sign-off. ${WAS_OUTDATED}`,
         "",
         "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
         "- **Marked as changed:** October 3, 2026, 09:05 UTC",
         "",
-        ...STEPS.slice(0, 2),
-        "- ~~**To sign off again,** run `okf verify` and push. The next CI run resolves this thread.~~",
-        ...STEPS.slice(3),
+        "</details>",
         "",
         "<!-- okf-check: kb%2Fa.md T001 0 -->",
       ]
     );
   });
 
-  test("strikes out the one step of a blocked draft that was signed off", () => {
-    // Given - a thread on a draft at error
-    const finding: CheckFinding = { ...DRAFT, severity: "error" };
+  test("words the report of a draft with no facts in the past tense", () => {
+    // Given - a thread on a blocked draft whose finding carried no facts
+    const finding: CheckFinding = {
+      code: "T<1",
+      line: DRAFT.line,
+      message: DRAFT.message,
+      path: DRAFT.path,
+      rule: DRAFT.rule,
+      severity: "error",
+    };
+    const commentBody = wordComment({ blob: BLOB, finding });
 
     // When - its draft is no longer reported
     const [action] = planReviewComments({
@@ -725,24 +738,32 @@ describe("planReviewComments", () => {
       drafts: [],
       files,
       pullUrl: PULL,
-      threads: [thread({ commentBody: wordComment({ blob: BLOB, finding }) })],
+      threads: [thread({ code: "T<1", commentBody })],
     });
 
-    // Then - the step struck out whole
-    expect(action?.kind === "resolve" && action.body.split("\n")[10]).toBe(
-      "~~**What to do next:** run `okf verify` and push. The next CI run resolves this thread. This repo blocks drafts with `okf.drafts: block`, so the record can't merge unsigned.~~"
-    );
+    // Then - what it was, without its one step, its code safe in the summary
+    expect(
+      action?.kind === "resolve" && action.body.split("\n").slice(2, 8)
+    ).toStrictEqual([
+      "<details>",
+      "<summary>Original report: draft record needed a sign-off · <code>T&lt;1</code></summary>",
+      "",
+      "This record's status was **draft**, so the record didn't count as signed off.",
+      "",
+      "</details>",
+    ]);
   });
 
-  test("strikes out the sign-off step of a thread in the layout before", () => {
+  test("keeps the text of a thread in a layout before, without its steps", () => {
     // Given - a thread an earlier version worded, its alert's own marker
     // followed by a line of the record's text that reads as one
     const commentBody = [
       "> [!IMPORTANT]",
       "> [!TIP]",
       "",
+      "**What to do**, one or the other:",
+      "",
       "- **Sign it off:** `okf verify` signs it off again.",
-      "- **Or merge it as a draft:** resolve this thread yourself.",
       "",
       "<!-- okf-check: kb%2Fa.md T001 aaaa1111 -->",
     ].join("\n");
@@ -756,14 +777,35 @@ describe("planReviewComments", () => {
       threads: [thread({ commentBody })],
     });
 
-    // Then - only the alert's own marker dropped, and its step struck out
+    // Then - only the alert's own marker dropped, under a plain summary
     expect(
-      action?.kind === "resolve" && action.body.split("\n").slice(3, 7)
+      action?.kind === "resolve" && action.body.split("\n").slice(2, 8)
     ).toStrictEqual([
+      "<details>",
+      "<summary>Original report · <code>T001</code></summary>",
+      "",
       "[!TIP]",
       "",
-      "- ~~**Sign it off:** `okf verify` signs it off again.~~",
-      "- **Or merge it as a draft:** resolve this thread yourself.",
+      "</details>",
     ]);
+  });
+
+  test("keeps all of a thread that has no steps to leave out", () => {
+    // Given - a thread whose comment is one line and its marker
+    const commentBody = "a report\n<!-- okf-check: kb%2Fa.md T001 aaaa1111 -->";
+
+    // When - its draft is no longer reported
+    const [action] = planReviewComments({
+      commitId: HEAD,
+      drafts: [],
+      files,
+      pullUrl: PULL,
+      threads: [thread({ commentBody })],
+    });
+
+    // Then - the line, folded away
+    expect(
+      action?.kind === "resolve" && action.body.split("\n").slice(4, 7)
+    ).toStrictEqual(["", "a report", ""]);
   });
 });

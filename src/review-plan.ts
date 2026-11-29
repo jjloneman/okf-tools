@@ -142,9 +142,6 @@ const SEVERITY_ALERTS: Record<CheckSeverity, string> = {
   warning: "WARNING",
 };
 
-/** The alert on a thread `okf check` resolved, green to set it apart. */
-const RELEASE_ALERT = "TIP";
-
 /**
  * Where the README documents each family of codes, by the code's letter:
  * okf-tools' own trust and house rules, and the spec rules for the rest.
@@ -189,8 +186,23 @@ const OUTDATED = `That sign-off no longer covers the record ([§5.3](${SPEC_URL}
  */
 const UNSIGNED_REPLY = "🚫 Intentionally leaving this record unsigned.";
 
-/** How each layout's sign-off step opens, for a resolved thread to strike. */
-const SIGN_OFF_LEADS = ["- **To sign ", "- **Sign it off:** "];
+/** The same, in the past tense, for a resolved thread's original report. */
+const WAS_OUTDATED = `That sign-off no longer covered the record ([§5.3](${SPEC_URL})), so its status went back to **draft**.`;
+
+/** What a comment says of a draft whose finding carries no facts. */
+const UNSIGNED =
+  "This record's status is **draft**, so the record doesn't count as signed off.";
+
+/** The same, in the past tense, for a resolved thread's original report. */
+const WAS_UNSIGNED =
+  "This record's status was **draft**, so the record didn't count as signed off.";
+
+/** A comment's heading, out of its alert, with what kind of sign-off. */
+const HEADING =
+  /^\*\*Draft record: needs a (?<kind>new sign-off|sign-off)\*\* · /u;
+
+/** How every layout opens its steps, which a resolved thread leaves out. */
+const STEPS_LEAD = "**What to do";
 
 /**
  * Plan what a run does for each draft and each earlier thread.
@@ -290,7 +302,7 @@ export function planReviewComments(params: {
       );
 
       actions.push({
-        body: wordRelease({ commitId, isReported, thread }),
+        body: wordRelease({ commitId, isReported, pullUrl, thread }),
         commentId: thread.commentId,
         kind: "resolve",
         path: thread.path,
@@ -405,7 +417,7 @@ export function wordComment(params: {
     `**Draft record: needs a ${draft === undefined ? "" : "new "}sign-off** · ${linkCode(finding.code)}`,
     "",
     draft === undefined
-      ? "This record's status is **draft**, so the record doesn't count as signed off."
+      ? UNSIGNED
       : `This record was marked as changed after its last sign-off. ${OUTDATED}`,
   ];
   const check =
@@ -601,15 +613,20 @@ function wordFacts(params: {
 }
 
 /**
- * Word a thread `okf check` resolves: a tip on top saying why, at which
- * commit, then the finding as it was, out of its alert, since GitHub nests
- * no alert in another and advises against two in a row.
+ * Word a thread `okf check` resolves: a quote on top saying why, at which
+ * commit, then the finding as it was, folded away as the original report.
  *
- * - When the draft is gone, as when it was signed off, the sign-off step
- *   is struck out, as the one that settled it.
+ * - The report is history, so it's in the past tense, and its steps are
+ *   left out, since nothing is left to do.
  *
- * - When it's still reported, a newer thread for its new text replaces
- *   this one, so it's superseded.
+ * - The quote is plain, not an alert: no alert's label fits a resolved
+ *   thread, and the ✅ or ↪️ says which it is.
+ *
+ * - When the draft is still reported, a newer thread for its new text
+ *   replaces this one, so it's superseded.
+ *
+ * - A thread in a layout before this one keeps its text as it was, under a
+ *   summary that names only its code.
  *
  * - Its marker's blob is set to `0`, so if the record comes back as it was,
  *   a resolution the owner never made can't stand for theirs.
@@ -621,34 +638,49 @@ function wordRelease(params: {
   /** Whether the run still reports the draft. @example false */
   isReported: boolean;
 
+  /**
+   * The pull request's page, which the commit links into.
+   *
+   * @example "https://github.com/jjloneman/okf-tools/pull/162"
+   */
+  pullUrl: string;
+
   /** The thread to resolve. @example `{ code: "T001", path: "a.md", … }` */
   thread: ReviewThread;
 }): string {
-  const { commitId, isReported, thread } = params;
-  const at = `\`${commitId.slice(0, 7)}\``;
+  const { commitId, isReported, pullUrl, thread } = params;
+  const at = `[\`${commitId.slice(0, 7)}\`](${pullUrl}/commits/${commitId})`;
   const note = isReported
     ? `↪️ **Superseded** at ${at}: the record changed, so a newer thread replaces this one.`
     : `✅ **Resolved by \`okf check\`** at ${at}: the record is no longer reported as a draft.`;
-  const finding = thread.commentBody
+  const lines = thread.commentBody
     .replace(MARKER, "")
-    .trimEnd()
     .split("\n")
     .filter((line, index) => index > 0 || !/^> \[!\w+\]$/u.test(line))
-    .map((line) => line.replace(/^> ?/u, ""))
-    .map((line) =>
-      !isReported && SIGN_OFF_LEADS.some((lead) => line.startsWith(lead))
-        ? `- ~~${line.slice(2)}~~`
-        : line
-    )
-    .map((line) =>
-      !isReported && line.startsWith(ONE_STEP_LEAD) ? `~~${line}~~` : line
-    );
+    .map((line) => line.replace(/^> ?/u, ""));
+  // The heading's pattern is anchored at the start, so only the first line
+  // can match it.
+  const kind = HEADING.exec(lines.join("\n"))?.groups?.kind;
+  const code = `<code>${thread.code.replaceAll("<", "&lt;")}</code>`;
+  const steps = lines.findIndex((line) => line.startsWith(STEPS_LEAD));
+  const report = lines
+    .slice(kind === undefined ? 0 : 1, steps === -1 ? undefined : steps)
+    .map((line) => (line === UNSIGNED ? WAS_UNSIGNED : line))
+    .map((line) => line.replace(OUTDATED, WAS_OUTDATED))
+    .join("\n")
+    .trim();
 
   return [
-    `> [!${RELEASE_ALERT}]`,
     `> ${note}`,
     "",
-    ...finding,
+    "<details>",
+    kind === undefined
+      ? `<summary>Original report · ${code}</summary>`
+      : `<summary>Original report: draft record needed a ${kind} · ${code}</summary>`,
+    "",
+    report,
+    "",
+    "</details>",
     "",
     formatMarker({ blob: "0", code: thread.code, path: thread.path }),
   ].join("\n");
