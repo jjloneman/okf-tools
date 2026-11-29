@@ -57,19 +57,23 @@ export type ConventionalSubject = {
   scope?: string;
 };
 
-/** One pictograph, with an optional skin tone and variation selector. */
+/**
+ * One pictograph, with an optional skin tone and variation selector.
+ *
+ * - Escapes rather than the literal characters, since the variation selector
+ *   is invisible in an editor.
+ */
 const PICTOGRAPH_SOURCE =
   String.raw`\p{Extended_Pictographic}` +
   String.raw`\p{Emoji_Modifier}?\u{FE0F}?`;
 
 /**
- * One gitmoji: a pictograph with an optional skin tone and variation
- * selector, optionally joined to more of the same.
+ * One gitmoji: a pictograph, optionally joined to more of the same.
  *
  * - `🏗️` and `⬆️` match whole, and a plain first word never does.
  *
- * - Escapes rather than the literal characters, since the variation selector
- *   and the joiner are invisible in an editor.
+ * - Escapes the joiner rather than writing it, since it's invisible in an
+ *   editor.
  */
 const GITMOJI_SOURCE =
   PICTOGRAPH_SOURCE + String.raw`(?:\u{200D}${PICTOGRAPH_SOURCE})*`;

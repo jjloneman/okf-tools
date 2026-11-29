@@ -17,7 +17,7 @@ const NEW = `{ by: ${BY}, at: ${AT} }`;
 /** A record body that follows the frontmatter. */
 const BODY = "\n# Title\n\nBody text.\n";
 
-/** How every refusal's reason ends. */
+/** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "edit the record by hand";
 
 /** Build a fabricated record from its frontmatter lines. */

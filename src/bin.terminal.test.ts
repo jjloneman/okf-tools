@@ -11,8 +11,9 @@ const BIN = path.resolve(import.meta.dirname, "bin.ts");
 const BUNDLE = "docs/decisions";
 
 /**
- * A Python driver runs the command in a pseudo-terminal, since the bug only
- * shows when stdin and stdout are a TTY and Node has no pty of its own.
+ * The source of a Python driver that runs the command in a pseudo-terminal,
+ * since the bug only shows when stdin and stdout are a TTY and Node has no pty
+ * of its own.
  *
  * - The terminal is given a size, since clack renders nothing at zero columns.
  *

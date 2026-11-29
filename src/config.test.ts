@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { readOkfConfig, resolveSettings } from "./config.ts";
 
-/** The config read when nothing is configured, every setting unset. */
+/** The config read when nothing is configured: no rules, every other unset. */
 const EMPTY = {
   bundles: undefined,
   drafts: undefined,

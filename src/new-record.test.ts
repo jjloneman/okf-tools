@@ -24,7 +24,7 @@ const { repo } = useTestRepo();
 /** The time the fake clock is set to, so every `generated.at` reads it. */
 const AT = "2026-11-25T10:00:00Z";
 
-/** The producer each test passes as `--by`, written as `generated.by`. */
+/** The producer each run is given as its `by`, written as `generated.by`. */
 const BY = "claude-code/2.2.0";
 
 /** The record every test writes, unless it names another. */

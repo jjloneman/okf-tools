@@ -369,6 +369,7 @@ const BODY = "\n# Title\n\nBody text.\n";
 
 /** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "; edit the record by hand";
+
 /** The anchor a key may carry, numbered in each record so none repeats. */
 const KEY_ANCHOR = "&key";
 
@@ -435,7 +436,7 @@ const YAMLISH_CHARACTERS = [
   "\uFEFF",
 ];
 
-/** `status` values to draw from, with `draft` twice so it's drawn more. */
+/** The `status` values a generated record draws from, `draft` twice. */
 const STATUSES = ["deprecated", "draft", "draft", "stable", "wip"];
 
 /** Fragments of `status` or `verified` the edits refuse, each whole. */

@@ -60,7 +60,7 @@ As of 2026-11-28:
     - On 2026-11-29 the selector found 123 missing in 60 files, 29 of them a test file's `const { repo } = useTestRepo()`, all fixed in #191's PR with no rule disabled: 23 by turning the block comment above into a doc comment, the rest by a new one.
     - An exported constant was already checked, as an `ExportNamedDeclaration`; the selector reaches the rest, and never a constant inside a function.
     - **Rejected:** `VariableDeclaration[kind='const']` with no `Program >`, which reaches every constant inside a function too.
-    - **Rejected:** leaving it to #156's PR, which already held 857 fixes, so it was #191.
+    - **Rejected:** fixing them in #156's PR, which already held 857 fixes, so it was #191.
 
 ## Why
 
