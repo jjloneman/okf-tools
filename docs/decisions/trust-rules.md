@@ -44,8 +44,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:44:03Z }
+status: draft
+generated: { by: claude-code/claude-fable-5-2, at: 2026-11-29T08:24:06Z }
 verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
 ---
 
@@ -68,7 +68,9 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - **okf-tools' own rules take `T` codes**, `T001` to `T008`, a letter upstream doesn't use, so a later upstream rule never collides with one.
   - **Rejected:** `E3xx` and `W3xx` codes in upstream's style. Upstream's letter names the severity, and `okf.drafts` changes the draft rule's, so its code would change with the config.
 - **`T001 draft` notes a `status: draft` record, at a severity `okf.drafts` sets:** unset, a notice; `allow`, nothing; `warn`, a warning, which `--strict` fails on; `block`, an error, for a branch that must not merge drafts.
-  - **A draft whose every sign-off is older than `generated.at` says why it needs signing off again**, as #146 asked: it names the latest `verified` entry by its time, cites §5.3, and, when the base branch holds a copy to compare, says whether the record's text changed since or only its frontmatter differs. The text is the body, compared as `T006` compares it.
+  - **A draft whose every sign-off is older than `generated.at` says why it needs signing off again**, as #146 asked: it says when the record was marked as changed, names the latest `verified` entry by its time, says that sign-off no longer covers the record, citing §5.3, and that its status is back to draft, and, when the base branch holds a copy to compare, says whether the record's text changed since or only its frontmatter differs. The text is the body, compared as `T006` compares it.
+  - **The message runs cause, then step, then conclusion**, as the owner asked on #203: marked as changed after the sign-off, so the sign-off no longer covers the record, so its status is back to draft. Before #203 it opened with the conclusion, "the record is a draft, and … no longer counts", which read backwards.
+  - **The finding carries each fact on its own in `draft`**, as #203 chose: `signedOffBy`, `signedOffAt`, `changedAt`, and, when they can be read, `changedBy`, `reason` and `change`, so the review comment lays them out without reading them back out of the message.[^trust-rules] A draft never signed off carries none.
   - Only times in one of §5's forms count, as `I204` reads them. A sign-off ahead of the clock, which `T004` names, or a `generated.at` or sign-off time that can't be compared, which `W101` names, gets the plain draft notice.
   - **When only its frontmatter differs, it names the cited sources the branch changed**, as #154 asked, since a re-stamp with no text change usually follows a change to a cited file: in a commit the merge base doesn't have, or uncommitted, the test `--changed` uses for the records citing a changed file.[^cited-sources] With none, it keeps saying only its frontmatter differs.
     - It names what changed without saying it caused the re-stamp, so check the record still holds against it, since a re-stamp's commit doesn't say why it was made.
@@ -150,6 +152,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#154](https://github.com/jjloneman/okf-tools/issues/154) — naming the cited sources the branch changed under a re-stamped draft.
 - [#160](https://github.com/jjloneman/okf-tools/issues/160) — the uncommitted merge left as a known limitation, and the two fixes tried.
 - [#161](https://github.com/jjloneman/okf-tools/issues/161) — a reason stored with the re-stamp, with `okf touch --reason`.
+- [#203](https://github.com/jjloneman/okf-tools/issues/203) — `T001`'s message reworded in the order things happened, and its facts carried in `draft`.
 - [How okf-check.yml posts drafts as review comments](review-comments.md) — the reusable workflow's opt-in review comments.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.

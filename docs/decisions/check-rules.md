@@ -28,8 +28,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:51Z }
+status: draft
+generated: { by: claude-code/claude-fable-5-2, at: 2026-11-29T08:24:06Z }
 verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
 ---
 
@@ -73,6 +73,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - **Exit codes:** `1` on an error, or a file it can't read, and under `--strict` on a warning too; otherwise `0`. `--strict` is upstream's flag name.
 - **Output:** a line a finding, `path:line: severity code rule: message`, then a summary; `--format json` prints a versioned report; in GitHub Actions, text findings print as workflow annotations too, `info` as a notice, and still as lines, since GitHub shows only so many annotations.
   - Under `--review-file`, each draft's `T001` is written to that file as JSON for `okf review-comments` instead of annotated, and still prints as a line; a write that fails leaves it annotated, and fails the run (see [How okf-check.yml posts drafts as review comments](review-comments.md)).
+  - Version 3 added `draft` to `T001`'s finding on a draft signed off before: who signed it off and when, when it was marked as changed and by whom, the recorded reason, and what the branch changed, for the review comment to lay out, as #203 chose.
 
 ## Why
 
@@ -94,6 +95,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - [#46](https://github.com/jjloneman/okf-tools/issues/46) — the house rules, which settled the v0.2 fallback for links.
 - [#164](https://github.com/jjloneman/okf-tools/issues/164) — an alias before its anchor, reported as `E002`.
 - [#169](https://github.com/jjloneman/okf-tools/issues/169) — an anchor set twice, reported as `E002`, and which of several problems is reported.
+- [#203](https://github.com/jjloneman/okf-tools/issues/203) — `draft` on `T001`'s finding, for the review comment.
 - [#177](https://github.com/jjloneman/okf-tools/issues/177) — refusing an anchor set twice before an edit, as `okf check` now reports it.
 - [#186](https://github.com/jjloneman/okf-tools/issues/186) — placing an anchor set twice at its own `&`, not at a comment naming it.
 
