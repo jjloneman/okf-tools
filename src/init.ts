@@ -216,8 +216,17 @@ export function runInit(params: {
  * @returns `0` when every block and skill is current, else `1`.
  */
 function checkAll(params: {
+  /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
+
+  /**
+   * The skills to check, each with its file and what is installed.
+   *
+   * @example []
+   */
   skills: readonly SkillTarget[];
+
+  /** The instruction files to check, each with its text. @example [] */
   targets: readonly Target[];
 }): ExitCode {
   const { output, skills, targets } = params;
@@ -303,9 +312,13 @@ function isPresent(filePath: string): boolean {
  * @returns the new text, or `undefined` when the block wouldn't change.
  */
 function planConfig(params: {
+  /** The directory the command was run from. @example "/repo" */
   cwd: string;
+  /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
   options: InitOptions;
+  /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string | undefined> {
   const { cwd, options, output, repoRoot } = params;
@@ -390,7 +403,14 @@ function planConfig(params: {
  *   missing one a folder, so a write can't fail after others have landed.
  */
 function readRepoFile(params: {
+  /**
+   * The file's path from the repo root, with `/` separators.
+   *
+   * @example "AGENTS.md"
+   */
   filePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string | undefined> {
   const { filePath, repoRoot } = params;
@@ -473,7 +493,9 @@ function readSkillTargets(repoRoot: string): Outcome<SkillTarget[]> {
  *   and can't be read is skipped instead.
  */
 function readTargets(params: {
+  /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
   options: InitOptions;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<Target[]> {
   const { options, repoRoot } = params;
@@ -511,11 +533,27 @@ function readTargets(params: {
  * @returns `0` when every file is written or already current, else `1`.
  */
 function writeAll(params: {
+  /** The directory the command was run from. @example "/repo" */
   cwd: string;
+  /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
   options: InitOptions;
+  /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
+  /**
+   * The skills to install, each with its file and what is installed.
+   *
+   * @example []
+   */
   skills: readonly SkillTarget[];
+
+  /**
+   * The instruction files to write the block to, each with its text.
+   *
+   * @example []
+   */
   targets: readonly Target[];
 }): ExitCode {
   const { cwd, options, output, repoRoot, skills, targets } = params;

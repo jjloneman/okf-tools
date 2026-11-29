@@ -17,7 +17,18 @@ import { describeSignOffDiff, readSignOffDiff } from "./sign-off-diff.ts";
  * else `0`.
  */
 export function runDiff(params: {
+  /**
+   * The resolved run: repo, config, bundles, signer, and output.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: RunContext;
+
+  /**
+   * The record paths to diff, as the person typed them.
+   *
+   * @example ["docs/a.md"]
+   */
   recordPaths: readonly string[];
 }): ExitCode {
   const { context, recordPaths } = params;

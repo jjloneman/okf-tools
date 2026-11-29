@@ -104,8 +104,12 @@ export async function runInteractive(context: RunContext): Promise<ExitCode> {
 
   // git's spelling of a name can differ from the disk's in Unicode form.
   const changedKeys = new Set([...paths].map(toPathKey));
-  const isChanged = ({ filePath }: { filePath: string }): boolean =>
-    changedKeys.has(toPathKey(filePath));
+  const isChanged = ({
+    filePath,
+  }: {
+    /** The record's path from the repo root. @example "docs/a.md" */
+    filePath: string;
+  }): boolean => changedKeys.has(toPathKey(filePath));
 
   const changed = all.filter(isChanged);
   const shown = await chooseScope({
@@ -220,8 +224,22 @@ async function chooseRecords(
  * @returns the records to list, or `undefined` when the person cancels.
  */
 async function chooseScope(params: {
+  /** Every record that can be chosen. @example `[]` */
   all: readonly Candidate[];
+
+  /**
+   * The records in `all` that changed, which the person may list on their own.
+   *
+   * @example `[]`
+   */
   changed: readonly Candidate[];
+
+  /**
+   * Whether a record changed on this branch was skipped as unreadable, which
+   * is why none is listed as changed.
+   *
+   * @example false
+   */
   hasSkippedChanges: boolean;
 }): Promise<readonly Candidate[] | undefined> {
   const { all, changed, hasSkippedChanges } = params;
@@ -272,7 +290,14 @@ function describeAllSkipped(skippedCount: number): string {
 
 /** Close the prompts with what applying the plan did. */
 function reportOutcome(params: {
+  /** How many records were edited. @example 2 */
   count: number;
+
+  /**
+   * What applying the plan did.
+   *
+   * @example `{ kind: "committed", hash: "1a2b3c4" }`
+   */
   outcome: ApplyOutcome;
 }): ExitCode {
   const { count, outcome } = params;
@@ -312,8 +337,11 @@ function reportOutcome(params: {
  *   can still read the record before confirming.
  */
 function showSignOffDiffs(params: {
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+  /** The records the person chose, whose changes are shown. @example `[]` */
   selected: readonly Candidate[];
+  /** Who signs, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): void {
   const { repoRoot, selected, verifiedBy } = params;

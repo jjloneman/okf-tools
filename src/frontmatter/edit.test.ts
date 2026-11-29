@@ -11,6 +11,7 @@ const BODY = "\n# Title\n\nBody text.\n";
 const VERIFY_OPTIONS = { at: AT, verifiedBy: VERIFIED_BY };
 const HAND_EDIT_HINT = "edit the record by hand";
 
+/** Build a record's text from its frontmatter lines and the shared body. */
 function record(frontmatter: string[]): string {
   return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
 }

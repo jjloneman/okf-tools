@@ -19,6 +19,7 @@ const AT = "2026-10-02T13:30:00Z";
 const BODY = "\n# Title\n\nBody text.\n";
 const NOW = "2026-11-20T12:00:00.400Z";
 
+/** Build a record from its frontmatter lines and the shared body. */
 function record(frontmatter: string[]): string {
   return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
 }

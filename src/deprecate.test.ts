@@ -60,7 +60,12 @@ function collectOutput(): Output {
 
 /** Run `okf deprecate` over two bundles, from `cwd` (the repo root). */
 function deprecate(
-  options: Partial<{ cwd: string } & DeprecateOptions> = {}
+  options: Partial<
+    {
+      /** The directory the command runs from. @example "/repo" */
+      cwd: string;
+    } & DeprecateOptions
+  > = {}
 ): number {
   const { cwd = repo.root, ...overrides } = options;
   const context: BundleContext = {

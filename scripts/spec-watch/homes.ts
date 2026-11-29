@@ -81,7 +81,7 @@ type Link = {
  */
 const MAX_LINKED_REPOS = 10;
 
-/*
+/**
  * Read the repos the home's new notices link to, and the repos those link to
  * in turn.
  *
@@ -167,7 +167,24 @@ export async function readPublicCandidates({
 
   /** The pin, whose `candidates` are read. */
   pin: SpecPin;
-}): Promise<{ isOk: true; publicCandidates: CandidateHome[] } | Failure> {
+}): Promise<
+  | {
+      /**
+       * Always `true` here, since a failure is the other branch.
+       *
+       * @example true
+       */
+      isOk: true;
+
+      /**
+       * The candidates that are public, each with its spec when it has one.
+       *
+       * @example `[{ repo: "okf-community/okf-spec", spec: undefined }]`
+       */
+      publicCandidates: CandidateHome[];
+    }
+  | Failure
+> {
   const publicCandidates: CandidateHome[] = [];
 
   for (const candidate of pin.candidates) {
@@ -193,7 +210,7 @@ export async function readPublicCandidates({
   return { isOk: true, publicCandidates };
 }
 
-/*
+/**
  * Read the repos created beside the home since the pin's commit, and keep
  * those that hold a spec.
  *
@@ -230,7 +247,20 @@ export async function readSiblingHomes({
    * when the home is gone.
    */
   since: number | undefined;
-}): Promise<{ homes: FoundHome[]; isOk: true } | Failure> {
+}): Promise<
+  | {
+      /** The new repos beside the home that hold a spec. @example [] */
+      homes: FoundHome[];
+
+      /**
+       * Always `true` here, since a failure is the other branch.
+       *
+       * @example true
+       */
+      isOk: true;
+    }
+  | Failure
+> {
   const owner = home.slice(0, home.indexOf("/"));
   const path = `/users/${owner}/repos?sort=created&direction=desc&per_page=100`;
   const answer = await client.getJson(path);
@@ -277,7 +307,10 @@ function toLinks({
   from,
   notices,
 }: {
+  /** The repo whose notices these are. @example "acme/spec" */
   from: string;
+
+  /** The notices, each naming the repos it links to. @example [] */
   notices: Notice[];
 }): Link[] {
   return notices.flatMap((notice) =>

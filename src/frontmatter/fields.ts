@@ -164,7 +164,17 @@ type ParsedRecord =
   | Refusal;
 
 /** A refusal to edit a record, with its kind and its reason. */
-type Refusal = Extract<RecordVerification, { isOk: false }>;
+type Refusal = Extract<
+  RecordVerification,
+  {
+    /**
+     * Always `false`, which picks the refusals out of `RecordVerification`.
+     *
+     * @example false
+     */
+    isOk: false;
+  }
+>;
 
 /**
  * Take a top-level field out of a record, with its whole line or lines, or
@@ -296,8 +306,25 @@ export function writeFields(params: WriteFieldsParams): RecordVerification {
  * @returns why it doesn't, or `undefined` when it does.
  */
 function checkFields(params: {
+  /**
+   * The record's frontmatter before the edits, parsed.
+   *
+   * @example `parseFrontmatter("status: draft\n")`
+   */
   doc: Frontmatter;
+
+  /**
+   * The frontmatter's text after the edits, without its fences.
+   *
+   * @example `"status: stable\n"`
+   */
   edited: string;
+
+  /**
+   * The fields the edits write.
+   *
+   * @example `[{ key: "status", value: "stable" }]`
+   */
   fields: readonly FieldWrite[];
 }): string | undefined {
   const { doc, edited, fields } = params;
@@ -385,8 +412,25 @@ function parseRecord(recordText: string): ParsedRecord {
  *   the value.
  */
 function planFields(params: {
+  /**
+   * The fields to write, each named once.
+   *
+   * @example `[{ key: "status", value: "deprecated" }]`
+   */
   fields: readonly FieldWrite[];
+
+  /**
+   * The frontmatter's top-level mapping, placed in the text.
+   *
+   * @example `doc.contents`
+   */
   map: Placed<YAMLMap>;
+
+  /**
+   * The frontmatter's text, without its fences.
+   *
+   * @example `"status: draft\n"`
+   */
   text: string;
 }): FieldsPlan {
   const { fields, map, text } = params;

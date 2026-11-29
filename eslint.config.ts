@@ -1,6 +1,7 @@
 import type { Linter } from "eslint";
 
 import jsPlugin from "@eslint/js";
+import jsdocPlugin from "eslint-plugin-jsdoc";
 import jsoncPlugin from "eslint-plugin-jsonc";
 import perfectionistPlugin from "eslint-plugin-perfectionist";
 import tsdocPlugin from "eslint-plugin-tsdoc";
@@ -30,7 +31,30 @@ function documentedOrder({
    */
   pathPattern: string;
 }): {
-  order: ({ order: { caseSensitive: boolean; type: "asc" } } | string)[];
+  /**
+   * The pinned keys, then a case-insensitive ascending sort for the rest.
+   *
+   * @example `["name", { order: { caseSensitive: false, type: "asc" } }]`
+   */
+  order: (
+    | {
+        /**
+         * How the keys after the pinned ones are sorted.
+         *
+         * @example `{ caseSensitive: false, type: "asc" }`
+         */
+        order: {
+          /** Whether upper and lower case sort apart. @example false */
+          caseSensitive: boolean;
+
+          /** The sort direction. @example "asc" */
+          type: "asc";
+        };
+      }
+    | string
+  )[];
+
+  /** The pattern of paths this option applies to. @example "^$" */
   pathPattern: string;
 } {
   return {
@@ -83,6 +107,7 @@ const CONFIG: Linter.Config[] = defineConfig(
       },
     },
     plugins: {
+      jsdoc: jsdocPlugin,
       local: { rules: { "no-dotted-jsdoc-param": NO_DOTTED_JSDOC_PARAM } },
       tsdoc: tsdocPlugin,
     },
@@ -165,6 +190,31 @@ const CONFIG: Linter.Config[] = defineConfig(
       // A brace-less guard reads fine until a second statement is added to it,
       // at which point that one runs unconditionally.
       curly: ["error", "all"],
+
+      /*
+       * A doc comment on every export, every function declaration, and every
+       * property of a type, named or an inline literal, a function's object
+       * parameter included, as AGENTS.md asks (see docs/decisions/tooling.md).
+       *
+       * - `export default CONFIG` is left out: it names a constant declared
+       *   above, not a declaration of its own.
+       *
+       * - The fixer is off: it inserts an empty doc comment, which passes.
+       */
+      "jsdoc/require-jsdoc": [
+        "error",
+        {
+          contexts: [
+            "ExportDefaultDeclaration[declaration.type!='Identifier']",
+            "ExportNamedDeclaration:not([source])",
+            "PropertyDefinition",
+            "TSIndexSignature",
+            "TSMethodSignature",
+            "TSPropertySignature",
+          ],
+          enableFixer: false,
+        },
+      ],
 
       /*
        * A dotted `@param options.key` reaches no editor tooltip.

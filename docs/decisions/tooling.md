@@ -1,0 +1,87 @@
+---
+type: Decision
+title: How the repo's own checks catch problems before CI
+description: Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, or any property of a type, inline literals included.
+tags:
+  - ci
+  - eslint
+  - okf-check
+  - sources
+  - testing
+  - tsdoc
+sources:
+  - id: ci-workflow
+    resource: ../../.github/workflows/ci.yml
+    title: .github/workflows/ci.yml, the CI workflow
+  - id: eslint-config
+    resource: ../../eslint.config.ts
+    title: eslint.config.ts, the lint config
+  - id: eslint-plugin-jsdoc
+    resource: https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md
+    title: eslint-plugin-jsdoc, the require-jsdoc rule
+  - id: vitest-config
+    resource: ../../vitest.config.ts
+    title: vitest.config.ts, the test runner's config
+status: stable
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:51Z }
+verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+---
+
+# How the repo's own checks catch problems before CI
+
+A review of the sessions that shipped #132 to #150 found problems the repo's own tooling let through to CI or to the owner's review, each costing a rerun or a fix round. This record holds what each check now catches locally, and the options each choice beat.
+
+## Decision
+
+As of 2026-11-28:
+
+- **Every test gets a 20-second timeout**, set by `testTimeout` in `vitest.config.ts`, in place of vitest's 5 seconds.[^vitest-config]
+  - Measured on an 8-core Mac under `pnpm test:coverage`: alone, the slowest test took 2.5 seconds and the slowest property test 1.0; with a second coverage run going at once, `src/repo.test.ts`'s byte-reading fast-check property took 6.8 and 6.6 seconds, and `edit.property.test.ts`'s "changes only the signer's at when verified again" took 5.6 and 5.7. Both runs failed those two tests on the 5-second default, the same timeouts #169, #172 and #177 met.
+  - 20 seconds is three times the slowest, and still ends a hung test well inside CI's job.
+  - **Rejected:** a timeout on the five `*.property.test.ts` files alone, by a vitest project of their own or a per-file option, which misses `src/repo.test.ts`, the slowest of all, and any property test written in a unit test's file later.
+  - **Rejected:** a smaller `numRuns`, which tests less to save time only on a busy machine.
+- **`pnpm check` ends with `pnpm okf:check`**, which runs `okf check --strict` on `okf.bundles`, both bundles, as CI's `📚 Decision records` job does.[^ci-workflow]
+  - Locally it compares against `origin/HEAD`, as [What a record counts as changed against](base-ref.md) says, where CI first points `origin/HEAD` at the pull request's base, so a stale local `origin/HEAD` can judge a different base.
+  - It runs last, after `lint:fix` and `format` have rewritten what they will, so it judges the files as they'll be committed.
+  - A warning fails it under `--strict`, so a record left unstamped after a file it cites changed fails as `T007` before the push, as tried on 2026-11-28 by appending a line to `vitest.config.ts`.
+  - Uncommitted changes to a cited file count too, so it fails before the code commit until the records citing that file are re-stamped; an `okf touch` clears it, and the re-stamp can stay uncommitted until a commit of its own, as this repo's PRs make it.
+  - **Rejected:** running it in the pre-commit hook, which would refuse every commit until then, a work-in-progress commit included, while `pnpm check` runs only when asked.
+  - **Rejected:** `okf check --changed`, which CI doesn't pass, so a finding on a record the branch didn't touch would still show first in CI.
+- **`eslint-plugin-jsdoc`'s `require-jsdoc` fails a missing doc comment**[^eslint-config] on every export, every function declaration, and every property of a type, a named `type` alias's or an inline literal's, such as a function's object parameter, a return type, or a type argument like `Outcome<{ … }>`, as AGENTS.md's "TSDoc every export, and give every property of a named type its own doc comment" asks.
+  - It checks function declarations by default, not arrow functions or methods; its `contexts` take AST selectors[^eslint-plugin-jsdoc]: `ExportNamedDeclaration`, `TSPropertySignature`, `TSMethodSignature`, `TSIndexSignature`, `PropertyDefinition`, and an `ExportDefaultDeclaration` of anything but a bare name, since `export default CONFIG` names a constant declared above.
+  - The method, index and class-property selectors found nothing on 2026-11-28; they keep a member written that way from passing undocumented.
+  - Its fixer is off: on 2026-11-28 it inserted an empty doc comment, which the rule then passed.
+  - `tsdoc/syntax` still checks what a comment says; this rule checks that there is one, and neither judges whether it's right, which stays the reviewer's.
+  - On 2026-11-28 it found 857 missing doc comments in 66 files, 619 of them on functions' object parameters, all fixed in the same PR with no rule disabled: most by a doc comment, a few by an `Outcome<T>` return type or by one named type for a literal a file's functions repeat.
+  - Version 65.5.1, the newest published at least 7 days before, as the moratorium asks.
+  - **Rejected:** a local rule beside `eslint-rules/no-dotted-jsdoc-param.ts`. The plugin's selectors already reach every place a doc belongs, and a local rule would be one more thing to test and keep.
+  - **Rejected:** only named types' properties and function parameters. A return type or a type argument is read in the same tooltip, and #177's undocumented parameter was the kind of gap this leaves open.
+  - **Rejected:** a doc comment on every module constant too, which the owner's standards ask: 119 were missing, more than this PR should hold, so it's #191.
+
+## Why
+
+- A timeout that only a busy machine crosses fails a run that tests nothing wrong, and costs a full coverage rerun of about two minutes.
+- A `T007` first seen in CI costs a second push and CI run, as on #135, or a second review pass, as on #136.
+- A missing doc comment that only a reviewer looks for gets missed: the owner found 9 on #140 and about 14 on #146 after several review passes, and another on #177.
+
+## Links
+
+- [Issue #132](https://github.com/jjloneman/okf-tools/issues/132), the first of the sessions reviewed
+- [Issue #135](https://github.com/jjloneman/okf-tools/issues/135), which met a `T007` first in CI
+- [Issue #136](https://github.com/jjloneman/okf-tools/issues/136), which caught one only in its second review pass
+- [Issue #140](https://github.com/jjloneman/okf-tools/issues/140), whose review found 9 missing property docs
+- [Issue #146](https://github.com/jjloneman/okf-tools/issues/146), whose review found about 14
+- [Issue #150](https://github.com/jjloneman/okf-tools/issues/150), the last of them
+- [Issue #156](https://github.com/jjloneman/okf-tools/issues/156), which collected these gaps
+- [Issue #169](https://github.com/jjloneman/okf-tools/issues/169), whose session met a property-test timeout under coverage
+- [Issue #172](https://github.com/jjloneman/okf-tools/issues/172), whose session met one too
+- [Issue #177](https://github.com/jjloneman/okf-tools/issues/177), whose session met one too, and whose review found an undocumented object parameter
+- [Issue #191](https://github.com/jjloneman/okf-tools/issues/191), a doc comment on every module constant
+
+[^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
+
+[^eslint-config]: `eslint.config.ts`, the lint config.
+
+[^eslint-plugin-jsdoc]: eslint-plugin-jsdoc's `require-jsdoc` rule.
+
+[^vitest-config]: `vitest.config.ts`, the test runner's config.

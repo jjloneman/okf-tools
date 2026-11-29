@@ -122,9 +122,24 @@ export function writeOkfMember(params: {
  *   one line, as Prettier does, and one item per line otherwise.
  */
 function formatValue(params: {
+  /** One level of the file's indent. @example "  " */
   indent: string;
+
+  /**
+   * Whether the file keeps its arrays of strings on one line, as Prettier does.
+   *
+   * @example true
+   */
   isInline: boolean;
+
+  /** The line break the file uses. @example `"\n"` */
   lineBreak: string;
+
+  /**
+   * The `okf` block's keys and values.
+   *
+   * @example `{ bundles: ["docs/decisions"] }`
+   */
   value: Record<string, unknown>;
 }): string {
   const { indent, isInline, lineBreak, value } = params;
@@ -215,7 +230,13 @@ function readObjectLayout(text: string): ObjectLayout {
 }
 
 /** The offset just past the string literal that opens at `start`. */
-function skipString(params: { start: number; text: string }): number {
+function skipString(params: {
+  /** The index of the opening quote. @example 12 */
+  start: number;
+
+  /** The `package.json` text. @example `{ "name": "a" }` */
+  text: string;
+}): number {
   const { start, text } = params;
   let index = start + 1;
 

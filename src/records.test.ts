@@ -25,9 +25,16 @@ const BUNDLE_DIRS = [
 
 /** A fabricated candidate, with its summary fields overridable. */
 function candidate(params: {
+  /** The record's path in the repo. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /** The record's sign-off state. @example "verified" */
   state?: Candidate["state"];
+
+  /** Summary fields to override. @example `{ status: "stable" }` */
   summary?: Partial<Candidate["summary"]>;
+
+  /** The record's text. @example `"---\nstatus: draft\n---\n"` */
   text?: string | undefined;
 }): Candidate {
   const {

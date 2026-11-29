@@ -247,7 +247,10 @@ function readRepoRoot(directory: string): string | undefined {
 
 /** The env pnpm sets for a script in the package at `packageRoot`. */
 function scriptEnv(params: {
+  /** The folder pnpm was started from. @example "/repo/docs" */
   initCwd: string;
+
+  /** The package's folder. @example "/repo" */
   packageRoot: string;
 }): Record<string, string> {
   const { initCwd, packageRoot } = params;

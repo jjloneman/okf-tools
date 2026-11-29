@@ -459,7 +459,14 @@ function isAhead(timestamp: Timestamp | undefined): boolean {
  *   second.
  */
 function isAtOrAfterGeneration(params: {
+  /** The sign-off time to judge. @example "2026-11-25T21:24:51Z" */
   at: Timestamp;
+
+  /**
+   * The record's `generated.at`, if it has one.
+   *
+   * @example "2026-11-25T20:00:00Z"
+   */
   generatedAt: Timestamp | undefined;
 }): boolean {
   const { at, generatedAt } = params;
@@ -484,7 +491,17 @@ function isHumanActor(by: string): boolean {
  * Read a `tags` list: each item a non-empty string, each once, in the order
  * listed, or none when it isn't a list.
  */
-function readTags(params: { doc: Frontmatter; node: unknown }): string[] {
+function readTags(params: {
+  /**
+   * The parsed frontmatter, which aliases resolve in.
+   *
+   * @example `parseFrontmatter("tags: [a]\n")`
+   */
+  doc: Frontmatter;
+
+  /** The `tags` value as parsed. @example doc.get("tags", true) */
+  node: unknown;
+}): string[] {
   const { doc, node } = params;
 
   if (!isSeq(node)) {

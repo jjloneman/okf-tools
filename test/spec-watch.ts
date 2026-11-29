@@ -152,7 +152,7 @@ export function createFakeFetch(routes: FakeRoute[]): FakeFetch {
   return { fetch: fakeFetch, requests };
 }
 
-/*
+/**
  * The routes that answer every read of a fabricated upstream.
  *
  * - The spec's commits are `headSha`, then `pinSha` when they differ; the spec

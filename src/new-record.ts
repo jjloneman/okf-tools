@@ -30,7 +30,18 @@ import {
  *   removes the record again.
  */
 export function runNew(params: {
+  /**
+   * Where the command runs: the repo root, its bundles, and the output.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], cwd, repoRoot, … }`
+   */
   context: BundleContext;
+
+  /**
+   * The parsed `okf new` arguments.
+   *
+   * @example `{ by: "claude-code/claude-opus-5-5", recordPath: "a.md", … }`
+   */
   options: NewOptions;
 }): ExitCode {
   const { context, options } = params;

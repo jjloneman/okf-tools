@@ -129,7 +129,14 @@ export function formatTagsText(report: TagsReport): string {
 
 /** Run `okf tags`: load the records, then print every tag with its count. */
 export function runTags(params: {
+  /**
+   * The resolved repo, config, and bundles.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: BundleContext;
+
+  /** How to print the report. @example "text" */
   format: TagsFormat;
 }): ExitCode {
   const { context, format } = params;

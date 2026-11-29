@@ -145,9 +145,25 @@ async function loadPin({
   pinPath,
   shaOverride,
 }: {
+  /** The path of the pin file. @example "/repo/spec/upstream.json" */
   pinPath: string;
+
+  /**
+   * A full commit SHA to compare against instead of the pin's.
+   *
+   * @example "3fcbb9f828c2f23d109c855ee403c3a4c81f3a96"
+   */
   shaOverride: string | undefined;
-}): Promise<{ isOk: true; pin: SpecPin } | Failure> {
+}): Promise<
+  | {
+      /** Whether the pin was read; `true` here. @example true */
+      isOk: true;
+
+      /** The pin, with any override applied. @example `{ repo: "o/r", … }` */
+      pin: SpecPin;
+    }
+  | Failure
+> {
   let text: string;
 
   try {
@@ -176,7 +192,7 @@ function prefixLines(message: string): string {
     .join("\n");
 }
 
-/*
+/**
  * The keys every earlier spec-watch issue in this repo reported.
  *
  * - Only issues the workflow itself opened count: on a public repo anyone can
@@ -187,9 +203,25 @@ async function readReported({
   client,
   repository,
 }: {
+  /** The GitHub client to read through. @example `createGitHubClient({ … })` */
   client: GitHubClient;
+
+  /** The repo whose issues to read, as `owner/name`. @example "owner/repo" */
   repository: string;
-}): Promise<{ isOk: true; keys: Set<string> } | Failure> {
+}): Promise<
+  | {
+      /** Whether the read worked; `true` here. @example true */
+      isOk: true;
+
+      /**
+       * The keys earlier issues reported.
+       *
+       * @example `new Set(["sha:3fcbb9f…"])`
+       */
+      keys: Set<string>;
+    }
+  | Failure
+> {
   const answer = await client.listAll(
     `/repos/${repository}/issues?creator=${encodeURIComponent(BOT_LOGIN)}&state=all`
   );
@@ -258,11 +290,28 @@ async function watch({
   pinPath,
   print,
 }: {
+  /** The process environment. @example `{ GITHUB_TOKEN: "…" }` */
   env: Record<string, string | undefined>;
+
+  /** The `fetch` to call GitHub and ntfy with. @example `globalThis.fetch` */
   fetch: Fetch;
+
+  /** The path of the pin file. @example "/repo/spec/upstream.json" */
   pinPath: string;
+
+  /**
+   * Where the run's output lines go.
+   *
+   * @example `{ error: console.error, info: console.log }`
+   */
   print: Printer;
-}): Promise<{ isOk: true } | Failure> {
+}): Promise<
+  | {
+      /** Whether the run worked; `true` here. @example true */
+      isOk: true;
+    }
+  | Failure
+> {
   const settings = readSettings(env);
 
   if (!settings.isOk) {

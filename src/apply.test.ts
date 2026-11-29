@@ -20,7 +20,13 @@ import { loadCandidatesAt } from "./repo.ts";
 const { repo } = useTestRepo();
 
 /** Build the candidate a record's text would be listed as. */
-function toCandidate(params: { filePath: string; text: string }): Candidate {
+function toCandidate(params: {
+  /** The record's path in the repo. @example "docs/decisions/a.md" */
+  filePath: string;
+
+  /** The record's whole text. @example `"---\nstatus: draft\n---\n"` */
+  text: string;
+}): Candidate {
   const { filePath, text } = params;
   const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
 

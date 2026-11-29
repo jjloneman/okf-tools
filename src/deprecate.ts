@@ -34,7 +34,18 @@ import {
  *   it replaces, or is one of them, a record refuses, or a write fails.
  */
 export function runDeprecate(params: {
+  /**
+   * The repo, config, and bundles `okf` resolved.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: BundleContext;
+
+  /**
+   * The flags and record paths the command was given.
+   *
+   * @example `{ by: "claude-code/claude-opus-5-5", … }`
+   */
   options: DeprecateOptions;
 }): ExitCode {
   const { context, options } = params;
@@ -146,8 +157,26 @@ export function runDeprecate(params: {
  *   none of them, since a path field names a record in its own bundle.
  */
 function resolveReplacement(params: {
+  /**
+   * The repo, config, and bundles `okf` resolved.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: BundleContext;
+
+  /**
+   * The paths, from the repo root, of the records being deprecated.
+   *
+   * @example `["docs/decisions/old-pin.md"]`
+   */
   filePaths: readonly string[];
+
+  /**
+   * The replacement as `--superseded-by` named it, relative to where the
+   * command was run.
+   *
+   * @example "new-pin.md"
+   */
   supersededBy: string;
 }): Outcome<string> {
   const { context, filePaths, supersededBy } = params;

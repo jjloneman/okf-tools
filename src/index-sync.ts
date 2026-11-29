@@ -278,7 +278,15 @@ type RecordItem = {
    *
    * @example `{ line: { content: "- [A](a.md)", ending: "\n" }, offset: 9 }`
    */
-  read: { line: BodyLine; offset: number } | undefined;
+  read:
+    | {
+        /** The line as written. @example `{ content: "- [A](a.md)", … }` */
+        line: BodyLine;
+
+        /** Where the line starts in the body. @example 9 */
+        offset: number;
+      }
+    | undefined;
 
   /**
    * The record it links to.
@@ -340,9 +348,25 @@ const TAG_LINE =
  * missing record, each stale line, and in each run the first line that
  * sorts before the line above it; or why it can't be synced.
  */
-export function findIndexDrift(
-  params: SyncIndexParams
-): { drift: IndexDrift[]; isOk: true } | { isOk: false; problem: string } {
+export function findIndexDrift(params: SyncIndexParams):
+  | {
+      /** Where the index differs from what a sync would write. @example `[]` */
+      drift: IndexDrift[];
+
+      /** Whether the index could be read; `true` here. @example true */
+      isOk: true;
+    }
+  | {
+      /** Whether the index could be read; `false` here. @example false */
+      isOk: false;
+
+      /**
+       * Why it can't be synced, worded to follow the index's path.
+       *
+       * @example "has a tag-index:start marker but no tag-index:end"
+       */
+      problem: string;
+    } {
   const read = readIndex(params);
 
   if (!read.isOk) {
@@ -446,10 +470,30 @@ export function syncIndex(params: SyncIndexParams): IndexSync {
  *   twice.
  */
 function addMissingRecords(params: {
+  /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+  /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
+
+  /**
+   * The paths a list line already links to, folded to lower case.
+   *
+   * @example `new Set(["docs/decisions/a.md"])`
+   */
   linked: ReadonlySet<string>;
+
+  /**
+   * The body's pieces, which the missing records are added to.
+   *
+   * @example `[]`
+   */
   pieces: BodyPiece[];
+
+  /**
+   * The records this index lists.
+   *
+   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
+   */
   scoped: readonly IndexRecord[];
 }): void {
   const { indexPath, lineBreak, linked, pieces, scoped } = params;
@@ -534,7 +578,14 @@ function compareRecords(left: IndexRecord, right: IndexRecord): number {
 
 /** Give a line that ends the file a line break, so a line can follow it. */
 function endWithLineBreak(params: {
+  /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
+
+  /**
+   * The piece the new records follow, when there is one.
+   *
+   * @example `{ kind: "line", line: { content: "# A", ending: "" } }`
+   */
   piece: BodyPiece | undefined;
 }): void {
   const { lineBreak, piece } = params;
@@ -556,11 +607,44 @@ function escapeLabel(title: string): string {
  * code and the tag index: top-level or nested, bulleted or numbered.
  */
 function listLinkedKeys(params: {
+  /**
+   * Whether a path from the repo root exists on disk.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
   doesExist: (filePath: string) => boolean;
+
+  /**
+   * The index's folder from the repo root, `.` for the root.
+   *
+   * @example "docs/decisions"
+   */
   indexDir: string;
+
+  /**
+   * The body with its fenced code blanked out, so nothing in it counts.
+   *
+   * @example "- [A](a.md)"
+   */
   masked: string;
+
+  /**
+   * Every record in the bundles.
+   *
+   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
+   */
   records: readonly IndexRecord[];
-  region: { end: number; start: number } | undefined;
+
+  /** The tag index's place, when the body has one. @example `undefined` */
+  region:
+    | {
+        /** The index in the body just past the tag index. @example 120 */
+        end: number;
+
+        /** The index in the body where the tag index starts. @example 80 */
+        start: number;
+      }
+    | undefined;
 }): Set<string> {
   const { doesExist, indexDir, masked, region } = params;
   const recordPaths = new Set(params.records.map((record) => record.path));
@@ -594,12 +678,37 @@ function listLinkedKeys(params: {
  */
 function readIndex(params: SyncIndexParams):
   | {
+      /**
+       * The index in the text where the body starts, after the frontmatter.
+       *
+       * @example 34
+       */
       bodyStart: number;
+
+      /** Whether the index could be read; `true` here. @example true */
       isOk: true;
+
+      /**
+       * The line break the index uses, so a line added matches.
+       *
+       * @example `"\n"`
+       */
       lineBreak: string;
+
+      /** The body's pieces, in order. @example `[]` */
       pieces: BodyPiece[];
     }
-  | { isOk: false; problem: string } {
+  | {
+      /** Whether the index could be read; `false` here. @example false */
+      isOk: false;
+
+      /**
+       * Why it can't be synced, worded to follow the index's path.
+       *
+       * @example "has a tag-index:start marker but no tag-index:end"
+       */
+      problem: string;
+    } {
   const { indexPath, text } = params;
   const bodyStart = findBodyStart(text);
   const body = text.slice(bodyStart);
@@ -650,12 +759,36 @@ function readIndex(params: SyncIndexParams):
  * other line.
  */
 function readItem(params: {
+  /**
+   * Every record in the bundles, by its path.
+   *
+   * @example `new Map([["docs/decisions/a.md", { … }]])`
+   */
   byPath: ReadonlyMap<string, IndexRecord>;
+
+  /**
+   * Whether a path from the repo root exists on disk.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
   doesExist: (filePath: string) => boolean;
+
+  /**
+   * The index's folder from the repo root, `.` for the root.
+   *
+   * @example "docs/decisions"
+   */
   indexDir: string;
+
+  /** The line to read. @example `{ content: "- [A](a.md)", ending: "\n" }` */
   line: BodyLine;
 }):
   | ({
+      /**
+       * The record the line links to, or `undefined` for one that's gone.
+       *
+       * @example `undefined`
+       */
       record: IndexRecord | undefined;
     } & Omit<RecordItem, "children" | "read" | "record">)
   | undefined {
@@ -708,14 +841,53 @@ function readLabel(record: IndexRecord): string {
  * and the tag index rewritten.
  */
 function readPieces(params: {
+  /** The index's body, after its frontmatter. @example `"# Decisions\n"` */
   body: string;
+
+  /**
+   * Whether a path from the repo root exists on disk.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
   doesExist: (filePath: string) => boolean;
+
+  /**
+   * The index's folder from the repo root, `.` for the root.
+   *
+   * @example "docs/decisions"
+   */
   indexDir: string;
+
+  /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+  /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
+  /** The body with its fenced code blanked out. @example "- [A](a.md)" */
   masked: string;
+
+  /**
+   * Every record in the bundles.
+   *
+   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
+   */
   records: readonly IndexRecord[];
-  region: { end: number; start: number } | undefined;
+
+  /** The tag index's place, when the body has one. @example `undefined` */
+  region:
+    | {
+        /** The index in the body just past the tag index. @example 120 */
+        end: number;
+
+        /** The index in the body where the tag index starts. @example 80 */
+        start: number;
+      }
+    | undefined;
+
+  /**
+   * The records this index lists.
+   *
+   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
+   */
   scoped: readonly IndexRecord[];
 }): BodyPiece[] {
   const { body, masked, region } = params;
@@ -781,8 +953,13 @@ function readPieces(params: {
     }
 
     const last = pieces.at(-1);
-    const run: Extract<BodyPiece, { kind: "run" }> =
-      last?.kind === "run" ? last : { ending: "", items: [], kind: "run" };
+    const run: Extract<
+      BodyPiece,
+      {
+        /** Marks the piece as a run of record lines. @example "run" */
+        kind: "run";
+      }
+    > = last?.kind === "run" ? last : { ending: "", items: [], kind: "run" };
 
     if (run !== last) {
       pieces.push(run);
@@ -810,7 +987,18 @@ function readPieces(params: {
  * or one that climbs out of it.
  */
 function resolveTarget(params: {
+  /**
+   * The index's folder from the repo root, `.` for the root.
+   *
+   * @example "docs/decisions"
+   */
   indexDir: string;
+
+  /**
+   * The link target as written, which may be in angle brackets.
+   *
+   * @example "a.md"
+   */
   target: string;
 }): string | undefined {
   const { indexDir } = params;
@@ -836,7 +1024,9 @@ function resolveTarget(params: {
 
 /** Sort records by title, ignoring case, then by path. */
 function sortRecords<T>(params: {
+  /** The items to sort. @example `[]` */
   items: readonly T[];
+  /** Reads the record an item stands for. @example `(item) => item.record` */
   toRecord: (item: T) => IndexRecord;
 }): T[] {
   const { items, toRecord } = params;
@@ -851,7 +1041,14 @@ function sortRecords<T>(params: {
  * it, and move with it when the run is sorted.
  */
 function takeChildren(params: {
+  /** The indent of the record line whose children are taken. @example "" */
   indent: string;
+
+  /**
+   * The body's remaining lines, which the children are taken from the front of.
+   *
+   * @example `[{ content: "  - A note.", ending: "\n" }]`
+   */
   queue: BodyLine[];
 }): BodyLine[] {
   const { indent, queue } = params;
@@ -878,7 +1075,13 @@ function takeChildren(params: {
  * Write a link target for a record, relative to the index, in angle brackets
  * when it holds a space or a bracket a bare target can't.
  */
-function toTarget(params: { indexPath: string; recordPath: string }): string {
+function toTarget(params: {
+  /** The index's path from the repo root. @example "docs/index.md" */
+  indexPath: string;
+
+  /** The record's path from the repo root. @example "docs/a.md" */
+  recordPath: string;
+}): string {
   const { indexPath, recordPath } = params;
   // A target is read back percent-decoded and cut at `#` or `?`, so those
   // three are encoded for it to resolve to the record again.
@@ -907,7 +1110,9 @@ function writeItemLine(item: RecordItem): string {
  * it was.
  */
 function writePieces(params: {
+  /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
+  /** The body's pieces, in order. @example `[]` */
   pieces: readonly BodyPiece[];
 }): string {
   const { lineBreak, pieces } = params;
@@ -943,10 +1148,30 @@ function writePieces(params: {
  *   record carries it, so the vocabulary never loses a tag silently.
  */
 function writeTagIndex(params: {
+  /**
+   * The line ending after the tag index's last line, as written.
+   *
+   * @example `"\n"`
+   */
   ending: string;
+
+  /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+  /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
+
+  /**
+   * The lines of the tag index as written, which hold each tag's meaning.
+   *
+   * @example `[{ content: "<!-- tag-index:start -->", ending: "\n" }, …]`
+   */
   regionLines: readonly BodyLine[];
+
+  /**
+   * The records this index lists.
+   *
+   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
+   */
   scoped: readonly IndexRecord[];
 }): string {
   const { ending, indexPath, lineBreak, regionLines, scoped } = params;
@@ -958,7 +1183,14 @@ function writeTagIndex(params: {
     if (groups !== undefined) {
       // The tag is always captured; the meaning only when it's written.
       const { meaning, tag } = groups as {
+        /**
+         * The tag's meaning, when one is written beside it.
+         *
+         * @example "The API."
+         */
         meaning: string | undefined;
+
+        /** The tag. @example "api" */
         tag: string;
       };
 

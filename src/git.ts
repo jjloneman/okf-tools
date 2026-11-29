@@ -276,7 +276,9 @@ const UNKNOWN_HASH = "(hash unknown)";
  *   without staging anything.
  */
 export function checkCommittable(params: {
+  /** The files' paths, relative to the repo root. @example ["kb/a.md"] */
   filePaths: readonly string[];
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<undefined> {
   const { filePaths, repoRoot } = params;
@@ -314,8 +316,11 @@ export function checkCommittable(params: {
  *   content isn't.
  */
 export function commitFiles(params: {
+  /** The files' paths, relative to the repo root. @example ["kb/a.md"] */
   filePaths: readonly string[];
+  /** The commit message. @example "docs: 📝 add a record" */
   message: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): CommitResult {
   const { filePaths, message, repoRoot } = params;
@@ -358,8 +363,11 @@ export function commitFiles(params: {
  * line, whatever the config and `.gitattributes` say.
  */
 export function diffSince(params: {
+  /** The commit to diff from, as a hash. @example "1a2b3c4d" */
   commit: string;
+  /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string> {
   const { commit, filePath, repoRoot } = params;
@@ -432,7 +440,9 @@ export function isShallowRepo(repoRoot: string): boolean {
  * or none when git can't say.
  */
 export function listBranchCommits(params: {
+  /** The base commit, as a hash. @example "1a2b3c4d" */
   base: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string[] {
   const { base, repoRoot } = params;
@@ -450,7 +460,14 @@ export function listBranchCommits(params: {
  *   fails is an error, since the working tree is what most runs sign.
  */
 export function listChangedPaths(params: {
+  /**
+   * The bundle folders, relative to the repo root.
+   *
+   * @example ["docs/decisions"]
+   */
   bundleDirs: readonly string[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<ChangedPaths> {
   const { bundleDirs, repoRoot } = params;
@@ -505,8 +522,11 @@ export function listChangedPaths(params: {
  *   new, for a warning about changes besides the sign-off.
  */
 export function listDirtyPaths(params: {
+  /** The files' paths, relative to the repo root. @example ["kb/a.md"] */
   filePaths: readonly string[];
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+  /** Whether to leave out files `HEAD` doesn't have. @example false */
   shouldSkipNew?: boolean;
 }): Outcome<string[]> {
   const { filePaths, repoRoot, shouldSkipNew = false } = params;
@@ -538,7 +558,9 @@ export function listDirtyPaths(params: {
  *   listing, which would read as hashes.
  */
 export function listFileCommits(params: {
+  /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<FileCommit[]> {
   const { filePath, repoRoot } = params;
@@ -594,7 +616,14 @@ export function listFileCommits(params: {
  *   folder it doesn't isn't listed.
  */
 export function listIgnoredFolders(params: {
+  /**
+   * The bundle's folder, relative to the repo root.
+   *
+   * @example "docs/decisions"
+   */
   bundleDir: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<Set<string>> {
   const { bundleDir, repoRoot } = params;
@@ -659,8 +688,11 @@ export function listIndexPaths(repoRoot: string): string[] {
  * - Without `hasHead`, the branch has no commits for `git log` to read.
  */
 export function listPathChanges(params: {
+  /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+  /** Whether the branch has a commit for `git log` to read. @example true */
   hasHead: boolean;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<PathChanges> {
   const { filePath, hasHead, repoRoot } = params;
@@ -727,8 +759,11 @@ export function listPathChanges(params: {
  *   order.
  */
 export function listPathChangesTogether(params: {
+  /** The files' paths, relative to the repo root. @example ["kb/a.md"] */
   filePaths: readonly string[];
+  /** Whether the branch has a commit for `git log` to read. @example true */
   hasHead: boolean;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<PathChangesTogether> {
   const { filePaths, hasHead, repoRoot } = params;
@@ -898,7 +933,9 @@ export function readBaseRef(repoRoot: string): string {
  *   `readTextAt`).
  */
 export function readCommittedText(params: {
+  /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string | undefined> {
   return readTextAt({ ...params, ref: "HEAD" });
@@ -935,9 +972,23 @@ export function readGitFailure(error: unknown): GitFailure {
  * @returns the commit and whether it's the branch's base, or `undefined` in
  * a repo with no commits.
  */
-export function readMergeBase(
-  repoRoot: string
-): { commit: string; isBranchBase: boolean } | undefined {
+export function readMergeBase(repoRoot: string):
+  | {
+      /**
+       * The commit the branch's changes are judged against, as a hash.
+       *
+       * @example "1a2b3c4d5e6f"
+       */
+      commit: string;
+
+      /**
+       * Whether it is where the branch left the base ref, not just `HEAD`.
+       *
+       * @example true
+       */
+      isBranchBase: boolean;
+    }
+  | undefined {
   const mergeBase = tryGit({
     args: ["merge-base", readBaseRef(repoRoot), "HEAD"],
     repoRoot,
@@ -962,8 +1013,11 @@ export function readMergeBase(
  *   file missing there reads as `undefined`, not as a failure.
  */
 export function readTextAt(params: {
+  /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+  /** The commit or ref to read the file at. @example "HEAD" */
   ref: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string | undefined> {
   const { filePath, ref, repoRoot } = params;
@@ -1094,10 +1148,12 @@ export function readWorkingPaths(repoRoot: string): Outcome<string[]> {
  * @returns its standard output.
  */
 export function runGit(params: {
+  /** The arguments to git, after `git`. @example ["status", "--porcelain"] */
   args: readonly string[];
 
   /** What to write to its stdin, closed without it. @example "1a2b3c4d…" */
   input?: string | undefined;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string {
   const { args, input, repoRoot } = params;
@@ -1138,10 +1194,20 @@ function describeGitFailure(error: unknown): string {
  * - Each commit's line follows an empty field, and its first path follows a
  *   newline, which a name of its own may also start with.
  */
-function readNamedCommits(
-  output: string
-): { commit: PathCommit; pathKeys: string[] }[] {
-  const commits: { commit: PathCommit; pathKeys: string[] }[] = [];
+function readNamedCommits(output: string): {
+  /** The commit, as its line reads. @example `{ hash: "1a2b…", … }` */
+  commit: PathCommit;
+
+  /** The keys of the paths it changed, by `toPathKey`. @example ["kb/a.md"] */
+  pathKeys: string[];
+}[] {
+  const commits: {
+    /** The commit, as its line reads. @example `{ hash: "1a2b…", … }` */
+    commit: PathCommit;
+
+    /** The keys of the paths it changed. @example ["kb/a.md"] */
+    pathKeys: string[];
+  }[] = [];
   let isCommitLine = false;
   let isFirstPath = false;
   let pathKeys: string[] = [];
@@ -1196,7 +1262,9 @@ function readPathCommit(line: string): PathCommit {
  *   reading.
  */
 function readStatusPaths(params: {
+  /** The paths to ask `git status` about. @example ["kb/a.md"] */
   pathspecs: readonly string[];
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<StatusPath[]> {
   const { pathspecs, repoRoot } = params;

@@ -402,7 +402,21 @@ function readCurrentEvents(parsed: ParsedFile): TrustEvent[] {
 }
 
 /** Read an event's `by` and `at` as text, or nothing when either is blank. */
-function readTrustEvent(event: { at: unknown; by: unknown }): TrustEvent[] {
+function readTrustEvent(event: {
+  /**
+   * The event's `at` node, a scalar when it holds a value.
+   *
+   * @example `new Scalar("2026-09-01T00:00:00Z")`
+   */
+  at: unknown;
+
+  /**
+   * The event's `by` node, a scalar when it holds a value.
+   *
+   * @example `new Scalar("human:jjloneman")`
+   */
+  by: unknown;
+}): TrustEvent[] {
   const at = readTimestamp(event.at);
   const by = readTimestamp(event.by);
 

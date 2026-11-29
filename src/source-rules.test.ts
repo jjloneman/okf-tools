@@ -18,7 +18,17 @@ const RECORD_PATH = "kb/notes/a.md";
 const GENERATED = `generated: { by: claude-code/1.0, at: ${GENERATED_AT} }`;
 
 /** A commit's hashes, by a letter, for a fabricated history. */
-function commit(letter: string): { hash: string; shortHash: string } {
+function commit(letter: string): {
+  /**
+   * The full hash, 40 characters.
+   *
+   * @example "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   */
+  hash: string;
+
+  /** The short hash, 7 characters. @example "aaaaaaa" */
+  shortHash: string;
+} {
   return { hash: letter.repeat(40), shortHash: letter.repeat(7) };
 }
 

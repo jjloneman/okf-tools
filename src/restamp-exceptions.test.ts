@@ -62,8 +62,13 @@ describe("listExceptions", () => {
   });
 
   test.each<{
+    /** What the row lists. @example "one edit alone" */
     description: string;
+
+    /** The edits to list. @example ["a", "b"] */
     edits: NonEmptyList<string>;
+
+    /** The phrase they read as. @example "a or b, or both" */
     expected: string;
   }>([
     { description: "one edit alone", edits: ["a"], expected: "a" },
@@ -102,8 +107,13 @@ describe("listReorders", () => {
   });
 
   test.each<{
+    /** What the row lists. @example "one reorder" */
     description: string;
+
+    /** The phrase they read as. @example "a reorder of a" */
     expected: string;
+
+    /** The objects reordered, each opening with `of`. @example ["of a"] */
     objects: NonEmptyList<string>;
   }>([
     {

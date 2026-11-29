@@ -150,7 +150,10 @@ function linkArb(target: string): fc.Arbitrary<Piece[]> {
 
 /** Build one record at `filePath`, linking to some of `targets`. */
 function recordArb(params: {
+  /** The record's path from the bundle root. @example "a/x.md" */
   filePath: string;
+
+  /** The paths the record may link to. @example ["a/x.md", "b/y.md"] */
   targets: readonly string[];
 }): fc.Arbitrary<RecordModel> {
   const { filePath, targets } = params;
@@ -204,9 +207,26 @@ const BUNDLE_ARB: fc.Arbitrary<RecordModel[]> = fc
  * @returns each path piece's text as rewritten, or why the kept text changed.
  */
 function readRewrites(params: {
+  /** The pieces the record was written from. @example [] */
   pieces: readonly Piece[];
+
+  /** The record's text after the plan. @example "[L](x.md)" */
   text: string;
-}): { isOk: false; reason: string } | { isOk: true; paths: string[] } {
+}):
+  | {
+      /** Whether the kept text held; `false` here. @example false */
+      isOk: false;
+
+      /** What changed in the kept text. @example `extra text after 9` */
+      reason: string;
+    }
+  | {
+      /** Whether the kept text held; `true` here. @example true */
+      isOk: true;
+
+      /** Each path piece's text as rewritten. @example ["../a/x.md"] */
+      paths: string[];
+    } {
   const { pieces, text } = params;
   const paths: string[] = [];
   let cursor = 0;

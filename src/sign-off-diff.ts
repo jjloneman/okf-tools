@@ -122,8 +122,16 @@ export type SignOffReport = {
  *   the cursor or erase lines of the review.
  */
 export function describeSignOffDiff(params: {
+  /**
+   * The diff to word, as `readSignOffDiff` found it.
+   *
+   * @example `{ kind: "diff", … }`
+   */
   diff: SignOffDiff;
+
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+  /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): SignOffReport {
   const { body, heading } = wordSignOffDiff(params);
@@ -151,9 +159,13 @@ export function describeSignOffDiff(params: {
  *   whole record is shown.
  */
 export function readSignOffDiff(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+  /** The record's text on disk. @example "---…" */
   text: string;
+  /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): Outcome<SignOffDiff> {
   const { filePath, repoRoot, text, verifiedBy } = params;
@@ -266,7 +278,14 @@ function escapeControlCharacters(text: string): string {
  * same time to the second, however it's written.
  */
 function isSameTime(params: {
+  /**
+   * The time the commit's sign-off holds, when it holds one.
+   *
+   * @example "2026-10-02T13:30:00Z"
+   */
   committedAt: Timestamp | undefined;
+
+  /** The time of the sign-off on disk. @example "2026-10-02T13:30:00Z" */
   signedAt: Timestamp;
 }): boolean {
   const { committedAt, signedAt } = params;
@@ -296,9 +315,13 @@ function isSameTime(params: {
  * record, or holds it with no frontmatter.
  */
 function readCommittedSummary(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+  /** The commit to read the record at. @example "1a2b3c4" */
   ref: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+  /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): Outcome<RecordSummary | undefined> {
   const { filePath, ref, repoRoot, verifiedBy } = params;
@@ -324,8 +347,11 @@ function toSeconds(time: DateTime): number {
 
 /** Word a record's `SignOffDiff` before its control characters are escaped. */
 function wordSignOffDiff(params: {
+  /** The diff to word. @example `{ kind: "diff", … }` */
   diff: SignOffDiff;
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+  /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): SignOffReport {
   const { diff, filePath, verifiedBy } = params;

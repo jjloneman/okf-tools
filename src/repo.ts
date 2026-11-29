@@ -160,7 +160,14 @@ const WRITE_FLAGS =
  * @returns the bundle, or `undefined` when none holds it.
  */
 export function findBundleDir(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /**
+   * The path from the repo root to find the bundle of.
+   *
+   * @example "docs/decisions/a.md"
+   */
   filePath: string;
 }): string | undefined {
   const { bundleDirs, filePath } = params;
@@ -176,7 +183,10 @@ export function findBundleDir(params: {
  * @returns the real path, or `undefined` when it's the path itself.
  */
 export function findLinkedPath(params: {
+  /** The path from the repo root to resolve. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string | undefined {
   const { filePath, repoRoot } = params;
@@ -194,7 +204,14 @@ export function findLinkedPath(params: {
  * @returns the bundle, or `undefined` when none holds it.
  */
 export function findOwningBundle(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /**
+   * The path from the repo root to find the bundle of.
+   *
+   * @example "docs/decisions/a.md"
+   */
   filePath: string;
 }): string | undefined {
   const { bundleDirs, filePath } = params;
@@ -219,8 +236,17 @@ export function findOwningBundle(params: {
  *   throws, for `applyVerification` to report.
  */
 export function isRecordUnchanged(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
+  /**
+   * The text the record should still hold.
+   *
+   * @example `"---\ntype: Decision\n---\n"`
+   */
   text: string;
 }): boolean {
   const { filePath, repoRoot, text } = params;
@@ -244,7 +270,10 @@ export function isRecordUnchanged(params: {
  *   is unknown.
  */
 export function listBundleChanges(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<ChangedPaths> {
   const { bundleDirs, repoRoot } = params;
@@ -302,9 +331,21 @@ export function listBundleChanges(params: {
  * has no frontmatter.
  */
 export function loadCandidate(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /**
+   * Whether to load the records for a report, skipping the refusals an edit
+   * would need.
+   *
+   * @example true
+   */
   isReadOnly?: boolean | undefined;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
+  /** The actor each state is read for. @example "human:jjloneman" */
   verifiedBy: string;
 }): LoadedRecord {
   const { filePath, isReadOnly = false, repoRoot, verifiedBy } = params;
@@ -400,10 +441,28 @@ export function loadCandidate(params: {
  * - `isReadOnly` loads them for a report, as `loadCandidate` says.
  */
 export function loadCandidates(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /**
+   * The globs, from the repo root, of the files to leave out.
+   *
+   * @example ["docs/decisions/drafts/**"]
+   */
   excludeGlobs: readonly string[];
+
+  /**
+   * Whether to load the records for a report, skipping the refusals an edit
+   * would need.
+   *
+   * @example true
+   */
   isReadOnly?: boolean | undefined;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
+  /** The actor each state is read for. @example "human:jjloneman" */
   verifiedBy: string;
 }): Outcome<LoadedRecords> {
   const { bundleDirs, excludeGlobs, repoRoot } = params;
@@ -467,11 +526,31 @@ export function loadCandidates(params: {
  *   instead; under `isReadOnly`, only the first four are.
  */
 export function loadCandidatesAt(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /**
+   * The globs, from the repo root, of the files to leave out.
+   *
+   * @example ["docs/decisions/drafts/**"]
+   */
   excludeGlobs: readonly string[];
+
+  /** The records' paths from the repo root. @example ["docs/decisions/a.md"] */
   filePaths: readonly string[];
+
+  /**
+   * Whether to load the records for a report, skipping the refusals an edit
+   * would need.
+   *
+   * @example true
+   */
   isReadOnly?: boolean | undefined;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
+  /** The actor each state is read for. @example "human:jjloneman" */
   verifiedBy: string;
 }): LoadedRecords {
   const {
@@ -543,7 +622,14 @@ export function matchExcluded(
  *   differ from the disk's in Unicode form.
  */
 export function orderRecordPaths(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /**
+   * The paths from the repo root to order.
+   *
+   * @example ["docs/decisions/b.md", "docs/decisions/a.md"]
+   */
   filePaths: Iterable<string>;
 }): string[] {
   const { bundleDirs, filePaths } = params;
@@ -577,7 +663,10 @@ export function orderRecordPaths(params: {
  *   exactly the bytes read.
  */
 export function readRecordText(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string {
   const { filePath, repoRoot } = params;
@@ -603,7 +692,10 @@ export function readRecordText(params: {
  *   reached through a symlink, since git won't commit a path beyond one.
  */
 export function resolveBundleDirs(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string[]> {
   const { bundleDirs, repoRoot } = params;
@@ -663,10 +755,27 @@ export function resolveBundleDirs(params: {
  * - The same file named twice is kept once.
  */
 export function resolveRecordPaths(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /** The folder relative paths are resolved from. @example "/repo/docs" */
   cwd: string;
+
+  /**
+   * The globs, from the repo root, of the files to leave out.
+   *
+   * @example ["docs/decisions/drafts/**"]
+   */
   excludeGlobs: readonly string[];
+
+  /**
+   * The record paths as typed, relative to `cwd`.
+   *
+   * @example ["decisions/a.md"]
+   */
   recordPaths: readonly string[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string[]> {
   const { bundleDirs, cwd, excludeGlobs, recordPaths, repoRoot } = params;
@@ -731,7 +840,14 @@ export function resolveRecordPaths(params: {
  *   restore is named, so the person knows which are left changed.
  */
 export function writeRecords(params: {
+  /**
+   * The records' edits, each with its original and new text.
+   *
+   * @example `[{ filePath: "docs/decisions/a.md", … }]`
+   */
   edits: readonly RecordEdit[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<undefined> {
   const { edits, repoRoot } = params;
@@ -781,8 +897,21 @@ export function writeRecords(params: {
  * @returns the index's spelling, or `undefined` when it holds none.
  */
 function findIndexSpelling(params: {
+  /**
+   * The path to spell, a file or a folder, from the repo root.
+   *
+   * @example "docs/decisions/a.md"
+   */
   filePath: string;
+
+  /**
+   * Git's index, read as a tree.
+   *
+   * @example `{ entries: new Map(…), paths: new Set(…) }`
+   */
   index: GitIndex;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string | undefined {
   const { filePath, index, repoRoot } = params;
@@ -806,7 +935,18 @@ function findIndexSpelling(params: {
  * through, or it can be read and holds the given text.
  */
 function holdsText(params: {
+  /**
+   * The record's path, as an absolute path.
+   *
+   * @example "/repo/docs/decisions/a.md"
+   */
   filePath: string;
+
+  /**
+   * The record's text before it was edited.
+   *
+   * @example `"---\ntype: Decision\n---\n"`
+   */
   originalText: string;
 }): boolean {
   const { filePath, originalText } = params;
@@ -826,7 +966,10 @@ function holdsText(params: {
  * macOS takes both forms for one file.
  */
 function includesPath(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /** The paths to look through. @example ["docs/decisions/a.md"] */
   filePaths: readonly string[];
 }): boolean {
   const { filePath, filePaths } = params;
@@ -852,8 +995,17 @@ function isDirectory(directory: string): boolean {
  *   alike.
  */
 function isDiskSpelling(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /**
+   * The index's spelling of the path, from the repo root.
+   *
+   * @example "docs/decisions/A.md"
+   */
   indexPath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): boolean {
   const { filePath, indexPath, repoRoot } = params;
@@ -887,7 +1039,17 @@ function isFile(filePath: string): boolean {
  * Whether a path key is inside a bundle, at any depth; the repo root, `.`,
  * holds every path.
  */
-function isInsideBundle(params: { bundleDir: string; key: string }): boolean {
+function isInsideBundle(params: {
+  /** The bundle's folder, from the repo root. @example "docs/decisions" */
+  bundleDir: string;
+
+  /**
+   * The path key to test, from the repo root.
+   *
+   * @example "docs/decisions/a.md"
+   */
+  key: string;
+}): boolean {
   const { bundleDir, key } = params;
 
   return bundleDir === "." || key.startsWith(`${toPathKey(bundleDir)}/`);
@@ -899,7 +1061,10 @@ function isInsideBundle(params: { bundleDir: string; key: string }): boolean {
  * reserves at every level.
  */
 function isRecordName(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /** The path from the repo root to test. @example "docs/decisions/a.md" */
   filePath: string;
 }): boolean {
   const { bundleDirs, filePath } = params;
@@ -919,9 +1084,20 @@ function isRecordName(params: {
  * file on disk.
  */
 function isRecordPath(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /**
+   * Whether a path from the repo root is left out by `excludeGlobs`.
+   *
+   * @example `(filePath) => filePath.endsWith("draft.md")`
+   */
   isExcluded: (filePath: string) => boolean;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): boolean {
   const { filePath, isExcluded, repoRoot } = params;
@@ -945,9 +1121,24 @@ function isRecordPath(params: {
  * - Throws when a folder can't be listed.
  */
 function listFiles(params: {
+  /** The folder to list, from the repo root. @example "docs/decisions" */
   folder: string;
+
+  /**
+   * Whether a path from the repo root is left out by `excludeGlobs`.
+   *
+   * @example `(filePath) => filePath.endsWith("draft.md")`
+   */
   isExcluded: (filePath: string) => boolean;
+
+  /**
+   * Whether a folder from the repo root is skipped, with everything in it.
+   *
+   * @example `(folder) => folder === "docs/decisions/sub"`
+   */
   isSkipped: (folder: string) => boolean;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string[] {
   const { folder, isExcluded, isSkipped, repoRoot } = params;
@@ -975,7 +1166,10 @@ function listFiles(params: {
  * - Throws when the path is gone.
  */
 function readDiskSpelling(params: {
+  /** The path to spell, from the repo root. @example "docs/Decisions/a.md" */
   filePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string {
   const { filePath, repoRoot } = params;
@@ -1028,7 +1222,17 @@ function readListedState(summary: RecordTimes): RecordState {
  * Read the disk's spelling of a path's last name, in case and Unicode form,
  * resolving it through the disk.
  */
-function readRealName(params: { filePath: string; repoRoot: string }): string {
+function readRealName(params: {
+  /**
+   * The path from the repo root to read the last name of.
+   *
+   * @example "docs/A.md"
+   */
+  filePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): string {
   const { filePath, repoRoot } = params;
 
   return path.basename(realpathSync.native(path.join(repoRoot, filePath)));
@@ -1044,7 +1248,14 @@ function readRealName(params: { filePath: string; repoRoot: string }): string {
  * @returns why each record that couldn't be restored wasn't, naming it.
  */
 function restoreRecords(params: {
+  /**
+   * The records' edits, each with its original and new text.
+   *
+   * @example `[{ filePath: "docs/decisions/a.md", … }]`
+   */
   edits: readonly RecordEdit[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string[] {
   const { edits, repoRoot } = params;
@@ -1087,9 +1298,25 @@ function restoreRecords(params: {
  *   `spellListedPath`), which may be gone, as a deleted file is.
  */
 function spellForGit(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /**
+   * Git's index, read as a tree.
+   *
+   * @example `{ entries: new Map(…), paths: new Set(…) }`
+   */
   index: GitIndex;
+
+  /**
+   * Reads the disk's spelling of a path's last name, for one the index
+   * doesn't hold.
+   *
+   * @example `(givenPath) => path.posix.basename(givenPath)`
+   */
   readName: (givenPath: string) => string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string {
   const { filePath, index, readName, repoRoot } = params;
@@ -1112,8 +1339,17 @@ function spellForGit(params: {
  * (see `spellForGit`), keeping as given each name the index doesn't hold.
  */
 function spellListedPath(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /**
+   * Git's index, read as a tree.
+   *
+   * @example `{ entries: new Map(…), paths: new Set(…) }`
+   */
   index: GitIndex;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string {
   return spellForGit({
@@ -1156,7 +1392,14 @@ function toPosixPath(relativePath: string): string {
  * @returns the path, or `undefined` when it's outside the repo.
  */
 function toRepoPath(params: {
+  /**
+   * The absolute path to express from the repo root.
+   *
+   * @example "/repo/docs/decisions/a.md"
+   */
   absolutePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string | undefined {
   const { absolutePath, repoRoot } = params;
@@ -1178,7 +1421,13 @@ function toRepoPath(params: {
  * Write a record's text in place, refusing a symlink at its name, which
  * fails with `ELOOP` rather than edit the file the link points to.
  */
-function writeRecordFile(params: { filePath: string; text: string }): void {
+function writeRecordFile(params: {
+  /** The record's path, as an absolute path. @example "/repo/docs/a.md" */
+  filePath: string;
+
+  /** The text to write. @example `"---\ntype: Decision\n---\n"` */
+  text: string;
+}): void {
   const { filePath, text } = params;
   const descriptor = openSync(filePath, WRITE_FLAGS);
 
@@ -1204,8 +1453,13 @@ const CREATE_FLAGS =
  *   leaves nothing behind.
  */
 export function createRecordFile(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
+  /** The new record's text. @example `"---\ntype: Decision\n---\n"` */
   text: string;
 }): Outcome<undefined> {
   const { filePath, repoRoot, text } = params;
@@ -1247,7 +1501,10 @@ export function createRecordFile(params: {
  * @returns why it couldn't be removed, or `undefined` once it's gone.
  */
 export function removeRecordFile(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string | undefined {
   const { filePath, repoRoot } = params;
@@ -1277,10 +1534,27 @@ export function removeRecordFile(params: {
  *   name is kept as typed.
  */
 export function resolveNewRecordPath(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /** The folder relative paths are resolved from. @example "/repo/docs" */
   cwd: string;
+
+  /**
+   * The globs, from the repo root, of the files to leave out.
+   *
+   * @example ["docs/decisions/drafts/**"]
+   */
   excludeGlobs: readonly string[];
+
+  /**
+   * The new record's path as typed, relative to `cwd`.
+   *
+   * @example "decisions/b.md"
+   */
   recordPath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string> {
   const { bundleDirs, cwd, excludeGlobs, recordPath, repoRoot } = params;

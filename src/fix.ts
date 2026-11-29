@@ -156,7 +156,10 @@ export function applyFixes(params: {
  *   finding names, never one `okf.exclude` leaves out.
  */
 function findJudgedIndexes(params: {
+  /** The checked bundles, whose indexes the rules judged. @example [] */
   bundles: readonly CheckedBundle[];
+
+  /** The findings to fix, as `okf check` reported them. @example [] */
   findings: readonly CheckFinding[];
 }): string[] {
   const { bundles, findings } = params;
@@ -191,7 +194,14 @@ function findJudgedIndexes(params: {
  * @returns the problem, worded to follow the file's path, or `undefined`.
  */
 function findWriteProblem(params: {
+  /**
+   * The planned edit, with the text the check read.
+   *
+   * @example `{ filePath: "docs/decisions/a.md", … }`
+   */
   edit: RecordEdit;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string | undefined {
   const { edit, repoRoot } = params;
@@ -220,10 +230,29 @@ function findWriteProblem(params: {
  * - `tags-layout` has a fix only for `block`; a flow list stays a finding.
  */
 function planRecordFixes(params: {
+  /** The checked bundles, whose records the fixes plan for. @example [] */
   bundles: readonly CheckedBundle[];
+
+  /** The findings to fix, as `okf check` reported them. @example [] */
   findings: readonly CheckFinding[];
+
+  /**
+   * The house rules `okf.rules` turned on, with their options.
+   *
+   * @example `{}`
+   */
   houseRules: HouseRules;
-}): { edits: RecordEdit[]; refusals: string[] } {
+}): {
+  /** The records' planned edits. @example [] */
+  edits: RecordEdit[];
+
+  /**
+   * Each record left alone, by its path and why it wasn't fixed.
+   *
+   * @example ["docs/decisions/a.md: `tags` is an alias"]
+   */
+  refusals: string[];
+} {
   const { bundles, findings, houseRules } = params;
   const isBlockLayout = houseRules["tags-layout"]?.layout === "block";
   const keyOrder = houseRules["key-order"]?.order;

@@ -185,9 +185,16 @@ export function createGitHubClient({
     method,
     path,
   }: {
+    /** The `Accept` header to send. @example "application/vnd.github+json" */
     accept: string;
+
+    /** The JSON body to send, if any. @example `{ title: "A title" }` */
     body?: unknown;
+
+    /** The HTTP method. @example "GET" */
     method: "GET" | "POST";
+
+    /** The path under the API root. @example "/repos/o/r/issues" */
     path: string;
   }): Promise<Failure | RawAnswer> {
     try {
@@ -221,8 +228,21 @@ export function createGitHubClient({
     method,
     path,
   }: {
+    /**
+     * The raw answer to interpret.
+     *
+     * @example `{ isOk: true, status: 200, text: "[]" }`
+     */
     answer: RawAnswer;
+
+    /** The HTTP method the request used. @example "GET" */
     method: "GET" | "POST";
+
+    /**
+     * The path the request used, for failure messages.
+     *
+     * @example "/repos/o/r"
+     */
     path: string;
   }): Failure | JsonAnswer {
     if (answer.status === 404 && method === "GET") {

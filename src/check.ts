@@ -340,7 +340,13 @@ export function runCheck(params: {
 }
 
 /** Word a count with its noun, plural unless it's one. */
-function count(params: { noun: string; total: number }): string {
+function count(params: {
+  /** The word counted. @example "error" */
+  noun: string;
+
+  /** How many there are. @example 3 */
+  total: number;
+}): string {
   const { noun, total } = params;
 
   return `${total} ${noun}${total === 1 ? "" : "s"}`;
@@ -364,8 +370,11 @@ function escapeProperty(text: string): string {
  * followed, since OKF never follows one out of the bundle (§3.2).
  */
 function isInsideOnDisk(params: {
+  /** The bundle's folder from the repo root. @example "docs/decisions" */
   bundleDir: string;
+  /** The file's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): boolean {
   const { bundleDir, filePath, repoRoot } = params;
@@ -419,7 +428,13 @@ function isReviewDraft(finding: CheckFinding): boolean {
  * `toPathKey`.
  */
 function listCitingKeys(
-  cited: readonly { file: CheckedFile; paths: readonly string[] }[]
+  cited: readonly {
+    /** The record, as read. @example `{ filePath: "docs/a.md", … }` */
+    file: CheckedFile;
+
+    /** The paths in the repo its `sources` cite. @example `["src/a.ts"]` */
+    paths: readonly string[];
+  }[]
 ): Set<string> {
   return new Set(
     cited
@@ -677,9 +692,35 @@ function listUnseenCommits(params: {
   const groups = new Map<
     string,
     {
+      /**
+       * The full hashes of the commits that may be unseen, for the records in
+       * this group.
+       *
+       * @example `new Set(["1a2b3c4d…"])`
+       */
       candidates: Set<string>;
+
+      /**
+       * The full hashes of the commits that re-stamped or signed off these
+       * records, newest first.
+       *
+       * @example `["1a2b3c4d…"]`
+       */
       from: string[];
-      records: { filePath: string; lastSeen: FileChange["commit"] }[];
+
+      /**
+       * The records in the group, each with the last commit of its history
+       * that re-stamped or signed it off.
+       *
+       * @example `[{ filePath: "docs/a.md", lastSeen: undefined }]`
+       */
+      records: {
+        /** The record's path from the repo root. @example "docs/a.md" */
+        filePath: string;
+
+        /** That commit, when there is one. @example undefined */
+        lastSeen: FileChange["commit"];
+      }[];
     }
   >();
 
@@ -808,11 +849,38 @@ function placeCommits(params: {
  *   `HEAD` when there's no base to diff against.
  */
 function readBundles(context: BundleContext): Outcome<{
+  /**
+   * Every bundle, with the Markdown files it holds.
+   *
+   * @example `[{ bundleDir: "docs", files: [] }]`
+   */
   bundles: CheckedBundle[];
+
+  /**
+   * The files changed since the base, each as its `toPathKey`.
+   *
+   * @example `new Set(["docs/a.md"])`
+   */
   changedKeys: ReadonlySet<string>;
+
+  /**
+   * The records citing a changed file, each as its `toPathKey`.
+   *
+   * @example `new Set(["docs/b.md"])`
+   */
   citingKeys: ReadonlySet<string>;
+
+  /** Whether there is a base branch to diff against. @example true */
   hasBase: boolean;
+
+  /**
+   * The reasons a path's history couldn't be read.
+   *
+   * @example `["Couldn't read the history of docs/a.md: …"]`
+   */
   historyFailures: string[];
+
+  /** The files that couldn't be read, with why. @example `[]` */
   skipped: CheckSkipped[];
 }> {
   const { bundleDirs, excludeGlobs, repoRoot } = context;
@@ -1021,16 +1089,21 @@ function readHistory(params: {
     hasHead,
     repoRoot,
   });
-  const read: { changes: Outcome<PathChanges>; filePath: string }[] =
-    together.isOk
-      ? together.value.paths.map(({ changes, filePath }) => ({
-          changes: { isOk: true, value: changes },
-          filePath,
-        }))
-      : uniquePaths.map((filePath) => ({
-          changes: listPathChanges({ filePath, hasHead, repoRoot }),
-          filePath,
-        }));
+  const read: {
+    /** What reading the path's history gave. @example `{ isOk: true, … }` */
+    changes: Outcome<PathChanges>;
+
+    /** The path from the repo root. @example "docs/a.md" */
+    filePath: string;
+  }[] = together.isOk
+    ? together.value.paths.map(({ changes, filePath }) => ({
+        changes: { isOk: true, value: changes },
+        filePath,
+      }))
+    : uniquePaths.map((filePath) => ({
+        changes: listPathChanges({ filePath, hasHead, repoRoot }),
+        filePath,
+      }));
 
   for (const { changes, filePath } of read) {
     if (!changes.isOk) {

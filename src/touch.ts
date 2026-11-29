@@ -23,7 +23,18 @@ import { loadCandidate, resolveRecordPaths, writeRecords } from "./repo.ts";
  *   bundles, a record refuses, or a write fails.
  */
 export function runTouch(params: {
+  /**
+   * The repo, config, and bundles `okf` resolved.
+   *
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   */
   context: BundleContext;
+
+  /**
+   * The flags and record paths the command was given.
+   *
+   * @example `{ by: "claude-code/claude-opus-5-5", … }`
+   */
   options: TouchOptions;
 }): ExitCode {
   const { context, options } = params;

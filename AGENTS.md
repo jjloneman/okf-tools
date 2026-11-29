@@ -92,6 +92,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - **Dates go through luxon.**
 - **Comments say only _why_.** A comment of three lines or more is a block comment: a lead sentence, then `-` bullets.
 - **TSDoc every export**, and give every property of a named type its own doc comment with one `@example`.
+  - `jsdoc/require-jsdoc` fails a missing one on an export, a function declaration, or any property of a type, an inline literal's included, such as a function's object parameter or a return type; it can't tell whether the doc is right, so a reviewer still reads it.
 - **American English** in all prose.
 
 ## ✍️ Commit conventions
@@ -131,6 +132,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 ## ✅ Pre-commit checks
 
 - Run `pnpm check` before committing; it rewrites files, so read the diff after.
+  - It ends with `pnpm okf:check`, `okf check --strict` on both bundles, the check CI runs, though against `origin/HEAD` rather than the pull request's base, so a record left unstamped after a file it cites changed fails here as `T007`, not first in CI. An `okf touch` clears it before the code is committed, and the re-stamp can wait uncommitted for a commit of its own.
 - `pnpm install` points `core.hooksPath` at `.githooks/`: `pre-commit` lints and formats the staged files, and `pre-push` typechecks the project.
 - Don't bypass the hooks (`--no-verify`) without the owner's approval.
 
@@ -227,7 +229,7 @@ Why the package works the way it does is recorded in [docs/decisions/](docs/deci
 - One Markdown file per decision, listed in [docs/decisions/index.md](docs/decisions/index.md), with tags from its vocabulary; after adding, removing or retitling one, run `pnpm okf:index` to rewrite its line.
 - **Base a record on the code and the closed threads**, not on memory: re-read the code before stating a flag, an exit code, or a fallback order, and date-stamp facts that can drift ("as of 2026-11-11").
 - **Link every issue or PR a record's body cites as `#N` in its `## Links` section**, with a line on what it settled; the `issue-links` house rule fails one that no link points to, and `okf format` can't fix it.
-- **Cite each code or config file a record was written from in its `sources`**, with `resource` relative to the record's folder (`../../src/git.ts`) and a footnote on the claim it supports, so `okf check` warns (`T007`) when one changes after the record was written or signed off. Cite files, or a folder only when the record covers all of it; not `README.md`, `AGENTS.md` or `package.json`, which change in most PRs or in every release, and not `src/options.ts` or `src/cli.ts`, which nearly every feature touches.
+- **Cite each code or config file a record was written from in its `sources`**, with `resource` relative to the record's folder (`../../src/git.ts`) and a footnote on the claim it supports, so `okf check` warns (`T007`) when one changes after the record was written or signed off. Cite files, or a folder only when the record covers all of it; not `README.md`, `AGENTS.md` or `package.json`, which change in most PRs or in every release, and not `src/options.ts`, `src/cli.ts` or `src/check.ts`, which nearly every feature, or every `okf check` feature, touches; name such a file in the record's prose instead.
 - **An agent writes a record as `status: draft`** and records itself in `generated`, as `<producer>/<version>` (`claude-code/<claude --version>` or `claude-code/<model-id>`); it never adds a `verified` entry on its own.
 - **An agent verifies only when the owner asks**, with `pnpm okf:verify --yes <paths>`, naming the files rather than passing `--changed` unless the owner asked for every changed record.
 - **Check a record's `verified` before changing the behavior it describes:**

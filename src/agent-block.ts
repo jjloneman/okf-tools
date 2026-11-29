@@ -284,9 +284,21 @@ function findMarkerLines(params: {
    * @example `"<!-- okf:start -->\n…"`
    */
   text: string;
-}): { end: number; start: number }[] {
+}): {
+  /** The offset past the line's break, or the text's end. @example 19 */
+  end: number;
+
+  /** The offset of the line's first character. @example 0 */
+  start: number;
+}[] {
   const { marker, text } = params;
-  const lines: { end: number; start: number }[] = [];
+  const lines: {
+    /** The offset past the line's break, or the text's end. @example 19 */
+    end: number;
+
+    /** The offset of the line's first character. @example 0 */
+    start: number;
+  }[] = [];
   let start = 0;
 
   while (start <= text.length) {

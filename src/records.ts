@@ -97,7 +97,10 @@ export type RecordEdit = {
  *   depth, so records in a bundle's subfolders share its scope.
  */
 export function buildCommitMessage(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /** The records chosen for sign-off. @example [candidate] */
   selected: readonly Candidate[];
 }): string {
   const { selected } = params;
@@ -156,10 +159,19 @@ export function needsSignOff(candidate: Candidate): boolean {
  * - A caller treats any failure as "edit nothing".
  */
 export function prepareEdits(params: {
+  /** The sign-off time, in UTC. @example "2026-11-25T21:24:51Z" */
   at: string;
+
+  /** The records chosen for sign-off. @example [candidate] */
   candidates: readonly Candidate[];
+
+  /** The `--stale-in` duration to set `stale_after` by. @example "P90D" */
   staleIn: string | undefined;
+
+  /** How a new `verified` entry is laid out. @example "match" */
   style: EntryStyle;
+
+  /** Who is signing off. @example "human:jjloneman" */
   verifiedBy: string;
 }): PreparedEdits {
   const { at, candidates, staleIn, style, verifiedBy } = params;
@@ -191,7 +203,14 @@ export function prepareEdits(params: {
  * its `verified`, where a sign-off has just put one.
  */
 export function writeStaleAfter(params: {
+  /**
+   * The time after which the sign-off goes stale.
+   *
+   * @example "2027-02-23T21:24:51Z"
+   */
   staleAfter: Timestamp;
+
+  /** The signed-off record's text. @example `"---\ntype: Decision\n---\n"` */
   text: string;
 }): RecordVerification {
   const { staleAfter, text } = params;
@@ -212,7 +231,13 @@ export function writeStaleAfter(params: {
  * Add an ISO 8601 duration, which `--stale-in` checked, to a sign-off time,
  * in UTC to the second.
  */
-function addDuration(params: { at: Timestamp; duration: string }): Timestamp {
+function addDuration(params: {
+  /** The sign-off time to add to. @example "2026-11-25T21:24:51Z" */
+  at: Timestamp;
+
+  /** The ISO 8601 duration to add. @example "P90D" */
+  duration: string;
+}): Timestamp {
   const { at, duration } = params;
 
   return DateTime.fromISO(at, { zone: "utc" })

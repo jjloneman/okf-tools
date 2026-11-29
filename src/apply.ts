@@ -168,10 +168,22 @@ export type VerificationPlan = {
  *   person confirmed, not when the checklist opened.
  */
 export function applyVerification(params: {
+  /**
+   * The run's settings: where the repo is, whether to commit, how long a
+   * sign-off lasts, and who signs.
+   *
+   * @example `{ repoRoot: "/repo", shouldCommit: true, … }`
+   */
   context: Pick<
     RunContext,
     "repoRoot" | "shouldCommit" | "staleIn" | "style" | "verifiedBy"
   >;
+
+  /**
+   * The plan to apply, as `planVerification` made it.
+   *
+   * @example `{ candidates: [], … }`
+   */
   plan: VerificationPlan;
 }): ApplyOutcome {
   const { context, plan } = params;
@@ -279,7 +291,18 @@ export function describeDirtyPaths(dirtyPaths: readonly string[]): string {
  *   before: skipped as already verified.
  */
 export function findUncommittedSignOffs(params: {
+  /**
+   * The chosen records, whose sign-offs are checked against `HEAD`.
+   *
+   * @example `[]`
+   */
   candidates: readonly Candidate[];
+
+  /**
+   * The run's settings: the repo's root and who signs.
+   *
+   * @example `{ repoRoot: "/repo", verifiedBy: "human:jjloneman" }`
+   */
   context: Pick<RunContext, "repoRoot" | "verifiedBy">;
 }): Outcome<UncommittedSignOffs> {
   const { candidates, context } = params;
@@ -356,9 +379,28 @@ export function findUncommittedSignOffs(params: {
  *   warned about only when it changed by more than the sign-off.
  */
 export function planVerification(params: {
+  /**
+   * The run's settings: the bundle directories and whether to commit.
+   *
+   * @example `{ bundleDirs: ["/repo/docs"], shouldCommit: true }`
+   */
   context: Pick<RunContext, "bundleDirs" | "shouldCommit">;
+
+  /** The records the person chose to verify. @example `[]` */
   selected: readonly Candidate[];
+
+  /**
+   * What `git status` reported for the records, each as its `toPathKey`.
+   *
+   * @example `new Set(["docs/decisions/a.md"])`
+   */
   statusPaths: ReadonlySet<string>;
+
+  /**
+   * The records already signed off but not committed, when there are any.
+   *
+   * @example `{ paths: new Set(), signOffOnlyPaths: new Set() }`
+   */
   uncommitted?: UncommittedSignOffs;
 }): VerificationPlan {
   const {
@@ -399,7 +441,18 @@ export function planVerification(params: {
  *   exactly when the state comes out `changed`.
  */
 function isLater(params: {
+  /**
+   * The record as `HEAD` holds it, whose sign-off is the one compared with.
+   *
+   * @example `{ … }`
+   */
   earlier: RecordSummary;
+
+  /**
+   * The sign-off time of the record on disk, tested as later than `earlier`'s.
+   *
+   * @example "2026-11-28T00:00:00Z"
+   */
   later: Timestamp;
 }): boolean {
   const { earlier, later } = params;
@@ -421,9 +474,20 @@ function isLater(params: {
  *   it out.
  */
 function isSignOffOf(params: {
+  /**
+   * The sign-off time the record on disk holds, replayed against `HEAD`'s
+   * text.
+   *
+   * @example "2026-11-28T00:00:00Z"
+   */
   at: Timestamp;
+
+  /** The record's text as `HEAD` holds it. @example "---…" */
   headText: string;
+
+  /** The record's text on disk. @example "---…" */
   text: string;
+  /** Who signs, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): boolean {
   const { at, headText, text, verifiedBy } = params;
