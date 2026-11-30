@@ -63,10 +63,10 @@ const STEPS = [
   "**What to do next** (pick one):",
   "",
   "- **To sign off again,** run `okf verify` and push. The next CI run resolves this thread.",
-  "- **To leave the record unsigned,** reply with the line below, then resolve this thread. It stays resolved until the record changes again.",
+  "- **To leave the record as a draft,** reply with the line below, adding why if it helps, then resolve this thread. It stays resolved until the record changes again.",
   "",
   "  ```text",
-  "  🚫 Intentionally leaving this record unsigned.",
+  "  📝 Leaving this record as a draft on purpose.",
   "  ```",
 ];
 
@@ -221,7 +221,7 @@ describe("wordComment", () => {
     // Then - one step, and why there's no other
     expect(body.split("\n").slice(8)).toStrictEqual([
       "",
-      "**What to do next:** check the record against `src/a.ts`, then run `okf verify` and push. The next CI run resolves this thread. This repo blocks drafts with `okf.drafts: block`, so the record can't merge unsigned.",
+      "**What to do next:** check the record against `src/a.ts`, then run `okf verify` and push. The next CI run resolves this thread. This repo blocks drafts with `okf.drafts: block`, so the record can't merge as a draft.",
       "",
       "<!-- okf-check: kb%2Fa.md T001 aaaa1111 -->",
     ]);

@@ -180,11 +180,11 @@ const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
 const OUTDATED = `That sign-off no longer covers the record ([§5.3](${SPEC_URL})), so its status is back to **draft**.`;
 
 /**
- * The line a reply holds to say a draft merges unsigned on purpose.
+ * The line a reply holds to say a record merges as a draft on purpose.
  *
  * - It's for people to read: a run reads only a thread's first comment.
  */
-const UNSIGNED_REPLY = "🚫 Intentionally leaving this record unsigned.";
+const DRAFT_REPLY = "📝 Leaving this record as a draft on purpose.";
 
 /** The same, in the past tense, for a resolved thread's original report. */
 const WAS_OUTDATED = `That sign-off no longer covered the record ([§5.3](${SPEC_URL})), so its status went back to **draft**.`;
@@ -447,9 +447,9 @@ const ONE_STEP_LEAD = "**What to do next:** ";
 const STRICT =
   "A check run with `--strict` still fails until the record is signed off.";
 
-/** Why a draft at `error` has no step that leaves it unsigned. */
+/** Why a draft at `error` has no step that leaves it a draft. */
 const BLOCKED =
-  "This repo blocks drafts with `okf.drafts: block`, so the record can't merge unsigned.";
+  "This repo blocks drafts with `okf.drafts: block`, so the record can't merge as a draft.";
 
 /** Decode a marker's path, or nothing when it isn't valid percent-encoding. */
 function decodePath(encoded: string): string | undefined {
@@ -705,10 +705,10 @@ function wordSteps(params: {
     "**What to do next** (pick one):",
     "",
     `- **${lead}** ${signOff}`,
-    `- **To leave the record unsigned,** reply with the line below, then resolve this thread. It stays resolved until the record changes again.${strict}`,
+    `- **To leave the record as a draft,** reply with the line below, adding why if it helps, then resolve this thread. It stays resolved until the record changes again.${strict}`,
     "",
     "  ```text",
-    `  ${UNSIGNED_REPLY}`,
+    `  ${DRAFT_REPLY}`,
     "  ```",
   ];
 }
