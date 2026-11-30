@@ -22,6 +22,9 @@ sources:
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification
+  - id: options-status
+    resource: ../../src/options/status.ts
+    title: src/options/status.ts, okf status's flags and usage
   - id: repo
     resource: ../../src/repo.ts
     title: src/repo.ts, the file-system work on records
@@ -29,9 +32,8 @@ sources:
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
 verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
-x-okf-restamp-reason: src/status.ts changed, only its import from src/options/
 ---
 
 # How okf status reports a bundle's trust state
@@ -40,7 +42,7 @@ Repos tell agents to check a record's `verified` before changing the behavior it
 
 ## Decision
 
-As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts`, `src/cli.ts`, `src/repo.ts`[^repo], `src/frontmatter/read.ts`[^frontmatter-read], and `src/frontmatter/types.ts`[^frontmatter-types]:
+As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since #200, `src/options/status.ts`[^options-status]), `src/cli.ts`, `src/repo.ts`[^repo], `src/frontmatter/read.ts`[^frontmatter-read], and `src/frontmatter/types.ts`[^frontmatter-types]:
 
 - **Each record is listed under one group, the first that fits**, in this order:
   - `changed`: signed off, then regenerated since, whatever its `status`; a sign-off ahead of the clock counts, as it does for `okf verify`;
@@ -80,6 +82,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts`, `src/cli.ts`,
 
 - [Issue #43](https://github.com/jjloneman/okf-tools/issues/43)
 - [Issue #115](https://github.com/jjloneman/okf-tools/issues/115), which added `tier`
+- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
 - [How okf-tools lays out its commands](command-layout.md)
 - [Who verifies a record](who-verifies.md)
 - [Which actors can sign a record](actor.md)
@@ -93,3 +96,5 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts`, `src/cli.ts`,
 [^frontmatter-read]: `src/frontmatter/read.ts`, the record state and trust tier reads.
 
 [^frontmatter-types]: `src/frontmatter/types.ts`, the public types and constants.
+
+[^options-status]: `src/options/status.ts`, okf status's flags and usage.

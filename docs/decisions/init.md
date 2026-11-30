@@ -35,13 +35,15 @@ sources:
   - id: merge-config
     resource: ../../src/merge-config.ts
     title: src/merge-config.ts, the git config that turns the merge driver on
+  - id: options-init
+    resource: ../../src/options/init.ts
+    title: src/options/init.ts, okf init's flags and usage
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:02Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
 verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
-x-okf-restamp-reason: src/guide.ts and src/init.ts changed, only their imports from src/options/
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
@@ -50,7 +52,7 @@ Each repo that uses okf-tools hand-wrote its OKF rules for agents, and the copie
 
 ## Decision
 
-As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block], `src/options.ts`, and the README:
+As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block], `src/options.ts` (since #200, `src/options/init.ts`[^options-init]), and the README:
 
 - **The block sits between two whole lines, `<!-- okf:start -->` and `<!-- okf:end -->`,** and only the text between them is ever rewritten. A marker must start its line, so one quoted in an indented code block isn't taken for one; one quoted in a ``` fence still is, and is then refused as a repeat. A byte order mark before the first line is kept and skipped.
   - **Rejected:** owning the whole file, which would overwrite a repo's own rules.
@@ -116,6 +118,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which added the tags rules to the block's plan
 - [Issue #66](https://github.com/jjloneman/okf-tools/issues/66), which added the tag rules the block ends with
 - [Issue #198](https://github.com/jjloneman/okf-tools/issues/198), where `okf init` came to set the merge driver up
+- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
@@ -136,3 +139,5 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [^merge-config]: `src/merge-config.ts`, the git config that turns the driver on, and the command it runs.
 
 [^tag-rules]: `src/tag-rules.ts`, how an agent chooses a record's tags.
+
+[^options-init]: `src/options/init.ts`, okf init's flags and usage.

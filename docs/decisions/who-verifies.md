@@ -20,10 +20,12 @@ sources:
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification
+  - id: options-verify
+    resource: ../../src/options/verify.ts
+    title: src/options/verify.ts, the verify command's flags and usage
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:02Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
 verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
-x-okf-restamp-reason: src/guide.ts changed, only its import from src/options/
 ---
 
 # Who verifies a record
@@ -32,7 +34,7 @@ A `verified` entry says a person reviewed a record[^okf-spec]. The question is w
 
 ## Decision
 
-As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts`, and the README:
+As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts` (since #200, `src/options/verify.ts`[^options-verify]), and the README:
 
 - **Verification is the person's call; how it's recorded is not restricted.**
   - The interactive mode, the default, prompts in a terminal and refuses to start without one on both stdin and stdout.
@@ -56,6 +58,7 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts`, and t
 
 ## Links
 
+- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
 - [#1](https://github.com/jjloneman/okf-tools/issues/1) — extracting okf:verify into this package, where this was decided.
 
 [^okf-spec]: OKF v0.3 §5.3's trust tiers derive from the current `verified` events: unverified, machine-confirmed, or human-reviewed.
@@ -63,3 +66,5 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts`, and t
 [^bin]: `src/bin.ts`, the `okf-verify` entry.
 
 [^guide]: `src/guide.ts`, the `okf guide` text and record rules.
+
+[^options-verify]: `src/options/verify.ts`, the verify command's flags and usage.
