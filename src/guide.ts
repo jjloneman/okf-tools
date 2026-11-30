@@ -60,6 +60,7 @@ const COMMAND_RULES = `- **\`okf status\`** lists every record's trust state, an
   - \`okf init --check\` writes nothing, so run it whenever you like.
 - **\`okf merge-driver\`** is a git merge driver: git runs it during a merge, never you. When a record's only conflict is its sign-off stamps, such as two branches that each verified it, it merges the rest and re-stamps \`generated\` with a reason, setting a \`stable\` record back to \`status: draft\`, so the person signs off the merged text; any other conflict keeps git's markers, which you resolve as usual. Set it up only when the person asks, with \`okf init\`, and in another clone with \`okf init --git-config-only\`. After a merge it re-stamped, tell the person which records need signing off again; never verify them yourself.
 - **\`okf review-comments <file>\`** posts each draft that \`okf check --review-file\` wrote to \`<file>\` as a pull request review comment, for the reusable \`okf-check.yml\` workflow in GitHub Actions. Never run it yourself: it posts to GitHub.
+- **\`okf sign-off\`** signs a pull request's drafts off for the person who asked, from a run of the reusable \`okf-sign-off.yml\` workflow in GitHub Actions. Never run it yourself: the sign-off is that person's.
 - **\`okf guide\`** prints this guide.`;
 
 /**

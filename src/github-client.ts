@@ -1,5 +1,6 @@
 /*
- * The GitHub calls `okf review-comments` makes, over `@octokit/core`.
+ * The GitHub calls `okf review-comments` and `okf sign-off` make, over
+ * `@octokit/core`.
  *
  * - Every call returns an `Outcome`: Octokit throws on an error status or
  *   a GraphQL error, and each throw becomes a reason.
@@ -17,7 +18,7 @@ import { describeError } from "./output.ts";
 /** The `fetch` the client calls GitHub with, injected so tests can answer. */
 export type Fetch = typeof globalThis.fetch;
 
-/** The calls `okf review-comments` makes on one pull request. */
+/** The calls `okf review-comments` and `okf sign-off` make on one pull request. */
 export type GitHubClient = {
   /**
    * Post a file-level review comment on the pull request's head.
@@ -26,11 +27,31 @@ export type GitHubClient = {
    */
   createFileComment: (comment: NewComment) => Promise<Outcome<void>>;
 
+  /**
+   * Post a comment on the pull request's conversation.
+   *
+   * @example `client.createPullComment("Refused: …")`
+   */
+  createPullComment: (body: string) => Promise<Outcome<void>>;
+
   /** List each changed file's blob. @example `client.listFiles()` */
   listFiles: () => Promise<Outcome<Map<string, string>>>;
 
-  /** Read the pull request's head commit. @example `client.readHeadSha()` */
-  readHeadSha: () => Promise<Outcome<string>>;
+  /**
+   * Read a user's access to the repo: `admin`, `write`, `read` or `none`,
+   * with `maintain` read as `write` and `triage` as `read`.
+   *
+   * @example `client.readPermission("jjloneman")`
+   */
+  readPermission: (login: string) => Promise<Outcome<string>>;
+
+  /**
+   * Read the pull request's head: its commit, its branch, the repo the
+   * branch is in, and whether the pull request is open.
+   *
+   * @example `client.readPullHead()`
+   */
+  readPullHead: () => Promise<Outcome<PullHead>>;
 
   /**
    * Read every review thread's first comment, a page at a time.
@@ -38,6 +59,20 @@ export type GitHubClient = {
    * @example `client.readReviewThreads()`
    */
   readReviewThreads: () => Promise<Outcome<unknown[]>>;
+
+  /**
+   * Read when a workflow run was created, by its ID.
+   *
+   * @example `client.readRunCreatedAt(7)`
+   */
+  readRunCreatedAt: (runId: number) => Promise<Outcome<string>>;
+
+  /**
+   * Read a user's ID, by their login.
+   *
+   * @example `client.readUserId("okf-sign-off[bot]")`
+   */
+  readUserId: (login: string) => Promise<Outcome<number>>;
 
   /**
    * Resolve a review thread by its GraphQL node ID.
@@ -76,6 +111,25 @@ export type GitHubTarget = {
 
   /** The job's token. @example "ghs_…" */
   token: string;
+};
+
+/** A pull request's head. */
+export type PullHead = {
+  /** The branch, without `refs/heads/`. @example "feature/gh-57-sign-off" */
+  branch: string;
+
+  /** Whether the pull request is open. @example true */
+  isOpen: boolean;
+
+  /**
+   * The branch's repo, as `owner/name`, or `undefined` once it's deleted.
+   *
+   * @example "jjloneman/okf-tools"
+   */
+  repo: string | undefined;
+
+  /** The head commit. @example "4c2a9f0e8b1d" */
+  sha: string;
 };
 
 /** A comment's new text. */
@@ -135,13 +189,19 @@ const THREADS_QUERY = /* GraphQL */ `
           nodes {
             id
             isResolved
+            path
             comments(first: 1) {
               nodes {
                 author {
                   login
                 }
                 body
+                createdAt
                 databaseId
+                editor {
+                  login
+                }
+                lastEditedAt
               }
             }
           }
@@ -171,9 +231,16 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
   return {
     createFileComment: (comment) =>
       attempt(() => createFileComment({ comment, session })),
+    createPullComment: (body) =>
+      attempt(() => createPullComment({ body, session })),
     listFiles: () => attempt(() => listFiles(session)),
-    readHeadSha: () => attempt(() => readHeadSha(session)),
+    readPermission: (login) =>
+      attempt(() => readPermission({ login, session })),
+    readPullHead: () => attempt(() => readPullHead(session)),
     readReviewThreads: () => attempt(() => readReviewThreads(session)),
+    readRunCreatedAt: (runId) =>
+      attempt(() => readRunCreatedAt({ runId, session })),
+    readUserId: (login) => attempt(() => readUserId({ login, session })),
     resolveThread: (threadId) =>
       attempt(() => resolveThread({ session, threadId })),
     updateComment: (edit) => attempt(() => updateComment({ edit, session })),
@@ -211,6 +278,23 @@ async function createFileComment(params: {
       repo,
       subject_type: "file",
     }
+  );
+}
+
+/** Post a comment on the pull request's conversation. */
+async function createPullComment(params: {
+  /** The comment's text. @example "Refused: …" */
+  body: string;
+
+  /** The client and pull request. @example `{ octokit, target }` */
+  session: Session;
+}): Promise<void> {
+  const { body, session } = params;
+  const { number, owner, repo } = session.target;
+
+  await session.octokit.request(
+    "POST /repos/{owner}/{repo}/issues/{issue_number}/comments",
+    { body, issue_number: number, owner, repo }
   );
 }
 
@@ -307,15 +391,45 @@ async function listFiles(session: Session): Promise<Map<string, string>> {
   return files;
 }
 
-/** Read the pull request's head commit now. */
-async function readHeadSha(session: Session): Promise<string> {
+/** Read a user's access to the repo, as GitHub's legacy base roles. */
+async function readPermission(params: {
+  /** The user's login. @example "jjloneman" */
+  login: string;
+
+  /** The client and pull request. @example `{ octokit, target }` */
+  session: Session;
+}): Promise<string> {
+  const { login, session } = params;
+  const { owner, repo } = session.target;
+  const { data } = await session.octokit.request(
+    "GET /repos/{owner}/{repo}/collaborators/{username}/permission",
+    { owner, repo, username: login }
+  );
+
+  return data.permission;
+}
+
+/** Read the pull request's head, and whether it's open, now. */
+async function readPullHead(session: Session): Promise<PullHead> {
   const { number, owner, repo } = session.target;
   const { data } = await session.octokit.request(
     "GET /repos/{owner}/{repo}/pulls/{pull_number}",
     { owner, pull_number: number, repo }
   );
 
-  return data.head.sha;
+  // GitHub answers `null` for a deleted head repo, though Octokit's type
+  // doesn't allow it.
+  const headRepo = readPath({
+    keys: ["head", "repo", "full_name"],
+    value: data,
+  });
+
+  return {
+    branch: data.head.ref,
+    isOpen: data.state === "open",
+    repo: typeof headRepo === "string" ? headRepo : undefined,
+    sha: data.head.sha,
+  };
 }
 
 /** Read every review thread's first comment, a page at a time. */
@@ -331,6 +445,24 @@ async function readReviewThreads(session: Session): Promise<unknown[]> {
   } while (cursor !== null);
 
   return nodes;
+}
+
+/** Read when a workflow run was created. */
+async function readRunCreatedAt(params: {
+  /** The run's ID. @example 7 */
+  runId: number;
+
+  /** The client and pull request. @example `{ octokit, target }` */
+  session: Session;
+}): Promise<string> {
+  const { runId, session } = params;
+  const { owner, repo } = session.target;
+  const { data } = await session.octokit.request(
+    "GET /repos/{owner}/{repo}/actions/runs/{run_id}",
+    { owner, repo, run_id: runId }
+  );
+
+  return data.created_at;
 }
 
 /**
@@ -377,6 +509,22 @@ async function readThreadsPage(params: {
       hasNextPage === true && typeof endCursor === "string" ? endCursor : null,
     nodes: readArray(nodes),
   };
+}
+
+/** Read a user's ID, by their login. */
+async function readUserId(params: {
+  /** The user's login. @example "okf-sign-off[bot]" */
+  login: string;
+
+  /** The client, whose target it doesn't need. @example `{ octokit, target }` */
+  session: Session;
+}): Promise<number> {
+  const { login, session } = params;
+  const { data } = await session.octokit.request("GET /users/{username}", {
+    username: login,
+  });
+
+  return Number(data.id);
 }
 
 /** Resolve a review thread by its GraphQL node ID. */

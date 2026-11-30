@@ -3,6 +3,7 @@ import path from "node:path";
 import type { EntryStyle } from "./frontmatter/types.ts";
 import type { HouseRules } from "./house-rules.ts";
 import type { CliOptions } from "./options/verify.ts";
+import type { Outcome } from "./outcome.ts";
 
 import { ENTRY_STYLE_NAMES, isEntryStyle } from "./frontmatter/shared.ts";
 import { ENTRY_STYLES } from "./frontmatter/types.ts";
@@ -177,6 +178,16 @@ export const DRAFT_POLICIES = ["allow", "block", "warn"] as const;
  */
 const ACTOR = /^\p{Letter}(?=[^:/]*[:/])[^\s"#'(),[\]{}]*(?<!:)$/u;
 
+/**
+ * A GitHub user's login: letters, digits and single hyphens, with no hyphen
+ * first or last, and an Enterprise Managed User's `_shortcode` suffix.
+ */
+const LOGIN = /^(?!-)(?!.*--)[\dA-Za-z-]{1,39}(?<!-)(?:_[\dA-Za-z]+)?$/u;
+
+/** Why `okf.signers` can't be read. */
+const BAD_SIGNERS =
+  '`okf.signers` in package.json must map each GitHub login, no two the same but for case, to the actor it signs as, such as `{ "jjloneman": "human:jjloneman" }`.';
+
 /** Say why a value can't be a `verified` entry's actor. */
 export function describeBadActor(value: string): string {
   return `"${value}" isn't an actor a record can hold, such as human:jjloneman.`;
@@ -185,6 +196,49 @@ export function describeBadActor(value: string): string {
 /** Say that no bundles are configured, and how to name one. */
 export function describeNoBundles(packageJsonPath: string): string {
   return `No bundles: pass --bundle <dir>, or set \`okf.bundles\` in ${packageJsonPath}.`;
+}
+
+/**
+ * Find the actor `okf.signers` maps a GitHub login to, reading only that key
+ * of a `package.json`'s text, so another key on the default branch can't
+ * stop the signer check; `okf verify` still reads the branch's whole block.
+ *
+ * - Logins match whatever their case, as GitHub's do.
+ *
+ * @returns the actor, or `undefined` when the login isn't listed.
+ */
+export function findSigner(params: {
+  /** The GitHub login. @example "JJLoneman" */
+  login: string;
+
+  /** The `package.json`'s text. @example `'{"okf":{"signers":{}}}'` */
+  packageJsonText: string | undefined;
+}): Outcome<string | undefined> {
+  const { login, packageJsonText } = params;
+  const block = readOkfBlock(packageJsonText);
+
+  if (!block.isOk) {
+    return block;
+  }
+
+  const signers = block.value?.signers;
+
+  if (signers === undefined) {
+    return { isOk: true, value: undefined };
+  }
+
+  if (!isSignerMap(signers)) {
+    return { isOk: false, reason: BAD_SIGNERS };
+  }
+
+  const key = login.toLowerCase();
+
+  return {
+    isOk: true,
+    value: Object.entries(signers).find(
+      ([listed]) => listed.toLowerCase() === key
+    )?.[1],
+  };
 }
 
 /** Whether a value is an actor a `verified` entry can name (see `ACTOR`). */
@@ -217,32 +271,19 @@ export function readOkfConfig(
     verifiedBy: undefined,
   };
 
-  if (packageJsonText === undefined) {
-    return { config: empty, isOk: true };
+  const read = readOkfBlock(packageJsonText);
+
+  if (!read.isOk) {
+    return read;
   }
 
-  let manifest: unknown;
-
-  try {
-    manifest = JSON.parse(packageJsonText);
-  } catch (error) {
-    return {
-      isOk: false,
-      reason: `package.json isn't valid JSON: ${describeError(error)}`,
-    };
-  }
-
-  const block = isPlainObject(manifest) ? manifest.okf : undefined;
+  const block = read.value;
 
   if (block === undefined) {
     return { config: empty, isOk: true };
   }
 
-  if (!isPlainObject(block)) {
-    return { isOk: false, reason: "`okf` in package.json must be an object." };
-  }
-
-  const { bundles, drafts, exclude, rules, style, verifiedBy } = block;
+  const { bundles, drafts, exclude, rules, signers, style, verifiedBy } = block;
 
   if (bundles !== undefined && !isStringList(bundles)) {
     return {
@@ -273,6 +314,10 @@ export function readOkfConfig(
       isOk: false,
       reason: "`okf.verifiedBy` in package.json must be a string.",
     };
+  }
+
+  if (signers !== undefined && !isSignerMap(signers)) {
+    return { isOk: false, reason: BAD_SIGNERS };
   }
 
   if (style !== undefined && !isEntryStyle(style)) {
@@ -429,10 +474,65 @@ function isDraftPolicy(value: unknown): value is DraftPolicy {
   return DRAFT_POLICIES.some((policy) => policy === value);
 }
 
+/**
+ * Whether a parsed JSON value is `okf.signers`: an object whose every key is
+ * a login, no two the same but for case, and whose every value is an actor.
+ */
+function isSignerMap(value: unknown): value is Record<string, string> {
+  if (!isPlainObject(value)) {
+    return false;
+  }
+
+  const entries = Object.entries(value);
+  const logins = new Set(entries.map(([login]) => login.toLowerCase()));
+
+  return (
+    logins.size === entries.length &&
+    entries.every(
+      ([login, actor]) =>
+        LOGIN.test(login) && typeof actor === "string" && isActor(actor)
+    )
+  );
+}
+
 /** Whether a parsed JSON value is a list of non-empty strings. */
 function isStringList(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
     value.every((item) => typeof item === "string" && item !== "")
   );
+}
+
+/**
+ * Read the `okf` block of a `package.json`'s text.
+ *
+ * - No text, a manifest that isn't an object, or no block reads as no block.
+ *
+ * @returns the block, or `undefined` when there's none.
+ */
+function readOkfBlock(
+  packageJsonText: string | undefined
+): Outcome<Record<string, unknown> | undefined> {
+  if (packageJsonText === undefined) {
+    return { isOk: true, value: undefined };
+  }
+
+  let manifest: unknown;
+
+  try {
+    manifest = JSON.parse(packageJsonText);
+  } catch (error) {
+    return {
+      isOk: false,
+      reason: `package.json isn't valid JSON: ${describeError(error)}`,
+    };
+  }
+
+  const block = isPlainObject(manifest) ? manifest.okf : undefined;
+
+  if (block !== undefined && !isPlainObject(block)) {
+    return { isOk: false, reason: "`okf` in package.json must be an object." };
+  }
+
+  return { isOk: true, value: block };
 }

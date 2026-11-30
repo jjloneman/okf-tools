@@ -102,6 +102,14 @@ export type ReviewThread = {
    */
   blob: string;
 
+  /**
+   * When its first comment was last posted or edited, in ISO 8601, or
+   * `undefined` when GitHub didn't say.
+   *
+   * @example "2026-11-30T10:00:00Z"
+   */
+  changedAt: string | undefined;
+
   /** The finding's code its marker names. @example "T001" */
   code: string;
 
@@ -111,6 +119,13 @@ export type ReviewThread = {
   /** Its first comment's REST ID. @example 2_400_000_001 */
   commentId: number;
 
+  /**
+   * Who last edited its first comment, or `undefined` when no one did.
+   *
+   * @example "github-actions"
+   */
+  editor: string | undefined;
+
   /** Its GraphQL node ID. @example "PRRT_kwDO…" */
   id: string;
 
@@ -119,6 +134,14 @@ export type ReviewThread = {
 
   /** The record its marker names. @example "docs/a.md" */
   path: string;
+
+  /**
+   * The file GitHub has the thread on, which a forged marker could differ
+   * from, or `undefined` when GitHub didn't say.
+   *
+   * @example "docs/a.md"
+   */
+  threadPath: string | undefined;
 };
 
 /** The pinned spec a section such as §5.3 links to. */
@@ -130,7 +153,10 @@ const MARKER =
   /<!-- okf-check: (?<path>\S+) (?<code>\S+) (?<blob>[0-9a-f]+) -->$/u;
 
 /** The logins a comment made with a workflow's `GITHUB_TOKEN` shows. */
-const BOT_LOGINS = new Set(["github-actions", "github-actions[bot]"]);
+export const BOT_LOGINS: ReadonlySet<string> = new Set([
+  "github-actions",
+  "github-actions[bot]",
+]);
 
 /**
  * The GitHub alert a live comment sits in, by the finding's severity, so
@@ -330,6 +356,10 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
   const id = readPath({ keys: ["id"], value: node });
   const isResolved = readPath({ keys: ["isResolved"], value: node });
   const login = readPath({ keys: ["author", "login"], value: comment });
+  const edited = readPath({ keys: ["lastEditedAt"], value: comment });
+  const created = readPath({ keys: ["createdAt"], value: comment });
+  const editor = readPath({ keys: ["editor", "login"], value: comment });
+  const threadPath = readPath({ keys: ["path"], value: node });
   const groups =
     typeof body === "string" ? MARKER.exec(body)?.groups : undefined;
   const path =
@@ -352,12 +382,17 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
 
   return {
     blob: groups.blob,
+    changedAt: [edited, created].find(
+      (at): at is string => typeof at === "string"
+    ),
     code: groups.code,
     commentBody: body,
     commentId,
+    editor: typeof editor === "string" ? editor : undefined,
     id,
     isResolved,
     path,
+    threadPath: typeof threadPath === "string" ? threadPath : undefined,
   };
 }
 
@@ -451,6 +486,15 @@ const STRICT =
 const BLOCKED =
   "This repo blocks drafts with `okf.drafts: block`, so the record can't merge as a draft.";
 
+/**
+ * Set a record's own text, such as an actor or a path, as code on one
+ * line, since a line break in it would end the bullet it sits in, and a
+ * bidi mark could reorder it.
+ */
+export function formatOwnText(actor: string): string {
+  return formatCode(toTerminalLine(actor).replaceAll(/\s+/gu, " "));
+}
+
 /** Decode a marker's path, or nothing when it isn't valid percent-encoding. */
 function decodePath(encoded: string): string | undefined {
   try {
@@ -502,15 +546,6 @@ function formatMarker(params: {
   const { blob, code, path } = params;
 
   return `<!-- okf-check: ${encodeURIComponent(path)} ${code} ${blob} -->`;
-}
-
-/**
- * Set a record's own text, such as an actor or a path, as code on one
- * line, since a line break in it would end the bullet it sits in, and a
- * bidi mark could reorder it.
- */
-function formatOwnText(actor: string): string {
-  return formatCode(toTerminalLine(actor).replaceAll(/\s+/gu, " "));
 }
 
 /**

@@ -108,6 +108,73 @@ describe("createGitHubClient", () => {
     ]);
   });
 
+  test("posts a comment on the pull request's conversation", async () => {
+    // Given - a client
+    const { client, requests } = fakeClient([{ status: 201 }]);
+
+    // When - posting
+    const outcome = await client.createPullComment("refused");
+
+    // Then - one POST to the pull request's issue comments
+    expect(outcome).toStrictEqual({ isOk: true, value: undefined });
+    expect(requests).toStrictEqual([
+      {
+        body: { body: "refused" },
+        line: "POST https://api.github.com/repos/acme/kb/issues/5/comments",
+      },
+    ]);
+  });
+
+  test("reads a user's access to the repo", async () => {
+    // Given - GitHub's answer for a maintainer
+    const { client, requests } = fakeClient([
+      { body: { permission: "write", role_name: "maintain" } },
+    ]);
+
+    // When/Then - the legacy base role
+    expect(await client.readPermission("jj")).toStrictEqual({
+      isOk: true,
+      value: "write",
+    });
+    expect(requests.map(({ line }) => line)).toStrictEqual([
+      "GET https://api.github.com/repos/acme/kb/collaborators/jj/permission",
+    ]);
+  });
+
+  test("reads an open head's branch, repo and commit", async () => {
+    // Given - the pull request's head
+    const { client } = fakeClient([
+      {
+        body: {
+          head: { ref: "topic", repo: { full_name: "acme/kb" }, sha: "head2" },
+          state: "open",
+        },
+      },
+    ]);
+
+    // When/Then - the branch, its repo and the commit
+    expect(await client.readPullHead()).toStrictEqual({
+      isOk: true,
+      value: { branch: "topic", isOpen: true, repo: "acme/kb", sha: "head2" },
+    });
+  });
+
+  test("reads when a workflow run was created", async () => {
+    // Given - the run's answer
+    const { client, requests } = fakeClient([
+      { body: { created_at: "2026-11-30T20:00:00Z" } },
+    ]);
+
+    // When/Then - its creation time, from its own endpoint
+    expect(await client.readRunCreatedAt(7)).toStrictEqual({
+      isOk: true,
+      value: "2026-11-30T20:00:00Z",
+    });
+    expect(requests.map(({ line }) => line)).toStrictEqual([
+      "GET https://api.github.com/repos/acme/kb/actions/runs/7",
+    ]);
+  });
+
   test("edits a comment and resolves a thread", async () => {
     // Given - a client
     const { client, requests } = fakeClient([{}, { body: { data: {} } }]);
@@ -127,7 +194,12 @@ describe("createGitHubClient", () => {
   test("reads the head, and every page of files, skipping one with no blob", async () => {
     // Given - a full page of files, then a short one
     const { client, requests } = fakeClient([
-      { body: { head: { sha: "head2" } } },
+      {
+        body: {
+          head: { ref: "topic", repo: null, sha: "head2" },
+          state: "closed",
+        },
+      },
       {
         body: Array.from({ length: 100 }, (_, index) => ({
           filename: `x/${index}.md`,
@@ -138,11 +210,14 @@ describe("createGitHubClient", () => {
     ]);
 
     // When - reading both
-    const head = await client.readHeadSha();
+    const head = await client.readPullHead();
     const files = await client.listFiles();
 
-    // Then - the head, a hundred files, and two pages read
-    expect(head).toStrictEqual({ isOk: true, value: "head2" });
+    // Then - a closed head whose repo is gone, a hundred files, and two pages read
+    expect(head).toStrictEqual({
+      isOk: true,
+      value: { branch: "topic", isOpen: false, repo: undefined, sha: "head2" },
+    });
     expect(files.isOk && files.value.size).toBe(100);
     expect(requests.map(({ line }) => line).slice(1)).toStrictEqual([
       "GET https://api.github.com/repos/acme/kb/pulls/5/files?page=1&per_page=100",
@@ -188,20 +263,20 @@ describe("createGitHubClient", () => {
   test.each([
     {
       answers: [{ body: { message: "Not Found" }, status: 404 }],
-      call: (client: GitHubClient) => client.readHeadSha(),
+      call: (client: GitHubClient) => client.readPullHead(),
       description: "a refused request, with GitHub's message",
       reason:
         "GET https://api.github.com/repos/acme/kb/pulls/5 answered 404: Not Found",
     },
     {
       answers: [{ body: "<html>Bad gateway</html>", status: 502 }],
-      call: (client: GitHubClient) => client.readHeadSha(),
+      call: (client: GitHubClient) => client.readPullHead(),
       description: "an error page that isn't JSON",
       reason: "GET https://api.github.com/repos/acme/kb/pulls/5 answered 502",
     },
     {
       answers: [new Error("socket hang up")],
-      call: (client: GitHubClient) => client.readHeadSha(),
+      call: (client: GitHubClient) => client.readPullHead(),
       description: "a network failure",
       reason:
         "GET https://api.github.com/repos/acme/kb/pulls/5 failed: socket hang up",

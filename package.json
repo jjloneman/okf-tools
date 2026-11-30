@@ -127,6 +127,9 @@
       ],
       "sources-sorted": "error"
     },
+    "signers": {
+      "jjloneman": "human:jjloneman"
+    },
     "verifiedBy": "human:jjloneman"
   }
 }
