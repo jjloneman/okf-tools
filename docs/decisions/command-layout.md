@@ -1,12 +1,13 @@
 ---
 type: Decision
 title: How okf-tools lays out its commands
-description: One `okf` binary takes the command as its first argument, starting with `okf verify`; `okf-verify` stays as an alias that runs `okf verify` and prints under its own name.
+description: One `okf` binary takes the command as its first argument, starting with `okf verify`; `okf-verify` stays as an alias that runs `okf verify` and prints under its own name; each command's flags live in their own file, and a source file a change grows past 600 lines is split.
 tags:
   - aliases
   - cli
   - commands
   - exit-codes
+  - file-size
   - help
   - okf-verify
   - output
@@ -31,7 +32,7 @@ The package is named okf-tools, but shipped one binary, `okf-verify`. Every plan
 
 ## Decision
 
-As of 2026-11-25, from `package.json`, `src/okf-bin.ts`[^okf-bin], `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts`, and `src/output.ts`[^output]:
+As of 2026-11-25, from `package.json`, `src/okf-bin.ts`[^okf-bin], `src/bin.ts`[^bin], `src/cli.ts`, `src/options/index.ts`, and `src/output.ts`[^output]:
 
 - **One binary, `okf`, takes the command as its first argument.** `verify` is the first command; each new tool is another.
   - **Rejected:** a binary per tool (`okf-verify`, `okf-lint`, …), which has no command that lists them and grows `.bin` with every tool.
@@ -43,16 +44,53 @@ As of 2026-11-25, from `package.json`, `src/okf-bin.ts`[^okf-bin], `src/bin.ts`[
 - **Each name prints under its own prefix.** Output lines start with `[okf]` under `okf`, and `[okf-verify]` under the alias, and each usage text names the command as it was called (`okf verify` or `okf-verify`), so a log shows which one ran.
   - **Rejected:** `[okf-verify]` under both names, which would name a command the person never typed.
 
+As of 2026-11-30, from `src/options/`, `src/cli.ts`, and issue #200:
+
+- **Each command's flags live in their own file, `src/options/<command>.ts`**, with its options type, its usage text, and its parser.
+  - `src/options/index.ts` holds the command list, `OKF_USAGE`, and `parseCommand`; `src/options/shared.ts` holds `ParsedArgs` and the checks several commands share; `okf format` shares `check.ts`, since it takes `okf check`'s flags.
+  - `src/options.ts` had grown to 2,267 lines, sorted as one module, so each new command's lines landed among every other command's, and its last three commands sat in a second block appended after the first.
+  - Callers import from the command's file, so a change to one command's flags touches only its file, its test, and `index.ts` when the command is new.
+  - **Rejected:** a barrel that re-exports every command from `src/options/index.ts`, which hides which command a caller depends on.
+  - **Rejected:** a file per kind (the types, the usage texts, the parsers), which puts every new command in every file.
+- **A source file a change grows past 600 lines is split where a seam is clear, or flagged in the PR**, with its tests split beside it, and a new file starts under it; AGENTS.md states it as a code style rule, so an agent and a review pass read it.
+  - A seam is a group of functions that read or do one thing apart from the rest, such as one command's flags, or a module's readers apart from its writers.
+  - 600 is where the owner flagged files on PRs #197 and #199: a new 619-line `src/check-history.ts`, and `src/options.ts`.
+  - As of 2026-11-30, 16 files in `src/` and one in `scripts/` are past it. The six largest, and `src/cli.ts` beside the largest test file, `src/cli.test.ts`, each have an issue naming its seam, each its own PR:
+    - #216 for `src/git.ts`;
+    - #217 for `src/repo.ts`;
+    - #218 for `src/migrate-plan.ts`;
+    - #219 for `src/index-sync.ts`;
+    - #220 for `src/spec-rules.ts`;
+    - #221 for `src/house-rules.ts`;
+    - #222 for `src/cli.ts` and `src/cli.test.ts`.
+  - The rest, each under 1,100 lines, split when a change grows them.
+  - **Rejected:** 300 or 400 lines, which would split files with one concern that runs longer, such as the `SPEC_RULES` table, at about 450 lines alone.
+  - **Rejected:** 1,000 lines, past which `src/options.ts` had already gone before anyone flagged it.
+  - **Rejected:** ESLint's `max-lines` as a hard limit, which fails a file that has no clear seam, where a person should judge.
+  - **Rejected:** splitting every file past the size in one PR, which would re-stamp most records at once and make one diff too large to review.
+
 ## Why
 
 - A single entry point is the usual shape for a package of tools (`git`, `npm`, `pnpm`), and gives a place for `okf --help` to list them.
 - Keeping the alias makes the new binary an addition, not a breaking change.
 - Matching the prefix to the name typed keeps output traceable to the command that produced it, the reason the prefix exists.
+- A file a reader can hold in their head keeps a PR's diff about the change, not about the rest of the file around it; the owner raised it twice in review before #200.
 
 ## Links
 
 - [Issue #41](https://github.com/jjloneman/okf-tools/issues/41)
 - [Issue #59](https://github.com/jjloneman/okf-tools/issues/59), which added the OKF version to `okf --version`
+- [PR #197](https://github.com/jjloneman/okf-tools/pull/197), where the owner flagged a new 619-line `src/check-history.ts`
+- [PR #199](https://github.com/jjloneman/okf-tools/pull/199), where the owner flagged `src/options.ts`
+- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command and set the 600-line size
+- [Issue #216](https://github.com/jjloneman/okf-tools/issues/216), the split of `src/git.ts`
+- [Issue #217](https://github.com/jjloneman/okf-tools/issues/217), the split of `src/repo.ts`
+- [Issue #218](https://github.com/jjloneman/okf-tools/issues/218), the split of `src/migrate-plan.ts`
+- [Issue #219](https://github.com/jjloneman/okf-tools/issues/219), the split of `src/index-sync.ts`
+- [Issue #220](https://github.com/jjloneman/okf-tools/issues/220), the split of `src/spec-rules.ts`
+- [Issue #221](https://github.com/jjloneman/okf-tools/issues/221), the split of `src/house-rules.ts`
+- [Issue #222](https://github.com/jjloneman/okf-tools/issues/222), the split of `src/cli.ts` and `src/cli.test.ts`
+- [Which repo files a decision record cites in sources](record-sources.md)
 - [Who verifies a record](who-verifies.md)
 - [What `--yes` verifies, and how it exits](yes-selection.md)
 
