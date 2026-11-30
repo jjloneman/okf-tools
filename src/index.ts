@@ -14,6 +14,7 @@ export type {
 } from "./check-engine.ts";
 export type { RunParams } from "./cli.ts";
 export { run } from "./cli.ts";
+export type { DraftChange, DraftFacts } from "./draft-facts.ts";
 export type { ExitCode } from "./exit-codes.ts";
 export { EXIT_CODES } from "./exit-codes.ts";
 export type {

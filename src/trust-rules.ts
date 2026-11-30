@@ -18,6 +18,7 @@ import type {
   RuleHit,
 } from "./check-engine.ts";
 import type { DraftPolicy } from "./config.ts";
+import type { DraftChange } from "./draft-facts.ts";
 import type { ParsedFile } from "./spec-rules.ts";
 
 import { readCheckedFile, readNodeLine } from "./check-engine.ts";
@@ -39,6 +40,13 @@ import { readEvents, readParsed, withConcept } from "./spec-rules.ts";
 
 /** What changed in a draft's text, as a clause, with the sources it names. */
 type TextChange = {
+  /**
+   * What the branch changed, or nothing without a base copy.
+   *
+   * @example "text"
+   */
+  change: DraftChange | undefined;
+
   /**
    * The clause, opening with `; `, or empty without a base copy.
    *
@@ -77,12 +85,6 @@ type TrustEvent = {
    */
   node: unknown;
 };
-
-/**
- * How `T001` opens the clause quoting `okf touch --reason`'s reason, which
- * the review comment finds the reason by.
- */
-export const RESTAMP_REASON_LEAD = '; it was re-stamped because "';
 
 /** The severity the draft rule takes under each `okf.drafts` policy. */
 const DRAFT_SEVERITIES = {
@@ -197,20 +199,29 @@ function checkDraft(file: CheckedFile): RuleHit[] {
         {
           line: readNodeLine({ file, node }),
           message:
-            "the record is a draft, so no one has signed it off as settled; okf verify signs it off",
+            "the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
         },
       ];
     }
 
-    const { clause, sources } = describeTextChange(parsed);
+    const { change, clause, sources } = describeTextChange(parsed);
+    const changedBy = readChangedBy(parsed);
     const reason = readTimestamp(parsed.get(FRONTMATTER_KEYS.restampReason));
     const reasonClause =
-      reason === undefined ? "" : `${RESTAMP_REASON_LEAD}${reason}"`;
+      reason === undefined ? "" : `; it was re-stamped because "${reason}"`;
 
     return [
       {
+        draft: {
+          ...(change === undefined ? {} : { change }),
+          changedAt: generatedAt,
+          ...(changedBy === undefined ? {} : { changedBy }),
+          ...(reason === undefined ? {} : { reason }),
+          signedOffAt: last.at,
+          signedOffBy: last.by,
+        },
         line: readNodeLine({ file, node }),
-        message: `the record is a draft, and ${last.by}'s sign-off at ${last.at} no longer counts, since generated.at is later (§5.3)${clause}${reasonClause}; okf verify signs it off again`,
+        message: `the record was marked as changed at ${generatedAt}, after ${last.by}'s sign-off at ${last.at}, so that sign-off no longer covers the record (§5.3) and its status is back to draft${clause}${reasonClause}; okf verify signs it off again`,
         ...(sources.length === 0 ? {} : { sources }),
       },
     ];
@@ -240,9 +251,7 @@ function checkGeneratedAhead(file: CheckedFile): RuleHit[] {
  */
 function checkSelfVerified(file: CheckedFile): RuleHit[] {
   return withConcept(file, (parsed) => {
-    const generatedBy = readTimestamp(
-      parsed.read(parsed.get("generated"), "by")
-    );
+    const generatedBy = readChangedBy(parsed);
 
     return readCurrentEvents(parsed)
       .filter(({ by }) => by === generatedBy)
@@ -353,11 +362,15 @@ function describeTextChange(parsed: ParsedFile): TextChange {
   const { baseText } = file;
 
   if (baseText === undefined) {
-    return { clause: "", sources: [] };
+    return { change: undefined, clause: "", sources: [] };
   }
 
   if (readBody(baseText) !== readBody(file.text)) {
-    return { clause: "; its text changed since the base branch", sources: [] };
+    return {
+      change: "text",
+      clause: "; its text changed since the base branch",
+      sources: [],
+    };
   }
 
   const cited = readCitedSources(parsed).filter(({ path }) =>
@@ -372,13 +385,18 @@ function describeTextChange(parsed: ParsedFile): TextChange {
   const same = "; its text is the same as on the base branch, and";
 
   if (sources.length === 0) {
-    return { clause: `${same} only its frontmatter differs`, sources };
+    return {
+      change: "frontmatter",
+      clause: `${same} only its frontmatter differs`,
+      sources,
+    };
   }
 
   const named = nameSources(sources.map(({ resource }) => resource));
   const pronoun = sources.length === 1 ? "it" : "them";
 
   return {
+    change: "sources",
     clause: `${same} ${named} changed on this branch, so check the record still holds against ${pronoun}`,
     sources,
   };
@@ -387,6 +405,11 @@ function describeTextChange(parsed: ParsedFile): TextChange {
 /** Read a body, everything after the frontmatter, with LF line breaks. */
 function readBody(text: string): string {
   return text.slice(findBodyStart(text)).replaceAll("\r\n", "\n");
+}
+
+/** Read who last changed a record, `generated.by`, as text. */
+function readChangedBy(parsed: ParsedFile): string | undefined {
+  return readTimestamp(parsed.read(parsed.get("generated"), "by"));
 }
 
 /**

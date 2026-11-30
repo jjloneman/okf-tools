@@ -4,6 +4,7 @@ import { record } from "#test/repo";
 
 import type { FileChange } from "./check-engine.ts";
 import type { DraftPolicy } from "./config.ts";
+import type { DraftFacts } from "./draft-facts.ts";
 
 import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
 import { buildTrustRules } from "./trust-rules.ts";
@@ -18,6 +19,37 @@ const SIGNED = "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]";
 /** A record of the type `Decision`, with more frontmatter lines. */
 function concept(lines: readonly string[]): string {
   return record(["type: Decision", ...lines]);
+}
+
+/** Run `T001` over one record, `kb/a.md`, and keep each finding's facts. */
+function findFacts(params: {
+  /** The record as the base commit holds it. @example `concept([SIGNED])` */
+  baseText?: string | undefined;
+
+  /** The record's text. @example `concept(["status: draft"])` */
+  text: string;
+}): (DraftFacts | undefined)[] {
+  const { baseText, text } = params;
+  const report = buildCheckReport({
+    bundles: [
+      {
+        bundleDir: "kb",
+        files: [
+          readCheckedFile({
+            baseText,
+            bundleDir: "kb",
+            doesExist: () => true,
+            filePath: "kb/a.md",
+            text,
+          }),
+        ],
+      },
+    ],
+    rules: buildTrustRules(undefined).filter(({ code }) => code === "T001"),
+    skipped: [],
+  });
+
+  return report.findings.map(({ draft }) => draft);
 }
 
 /**
@@ -124,15 +156,20 @@ describe("T001 draft", () => {
     // When/Then - the severity the policy gives it
     expect(
       findHits({ code: "T001", drafts, text: draft }).map((hit) =>
-        hit.replace(/ the record .*/u, "")
+        hit.replace(/ the record.*/u, "")
       )
     ).toStrictEqual(expected);
+  });
+
+  test("carries no facts for a draft never signed off", () => {
+    // When/Then - nothing to lay out but the draft itself
+    expect(findFacts({ text: draft })).toStrictEqual([undefined]);
   });
 
   test("words the finding", () => {
     // When/Then - what it says
     expect(findHits({ code: "T001", text: draft })).toStrictEqual([
-      "3: info the record is a draft, so no one has signed it off as settled; okf verify signs it off",
+      "3: info the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
     ]);
   });
 
@@ -173,10 +210,10 @@ describe("T001 draft", () => {
         "verified: [{ by: human:a, at: { day: 1 } }, { by: human:b, at: soon }]",
       ]),
     },
-  ])("words $description as never signed off", ({ text }) => {
+  ])("words $description as a plain draft", ({ text }) => {
     // When/Then - the plain draft notice
     expect(findHits({ code: "T001", text })).toStrictEqual([
-      "3: info the record is a draft, so no one has signed it off as settled; okf verify signs it off",
+      "3: info the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
     ]);
   });
 
@@ -190,7 +227,7 @@ describe("T001 draft", () => {
       "  - { by: human:b, at: 2026-09-30T15:00:00Z }",
     ]);
     const outdated =
-      "3: info the record is a draft, and human:a's sign-off at 2026-10-02T15:00:00Z no longer counts, since generated.at is later (§5.3)";
+      "3: info the record was marked as changed at 2026-10-03T15:00:00Z, after human:a's sign-off at 2026-10-02T15:00:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft";
 
     test("names a sign-off in SQL form", () => {
       // Given - a sign-off time that T002 reads too
@@ -201,7 +238,52 @@ describe("T001 draft", () => {
 
       // When/Then - it names that time as written
       expect(findHits({ code: "T001", text })).toStrictEqual([
-        "3: info the record is a draft, and human:a's sign-off at 2026-10-02 15:00:00 no longer counts, since generated.at is later (§5.3); okf verify signs it off again",
+        "3: info the record was marked as changed at 2026-10-03T15:00:00Z, after human:a's sign-off at 2026-10-02 15:00:00, so that sign-off no longer covers the record (§5.3) and its status is back to draft; okf verify signs it off again",
+      ]);
+    });
+
+    test.each([
+      {
+        baseText: `${signed}\nA paragraph.\n`,
+        change: "text" as const,
+        description: "its text changed since the base branch",
+      },
+      {
+        baseText: signed,
+        change: "frontmatter" as const,
+        description: "only its frontmatter changed",
+      },
+    ])("carries the facts when $description", ({ baseText, change }) => {
+      // Given - the record re-stamped with a reason
+      const text = restamped.replace(
+        "verified:",
+        "x-okf-restamp-reason: the API it describes moved\nverified:"
+      );
+
+      // When/Then - each fact on its own, for the review comment
+      expect(findFacts({ baseText, text })).toStrictEqual([
+        {
+          change,
+          changedAt: "2026-10-03T15:00:00Z",
+          changedBy: "claude-code/1.0",
+          reason: "the API it describes moved",
+          signedOffAt: "2026-10-02T15:00:00Z",
+          signedOffBy: "human:a",
+        },
+      ]);
+    });
+
+    test("carries only what it can read, without a base copy", () => {
+      // Given - a re-stamp that names no one, and no base copy
+      const text = restamped.replace("by: claude-code/1.0, ", "");
+
+      // When/Then - the two times and the signer alone
+      expect(findFacts({ text })).toStrictEqual([
+        {
+          changedAt: "2026-10-03T15:00:00Z",
+          signedOffAt: "2026-10-02T15:00:00Z",
+          signedOffBy: "human:a",
+        },
       ]);
     });
 

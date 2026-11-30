@@ -16,6 +16,8 @@ import type { Document, YAMLError, YAMLMap } from "yaml";
 
 import { CST, isMap, isNode, Parser } from "yaml";
 
+import type { DraftFacts } from "./draft-facts.ts";
+
 import {
   describeRepeatedAnchor,
   describeUnresolvedAlias,
@@ -163,6 +165,13 @@ export type CheckFinding = {
    * @example "E005"
    */
   code: string;
+
+  /**
+   * Why a draft signed off before needs signing off again, on `T001` alone.
+   *
+   * @example `{ changedAt: "2026-10-03T09:00:00Z", … }`
+   */
+  draft?: DraftFacts;
 
   /**
    * The 1-based line it's on, or `null` when it's about a file that isn't
@@ -439,6 +448,13 @@ export type FrontmatterState =
 /** What a rule found: a line and a message; the engine adds the rest. */
 export type RuleHit = {
   /**
+   * Why a draft signed off before needs signing off again, as `T001` adds.
+   *
+   * @example `{ changedAt: "2026-10-03T09:00:00Z", … }`
+   */
+  draft?: DraftFacts;
+
+  /**
    * The 1-based line, or `null` for a file that isn't there.
    *
    * @example 3
@@ -517,7 +533,7 @@ type ParseProblem = {
 };
 
 /** The version of the JSON report's shape. */
-export const CHECK_SCHEMA_VERSION = 2;
+export const CHECK_SCHEMA_VERSION = 3;
 
 /** The severities, from most to least serious. */
 export const CHECK_SEVERITIES = ["error", "warning", "info"] as const;

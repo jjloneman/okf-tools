@@ -15,6 +15,9 @@ sources:
   - id: ci-yml
     resource: ../../.github/workflows/ci.yml
     title: .github/workflows/ci.yml, which calls it on this repo's records
+  - id: draft-facts
+    resource: ../../src/draft-facts.ts
+    title: src/draft-facts.ts, the facts T001 gives about a draft
   - id: github-client
     resource: ../../src/github-client.ts
     title: src/github-client.ts, the GitHub calls
@@ -34,8 +37,8 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:51Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2026-11-30T02:24:01Z }
+verified: { by: human:jjloneman, at: 2026-11-30T02:29:40Z }
 ---
 
 # How okf-check.yml posts drafts as review comments
@@ -60,41 +63,75 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
   - when every thread for the record is resolved, a changed record gets a new comment, so a resolved thread stays resolved until the record changes again;
   - every other open thread, as when the record was signed off, is resolved, with its marker's blob set to `0`, so if the record comes back as it was, a resolution the owner never made can't stand for theirs;
   - only a marker on a comment by `github-actions` counts, so no one else's comment can stand in for one.
-- **A comment is laid out to be scanned**, as the owner asked in review on PR #147[^review-plan]:
-  - **The finding sits in a GitHub alert**: the heading, the summary and its detail bullets, picked by what the reader must do: `IMPORTANT` for a draft at `info`, since its thread blocks the merge until someone acts, `WARNING` for a warning, and `CAUTION` for an error.
-    - **Rejected:** `NOTE` for `info`, which reads as optional; and an emoji in the heading, which the alert's own icon makes redundant.
-  - A bold heading with the code, linked to the README's table of its rules, then the rule and the severity.
+- **A comment is laid out to be scanned, and worded for a person**, as the owner asked in review on PR #147 and again on PR #201, where a draft's comment read as hard to follow. #203 tried five versions and chose this one on 2026-11-29[^review-plan]:
+  - **A GitHub alert holds only the heading and why the record is a draft**, picked by the finding's severity, so the alert alone shows it: `NOTE` for a draft at `info`, `WARNING` for a warning, and `CAUTION` for an error.
+    - This reverses the choice made on PR #147, `IMPORTANT` for a draft at `info`, since its thread blocks the merge. The owner found `IMPORTANT` unclear beside info, warning and error, and `NOTE` reads as information, not a failure.
+    - **Rejected:** `WARNING` for a draft at `info` and `CAUTION` for both others, which leaves a `warn` draft and a `block` draft looking the same; and an emoji in the heading, which the alert's own icon makes redundant.
+  - **The heading says what the comment is for in plain words**, "Draft record: needs a new sign-off", or "needs a sign-off" for a draft with no outdated sign-off to name, then the code, linked to the README's table of its rules.
+    - The severity is left out, since the alert shows it.
     - The link is to the README on `main`, not the installed version's tag, since a release's README can predate a rule, and a code is never reused.
-    - Any other code the message names is linked the same way.
-  - The finding's first clause as a sentence, and each clause after it, up to the last, as a bullet, splitting the message where `okf check` joins its clauses with `; `.
-    - **The reason `okf touch --reason` wrote stays one bullet**, even when it holds a `; ` itself, as #171 asked: the comment finds it by the lead `T001` opens it with, `; it was re-stamped because "`, and keeps it whole up to the last clause, the sign-off step[^review-plan], as the sources are found by their phrase.
-      - It takes the last lead in the message, since the clauses before the reason can hold a record's own text, such as the signer's `by` in the summary; a reason that holds the lead itself is cut there, which the owner's own words would have to do on purpose.
-      - `src/trust-rules.ts` exports the lead as `RESTAMP_REASON_LEAD`, builds `T001`'s clause from it, and the comment imports it, so rewording the clause moves both, as #178 asked[^trust-rules]; a test words a comment from `T001`'s own finding, so a clause written out by hand again fails it.
-      - **Rejected: a builder for the whole clause**, as `nameSources` builds the sources' phrase, since the comment doesn't know the reason until it has found it, so it would still need the bare lead; and owning the lead in `cited-sources.ts` beside `nameSources`, which is about sources, not the rule that words the reason.
-    - **Rejected:** carrying the reason as its own field on the finding, beside `sources`, which changes the JSON report's shape and so bumps `CHECK_SCHEMA_VERSION`, a breaking change, for text the comment can already find.
-    - **Rejected:** refusing a `; ` in `--reason`, which would bend the owner's own words to a layout only the review comment has; the text and JSON reports quote it fine.
-    - **Every line of a clause is quoted with `> `, and a blank line with a bare `>`**, as the owner chose on #179, so a line break in a record's own text keeps the rest of the finding inside the alert[^review-plan]. `okf touch --reason` refuses a newline, but a hand-written `x-okf-restamp-reason`, as a block scalar or a quoted `\n`, reaches `T001`'s message as it is, and so can a signer's `by` in the summary.
-      - GitHub's renderer, tried with `gh api markdown` in `gfm` mode on 2026-11-28, ends the alert at a blank line or a line that opens a block, such as `# …`, when the line isn't quoted; an unquoted plain line stays in only as a lazy continuation.
-      - A bullet's later lines are indented two spaces, so a blank line in the reason keeps the rest in the same bullet, not in a paragraph after the list.
-      - The text reads as the record wrote it, so a line such as `# …` renders as Markdown inside the alert, as inline markup in a clause already did; a line ending is any of LF, CRLF or a lone CR, as Markdown reads them.
-      - A thread `okf check` resolves drops only the comment's first line as the alert's marker, so a line of the record's own text that reads as one, such as `[!TIP]`, stays.
-      - A line's leading `>`, after at most three spaces, is escaped as `\>`, which GitHub renders as a plain `>`, so a record's own `> [!CAUTION]` can't open an alert of its own once a resolved thread takes the finding out of its alert. GitHub renders an alert only in a top-level blockquote, as tried on 2026-11-28, so a `>` inside a bullet, after a list marker, or after four columns of indent can't open one, and stays as written.
-      - **Rejected:** folding a line break to a space before wording the clause, which would change the record's text as it reads in the comment.
-  - Times, actors, the `generated` and `verified` fields, and `okf` commands set as code.
-  - **Each cited source the finding names links to its file on the Files changed tab**, as the owner asked on PR #162[^review-plan]: set as code, its fence longer than any backtick in it, and linked to `<pull request>/files#diff-<SHA-256 of its path>`, the anchor GitHub gives each file of a pull request's diff, as tried on PR #162 on 2026-11-27.
-    - The finding carries each source's path from the repo root in `sources`, since the message names it as the record wrote it; the comment finds the sources by the phrase `T001` builds with `nameSources`, so a path is never matched inside other text.
-    - A source the pull request doesn't change is set as code with no link, since its anchor isn't on the page.
+    - **Rejected:** "`T001` draft" as the heading, which says nothing to a reader who doesn't know the code.
+  - **The summary runs in the order things happened**: the record was marked as changed after its last sign-off; that sign-off no longer covers the record, with a link to §5.3; so its status is back to draft.
+    - It never says "it": the record and the sign-off are named each time, since "it was re-stamped after it" left the reader to work out which was which.
+    - It says "marked as changed", not "re-stamped", which is okf-tools' own word.
+    - A draft whose finding carries no facts is said only to be a draft, "so the record doesn't count as signed off", since `T001` gives none for a draft never signed off, and none for one whose sign-off is current, ahead of the clock, or unreadable, which other rules report.
+    - **Rejected:** "edited after its last sign-off" for a record whose text differs from the base branch's, since a sign-off on the branch may have covered the edit before a later re-stamp; and the conclusion first, "this record is a draft, so … no longer counts: …", which the owner read as a chain running backwards.
+  - **The facts follow the alert as bullets, each with a bold lead-in**, in the order they happened:
+    - **Last sign-off**, with its time and who made it;
+    - **Marked as changed**, with `generated.at` and `generated.by`, so the two times show the change came after the sign-off;
+    - **Recorded reason**, quoting what `okf touch --reason` wrote, when there is one;
+    - **Record text**, when there's a base copy to compare: changed since the base branch, or unchanged, naming the cited files the branch changed, or saying that only the frontmatter changed.
+    - A draft whose finding carries no facts has no bullets.
+    - **Rejected:** a bullet for every clause of the message, as before, where one bullet named the changed file and the next quoted a reason naming it again; one merged bullet holding the reason, the text and the file; and a "Text:" lead-in, which is no part of why the record is a draft.
+  - **A time is written in words, to the minute, in UTC**, such as "November 29, 2026, 00:36 UTC", as a person reads one; the record itself holds the time to the second.
+    - Two times in the same minute are both written to the second, since they'd otherwise read as one and hide which came first.
+    - A day alone, such as `2026-10-02`, is written as a day, with no time of day it never had.
+    - A time that can't be read is set as code, as written.
+  - **The comment is worded from the finding's `draft` facts, not its message**: `T001` carries each fact on its own[^trust-rules], and `okf check --review-file` writes them with the finding[^draft-facts].
+    - This reverses the rejection of a field for the reason, made when the comment could find the reason in the message. A labeled layout needs every fact on its own, and finding five phrases in a message would break each time the message is reworded.
+    - So `CHECK_SCHEMA_VERSION` moves to 3, a breaking change to the JSON report (see [How okf check numbers, ranks and reports its rules](check-rules.md)).
+    - The comment no longer splits the message at `; `, so the reason's lead that #171 and #178 shared between `T001` and the comment is gone, and a reason holding a `; ` needs no special case.
+    - A finding with no `draft` facts is worded as a draft and no more, whatever its code; only `T001` reaches the comments.
+  - **A record's own text can't break the layout**[^review-plan]:
+    - an actor, such as the signer's `by`, and a cited file's path are set as code on one line, the fence longer than any backtick in it, with control characters and bidi marks taken out, as `toTerminalLine` does for the terminal;
+    - the reason can't mention anyone or open an HTML comment, so it can't ping someone or forge a marker;
+    - each later line of a reason is indented two spaces, so a line break or a blank line keeps the rest in the same bullet, as the owner chose on #179 for a hand-written `x-okf-restamp-reason`, which `okf touch --reason` would refuse;
+    - a line's leading `>`, after at most three spaces, is escaped as `\>`, so a record's own `> [!CAUTION]` can't open a quote or an alert; after four, Markdown reads the line as code, where a `\` would show;
+    - a reason's white space at either end is dropped, so a block scalar's last line break doesn't put the closing quote on a line of its own;
+    - a line ending is any of LF, CRLF or a lone CR, as Markdown reads them, and the reason otherwise reads as the record wrote it, so its inline markup renders.
+  - **Each cited file the branch changed is named by its path from the repo root**, such as `src/check.ts`, not as the record wrote it, `../../src/check.ts`, which the owner found made the reader work backwards.
+    - It links to its file on the Files changed tab, as the owner asked on PR #162[^review-plan]: `<pull request>/files#diff-<SHA-256 of its path>`, the anchor GitHub gives each file of a pull request's diff, as tried on PR #162 on 2026-11-27.
+    - A file the pull request doesn't change is set as code with no link, since its anchor isn't on the page; so is one the pull request renamed, still cited by its old path.
     - The pull request's page is built from `GITHUB_SERVER_URL`, a trailing slash dropped, so a GitHub Enterprise host links to itself.
-    - Only the clauses after the summary are searched, since the summary holds the signer's `by`, a record's own text.
-    - A source the pull request renamed, still cited by its old path, gets no link, since GitHub anchors the file by its new path.
     - **Rejected:** linking in the annotations too, which print as plain text.
-  - **What to do**, after the alert, worded as one or the other: **Sign it off**, from the finding's last clause, after which the next run resolves the thread, **or merge it as a draft** by resolving the thread.
-    - The alert frames only the finding, as the owner asked on PR #147, so the steps read as the reader's part, not more of the warning.
-  - **A thread `okf check` resolves gets a `NOTE` on top** saying why and at which commit, and the finding below it, out of its alert, since GitHub nests no alert in another and advises against two in a row:
-    - ✅ **Resolved** when its draft is gone, as when the record was signed off, with the sign-off step struck out;
+  - **What to do next, pick one**, each step opening with its goal:
+    - **To sign off again**, check the record against the cited files the branch changed, then run `okf verify` and push; the next CI run resolves the thread.
+    - **To leave the record as a draft**, reply with `📝 Leaving this record as a draft on purpose.`, set in a code block to copy, adding why if it helps, then resolve the thread, which stays resolved until the record changes again.
+      - **Rejected:** `🚫 Intentionally leaving this record unverified.`, the owner's first wording on #203, and the same with "unsigned": 🚫 reads as blocked, the opposite of letting a record through; a re-stamped record still holds its old sign-off, so "unsigned" isn't quite true; and "draft" is the word the heading, the summary and the record's own `status` use.
+      - The line is short, since the GitHub mobile app cuts a long line in a code block off at the screen's edge, as the owner saw on PR #206 on 2026-11-29.
+    - **The reply is for people only.** A run reads only a thread's first comment, its own, and goes by the marker and whether the thread is resolved, so the reply leaves a note of the choice and changes nothing. Reading it back would change when a thread counts as settled, which #203 left out of scope.
+    - **A draft at `error`, as `okf.drafts: block` makes one, gets the sign-off step alone**, with a line saying the repo blocks drafts, since its check fails whatever happens to the thread, so replying and resolving wouldn't let it merge.
+    - **A draft at `warning` adds that a check run with `--strict` still fails** until the record is signed off, since the comment can't tell whether the run was strict.
+    - One word for each idea: "sign off" and "draft" throughout, with `okf verify` named once as the command that does it, and "CI run", not "check", for the run, since "check" is what the reader does to the record.
+  - **A thread `okf check` resolves gets a plain quote on top** saying why and at which commit, linked to that commit on the pull request, then the finding as it was, folded into `<details>` as the original report, as the owner asked on #203:
+    - ✅ **Resolved** when its draft is gone, as when the record was signed off;
     - ↪️ **Superseded** when the draft is still reported, as a newer thread for the record's new text replaces it.
+    - **The report is history**: its summary line reads "Original report: draft record needed a new sign-off", with the code, its sentences are in the past tense, and its steps are left out, since nothing is left to do.
+    - It says "no longer reported as a draft" and not how it was settled, since the run sees only that the finding is gone.
+    - A thread in a layout before #203 keeps its text as it was, without its steps, under a summary that names only its code, since such a thread may be resolved before a run rewords it.
+    - It drops only the comment's first line as the alert's marker, so a line of the record's own text that reads as one stays.
+    - **Rejected:** a `TIP` alert, tried first on #203, and the `NOTE` it had before, which a live draft at `info` now uses: no alert's label fits, since a resolved thread is neither a tip nor a note to act on.
+    - **Rejected:** the report left open under the quote with its sign-off step struck out, as before #203. It still said "needs a new sign-off" in the present tense under "Resolved", the step struck out was the one that was done while the other still read as an instruction, and many screen readers don't announce a strikethrough.
+  - **Every version was rendered before it was chosen**, with `gh api markdown` in `gfm` mode on 2026-11-29, as the layout before it was on 2026-11-28.
+    - GitHub renders an alert only at the top level of a comment: not in a list item, and not inside `<details>`, as tried on 2026-11-29; Markdown inside `<details>` renders when a blank line follows the summary, as tried the same day.
+    - An unquoted blank line, or a line that opens a block, ends an alert, which is why every line of the alert is quoted and the facts sit after it.
+  - **The wording follows published guidance**, read on 2026-11-29: the Nielsen Norman Group's on error messages (plain language, the exact problem, a way forward, codes kept for diagnosis) and on scanning (keywords set apart, lists, half the words); Google's developer style guide (reuse the noun where "it" is unclear, state a step's goal before its action, write dates in words); Digital.gov's plain language guide (one idea in each sentence); and GitHub's Primer (info for context, warning for a possible problem).
+  - **Rejected versions**, each rendered on #203:
+    - **A:** `NOTE`, a one-sentence summary opening with the conclusion, and one bullet merging the reason, the unchanged text and the file. The owner kept its `NOTE`, and found its sentence backwards and its two "it"s unclear.
+    - **B:** `WARNING` for every draft, "This record changed its status to draft", and one line of bold-labeled facts. The owner liked that it says why the comment exists; it loses the severity.
+    - **C:** `NOTE`, with labeled bullets for the text, the changed file and the reason. The owner kept its lead-ins, without "Text:".
+    - **D:** `NOTE`, with the reason inside one summary sentence and no bullets. The owner liked its order; it never says when the change happened, and the summary grows with the record's own text.
   - Since a run edits a comment whose wording changed, a new layout reaches every open and resolved thread on the next run, and a resolved one stays resolved.
-- **The message's own text can't mention anyone or open an HTML comment**, so a record's `verified.by` can't ping someone or forge a marker; a section such as §5.3 links to the pinned spec.
 - **The comments job declares no `permissions`, so it takes the calling job's**, which must grant `contents: write` and `pull-requests: write`, and the workflow drops its workflow-wide `permissions: {}`.
   - `pull-requests: write` posts and edits comments; resolving a thread also needs `contents: write`, as GitHub refused it with "Resource not accessible by integration" without it on PR #147, as of 2026-11-27.
   - The comments job runs the pull request's own okf, as the check job does, so the write access reaches the pull request's code. A same-repo author can already push to the repo, and a fork never gets here; the job installs with `--ignore-scripts`, so no dependency's install script runs with the token.
@@ -134,12 +171,18 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 - [#146](https://github.com/jjloneman/okf-tools/issues/146) — review comments the owner can resolve.
 - [PR #147](https://github.com/jjloneman/okf-tools/pull/147) — where the owner asked for the layout, and for the logic to leave the workflow's YAML.
 - [PR #162](https://github.com/jjloneman/okf-tools/pull/162) — where the owner asked for the sources to link to their diffs.
-- [#171](https://github.com/jjloneman/okf-tools/issues/171) — a re-stamp reason holding `; ` kept in one bullet.
-- [#178](https://github.com/jjloneman/okf-tools/issues/178) — the reason's lead shared between `T001` and the comment.
+- [#171](https://github.com/jjloneman/okf-tools/issues/171) — a re-stamp reason holding `; ` kept in one bullet, before #203 took the reason from its own field.
+- [#178](https://github.com/jjloneman/okf-tools/issues/178) — the reason's lead shared between `T001` and the comment, until #203.
 - [#179](https://github.com/jjloneman/okf-tools/issues/179) — a line break in a clause kept inside the alert.
+- [PR #201](https://github.com/jjloneman/okf-tools/pull/201) — where the owner said a draft's comment was hard to read.
+- [#203](https://github.com/jjloneman/okf-tools/issues/203) — the five versions tried, and the layout chosen.
+- [PR #206](https://github.com/jjloneman/okf-tools/pull/206) — where the reply line was reworded, and the mobile app's cut-off line seen.
+- [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
 [^okf-check-yml]: `.github/workflows/okf-check.yml`, the reusable workflow.
+
+[^draft-facts]: `src/draft-facts.ts`, the facts `T001` gives about a draft.
 
 [^review-comments]: `src/review-comments.ts`, the `okf review-comments` command.
 

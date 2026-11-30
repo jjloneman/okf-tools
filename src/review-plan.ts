@@ -9,15 +9,12 @@
  */
 import { createHash } from "node:crypto";
 
-import type {
-  CheckFinding,
-  CheckSeverity,
-  FindingSource,
-} from "./check-engine.ts";
+import type { CheckFinding, CheckSeverity } from "./check-engine.ts";
+import type { DraftFacts } from "./draft-facts.ts";
 
-import { nameSources } from "./cited-sources.ts";
+import { readTime } from "./frontmatter/shared.ts";
 import { readArray, readPath } from "./json.ts";
-import { RESTAMP_REASON_LEAD } from "./trust-rules.ts";
+import { toTerminalLine } from "./output.ts";
 
 /** One thing a run does: post, edit, resolve, or annotate instead. */
 export type ReviewAction =
@@ -136,17 +133,12 @@ const MARKER =
 const BOT_LOGINS = new Set(["github-actions", "github-actions[bot]"]);
 
 /**
- * The GitHub alert a live comment sits in, by the finding's severity.
- *
- * - A draft at `info` blocks the merge until someone acts on it, so it's
- *   `IMPORTANT`, which reads as needed, not `NOTE`, which reads as optional.
- *
- * - `NOTE` is kept for a thread `okf check` resolved, so its blue sets it
- *   apart from every live one.
+ * The GitHub alert a live comment sits in, by the finding's severity, so
+ * the alert alone shows it: `NOTE` reads as information, not a failure.
  */
 const SEVERITY_ALERTS: Record<CheckSeverity, string> = {
   error: "CAUTION",
-  info: "IMPORTANT",
+  info: "NOTE",
   warning: "WARNING",
 };
 
@@ -166,18 +158,51 @@ const RULE_DOCS: Readonly<Record<string, string>> = {
 /** The README section for the spec rules' `E`, `W` and `I` codes. */
 const SPEC_RULE_DOCS = "https://github.com/jjloneman/okf-tools#-rules";
 
-/** A rule code, such as `T001` or `W101`, in a finding's message. */
-const RULE_CODE = /\b[EHITW]\d{3}\b/gu;
-
-/**
- * What a comment sets as code: an RFC 3339 time, an actor before `'s`, a
- * dotted frontmatter field, and an `okf` command.
- */
-const CODE_TOKEN =
-  /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z|\b[a-z][a-z0-9-]*:[\w.-]+(?='s\b)|\b(?:generated|verified)\.(?:at|by)\b|\bokf [a-z-]+/gu;
-
 /** What follows an `@` so it mentions no one, written as its code point. */
 const ZERO_WIDTH_SPACE = String.fromCodePoint(0x20_0b);
+
+/** How a comment writes a day, in words. */
+const DATE_FORMAT = "LLLL d, yyyy";
+
+/** How a comment writes a time of day in UTC, to the minute. */
+const MINUTE_FORMAT = "HH:mm 'UTC'";
+
+/** How it writes one to the second, when two times share a minute. */
+const SECOND_FORMAT = "HH:mm:ss 'UTC'";
+
+/** A time written as a day alone, which has no time of day to show. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/** Joins the files a comment names, as "a, b, and c". */
+const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
+
+/** Why an outdated sign-off makes a record a draft, after what outdated it. */
+const OUTDATED = `That sign-off no longer covers the record ([§5.3](${SPEC_URL})), so its status is back to **draft**.`;
+
+/**
+ * The line a reply holds to say a record merges as a draft on purpose.
+ *
+ * - It's for people to read: a run reads only a thread's first comment.
+ */
+const DRAFT_REPLY = "📝 Leaving this record as a draft on purpose.";
+
+/** The same, in the past tense, for a resolved thread's original report. */
+const WAS_OUTDATED = `That sign-off no longer covered the record ([§5.3](${SPEC_URL})), so its status went back to **draft**.`;
+
+/** What a comment says of a draft whose finding carries no facts. */
+const UNSIGNED =
+  "This record's status is **draft**, so the record doesn't count as signed off.";
+
+/** The same, in the past tense, for a resolved thread's original report. */
+const WAS_UNSIGNED =
+  "This record's status was **draft**, so the record didn't count as signed off.";
+
+/** A comment's heading, out of its alert, with what kind of sign-off. */
+const HEADING =
+  /^\*\*Draft record: needs a (?<kind>new sign-off|sign-off)\*\* · /u;
+
+/** How every layout opens its steps, which a resolved thread leaves out. */
+const STEPS_LEAD = "**What to do";
 
 /**
  * Plan what a run does for each draft and each earlier thread.
@@ -277,7 +302,7 @@ export function planReviewComments(params: {
       );
 
       actions.push({
-        body: wordRelease({ commitId, isReported, thread }),
+        body: wordRelease({ commitId, isReported, pullUrl, thread }),
         commentId: thread.commentId,
         kind: "resolve",
         path: thread.path,
@@ -338,25 +363,26 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
 
 /**
  * Word a draft's comment, ending in its marker: an alert by severity,
- * holding a heading with the linked code, the finding's first clause as
- * its summary, and the clauses between as bullets; then, after the alert,
- * the two ways to settle it.
+ * holding a heading in plain words with the linked code, and why the record
+ * is a draft; then, after the alert, the facts as labeled bullets, and the
+ * two ways to settle it.
  *
- * - The finding's message joins its clauses with `; `, and ends with the
- *   command that settles it, as `T001`'s does.
+ * - It's worded from the finding's `draft` facts, not its message; a draft
+ *   without them is said only to be a draft, since it may hold a sign-off
+ *   that's current, ahead of the clock, or unreadable.
  *
- * - Times, actors, fields, and `okf` commands read as code, and a rule
- *   code links to the README's table of its rules.
+ * - An error, as `okf.drafts: block` makes a draft, has one step, since
+ *   resolving its thread doesn't let it merge.
  *
- * - Each cited source the finding names reads as code, linked to its file
- *   in the pull request's diff when it's there.
+ * - Nothing says "it": the record and the sign-off are named each time.
  *
- * - A record's own text can reach the message, so it can't mention anyone,
- *   open an HTML comment, or forge a marker.
+ * - Each cited file the branch changed reads as code, by its path from the
+ *   repo root, linked to its file in the pull request's diff when it's
+ *   there.
  *
- * - Every line of a clause is quoted, so a line break in a record's own
- *   text, such as a hand-written re-stamp reason's, keeps the rest inside
- *   the alert.
+ * - A record's own text reaches the bullets, so an actor is set as code on
+ *   one line, and a reason can't mention anyone, open an HTML comment, or
+ *   forge a marker.
  */
 export function wordComment(params: {
   /**
@@ -378,51 +404,52 @@ export function wordComment(params: {
   finding: CheckFinding;
 }): string {
   const { blob, diffUrl = () => undefined, finding } = params;
-  const sources = finding.sources ?? [];
-  // The summary holds the actor, a record's own text, so only the clauses
-  // after it are searched for the sources.
-  const [summary = "", ...rest] = splitClauses(finding.message).map(
-    (clause, index) =>
-      toSentence(
-        index === 0
-          ? formatClause(clause)
-          : formatSourcesClause({ clause, diffUrl, sources })
-      )
-  );
-  const details = rest.slice(0, -1);
-  const settle = rest.at(-1);
+  const { draft } = finding;
+  const files = (finding.sources ?? []).map(({ path }) => {
+    const code = formatOwnText(path);
+    const url = diffUrl(path);
+
+    return url === undefined ? code : `[${code}](${url})`;
+  });
+  const named = LIST_FORMAT.format(files);
   const alert = [
     `[!${SEVERITY_ALERTS[finding.severity]}]`,
-    `**${linkCode(finding.code)} ${finding.rule}** · ${finding.severity}`,
+    `**Draft record: needs a ${draft === undefined ? "" : "new "}sign-off** · ${linkCode(finding.code)}`,
     "",
-    ...splitClauseLines(summary),
-    ...(details.length === 0 ? [] : ["", ...details.flatMap(formatBullet)]),
+    draft === undefined
+      ? UNSIGNED
+      : `This record was marked as changed after its last sign-off. ${OUTDATED}`,
   ];
-  const steps =
-    settle === undefined
-      ? [MERGE_AS_DRAFT]
-      : [
-          "**What to do**, one or the other:",
-          "",
-          `- **Sign it off:** ${settle.replace(/\.$/u, "")}, and the next run resolves this thread.`,
-          `- **Or merge it as a draft:** ${MERGE_AS_DRAFT_STEP}`,
-        ];
+  const check =
+    files.length === 0 ? "" : `check the record against ${named}, then `;
+  const signOff = `${check}run \`okf verify\` and push. The next CI run resolves this thread.`;
 
   return [
     ...alert.map((line) => (line === "" ? ">" : `> ${line}`)),
     "",
-    ...steps,
+    ...(draft === undefined ? [] : [...wordFacts({ draft, named }), ""]),
+    ...(finding.severity === "error"
+      ? [`${ONE_STEP_LEAD}${signOff} ${BLOCKED}`]
+      : wordSteps({
+          isNew: draft === undefined,
+          isWarning: finding.severity === "warning",
+          signOff,
+        })),
     "",
     formatMarker({ blob, code: finding.code, path: finding.path }),
   ].join("\n");
 }
 
-/** How to merge a draft as it is, when it's the only way to settle it. */
-const MERGE_AS_DRAFT_STEP =
-  "resolve this thread yourself to acknowledge it. It stays resolved until the record changes again.";
+/** How the one step of a draft at `error` opens. */
+const ONE_STEP_LEAD = "**What to do next:** ";
 
-/** The one step to take when a finding names no command that settles it. */
-const MERGE_AS_DRAFT = `**What to do:** ${MERGE_AS_DRAFT_STEP}`;
+/** What a draft at `warning` adds: resolving its thread may not be enough. */
+const STRICT =
+  "A check run with `--strict` still fails until the record is signed off.";
+
+/** Why a draft at `error` has no step that leaves it a draft. */
+const BLOCKED =
+  "This repo blocks drafts with `okf.drafts: block`, so the record can't merge as a draft.";
 
 /** Decode a marker's path, or nothing when it isn't valid percent-encoding. */
 function decodePath(encoded: string): string | undefined {
@@ -434,30 +461,17 @@ function decodePath(encoded: string): string | undefined {
 }
 
 /**
- * Write a clause as a bullet, its later lines indented two spaces, so a
- * blank line in a record's own text keeps the rest in the same bullet.
+ * Write text as a bullet, its later lines indented two spaces, so a blank
+ * line in a record's own text keeps the rest in the same bullet.
  */
-function formatBullet(clause: string): string[] {
-  return splitClauseLines(clause).map((line, index) => {
+function formatBullet(text: string): string[] {
+  return splitLines(text).map((line, index) => {
     if (index === 0) {
       return `- ${line}`;
     }
 
     return line === "" ? "" : `  ${line}`;
   });
-}
-
-/**
- * Defuse a clause of a finding's message, set its times, actors, fields,
- * and commands as code, and link its spec sections.
- */
-function formatClause(clause: string): string {
-  return clause
-    .replaceAll("<", "&lt;")
-    .replaceAll("@", `@${ZERO_WIDTH_SPACE}`)
-    .replaceAll(CODE_TOKEN, (token) => `\`${token}\``)
-    .replaceAll(RULE_CODE, (code) => linkCode(code))
-    .replaceAll(/§(?<section>\d+(?:\.\d+)*)/gu, `[§$<section>](${SPEC_URL})`);
 }
 
 /**
@@ -491,43 +505,37 @@ function formatMarker(params: {
 }
 
 /**
- * Format a clause, setting the sources it names as code, each linked to its
- * diff where there is one, and the rest as `formatClause` does.
- *
- * - It finds them by the phrase `nameSources` builds, as `T001` names them,
- *   so a path is never matched inside other text.
+ * Set a record's own text, such as an actor or a path, as code on one
+ * line, since a line break in it would end the bullet it sits in, and a
+ * bidi mark could reorder it.
  */
-function formatSourcesClause(params: {
-  /** The clause. @example "its source ../a.ts changed on this branch" */
-  clause: string;
+function formatOwnText(actor: string): string {
+  return formatCode(toTerminalLine(actor).replaceAll(/\s+/gu, " "));
+}
 
-  /** Where a path's diff is. @example `() => undefined` */
-  diffUrl: (path: string) => string | undefined;
+/**
+ * Write a time in words, as a person reads one, or as the record wrote it
+ * when it can't be read as a time.
+ *
+ * - A day alone is written as one, with no time of day it never had.
+ */
+function formatTime(params: {
+  /** The time, as the record wrote it. @example "2026-10-02T15:00:00Z" */
+  at: string;
 
-  /** The sources the finding names. @example `[{ path: "a.ts", … }]` */
-  sources: readonly FindingSource[];
+  /** How to write its time of day. @example "HH:mm 'UTC'" */
+  format: string;
 }): string {
-  const { clause, diffUrl, sources } = params;
-  const named = nameSources(sources.map(({ resource }) => resource));
-  const at = sources.length === 0 ? -1 : clause.indexOf(named);
+  const { at, format } = params;
+  const time = readTime(at).toUTC().setLocale("en-US");
 
-  if (at === -1) {
-    return formatClause(clause);
+  if (!time.isValid) {
+    return formatOwnText(at);
   }
 
-  const linked = nameSources(
-    sources.map(({ path, resource }) => {
-      const code = formatCode(resource);
-      const url = diffUrl(path);
-
-      return url === undefined ? code : `[${code}](${url})`;
-    })
-  );
-
-  const before = formatClause(clause.slice(0, at));
-  const after = formatClause(clause.slice(at + named.length));
-
-  return `${before}${linked}${after}`;
+  return DATE_ONLY.test(at)
+    ? time.toFormat(DATE_FORMAT)
+    : time.toFormat(`${DATE_FORMAT}, ${format}`);
 }
 
 /** Set a rule code as code, linked to the README's table of its rules. */
@@ -536,15 +544,15 @@ function linkCode(code: string): string {
 }
 
 /**
- * Split a clause into its lines at any line ending Markdown reads, so each
- * line can be quoted into the alert.
+ * Split text into its lines at any line ending Markdown reads, so each
+ * line of a record's own text can be kept in its bullet.
  *
- * - A line's leading `>` is escaped, so a record's own `> [!CAUTION]` can't
- *   open an alert of its own once a resolved thread takes the finding out
- *   of its alert.
+ * - A line's leading `>`, after at most three spaces, is escaped, so a
+ *   record's own `> [!CAUTION]` can't open a quote or an alert of its own;
+ *   after four, Markdown reads the line as code, and a `\` would show.
  */
-function splitClauseLines(clause: string): string[] {
-  return clause
+function splitLines(text: string): string[] {
+  return text
     .split(/\r\n|\r|\n/u)
     .map((line) =>
       line.replace(/^(?<indent> {0,3})>/u, String.raw`$<indent>\>`)
@@ -552,49 +560,73 @@ function splitClauseLines(clause: string): string[] {
 }
 
 /**
- * Split a finding's message into its clauses at each `; `, but keep the
- * reason `T001` quotes whole, from its lead to the last clause, since the
- * reason is the owner's own text and may hold a `; ` itself.
+ * Word a draft's facts as labeled bullets, in the order they happened: the
+ * sign-off, the change that outdated it, the reason recorded for the
+ * change, and whether the record's text differs from the base branch's.
  *
- * - It finds the reason by its lead, as `formatSourcesClause` finds the
- *   sources by their phrase, so the report's JSON needs no new field.
- *
- * - It takes the last lead, since the clauses before the reason can hold
- *   a record's own text, such as the signer's `by` in the summary.
- *
- * - `T001` always ends with the step that signs it off, after the reason,
- *   so the last `; ` ends the reason.
+ * - The reason is quoted as the record wrote it, apart from what would
+ *   mention someone or open an HTML comment.
  */
-function splitClauses(message: string): string[] {
-  const at = message.lastIndexOf(RESTAMP_REASON_LEAD);
-  const end = message.lastIndexOf("; ");
+function wordFacts(params: {
+  /** The draft's facts. @example `{ changedAt: "2026-10-03T09:00:00Z", … }` */
+  draft: DraftFacts;
 
-  if (at === -1) {
-    return message.split("; ");
-  }
+  /** The cited files the branch changed, joined. @example "`src/a.ts`" */
+  named: string;
+}): string[] {
+  const { draft, named } = params;
+  const { change, changedAt, changedBy, reason, signedOffAt, signedOffBy } =
+    draft;
+  const by = changedBy === undefined ? "" : `, by ${formatOwnText(changedBy)}`;
+  // A block scalar ends in a line break, which would put the closing quote
+  // on a line of its own.
+  const defused = reason
+    ?.trim()
+    .replaceAll("<", "&lt;")
+    .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
+  const cited =
+    named === ""
+      ? "a file the record cites"
+      : `${named}, which the record cites,`;
+  const texts = {
+    frontmatter:
+      "unchanged since the base branch; only its frontmatter changed",
+    sources: `unchanged since the base branch; ${cited} changed on this branch`,
+    text: "changed since the base branch",
+  };
+
+  // Two times in the same minute would read as one, and hide which came
+  // first, so both are then written to the second.
+  const isSameMinute =
+    formatTime({ at: signedOffAt, format: MINUTE_FORMAT }) ===
+    formatTime({ at: changedAt, format: MINUTE_FORMAT });
+  const format = isSameMinute ? SECOND_FORMAT : MINUTE_FORMAT;
 
   return [
-    ...message.slice(0, at).split("; "),
-    message.slice(at + 2, end),
-    message.slice(end + 2),
+    `- **Last sign-off:** ${formatTime({ at: signedOffAt, format })}, by ${formatOwnText(signedOffBy)}`,
+    `- **Marked as changed:** ${formatTime({ at: changedAt, format })}${by}`,
+    ...(defused === undefined || defused === ""
+      ? []
+      : formatBullet(`**Recorded reason:** "${defused}"`)),
+    ...(change === undefined ? [] : [`- **Record text:** ${texts[change]}`]),
   ];
 }
 
-/** Make a clause a sentence: a capital first letter and a full stop. */
-function toSentence(clause: string): string {
-  return `${clause.charAt(0).toUpperCase()}${clause.slice(1)}.`;
-}
-
 /**
- * Word a thread `okf check` resolves: a note on top saying why, at which
- * commit, then the finding as it was, out of its alert, since GitHub nests
- * no alert in another and advises against two in a row.
+ * Word a thread `okf check` resolves: a quote on top saying why, at which
+ * commit, then the finding as it was, folded away as the original report.
  *
- * - When the draft is gone, as when it was signed off, the sign-off step
- *   is struck out, as the one that settled it.
+ * - The report is history, so it's in the past tense, and its steps are
+ *   left out, since nothing is left to do.
  *
- * - When it's still reported, a newer thread for its new text replaces
- *   this one, so it's superseded.
+ * - The quote is plain, not an alert: no alert's label fits a resolved
+ *   thread, and the ✅ or ↪️ says which it is.
+ *
+ * - When the draft is still reported, a newer thread for its new text
+ *   replaces this one, so it's superseded.
+ *
+ * - A thread in a layout before this one keeps its text as it was, under a
+ *   summary that names only its code.
  *
  * - Its marker's blob is set to `0`, so if the record comes back as it was,
  *   a resolution the owner never made can't stand for theirs.
@@ -606,32 +638,77 @@ function wordRelease(params: {
   /** Whether the run still reports the draft. @example false */
   isReported: boolean;
 
+  /**
+   * The pull request's page, which the commit links into.
+   *
+   * @example "https://github.com/jjloneman/okf-tools/pull/162"
+   */
+  pullUrl: string;
+
   /** The thread to resolve. @example `{ code: "T001", path: "a.md", … }` */
   thread: ReviewThread;
 }): string {
-  const { commitId, isReported, thread } = params;
-  const at = `\`${commitId.slice(0, 7)}\``;
+  const { commitId, isReported, pullUrl, thread } = params;
+  const at = `[\`${commitId.slice(0, 7)}\`](${pullUrl}/commits/${commitId})`;
   const note = isReported
     ? `↪️ **Superseded** at ${at}: the record changed, so a newer thread replaces this one.`
     : `✅ **Resolved by \`okf check\`** at ${at}: the record is no longer reported as a draft.`;
-  const finding = thread.commentBody
+  const lines = thread.commentBody
     .replace(MARKER, "")
-    .trimEnd()
     .split("\n")
     .filter((line, index) => index > 0 || !/^> \[!\w+\]$/u.test(line))
-    .map((line) => line.replace(/^> ?/u, ""))
-    .map((line) =>
-      !isReported && line.startsWith("- **Sign it off:** ")
-        ? `- ~~${line.slice(2)}~~`
-        : line
-    );
+    .map((line) => line.replace(/^> ?/u, ""));
+  // The heading's pattern is anchored at the start, so only the first line
+  // can match it.
+  const kind = HEADING.exec(lines.join("\n"))?.groups?.kind;
+  const code = `<code>${thread.code.replaceAll("<", "&lt;")}</code>`;
+  const steps = lines.findIndex((line) => line.startsWith(STEPS_LEAD));
+  const report = lines
+    .slice(kind === undefined ? 0 : 1, steps === -1 ? undefined : steps)
+    .map((line) => (line === UNSIGNED ? WAS_UNSIGNED : line))
+    .map((line) => line.replace(OUTDATED, WAS_OUTDATED))
+    .join("\n")
+    .trim();
 
   return [
-    "> [!NOTE]",
     `> ${note}`,
     "",
-    ...finding,
+    "<details>",
+    kind === undefined
+      ? `<summary>Original report · ${code}</summary>`
+      : `<summary>Original report: draft record needed a ${kind} · ${code}</summary>`,
+    "",
+    report,
+    "",
+    "</details>",
     "",
     formatMarker({ blob: "0", code: thread.code, path: thread.path }),
   ].join("\n");
+}
+
+/** Word the two steps that settle a draft a repo doesn't block. */
+function wordSteps(params: {
+  /** Whether the draft has no outdated sign-off to renew. @example true */
+  isNew: boolean;
+
+  /** Whether the draft is a warning, which `--strict` fails. @example false */
+  isWarning: boolean;
+
+  /** The sign-off step's text. @example "run `okf verify` and push." */
+  signOff: string;
+}): string[] {
+  const { isNew, isWarning, signOff } = params;
+  const strict = isWarning ? ` ${STRICT}` : "";
+  const lead = isNew ? "To sign the record off," : "To sign off again,";
+
+  return [
+    "**What to do next** (pick one):",
+    "",
+    `- **${lead}** ${signOff}`,
+    `- **To leave the record as a draft,** reply with the line below, adding why if it helps, then resolve this thread. It stays resolved until the record changes again.${strict}`,
+    "",
+    "  ```text",
+    `  ${DRAFT_REPLY}`,
+    "  ```",
+  ];
 }

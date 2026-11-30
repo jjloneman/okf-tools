@@ -43,9 +43,14 @@ const BLOB = "aaaa1111";
 /** A draft finding on the fabricated record. */
 const DRAFT: CheckFinding = {
   code: "T001",
+  draft: {
+    changedAt: "2026-10-03T09:05:00Z",
+    signedOffAt: "2026-10-02T15:00:00Z",
+    signedOffBy: "human:a",
+  },
   line: 3,
   message:
-    "the record is a draft, and human:a's sign-off at 2026-10-02T15:00:00Z no longer counts, since generated.at is later (§5.3); okf verify signs it off again",
+    "the record was marked as changed at 2026-10-03T09:05:00Z, after human:a's sign-off at 2026-10-02T15:00:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft; okf verify signs it off again",
   path: "kb/a.md",
   rule: "draft",
   severity: "info",
@@ -287,6 +292,27 @@ describe("runReviewComments", () => {
     expect(requests[8]?.body).toMatchObject({ variables: { id: "T1" } });
   });
 
+  test("words a draft whose facts aren't all there as never signed off", async () => {
+    // Given - a draft whose facts name no signer
+    const drafts = [{ ...DRAFT, draft: { changedAt: "2026-10-03T09:05:00Z" } }];
+    const answers: FakeAnswer[] = [
+      HEAD,
+      threadsPage({ nodes: [] }),
+      { body: [{ filename: "kb/a.md", sha: BLOB }] },
+      { body: { id: 9 } },
+    ];
+
+    // When - running
+    const { requests } = await runAgainst({ answers, drafts });
+
+    // Then - the comment asks for a first sign-off
+    expect(requests[3]?.body).toMatchObject({
+      body: expect.stringContaining(
+        "> **Draft record: needs a sign-off** ·"
+      ) as unknown,
+    });
+  });
+
   test("reads GitHub's URLs from the environment", async () => {
     // Given - an enterprise host
     const env = {
@@ -327,8 +353,7 @@ describe("runReviewComments", () => {
       const drafts = [
         {
           ...DRAFT,
-          message:
-            "the record is a draft; its source ../src/a.ts changed; okf verify signs it off",
+          draft: { ...DRAFT.draft, change: "sources", changedBy: 1 },
           sources: [{ path: "src/a.ts", resource: "../src/a.ts" }, { path: 1 }],
         },
       ];
@@ -354,7 +379,7 @@ describe("runReviewComments", () => {
       // Then - the source linked by its path's SHA-256, the other dropped
       expect(requests[3]?.body).toMatchObject({
         body: expect.stringContaining(
-          `> - Its source [\`../src/a.ts\`](${host}/acme/kb/pull/5/files#diff-072fc23b941d05af2383888f292b78e406e0e82a4a3f8ee698113dd9bcc79e5f) changed.`
+          `- **Record text:** unchanged since the base branch; [\`src/a.ts\`](${host}/acme/kb/pull/5/files#diff-072fc23b941d05af2383888f292b78e406e0e82a4a3f8ee698113dd9bcc79e5f), which the record cites, changed on this branch`
         ) as unknown,
       });
     }
