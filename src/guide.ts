@@ -14,7 +14,7 @@ import type { ExitCode } from "./exit-codes.ts";
 import type { Output } from "./output.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { GUIDE_USAGE, parseGuideArgs } from "./options.ts";
+import { GUIDE_USAGE, parseGuideArgs } from "./options/guide.ts";
 import { OWNED_RESTAMP_EXCEPTIONS } from "./restamp-exceptions.ts";
 import { SKILLS } from "./skills.ts";
 import { TAG_RULES } from "./tag-rules.ts";

@@ -5,7 +5,9 @@ import { AGENT_BLOCK } from "./agent-block.ts";
 import { run } from "./cli.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { GUIDE, RECORD_RULES, RECORDS_INTRO } from "./guide.ts";
-import { formatVerifyUsage, GUIDE_USAGE, OKF_USAGE } from "./options.ts";
+import { GUIDE_USAGE } from "./options/guide.ts";
+import { OKF_USAGE } from "./options/index.ts";
+import { formatVerifyUsage } from "./options/verify.ts";
 import {
   OWNED_RESTAMP_EXCEPTIONS,
   RESTAMP_REORDERS,

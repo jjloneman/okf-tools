@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { DISK_SPELLING, record, useTestRepo } from "#test/repo";
 
-import type { NewOptions } from "./options.ts";
+import type { NewOptions } from "./options/new.ts";
 import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 

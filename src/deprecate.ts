@@ -6,7 +6,7 @@
 import path from "node:path";
 
 import type { ExitCode } from "./exit-codes.ts";
-import type { DeprecateOptions } from "./options.ts";
+import type { DeprecateOptions } from "./options/deprecate.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";

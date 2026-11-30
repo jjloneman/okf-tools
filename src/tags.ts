@@ -8,7 +8,7 @@
  * - It never writes, and exits `0` whatever it finds.
  */
 import type { ExitCode } from "./exit-codes.ts";
-import type { TagsFormat } from "./options.ts";
+import type { TagsFormat } from "./options/tags.ts";
 import type { LoadedRecords } from "./repo.ts";
 import type { BundleContext } from "./run-context.ts";
 

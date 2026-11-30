@@ -1,0 +1,148 @@
+/** A command `okf` runs, named by its first argument. */
+export type OkfCommand = (typeof OKF_COMMANDS)[number];
+
+/** What `okf`'s first argument asked for: help, a command, or nothing valid. */
+export type ParsedCommand =
+  | {
+      /**
+       * `--help` was passed before any command.
+       *
+       * @example "help"
+       */
+      kind: "help";
+    }
+  | {
+      /**
+       * `--version` was passed before any command.
+       *
+       * @example "version"
+       */
+      kind: "version";
+    }
+  | {
+      /**
+       * The arguments after the command's name.
+       *
+       * @example `["--yes", "--changed"]`
+       */
+      args: readonly string[];
+
+      /**
+       * A command was named: the one to run.
+       *
+       * @example "verify"
+       */
+      kind: OkfCommand;
+    }
+  | {
+      /**
+       * The arguments name no command.
+       *
+       * @example "invalid"
+       */
+      kind: "invalid";
+
+      /**
+       * Why, without the usage text.
+       *
+       * @example "Unknown command: sign."
+       */
+      message: string;
+    };
+
+/** The commands `okf` runs, by the name its first argument gives. */
+export const OKF_COMMANDS = [
+  "check",
+  "deprecate",
+  "diff",
+  "format",
+  "guide",
+  "index",
+  "init",
+  "merge-driver",
+  "migrate",
+  "new",
+  "review-comments",
+  "status",
+  "tags",
+  "touch",
+  "verify",
+] as const;
+
+/** The same names, for looking one up. */
+const OKF_COMMAND_NAMES: ReadonlySet<string> = new Set(OKF_COMMANDS);
+
+/** How to call `okf`, printed for `okf --help` and after a usage error. */
+export const OKF_USAGE = `usage: okf <command> [options]
+
+commands:
+  check   report problems in the bundles against OKF's spec rules,
+          and whether each sign-off still holds, writing nothing
+          unless --fix
+  deprecate
+          mark records \`status: deprecated\`, naming what replaces them
+  diff    print what changed in records since their last sign-off
+  format  fix what okf check finds that has one obvious fix, such as
+          unsorted tags; the same as okf check --fix
+  guide   print when an agent may run each command, and the rules for
+          writing records
+  index   sync each index.md's record lines and tag index from the
+          records' frontmatter, or check they're current
+  init    write the \`okf\` config, the agent-instructions block, and the
+          okf skills, or check the block and the skills are current
+  merge-driver
+          a git merge driver that merges a record whose only conflict
+          is its sign-off stamps, setting it back to draft
+  migrate move bundles from OKF v0.1 or v0.2 to v0.3, rewriting the paths
+          whose meaning changes; a dry run unless --write
+  new     write a new draft record's frontmatter, stamped from the clock,
+          and its index line
+  review-comments
+          post okf check --review-file's drafts as pull request review
+          comments, in GitHub Actions
+  status  list every record's trust state, writing nothing
+  tags    list every tag in the bundles with its record count
+  touch   re-stamp records' \`generated\` from the clock after an edit
+  verify  mark records \`status: stable\` with a \`verified\` entry, then
+          commit just those files
+
+Run \`okf <command> --help\` for a command's options, and \`okf --version\`
+for the installed version and the OKF version it supports. \`okf-verify\` is
+the same as \`okf verify\`.`;
+
+/**
+ * Read `okf`'s first argument as the command to run.
+ *
+ * - Options come after the command, so a flag in its place names none.
+ */
+export function parseCommand(args: readonly string[]): ParsedCommand {
+  const [name, ...rest] = args;
+
+  if (name === "--help" || name === "-h") {
+    return { kind: "help" };
+  }
+
+  if (name === "--version") {
+    return { kind: "version" };
+  }
+
+  if (name !== undefined && isOkfCommand(name)) {
+    return { args: rest, kind: name };
+  }
+
+  if (name === undefined) {
+    return { kind: "invalid", message: "Name a command." };
+  }
+
+  return {
+    kind: "invalid",
+    message: name.startsWith("-")
+      ? `${name} isn't a command; options follow the command, as in okf <command> ${name}.`
+      : `Unknown command: ${name}.`,
+  };
+}
+
+/** Whether a name is one of `okf`'s commands. */
+function isOkfCommand(name: string): name is OkfCommand {
+  return OKF_COMMAND_NAMES.has(name);
+}

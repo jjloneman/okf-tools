@@ -6,7 +6,7 @@
  *   can't list is never left behind.
  */
 import type { ExitCode } from "./exit-codes.ts";
-import type { NewOptions } from "./options.ts";
+import type { NewOptions } from "./options/new.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { describeBadActor, isActor } from "./config.ts";

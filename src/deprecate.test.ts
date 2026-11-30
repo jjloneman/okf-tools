@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { record, useTestRepo, verifiedRecord } from "#test/repo";
 
-import type { DeprecateOptions } from "./options.ts";
+import type { DeprecateOptions } from "./options/deprecate.ts";
 import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 

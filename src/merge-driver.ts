@@ -26,7 +26,7 @@ import path from "node:path";
 import type { ExitCode } from "./exit-codes.ts";
 import type { MaskedRecord } from "./frontmatter/merge.ts";
 import type { MergedFile } from "./git.ts";
-import type { MergeDriverOptions } from "./options.ts";
+import type { MergeDriverOptions } from "./options/merge-driver.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 
