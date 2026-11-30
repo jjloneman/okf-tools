@@ -23,10 +23,9 @@ sources:
   - id: repo
     resource: ../../src/repo.ts
     title: src/repo.ts, the file-system work on records
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:01Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
-x-okf-restamp-reason: src/config.ts changed, only its import from src/options/
+verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 
 # Which files in a bundle are records

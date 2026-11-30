@@ -27,9 +27,9 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 
 # What `--yes` verifies, and how it exits

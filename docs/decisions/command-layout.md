@@ -21,9 +21,9 @@ sources:
   - id: output
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:04Z }
-verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
+verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 
 # How okf-tools lays out its commands
