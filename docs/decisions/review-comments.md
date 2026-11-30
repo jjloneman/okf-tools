@@ -37,7 +37,7 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: draft
-generated: { by: claude-code/claude-fable-5-2, at: 2026-11-29T14:01:36Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2026-11-30T02:24:01Z }
 verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
 ---
 
@@ -106,11 +106,13 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
     - **Rejected:** linking in the annotations too, which print as plain text.
   - **What to do next, pick one**, each step opening with its goal:
     - **To sign off again**, check the record against the cited files the branch changed, then run `okf verify` and push; the next CI run resolves the thread.
-    - **To leave the record unsigned**, reply with `🚫 Intentionally leaving this record unsigned.`, set in a code block to copy, then resolve the thread, which stays resolved until the record changes again.
+    - **To leave the record as a draft**, reply with `📝 Leaving this record as a draft on purpose.`, set in a code block to copy, adding why if it helps, then resolve the thread, which stays resolved until the record changes again.
+      - **Rejected:** `🚫 Intentionally leaving this record unverified.`, the owner's first wording on #203, and the same with "unsigned": 🚫 reads as blocked, the opposite of letting a record through; a re-stamped record still holds its old sign-off, so "unsigned" isn't quite true; and "draft" is the word the heading, the summary and the record's own `status` use.
+      - The line is short, since the GitHub mobile app cuts a long line in a code block off at the screen's edge, as the owner saw on PR #206 on 2026-11-29.
     - **The reply is for people only.** A run reads only a thread's first comment, its own, and goes by the marker and whether the thread is resolved, so the reply leaves a note of the choice and changes nothing. Reading it back would change when a thread counts as settled, which #203 left out of scope.
     - **A draft at `error`, as `okf.drafts: block` makes one, gets the sign-off step alone**, with a line saying the repo blocks drafts, since its check fails whatever happens to the thread, so replying and resolving wouldn't let it merge.
     - **A draft at `warning` adds that a check run with `--strict` still fails** until the record is signed off, since the comment can't tell whether the run was strict.
-    - One word for each idea: "sign off" throughout, with `okf verify` named once as the command that does it, and "CI run", not "check", for the run, since "check" is what the reader does to the record.
+    - One word for each idea: "sign off" and "draft" throughout, with `okf verify` named once as the command that does it, and "CI run", not "check", for the run, since "check" is what the reader does to the record.
   - **A thread `okf check` resolves gets a plain quote on top** saying why and at which commit, linked to that commit on the pull request, then the finding as it was, folded into `<details>` as the original report, as the owner asked on #203:
     - ✅ **Resolved** when its draft is gone, as when the record was signed off;
     - ↪️ **Superseded** when the draft is still reported, as a newer thread for the record's new text replaces it.
@@ -174,6 +176,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 - [#179](https://github.com/jjloneman/okf-tools/issues/179) — a line break in a clause kept inside the alert.
 - [PR #201](https://github.com/jjloneman/okf-tools/pull/201) — where the owner said a draft's comment was hard to read.
 - [#203](https://github.com/jjloneman/okf-tools/issues/203) — the five versions tried, and the layout chosen.
+- [PR #206](https://github.com/jjloneman/okf-tools/pull/206) — where the reply line was reworded, and the mobile app's cut-off line seen.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
