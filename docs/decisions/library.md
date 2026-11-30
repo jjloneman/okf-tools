@@ -29,10 +29,9 @@ sources:
   - id: index
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
-status: draft
+status: stable
 generated: { by: claude-code/claude-fable-5-2, at: 2026-11-29T08:24:06Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
-x-okf-restamp-reason: src/index.ts changed
+verified: { by: human:jjloneman, at: 2026-11-30T02:29:40Z }
 ---
 
 # What the library accepts, and how it refuses
