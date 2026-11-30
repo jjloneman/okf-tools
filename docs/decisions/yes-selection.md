@@ -24,9 +24,10 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:03Z }
 verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+x-okf-restamp-reason: src/non-interactive.ts changed, only its import from src/options/
 ---
 
 # What `--yes` verifies, and how it exits

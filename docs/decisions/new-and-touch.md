@@ -35,9 +35,10 @@ sources:
   - id: touch
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:03Z }
 verified: { by: human:jjloneman, at: 2026-11-29T03:00:38Z }
+x-okf-restamp-reason: src/new-record.ts and src/touch.ts changed, only their imports from src/options/
 ---
 
 # How okf new and okf touch stamp generated

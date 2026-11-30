@@ -44,9 +44,10 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: claude-code/claude-fable-5-2, at: 2026-11-29T08:24:06Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:01Z }
 verified: { by: human:jjloneman, at: 2026-11-30T02:29:40Z }
+x-okf-restamp-reason: src/config.ts changed, only its import from src/options/
 ---
 
 # How okf check judges whether a sign-off still holds

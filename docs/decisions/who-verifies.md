@@ -20,9 +20,10 @@ sources:
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:44:04Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:02Z }
 verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
+x-okf-restamp-reason: src/guide.ts changed, only its import from src/options/
 ---
 
 # Who verifies a record
