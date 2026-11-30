@@ -29,7 +29,7 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T23:16:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T23:22:26Z }
 ---
 
 # How a record is signed off from GitHub
@@ -64,7 +64,7 @@ As of 2026-11-30, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - **Rejected:** signing any changed record the person names, which could sign text no comment ever showed.
 - **The sign-off is `okf verify --yes --by <actor> <path>`, one record at a time**, each of which commits; `okf sign-off` never pushes, as #57 asked.
   - One at a time, so a record `okf verify` can't load doesn't stop the rest; each such record is listed as refused.
-  - It counts which planned records those commits changed, so a record `okf verify` skips, as one already signed off, is listed as refused too, then writes the outputs `branch` and `signed`, and the workflow pushes.
+  - It counts which planned records those commits changed, so a record `okf verify` skips, as one already signed off, is listed as refused too, then writes the outputs `branch`, `head`, the commit it checked, and `signed`, and the workflow pushes over `head`.
 - **Every record it won't sign is listed in one comment on the pull request**, with why, once the signer is checked; a run that fails the branch, re-run or signer checks only prints why, so no one else can make the app comment on any issue or pull request; a sign-off that refuses nothing posts no comment, since the pushed commit and the resolved threads show it. `all` with no open draft review comment is refused the same way, not passed in silence.
 - **Only an open pull request is signed off**, so a run can't push to, and recreate, a merged pull request's deleted branch.
 - **A GitHub App's token pushes the commit**[^okf-sign-off-yml], minted by `actions/create-github-app-token` with only contents and pull requests write.
