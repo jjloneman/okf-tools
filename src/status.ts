@@ -8,7 +8,7 @@
 import type { ExitCode } from "./exit-codes.ts";
 import type { RecordState } from "./frontmatter/read.ts";
 import type { TrustTier } from "./frontmatter/types.ts";
-import type { StatusFilter, StatusOptions } from "./options.ts";
+import type { StatusFilter, StatusOptions } from "./options/status.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 import type { LoadedRecords } from "./repo.ts";

@@ -18,6 +18,9 @@ sources:
   - id: non-interactive
     resource: ../../src/non-interactive.ts
     title: src/non-interactive.ts, the --yes verify mode
+  - id: options-verify
+    resource: ../../src/options/verify.ts
+    title: src/options/verify.ts, the verify command's flags and usage
   - id: repo
     resource: ../../src/repo.ts
     title: src/repo.ts, the file-system work on records
@@ -25,8 +28,8 @@ sources:
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:56Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
+verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 
 # What `--yes` verifies, and how it exits
@@ -35,7 +38,7 @@ The non-interactive mode has no prompt to confirm a choice, so the command line 
 
 ## Decision
 
-As of 2026-11-12, from `src/options.ts`, `src/non-interactive.ts`[^non-interactive], and `src/exit-codes.ts`[^exit-codes], and as of 2026-11-25, `src/working-directory.ts`[^working-directory] and `src/repo.ts`[^repo]:
+As of 2026-11-12, from `src/options.ts` (since #200, `src/options/verify.ts`[^options-verify]), `src/non-interactive.ts`[^non-interactive], and `src/exit-codes.ts`[^exit-codes], and as of 2026-11-25, `src/working-directory.ts`[^working-directory] and `src/repo.ts`[^repo]:
 
 - **`--yes` needs exactly one selection:**
   - `--changed`: every changed record in the configured bundles that still needs a sign-off, either never verified by the signer or regenerated since they verified it;
@@ -103,6 +106,7 @@ As of 2026-11-12, from `src/options.ts`, `src/non-interactive.ts`[^non-interacti
 
 ## Links
 
+- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
 - [#8](https://github.com/jjloneman/okf-tools/issues/8) — failing a run that skips a changed record it can't read.
 - [#26](https://github.com/jjloneman/okf-tools/issues/26) — ignoring `INIT_CWD` when it points outside the package's repo.
 - [#29](https://github.com/jjloneman/okf-tools/issues/29) — committing a sign-off left uncommitted.
@@ -122,3 +126,5 @@ As of 2026-11-12, from `src/options.ts`, `src/non-interactive.ts`[^non-interacti
 [^working-directory]: `src/working-directory.ts`, which resolves the working directory.
 
 [^repo]: `src/repo.ts`, the file-system work on records.
+
+[^options-verify]: `src/options/verify.ts`, the verify command's flags and usage.

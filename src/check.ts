@@ -38,7 +38,7 @@ import type { CitingFile } from "./check-history.ts";
 import type { DraftPolicy } from "./config.ts";
 import type { ExitCode } from "./exit-codes.ts";
 import type { HouseRules } from "./house-rules.ts";
-import type { CheckFormat } from "./options.ts";
+import type { CheckFormat } from "./options/check.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";

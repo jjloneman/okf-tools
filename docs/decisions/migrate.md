@@ -26,9 +26,12 @@ sources:
   - id: okf-spec-v02
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/0b87c52c6ef999286c745e19998fdfcd03d5dbee/SPEC.md
     title: Open Knowledge Format specification, v0.2
+  - id: options-migrate
+    resource: ../../src/options/migrate.ts
+    title: src/options/migrate.ts, okf migrate's flags and usage
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:13:54Z }
-verified: { by: human:jjloneman, at: 2026-11-29T00:36:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
+verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3
@@ -37,7 +40,7 @@ OKF v0.3 reads a path without a leading `/` from the folder of the file that hol
 
 ## Decision
 
-As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan], `src/migrate.ts`[^migrate], `src/options.ts`, and issue #59:
+As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan], `src/migrate.ts`[^migrate], `src/options.ts` (since #200, `src/options/migrate.ts`[^options-migrate]), and issue #59:
 
 - **A bare path that names a file only from the bundle root is rewritten**, in the same step as the version bump, to the shortest relative path that names the same file from its own folder.
   - It covers the path fields v0.3 lists[^okf-spec] and every Markdown link and link reference in a record's body, and in every other Markdown file in a subfolder that git doesn't ignore, such as a folder's `index.md` or `log.md`; a URL, a `/` path, a bare fragment, and a path opening with `./` or `../` read the same under both rules and are never touched, nor is a footnote or anything in fenced or inline code. A path's own `#fragment` or `?query` is kept.
@@ -69,6 +72,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan], `src/migrate.ts`[^m
 
 ## Links
 
+- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
 - [#59](https://github.com/jjloneman/okf-tools/issues/59) — the migration, and the v0.3 pin.
 - [#132](https://github.com/jjloneman/okf-tools/issues/132) — migrating this repo's own `docs/decisions`.
 - [Which OKF spec okf-tools follows](spec-pin.md) — the pin this follows.
@@ -80,3 +84,5 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan], `src/migrate.ts`[^m
 [^migrate-plan]: `src/migrate-plan.ts`, the plan for one bundle's migration.
 
 [^migrate]: `src/migrate.ts`, the `okf migrate` command.
+
+[^options-migrate]: `src/options/migrate.ts`, okf migrate's flags and usage.

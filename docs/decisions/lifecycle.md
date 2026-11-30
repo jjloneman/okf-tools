@@ -30,8 +30,8 @@ sources:
     resource: ../../src/records.ts
     title: src/records.ts, the record edits and stale_after from --stale-in
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:14:56Z }
-verified: { by: human:jjloneman, at: 2026-11-29T03:00:38Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:02Z }
+verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 
 # How okf deprecate and --stale-in write a record's lifecycle

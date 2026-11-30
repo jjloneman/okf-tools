@@ -22,6 +22,9 @@ sources:
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
+  - id: options-check
+    resource: ../../src/options/check.ts
+    title: src/options/check.ts, okf check's and okf format's flags and usage
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
@@ -29,8 +32,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: claude-code/claude-fable-5-2, at: 2026-11-29T08:24:06Z }
-verified: { by: human:jjloneman, at: 2026-11-30T02:29:40Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
+verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -39,7 +42,7 @@ verified: { by: human:jjloneman, at: 2026-11-30T02:29:40Z }
 
 ## Decision
 
-As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules], `src/check.ts`, and `src/options.ts`:
+As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules], `src/check.ts`, and `src/options.ts` (since #200, `src/options/check.ts`[^options-check]):
 
 - **Rules run on a pure engine.** A rule gets one file, read once with the frontmatter parser `okf verify` uses, or a whole bundle, and returns lines and messages; the engine adds its code, name, severity, and path. Later rule sets, such as #45's trust rules, add to a list.
 - **Each rule takes the code, severity, and wording of upstream's `validate.py`** at the pinned commit, and a kebab-case name beside it, so the two tools report a finding the same way.
@@ -89,6 +92,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 
 ## Links
 
+- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
 - [#44](https://github.com/jjloneman/okf-tools/issues/44) — the engine and the spec rules, with the comment that aligned them with v0.3.
 - [#40](https://github.com/jjloneman/okf-tools/issues/40) — the trial that settled who owns the rules.
 - [#45](https://github.com/jjloneman/okf-tools/issues/45) — the trust rules, next on the engine.
@@ -108,3 +112,5 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 [^frontmatter-shared]: `src/frontmatter/shared.ts`, the frontmatter parse and its alias check.
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
+
+[^options-check]: `src/options/check.ts`, okf check's and okf format's flags and usage.

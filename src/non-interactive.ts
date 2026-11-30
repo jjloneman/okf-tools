@@ -1,6 +1,6 @@
 import type { UncommittedSignOffs } from "./apply.ts";
 import type { ExitCode } from "./exit-codes.ts";
-import type { CliOptions } from "./options.ts";
+import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 import type { RunContext } from "./run-context.ts";

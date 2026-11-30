@@ -18,12 +18,15 @@ sources:
   - id: guide
     resource: ../../src/guide.ts
     title: src/guide.ts, the okf guide text and record rules
+  - id: options-guide
+    resource: ../../src/options/guide.ts
+    title: src/options/guide.ts, okf guide's flags and usage
   - id: restamp-exceptions
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:44:03Z }
-verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
+verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 
 # What `okf guide` prints, and where the agent rules are written
@@ -32,7 +35,7 @@ Guidance copied into a repo goes stale when the package updates, and before `okf
 
 ## Decision
 
-As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block], `src/options.ts`, `src/cli.ts`, and the README:
+As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block], `src/options.ts` (since #200, `src/options/guide.ts`[^options-guide]), `src/cli.ts`, and the README:
 
 - **`okf guide` prints, as Markdown, what the records are, the rules for writing and verifying them, then each command and when an agent may run it.**
   - `okf verify --yes` signs as the configured `okf.verifiedBy`, the person, so an agent never passes `--by` with its own name.
@@ -65,6 +68,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 - [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), which added the skills the guide lists
 - [Issue #166](https://github.com/jjloneman/okf-tools/issues/166)
 - [Issue #183](https://github.com/jjloneman/okf-tools/issues/183)
+- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [Who verifies a record](who-verifies.md)
 - [How okf-tools lays out its commands](command-layout.md)
@@ -74,3 +78,5 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 [^agent-block]: `src/agent-block.ts`, the agent block's text and markers.
 
 [^restamp-exceptions]: `src/restamp-exceptions.ts`, the edits that keep a record's `generated` and `status`.
+
+[^options-guide]: `src/options/guide.ts`, okf guide's flags and usage.

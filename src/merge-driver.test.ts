@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { useTestRepo } from "#test/repo";
 
 import type * as Git from "./git.ts";
-import type { MergeDriverOptions } from "./options.ts";
+import type { MergeDriverOptions } from "./options/merge-driver.ts";
 import type { Output } from "./output.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";

@@ -15,7 +15,7 @@ import {
 
 import { run } from "./cli.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
-import { STATUS_USAGE } from "./options.ts";
+import { STATUS_USAGE } from "./options/status.ts";
 import { groupRecord } from "./status.ts";
 
 /** Each test repo's `package.json`: one bundle, `VERIFIED_BY` its signer. */

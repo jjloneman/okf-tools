@@ -3,7 +3,7 @@
  * with `--reason`'s why, all or nothing, and commits nothing.
  */
 import type { ExitCode } from "./exit-codes.ts";
-import type { TouchOptions } from "./options.ts";
+import type { TouchOptions } from "./options/touch.ts";
 import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 

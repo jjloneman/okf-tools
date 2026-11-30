@@ -14,7 +14,7 @@ import path from "node:path";
 
 import type { ExitCode } from "./exit-codes.ts";
 import type { MergeSetting } from "./merge-config.ts";
-import type { InitOptions } from "./options.ts";
+import type { InitOptions } from "./options/init.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 import type { Skill } from "./skills.ts";
@@ -38,7 +38,7 @@ import {
   writeSettings,
 } from "./init-merge.ts";
 import { OKF_BIN_PATH, planMergeSettings } from "./merge-config.ts";
-import { INIT_USAGE, parseInitArgs } from "./options.ts";
+import { INIT_USAGE, parseInitArgs } from "./options/init.ts";
 import { describeError } from "./output.ts";
 import { writeOkfMember } from "./package-json.ts";
 import { readRepoFile } from "./repo-file.ts";

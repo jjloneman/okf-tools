@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { OkfConfig } from "./config.ts";
 import type { ExitCode } from "./exit-codes.ts";
-import type { CliOptions } from "./options.ts";
+import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output, Program } from "./output.ts";
 import type { BundleContext, RunContext } from "./run-context.ts";
@@ -29,34 +29,28 @@ import { runNew } from "./new-record.ts";
 import { runNonInteractive } from "./non-interactive.ts";
 import {
   CHECK_USAGE,
-  DEPRECATE_USAGE,
-  DIFF_USAGE,
   FORMAT_USAGE,
-  formatVerifyUsage,
-  INDEX_USAGE,
-  MERGE_DRIVER_USAGE,
-  MIGRATE_USAGE,
-  NEW_USAGE,
-  OKF_USAGE,
   parseCheckArgs,
-  parseCliArgs,
-  parseCommand,
-  parseDeprecateArgs,
-  parseDiffArgs,
   parseFormatArgs,
-  parseIndexArgs,
+} from "./options/check.ts";
+import { DEPRECATE_USAGE, parseDeprecateArgs } from "./options/deprecate.ts";
+import { DIFF_USAGE, parseDiffArgs } from "./options/diff.ts";
+import { INDEX_USAGE, parseIndexArgs } from "./options/index-command.ts";
+import { OKF_USAGE, parseCommand } from "./options/index.ts";
+import {
+  MERGE_DRIVER_USAGE,
   parseMergeDriverArgs,
-  parseMigrateArgs,
-  parseNewArgs,
+} from "./options/merge-driver.ts";
+import { MIGRATE_USAGE, parseMigrateArgs } from "./options/migrate.ts";
+import { NEW_USAGE, parseNewArgs } from "./options/new.ts";
+import {
   parseReviewCommentsArgs,
-  parseStatusArgs,
-  parseTagsArgs,
-  parseTouchArgs,
   REVIEW_COMMENTS_USAGE,
-  STATUS_USAGE,
-  TAGS_USAGE,
-  TOUCH_USAGE,
-} from "./options.ts";
+} from "./options/review-comments.ts";
+import { parseStatusArgs, STATUS_USAGE } from "./options/status.ts";
+import { parseTagsArgs, TAGS_USAGE } from "./options/tags.ts";
+import { parseTouchArgs, TOUCH_USAGE } from "./options/touch.ts";
+import { formatVerifyUsage, parseCliArgs } from "./options/verify.ts";
 import { createOutput, describeError } from "./output.ts";
 import { resolveBundleDirs } from "./repo.ts";
 import { runStatus } from "./status.ts";
