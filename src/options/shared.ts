@@ -88,8 +88,8 @@ export function findBundlesProblem(params: {
 }
 
 /**
- * Check the text flags `okf new` writes into the frontmatter: each must hold
- * something, on one line.
+ * Check the text flags `okf new` and `okf touch` write into the frontmatter:
+ * each must hold something, on one line.
  *
  * @returns the problem with the first flag that has one, or `undefined`.
  */

@@ -35,7 +35,7 @@ As of 2026-11-26:
 - **Files that nearly every change touches are left out:**
   - `package.json`, which every version PR and dependency bump edits; CI runs `okf check --strict` on every PR, so the version PR, which touches no record, would fail.[^ci-workflow]
   - `src/options.ts` and `src/cli.ts`, which nearly every feature edits; nine and six records cited them, so most PRs would have had to re-stamp up to nine signed-off records.
-    - As of 2026-11-30, `src/options.ts` is split by command (#200), so `src/options/index.ts`, the command list every new command edits, is left out in its place; a command's own `src/options/<command>.ts` changes only with that command's flags, so a record may cite it.
+    - As of 2026-11-30, `src/options.ts` is split by command (#200), so `src/options/index.ts`, the command list every new command edits, is left out in its place; a command's own `src/options/<command>.ts` changes with that command's flags, and with those of the commands that share them, such as `okf check`'s formats from `status.ts`, so a record may cite it.
   - `src/check.ts`, which nearly every `okf check` feature edits: as of 2026-11-28, 13 of the 79 commits on `main` since 2026-11-20 changed it, and four records cited it, so most of those PRs re-stamped them for it alone (#156).
     - Each claim moved to the narrower file it comes from, such as `src/source-rules.ts`'s `readStamp` for how a re-stamp is read; a claim only `src/check.ts` holds, such as how it lists a bundle's files, names it in prose without a footnote.
     - How `T007` reads a record's history moved out of `src/check.ts` to `src/check-history.ts` and `src/restamp-commits.ts` (#192), so `trust-rules.md` cites them.

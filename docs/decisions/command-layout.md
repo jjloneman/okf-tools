@@ -32,7 +32,7 @@ The package is named okf-tools, but shipped one binary, `okf-verify`. Every plan
 
 ## Decision
 
-As of 2026-11-25, from `package.json`, `src/okf-bin.ts`[^okf-bin], `src/bin.ts`[^bin], `src/cli.ts`, `src/options/index.ts`, and `src/output.ts`[^output]:
+As of 2026-11-25, from `package.json`, `src/okf-bin.ts`[^okf-bin], `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts`, and `src/output.ts`[^output]:
 
 - **One binary, `okf`, takes the command as its first argument.** `verify` is the first command; each new tool is another.
   - **Rejected:** a binary per tool (`okf-verify`, `okf-lint`, …), which has no command that lists them and grows `.bin` with every tool.
@@ -49,7 +49,8 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and issue #200:
 - **Each command's flags live in their own file, `src/options/<command>.ts`**, with its options type, its usage text, and its parser.
   - `src/options/index.ts` holds the command list, `OKF_USAGE`, and `parseCommand`; `src/options/shared.ts` holds `ParsedArgs` and the checks several commands share; `okf format` shares `check.ts`, since it takes `okf check`'s flags.
   - `src/options.ts` had grown to 2,267 lines, sorted as one module, so each new command's lines landed among every other command's, and its last three commands sat in a second block appended after the first.
-  - Callers import from the command's file, so a change to one command's flags touches only its file, its test, and `index.ts` when the command is new.
+  - Callers import from the command's file, so a change to one command's flags touches its file and its test, and the commands that share them: `okf check` and `okf tags` take their formats from `status.ts`, and `okf diff` its options from `verify.ts`.
+  - A new command adds its file, and its lines in `index.ts`, `src/cli.ts` and `src/guide.ts`.
   - **Rejected:** a barrel that re-exports every command from `src/options/index.ts`, which hides which command a caller depends on.
   - **Rejected:** a file per kind (the types, the usage texts, the parsers), which puts every new command in every file.
 - **A source file a change grows past 600 lines is split where a seam is clear, or flagged in the PR**, with its tests split beside it, and a new file starts under it; AGENTS.md states it as a code style rule, so an agent and a review pass read it.
