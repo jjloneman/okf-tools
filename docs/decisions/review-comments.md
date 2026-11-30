@@ -36,9 +36,10 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: stable
-generated: { by: claude-code/claude-fable-5-2, at: 2026-11-30T02:24:01Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T23:16:39Z }
 verified: { by: human:jjloneman, at: 2026-11-30T02:29:40Z }
+x-okf-restamp-reason: src/github-client.ts gained okf sign-off's calls, lost readHeadSha for readPullHead, and reads each thread's file and its comment's times and editor; src/review-plan.ts carries those on ReviewThread and exports formatOwnText and BOT_LOGINS; src/review-comments.ts reads the job's environment through src/actions-env.ts; what this record says still holds
 ---
 
 # How okf-check.yml posts drafts as review comments
