@@ -24,8 +24,8 @@ sources:
     resource: ../../src/repo.ts
     title: src/repo.ts, the file-system work on records
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:01Z }
-verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:45:29Z }
+verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
 ---
 
 # Which files in a bundle are records

@@ -47,6 +47,7 @@ import {
   parseReviewCommentsArgs,
   REVIEW_COMMENTS_USAGE,
 } from "./options/review-comments.ts";
+import { parseSignOffArgs, SIGN_OFF_USAGE } from "./options/sign-off.ts";
 import { parseStatusArgs, STATUS_USAGE } from "./options/status.ts";
 import { parseTagsArgs, TAGS_USAGE } from "./options/tags.ts";
 import { parseTouchArgs, TOUCH_USAGE } from "./options/touch.ts";
@@ -112,7 +113,8 @@ type CommandParams = {
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
  * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf index`,
  * `okf init`, `okf merge-driver`, `okf migrate`, `okf new`,
- * `okf review-comments`, `okf status`, `okf tags`, `okf touch`, or
+ * `okf review-comments`, `okf sign-off`, `okf status`, `okf tags`,
+ * `okf touch`, or
  * `okf verify`; `okf --version` prints the installed version.
  *
  * - `okf-verify <args>` runs as `okf verify <args>` does, printing under its
@@ -176,6 +178,10 @@ export async function run(params: RunParams): Promise<ExitCode> {
 
   if (parsed.kind === "review-comments") {
     return runReviewCommentsCommand({ args: parsed.args, cwd, output });
+  }
+
+  if (parsed.kind === "sign-off") {
+    return runSignOffCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "check" || parsed.kind === "format") {
@@ -717,6 +723,46 @@ async function runReviewCommentsCommand(params: {
     env: process.env,
     fetch: globalThis.fetch,
     output,
+  });
+}
+
+/**
+ * Run `okf sign-off`: read its arguments, then sign off what the run's event
+ * asks for, through `okf verify --yes`.
+ */
+async function runSignOffCommand(params: CommandParams): Promise<ExitCode> {
+  const { args, cwd, output } = params;
+  const parsed = parseSignOffArgs(args);
+
+  if (parsed.kind === "help") {
+    output.info(SIGN_OFF_USAGE);
+
+    return EXIT_CODES.ok;
+  }
+
+  if (parsed.kind === "invalid") {
+    output.error(`${parsed.message}\n\n${SIGN_OFF_USAGE}`);
+
+    return EXIT_CODES.failure;
+  }
+
+  // Loaded only for this command, so no other command loads Octokit; it
+  // returns every failure as a reason, so it never throws.
+  const { runSignOff } = await import("./sign-off-command.ts");
+
+  return runSignOff({
+    cwd,
+    env: process.env,
+    fetch: globalThis.fetch,
+    output,
+    verify: ({ actor, paths }) =>
+      runVerify({
+        args: ["--yes", "--by", actor, "--", ...paths],
+        cwd,
+        isInteractive: false,
+        output,
+        program: "okf",
+      }),
   });
 }
 

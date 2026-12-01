@@ -79,12 +79,15 @@ function thread(params: Partial<ReviewThread>): ReviewThread {
 
   return {
     blob,
+    changedAt: undefined,
     code: "T001",
     commentBody: wordComment({ blob, finding: DRAFT }),
     commentId: 7,
+    editor: undefined,
     id: "T1",
     isResolved: false,
     path: "kb/a.md",
+    threadPath: undefined,
     ...params,
   };
 }

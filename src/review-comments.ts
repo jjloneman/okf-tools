@@ -25,6 +25,7 @@ import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 import type { ReviewAction } from "./review-plan.ts";
 
+import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
 import { formatAnnotation } from "./check.ts";
 import { readDraftFacts } from "./draft-facts.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -116,13 +117,13 @@ export async function runReviewComments(params: {
 
   // A newer push's run posts its own drafts; this one's could tag a comment
   // with a blob its check never saw.
-  const head = await client.readHeadSha();
+  const head = await client.readPullHead();
 
   if (!head.isOk) {
     return annotateAll(head.reason);
   }
 
-  if (head.value !== target.value.commitId) {
+  if (head.value.sha !== target.value.commitId) {
     return annotateAll(
       `The pull request's head moved on from ${target.value.commitId}, so a newer run posts its drafts`
     );
@@ -297,47 +298,37 @@ function readGitHubTarget(params: {
   fetch: Fetch;
 }): Outcome<ReviewTarget> {
   const { env, fetch } = params;
-  const token = env.GITHUB_TOKEN ?? "";
-  const [owner = "", repo = ""] = (env.GITHUB_REPOSITORY ?? "").split("/");
-  const apiUrl = env.GITHUB_API_URL ?? "https://api.github.com";
   const serverUrl = (env.GITHUB_SERVER_URL ?? "").replace(/\/+$/u, "");
+  const repo = readActionsRepo(env);
 
-  if (token === "" || owner === "" || repo === "") {
-    return {
-      isOk: false,
-      reason: "GITHUB_TOKEN and GITHUB_REPOSITORY must be set",
-    };
+  if (!repo.isOk) {
+    return repo;
   }
 
-  let event: unknown;
+  const event = readActionsEvent(env);
 
-  try {
-    event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH ?? "", "utf8"));
-  } catch (error) {
-    return {
-      isOk: false,
-      reason: `Couldn't read the event at GITHUB_EVENT_PATH: ${describeError(error)}`,
-    };
+  if (!event.isOk) {
+    return event;
   }
 
   const commitId = readPath({
     keys: ["pull_request", "head", "sha"],
-    value: event,
+    value: event.value,
   });
-  const number = readPath({ keys: ["pull_request", "number"], value: event });
+  const number = readPath({
+    keys: ["pull_request", "number"],
+    value: event.value,
+  });
 
   return typeof number === "number" && typeof commitId === "string"
     ? {
         isOk: true,
         value: {
-          apiUrl,
+          ...repo.value,
           commitId,
           fetch,
           number,
-          owner,
-          pullUrl: `${serverUrl === "" ? "https://github.com" : serverUrl}/${owner}/${repo}/pull/${String(number)}`,
-          repo,
-          token,
+          pullUrl: `${serverUrl === "" ? "https://github.com" : serverUrl}/${repo.value.owner}/${repo.value.repo}/pull/${String(number)}`,
         },
       }
     : { isOk: false, reason: "The run isn't for a pull request" };

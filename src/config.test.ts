@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { readOkfConfig, resolveSettings } from "./config.ts";
+import { findSigner, readOkfConfig, resolveSettings } from "./config.ts";
 
 /** The config read when nothing is configured: no rules, every other unset. */
 const EMPTY = {
@@ -28,9 +28,9 @@ describe("readOkfConfig", () => {
     expect(readOkfConfig(text)).toStrictEqual({ config: EMPTY, isOk: true });
   });
 
-  test("reads the bundles, the drafts policy, the exclusions, the house rules, the style, and the actor", () => {
-    // Given - a full okf block
-    const okf = {
+  test("reads the bundles, the drafts policy, the exclusions, the house rules, the style, and the actor, checking the signers", () => {
+    // Given - a full okf block, the signers beside the rest
+    const config = {
       bundles: ["docs/decisions"],
       drafts: "block",
       exclude: ["docs/decisions/README.md"],
@@ -38,10 +38,11 @@ describe("readOkfConfig", () => {
       style: "block",
       verifiedBy: "human:jjloneman",
     };
+    const okf = { ...config, signers: { jjloneman: "human:jjloneman" } };
 
-    // When/Then - every key
+    // When/Then - every key but the signers, which only okf sign-off reads
     expect(readOkfConfig(JSON.stringify({ okf }))).toStrictEqual({
-      config: okf,
+      config,
       isOk: true,
     });
   });
@@ -126,6 +127,25 @@ describe("readOkfConfig", () => {
       reason: "`okf.drafts` in package.json must be one of allow, block, warn.",
       text: JSON.stringify({ okf: { drafts } }),
     })),
+    ...[
+      { signers: ["human:jjloneman"], what: "a list" },
+      { signers: { jjloneman: "jjloneman" }, what: "an actor that isn't one" },
+      { signers: { "-jj": "human:jjloneman" }, what: "a login that isn't one" },
+      {
+        signers: { "j--j": "human:jjloneman" },
+        what: "a login with a double hyphen",
+      },
+      { signers: { jjloneman: 1 }, what: "an actor that isn't a string" },
+      {
+        signers: { JJ: "human:jj", jj: "human:jj" },
+        what: "two logins the same but for case",
+      },
+    ].map(({ signers, what }) => ({
+      description: `signers as ${what}`,
+      reason:
+        '`okf.signers` in package.json must map each GitHub login, no two the same but for case, to the actor it signs as, such as `{ "jjloneman": "human:jjloneman" }`.',
+      text: JSON.stringify({ okf: { signers } }),
+    })),
     {
       description: "an actor that isn't a string",
       reason: "`okf.verifiedBy` in package.json must be a string.",
@@ -134,6 +154,61 @@ describe("readOkfConfig", () => {
   ])("rejects $description", ({ reason, text }) => {
     // When/Then - why it can't be read
     expect(readOkfConfig(text)).toStrictEqual({ isOk: false, reason });
+  });
+});
+
+describe("findSigner", () => {
+  test.each([
+    { description: "no package.json", text: undefined },
+    { description: "a package.json that isn't an object", text: "[]" },
+    { description: "no signers", text: '{"okf":{}}' },
+    {
+      description: "signers that don't list the login",
+      text: '{"okf":{"signers":{"ann":"human:ann"}}}',
+    },
+  ])("finds no one in $description", ({ text }) => {
+    // When/Then - nobody to sign as
+    expect(findSigner({ login: "jj", packageJsonText: text })).toStrictEqual({
+      isOk: true,
+      value: undefined,
+    });
+  });
+
+  test("finds an Enterprise Managed User's login", () => {
+    // Given - a login with a shortcode
+    const text = JSON.stringify({
+      okf: { signers: { jdoe_acme: "human:jdoe" } },
+    });
+
+    // When/Then - the actor
+    expect(
+      findSigner({ login: "jdoe_acme", packageJsonText: text })
+    ).toStrictEqual({ isOk: true, value: "human:jdoe" });
+  });
+
+  test("finds a login whatever its case, ignoring the rest of the block", () => {
+    // Given - signers beside a key this version can't read
+    const text = JSON.stringify({
+      okf: { rules: { "tag-case": "warn" }, signers: { jj: "human:jj" } },
+    });
+
+    // When/Then - the actor
+    expect(findSigner({ login: "JJ", packageJsonText: text })).toStrictEqual({
+      isOk: true,
+      value: "human:jj",
+    });
+  });
+});
+
+describe("findSigner's refusals", () => {
+  test("refuses an okf block that isn't an object", () => {
+    // When/Then - the same reason readOkfConfig gives
+    expect(
+      findSigner({ login: "jj", packageJsonText: '{"okf":1}' })
+    ).toStrictEqual({
+      isOk: false,
+      reason: "`okf` in package.json must be an object.",
+    });
   });
 });
 

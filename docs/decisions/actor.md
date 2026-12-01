@@ -25,8 +25,8 @@ sources:
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:01Z }
-verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:45:28Z }
+verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
 ---
 
 # Which actors can sign a record
@@ -38,6 +38,7 @@ verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 As of 2026-11-11, from `src/config.ts`[^config]:
 
 - **Who signs** comes from `--by <actor>`, else `okf.verifiedBy` in `package.json`. With neither, the run stops with exit `1` and, as of 2026-11-25, an error naming the `package.json` it read; there's no default actor.
+- **Each actor `okf.signers` maps a GitHub login to** must be one too, as of 2026-11-30, or the config can't be read (see [How a record is signed off from GitHub](sign-off-from-github.md)).
 - **An actor must:**
   - start with a letter, so YAML can't read it as a number, a date, a sexagesimal like `12:30`, or an indicator such as `*`, `&`, `!`, or `@`;
   - have a `:` or a `/` after its first character, a kind or a producer, as OKF's actor convention does: `human:jjloneman`, `claude-code/2.1.316`[^okf-spec];

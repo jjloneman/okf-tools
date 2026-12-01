@@ -63,6 +63,7 @@ export const OKF_COMMANDS = [
   "migrate",
   "new",
   "review-comments",
+  "sign-off",
   "status",
   "tags",
   "touch",
@@ -100,6 +101,9 @@ commands:
   review-comments
           post okf check --review-file's drafts as pull request review
           comments, in GitHub Actions
+  sign-off
+          sign records off on behalf of the person who asked, in a
+          GitHub Actions run
   status  list every record's trust state, writing nothing
   tags    list every tag in the bundles with its record count
   touch   re-stamp records' \`generated\` from the clock after an edit

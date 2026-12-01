@@ -1,0 +1,40 @@
+name: ✍️ Sign off
+
+# Sign a pull request's draft records off from the Actions tab, as whoever
+# runs it, with the reusable okf-sign-off.yml from this commit.
+#
+# - Only someone in `okf.signers` on `main`, with write access, can sign.
+#
+# - The app's secrets are in the `okf-sign-off` environment, which only
+#   `main` may deploy to, so a run started from another branch gets none.
+#
+# - It runs okf-tools from npm, so it signs off only with a released version
+#   that has `okf sign-off`.
+on:
+  workflow_dispatch:
+    inputs:
+      paths:
+        default: all
+        description: >-
+          The records to sign off, from the repo root, split by commas; or
+          all, for every draft with a current review comment.
+        required: true
+        type: string
+      pull-request:
+        description: The pull request's number.
+        required: true
+        type: number
+
+# Nothing by default; the job grants only what it uses.
+permissions: {}
+
+jobs:
+  sign-off:
+    name: ✍️ Sign off
+    permissions:
+      contents: read
+    uses: ./.github/workflows/okf-sign-off.yml
+    with:
+      environment: okf-sign-off
+      manual: true
+      okf-version: latest

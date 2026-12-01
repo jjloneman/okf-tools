@@ -24,6 +24,7 @@ It follows OKF v0.3 as of commit [`527e81a`](https://github.com/open-knowledge-f
 - [🚚 Migrate](#-migrate)
 - [🩺 Check](#-check)
   - [🤖 In GitHub Actions](#-in-github-actions)
+  - [✍️ Signing off from GitHub](#️-signing-off-from-github)
   - [📏 Rules](#-rules)
   - [🔏 Trust rules](#-trust-rules)
   - [🏠 House rules](#-house-rules)
@@ -88,12 +89,13 @@ Then configure it in `package.json`:
 - **`okf.exclude`** (optional) lists globs, relative to the repo root, of Markdown in a bundle that isn't a record, such as `["**/README.md", "docs/decisions/drafts"]`. A glob that matches a folder excludes everything in it, `*` matches dot files too, and a glob can't start with `!` (other than an extglob such as `!(drafts)`) or `/`, or end with `/`.
 - **`okf.drafts`** (optional) is how `okf check` reports a record still `status: draft`: `allow` says nothing, `warn` makes it a warning, and `block` an error, for a branch that must not merge drafts. Unset, it's a notice.
 - **`okf.rules`** (optional) turns on the house rules `okf check` runs, each `off`, `warn` or `error`, or `[level, { options }]` for one that takes options, as ESLint takes them (see [House rules](#-house-rules)). Every one is off until named.
+- **`okf.signers`** (optional) maps each GitHub login that may sign records off from GitHub to the actor its `verified` entries name, such as `{ "jjloneman": "human:jjloneman" }` (see [Signing off from GitHub](#️-signing-off-from-github)). Unset, no one can.
 - **`okf.style`** is how a new `verified` entry is laid out, and is optional:
   - `match`, the default, writes it as the record writes `generated`: a block when `generated` is a block mapping, else inline;
   - `inline` always writes `{ by, at }` on one line;
   - `block` always writes `by` and `at` on lines of their own.
 
-`okf init --bundle docs/decisions --by human:jjloneman` writes `okf.bundles` and `okf.verifiedBy` for you (see [Setting up](#-setting-up)). Both can be given on the command line instead (`--bundle`, `--by`); there is no default for either. `okf.drafts`, `okf.exclude`, `okf.rules` and `okf.style` have no flag, and `okf.exclude` applies to `--bundle` too.
+`okf init --bundle docs/decisions --by human:jjloneman` writes `okf.bundles` and `okf.verifiedBy` for you (see [Setting up](#-setting-up)). Both can be given on the command line instead (`--bundle`, `--by`); there is no default for either. `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag, and `okf.exclude` applies to `--bundle` too.
 
 A block entry goes in a `-` list, even when it's the only one, since a bare block mapping can't take a second signer's entry (see the layouts above):
 
@@ -595,6 +597,62 @@ jobs:
 | `okf-version`     | A version of `@jjloneman/okf-tools` to run from npm. Empty, the default, runs the repo's own.            |
 | `review-comments` | Post each draft's `T001` as a pull request review comment, instead of an annotation. `false` by default. |
 | `strict`          | Fail on warnings too, as `--strict` does. `false` by default.                                            |
+
+### ✍️ Signing off from GitHub
+
+A second reusable workflow signs a pull request's drafts off for the person who asks, from a run on the Actions tab, so signing off needs no terminal:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      paths:
+        default: all
+        description: The records to sign off, from the repo root, split by commas, or all.
+        required: true
+        type: string
+      pull-request:
+        description: The pull request's number.
+        required: true
+        type: number
+
+jobs:
+  sign-off:
+    name: ✍️ Sign off
+    permissions:
+      contents: read
+    uses: jjloneman/okf-tools/.github/workflows/okf-sign-off.yml@<commit SHA> # <release tag>
+    with:
+      environment: okf-sign-off
+      manual: true
+      okf-version: <version>
+```
+
+- **Run it from the Actions tab, from the default branch,** with the pull request's number, and the records to sign off, split by commas, or `all` in any case.
+- **It signs a record off only when:**
+  - whoever ran it has write access, and `okf.signers` on the default branch maps their login to the actor they sign as, whatever the login's case, so a pull request can't add its own author;
+  - the run started from the default branch, whose copy of the workflow is the reviewed one, and is a first attempt, since a re-run keeps the first run's sender whoever re-runs it;
+  - the pull request is open, and its branch is in the same repo;
+  - the record has an open draft review comment from `review-comments: true` (see [In GitHub Actions](#-in-github-actions)), on the file its marker names and edited by no one but the bot, whose marker names the record's text as the checkout holds it, so nothing is signed off that changed after the comment;
+  - and that comment was posted or last edited before the second the run started, so a run that waited in the queue signs nothing its starter couldn't have read.
+- **It refuses every other record**, and says why in a comment on the pull request, as it does for `all` when there's no open draft review comment. A run that fails the branch, re-run or signer checks only prints why on the Actions tab, so no one else can make the app comment.
+- **It signs off with `okf verify --yes --by <actor>`**, one record at a time, so one it can't sign doesn't stop the rest, counting what those commits changed, so a record `okf verify` skips is listed as refused, then pushes them, only over the commit it checked, so a branch deleted or force-pushed meanwhile refuses the push to the pull request's branch; the pull request's checks run on it, and the next OKF check resolves the signed-off threads.
+- **It pushes with a GitHub App's token**, since a push with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit.
+  - Create an app with read and write access to contents and pull requests, and read access to actions, for when the run started, and install it on the repo.
+  - Create an environment, such as `okf-sign-off`, that only the default branch may deploy to, and store the app's client ID and private key in it as `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY`. A run started from another branch, whose copy of the workflow anyone with write access can change, never gets them. A private repo needs a plan that has environments.
+  - The commit is the app's bot user's, so GitHub links it to the app; the record's `verified` entry names the person.
+- **It runs okf-tools from npm at `okf-version`**, installed outside the checkout, and never the pull request's own code, then checks it with `npm audit signatures`, which fails on a package whose registry signature, or provenance where it has one, doesn't verify. It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow. `okf-version` is required, and must have `okf sign-off`.
+- **Only a run of `workflow_dispatch` signs anything**; every input is off by default.
+- **One run at a time signs each pull request.** GitHub keeps only the newest run waiting behind it, and cancels the one it replaces, which posts nothing; nor does a run whose push fails because the branch moved, which shows only on the Actions tab. Start either again.
+
+| Input          | Does                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `environment`  | The environment that holds the app's secrets, which only the default branch may deploy to. Required.                     |
+| `manual`       | Sign off from a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`. `false` by default. |
+| `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                        |
+| `okf-version`  | The version of `@jjloneman/okf-tools` to run from npm. Required.                                                         |
+
+`okf sign-off` is the command the workflow runs; it reads the run's event, writes the outputs `branch` and `signed`, and never pushes. Never run it yourself.
 
 ### 📏 Rules
 
