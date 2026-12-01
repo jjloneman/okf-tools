@@ -29,7 +29,7 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T00:00:46Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T00:01:26Z }
 ---
 
 # How a record is signed off from GitHub
