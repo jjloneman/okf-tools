@@ -29,7 +29,7 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T23:22:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T00:00:46Z }
 ---
 
 # How a record is signed off from GitHub
@@ -71,6 +71,7 @@ As of 2026-11-30, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - A push with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit, and `main`'s ruleset would block the merge.
   - It also reads actions, for when the run was created.
   - The commit is the app's bot user's, by its ID, so GitHub links it to the app; `okf sign-off` sets that identity from `OKF_APP_SLUG`, since a lookup in the workflow's YAML would break AGENTS.md's rule to keep logic out of it. The `verified` entry names the person.
+  - Its actions are pinned by commit SHA, the tag in a comment, not by tag alone as this repo's other workflows are, since the job holds the app's private key and a token that can push, and a tag can be moved to other code, as the owner asked in review on #228; the rest of the repo moves to SHAs with #69.
   - **Rejected:** pushing with `GITHUB_TOKEN`, then dispatching `ci.yml` on the branch, which leans on a dispatched run satisfying required checks, untried, and costs every caller the same plumbing.
 - **It never runs the pull request's code**: the branch is checked out as data, and okf-tools is installed from npm at the required `okf-version`, with no install scripts, in the runner's temp folder, so neither the branch's scripts nor its `.npmrc` take part.
   - `npm audit signatures` then checks each package's registry signature, and its provenance where it has one. It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow, so it guards against a tampered download, not a bad publish.
@@ -96,12 +97,14 @@ As of 2026-11-30, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 ## Links
 
 - [#57](https://github.com/jjloneman/okf-tools/issues/57) — the shared core and the manual run, where the owner settled #210's decisions on 2026-11-30.
+- [#69](https://github.com/jjloneman/okf-tools/issues/69) — adopting the shared configs and actions, which pins the rest of the repo's actions by SHA.
 - [#207](https://github.com/jjloneman/okf-tools/issues/207) — the approve step, a later way to ask.
 - [#208](https://github.com/jjloneman/okf-tools/issues/208) — the dashboard issue, a later way to ask.
 - [#209](https://github.com/jjloneman/okf-tools/issues/209) — comment commands and checkboxes, a later way to ask.
 - [#210](https://github.com/jjloneman/okf-tools/issues/210) — the plan for signing off from GitHub, and its options.
 - [#226](https://github.com/jjloneman/okf-tools/issues/226) — comment commands, part 2, which also ties a sign-off to the commit its comment was written for.
 - [#227](https://github.com/jjloneman/okf-tools/issues/227) — the sign-off commit through GitHub's API, with no clone.
+- [#228](https://github.com/jjloneman/okf-tools/issues/228) — the pull request that built it, where the owner asked for its actions to be pinned by SHA.
 
 [^config]: `src/config.ts`, which reads `okf.signers`.
 
