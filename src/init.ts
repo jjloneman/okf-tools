@@ -42,7 +42,7 @@ import { INIT_USAGE, parseInitArgs } from "./options/init.ts";
 import { describeError } from "./output.ts";
 import { writeOkfMember } from "./package-json.ts";
 import { readRepoFile } from "./repo-file.ts";
-import { resolveBundleDirs } from "./repo.ts";
+import { resolveBundleDirs } from "./repo-paths.ts";
 import { judgeSkill, skillFilePath, SKILLS } from "./skills.ts";
 import { spellLikeRepoRoot } from "./working-directory.ts";
 

@@ -73,7 +73,10 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
     - `git-history.ts` — the history reads: the commits that changed a path, and which commits others reach.
     - `git-paths.ts` — the working tree and index reads: which paths git tracks, ignores, or sees changed.
     - `git-blobs.ts` — a file's text as a commit holds it, and its diff since one.
-  - `repo.ts` — the file-system work on records: resolving bundles and paths, finding the deepest bundle that owns a path, listing changed records, loading candidates (read-only for `status`, `index`, and `tags`, which skip the edits' refusals), reading and writing records.
+  - `repo.ts` — the file-system work on records: listing changed records, loading candidates (read-only for `status`, `index`, and `tags`, which skip the edits' refusals), and reading a record's text.
+    - `repo-paths.ts` — resolving bundles and paths, and finding the deepest bundle that owns a path.
+    - `repo-spelling.ts` — spelling a path as git's index or the disk does.
+    - `repo-write.ts` — writing records, all or nothing, and creating or removing a new one for `okf new`.
   - `frontmatter/` — pure functions, apart from the clock `read.ts` reads, that read and edit a record's frontmatter, exported from `index.ts`. It reads with the `yaml` package's failsafe schema, aliases resolved, and slices the frontmatter out by position, so line endings are never rewritten.
     - `types.ts` — the public types and constants (`EntryStyle`, `RecordStatus`, `RefusalKind`, `Timestamp`, `TrustTier`, `Verification`, `VerifyRecordParams`, `ENTRY_STYLES`, `RECORD_STATUSES`, `REFUSAL_KINDS`, `TRUST_TIERS`). It imports nothing, so the published declarations never import the `yaml` package's types.
     - `shared.ts` — the types, constants, and helpers the others share: parsing, splitting, positions, and the small node readers. It imports only from `types.ts`.
@@ -95,7 +98,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `docs/decisions/` — the repo's own OKF bundle of design decisions (see [Design decisions](#-design-decisions)).
 - `docs/references/` — the repo's OKF v0.3 bundle of dated reference records, such as the landscape of other OKF tools, each with a `stale_after` (see [References](#-references)).
 - `assets/` — the logo and the social preview card: `logo.svg` and `social-preview.svg` are the hand-written sources, and each `.png` beside them is a render of its SVG, so a change to an SVG renders its PNG again in the same PR; the logo's shapes are drawn in both SVGs, so a change to the logo edits both and exports both PNGs again, as the record says (see [How the logo and the social preview are designed](docs/decisions/logo.md)).
-- `test/repo.ts` — scratch git repos, fabricated records, and the shared `VERIFIED_BY` for the tests, imported as `#test/repo`.
+- `test/repo.ts` — scratch git repos, fabricated records, the shared `VERIFIED_BY`, and `unwrap` for an outcome a test expects to succeed, imported as `#test/repo`.
 - `test/check.ts` — `useCheck`, a scratch repo and an `okf check` runner that keeps the lines it prints, for `okf check`'s tests, imported as `#test/check`.
 - `test/import-only.ts` — a record citing a module, the helpers it imports, and dated commits, for `markImportOnlyPaths`'s tests, imported as `#test/import-only`.
 - `test/sign-off.ts` — a fake GitHub and a scratch pull request checkout for `okf sign-off`'s tests, imported as `#test/sign-off`.

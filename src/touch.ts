@@ -13,7 +13,9 @@ import { touchRecord } from "./frontmatter/touch.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
-import { loadCandidate, resolveRecordPaths, writeRecords } from "./repo.ts";
+import { resolveRecordPaths } from "./repo-paths.ts";
+import { writeRecords } from "./repo-write.ts";
+import { loadCandidate } from "./repo.ts";
 
 /**
  * Run `okf touch`: re-stamp each named record, or write none when any

@@ -29,7 +29,8 @@ import {
   prepareEdits,
   writeStaleAfter,
 } from "./records.ts";
-import { isRecordUnchanged, writeRecords } from "./repo.ts";
+import { writeRecords } from "./repo-write.ts";
+import { isRecordUnchanged } from "./repo.ts";
 
 /** What applying a plan did. */
 export type ApplyOutcome =

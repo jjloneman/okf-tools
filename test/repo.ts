@@ -22,6 +22,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach } from "vitest";
 
+import type { Outcome } from "../src/outcome.ts";
+
 /** Which other spellings of a name a disk resolves to the same file. */
 export type DiskSpelling = {
   /**
@@ -279,6 +281,15 @@ export function refusedRecord(type: string): string {
     "verified:",
     "  by: human:someone",
   ]);
+}
+
+/** The value of an outcome a test expects to succeed. */
+export function unwrap<T>(outcome: Outcome<T>): T {
+  if (!outcome.isOk) {
+    throw new Error(outcome.reason);
+  }
+
+  return outcome.value;
 }
 
 /**

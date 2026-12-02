@@ -53,12 +53,8 @@ import { readWorkingPaths } from "./git-paths.ts";
 import { readMergeBase, toPathKey } from "./git.ts";
 import { buildHouseRules } from "./house-rules.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import {
-  findOwningBundle,
-  listBundleChanges,
-  matchExcluded,
-  readRecordText,
-} from "./repo.ts";
+import { findOwningBundle, matchExcluded } from "./repo-paths.ts";
+import { listBundleChanges, readRecordText } from "./repo.ts";
 import { readSourcePaths, SOURCE_RULES } from "./source-rules.ts";
 import { SPEC_RULES } from "./spec-rules.ts";
 import { buildTrustRules } from "./trust-rules.ts";

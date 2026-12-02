@@ -15,13 +15,8 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { listDirtyPaths } from "./git-paths.ts";
 import { toPathKey } from "./git.ts";
 import { describeState, needsSignOff } from "./records.ts";
-import {
-  listBundleChanges,
-  loadCandidate,
-  loadCandidatesAt,
-  orderRecordPaths,
-  resolveRecordPaths,
-} from "./repo.ts";
+import { orderRecordPaths, resolveRecordPaths } from "./repo-paths.ts";
+import { listBundleChanges, loadCandidate, loadCandidatesAt } from "./repo.ts";
 
 /** The records a run would consider, or why they can't be loaded. */
 type LoadResult =

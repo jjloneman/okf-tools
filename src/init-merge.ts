@@ -21,7 +21,7 @@ import {
   writeGitattributes,
 } from "./gitattributes.ts";
 import { readRepoFile } from "./repo-file.ts";
-import { resolveBundleDirs } from "./repo.ts";
+import { resolveBundleDirs } from "./repo-paths.ts";
 
 /**
  * Say whether `.gitattributes` holds the current lines for the bundles in

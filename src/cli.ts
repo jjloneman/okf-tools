@@ -53,7 +53,7 @@ import { parseTagsArgs, TAGS_USAGE } from "./options/tags.ts";
 import { parseTouchArgs, TOUCH_USAGE } from "./options/touch.ts";
 import { formatVerifyUsage, parseCliArgs } from "./options/verify.ts";
 import { createOutput, describeError } from "./output.ts";
-import { resolveBundleDirs } from "./repo.ts";
+import { resolveBundleDirs } from "./repo-paths.ts";
 import { runStatus } from "./status.ts";
 import { runTags } from "./tags.ts";
 import { runTouch } from "./touch.ts";
