@@ -1,20 +1,18 @@
 /*
- * The readers `okf check`'s rule sets share: a file's parsed frontmatter, its
+ * The readers `okf check`'s rules share: a file's parsed frontmatter, its
  * `verified` events, `sources` ids, footnotes and links, and its prose lines.
  *
- * - The spec rules read with them, and so do the trust, source and house
- *   rules, so every rule set reads a record the same way.
+ * - The spec, trust, source and house rules read with them, and so do
+ *   `issue-links.ts` and `cited-sources.ts`, so every rule reads a record the
+ *   same way.
+ *
+ * - `isBlank`, `isConcept` and `isDateOnly` are the spec rules' alone, kept
+ *   beside the readers built on them and on §5's timestamp forms.
  */
 import { DateTime } from "luxon";
-import path from "node:path";
 import { isMap, isScalar, isSeq } from "yaml";
 
-import type {
-  BundleHit,
-  CheckedBundle,
-  CheckedFile,
-  RuleHit,
-} from "./check-engine.ts";
+import type { CheckedFile, RuleHit } from "./check-engine.ts";
 
 import {
   isNullScalar,
@@ -75,27 +73,6 @@ const FOOTNOTE = /\[\^(?<label>[^\s\]]+)\]/gu;
 /** An inline link, not an image, and its target. */
 const LINK =
   /(?<!!)\[[^\]]*\]\(\s*<?(?<target>[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/gu;
-
-/**
- * Whether a bundle reads a bare path field from its root too, v0.2's
- * reading (§6.2): its root `index.md` declares `okf_version` 0.2 or earlier,
- * or no version it can be read as.
- */
-export function canFallBackToRoot(bundle: CheckedBundle): boolean {
-  const indexPath = path.posix.join(bundle.bundleDir, "index.md");
-  const index = bundle.files.find((file) => file.filePath === indexPath);
-  const parsed = index === undefined ? undefined : readParsed(index);
-  const declared = readTimestamp(parsed?.get("okf_version"))?.split(".");
-
-  if (!declared?.every((part) => /^\d+$/u.test(part))) {
-    return true;
-  }
-
-  // Compared as upstream compares tuples, so 0.2.1 is past 0.2.
-  const [major = 0, minor = 0, ...rest] = declared.map(Number);
-
-  return major === 0 && (minor < 2 || (minor === 2 && rest.length === 0));
-}
 
 /**
  * Decode a link's or path field's percent escapes, or keep it as written
@@ -302,27 +279,4 @@ export function withConcept(
   return file.kind === "markdown" && parsed !== undefined && isConcept(parsed)
     ? check(parsed)
     : [];
-}
-
-/**
- * Run a check over each file of a bundle, told whether the bundle reads a
- * bare path from its root too, and name each finding's file.
- */
-export function withEachFile(params: {
-  /**
-   * The bundle whose files to check.
-   *
-   * @example `{ bundleDir: "docs/decisions", files: […] }`
-   */
-  bundle: CheckedBundle;
-
-  /** The check to run on each file. @example `(file, canFallBack) => []` */
-  check: (file: CheckedFile, canFallBack: boolean) => RuleHit[];
-}): BundleHit[] {
-  const { bundle, check } = params;
-  const canFallBack = canFallBackToRoot(bundle);
-
-  return bundle.files.flatMap((file) =>
-    check(file, canFallBack).map((hit) => ({ ...hit, path: file.filePath }))
-  );
 }

@@ -38,6 +38,9 @@ sources:
   - id: spec-checks
     resource: ../../src/spec-checks.ts
     title: src/spec-checks.ts, the checks the spec rules call
+  - id: spec-readers
+    resource: ../../src/spec-readers.ts
+    title: src/spec-readers.ts, the readers okf check's rules share
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
@@ -55,7 +58,7 @@ Repos enforce conventions the spec leaves open by hand: tags from one vocabulary
 
 ## Decision
 
-As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since #221, with reading `okf.rules` in `src/house-rules-config.ts`[^house-rules-config]), `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules] (since #220, with its checks in `src/spec-checks.ts`[^spec-checks]), `src/index-sync.ts`[^index-sync], and `src/config.ts`[^config]:
+As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with reading `okf.rules` in `src/house-rules-config.ts`[^house-rules-config]), `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules] (since [#220], with its checks in `src/spec-checks.ts`[^spec-checks]), `src/index-sync.ts`[^index-sync], and `src/config.ts`[^config]:
 
 - **Every house rule is off until `okf.rules` names it**, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
 - **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in the `okf` block of `package.json`.
@@ -70,7 +73,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since #221, with read
   - sources: `source-uncited`, a `sources` entry no footnote cites, and `sources-sorted`, the first entry whose `id` sorts before the one above it, from #150;
   - links: `wikilink`, a `[[wikilink]]`, which §6.1 says isn't a link[^okf-spec], and `issue-links` with its `url`, an issue cited as `#N` that no link points to, from #168.
 - **`sources-sorted` is off by default, like the rest**, though this repo turns it on: some repos list a record's main source first, and that order carries meaning.
-  - It compares `id`s by code unit, as `tags-sorted` compares tags, and passes over an entry with no `id`.
+  - It compares `id`s by code unit, as `tags-sorted` compares tags, and passes over an entry with no `id`[^spec-readers].
 - **`issue-links` takes the URL an issue's number follows**, such as `https://github.com/jjloneman/okf-tools/issues/`, and has no default, so a repo names its own tracker; this repo turns it on at `error`, after #167's review found a `#160` with no link.
   - **Rejected:** a `repo` option, `owner/name`, that builds a GitHub URL. A `url` works for any tracker whose issue URLs end in the number after a `/`.
 - **A link counts by its target alone**, `url` then the number, ending there or at a `#`, `/` or `?`, whatever its text says; the prefix is matched as written, so an `http:` link under an `https:` `url` doesn't count.
@@ -140,6 +143,8 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since #221, with read
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
 
 [^spec-checks]: `src/spec-checks.ts`, the checks the spec rules call, in upstream's wording.
+
+[^spec-readers]: `src/spec-readers.ts`, the readers `okf check`'s rules share.
 
 [^index-sync]: `src/index-sync.ts`, the rewrite of one `index.md`.
 

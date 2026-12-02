@@ -44,6 +44,9 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
+  - id: spec-readers
+    resource: ../../src/spec-readers.ts
+    title: src/spec-readers.ts, the readers okf check's rules share
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
@@ -80,7 +83,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - **A draft whose every sign-off is older than `generated.at` says why it needs signing off again**, as #146 asked: it says when the record was marked as changed, names the latest `verified` entry by its time, says that sign-off no longer covers the record, citing §5.3, and that its status is back to draft, and, when the base branch holds a copy to compare, says whether the record's text changed since or only its frontmatter differs. The text is the body, compared as `T006` compares it.
   - **The message runs cause, then step, then conclusion**, as the owner asked on #203: marked as changed after the sign-off, so the sign-off no longer covers the record, so its status is back to draft. Before #203 it opened with the conclusion, "the record is a draft, and … no longer counts", which read backwards.
   - **The finding carries each fact on its own in `draft`**, as #203 chose: `signedOffBy`, `signedOffAt`, `changedAt`, and, when they can be read, `changedBy`, `reason` and `change`, so the review comment lays them out without reading them back out of the message.[^trust-rules] A draft never signed off carries none.
-  - Only times in one of §5's forms count, as `I204` reads them. A sign-off ahead of the clock, which `T004` names, or a `generated.at` or sign-off time that can't be compared, which `W101` names, gets the plain draft notice.
+  - Only times in one of §5's forms count, as `I204` reads them[^spec-readers]. A sign-off ahead of the clock, which `T004` names, or a `generated.at` or sign-off time that can't be compared, which `W101` names, gets the plain draft notice.
   - **When only its frontmatter differs, it names the cited sources the branch changed**, as #154 asked, since a re-stamp with no text change usually follows a change to a cited file: in a commit the merge base doesn't have, or uncommitted, the test `--changed` uses for the records citing a changed file.[^cited-sources] With none, it keeps saying only its frontmatter differs.
     - It names what changed without saying it caused the re-stamp, so check the record still holds against it, since a re-stamp's commit doesn't say why it was made.
     - Every change on the branch counts, even one a sign-off made on the branch already saw, and each file is named once. A committer time can't place a commit before a sign-off, since a merged branch keeps its own and a rebase resets them.
@@ -212,6 +215,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^restamp-commits]: `src/restamp-commits.ts`, which commits re-stamped or signed off a record.
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
+
+[^spec-readers]: `src/spec-readers.ts`, the readers `okf check`'s rules share.
 
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
 

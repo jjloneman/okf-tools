@@ -45,7 +45,7 @@ verified: { by: human:jjloneman, at: 2026-12-02T20:16:17Z }
 
 ## Decision
 
-As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules] (since #220, with the checks it calls in `src/spec-checks.ts`[^spec-checks]), `src/check.ts`, and `src/options.ts` (since #200, `src/options/check.ts`[^options-check]):
+As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules] (since [#220], with the checks it calls in `src/spec-checks.ts`[^spec-checks]), `src/check.ts`, and `src/options.ts` (since #200, `src/options/check.ts`[^options-check]):
 
 - **Rules run on a pure engine.** A rule gets one file, read once with the frontmatter parser `okf verify` uses, or a whole bundle, and returns lines and messages; the engine adds its code, name, severity, and path. Later rule sets, such as #45's trust rules, add to a list.
 - **Each rule takes the code, severity, and wording of upstream's `validate.py`** at the pinned commit, and a kebab-case name beside it, so the two tools report a finding the same way.

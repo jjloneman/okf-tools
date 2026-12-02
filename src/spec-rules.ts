@@ -34,6 +34,7 @@ import {
   readLogHeadings,
   readsFrontmatter,
   resolvePath,
+  withEachFile,
   withRootIndex,
 } from "./spec-checks.ts";
 import {
@@ -45,7 +46,6 @@ import {
   readEvents,
   readParsed,
   withConcept,
-  withEachFile,
 } from "./spec-readers.ts";
 
 /** An SPDX license expression, as upstream recognizes one. */
