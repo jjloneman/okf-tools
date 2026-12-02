@@ -4,9 +4,25 @@
   <img src="assets/logo.svg" alt="okf-tools logo: two lines of text above a check" width="96" height="96">
 </p>
 
-Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) (OKF) bundles, run as `okf <command>`. Today that's `okf verify`, which signs records off; `okf diff`, which shows what changed since a sign-off; `okf init`, which writes a repo's config, keeps a block of agent instructions and the okf skills current, and turns the merge driver on; `okf status`, which reports where every record stands; `okf index`, which keeps each `index.md` in step with its records; `okf tags`, which lists every tag with its record count; `okf migrate`, which moves a v0.1 or v0.2 bundle to v0.3; `okf check`, which reports problems against the spec's rules; and `okf format`, which fixes the ones with one obvious fix. `okf-verify` is the alias for `okf verify`, and prints its lines under its own name.
+Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) (OKF) bundles, run as `okf <command>`.
 
-It follows OKF v0.3 as of commit [`527e81a`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) (2026-11-18) of the spec's home, `open-knowledge-format/open-knowledge-format`, and every spec link in this repo points to that commit. `okf --version` prints the installed version and the OKF version it follows.
+- **Sign-offs:**
+  - `okf verify` signs records off.
+    - `okf-verify` is its alias, and prints its lines under its own name.
+  - `okf diff` shows what changed since a sign-off.
+  - `okf status` reports where every record stands.
+- **Setup:**
+  - `okf init` writes a repo's config, keeps a block of agent instructions and the okf skills current, and turns the merge driver on.
+  - `okf migrate` moves a v0.1 or v0.2 bundle to v0.3.
+- **Indexes:**
+  - `okf index` keeps each `index.md` in step with its records.
+  - `okf tags` lists every tag with its record count.
+- **Checks:**
+  - `okf check` reports problems against the spec's rules.
+  - `okf format` fixes the ones with one obvious fix.
+- **Spec version:** it follows OKF v0.3 as of commit [`527e81a`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) (2026-11-18) of the spec's home, `open-knowledge-format/open-knowledge-format`.
+  - Every spec link in this repo points to that commit.
+  - `okf --version` prints the installed version and the OKF version it follows.
 
 ## 📖 Table of contents
 
