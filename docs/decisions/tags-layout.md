@@ -18,6 +18,9 @@ sources:
   - id: house-rules
     resource: ../../src/house-rules.ts
     title: src/house-rules.ts, the opt-in house rules
+  - id: house-rules-config
+    resource: ../../src/house-rules-config.ts
+    title: src/house-rules-config.ts, which reads okf.rules
   - id: prettier-print-width
     resource: https://prettier.io/docs/options#print-width
     title: Prettier options, print width
@@ -56,7 +59,7 @@ As of 2026-11-25:
 - **Agents list a bundle's tags with a command that reads frontmatter,** not with `grep '^tags:'`, which misses a block list.
 - **The tools follow it,** as of 2026-11-26:
   - `okf tags` prints every tag with its record count, with `--format json` for scripts, as `okf status` takes it[^tags] (issue #53);
-  - the opt-in `tags-layout` house rule (`H005`) takes `block`, `flow` or `any`, default `any`[^house-rules] (issue #46);
+  - the opt-in `tags-layout` house rule (`H005`)[^house-rules] takes `block`, `flow` or `any`, default `any`[^house-rules-config] (issue #46);
   - `check --fix`, with `tags-layout: block` on, rewrites a flow `tags` list as a block list: a flat list of plain scalars, `tags` only, keeping a comment on the `tags` line and refusing anchors, quoted keys or nested values[^frontmatter-format] (issue #47);
   - the agent-instructions block `okf init` writes says to write `tags` as a block list and to list them with `okf tags`[^tag-rules] (issues #49 and #53);
   - the record skill drafts `tags` as a block list (issue #51).
@@ -80,12 +83,12 @@ So a block list is the only layout that holds at any length with no config in ea
 
 ## Links
 
-- [Issue #46](https://github.com/jjloneman/okf-tools/issues/46), which added the `tags-layout` house rule
-- [Issue #47](https://github.com/jjloneman/okf-tools/issues/47), which added `check --fix`
-- [Issue #49](https://github.com/jjloneman/okf-tools/issues/49), which added the agent-instructions block
-- [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), which added the record skill
-- [Issue #53](https://github.com/jjloneman/okf-tools/issues/53), which added `okf tags`
-- [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which chose the layout.
+- [#46], which added the `tags-layout` house rule
+- [#47], which added `check --fix`
+- [#49], which added the agent-instructions block
+- [#51], which added the record skill
+- [#53], which added `okf tags`
+- [#65], which chose the layout.
 
 [^prettier-print-width]: Prettier's `printWidth` defaults to 80, the line length it wraps at.
 
@@ -93,6 +96,15 @@ So a block list is the only layout that holds at any length with no config in ea
 
 [^house-rules]: `src/house-rules.ts`, the opt-in house rules.
 
+[^house-rules-config]: `src/house-rules-config.ts`, which reads `okf.rules`.
+
 [^frontmatter-format]: `src/frontmatter/format.ts`, the `--fix` formatting edits.
 
 [^tag-rules]: `src/tag-rules.ts`, how an agent chooses a record's tags.
+
+[#46]: https://github.com/jjloneman/okf-tools/issues/46
+[#47]: https://github.com/jjloneman/okf-tools/issues/47
+[#49]: https://github.com/jjloneman/okf-tools/issues/49
+[#51]: https://github.com/jjloneman/okf-tools/issues/51
+[#53]: https://github.com/jjloneman/okf-tools/issues/53
+[#65]: https://github.com/jjloneman/okf-tools/issues/65
