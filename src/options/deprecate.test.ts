@@ -82,7 +82,12 @@ describe("parseDeprecateArgs", () => {
     {
       args: ["a.md", "--by", "claude-code/2.2.0", "--superseded-by", ""],
       description: "an empty --superseded-by",
-      message: "--superseded-by needs a record, not an empty string.",
+      message: "--superseded-by needs a value, not an empty string.",
+    },
+    {
+      args: ["a.md", "--by", "claude-code/2.2.0", "--superseded-by", "c\nd.md"],
+      description: "a --superseded-by on two lines",
+      message: "--superseded-by must be one line.",
     },
   ])("rejects $description", ({ args, message }) => {
     // When/Then - a usage error saying why

@@ -1,9 +1,6 @@
-import { parseArgs } from "node:util";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
-import type { ParsedArgs } from "./shared.ts";
-
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import { readCommandLine } from "./shared.ts";
 
 /** The files and labels git passes an `okf merge-driver` run. */
 export type MergeDriverOptions = {
@@ -106,6 +103,15 @@ options:
 /** The conflict marker size git uses when nothing sets one. */
 const DEFAULT_MARKER_SIZE = 7;
 
+/** `okf merge-driver`'s flags, which `readCommandLine` reads. */
+const MERGE_DRIVER_FLAGS = {
+  "base-label": { type: "string" },
+  help: { short: "h", type: "boolean" },
+  "marker-size": { type: "string" },
+  "ours-label": { type: "string" },
+  "theirs-label": { type: "string" },
+} as const satisfies CommandFlags;
+
 /**
  * Read `okf merge-driver`'s command line into options, or say why it can't
  * run.
@@ -113,23 +119,13 @@ const DEFAULT_MARKER_SIZE = 7;
 export function parseMergeDriverArgs(
   args: readonly string[]
 ): ParsedArgs<MergeDriverOptions> {
-  let parsed: ReturnType<typeof parseMergeDriverLine>;
+  const read = readCommandLine({ args, flags: MERGE_DRIVER_FLAGS });
 
-  try {
-    parsed = parseMergeDriverLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const [basePath, oursPath, theirsPath, recordPath, extra] = positionals;
 
   // Four positionals means the first three are there too.
@@ -172,25 +168,4 @@ export function parseMergeDriverArgs(
       theirsPath,
     },
   };
-}
-
-/**
- * Run `parseArgs` over `okf merge-driver`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
- */
-function parseMergeDriverLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      "base-label": { type: "string" },
-      help: { short: "h", type: "boolean" },
-      "marker-size": { type: "string" },
-      "ours-label": { type: "string" },
-      "theirs-label": { type: "string" },
-    },
-    strict: true,
-  });
 }

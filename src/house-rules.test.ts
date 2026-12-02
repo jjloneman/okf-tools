@@ -808,128 +808,20 @@ describe("H013 sources-sorted", () => {
 });
 
 describe("H014 issue-links", () => {
-  test.each([
-    {
-      description: "an issue linked in the Links section",
-      expected: [],
-      text: `${concept([])}\nSee #12.\n\n## Links\n\n- [#12](${ISSUES}12) — it.\n`,
-    },
-    {
-      description: "an unlinked issue, once, at its first mention",
-      expected: ["kb/a.md:9 H014"],
-      text: `${concept([])}\nSee #12.\n\nAgain #12, as (#12).\n`,
-    },
-    {
-      description: "two unlinked issues on a line",
-      expected: ["kb/a.md:9 H014", "kb/a.md:9 H014"],
-      text: `${concept([])}\n#12 and #13.\n`,
-    },
-    {
-      description: "an issue linked by its pull request's URL",
-      expected: [],
-      text: `${concept([])}\nPR #12 ([it](https://github.com/o/r/pull/12)).\n`,
-    },
-    {
-      description: "an issue linked to a comment, by any text",
-      expected: [],
-      text: `${concept([])}\n#12, as [its comment](${ISSUES}12#issuecomment-1) says.\n`,
-    },
-    {
-      description: "an issue linked by a reference definition",
-      expected: [],
-      text: `${concept([])}\n#12 [here][it].\n\n[it]: <${ISSUES}12>\n`,
-    },
-    {
-      description: "a number written with a leading zero",
-      expected: [],
-      text: `${concept([])}\n#012\n\n[#12](${ISSUES}12)\n`,
-    },
-    {
-      description: "a link to another repo's issue of that number",
-      expected: ["kb/a.md:9 H014"],
-      text: `${concept([])}\n#12, and [#12](https://github.com/o/other/issues/12).\n`,
-    },
-    {
-      description: "a link whose number runs on past the issue's",
-      expected: ["kb/a.md:9 H014"],
-      text: `${concept([])}\n#12 [#123](${ISSUES}123)\n`,
-    },
-    {
-      description: "a number only inside a link's text",
-      expected: [],
-      text: `${concept([])}\n[upstream #7](https://github.com/u/s/issues/7)\n`,
-    },
-    {
-      description: "numbers in code, anchors, words, entities and paths",
-      expected: [],
-      text: `${concept([])}\n\`#1\` [A](a.md#2) C#3 &#4; o/r#5 #6a #7-b\n\n\`\`\`\n#8\n\`\`\`\n`,
-    },
-    {
-      description: "a footnote definition, which is no link",
-      expected: ["kb/a.md:9 H014"],
-      text: `${concept([])}\n#12[^a]\n\n[^a]: ${ISSUES}12\n`,
-    },
-    {
-      description: "a range of issues",
-      expected: ["kb/a.md:9 H014", "kb/a.md:9 H014"],
-      text: `${concept([])}\nas #12-#14 settled\n`,
-    },
-    {
-      description: "an issue in brackets before a footnote",
-      expected: ["kb/a.md:9 H014"],
-      text: `${concept([])}\nin [#12][^a]\n\n[^a]: the review\n`,
-    },
-    {
-      description: "a number too long for a float, linked",
-      expected: [],
-      text: `${concept([])}\n#12345678901234567890\n\n[x](${ISSUES}12345678901234567890)\n`,
-    },
-    {
-      description: "an issue in emphasis",
-      expected: ["kb/a.md:9 H014"],
-      text: `${concept([])}\nas _#12_ settled\n`,
-    },
-    {
-      description: "an issue linked by an autolink",
-      expected: [],
-      text: `${concept([])}\n#12\n\n- <${ISSUES}12>\n`,
-    },
-    {
-      description: "a number only inside a reference-style link's text",
-      expected: [],
-      text: `${concept([])}\n[upstream #7][up]\n\n[up]: https://github.com/u/s/issues/7\n`,
-    },
-    {
-      description: "a file that isn't a concept",
-      expected: [],
-      text: "# A\n\n#12\n",
-    },
-  ])("checks $description", ({ expected, text }) => {
-    // When/Then - what it reports
+  test("checks only concepts", () => {
+    // Given - an unlinked issue in a file that isn't a concept
+    const text = "# A\n\n#12\n";
+
+    // When/Then - nothing to report
     expect(
       findLines({
         files: { "kb/a.md": text },
         rules: { "issue-links": { level: "warn", url: ISSUES } },
       })
-    ).toStrictEqual(expected);
+    ).toStrictEqual([]);
   });
 
-  test("links an issue by its URL alone when it isn't an issues page", () => {
-    // Given - a URL with no `issues/` to swap for `pull/`
-    const url = "https://example.com/tickets/";
-    const text = `${concept([])}\n#12 and #13\n\n[x](${url}12) [y](https://example.com/pull/13)\n`;
-
-    // When - checking it
-    const found = findLines({
-      files: { "kb/a.md": text },
-      rules: { "issue-links": { level: "warn", url } },
-    });
-
-    // Then - only the issue under the URL itself is linked
-    expect(found).toStrictEqual(["kb/a.md:9 H014"]);
-  });
-
-  test("names the issue and the link to add", () => {
+  test("reports an unlinked issue under its code, at its level", () => {
     // Given - an unlinked issue
     const text = `${concept([])}\nSee #12.\n`;
 
@@ -964,7 +856,7 @@ describe("H014 issue-links", () => {
     ).toStrictEqual([
       {
         code: "H014",
-        message: `#12 isn't linked; add [#12](${ISSUES}12) to the record's links`,
+        message: `#12 isn't linked; link it as [#12], with [#12]: ${ISSUES}12 at the end of the record, which okf format does where it's safe`,
         severity: "error",
       },
     ]);

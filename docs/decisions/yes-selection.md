@@ -28,8 +28,8 @@ sources:
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
-verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:37Z }
+verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
 ---
 
 # What `--yes` verifies, and how it exits

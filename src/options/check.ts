@@ -1,11 +1,8 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 import type { StatusFormat } from "./status.ts";
 
-import { describeError } from "../output.ts";
-import { findBundlesProblem, isHelpAsked } from "./shared.ts";
-import { isStatusFormat, STATUS_FORMATS } from "./status.ts";
+import { findBundlesProblem, readCommandLine } from "./shared.ts";
+import { readStatusFormat } from "./status.ts";
 
 /** How `okf check` prints its report: the formats `okf status` takes. */
 export type CheckFormat = StatusFormat;
@@ -79,12 +76,15 @@ run only as \`okf.rules\` in package.json turns each on: warn or error.
 
 --fix, or \`okf format\`, first fixes the house-rule findings that have
 one obvious fix: unsorted tags, a flow tags list under tags-layout block,
-sources out of order by id, keys out of key-order's order, and index
-lines okf index would rewrite.
-It moves text as written and never edits generated or verified, so a
-sign-off still holds. An index fix writes the whole index as okf index
-would. Under --changed it fixes only the files the branch changed, and
-their indexes. A file it can't fix safely is named, and keeps its
+sources out of order by id, keys out of key-order's order, index lines
+okf index would rewrite, and an unlinked issue, which it links as [#N]
+with a definition at the end of the record.
+It moves text as written and never edits generated or verified. A
+frontmatter fix keeps a sign-off holding; a linked issue changes the
+body, so re-stamp a signed-off record with okf touch and sign it off
+again. An index fix writes the whole index as okf index would. Under
+--changed it fixes only the files the branch changed, and their
+indexes. A file it can't fix safely is named, and keeps its
 findings, which decide the exit code. Then it reports what's left. It
 commits nothing.
 
@@ -128,6 +128,17 @@ options:
   --strict           fail on warnings too
   --help, -h         print this help`;
 
+/** `okf check`'s and `okf format`'s flags, which `readCommandLine` reads. */
+const CHECK_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  changed: { type: "boolean" },
+  fix: { type: "boolean" },
+  format: { type: "string" },
+  help: { short: "h", type: "boolean" },
+  "review-file": { type: "string" },
+  strict: { type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf check`'s command line into options, or say why it can't run. */
 export function parseCheckArgs(
   args: readonly string[]
@@ -154,23 +165,13 @@ function parseCheckCommandArgs(params: {
   command: "okf check" | "okf format";
 }): ParsedArgs<CheckOptions> {
   const { args, command } = params;
-  let parsed: ReturnType<typeof parseCheckLine>;
+  const read = readCommandLine({ args, flags: CHECK_FLAGS });
 
-  try {
-    parsed = parseCheckLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const bundles = values.bundle ?? [];
   const problem = findBundlesProblem({
     bundles,
@@ -182,18 +183,15 @@ function parseCheckCommandArgs(params: {
     return { kind: "invalid", message: problem };
   }
 
-  const format = values.format ?? "text";
+  const format = readStatusFormat(values.format);
   const reviewFile = values["review-file"];
 
-  if (!isStatusFormat(format)) {
-    return {
-      kind: "invalid",
-      message: `--format takes ${STATUS_FORMATS.join(" or ")}, not "${format}".`,
-    };
+  if (!format.isOk) {
+    return { kind: "invalid", message: format.reason };
   }
 
   // A JSON report already holds every finding, drafts included.
-  if (reviewFile !== undefined && format === "json") {
+  if (reviewFile !== undefined && format.value === "json") {
     return {
       kind: "invalid",
       message: "--review-file takes the text format, not --format json.",
@@ -204,34 +202,11 @@ function parseCheckCommandArgs(params: {
     kind: "options",
     options: {
       bundles,
-      format,
+      format: format.value,
       isChanged: values.changed === true,
       isFix: values.fix === true,
       isStrict: values.strict === true,
       reviewFile,
     },
   };
-}
-
-/**
- * Run `parseArgs` over `okf check`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
- */
-function parseCheckLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      changed: { type: "boolean" },
-      fix: { type: "boolean" },
-      format: { type: "string" },
-      help: { short: "h", type: "boolean" },
-      "review-file": { type: "string" },
-      strict: { type: "boolean" },
-    },
-    strict: true,
-  });
 }

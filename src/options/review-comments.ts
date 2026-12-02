@@ -1,9 +1,6 @@
-import { parseArgs } from "node:util";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
-import type { ParsedArgs } from "./shared.ts";
-
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import { readCommandLine } from "./shared.ts";
 
 /** What an `okf review-comments` run was given. */
 export type ReviewCommentsOptions = {
@@ -47,6 +44,11 @@ otherwise.
 options:
   --help, -h  print this help`;
 
+/** `okf review-comments`'s flags, which `readCommandLine` reads. */
+const REVIEW_COMMENTS_FLAGS = {
+  help: { short: "h", type: "boolean" },
+} as const satisfies CommandFlags;
+
 /**
  * Read `okf review-comments`' command line into the drafts file it posts,
  * or say why it can't run.
@@ -54,22 +56,13 @@ options:
 export function parseReviewCommentsArgs(
   args: readonly string[]
 ): ParsedArgs<ReviewCommentsOptions> {
-  let parsed: ReturnType<typeof parseReviewCommentsLine>;
+  const read = readCommandLine({ args, flags: REVIEW_COMMENTS_FLAGS });
 
-  try {
-    parsed = parseReviewCommentsLine(args);
-  } catch (error) {
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals } = read.line;
   const [draftsFile] = positionals;
 
   return draftsFile === undefined || positionals.length > 1
@@ -78,18 +71,4 @@ export function parseReviewCommentsArgs(
         message: "Name one file, as okf check --review-file wrote.",
       }
     : { kind: "options", options: { draftsFile } };
-}
-
-/**
- * Run `parseArgs` over `okf review-comments`' flags.
- *
- * - It throws on an unknown flag, which the caller turns into a usage error.
- */
-function parseReviewCommentsLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: { help: { short: "h", type: "boolean" } },
-    strict: true,
-  });
 }

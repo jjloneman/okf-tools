@@ -1,9 +1,11 @@
-import { parseArgs } from "node:util";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
-import type { ParsedArgs } from "./shared.ts";
-
-import { describeError } from "../output.ts";
-import { findBundleFlagProblem, isHelpAsked } from "./shared.ts";
+import {
+  findBundleFlagProblem,
+  findRecordPathsProblem,
+  findTextProblem,
+  readCommandLine,
+} from "./shared.ts";
 
 /** The flags and record paths an `okf deprecate` run was given. */
 export type DeprecateOptions = {
@@ -59,33 +61,33 @@ options:
                             package.json)
   --help, -h                print this help`;
 
+/** `okf deprecate`'s flags, which `readCommandLine` reads. */
+const DEPRECATE_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  help: { short: "h", type: "boolean" },
+  "superseded-by": { type: "string" },
+} as const satisfies CommandFlags;
+
 /** Read `okf deprecate`'s command line into options, or say why it can't run. */
 export function parseDeprecateArgs(
   args: readonly string[]
 ): ParsedArgs<DeprecateOptions> {
-  let parsed: ReturnType<typeof parseDeprecateLine>;
+  const read = readCommandLine({ args, flags: DEPRECATE_FLAGS });
 
-  try {
-    parsed = parseDeprecateLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const bundles = values.bundle ?? [];
   const { by } = values;
   const supersededBy = values["superseded-by"];
 
-  if (positionals.length === 0) {
-    return { kind: "invalid", message: "Name at least one record." };
+  const pathsProblem = findRecordPathsProblem(positionals);
+
+  if (pathsProblem !== undefined) {
+    return { kind: "invalid", message: pathsProblem };
   }
 
   if (by === undefined) {
@@ -94,9 +96,9 @@ export function parseDeprecateArgs(
 
   const problem =
     findBundleFlagProblem(bundles) ??
-    (supersededBy === ""
-      ? "--superseded-by needs a record, not an empty string."
-      : undefined);
+    findTextProblem({
+      "--superseded-by": supersededBy === undefined ? [] : [supersededBy],
+    });
 
   return problem === undefined
     ? {
@@ -104,24 +106,4 @@ export function parseDeprecateArgs(
         options: { bundles, by, recordPaths: positionals, supersededBy },
       }
     : { kind: "invalid", message: problem };
-}
-
-/**
- * Run `parseArgs` over `okf deprecate`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
- */
-function parseDeprecateLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      help: { short: "h", type: "boolean" },
-      "superseded-by": { type: "string" },
-    },
-    strict: true,
-  });
 }

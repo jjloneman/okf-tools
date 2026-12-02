@@ -1,11 +1,12 @@
 ---
 type: Decision
 title: What okf check --fix fixes, and how it writes
-description: "`okf check --fix`, also `okf format`, fixes only the house-rule findings with one obvious fix, sorted tags, a block tags list, sorted sources, key order and index lines, moving text by position under verify's guards; it never edits generated or verified, refuses what it can't move safely, and commits nothing."
+description: "`okf check --fix`, also `okf format`, fixes only the house-rule findings with one obvious fix, sorted tags, a block tags list, sorted sources, key order, index lines and unlinked issues, moving text by position under verify's guards; it never edits generated or verified, refuses what it can't move safely, and commits nothing."
 tags:
   - formatting
   - frontmatter
   - index
+  - links
   - okf-check
   - okf-format
   - prettier
@@ -23,9 +24,12 @@ sources:
   - id: house-rules
     resource: ../../src/house-rules.ts
     title: src/house-rules.ts, the opt-in house rules
+  - id: issue-links
+    resource: ../../src/issue-links.ts
+    title: src/issue-links.ts, the issue-links rule and its fix
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:19:45Z }
-verified: { by: human:jjloneman, at: 2026-11-29T05:09:25Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:46:31Z }
+verified: { by: human:jjloneman, at: 2026-12-02T19:13:05Z }
 ---
 
 # What okf check --fix fixes, and how it writes
@@ -47,13 +51,25 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
   - `tags-layout` with `block` rewrites a flow `tags` list as a block list, two spaces in, one `- tag` per line, moving a comment after the list to the `tags:` line; `flow` has no fix, and stays a finding;
   - `sources-sorted`, `H013`, sorts `sources` by `id`, by code unit as `tags-sorted` compares tags, moving each entry's text as written, comments inside it included, and keeping two entries with the same `id` in their order (#150);
   - `key-order`, a new house rule, `H012`, puts the top-level keys its `order` lists first, in that order, and the rest after them in their own order;
-  - `index-entry-missing`, `index-entry-stale` and `index-entry-order` write the index the rule judged, whole, as `okf index` would, its other stale lines and its tag index included.
+  - `index-entry-missing`, `index-entry-stale` and `index-entry-order` write the index the rule judged, whole, as `okf index` would, its other stale lines and its tag index included;
+  - `issue-links` links each issue the rule reported reference-style, as of 2026-12-02, from `src/issue-links.ts`[^issue-links]: every bare `#N` of it in the body, outside code and links, becomes `[#N]`, and `[#N]: <url>N` is defined once at the end of the record, after any footnotes (#211).
+- **An unlinked issue is linked reference-style, as this repo's `AGENTS.md` asks of every issue number in Markdown**, since `[#N]` needs no words only the author can write.
+  - Every bare mention of the issue is wrapped, not only the first, so the record reads the same way throughout; a `#N` already in brackets, `[#N]`, gets only its definition.
+  - The definitions go after a blank line, even after other definitions, since a definition can't interrupt a paragraph, a footnote or an HTML block, and a line that only looks like a definition may be a paragraph's; they're sorted by number, and keep the line endings the record uses.
+  - It doesn't add a `## Links` line: that needs a description of what the issue settled, which only the record's author can write (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
+    - **Rejected:** adding `- [#N]` to `## Links` with no description. It would pass the rule with a line that says nothing, in a section another tool doesn't own.
+  - **Rejected:** an inline link, `[#N](<url>N)`, at the first mention only. It leaves the other mentions bare, and repeats the URL in the prose.
+- **A pull request's definition takes `url` too**, `…/issues/<n>`, since GitHub redirects it to `…/pull/<n>`, tried on 2026-11-28 (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)), so the fix needs no network.
+  - **Rejected:** asking GitHub whether the number is a pull request. `okf check` runs offline and without a token, and a tracker that isn't GitHub can't be asked.
+- **The fix refuses a record whose sign-off still counts**, as of 2026-12-02, since linking an issue changes the body under that sign-off, and the record would then fail `T006`; the refusal says to re-stamp it with `okf touch`, run `okf format` again, and sign it off again.
+  - **Rejected:** linking it anyway and leaving `T006` to say so, as #211's first draft did. A format run that turns a signed-off record into an error hides the sign-off's cost, and the person learns it only from the next check.
+  - **Rejected:** re-stamping `generated` in the fix. A fix never re-stamps, and has no author to record.
 - **`key-order` is a house rule with an `order` option**, since a fix answers a finding, and a key order is a convention the spec leaves open.
   - Keys it doesn't list, unknown and `x-` keys included, are kept, after the listed ones, never dropped.
   - **Rejected:** keeping unlisted keys where they are and ordering only the listed ones around them. It leaves no single order to check against, and a key added later lands anywhere.
 - **No UTC fix.** #47's plan listed UTC timestamps, but OKF v0.3 defines timestamps only in `generated.at` and `verified[].at`, which a fix never touches, and `okf verify --stale-in` already writes `stale_after` in UTC.
-- **It never edits `generated` or `verified`**, so formatting never voids a sign-off, and never re-stamps `generated`, as upstream's okf-generate keeps `generated.at` on a format-only fix (#47's comment of 2026-11-25).
-  - The trust rule on a changed body (`T006`) reads only the body, so a frontmatter fix doesn't trip it.
+- **It never edits `generated` or `verified`**, so a frontmatter fix never voids a sign-off, and never re-stamps `generated`, as upstream's okf-generate keeps `generated.at` on a format-only fix (#47's comment of 2026-11-25).
+  - The trust rule on a changed body (`T006`) reads only the body, so a frontmatter fix doesn't trip it; linking an issue would, so the fix refuses a record whose sign-off still counts, as above.
   - Sorting `sources` re-stamps nothing either: a footnote cites its source by `id`, so the order changes no claim, as a `tags` sort changes none. When #150 sorted every record's `sources` in this repo, each record the sort alone changed kept its `generated`, `status` and `verified`.
     - **Rejected:** re-stamping each record the sort moved, which would have sent 27 records back for sign-off over an order that means nothing.
 - **A fix moves text by the positions the parser reports**, as `okf verify`'s edits do, and the result must parse to the original's meaning, its tags and its sources sorted and its keys in order when asked.
@@ -63,7 +79,11 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
   - frontmatter `okf verify` would refuse: no frontmatter, YAML that isn't valid or whose meaning is ambiguous, a lone carriage return, or frontmatter that isn't a block mapping;
   - a `tags` list that's an alias, carries an anchor or a tag, holds anything but single values on one line each, or has a comment between its tags; to write it as a block, a quoted `tags` key, or anything but `:` between `tags` and the list, such as a comment;
   - a `sources` list that's an alias or a flow list, carries an anchor or a tag, has a comment before or between its entries, or after its last entry on the same line or on an indented line below it (a comment on the `sources:` line, or at the left edge after the list, stays where it is), or has entries that don't all start at the same column; or an entry that isn't a mapping or has no `id`, carries a tag, holds an anchor or an alias anywhere inside it, or ends in a block scalar, whose line break the entry moved after it would lose;
-  - to order the keys, a comment line between two top-level keys, which could head either, or a key that's indented or isn't plain at the start of its line.
+  - to order the keys, a comment line between two top-level keys, which could head either, or a key that's indented or isn't plain at the start of its line;
+  - to link an issue, a `[#N]` already defined as a link somewhere else, which Markdown would follow instead of the definition added, or a definition that would land in a code block or a comment left open at the end of the record, which it finds by reading the result again;
+  - to link an issue, a record whose sign-off still counts, as above;
+  - to link an issue, a `#N` whose brackets could change the text around it: after a `\`, which would escape them, a `!`, which would make an image, or a `]`, which would make them a link's label; before a `(` or a `[`, which would join a link, or a `:` at the start of a line, which would make a definition; on a line indented as code; inside brackets that may be a link's text, from the start of its paragraph; or in the text of an HTML block or of a tag that runs past its line.
+    - **Rejected:** wrapping it anyway and trusting the read-back. The read-back counts the new definition as a link, so it can't see that the text around it changed.
 - **The writes keep `okf verify`'s guards:** strict UTF-8 reads, no write through a symlink, and only over a file still holding the text the check read; all or nothing, restoring the files already written when one fails; and it commits nothing.
 - **The fixer and Prettier don't fight:** a test runs Prettier at its defaults over the fixer's output, with a 9-tag list in flow and block style, and expects no change, and the fixer leaves Prettier's own output alone.
 
@@ -82,6 +102,7 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 - [#149](https://github.com/jjloneman/okf-tools/issues/149) — fixing records with a `T007` finding, once #144 made a fix unable to hide a source change.
 - [#150](https://github.com/jjloneman/okf-tools/issues/150) — the `sources` sort.
 - [#151](https://github.com/jjloneman/okf-tools/issues/151) — judging an uncommitted edit by whether it re-stamps the record.
+- [#211] — linking an unlinked issue reference-style.
 - [Which house rules okf check runs, and how a repo turns them on](house-rules.md) — the rules these fix.
 
 [^fix]: `src/fix.ts`, which plans and writes the `--fix` fixes.
@@ -89,3 +110,7 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 [^frontmatter-format]: `src/frontmatter/format.ts`, the `--fix` formatting edits.
 
 [^house-rules]: `src/house-rules.ts`, the opt-in house rules.
+
+[^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
+
+[#211]: https://github.com/jjloneman/okf-tools/issues/211
