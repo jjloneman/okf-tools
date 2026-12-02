@@ -23,6 +23,9 @@ sources:
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
+  - id: git
+    resource: ../../src/git.ts
+    title: src/git.ts, running git, its config and base ref, and commits
   - id: git-blobs
     resource: ../../src/git-blobs.ts
     title: src/git-blobs.ts, a file's text at a commit, and its diff since
@@ -151,7 +154,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - **Rejected:** comparing `sources[].last_modified`. It's the source's own recency signal, written by hand, and goes stale the same way.
 - **`T008 source-gone` fails a cited path that git history has but the working tree doesn't**, as when the cited file was deleted or moved. A path git never had is skipped, since it may be a scope descriptor without a space, or knowledge not written yet.
 - **The `v0.2` fallback that tries a path from the bundle root is not applied** to `sources`, as #52 didn't ask for it; `/` resolves from the bundle root either way.
-- **The base is the merge base with the ref `okf verify --changed` diffs against**, as [What a record counts as changed against](base-ref.md) says; with none, such as a repo with no `main` or remote, uncommitted changes are compared with `HEAD`.
+- **The base is the merge base with the ref `okf verify --changed` diffs against**, as [What a record counts as changed against](base-ref.md) says; with none, such as a repo with no `main` or remote, uncommitted changes are compared with `HEAD`[^git].
 - **The gate runs on every `okf check`**, over the files changed since the base, so a hook catches the change before a pull request does.
 - **`--changed` reports only on the files changed since the base branch**, a bundle-wide rule's findings included, and on the records whose `sources` cite a path changed on the branch, by a commit the base doesn't have or uncommitted changes, and counts only those as checked. Without a base to diff against, it says so on stderr, in every format, and reports on uncommitted changes alone, so a shallow CI checkout under `--changed` isn't silently a pass; plain `okf check` prints nothing, and the README says to fetch the base in CI.
 - **A changed file whose base copy git can't read is skipped**, which fails the run, as a file that can't be read does. A history git can't read, a record's or a cited path's, such as a path in a submodule, is said on stderr and leaves the source rules without it, and so is a record whose commits git can't place[^check-history], which the source rules then skip; neither fails the run, since the record's other rules don't need it.
@@ -217,6 +220,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
 
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
+
+[^git]: `src/git.ts`, running git, its config and base ref, and commits.
 
 [^git-blobs]: `src/git-blobs.ts`, a file's text at a commit, and its diff since.
 
