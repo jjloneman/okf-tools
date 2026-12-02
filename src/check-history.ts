@@ -8,6 +8,9 @@
  *
  * - Which of a record's commits re-stamped or signed it off is read by
  *   `restamp-commits.ts`.
+ *
+ * - Which cited paths the record's unseen commits changed only in where
+ *   their named imports come from is read by `import-only.ts`.
  */
 import { DateTime } from "luxon";
 
@@ -21,6 +24,7 @@ import {
   listPathChangesTogether,
   listUnreachedCommits,
 } from "./git.ts";
+import { markImportOnlyPaths } from "./import-only.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
 
 /** A file `okf check` read, with the paths in the repo its `sources` cite. */
@@ -41,11 +45,13 @@ type CommitOrder = readonly string[] | undefined;
 /**
  * Read the history the source rules judge each file that cites a path by:
  * each path's changes into `history`, and each record's unseen commits into
- * `unseen`.
+ * `unseen`, with the cited paths that changed only in where their named
+ * imports come from in its unseen commits.
  *
  * @returns why git couldn't read a path's history, or say which commits
- *   re-stamped or signed off a record, or which are in its history, one line
- *   each.
+ *   re-stamped or signed off a record, or which are in its history, or read
+ *   its cited modules, one line each, ending with what the source rules do
+ *   without it.
  */
 export function readSourceHistory(params: {
   /**
@@ -95,7 +101,20 @@ export function readSourceHistory(params: {
     unseen,
   });
 
-  return [...failures.values(), ...stamped.failures, ...unseenFailures];
+  const importFailures = markImportOnlyPaths({
+    cited,
+    isLinear: order !== undefined,
+    pathChanges,
+    repoRoot,
+    unseen,
+  });
+
+  return [
+    ...[...failures.values(), ...stamped.failures, ...unseenFailures].map(
+      (reason) => `${reason}; the source rules skip it.`
+    ),
+    ...importFailures,
+  ];
 }
 
 /**
@@ -227,7 +246,9 @@ function listUnseenCommits(params: {
     for (const { filePath, lastSeen } of records) {
       unseen.set(filePath, {
         hasUncommittedStamp: stamps.uncommitted.has(filePath),
+        importOnlyPaths: new Set(),
         lastSeen,
+        restamps: from,
         unseen: listed.value,
       });
     }

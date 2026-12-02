@@ -17,8 +17,8 @@ sources:
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:04Z }
-verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T08:04:09Z }
+verified: { by: human:jjloneman, at: 2026-12-02T19:12:00Z }
 ---
 
 # Which repo files a decision record cites in sources
@@ -49,18 +49,28 @@ As of 2026-11-26:
 
 - A warning when the code moves catches drift when it happens, in CI and the pre-commit hook, rather than at the next review: #124's review found 5 of 24 drafts had drifted within a day.
 - `T007` works at file level, so a change that leaves a record true still warns; leaving out the files nearly every change touches keeps those warnings rare enough to be read.
+  - As of 2026-12-02, a cited JavaScript or TypeScript file whose change since the record's newest re-stamp or sign-off is only to where its named imports come from doesn't warn (#225), so a file stays cited when a module move would change its imports, as #200's did for nine cited files, re-stamping 15 records.
 
 ## Links
 
-- [Issue #124](https://github.com/jjloneman/okf-tools/issues/124), whose review found drafts that had drifted from their code
-- [Issue #133](https://github.com/jjloneman/okf-tools/issues/133)
-- [Issue #135](https://github.com/jjloneman/okf-tools/issues/135), which put the rule in `okf guide`'s rules
-- [Issue #156](https://github.com/jjloneman/okf-tools/issues/156), which left `src/check.ts` out
-- [Issue #192](https://github.com/jjloneman/okf-tools/issues/192), which moved `T007`'s history reading out of it
-- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
+- [#124], whose review found drafts that had drifted from their code
+- [#133]
+- [#135], which put the rule in `okf guide`'s rules
+- [#156], which left `src/check.ts` out
+- [#192], which moved `T007`'s history reading out of it
+- [#200], which split `src/options.ts` by command
+- [#225], which stopped `T007` warning when only where a file's named imports come from changed
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 
 [^source-rules]: `src/source-rules.ts`, the rules on a record's sources.
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
+
+[#124]: https://github.com/jjloneman/okf-tools/issues/124
+[#133]: https://github.com/jjloneman/okf-tools/issues/133
+[#135]: https://github.com/jjloneman/okf-tools/issues/135
+[#156]: https://github.com/jjloneman/okf-tools/issues/156
+[#192]: https://github.com/jjloneman/okf-tools/issues/192
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#225]: https://github.com/jjloneman/okf-tools/issues/225

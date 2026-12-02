@@ -493,12 +493,30 @@ export type UnseenCommits = {
   hasUncommittedStamp: boolean;
 
   /**
+   * The cited paths, from the repo root, whose text at `HEAD` differs from
+   * the record's newest re-stamp or sign-off only in where its named imports
+   * come from, with no uncommitted changes, so `T007` doesn't warn about
+   * them.
+   *
+   * @example `new Set(["src/a.ts"])`
+   */
+  importOnlyPaths: ReadonlySet<string>;
+
+  /**
    * The record's newest commit that re-stamped or signed it off, or
    * `undefined` when none did.
    *
    * @example `{ hash: "5e6f7a8b…", shortHash: "5e6f7a8" }`
    */
   lastSeen: FileChange["commit"];
+
+  /**
+   * The full hashes of every commit that re-stamped or signed off the
+   * record, newest first.
+   *
+   * @example `["5e6f7a8b…"]`
+   */
+  restamps: readonly string[];
 
   /**
    * The commits, by full hash.

@@ -25,8 +25,8 @@ sources:
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T06:01:28Z }
-verified: { by: human:jjloneman, at: 2026-11-29T07:38:48Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:55:54Z }
+verified: { by: human:jjloneman, at: 2026-12-02T19:12:00Z }
 ---
 
 # What a re-verification shows as changed

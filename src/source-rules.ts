@@ -9,10 +9,12 @@
  *   a path would percent-encode, are skipped.
  *
  * - A path may leave the bundle, since a record written from code cites the
- *   code. Only its history and whether it exists are read, never its text.
+ *   code. Its history and whether it exists are read, and, for a JavaScript
+ *   or TypeScript file, its text before and after, by `import-only.ts`.
  *
  * - They work at file level, so a change that leaves the record true still
- *   warns; judging the prose is the review skill's audit mode.
+ *   warns, apart from a module's named imports moving to another module;
+ *   judging the prose is the review skill's audit mode.
  */
 import { DateTime } from "luxon";
 
@@ -130,6 +132,11 @@ export function readStamp(text: string | undefined): string | undefined {
  *   or sign-off too; an uncommitted edit that is neither, such as an
  *   `okf format` fix, is judged as its commit will be, so it hides nothing.
  *
+ * - A JavaScript or TypeScript file that, with no uncommitted changes,
+ *   differs from what the record's newest re-stamp or sign-off held only in
+ *   where its named imports come from doesn't count, as
+ *   `UnseenCommits.importOnlyPaths` says.
+ *
  * - When git couldn't read the record's history, or say which commits it
  *   holds, the record is skipped, as `okf check` says on stderr.
  *
@@ -149,7 +156,7 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
       return [];
     }
 
-    const { hasUncommittedStamp, lastSeen, unseen } = seen;
+    const { hasUncommittedStamp, importOnlyPaths, lastSeen, unseen } = seen;
     const isUnseen = ({ at, commit }: FileChange): boolean =>
       commit === undefined
         ? !hasUncommittedStamp
@@ -157,7 +164,7 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
           ((!hasUncommittedStamp && lastSeen !== undefined) || at > writtenAt);
 
     return readCitedSources(parsed).flatMap(({ node, path, resource }) => {
-      if (!file.doesExist(path)) {
+      if (!file.doesExist(path) || importOnlyPaths.has(path)) {
         return [];
       }
 
