@@ -577,6 +577,26 @@ describe("runCheck", () => {
     ]);
   });
 
+  test("passes a record whose source moved an import alone", () => {
+    // Given - a record, then its cited module's import moved to another
+    // module
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", 'import { b } from "./b.ts";\n\nb();\n');
+    repo.write("kb/a.md", CITING);
+    repo.commitAll("add the record");
+    repo.write("src/a.ts", 'import { b } from "./lib/b.ts";\n\nb();\n');
+    repo.commitAll("move b");
+
+    // When - checking it
+    const code = check({});
+
+    // Then - no warning
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual([
+      "2 files checked: 0 errors, 0 warnings, 0 info.",
+    ]);
+  });
+
   test("fails a record whose source was deleted", () => {
     // Given - a record citing a file that's since been deleted
     repo.write("kb/index.md", ROOT_INDEX);

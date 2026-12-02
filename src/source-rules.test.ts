@@ -68,6 +68,13 @@ function findHits(params: {
   history?: Record<string, readonly FileChange[]>;
 
   /**
+   * The cited paths that changed only in their named imports.
+   *
+   * @example `["src/a.ts"]`
+   */
+  importOnlyPaths?: readonly string[];
+
+  /**
    * The paths that exist, from the repo root.
    *
    * @example `["src/a.ts"]`
@@ -90,7 +97,7 @@ function findHits(params: {
    */
   unseen?: readonly string[] | undefined;
 }): string[] {
-  const { code, paths = [], text } = params;
+  const { code, importOnlyPaths = [], paths = [], text } = params;
   const history: Record<string, readonly FileChange[]> = {
     [RECORD_PATH]: [{ at: toSeconds(GENERATED_AT), commit: undefined }],
     ...params.history,
@@ -129,6 +136,7 @@ function findHits(params: {
                     filePath === RECORD_PATH
                       ? {
                           hasUncommittedStamp,
+                          importOnlyPaths: new Set(importOnlyPaths),
                           lastSeen,
                           unseen: new Set(unseen),
                         }
@@ -405,6 +413,38 @@ describe("T007 source-changed", () => {
     // Then - a warning on the resource's line, naming the newest commit
     expect(hits).toStrictEqual([
       "5: warning source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then re-stamp generated with okf touch",
+    ]);
+  });
+
+  test("skips a source that changed only in its named imports", () => {
+    // Given - a record citing two files committed after it, one of them
+    // changed only in its named imports
+    const text = concept([
+      "sources:",
+      "  - resource: ../../src/a.ts",
+      "  - resource: ../../src/b.ts",
+    ]);
+    const history = {
+      "src/a.ts": [
+        { at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("a") },
+      ],
+      "src/b.ts": [
+        { at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("b") },
+      ],
+    };
+
+    // When - checking it
+    const hits = findHits({
+      code: "T007",
+      history,
+      importOnlyPaths: ["src/a.ts"],
+      paths: ["src/a.ts", "src/b.ts"],
+      text,
+    });
+
+    // Then - only the other file warns
+    expect(hits).toStrictEqual([
+      "6: warning source ../../src/b.ts changed in bbbbbbb, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then re-stamp generated with okf touch",
     ]);
   });
 
