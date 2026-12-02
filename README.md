@@ -753,22 +753,22 @@ Conventions the spec leaves open, which a repo turns on in `okf.rules`; their `H
 }
 ```
 
-| Code | Rule                  | Options                                  | Finds                                                                                  |
-| ---- | --------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- |
-| H001 | `tags-required`       |                                          | A record with no tags.                                                                 |
-| H002 | `tags-sorted`         |                                          | Tags out of alphabetical order, at the first out of place.                             |
-| H003 | `tags-kebab-case`     |                                          | A tag that isn't lower-case words of letters and digits joined by `-`.                 |
-| H004 | `tags-vocabulary`     | `tags`, the vocabulary; required         | A tag the vocabulary doesn't list.                                                     |
-| H005 | `tags-layout`         | `layout`: `block`, `flow`, or `any`      | `tags` written in the other layout; `any`, the default, finds nothing.                 |
-| H006 | `tags-count`          | `min` and `max`, by default `5` and `10` | A record with fewer or more tags.                                                      |
-| H007 | `index-entry-missing` |                                          | A record no line in its nearest `index.md` links to.                                   |
-| H008 | `index-entry-stale`   |                                          | A record whose index line differs from the title and description it now has.           |
-| H009 | `index-entry-order`   |                                          | A record whose index line sorts before the line above it, by title ignoring case.      |
-| H010 | `source-uncited`      |                                          | A `sources` entry no footnote in the body cites by its `id`.                           |
-| H011 | `wikilink`            |                                          | A `[[wikilink]]` in a record's body, which OKF doesn't read as a link (§6.1).          |
-| H012 | `key-order`           | `order`, the keys to put first; required | A top-level key out of that order; keys it doesn't list belong after it, as they were. |
-| H013 | `sources-sorted`      |                                          | A `sources` entry whose `id` sorts before the one above it, at the first out of place. |
-| H014 | `issue-links`         | `url`, the issues' URL; required         | An issue cited as `#N` in a record's body, outside code, that no link there points to. |
+| Code | Rule                  | Options                                  | Finds                                                                                                             |
+| ---- | --------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| H001 | `tags-required`       |                                          | A record with no tags.                                                                                            |
+| H002 | `tags-sorted`         |                                          | Tags out of alphabetical order, at the first out of place.                                                        |
+| H003 | `tags-kebab-case`     |                                          | A tag that isn't lower-case words of letters and digits joined by `-`.                                            |
+| H004 | `tags-vocabulary`     | `tags`, the vocabulary; required         | A tag the vocabulary doesn't list.                                                                                |
+| H005 | `tags-layout`         | `layout`: `block`, `flow`, or `any`      | `tags` written in the other layout; `any`, the default, finds nothing.                                            |
+| H006 | `tags-count`          | `min` and `max`, by default `5` and `10` | A record with fewer or more tags.                                                                                 |
+| H007 | `index-entry-missing` |                                          | A record no line in its nearest `index.md` links to.                                                              |
+| H008 | `index-entry-stale`   |                                          | A record whose index line differs from the title and description it now has.                                      |
+| H009 | `index-entry-order`   |                                          | A record whose index line sorts before the line above it, by title ignoring case.                                 |
+| H010 | `source-uncited`      |                                          | A `sources` entry no footnote in the body cites by its `id`.                                                      |
+| H011 | `wikilink`            |                                          | A `[[wikilink]]` in a record's body, which OKF doesn't read as a link (§6.1).                                     |
+| H012 | `key-order`           | `order`, the keys to put first; required | A top-level key out of that order; keys it doesn't list belong after it, as they were.                            |
+| H013 | `sources-sorted`      |                                          | A `sources` entry whose `id` sorts before the one above it, at the first out of place.                            |
+| H014 | `issue-links`         | `url`, the issues' URL; required         | An issue cited as `#N` in a record's body, outside code and HTML tags and comments, that no link there points to. |
 
 - **`warn` reports a warning, and `error` an error,** which fails the run.
 - **A name, level, or option `okf check` doesn't know is refused**, so a typo can't turn a rule off unnoticed.
@@ -818,7 +818,7 @@ pnpm okf format --changed
   - An index fix writes the index as `okf index` would, so its other stale lines and its tag index are synced too.
 - **It never edits `generated` or `verified`**, and commits nothing.
   - A frontmatter or index fix leaves a sign-off holding.
-  - Linking an issue changes the body, so a signed-off record then fails `T006` until you re-stamp it with `okf touch` and sign it off again, as after a hand edit.
+  - It doesn't link an issue in a record whose sign-off still counts, since that would change the body under the sign-off and fail `T006`; see below.
 - **It moves text as written**, with no YAML round-trip, so a fixed record's diff shows only the fix, and every key is kept, unknown and `x-` keys included.
 - **It refuses what it can't move safely**, naming the file and why on stderr, and keeps its findings, which decide the exit code:
   - frontmatter `okf verify` would refuse, such as YAML that isn't valid;
@@ -826,7 +826,8 @@ pnpm okf format --changed
   - a `sources` list that's an alias or a flow list, has a comment among its entries, or has entries at different columns; or an entry with no `id`, a tag, an anchor or an alias inside it, or a block scalar last;
   - keys with a comment line between two of them;
   - an issue whose `[#N]` is defined already as a link somewhere else, or whose definition would land in a code block or a comment left open;
-  - an issue whose brackets could change the text around it: right after a `\`, a `!` or a `]`, right before a `(` or a `[`, before a `:` at the start of a line, on a line indented as code, inside other brackets, or inside HTML.
+  - an issue whose brackets could change the text around it: right after a `\`, a `!` or a `]`, right before a `(` or a `[`, before a `:` at the start of a line, on a line indented as code, inside other brackets, or inside an HTML block;
+  - an issue in a record whose sign-off still counts: re-stamp it with `okf touch`, run `okf format` again, and sign it off again.
 - **It writes as `okf verify` does:** never through a symlink, only over a file still holding the text it checked, and all or nothing.
 - **Prettier leaves its output alone,** at Prettier's defaults, so a repo can run both.
 - **Under `--format json`**, the fixes print on stderr and the report of what's left on stdout.

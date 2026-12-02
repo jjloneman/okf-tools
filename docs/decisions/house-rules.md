@@ -26,6 +26,9 @@ sources:
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
+  - id: markdown-lines
+    resource: ../../src/markdown-lines.ts
+    title: src/markdown-lines.ts, a body's lines with code and HTML masked
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -71,7 +74,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
 - **What counts as citing an issue:** a `#N` in the body, outside code, not right after a letter, a digit, a `/`, a `#` or `&`, and not followed by a letter, a digit, or a `-` and one of those.
   - So an anchor such as `a.md#2`, `C#3`, an entity such as `&#4;`, and `owner/repo#5`, which names another repo's issue, aren't citations.
   - Emphasis such as `_#12_` and a range such as `#12-#14` still cite it.
-  - A `#N` inside a link's text, inline, full, collapsed or shortcut reference-style, points where its link does, so it's never reported; a reference-style link is a link only when the record defines its label, as of #211; a reference definition, `[label]: url`, and an autolink, `<url>`, link like an inline link, but not inside HTML, such as a comment, as of #211.
+  - A `#N` inside a link's text, inline, full, collapsed or shortcut reference-style, points where its link does, so it's never reported; a reference-style link is a link only when the record defines its label, as of #211; a reference definition, `[label]: url`, and an autolink, `<url>`, link like an inline link, but not inside HTML, such as a comment, as of #211; and a `#N` inside an HTML tag or comment cites nothing, since it never shows as text, as of #211's review, from `src/markdown-lines.ts`[^markdown-lines].
   - **Rejected:** reading bare URLs and HTML anchors as links. Records link in Markdown, and recognizing a bare URL's end is guesswork.
   - The frontmatter isn't read: a `sources` entry citing an issue is evidence for a claim, while the Links section is where a reader follows the issue.
   - Each issue is reported once, on the line of its first mention, since one Links line clears them all.
@@ -131,5 +134,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
 [^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
 
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
+
+[^markdown-lines]: `src/markdown-lines.ts`, a body's lines with code and HTML masked.
 
 [#211]: https://github.com/jjloneman/okf-tools/issues/211

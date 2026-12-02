@@ -9,15 +9,22 @@
  *   definition at the end of the record, so it needs no words only the
  *   record's author can write.
  *
+ * - A `#N` inside an HTML tag or comment cites nothing, since it never
+ *   shows as text.
+ *
  * - The fix refuses a `#N` where the brackets it adds could change what the
  *   Markdown around it means, such as before a `(`, after a `\`, or inside
- *   HTML, since it can't tell that text's meaning for sure.
+ *   an HTML block, since it can't tell that text's meaning for sure.
+ *
+ * - The fix refuses a record whose sign-off is current, since a change to
+ *   its body would leave that sign-off counting for text it never saw.
  */
 import type { CheckedFile, RuleHit } from "./check-engine.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { readCheckedFile } from "./check-engine.ts";
-import { maskLinks, readLinkTargets, readProseLines } from "./spec-rules.ts";
+import { readMarkdownLines } from "./markdown-lines.ts";
+import { maskLinks, readLinkTargets, readParsed } from "./spec-rules.ts";
+import { readCurrentEvents } from "./trust-rules.ts";
 
 /** A `#N` in a record's body, outside code and links. */
 type IssueMention = {
@@ -68,19 +75,6 @@ const AUTOLINK = /<(?<target>[a-z][\d+.a-z-]*:[^\s<>]*)>/giu;
  * whose items may nest that deep.
  */
 const CODE_INDENT = /^(?: {4}| {0,3}\t)(?!\s*(?:[*+-]|\d{1,9}[.)])(?:\s|$))/u;
-
-/**
- * A line that opens an HTML block, inside which Markdown isn't read: one of
- * CommonMark's block tags, or a whole line of one tag.
- */
-const HTML_BLOCK_START =
-  /^ {0,3}(?:<\/?(?:address|article|aside|blockquote|body|center|details|dd|dialog|div|dl|dt|figcaption|figure|footer|form|h[1-6]|header|hr|html|li|main|nav|ol|p|pre|script|section|style|summary|table|tbody|td|textarea|tfoot|th|thead|tr|ul)(?=[\s/>]|$)|<\/?[a-z][\da-z-]*(?:\s[^<>]*)?\/?>\s*$)/iu;
-
-/** A line that opens an HTML comment block, which ends at its `-->`. */
-const HTML_COMMENT_START = /^ {0,3}<!--/u;
-
-/** An HTML tag, not an autolink, which may run on past its line. */
-const HTML_TAG = /<\/?[a-z][\da-z-]*(?=[\s/>]|$)[^<>]*>?/giu;
 
 /** An issue's number at the start of a link target's rest, and its end. */
 const ISSUE_NUMBER = /^(?<number>\d+)(?:[#/?]|$)/u;
@@ -142,7 +136,7 @@ export function checkIssueLinks(params: {
   url: string;
 }): RuleHit[] {
   const { file, url } = params;
-  const { linked, mentions } = readIssues({ file, url });
+  const { linked, mentions } = readIssues({ text: file.text, url });
   const reported = new Set<string>();
 
   return mentions.flatMap(({ issue, label, line }) => {
@@ -173,6 +167,9 @@ export function checkIssueLinks(params: {
  *   since Markdown would follow that definition, not the one added, and
  *   when a mention's brackets could change the text around it.
  *
+ * - It refuses a record whose sign-off is current, which `okf touch` makes
+ *   a draft again first.
+ *
  * - It reads the result again, and refuses one that still leaves an issue
  *   unlinked, such as a definition that lands in a code block left open.
  */
@@ -192,8 +189,26 @@ export function linkIssues(params: {
   url: string;
 }): Outcome<string> {
   const { file, url } = params;
-  const { definedLabels, linked, mentions } = readIssues({ file, url });
+  const { definedLabels, linked, mentions } = readIssues({
+    text: file.text,
+    url,
+  });
   const unlinked = mentions.filter(({ issue }) => !linked.has(issue));
+
+  if (unlinked.length === 0) {
+    return { isOk: true, value: file.text };
+  }
+
+  const parsed = readParsed(file);
+  const [signOff] = parsed === undefined ? [] : readCurrentEvents(parsed);
+
+  if (signOff !== undefined) {
+    return {
+      isOk: false,
+      reason: `linking its issues would change the body under ${signOff.by}'s sign-off at ${signOff.at}; re-stamp it with okf touch, run okf format again, and sign it off again`,
+    };
+  }
+
   const taken = unlinked.find(({ label }) =>
     definedLabels.has(normalizeLabel(`#${label}`))
   );
@@ -240,15 +255,9 @@ export function linkIssues(params: {
     text,
   });
 
-  const relinked = readIssues({
-    file: readCheckedFile({
-      bundleDir: file.bundleDir,
-      doesExist: file.doesExist,
-      filePath: file.filePath,
-      text,
-    }),
-    url,
-  }).linked;
+  // The definitions go where the record ends, which may still be inside
+  // code or a comment, so the result is read again to see that each links.
+  const relinked = readIssues({ text, url }).linked;
   const missed = unlinked.find(({ issue }) => !relinked.has(issue));
 
   return missed === undefined
@@ -362,51 +371,6 @@ function findWrapRisk(params: {
     : undefined;
 }
 
-/**
- * Blank out a line's HTML, its tags and its comments, keeping every offset,
- * and say whether a comment runs on past it.
- */
-function maskHtml(params: {
-  /** The line. @example `"<!-- #12 -->"` */
-  content: string;
-
-  /** Whether a comment from an earlier line is still open. @example false */
-  isInComment: boolean;
-}): {
-  /** Whether a comment is still open at its end. @example false */
-  isInComment: boolean;
-
-  /** The line with its HTML blanked out. @example "            " */
-  masked: string;
-} {
-  const { content } = params;
-  let { isInComment } = params;
-  let masked = "";
-  let index = 0;
-
-  while (index < content.length) {
-    if (isInComment) {
-      const close = content.indexOf("-->", index);
-      const end = close === -1 ? content.length : close + "-->".length;
-
-      masked += " ".repeat(end - index);
-      isInComment = close === -1;
-      index = end;
-    } else {
-      const open = content.indexOf("<!--", index);
-      const end = open === -1 ? content.length : open;
-
-      masked += content
-        .slice(index, end)
-        .replaceAll(HTML_TAG, (tag) => " ".repeat(tag.length));
-      isInComment = open !== -1;
-      index = end;
-    }
-  }
-
-  return { isInComment, masked };
-}
-
 /** Normalize a link label as Markdown matches one: case and whitespace. */
 function normalizeLabel(label: string): string {
   return label.trim().replaceAll(/\s+/gu, " ").toLowerCase();
@@ -445,7 +409,7 @@ function readIssueNumber(params: {
 
 /**
  * Read what a record's body cites as `#N` and what its links point to,
- * outside code: inline links, autolinks and reference definitions.
+ * outside code and HTML: inline links, autolinks and reference definitions.
  *
  * - Its definitions are read first, since a shortcut link anywhere in the
  *   body links only when one defines its label.
@@ -455,8 +419,8 @@ function readIssueNumber(params: {
  *   other.
  */
 function readIssues(params: {
-  /** The record. @example `readCheckedFile({ … })` */
-  file: CheckedFile;
+  /** The record's text. @example "See #12." */
+  text: string;
 
   /**
    * The URL an issue's number follows.
@@ -465,16 +429,17 @@ function readIssues(params: {
    */
   url: string;
 }): IssueReading {
-  const { file, url } = params;
+  const { text, url } = params;
   const prefixes = url.endsWith("/issues/")
     ? [url, `${url.slice(0, -"issues/".length)}pull/`]
     : [url];
-  const lines = readMarkdownLines(file);
+  const lines = readMarkdownLines(text).map((line) => ({
+    ...line,
+    markdown: line.isInHtmlBlock ? " ".repeat(line.inline.length) : line.inline,
+  }));
   const definedLabels = new Set<string>();
   const linked = new Set<string>();
   const mentions: IssueMention[] = [];
-  let cursor = 0;
-  let cursorLine = 1;
   let openBrackets = 0;
 
   for (const { markdown } of lines) {
@@ -488,7 +453,7 @@ function readIssues(params: {
   const isDefined = (label: string): boolean =>
     definedLabels.has(normalizeLabel(label));
 
-  for (const { content, line, markdown } of lines) {
+  for (const { inline, isInHtmlBlock, line, markdown, offset, raw } of lines) {
     const definition = LINK_DEFINITION.exec(markdown)?.groups?.target;
     const targets = [
       ...readLinkTargets(markdown),
@@ -508,7 +473,7 @@ function readIssues(params: {
 
     const prose =
       definition === undefined
-        ? maskLinks(content)
+        ? maskLinks(inline)
             .replaceAll(REFERENCE_LINK, (link, text: string, label: string) =>
               isDefined(label === "" ? text : label)
                 ? " ".repeat(link.length)
@@ -519,24 +484,11 @@ function readIssues(params: {
             )
         : "";
 
-    // The lines come in order, so the cursor only moves forward.
-    while (cursorLine < line) {
-      cursor = file.text.indexOf("\n", cursor) + 1;
-      cursorLine += 1;
-    }
-
-    // Code is blanked out of the line's content, so its indent is read from
-    // the text as written.
-    const lineEnd = file.text.indexOf("\n", cursor);
-    const isCodeIndent = CODE_INDENT.test(
-      file.text.slice(cursor, lineEnd === -1 ? undefined : lineEnd)
-    );
-
     for (const match of prose.matchAll(ISSUE_REFERENCE)) {
       const digits = match.slice(1).join("");
       const { index } = match;
       const end = index + match[0].length;
-      const isBracketed = content[index - 1] === "[" && content[end] === "]";
+      const isBracketed = inline[index - 1] === "[" && inline[end] === "]";
       const start = isBracketed ? index - 1 : index;
 
       mentions.push({
@@ -544,13 +496,16 @@ function readIssues(params: {
         issue: readIssue(digits),
         label: digits,
         line,
-        offset: cursor + index,
+        offset: offset + index,
         risk: findWrapRisk({
-          content,
+          content: inline,
           end: isBracketed ? end + 1 : end,
           index: start,
-          isCodeIndent,
-          isHtml: markdown[index] !== "#",
+
+          // Code is blanked out of the line, so its indent is read from the
+          // line as written.
+          isCodeIndent: CODE_INDENT.test(raw),
+          isHtml: isInHtmlBlock,
           openBrackets: openBrackets + countBrackets(prose.slice(0, start)),
         }),
       });
@@ -558,58 +513,8 @@ function readIssues(params: {
 
     // A blank line ends a paragraph, and with it any link text left open.
     openBrackets =
-      content.trim() === "" ? 0 : openBrackets + countBrackets(prose);
+      inline.trim() === "" ? 0 : openBrackets + countBrackets(prose);
   }
 
   return { definedLabels, linked, mentions };
-}
-
-/**
- * Read a body's lines with code blanked out, each also as Markdown reads
- * it: with its HTML blanked out, and wholly blank inside an HTML block.
- *
- * - A block a tag opens ends at a blank line, and one a comment opens ends
- *   at the line that closes it, as CommonMark reads them.
- */
-function readMarkdownLines(file: CheckedFile): {
-  /** The line, with code blanked out. @example "See <b>#12</b>." */
-  content: string;
-
-  /** The 1-based line of the file it came from. @example 12 */
-  line: number;
-
-  /** The line with its HTML blanked out too. @example "See    #12    ." */
-  markdown: string;
-}[] {
-  let block: "blank" | "comment" | undefined;
-  let isInComment = false;
-
-  return readProseLines(file).map(({ content, line }) => {
-    if (block === "blank" && content.trim() === "") {
-      block = undefined;
-    }
-
-    if (block === undefined && !isInComment) {
-      if (HTML_COMMENT_START.test(content)) {
-        block = "comment";
-      } else if (HTML_BLOCK_START.test(content)) {
-        block = "blank";
-      }
-    }
-
-    const isInBlock = block !== undefined;
-    const html = maskHtml({ content, isInComment });
-
-    isInComment = html.isInComment;
-
-    if (block === "comment" && !isInComment) {
-      block = undefined;
-    }
-
-    return {
-      content,
-      line,
-      markdown: isInBlock ? " ".repeat(content.length) : html.masked,
-    };
-  });
 }

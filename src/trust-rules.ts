@@ -38,6 +38,30 @@ import {
 import { findBodyStart } from "./markdown.ts";
 import { readEvents, readParsed, withConcept } from "./spec-rules.ts";
 
+/** A `verified` event with a `by` and an `at` that can be read as text. */
+export type TrustEvent = {
+  /**
+   * When it says it signed the record off.
+   *
+   * @example "2026-10-02T13:30:00Z"
+   */
+  at: string;
+
+  /**
+   * Who signed it off.
+   *
+   * @example "human:jjloneman"
+   */
+  by: string;
+
+  /**
+   * Its `at` node, for the line a finding is on.
+   *
+   * @example `parsed.read(event, "at")`
+   */
+  node: unknown;
+};
+
 /** What changed in a draft's text, as a clause, with the sources it names. */
 type TextChange = {
   /**
@@ -60,30 +84,6 @@ type TextChange = {
    * @example `[{ path: "src/check.ts", resource: "../../src/check.ts" }]`
    */
   sources: FindingSource[];
-};
-
-/** A `verified` event with a `by` and an `at` that can be read as text. */
-type TrustEvent = {
-  /**
-   * When it says it signed the record off.
-   *
-   * @example "2026-10-02T13:30:00Z"
-   */
-  at: string;
-
-  /**
-   * Who signed it off.
-   *
-   * @example "human:jjloneman"
-   */
-  by: string;
-
-  /**
-   * Its `at` node, for the line a finding is on.
-   *
-   * @example `parsed.read(event, "at")`
-   */
-  node: unknown;
 };
 
 /** The severity the draft rule takes under each `okf.drafts` policy. */
@@ -145,6 +145,18 @@ export function buildTrustRules(drafts: DraftPolicy | undefined): CheckRule[] {
 /** Read a record's last change time, `generated.at`, as its node. */
 export function readChangedAt(parsed: ParsedFile): unknown {
   return parsed.read(parsed.get("generated"), "at");
+}
+
+/**
+ * Read each actor's latest `verified` event when it's current, as
+ * `getTrustTier` counts them, in the order each actor first appears.
+ */
+export function readCurrentEvents(parsed: ParsedFile): TrustEvent[] {
+  const generatedAt = readTimestamp(readChangedAt(parsed));
+
+  return readLatestByActor(readEvents(parsed).flatMap(readTrustEvent)).filter(
+    ({ at }) => isCurrentVerification({ at, generatedAt })
+  );
 }
 
 /**
@@ -410,18 +422,6 @@ function readBody(text: string): string {
 /** Read who last changed a record, `generated.by`, as text. */
 function readChangedBy(parsed: ParsedFile): string | undefined {
   return readTimestamp(parsed.read(parsed.get("generated"), "by"));
-}
-
-/**
- * Read each actor's latest `verified` event when it's current, as
- * `getTrustTier` counts them, in the order each actor first appears.
- */
-function readCurrentEvents(parsed: ParsedFile): TrustEvent[] {
-  const generatedAt = readTimestamp(readChangedAt(parsed));
-
-  return readLatestByActor(readEvents(parsed).flatMap(readTrustEvent)).filter(
-    ({ at }) => isCurrentVerification({ at, generatedAt })
-  );
 }
 
 /** Read an event's `by` and `at` as text, or nothing when either is blank. */

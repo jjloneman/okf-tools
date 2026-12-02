@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { record } from "#test/repo";
+import { record, VERIFIED_BY, verifiedRecord } from "#test/repo";
 
 import type { CheckedFile } from "./check-engine.ts";
 
@@ -12,6 +12,14 @@ const ISSUES = "https://github.com/o/r/issues/";
 
 /** A record of the type `Decision`, whose body follows on line 9. */
 const CONCEPT = record(["type: Decision"]);
+
+/** A draft re-stamped after its sign-off, which no longer counts. */
+const SIGNED_AFTER_EDIT = record([
+  "type: Decision",
+  "status: draft",
+  "generated: { by: claude-code/1.0, at: 2026-10-02T00:00:00Z }",
+  "verified: [{ by: human:x, at: 2026-10-01T00:00:00Z }]",
+]);
 
 /** Check a record's text, and keep the line of each finding. */
 function findLines(params: {
@@ -122,6 +130,26 @@ describe("checkIssueLinks", () => {
       description: "an issue linked only inside an HTML block",
       expected: [13],
       text: `${CONCEPT}\n<div>\n[#12](${ISSUES}12)\n</div>\n\n#12\n`,
+    },
+    {
+      description: "an issue only in an HTML tag",
+      expected: [],
+      text: `${CONCEPT}\n<img alt="#12" src="a.png">\n`,
+    },
+    {
+      description: "an issue only in an HTML comment",
+      expected: [],
+      text: `${CONCEPT}\nDone. <!-- TODO #12 -->\n`,
+    },
+    {
+      description: "an issue only in an HTML comment over several lines",
+      expected: [],
+      text: `${CONCEPT}\n<!--\nTODO #12\n-->\n`,
+    },
+    {
+      description: "an issue in an HTML block's text",
+      expected: [10],
+      text: `${CONCEPT}\n<div>\nSee #12\n</div>\n`,
     },
     {
       description: "a number written with a leading zero",
@@ -307,6 +335,16 @@ describe("linkIssues", () => {
       ),
       text: `${CONCEPT}\nSee #12.\n`.replaceAll("\n", "\r\n"),
     },
+    {
+      description: "an issue in a file with no frontmatter",
+      expected: `See [#12].\n\n[#12]: ${ISSUES}12\n`,
+      text: "See #12.\n",
+    },
+    {
+      description: "an issue in a draft re-stamped since its sign-off",
+      expected: `${SIGNED_AFTER_EDIT}\nSee [#12].\n\n[#12]: ${ISSUES}12\n`,
+      text: `${SIGNED_AFTER_EDIT}\nSee #12.\n`,
+    },
   ])("links $description", ({ expected, text }) => {
     // When - linking its issues
     const linked = linkIssues({ file: readRecord(text), url: ISSUES });
@@ -408,26 +446,36 @@ describe("linkIssues", () => {
       reason: risk({ why: "it's inside brackets, which may be a link's text" }),
       text: `${CONCEPT}\nAs [the review #12] said.\n`,
     },
-    {
-      description: "a number in an HTML tag",
-      reason: risk({ why: "it's inside HTML" }),
-      text: `${CONCEPT}\n<img alt="#12" src="a.png">\n`,
-    },
-    {
-      description: "a number in an HTML comment",
-      reason: risk({ why: "it's inside HTML" }),
-      text: `${CONCEPT}\n<!-- TODO #12 -->\n`,
-    },
-    {
-      description: "a number in an HTML comment over several lines",
-      reason: risk({ line: 10, why: "it's inside HTML" }),
-      text: `${CONCEPT}\n<!--\nTODO #12\n-->\n`,
-    },
   ])("refuses $description", ({ reason, text }) => {
     // When - linking its issues
     const linked = linkIssues({ file: readRecord(text), url: ISSUES });
 
     // Then - why not
     expect(linked).toStrictEqual({ isOk: false, reason });
+  });
+
+  test("leaves a record with nothing to link as it is", () => {
+    // Given - a record whose only issue is linked
+    const text = `${CONCEPT}\nSee [#12](${ISSUES}12).\n`;
+
+    // When - linking its issues
+    const linked = linkIssues({ file: readRecord(text), url: ISSUES });
+
+    // Then - its text, unchanged
+    expect(linked).toStrictEqual({ isOk: true, value: text });
+  });
+
+  test("refuses a record whose sign-off is current", () => {
+    // Given - a signed-off record that cites an issue with no link
+    const text = `${verifiedRecord({ by: VERIFIED_BY, title: "A" })}\nSee #12.\n`;
+
+    // When - linking its issues
+    const linked = linkIssues({ file: readRecord(text), url: ISSUES });
+
+    // Then - why not, naming the sign-off and how to clear it
+    expect(linked).toStrictEqual({
+      isOk: false,
+      reason: `linking its issues would change the body under ${VERIFIED_BY}'s sign-off at 2026-10-02T13:30:00Z; re-stamp it with okf touch, run okf format again, and sign it off again`,
+    });
   });
 });
