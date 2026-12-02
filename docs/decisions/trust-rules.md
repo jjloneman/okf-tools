@@ -23,9 +23,12 @@ sources:
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
-  - id: git
-    resource: ../../src/git.ts
-    title: src/git.ts, every git call
+  - id: git-blobs
+    resource: ../../src/git-blobs.ts
+    title: src/git-blobs.ts, a file's text at a commit, and its diff since
+  - id: git-history
+    resource: ../../src/git-history.ts
+    title: src/git-history.ts, the commits that changed a path
   - id: import-only
     resource: ../../src/import-only.ts
     title: src/import-only.ts, which cited files changed only in where their named imports come from
@@ -112,19 +115,19 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - A commit whose parent held frontmatter that can't be read doesn't count, so repairing a broken frontmatter isn't a re-stamp.[^restamp-commits]
     - A commit that added the record counts, a `git mv` included, since the history is read without following renames, so a moved record's sources aren't checked against what came before the move.
     - **Rejected:** counting any commit that changed the record, which #140 chose. It couldn't tell an edit that checked the sources from one that didn't, so a tags-only commit hid a change the clock rule before it had warned about.
-    - **Rejected:** `git log -G` on the `generated` and `verified` lines. A line pattern misses a change inside a flow mapping or one entry of a sign-off list, and matches a body line, so each commit's frontmatter is parsed instead, read for every record in one `git cat-file --batch`[^git][^restamp-commits].
+    - **Rejected:** `git log -G` on the `generated` and `verified` lines. A line pattern misses a change inside a flow mapping or one entry of a sign-off list, and matches a body line, so each commit's frontmatter is parsed instead, read for every record in one `git cat-file --batch`[^git-blobs][^restamp-commits].
   - Uncommitted changes to the path count, unless the record has an uncommitted re-stamp or sign-off too: its `generated` or `verified` in the working tree differs from `HEAD`'s, read by what they mean[^source-rules], by the same test as a commit against its parents[^restamp-commits], so a stamp that can't be read on either side isn't one.
     - **Known limitation (#160):** during an uncommitted merge, the working tree is tested against `HEAD` alone, so a merge that only takes the other side's re-stamp counts as an uncommitted re-stamp, and a source change it would warn about once committed stays hidden until then. CI checks commits, so it never sees this state. A cherry-pick or a rebase stopped at a conflict agrees with its commit, since each replays the re-stamp onto `HEAD` as a commit with one parent.
     - **Rejected:** testing the working tree against `HEAD` and every `MERGE_HEAD` commit, but reading the history from `HEAD` alone. Tried on #160: a merge of a branch that re-stamped its record then warned until committed, since the other side's re-stamps and source commits looked unseen or uncommitted.
     - **Rejected:** judging the uncommitted merge as the commit it will become, by reading each path's history from `HEAD` and the merge heads, and counting a path as changed only when it differs from every parent. It reworks the history reads for a state that lasts only until the merge is committed, and that CI never checks.
-  - While it does, such as after an `okf touch` not committed yet, a commit counts only when it's also later than both `generated.at` and the latest sign-off, to the whole second, by its committer time[^git], since git can't say what the record saw; a record no commit re-stamped or signed off, such as one git has no commits of, is judged by that time alone.
+  - While it does, such as after an `okf touch` not committed yet, a commit counts only when it's also later than both `generated.at` and the latest sign-off, to the whole second, by its committer time[^git-history], since git can't say what the record saw; a record no commit re-stamped or signed off, such as one git has no commits of, is judged by that time alone.
     - An uncommitted edit that changes neither, such as an `okf format` fix or a change to `tags` alone, is judged as its commit will be, so it neither hides a source change nor brings back the clock (#151).
     - **Rejected:** counting any uncommitted edit to the record, as before #151. Between an `okf format` and its commit, the warning about a stale source went away, and it came back once the fix was committed.
   - A JavaScript or TypeScript file that the unseen commits changed only in where its named imports come from doesn't count, as #225 asked, so a module move doesn't send every record citing a caller back to draft: #200's split of `src/options.ts` changed nine files' imports alone, and 15 records were re-stamped for it. A module moved or renamed whole skips; a split like #200's still warns, as the limits below say.[^import-only]
     - Two versions are compared with each `import … from` that brings in names taken out, found by es-module-lexer, with the semicolon and whitespace after it.[^import-split]
     - In a history with no merge, the versions are the record's newest re-stamp or sign-off and `HEAD`, so a squash merge and a change made and reverted are judged by what the file holds, not by which commits touched it.
     - With a merge, each commit that changed the file outside the history of every re-stamp is compared with every one of its parents instead, since the newest re-stamp isn't the only one the record's text was written against: a branch that re-stamped the record after changing the file, merged keeping the other side's newer stamp, would otherwise let a later commit put the file back to what that newer stamp saw, unnoticed.
-    - Those commits are listed with `git log --full-history`[^git], since a plain `git log` on a path drops a merge that took the file from one side, and with it a merge that threw away a change a re-stamp saw.
+    - Those commits are listed with `git log --full-history`[^git-history], since a plain `git log` on a path drops a merge that took the file from one side, and with it a merge that threw away a change a re-stamp saw.
     - The names those imports bind must match too, each local name to the same imported name, as a type or a value, with the same import attributes, so only the module a name comes from may change. An import line alone can point a name at other code, such as `import { sortDesc as sort }` in place of `import { sortAsc as sort }`, or a new import that hides a global the code already calls; both still count.
     - Kept, so they still count: a side-effect import, which runs code; an `export … from` re-export, which changes what the module exports; and a dynamic `import()`, which is code.
     - Each run of imports leaves a placeholder in what's compared, so an import moved into the code counts, since it can change where a semicolon is inserted, while imports moved or split within a run don't.
@@ -134,7 +137,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** comparing the modules a line at a time as a set. The fresh review on PR [#239] showed it passed a line dropped, such as a guard, and lines recombined into other code, and ignored the moved module's own imports.
     - An import whose names it can't read, such as one with a comment among them, stays in what's compared, so a change to it counts.
     - It still counts for any file that isn't `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, a file the lexer can't parse in either version, a record no commit re-stamped or signed off, and a file with uncommitted changes.
-    - The versions are read in one `git cat-file --batch`, and only for a path an unseen commit changed[^git]; with no uncommitted changes, `HEAD` holds what the working tree does. The modules a name moved between are read in one more, only when a name moved.
+    - The versions are read in one `git cat-file --batch`, and only for a path an unseen commit changed[^git-blobs]; with no uncommitted changes, `HEAD` holds what the working tree does. The modules a name moved between are read in one more, only when a name moved.
     - It skips the finding entirely, rather than warning at a lower severity: a finding only a re-stamp clears would show on every run until the record's next real change, and teach people to stop reading the output. Gerrit carries a vote forward on a trivial rebase, and GitHub keeps an approval while the diff is unchanged, each by proving a narrow kind of change mechanically.
     - **Known limitations that warn when they needn't:** an import added below other code; a name moved to a module that holds only part of the old one, as a split of a module does, or into one that already held other code; the same file named two ways, such as `./a.js` and `./a.ts`; and, in a history with a merge, a merge commit that brought in a change only the other side's re-stamp saw, which also keeps a branch forked before the record's last change and merged with a merge commit from skipping.
     - **Rejected, for now:** comparing a moved name's own declaration, which would let a split of a module skip. It needs a TypeScript parser to find where a declaration ends, which es-module-lexer isn't.
@@ -215,7 +218,9 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
 
-[^git]: `src/git.ts`, every git call.
+[^git-blobs]: `src/git-blobs.ts`, a file's text at a commit, and its diff since.
+
+[^git-history]: `src/git-history.ts`, the commits that changed a path.
 
 [#44]: https://github.com/jjloneman/okf-tools/issues/44
 [#45]: https://github.com/jjloneman/okf-tools/issues/45

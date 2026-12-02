@@ -40,13 +40,22 @@ sources:
     title: src/frontmatter/sign-off.ts, the sign-off and its listing check
   - id: git
     resource: ../../src/git.ts
-    title: src/git.ts, every git call
+    title: src/git.ts, running git, its config and base ref, and commits
+  - id: git-paths
+    resource: ../../src/git-paths.ts
+    title: src/git-paths.ts, the working tree and index reads
   - id: records
     resource: ../../src/records.ts
     title: src/records.ts, the sign-off edits
   - id: repo
     resource: ../../src/repo.ts
-    title: src/repo.ts, the file-system work on records
+    title: src/repo.ts, loading records
+  - id: repo-paths
+    resource: ../../src/repo-paths.ts
+    title: src/repo-paths.ts, resolving bundles and record paths
+  - id: repo-write
+    resource: ../../src/repo-write.ts
+    title: src/repo-write.ts, writing records
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:55:54Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:00Z }
@@ -58,7 +67,7 @@ Between listing records and committing them, the interactive mode waits on a per
 
 ## Decision
 
-As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontmatter-edit], `meaning.ts`[^frontmatter-meaning], `layout.ts`[^frontmatter-layout], `read.ts`[^frontmatter-read], `shared.ts`[^frontmatter-shared], `src/git.ts`[^git], and `src/repo.ts`[^repo]:
+As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontmatter-edit], `meaning.ts`[^frontmatter-meaning], `layout.ts`[^frontmatter-layout], `read.ts`[^frontmatter-read], `shared.ts`[^frontmatter-shared], `src/git.ts`[^git], `src/git-paths.ts`[^git-paths], `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], and `src/repo-write.ts`[^repo-write]:
 
 - **Targeted edits, never a YAML round-trip:** `status: draft` becomes `stable` (any other status is left alone), and the signer's `verified` entry is added or renewed. Nothing else in the record is reformatted.
   - As of 2026-11-12, fields are read with the `yaml` package's failsafe schema, and an edit replaces only the characters it changes, at the positions the parser reports.
@@ -142,19 +151,19 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 
 ## Links
 
-- [PR #2](https://github.com/jjloneman/okf-tools/pull/2) — extracting `okf-verify` into this package, whose reviews brought the guards.
-- [#8](https://github.com/jjloneman/okf-tools/issues/8) — reading frontmatter with a parser instead of patterns.
-- [#25](https://github.com/jjloneman/okf-tools/issues/25) — the audit that found the unguarded calls.
-- [#27](https://github.com/jjloneman/okf-tools/issues/27) — refusing a record that isn't valid UTF-8.
-- [#28](https://github.com/jjloneman/okf-tools/issues/28) — refusing a record reached through a symlink.
-- [#29](https://github.com/jjloneman/okf-tools/issues/29) — asking git before writing.
-- [#32](https://github.com/jjloneman/okf-tools/issues/32) — renewing the signer's latest entry.
-- [#34](https://github.com/jjloneman/okf-tools/issues/34) — outcomes instead of exceptions, and the rollback.
-- [#35](https://github.com/jjloneman/okf-tools/issues/35) — leaving a record new to the repo out of the diff.
-- [#48](https://github.com/jjloneman/okf-tools/issues/48) — a new entry in the record's own style.
-- [#161](https://github.com/jjloneman/okf-tools/issues/161) — taking out a re-stamp's reason on sign-off.
-- [#169](https://github.com/jjloneman/okf-tools/issues/169) — `okf check` reporting an anchor set twice as `E002`.
-- [#177](https://github.com/jjloneman/okf-tools/issues/177) — refusing an anchor set twice before an edit.
+- [#2] — extracting `okf-verify` into this package, whose reviews brought the guards.
+- [#8] — reading frontmatter with a parser instead of patterns.
+- [#25] — the audit that found the unguarded calls.
+- [#27] — refusing a record that isn't valid UTF-8.
+- [#28] — refusing a record reached through a symlink.
+- [#29] — asking git before writing.
+- [#32] — renewing the signer's latest entry.
+- [#34] — outcomes instead of exceptions, and the rollback.
+- [#35] — leaving a record new to the repo out of the diff.
+- [#48] — a new entry in the record's own style.
+- [#161] — taking out a re-stamp's reason on sign-off.
+- [#169] — `okf check` reporting an anchor set twice as `E002`.
+- [#177] — refusing an anchor set twice before an edit.
 
 [^apply]: `src/apply.ts`, which writes and commits sign-offs.
 
@@ -168,12 +177,32 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 
 [^frontmatter-shared]: `src/frontmatter/shared.ts`, the failsafe-schema parse and the positions the edits share.
 
-[^git]: `src/git.ts`, every git call.
+[^git]: `src/git.ts`, running git, its config and base ref, and commits.
 
-[^repo]: `src/repo.ts`, the file-system work on records.
+[^git-paths]: `src/git-paths.ts`, the working tree and index reads.
+
+[^repo]: `src/repo.ts`, loading records.
+
+[^repo-paths]: `src/repo-paths.ts`, resolving bundles and record paths.
+
+[^repo-write]: `src/repo-write.ts`, writing records.
 
 [^records]: `src/records.ts`, the sign-off edits.
 
 [^frontmatter-fields]: `src/frontmatter/fields.ts`, which takes out a re-stamp's reason.
 
 [^frontmatter-sign-off]: `src/frontmatter/sign-off.ts`, the sign-off and its listing check.
+
+[#2]: https://github.com/jjloneman/okf-tools/pull/2
+[#8]: https://github.com/jjloneman/okf-tools/issues/8
+[#25]: https://github.com/jjloneman/okf-tools/issues/25
+[#27]: https://github.com/jjloneman/okf-tools/issues/27
+[#28]: https://github.com/jjloneman/okf-tools/issues/28
+[#29]: https://github.com/jjloneman/okf-tools/issues/29
+[#32]: https://github.com/jjloneman/okf-tools/issues/32
+[#34]: https://github.com/jjloneman/okf-tools/issues/34
+[#35]: https://github.com/jjloneman/okf-tools/issues/35
+[#48]: https://github.com/jjloneman/okf-tools/issues/48
+[#161]: https://github.com/jjloneman/okf-tools/issues/161
+[#169]: https://github.com/jjloneman/okf-tools/issues/169
+[#177]: https://github.com/jjloneman/okf-tools/issues/177

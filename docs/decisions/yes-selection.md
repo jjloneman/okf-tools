@@ -23,7 +23,13 @@ sources:
     title: src/options/verify.ts, the verify command's flags and usage
   - id: repo
     resource: ../../src/repo.ts
-    title: src/repo.ts, the file-system work on records
+    title: src/repo.ts, loading records
+  - id: repo-paths
+    resource: ../../src/repo-paths.ts
+    title: src/repo-paths.ts, resolving bundles and record paths
+  - id: repo-spelling
+    resource: ../../src/repo-spelling.ts
+    title: src/repo-spelling.ts, spelling a path as git's index does
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
@@ -38,7 +44,7 @@ The non-interactive mode has no prompt to confirm a choice, so the command line 
 
 ## Decision
 
-As of 2026-11-12, from `src/options.ts` (since #200, `src/options/verify.ts`[^options-verify]), `src/non-interactive.ts`[^non-interactive], and `src/exit-codes.ts`[^exit-codes], and as of 2026-11-25, `src/working-directory.ts`[^working-directory] and `src/repo.ts`[^repo]:
+As of 2026-11-12, from `src/options.ts` (since #200, `src/options/verify.ts`[^options-verify]), `src/non-interactive.ts`[^non-interactive], and `src/exit-codes.ts`[^exit-codes], and as of 2026-11-25, `src/working-directory.ts`[^working-directory], `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], and `src/repo-spelling.ts`[^repo-spelling]:
 
 - **`--yes` needs exactly one selection:**
   - `--changed`: every changed record in the configured bundles that still needs a sign-off, either never verified by the signer or regenerated since they verified it;
@@ -106,18 +112,18 @@ As of 2026-11-12, from `src/options.ts` (since #200, `src/options/verify.ts`[^op
 
 ## Links
 
-- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
-- [#8](https://github.com/jjloneman/okf-tools/issues/8) — failing a run that skips a changed record it can't read.
-- [#26](https://github.com/jjloneman/okf-tools/issues/26) — ignoring `INIT_CWD` when it points outside the package's repo.
-- [#29](https://github.com/jjloneman/okf-tools/issues/29) — committing a sign-off left uncommitted.
-- [#30](https://github.com/jjloneman/okf-tools/issues/30) — comparing record and bundle paths as files, not as strings.
-- [#31](https://github.com/jjloneman/okf-tools/issues/31) — reserving `log.md`, and reporting a near-miss frontmatter block.
-- [#32](https://github.com/jjloneman/okf-tools/issues/32) — making every sign-off clear the record's state.
-- [#42](https://github.com/jjloneman/okf-tools/issues/42) — reading bundles recursively, with `okf.exclude`.
-- [#77](https://github.com/jjloneman/okf-tools/issues/77) — a `generated.at` ahead of the clock.
-- [#92](https://github.com/jjloneman/okf-tools/issues/92) — a `verified.at` ahead of the clock.
-- [#100](https://github.com/jjloneman/okf-tools/issues/100) — following git's spelling after a rename only in case.
-- [#105](https://github.com/jjloneman/okf-tools/issues/105) — finding new records in a bundle folder renamed only in case.
+- [#200], which split `src/options.ts` by command
+- [#8] — failing a run that skips a changed record it can't read.
+- [#26] — ignoring `INIT_CWD` when it points outside the package's repo.
+- [#29] — committing a sign-off left uncommitted.
+- [#30] — comparing record and bundle paths as files, not as strings.
+- [#31] — reserving `log.md`, and reporting a near-miss frontmatter block.
+- [#32] — making every sign-off clear the record's state.
+- [#42] — reading bundles recursively, with `okf.exclude`.
+- [#77] — a `generated.at` ahead of the clock.
+- [#92] — a `verified.at` ahead of the clock.
+- [#100] — following git's spelling after a rename only in case.
+- [#105] — finding new records in a bundle folder renamed only in case.
 
 [^non-interactive]: `src/non-interactive.ts`, the `--yes` verify mode.
 
@@ -125,6 +131,23 @@ As of 2026-11-12, from `src/options.ts` (since #200, `src/options/verify.ts`[^op
 
 [^working-directory]: `src/working-directory.ts`, which resolves the working directory.
 
-[^repo]: `src/repo.ts`, the file-system work on records.
+[^repo]: `src/repo.ts`, loading records.
+
+[^repo-paths]: `src/repo-paths.ts`, resolving bundles and record paths.
+
+[^repo-spelling]: `src/repo-spelling.ts`, spelling a path as git's index does.
 
 [^options-verify]: `src/options/verify.ts`, the verify command's flags and usage.
+
+[#8]: https://github.com/jjloneman/okf-tools/issues/8
+[#26]: https://github.com/jjloneman/okf-tools/issues/26
+[#29]: https://github.com/jjloneman/okf-tools/issues/29
+[#30]: https://github.com/jjloneman/okf-tools/issues/30
+[#31]: https://github.com/jjloneman/okf-tools/issues/31
+[#32]: https://github.com/jjloneman/okf-tools/issues/32
+[#42]: https://github.com/jjloneman/okf-tools/issues/42
+[#77]: https://github.com/jjloneman/okf-tools/issues/77
+[#92]: https://github.com/jjloneman/okf-tools/issues/92
+[#100]: https://github.com/jjloneman/okf-tools/issues/100
+[#105]: https://github.com/jjloneman/okf-tools/issues/105
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
