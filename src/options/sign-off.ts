@@ -2,8 +2,7 @@ import { parseArgs } from "node:util";
 
 import type { ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import { readCommandLine } from "./shared.ts";
 
 /** What an `okf sign-off` run was given: nothing, since its event says all. */
 export type SignOffOptions = Record<string, never>;
@@ -68,26 +67,16 @@ options:
 export function parseSignOffArgs(
   args: readonly string[]
 ): ParsedArgs<SignOffOptions> {
-  let parsed: ReturnType<typeof parseSignOffLine>;
+  const read = readCommandLine({ args, parse: parseSignOffLine });
 
-  try {
-    parsed = parseSignOffLine(args);
-  } catch (error) {
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
-  }
-
-  return parsed.values.help === true
-    ? { kind: "help" }
-    : { kind: "options", options: {} };
+  return read.kind === "line" ? { kind: "options", options: {} } : read;
 }
 
 /**
  * Run `parseArgs` over `okf sign-off`'s flags.
  *
- * - It throws on an unknown flag or any argument, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or any argument, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseSignOffLine(args: readonly string[]) {
   return parseArgs({

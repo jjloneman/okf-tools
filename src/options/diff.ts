@@ -1,53 +1,16 @@
 import { parseArgs } from "node:util";
 
+import type { ParsedArgs } from "./shared.ts";
 import type { CliOptions } from "./verify.ts";
 
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import {
+  findBundleFlagProblem,
+  findRecordPathsProblem,
+  readCommandLine,
+} from "./shared.ts";
 
 /** The flags and record paths `okf diff` was given. */
 export type DiffOptions = Pick<CliOptions, "bundles" | "by" | "recordPaths">;
-
-/** What `okf diff`'s arguments asked for: help, a run, or nothing valid. */
-export type ParsedDiffArgs =
-  | {
-      /**
-       * `--help` was passed.
-       *
-       * @example "help"
-       */
-      kind: "help";
-    }
-  | {
-      /**
-       * The arguments can't be run.
-       *
-       * @example "invalid"
-       */
-      kind: "invalid";
-
-      /**
-       * Why, without the usage text.
-       *
-       * @example "Name at least one record."
-       */
-      message: string;
-    }
-  | {
-      /**
-       * The arguments describe a run.
-       *
-       * @example "options"
-       */
-      kind: "options";
-
-      /**
-       * The run's options.
-       *
-       * @example `{ bundles: [], by: undefined, recordPaths: ["docs/decisions/a.md"] }`
-       */
-      options: DiffOptions;
-    };
 
 /** How to call `okf diff`, printed for its `--help` and after a usage error. */
 export const DIFF_USAGE = `usage: okf diff [options] <record>...
@@ -64,46 +27,36 @@ options:
   --help, -h      print this help`;
 
 /** Read `okf diff`'s arguments into options, or say why they can't run. */
-export function parseDiffArgs(args: readonly string[]): ParsedDiffArgs {
-  let parsed: ReturnType<typeof parseDiffCommandLine>;
+export function parseDiffArgs(
+  args: readonly string[]
+): ParsedArgs<DiffOptions> {
+  const read = readCommandLine({ args, parse: parseDiffCommandLine });
 
-  try {
-    parsed = parseDiffCommandLine(args);
-  } catch (error) {
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const options: DiffOptions = {
     bundles: values.bundle ?? [],
     by: values.by,
     recordPaths: positionals,
   };
 
-  if (options.bundles.includes("")) {
-    return {
-      kind: "invalid",
-      message: "--bundle needs a directory, not an empty string.",
-    };
-  }
+  const problem =
+    findBundleFlagProblem(options.bundles) ??
+    findRecordPathsProblem(positionals);
 
-  return positionals.length === 0
-    ? { kind: "invalid", message: "Name at least one record." }
-    : { kind: "options", options };
+  return problem === undefined
+    ? { kind: "options", options }
+    : { kind: "invalid", message: problem };
 }
 
 /**
  * Run `parseArgs` over `okf diff`'s flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseDiffCommandLine(args: readonly string[]) {
   return parseArgs({

@@ -2,8 +2,7 @@ import { parseArgs } from "node:util";
 
 import type { ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
-import { findBundlesProblem, isHelpAsked } from "./shared.ts";
+import { findBundlesProblem, readCommandLine } from "./shared.ts";
 
 /** The flags an `okf index` run was given. */
 export type IndexOptions = {
@@ -43,23 +42,13 @@ options:
 export function parseIndexArgs(
   args: readonly string[]
 ): ParsedArgs<IndexOptions> {
-  let parsed: ReturnType<typeof parseIndexLine>;
+  const read = readCommandLine({ args, parse: parseIndexLine });
 
-  try {
-    parsed = parseIndexLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const problem = findBundlesProblem({
     bundles: values.bundle ?? [],
     command: "okf index",
@@ -80,8 +69,8 @@ export function parseIndexArgs(
 /**
  * Run `parseArgs` over `okf index`'s flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseIndexLine(args: readonly string[]) {
   return parseArgs({

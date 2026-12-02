@@ -1,7 +1,8 @@
 import { parseArgs } from "node:util";
 
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import type { ParsedArgs } from "./shared.ts";
+
+import { findBundlesProblem, readCommandLine } from "./shared.ts";
 
 /** How much of `okf init`'s work touches the clone's git config. */
 export type GitConfigScope = "include" | "only" | "skip";
@@ -48,47 +49,6 @@ export type InitOptions = {
   shouldWriteCopilot: boolean;
 };
 
-/** What `okf init`'s command line asked for: help, a run, or nothing valid. */
-export type ParsedInitArgs =
-  | {
-      /**
-       * `--help` was passed.
-       *
-       * @example "help"
-       */
-      kind: "help";
-    }
-  | {
-      /**
-       * The arguments can't be run.
-       *
-       * @example "invalid"
-       */
-      kind: "invalid";
-
-      /**
-       * Why, without the usage text.
-       *
-       * @example "--check writes nothing, so it takes no --bundle or --by."
-       */
-      message: string;
-    }
-  | {
-      /**
-       * The arguments describe a run.
-       *
-       * @example "options"
-       */
-      kind: "options";
-
-      /**
-       * The run's options.
-       *
-       * @example `{ bundles: [], by: undefined, gitConfig: "include", isCheck: true, shouldWriteCopilot: false }`
-       */
-      options: InitOptions;
-    };
-
 /** How to call `okf init`, printed for `--help` and after a usage error. */
 export const INIT_USAGE = `usage: okf init [options]
        okf init --check [--copilot] [--no-git-config]
@@ -128,23 +88,16 @@ options:
   --help, -h         print this help`;
 
 /** Read `okf init`'s command line into options, or say why it can't run. */
-export function parseInitArgs(args: readonly string[]): ParsedInitArgs {
-  let parsed: ReturnType<typeof parseInitCommandLine>;
+export function parseInitArgs(
+  args: readonly string[]
+): ParsedArgs<InitOptions> {
+  const read = readCommandLine({ args, parse: parseInitCommandLine });
 
-  try {
-    parsed = parseInitCommandLine(args);
-  } catch (error) {
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const options: InitOptions = {
     bundles: values.bundle ?? [],
     by: values.by,
@@ -156,20 +109,14 @@ export function parseInitArgs(args: readonly string[]): ParsedInitArgs {
     shouldWriteCopilot: values.copilot === true,
   };
 
-  const [extra] = positionals;
+  const problem = findBundlesProblem({
+    bundles: options.bundles,
+    command: "okf init",
+    positionals,
+  });
 
-  if (extra !== undefined) {
-    return {
-      kind: "invalid",
-      message: `okf init takes no paths, but was given ${extra}.`,
-    };
-  }
-
-  if (options.bundles.includes("")) {
-    return {
-      kind: "invalid",
-      message: "--bundle needs a directory, not an empty string.",
-    };
+  if (problem !== undefined) {
+    return { kind: "invalid", message: problem };
   }
 
   if (
@@ -208,8 +155,8 @@ export function parseInitArgs(args: readonly string[]): ParsedInitArgs {
 /**
  * Run `parseArgs` over `okf init`'s flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseInitCommandLine(args: readonly string[]) {
   return parseArgs({

@@ -2,8 +2,7 @@ import { parseArgs } from "node:util";
 
 import type { ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import { readCommandLine } from "./shared.ts";
 
 /** What an `okf review-comments` run was given. */
 export type ReviewCommentsOptions = {
@@ -54,22 +53,13 @@ options:
 export function parseReviewCommentsArgs(
   args: readonly string[]
 ): ParsedArgs<ReviewCommentsOptions> {
-  let parsed: ReturnType<typeof parseReviewCommentsLine>;
+  const read = readCommandLine({ args, parse: parseReviewCommentsLine });
 
-  try {
-    parsed = parseReviewCommentsLine(args);
-  } catch (error) {
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals } = read.line;
   const [draftsFile] = positionals;
 
   return draftsFile === undefined || positionals.length > 1
@@ -83,7 +73,8 @@ export function parseReviewCommentsArgs(
 /**
  * Run `parseArgs` over `okf review-comments`' flags.
  *
- * - It throws on an unknown flag, which the caller turns into a usage error.
+ * - It throws on an unknown flag, which `readCommandLine` turns into a usage
+ *   error.
  */
 function parseReviewCommentsLine(args: readonly string[]) {
   return parseArgs({

@@ -3,8 +3,7 @@ import { parseArgs } from "node:util";
 import type { MigrateMode } from "../migrate.ts";
 import type { ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
-import { findBundlesProblem, isHelpAsked } from "./shared.ts";
+import { findBundlesProblem, readCommandLine } from "./shared.ts";
 
 /** The flags an `okf migrate` run was given. */
 export type MigrateOptions = {
@@ -51,23 +50,13 @@ options:
 export function parseMigrateArgs(
   args: readonly string[]
 ): ParsedArgs<MigrateOptions> {
-  let parsed: ReturnType<typeof parseMigrateLine>;
+  const read = readCommandLine({ args, parse: parseMigrateLine });
 
-  try {
-    parsed = parseMigrateLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const problem =
     findBundlesProblem({
       bundles: values.bundle ?? [],
@@ -96,8 +85,8 @@ export function parseMigrateArgs(
 /**
  * Run `parseArgs` over `okf migrate`'s flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseMigrateLine(args: readonly string[]) {
   return parseArgs({

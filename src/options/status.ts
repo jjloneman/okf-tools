@@ -1,9 +1,9 @@
 import { parseArgs } from "node:util";
 
+import type { Outcome } from "../outcome.ts";
 import type { ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import { findBundleFlagProblem, readCommandLine } from "./shared.ts";
 
 /** Which records `okf status` lists; with none, it lists them all. */
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -79,48 +79,28 @@ options:
 
 Filters add up: a record that matches any of them is listed.`;
 
-/** Whether a `--format` value is one `okf status` prints. */
-export function isStatusFormat(format: string): format is StatusFormat {
-  return STATUS_FORMATS.some((known) => known === format);
-}
-
 /** Read `okf status`'s command line into options, or say why it can't run. */
 export function parseStatusArgs(
   args: readonly string[]
 ): ParsedArgs<StatusOptions> {
-  let parsed: ReturnType<typeof parseStatusLine>;
+  const read = readCommandLine({ args, parse: parseStatusLine });
 
-  try {
-    parsed = parseStatusLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const bundles = values.bundle ?? [];
+  const problem = findBundleFlagProblem(bundles);
 
-  if (bundles.includes("")) {
-    return {
-      kind: "invalid",
-      message: "--bundle needs a directory, not an empty string.",
-    };
+  if (problem !== undefined) {
+    return { kind: "invalid", message: problem };
   }
 
-  const format = values.format ?? "text";
+  const format = readStatusFormat(values.format);
 
-  if (!isStatusFormat(format)) {
-    return {
-      kind: "invalid",
-      message: `--format takes ${STATUS_FORMATS.join(" or ")}, not "${format}".`,
-    };
+  if (!format.isOk) {
+    return { kind: "invalid", message: format.reason };
   }
 
   return {
@@ -129,17 +109,39 @@ export function parseStatusArgs(
       bundles,
       by: values.by,
       filters: STATUS_FILTERS.filter((filter) => values[filter] === true),
-      format,
+      format: format.value,
       recordPaths: positionals,
     },
   };
 }
 
 /**
+ * Read a `--format` value, `text` when none was passed, for `okf status` and
+ * the commands that take its formats.
+ */
+export function readStatusFormat(
+  format: string | undefined
+): Outcome<StatusFormat> {
+  const value = format ?? "text";
+
+  return isStatusFormat(value)
+    ? { isOk: true, value }
+    : {
+        isOk: false,
+        reason: `--format takes ${STATUS_FORMATS.join(" or ")}, not "${value}".`,
+      };
+}
+
+/** Whether a `--format` value is one `okf status` prints. */
+function isStatusFormat(format: string): format is StatusFormat {
+  return STATUS_FORMATS.some((known) => known === format);
+}
+
+/**
  * Run `parseArgs` over `okf status`'s flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseStatusLine(args: readonly string[]) {
   return parseArgs({

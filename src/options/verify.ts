@@ -3,8 +3,7 @@ import { parseArgs } from "node:util";
 
 import type { ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import { findBundleFlagProblem, readCommandLine } from "./shared.ts";
 
 /** The flags and record paths a run was given. */
 export type CliOptions = {
@@ -94,23 +93,13 @@ record; \`okf guide\` prints the rules.`;
 
 /** Read the command line into options, or say why it can't run. */
 export function parseCliArgs(args: readonly string[]): ParsedArgs {
-  let parsed: ReturnType<typeof parseCommandLine>;
+  const read = readCommandLine({ args, parse: parseCommandLine });
 
-  try {
-    parsed = parseCommandLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const options: CliOptions = {
     bundles: values.bundle ?? [],
     by: values.by,
@@ -122,7 +111,9 @@ export function parseCliArgs(args: readonly string[]): ParsedArgs {
   };
 
   const problem =
-    findSelectionProblem(options) ?? findStaleInProblem(options.staleIn);
+    findBundleFlagProblem(options.bundles) ??
+    findSelectionProblem(options) ??
+    findStaleInProblem(options.staleIn);
 
   return problem === undefined
     ? { kind: "options", options }
@@ -138,12 +129,8 @@ export function parseCliArgs(args: readonly string[]): ParsedArgs {
  * @returns the problem, or `undefined` when the combination is valid.
  */
 function findSelectionProblem(options: CliOptions): string | undefined {
-  const { bundles, isChanged, isYes, recordPaths } = options;
+  const { isChanged, isYes, recordPaths } = options;
   const hasPaths = recordPaths.length > 0;
-
-  if (bundles.includes("")) {
-    return "--bundle needs a directory, not an empty string.";
-  }
 
   if (isChanged && hasPaths) {
     return "Pass --changed or record paths, not both.";
@@ -190,8 +177,8 @@ function findStaleInProblem(staleIn: string | undefined): string | undefined {
 /**
  * Run `parseArgs` over the CLI's flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseCommandLine(args: readonly string[]) {
   return parseArgs({

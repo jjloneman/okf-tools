@@ -2,8 +2,11 @@ import { parseArgs } from "node:util";
 
 import type { ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
-import { findBundleFlagProblem, isHelpAsked } from "./shared.ts";
+import {
+  findBundleFlagProblem,
+  findRecordPathsProblem,
+  readCommandLine,
+} from "./shared.ts";
 
 /** The flags and record paths an `okf deprecate` run was given. */
 export type DeprecateOptions = {
@@ -63,29 +66,21 @@ options:
 export function parseDeprecateArgs(
   args: readonly string[]
 ): ParsedArgs<DeprecateOptions> {
-  let parsed: ReturnType<typeof parseDeprecateLine>;
+  const read = readCommandLine({ args, parse: parseDeprecateLine });
 
-  try {
-    parsed = parseDeprecateLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const bundles = values.bundle ?? [];
   const { by } = values;
   const supersededBy = values["superseded-by"];
 
-  if (positionals.length === 0) {
-    return { kind: "invalid", message: "Name at least one record." };
+  const pathsProblem = findRecordPathsProblem(positionals);
+
+  if (pathsProblem !== undefined) {
+    return { kind: "invalid", message: pathsProblem };
   }
 
   if (by === undefined) {
@@ -109,8 +104,8 @@ export function parseDeprecateArgs(
 /**
  * Run `parseArgs` over `okf deprecate`'s flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseDeprecateLine(args: readonly string[]) {
   return parseArgs({

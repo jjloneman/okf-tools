@@ -3,9 +3,8 @@ import { parseArgs } from "node:util";
 import type { ParsedArgs } from "./shared.ts";
 import type { StatusFormat } from "./status.ts";
 
-import { describeError } from "../output.ts";
-import { findBundlesProblem, isHelpAsked } from "./shared.ts";
-import { isStatusFormat, STATUS_FORMATS } from "./status.ts";
+import { findBundlesProblem, readCommandLine } from "./shared.ts";
+import { readStatusFormat } from "./status.ts";
 
 /** How `okf tags` prints its report: the formats `okf status` takes. */
 export type TagsFormat = StatusFormat;
@@ -44,23 +43,13 @@ options:
 export function parseTagsArgs(
   args: readonly string[]
 ): ParsedArgs<TagsOptions> {
-  let parsed: ReturnType<typeof parseTagsLine>;
+  const read = readCommandLine({ args, parse: parseTagsLine });
 
-  try {
-    parsed = parseTagsLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const bundles = values.bundle ?? [];
   const problem = findBundlesProblem({
     bundles,
@@ -72,21 +61,18 @@ export function parseTagsArgs(
     return { kind: "invalid", message: problem };
   }
 
-  const format = values.format ?? "text";
+  const format = readStatusFormat(values.format);
 
-  return isStatusFormat(format)
-    ? { kind: "options", options: { bundles, format } }
-    : {
-        kind: "invalid",
-        message: `--format takes ${STATUS_FORMATS.join(" or ")}, not "${format}".`,
-      };
+  return format.isOk
+    ? { kind: "options", options: { bundles, format: format.value } }
+    : { kind: "invalid", message: format.reason };
 }
 
 /**
  * Run `parseArgs` over `okf tags`' flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseTagsLine(args: readonly string[]) {
   return parseArgs({

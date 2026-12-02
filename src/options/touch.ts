@@ -2,11 +2,11 @@ import { parseArgs } from "node:util";
 
 import type { ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
 import {
   findBundleFlagProblem,
+  findRecordPathsProblem,
   findTextProblem,
-  isHelpAsked,
+  readCommandLine,
 } from "./shared.ts";
 
 /** The flags and record paths an `okf touch` run was given. */
@@ -71,28 +71,20 @@ options:
 export function parseTouchArgs(
   args: readonly string[]
 ): ParsedArgs<TouchOptions> {
-  let parsed: ReturnType<typeof parseTouchLine>;
+  const read = readCommandLine({ args, parse: parseTouchLine });
 
-  try {
-    parsed = parseTouchLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const bundles = values.bundle ?? [];
   const { by, reason } = values;
 
-  if (positionals.length === 0) {
-    return { kind: "invalid", message: "Name at least one record." };
+  const pathsProblem = findRecordPathsProblem(positionals);
+
+  if (pathsProblem !== undefined) {
+    return { kind: "invalid", message: pathsProblem };
   }
 
   if (by === undefined) {
@@ -120,8 +112,8 @@ export function parseTouchArgs(
 /**
  * Run `parseArgs` over `okf touch`'s flags.
  *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
+ * - It throws on an unknown flag or a missing value, which `readCommandLine`
+ *   turns into a usage error.
  */
 function parseTouchLine(args: readonly string[]) {
   return parseArgs({
