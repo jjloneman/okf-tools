@@ -1,10 +1,7 @@
-import { parseArgs } from "node:util";
-
 import type { MigrateMode } from "../migrate.ts";
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
-import { describeError } from "../output.ts";
-import { findBundlesProblem, isHelpAsked } from "./shared.ts";
+import { findBundlesProblem, readCommandLine } from "./shared.ts";
 
 /** The flags an `okf migrate` run was given. */
 export type MigrateOptions = {
@@ -47,27 +44,25 @@ options:
   --check         write nothing; fail when a bundle still needs migrating
   --help, -h      print this help`;
 
+/** `okf migrate`'s flags, which `readCommandLine` reads. */
+const MIGRATE_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  check: { type: "boolean" },
+  help: { short: "h", type: "boolean" },
+  write: { type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf migrate`'s command line into options, or say why it can't run. */
 export function parseMigrateArgs(
   args: readonly string[]
 ): ParsedArgs<MigrateOptions> {
-  let parsed: ReturnType<typeof parseMigrateLine>;
+  const read = readCommandLine({ args, flags: MIGRATE_FLAGS });
 
-  try {
-    parsed = parseMigrateLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const problem =
     findBundlesProblem({
       bundles: values.bundle ?? [],
@@ -91,24 +86,4 @@ export function parseMigrateArgs(
   }
 
   return { kind: "options", options: { bundles: values.bundle ?? [], mode } };
-}
-
-/**
- * Run `parseArgs` over `okf migrate`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
- */
-function parseMigrateLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      check: { type: "boolean" },
-      help: { short: "h", type: "boolean" },
-      write: { type: "boolean" },
-    },
-    strict: true,
-  });
 }

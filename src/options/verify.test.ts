@@ -67,7 +67,6 @@ describe("parseCliArgs", () => {
       args: ["--help", "--bogus"],
       description: "--help beside an unknown flag",
     },
-    { args: ["--by", "-h"], description: "-h where a flag's value should be" },
   ])("asks for help with $description", ({ args }) => {
     // When/Then - help, whatever else was passed
     expect(parseCliArgs(args)).toStrictEqual({ kind: "help" });
@@ -78,6 +77,11 @@ describe("parseCliArgs", () => {
       args: ["--nope"],
       description: "an unknown flag",
       message: expect.stringContaining("--nope") as unknown,
+    },
+    {
+      args: ["--yes", "--by", "-h", "a.md"],
+      description: "-h where a flag's value should be",
+      message: expect.stringContaining("--by=-XYZ") as unknown,
     },
     {
       args: ["--yes", "--changed", "--bundle", ""],
