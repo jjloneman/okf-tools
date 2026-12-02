@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 import type { StatusFormat } from "./status.ts";
 
 import { findBundlesProblem, readCommandLine } from "./shared.ts";
@@ -39,11 +37,18 @@ options:
   --format <format>  text (the default) or json
   --help, -h         print this help`;
 
+/** `okf tags`'s flags, which `readCommandLine` reads. */
+const TAGS_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  format: { type: "string" },
+  help: { short: "h", type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf tags`'s command line into options, or say why it can't run. */
 export function parseTagsArgs(
   args: readonly string[]
 ): ParsedArgs<TagsOptions> {
-  const read = readCommandLine({ args, parse: parseTagsLine });
+  const read = readCommandLine({ args, flags: TAGS_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -66,23 +71,4 @@ export function parseTagsArgs(
   return format.isOk
     ? { kind: "options", options: { bundles, format: format.value } }
     : { kind: "invalid", message: format.reason };
-}
-
-/**
- * Run `parseArgs` over `okf tags`' flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseTagsLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      format: { type: "string" },
-      help: { short: "h", type: "boolean" },
-    },
-    strict: true,
-  });
 }

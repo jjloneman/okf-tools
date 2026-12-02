@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import { readCommandLine } from "./shared.ts";
 
@@ -105,6 +103,15 @@ options:
 /** The conflict marker size git uses when nothing sets one. */
 const DEFAULT_MARKER_SIZE = 7;
 
+/** `okf merge-driver`'s flags, which `readCommandLine` reads. */
+const MERGE_DRIVER_FLAGS = {
+  "base-label": { type: "string" },
+  help: { short: "h", type: "boolean" },
+  "marker-size": { type: "string" },
+  "ours-label": { type: "string" },
+  "theirs-label": { type: "string" },
+} as const satisfies CommandFlags;
+
 /**
  * Read `okf merge-driver`'s command line into options, or say why it can't
  * run.
@@ -112,7 +119,7 @@ const DEFAULT_MARKER_SIZE = 7;
 export function parseMergeDriverArgs(
   args: readonly string[]
 ): ParsedArgs<MergeDriverOptions> {
-  const read = readCommandLine({ args, parse: parseMergeDriverLine });
+  const read = readCommandLine({ args, flags: MERGE_DRIVER_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -161,25 +168,4 @@ export function parseMergeDriverArgs(
       theirsPath,
     },
   };
-}
-
-/**
- * Run `parseArgs` over `okf merge-driver`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseMergeDriverLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      "base-label": { type: "string" },
-      help: { short: "h", type: "boolean" },
-      "marker-size": { type: "string" },
-      "ours-label": { type: "string" },
-      "theirs-label": { type: "string" },
-    },
-    strict: true,
-  });
 }

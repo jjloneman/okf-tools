@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import { readCommandLine } from "./shared.ts";
 
@@ -46,6 +44,11 @@ otherwise.
 options:
   --help, -h  print this help`;
 
+/** `okf review-comments`'s flags, which `readCommandLine` reads. */
+const REVIEW_COMMENTS_FLAGS = {
+  help: { short: "h", type: "boolean" },
+} as const satisfies CommandFlags;
+
 /**
  * Read `okf review-comments`' command line into the drafts file it posts,
  * or say why it can't run.
@@ -53,7 +56,7 @@ options:
 export function parseReviewCommentsArgs(
   args: readonly string[]
 ): ParsedArgs<ReviewCommentsOptions> {
-  const read = readCommandLine({ args, parse: parseReviewCommentsLine });
+  const read = readCommandLine({ args, flags: REVIEW_COMMENTS_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -68,19 +71,4 @@ export function parseReviewCommentsArgs(
         message: "Name one file, as okf check --review-file wrote.",
       }
     : { kind: "options", options: { draftsFile } };
-}
-
-/**
- * Run `parseArgs` over `okf review-comments`' flags.
- *
- * - It throws on an unknown flag, which `readCommandLine` turns into a usage
- *   error.
- */
-function parseReviewCommentsLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: { help: { short: "h", type: "boolean" } },
-    strict: true,
-  });
 }

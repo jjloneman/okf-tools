@@ -1,32 +1,27 @@
-import { parseArgs } from "node:util";
 import { describe, expect, test } from "vitest";
+
+import type { CommandFlags } from "./shared.ts";
 
 import {
   findBundleFlagProblem,
   findBundlesProblem,
+  findNoPathsProblem,
   findRecordPathsProblem,
   readCommandLine,
 } from "./shared.ts";
 
-/** A strict parser with `--help` and one string flag, as a command has. */
-function parseProbeLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      by: { type: "string" },
-      help: { short: "h", type: "boolean" },
-    },
-    strict: true,
-  });
-}
+/** `--help` and one string flag, as a command has. */
+const PROBE_FLAGS = {
+  by: { type: "string" },
+  help: { short: "h", type: "boolean" },
+} as const satisfies CommandFlags;
 
 describe("readCommandLine", () => {
   test("hands back the line when it holds no --help", () => {
     // When - reading a valid line
     const read = readCommandLine({
       args: ["--by", "human:x", "a.md"],
-      parse: parseProbeLine,
+      flags: PROBE_FLAGS,
     });
 
     // Then - the line, for the command's own checks, whose values parseArgs
@@ -49,8 +44,22 @@ describe("readCommandLine", () => {
     { args: ["--help", "--by"], description: "--help beside a missing value" },
   ])("asks for help with $description", ({ args }) => {
     // When/Then - help, even where the strict parse throws
-    expect(readCommandLine({ args, parse: parseProbeLine })).toStrictEqual({
+    expect(readCommandLine({ args, flags: PROBE_FLAGS })).toStrictEqual({
       kind: "help",
+    });
+  });
+
+  test.each([
+    { args: ["--by", "-h"], description: "-h" },
+    { args: ["--by", "--help", "a.md"], description: "--help" },
+  ])("reads $description after a string flag as its value", ({ args }) => {
+    // When - reading a flag whose value looks like help
+    const read = readCommandLine({ args, flags: PROBE_FLAGS });
+
+    // Then - a usage error that says how to pass the value, not help
+    expect(read).toStrictEqual({
+      kind: "invalid",
+      message: expect.stringContaining("--by=-XYZ") as unknown,
     });
   });
 
@@ -59,7 +68,7 @@ describe("readCommandLine", () => {
     const args = ["--bogus"];
 
     // When - reading it
-    const read = readCommandLine({ args, parse: parseProbeLine });
+    const read = readCommandLine({ args, flags: PROBE_FLAGS });
 
     // Then - the parser's own message, as a usage error
     expect(read).toStrictEqual({
@@ -109,6 +118,22 @@ describe("findBundlesProblem", () => {
     expect(
       findBundlesProblem({ bundles, command: "okf tags", positionals })
     ).toBe(problem);
+  });
+});
+
+describe("findNoPathsProblem", () => {
+  test.each([
+    { description: "no path", positionals: [], problem: undefined },
+    {
+      description: "paths",
+      positionals: ["verify", "a.md"],
+      problem: "okf guide takes no paths, but was given verify.",
+    },
+  ])("judges $description", ({ positionals, problem }) => {
+    // When/Then - the problem, naming the first path, or none
+    expect(findNoPathsProblem({ command: "okf guide", positionals })).toBe(
+      problem
+    );
   });
 });
 

@@ -1,7 +1,5 @@
-import { parseArgs } from "node:util";
-
 import type { Outcome } from "../outcome.ts";
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import { findBundleFlagProblem, readCommandLine } from "./shared.ts";
 
@@ -79,11 +77,22 @@ options:
 
 Filters add up: a record that matches any of them is listed.`;
 
+/** `okf status`'s flags, which `readCommandLine` reads. */
+const STATUS_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  changed: { type: "boolean" },
+  draft: { type: "boolean" },
+  format: { type: "string" },
+  help: { short: "h", type: "boolean" },
+  stale: { type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf status`'s command line into options, or say why it can't run. */
 export function parseStatusArgs(
   args: readonly string[]
 ): ParsedArgs<StatusOptions> {
-  const read = readCommandLine({ args, parse: parseStatusLine });
+  const read = readCommandLine({ args, flags: STATUS_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -99,20 +108,18 @@ export function parseStatusArgs(
 
   const format = readStatusFormat(values.format);
 
-  if (!format.isOk) {
-    return { kind: "invalid", message: format.reason };
-  }
-
-  return {
-    kind: "options",
-    options: {
-      bundles,
-      by: values.by,
-      filters: STATUS_FILTERS.filter((filter) => values[filter] === true),
-      format: format.value,
-      recordPaths: positionals,
-    },
-  };
+  return format.isOk
+    ? {
+        kind: "options",
+        options: {
+          bundles,
+          by: values.by,
+          filters: STATUS_FILTERS.filter((filter) => values[filter] === true),
+          format: format.value,
+          recordPaths: positionals,
+        },
+      }
+    : { kind: "invalid", message: format.reason };
 }
 
 /**
@@ -135,27 +142,4 @@ export function readStatusFormat(
 /** Whether a `--format` value is one `okf status` prints. */
 function isStatusFormat(format: string): format is StatusFormat {
   return STATUS_FORMATS.some((known) => known === format);
-}
-
-/**
- * Run `parseArgs` over `okf status`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseStatusLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      changed: { type: "boolean" },
-      draft: { type: "boolean" },
-      format: { type: "string" },
-      help: { short: "h", type: "boolean" },
-      stale: { type: "boolean" },
-    },
-    strict: true,
-  });
 }

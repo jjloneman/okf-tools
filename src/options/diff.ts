@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 import type { CliOptions } from "./verify.ts";
 
 import {
@@ -26,11 +24,18 @@ options:
                   (default: \`okf.verifiedBy\` in package.json)
   --help, -h      print this help`;
 
+/** `okf diff`'s flags, which `readCommandLine` reads. */
+const DIFF_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  help: { short: "h", type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf diff`'s arguments into options, or say why they can't run. */
 export function parseDiffArgs(
   args: readonly string[]
 ): ParsedArgs<DiffOptions> {
-  const read = readCommandLine({ args, parse: parseDiffCommandLine });
+  const read = readCommandLine({ args, flags: DIFF_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -50,23 +55,4 @@ export function parseDiffArgs(
   return problem === undefined
     ? { kind: "options", options }
     : { kind: "invalid", message: problem };
-}
-
-/**
- * Run `parseArgs` over `okf diff`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseDiffCommandLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      help: { short: "h", type: "boolean" },
-    },
-    strict: true,
-  });
 }

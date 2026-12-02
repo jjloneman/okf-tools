@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import {
   findBundleFlagProblem,
@@ -67,11 +65,20 @@ options:
                    (default: \`okf.bundles\` in package.json)
   --help, -h       print this help`;
 
+/** `okf touch`'s flags, which `readCommandLine` reads. */
+const TOUCH_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  draft: { type: "boolean" },
+  help: { short: "h", type: "boolean" },
+  reason: { type: "string" },
+} as const satisfies CommandFlags;
+
 /** Read `okf touch`'s command line into options, or say why it can't run. */
 export function parseTouchArgs(
   args: readonly string[]
 ): ParsedArgs<TouchOptions> {
-  const read = readCommandLine({ args, parse: parseTouchLine });
+  const read = readCommandLine({ args, flags: TOUCH_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -107,25 +114,4 @@ export function parseTouchArgs(
         },
       }
     : { kind: "invalid", message: problem };
-}
-
-/**
- * Run `parseArgs` over `okf touch`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseTouchLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      draft: { type: "boolean" },
-      help: { short: "h", type: "boolean" },
-      reason: { type: "string" },
-    },
-    strict: true,
-  });
 }

@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import { findBundlesProblem, readCommandLine } from "./shared.ts";
 
@@ -87,11 +85,22 @@ options:
                      out of date
   --help, -h         print this help`;
 
+/** `okf init`'s flags, which `readCommandLine` reads. */
+const INIT_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  check: { type: "boolean" },
+  copilot: { type: "boolean" },
+  "git-config-only": { type: "boolean" },
+  help: { short: "h", type: "boolean" },
+  "no-git-config": { type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf init`'s command line into options, or say why it can't run. */
 export function parseInitArgs(
   args: readonly string[]
 ): ParsedArgs<InitOptions> {
-  const read = readCommandLine({ args, parse: parseInitCommandLine });
+  const read = readCommandLine({ args, flags: INIT_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -150,29 +159,6 @@ export function parseInitArgs(
   }
 
   return { kind: "options", options };
-}
-
-/**
- * Run `parseArgs` over `okf init`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseInitCommandLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      check: { type: "boolean" },
-      copilot: { type: "boolean" },
-      "git-config-only": { type: "boolean" },
-      help: { short: "h", type: "boolean" },
-      "no-git-config": { type: "boolean" },
-    },
-    strict: true,
-  });
 }
 
 /** Read which part of the clone's git config `okf init`'s flags ask for. */

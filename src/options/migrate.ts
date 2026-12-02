@@ -1,7 +1,5 @@
-import { parseArgs } from "node:util";
-
 import type { MigrateMode } from "../migrate.ts";
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import { findBundlesProblem, readCommandLine } from "./shared.ts";
 
@@ -46,11 +44,19 @@ options:
   --check         write nothing; fail when a bundle still needs migrating
   --help, -h      print this help`;
 
+/** `okf migrate`'s flags, which `readCommandLine` reads. */
+const MIGRATE_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  check: { type: "boolean" },
+  help: { short: "h", type: "boolean" },
+  write: { type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf migrate`'s command line into options, or say why it can't run. */
 export function parseMigrateArgs(
   args: readonly string[]
 ): ParsedArgs<MigrateOptions> {
-  const read = readCommandLine({ args, parse: parseMigrateLine });
+  const read = readCommandLine({ args, flags: MIGRATE_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -80,24 +86,4 @@ export function parseMigrateArgs(
   }
 
   return { kind: "options", options: { bundles: values.bundle ?? [], mode } };
-}
-
-/**
- * Run `parseArgs` over `okf migrate`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseMigrateLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      check: { type: "boolean" },
-      help: { short: "h", type: "boolean" },
-      write: { type: "boolean" },
-    },
-    strict: true,
-  });
 }

@@ -1,7 +1,6 @@
 import { DateTime, Duration } from "luxon";
-import { parseArgs } from "node:util";
 
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import { findBundleFlagProblem, readCommandLine } from "./shared.ts";
 
@@ -91,9 +90,20 @@ approved, and passes --changed only when they asked for every changed
 record; \`okf guide\` prints the rules.`;
 }
 
+/** The verify command's flags, which `readCommandLine` reads. */
+const VERIFY_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  changed: { type: "boolean" },
+  help: { short: "h", type: "boolean" },
+  "no-commit": { type: "boolean" },
+  "stale-in": { type: "string" },
+  yes: { short: "y", type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read the command line into options, or say why it can't run. */
 export function parseCliArgs(args: readonly string[]): ParsedArgs {
-  const read = readCommandLine({ args, parse: parseCommandLine });
+  const read = readCommandLine({ args, flags: VERIFY_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -172,27 +182,4 @@ function findStaleInProblem(staleIn: string | undefined): string | undefined {
   return isWritable
     ? undefined
     : `--stale-in ${JSON.stringify(staleIn)} isn't an ISO 8601 duration from a second to the year 9999, such as P90D or P6M.`;
-}
-
-/**
- * Run `parseArgs` over the CLI's flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseCommandLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      changed: { type: "boolean" },
-      help: { short: "h", type: "boolean" },
-      "no-commit": { type: "boolean" },
-      "stale-in": { type: "string" },
-      yes: { short: "y", type: "boolean" },
-    },
-    strict: true,
-  });
 }

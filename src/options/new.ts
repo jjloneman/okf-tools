@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import {
   findBundleFlagProblem,
@@ -80,9 +78,20 @@ options:
                         (default: \`okf.bundles\` in package.json)
   --help, -h            print this help`;
 
+/** `okf new`'s flags, which `readCommandLine` reads. */
+const NEW_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  description: { type: "string" },
+  help: { short: "h", type: "boolean" },
+  tag: { multiple: true, type: "string" },
+  title: { type: "string" },
+  type: { type: "string" },
+} as const satisfies CommandFlags;
+
 /** Read `okf new`'s command line into options, or say why it can't run. */
 export function parseNewArgs(args: readonly string[]): ParsedArgs<NewOptions> {
-  const read = readCommandLine({ args, parse: parseNewLine });
+  const read = readCommandLine({ args, flags: NEW_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -133,27 +142,4 @@ function findTagProblem(tags: readonly string[]): string | undefined {
   return bad === undefined
     ? undefined
     : `--tag ${JSON.stringify(bad)} can't hold whitespace or a backtick.`;
-}
-
-/**
- * Run `parseArgs` over `okf new`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseNewLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      description: { type: "string" },
-      help: { short: "h", type: "boolean" },
-      tag: { multiple: true, type: "string" },
-      title: { type: "string" },
-      type: { type: "string" },
-    },
-    strict: true,
-  });
 }

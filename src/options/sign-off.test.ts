@@ -20,7 +20,11 @@ describe("parseSignOffArgs", () => {
   });
 
   test.each([
-    { args: ["kb/a.md"], description: "a path", text: "kb/a.md" },
+    {
+      args: ["kb/a.md"],
+      description: "a path",
+      text: "okf sign-off takes no paths, but was given kb/a.md.",
+    },
     { args: ["--all"], description: "a flag it doesn't take", text: "--all" },
   ])("rejects $description", ({ args, text }) => {
     // When/Then - a usage error naming it

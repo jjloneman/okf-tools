@@ -1,10 +1,9 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import {
   findBundleFlagProblem,
   findRecordPathsProblem,
+  findTextProblem,
   readCommandLine,
 } from "./shared.ts";
 
@@ -62,11 +61,19 @@ options:
                             package.json)
   --help, -h                print this help`;
 
+/** `okf deprecate`'s flags, which `readCommandLine` reads. */
+const DEPRECATE_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  help: { short: "h", type: "boolean" },
+  "superseded-by": { type: "string" },
+} as const satisfies CommandFlags;
+
 /** Read `okf deprecate`'s command line into options, or say why it can't run. */
 export function parseDeprecateArgs(
   args: readonly string[]
 ): ParsedArgs<DeprecateOptions> {
-  const read = readCommandLine({ args, parse: parseDeprecateLine });
+  const read = readCommandLine({ args, flags: DEPRECATE_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -89,9 +96,9 @@ export function parseDeprecateArgs(
 
   const problem =
     findBundleFlagProblem(bundles) ??
-    (supersededBy === ""
-      ? "--superseded-by needs a record, not an empty string."
-      : undefined);
+    findTextProblem({
+      "--superseded-by": supersededBy === undefined ? [] : [supersededBy],
+    });
 
   return problem === undefined
     ? {
@@ -99,24 +106,4 @@ export function parseDeprecateArgs(
         options: { bundles, by, recordPaths: positionals, supersededBy },
       }
     : { kind: "invalid", message: problem };
-}
-
-/**
- * Run `parseArgs` over `okf deprecate`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseDeprecateLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      help: { short: "h", type: "boolean" },
-      "superseded-by": { type: "string" },
-    },
-    strict: true,
-  });
 }

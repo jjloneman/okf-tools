@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
 import { findBundlesProblem, readCommandLine } from "./shared.ts";
 
@@ -38,11 +36,18 @@ options:
   --check         write nothing; fail when an index is out of date
   --help, -h      print this help`;
 
+/** `okf index`'s flags, which `readCommandLine` reads. */
+const INDEX_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  check: { type: "boolean" },
+  help: { short: "h", type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf index`'s command line into options, or say why it can't run. */
 export function parseIndexArgs(
   args: readonly string[]
 ): ParsedArgs<IndexOptions> {
-  const read = readCommandLine({ args, parse: parseIndexLine });
+  const read = readCommandLine({ args, flags: INDEX_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -64,23 +69,4 @@ export function parseIndexArgs(
         },
       }
     : { kind: "invalid", message: problem };
-}
-
-/**
- * Run `parseArgs` over `okf index`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseIndexLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      check: { type: "boolean" },
-      help: { short: "h", type: "boolean" },
-    },
-    strict: true,
-  });
 }

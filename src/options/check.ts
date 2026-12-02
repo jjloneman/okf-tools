@@ -1,6 +1,4 @@
-import { parseArgs } from "node:util";
-
-import type { ParsedArgs } from "./shared.ts";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 import type { StatusFormat } from "./status.ts";
 
 import { findBundlesProblem, readCommandLine } from "./shared.ts";
@@ -127,6 +125,17 @@ options:
   --strict           fail on warnings too
   --help, -h         print this help`;
 
+/** `okf check`'s and `okf format`'s flags, which `readCommandLine` reads. */
+const CHECK_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  changed: { type: "boolean" },
+  fix: { type: "boolean" },
+  format: { type: "string" },
+  help: { short: "h", type: "boolean" },
+  "review-file": { type: "string" },
+  strict: { type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf check`'s command line into options, or say why it can't run. */
 export function parseCheckArgs(
   args: readonly string[]
@@ -153,7 +162,7 @@ function parseCheckCommandArgs(params: {
   command: "okf check" | "okf format";
 }): ParsedArgs<CheckOptions> {
   const { args, command } = params;
-  const read = readCommandLine({ args, parse: parseCheckLine });
+  const read = readCommandLine({ args, flags: CHECK_FLAGS });
 
   if (read.kind !== "line") {
     return read;
@@ -197,27 +206,4 @@ function parseCheckCommandArgs(params: {
       reviewFile,
     },
   };
-}
-
-/**
- * Run `parseArgs` over `okf check`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which `readCommandLine`
- *   turns into a usage error.
- */
-function parseCheckLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      changed: { type: "boolean" },
-      fix: { type: "boolean" },
-      format: { type: "string" },
-      help: { short: "h", type: "boolean" },
-      "review-file": { type: "string" },
-      strict: { type: "boolean" },
-    },
-    strict: true,
-  });
 }
