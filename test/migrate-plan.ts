@@ -10,7 +10,10 @@ import type {
 
 import { planBundle } from "../src/migrate-plan.ts";
 
-/** Why frontmatter with an anchor or alias is refused. */
+/**
+ * Why frontmatter with an anchor or alias is refused, written out rather
+ * than imported, so a change to the wording a person reads fails a test.
+ */
 export const ANCHORS_MESSAGE =
   "uses YAML anchors or aliases, which okf migrate doesn't edit, since a change would reach every alias; edit it by hand";
 

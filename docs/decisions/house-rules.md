@@ -20,9 +20,15 @@ sources:
   - id: house-rules
     resource: ../../src/house-rules.ts
     title: src/house-rules.ts, the opt-in house rules
+  - id: index-read
+    resource: ../../src/index-read.ts
+    title: src/index-read.ts, reading an index's body into lines and runs
   - id: index-sync
     resource: ../../src/index-sync.ts
     title: src/index-sync.ts, the rewrite of one index.md
+  - id: index-write
+    resource: ../../src/index-write.ts
+    title: src/index-write.ts, writing an index's runs and tag index back
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
@@ -49,7 +55,7 @@ Repos enforce conventions the spec leaves open by hand: tags from one vocabulary
 
 ## Decision
 
-As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules], `src/index-sync.ts`[^index-sync], and `src/config.ts`[^config]:
+As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules], `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), and `src/config.ts`[^config]:
 
 - **Every house rule is off until `okf.rules` names it**, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
 - **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in the `okf` block of `package.json`.
@@ -120,6 +126,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
 - [#167](https://github.com/jjloneman/okf-tools/pull/167) — the PR whose review found `#160` unlinked.
 - [#168](https://github.com/jjloneman/okf-tools/issues/168) — `issue-links`.
 - [#211] — fixing `issue-links` with a reference-style link.
+- [#219] — the split of `src/index-sync.ts` into reading and writing an index.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -131,6 +138,10 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
 
 [^index-sync]: `src/index-sync.ts`, the rewrite of one `index.md`.
 
+[^index-read]: `src/index-read.ts`, which lines of an index are record lines.
+
+[^index-write]: `src/index-write.ts`, each record line as written, and the order of a run.
+
 [^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
 
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
@@ -138,3 +149,4 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
 [^markdown-lines]: `src/markdown-lines.ts`, a body's lines with code and HTML masked.
 
 [#211]: https://github.com/jjloneman/okf-tools/issues/211
+[#219]: https://github.com/jjloneman/okf-tools/issues/219
