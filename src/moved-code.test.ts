@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { isMovedCode, listModulePaths } from "./moved-code.ts";
+import { isMovedModule, listModulePaths } from "./moved-code.ts";
 
 describe("listModulePaths", () => {
   test.each([
@@ -18,6 +18,26 @@ describe("listModulePaths", () => {
       description: "a CommonJS name",
       specifier: "./b.cjs",
       want: ["src/b.cts", "src/b.cjs"],
+    },
+    {
+      description: "a folder",
+      specifier: "./lib/",
+      want: [
+        "src/lib.ts",
+        "src/lib.js",
+        "src/lib/index.ts",
+        "src/lib/index.js",
+      ],
+    },
+    {
+      description: "a JSON file",
+      specifier: "./data.json",
+      want: ["src/data.json"],
+    },
+    {
+      description: "the repo's root",
+      specifier: "..",
+      want: undefined,
     },
     {
       description: "a name with no extension",
@@ -53,86 +73,139 @@ describe("listModulePaths", () => {
   });
 });
 
-describe("isMovedCode", () => {
-  /** A module with two functions. */
+describe("isMovedModule", () => {
+  /** A module with a guard, its import, and a side-effect import. */
   const BEFORE = [
+    'import "./setup.ts";',
     'import { log } from "./log.ts";',
     "",
-    "function a(): number {",
-    "  return 1;",
-    "}",
-    "",
-    "export function b(): number {",
-    "  return a();",
+    "/** Sort ascending. */",
+    "export function sortAsc(x: number[]): number[] {",
+    "  log(x);",
+    "  return x.sort();",
     "}",
     "",
   ].join("\n");
 
   test.each([
     {
-      description: "code moved with a comment added at a line's end",
-      isWanted: false,
-      now: [
-        'import { log } from "../log.ts";',
-        "",
-        "/**",
-        " * One.",
-        " */",
-        "export function a(): number {",
-        "  return 1; // one",
-        "}",
-        "",
-      ].join("\n"),
-    },
-    {
-      description: "code moved with a doc comment and an export",
+      description: "the module moved whole, its imports pointed back",
+      filePath: "src/lib/sort.ts",
       isWanted: true,
-      now: [
-        'import { log } from "../log.ts";',
-        "",
-        "/**",
-        " * One.",
-        " */",
-        "export function a(): number {",
-        "  return 1;",
-        "}",
-      ].join("\n"),
+      text: BEFORE.replace('"./setup.ts"', '"../setup.ts"').replace(
+        '"./log.ts"',
+        '"../log.ts"'
+      ),
     },
     {
-      description: "code changed as it moved",
+      description: "the module renamed in its folder",
+      filePath: "src/order.ts",
+      isWanted: true,
+      text: BEFORE,
+    },
+    {
+      description: "a line dropped",
+      filePath: "src/order.ts",
       isWanted: false,
-      now: "export function a(): number {\n  return 2;\n}\n",
+      text: BEFORE.replace("  log(x);\n", ""),
+    },
+    {
+      description: "lines recombined",
+      filePath: "src/order.ts",
+      isWanted: false,
+      text: BEFORE.replace("x.sort();", "x.sort().reverse();"),
+    },
+    {
+      description: "a comment changed",
+      filePath: "src/order.ts",
+      isWanted: false,
+      text: BEFORE.replace("Sort ascending.", "Sort."),
+    },
+    {
+      description: "a name imported from elsewhere",
+      filePath: "src/order.ts",
+      isWanted: false,
+      text: BEFORE.replace('"./log.ts"', '"./other-log.ts"'),
+    },
+    {
+      description: "a relative path left as it was, from another folder",
+      filePath: "src/lib/sort.ts",
+      isWanted: false,
+      text: BEFORE,
+    },
+    {
+      description: "a side-effect import dropped",
+      filePath: "src/order.ts",
+      isWanted: false,
+      text: BEFORE.replace('import "./setup.ts";\n', ""),
+    },
+    {
+      description: "a path outside the repo",
+      filePath: "order.ts",
+      isWanted: false,
+      text: BEFORE.replace('"./log.ts"', '"../log.ts"'),
+    },
+    {
+      description: "a name imported from a package instead",
+      filePath: "src/order.ts",
+      isWanted: false,
+      text: BEFORE.replace('"./log.ts"', '"log"'),
+    },
+    {
+      description: "a dynamic import",
+      filePath: "src/order.ts",
+      isWanted: false,
+      text: `${BEFORE}const later = import("./later.ts");\n`,
     },
     {
       description: "a module the lexer can't read",
+      filePath: "src/order.ts",
       isWanted: false,
-      now: "export function a(): number {\n",
+      text: `${BEFORE}function open() {\n`,
     },
     {
       description: "a module that isn't there",
+      filePath: "src/order.ts",
       isWanted: false,
-      now: undefined,
+      text: undefined,
     },
-  ])("says whether $description is moved code", ({ isWanted, now }) => {
-    // Given - a module's code before, and a module a name moved to
+  ])("says whether $description is a move", ({ filePath, isWanted, text }) => {
+    // Given - src/sort.ts before, and the module a name moved to
 
     // When - judging the move
-    const isMoved = isMovedCode({ before: BEFORE, now });
+    const isMoved = isMovedModule({
+      before: { filePath: "src/sort.ts", text: BEFORE },
+      now: { filePath, text },
+    });
 
-    // Then - only lines the old module held pass
+    // Then - only the same module, importing the same files, passes
     expect(isMoved).toBe(isWanted);
   });
 
-  test("says false when the old module can't be read", () => {
-    // Given - an old module the lexer can't read
+  test("says false when the old module isn't there", () => {
+    // Given - no old module
 
-    // When - judging the move
-    const isMoved = isMovedCode({
-      before: "function a() {\n",
-      now: "export const a = 1;\n",
+    // When - judging a move
+    const isMoved = isMovedModule({
+      before: { filePath: "src/a.ts", text: undefined },
+      now: { filePath: "src/lib/a.ts", text: "export const a = 1;\n" },
     });
 
     // Then - nothing to compare with
     expect(isMoved).toBe(false);
+  });
+
+  test("says a module importing the same package from elsewhere moved", () => {
+    // Given - a module importing a package, moved to another folder
+    const text = 'import { DateTime } from "luxon";\nDateTime.now();\n';
+
+    // When - judging the move
+    const isMoved = isMovedModule({
+      before: { filePath: "src/a.ts", text },
+      now: { filePath: "src/lib/a.ts", text },
+    });
+
+    // Then - a package names the same module from any folder
+    expect(isMoved).toBe(true);
   });
 });

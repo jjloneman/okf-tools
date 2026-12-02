@@ -32,7 +32,7 @@ describe("splitImports", () => {
         "",
       ].join("\n"),
       want: {
-        bindings: ["type A=A", "type B=B", "type C=default"],
+        bindings: ["type B=B", "type-only A=A", "type-only C=default"],
         rest: "\u0000let a: A | B | C;\n",
       },
     },
@@ -65,14 +65,14 @@ describe("splitImports", () => {
     {
       description: "a side-effect import",
       text: 'import "./setup.ts";\nrun();\n',
-      want: { bindings: [], rest: 'import "./setup.ts";\nrun();\n' },
+      want: { bindings: [], rest: 'import "\u0001";\nrun();\n' },
     },
     {
       description: "a re-export",
       text: 'export { a } from "./a.ts";\nexport * from "./b.ts";\n',
       want: {
         bindings: [],
-        rest: 'export { a } from "./a.ts";\nexport * from "./b.ts";\n',
+        rest: 'export { a } from "\u0001";\nexport * from "\u0001";\n',
       },
     },
     {
@@ -83,14 +83,14 @@ describe("splitImports", () => {
     {
       description: "a TypeScript import-equals",
       text: 'import a = require("a");\n',
-      want: { bindings: [], rest: 'import a = require("a");\n' },
+      want: { bindings: [], rest: 'import a = require("\u0001");\n' },
     },
     {
       description: "a defer-phase import",
       text: 'import defer * as a from "./a.ts";\nrun(a);\n',
       want: {
         bindings: [],
-        rest: 'import defer * as a from "./a.ts";\nrun(a);\n',
+        rest: 'import defer * as a from "\u0001";\nrun(a);\n',
       },
     },
     {
@@ -106,7 +106,7 @@ describe("splitImports", () => {
       text: 'import { a /* b */ } from "./a.ts";\nrun(a);\n',
       want: {
         bindings: [],
-        rest: 'import { a /* b */ } from "./a.ts";\nrun(a);\n',
+        rest: 'import { a /* b */ } from "\u0001";\nrun(a);\n',
       },
     },
     {
@@ -114,7 +114,7 @@ describe("splitImports", () => {
       text: 'import /* a */ a from "./a.ts";\nrun(a);\n',
       want: {
         bindings: [],
-        rest: 'import /* a */ a from "./a.ts";\nrun(a);\n',
+        rest: 'import /* a */ a from "\u0001";\nrun(a);\n',
       },
     },
     {
@@ -122,13 +122,13 @@ describe("splitImports", () => {
       text: 'import { "a-b" } from "./a.ts";\nrun();\n',
       want: {
         bindings: [],
-        rest: 'import { "a-b" } from "./a.ts";\nrun();\n',
+        rest: 'import { "a-b" } from "\u0001";\nrun();\n',
       },
     },
     {
       description: "an import of no names",
       text: 'import {} from "./a.ts";\nrun();\n',
-      want: { bindings: [], rest: 'import {} from "./a.ts";\nrun();\n' },
+      want: { bindings: [], rest: 'import {} from "\u0001";\nrun();\n' },
     },
   ])("takes out $description, or keeps it", ({ text, want }) => {
     // Given - a module's text
@@ -157,14 +157,38 @@ describe("splitImports", () => {
     const split = splitImports(text);
 
     // Then - each name has its module, and each module its first place
-    expect(split?.modules).toStrictEqual(
-      new Map([
-        ["b=b", "./b.ts"],
-        ["c=c", "./b.ts"],
-        ["type A=A", "./a.ts"],
-      ])
-    );
+    expect(split?.bindings).toStrictEqual(["b=b", "c=c", "type-only A=A"]);
+    expect(split?.sources).toStrictEqual(["./b.ts", "./b.ts", "./a.ts"]);
     expect(split?.order).toStrictEqual(["./b.ts", "./setup.ts", "./a.ts"]);
+    expect(split?.isStaticOnly).toBe(true);
+  });
+
+  test.each([
+    {
+      description: "a dynamic import",
+      text: 'const a = await import("./a.ts");\n',
+    },
+    { description: "import.meta", text: "const url = import.meta.url;\n" },
+  ])("says a module with $description isn't static only", ({ text }) => {
+    // Given - a module that reads something only where it runs
+
+    // When - splitting out its named imports
+    const split = splitImports(text);
+
+    // Then - it's marked, so a move of it counts
+    expect(split?.isStaticOnly).toBe(false);
+  });
+
+  test("lists a phase import's module in the order", () => {
+    // Given - a defer-phase import before a named one
+    const text =
+      'import defer * as a from "./a.ts";\nimport { b } from "./b.ts";\n';
+
+    // When - splitting out its named imports
+    const split = splitImports(text);
+
+    // Then - both modules run, in order
+    expect(split?.order).toStrictEqual(["./a.ts", "./b.ts"]);
   });
 
   test("says undefined for text the lexer can't read", () => {

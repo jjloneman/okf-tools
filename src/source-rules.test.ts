@@ -138,6 +138,7 @@ function findHits(params: {
                           hasUncommittedStamp,
                           importOnlyPaths: new Set(importOnlyPaths),
                           lastSeen,
+                          restamps: [],
                           unseen: new Set(unseen),
                         }
                       : undefined,

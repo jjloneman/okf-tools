@@ -175,13 +175,14 @@ export function readImportOnly(params: {
 }
 
 /**
- * Write the modules `MODULE`'s names may come from: `src/helper.ts`, and its
- * code moved to `src/lib/helper.ts` and `src/count.ts`.
+ * Write the modules `MODULE`'s names may come from: `src/helper.ts`, the
+ * same module moved whole to `src/lib/helper.ts`, and `src/count.ts`, which
+ * holds part of it.
  *
  * @param repo - The scratch repo.
  */
 export function writeHelpers(repo: TestRepo): void {
   repo.write("src/helper.ts", HELPER);
-  repo.write("src/lib/helper.ts", HELPER.replace("/** Count one. */\n", ""));
-  repo.write("src/count.ts", "/** A count. */\nexport type Count = number;\n");
+  repo.write("src/lib/helper.ts", HELPER);
+  repo.write("src/count.ts", "export type Count = number;\n");
 }

@@ -1,19 +1,36 @@
 /*
  * Whether a name a cited module now imports from another module still
- * names the code it did, judged by the module it now comes from holding
- * only code the module it came from held.
+ * names the code it did, judged by the module it comes from now being the
+ * module it came from, moved whole.
+ *
+ * - The two modules must match with their named imports taken out, text
+ *   for text, comments and whitespace included, so no line can be dropped,
+ *   reordered or recombined unseen.
+ *
+ * - Every module either one imports from, named imports, side-effect
+ *   imports and re-exports alike, must be the same file, each resolved from
+ *   its own module's folder, in the same order, so a relative path left as
+ *   it was in a module that moved folders counts.
+ *
+ * - A module with a dynamic `import()` or `import.meta` fails, since either
+ *   can mean something else from another folder.
  *
  * - Only a relative specifier is followed, to the files TypeScript would
  *   try, so a name that moves between packages or through an import alias
  *   still counts as changed.
- *
- * - Code is compared a line at a time, trimmed, with comments, blank lines,
- *   named imports and a leading `export` left out, so a moved function that
- *   gains a doc comment or an `export` still matches.
  */
 import path from "node:path";
 
-import { IMPORTS_PLACEHOLDER, splitImports } from "./import-split.ts";
+import { splitImports } from "./import-split.ts";
+
+/** A module's path from the repo root and its text. */
+export type ModuleText = {
+  /** Its path from the repo root. @example "src/lib/a.ts" */
+  filePath: string;
+
+  /** Its text, or `undefined` when it isn't there. @example undefined */
+  text: string | undefined;
+};
 
 /** The extensions of the files whose imports are read. */
 export const MODULE_EXTENSIONS: readonly string[] = [
@@ -24,12 +41,6 @@ export const MODULE_EXTENSIONS: readonly string[] = [
   ".mts",
   ".ts",
 ];
-
-/** A line that holds only a comment, or the inside of a block comment. */
-const COMMENT_LINE = /^(?:\/\/|\/\*|\*)/u;
-
-/** The `export` before a declaration, and `default` after it. */
-const EXPORT_PREFIX = /^export\s+(?:default\s+)?/u;
 
 /** A specifier that names a file relative to the module importing it. */
 const RELATIVE_SPECIFIER = /^\.\.?\//u;
@@ -50,40 +61,55 @@ const SOURCE_EXTENSIONS: ReadonlyMap<string, string> = new Map([
  */
 const SUFFIXES: readonly string[] = [".ts", ".js", "/index.ts", "/index.js"];
 
+/** Slashes at the end of a path, which `path.posix.normalize` keeps. */
+const TRAILING_SLASHES = /\/+$/u;
+
 /**
- * Say whether a moved name's new module holds only code the module it came
- * from held: every code line of `now` was a line of `before`, or say `false`
- * when either can't be read.
- *
- * - A module that held other code before the move fails, since a line-by-line
- *   comparison can't tell which of its code the name now names.
+ * Say whether a moved name's new module is its old module moved whole: the
+ * same text apart from where its named imports come from, the same names
+ * bound, and every import naming the same file in the same order, or say
+ * `false` when either can't be read.
  */
-export function isMovedCode(params: {
+export function isMovedModule(params: {
   /**
    * The module the name came from, at the earlier commit.
    *
-   * @example "export const a = 1;"
+   * @example `{ filePath: "src/a.ts", text: "export const a = 1;" }`
    */
-  before: string | undefined;
+  before: ModuleText;
 
   /**
    * The module the name comes from now, at the later commit.
    *
-   * @example "export const a = 1;"
+   * @example `{ filePath: "src/lib/a.ts", text: "export const a = 1;" }`
    */
-  now: string | undefined;
+  now: ModuleText;
 }): boolean {
   const { before, now } = params;
-  const nowLines = listCodeLines(now);
-  const beforeLines = listCodeLines(before);
+  const was = before.text === undefined ? undefined : splitImports(before.text);
+  const is = now.text === undefined ? undefined : splitImports(now.text);
 
-  if (nowLines === undefined || beforeLines === undefined) {
+  if (
+    was === undefined ||
+    is === undefined ||
+    !was.isStaticOnly ||
+    !is.isStaticOnly ||
+    was.rest !== is.rest ||
+    was.bindings.join("\n") !== is.bindings.join("\n")
+  ) {
     return false;
   }
 
-  const known = new Set(beforeLines);
+  const wasTargets = listTargets({
+    from: before.filePath,
+    specifiers: [...was.order, ...was.sources],
+  });
+  const isTargets = listTargets({
+    from: now.filePath,
+    specifiers: [...is.order, ...is.sources],
+  });
 
-  return nowLines.every((line) => known.has(line));
+  return wasTargets !== undefined && wasTargets === isTargets;
 }
 
 /**
@@ -112,11 +138,11 @@ export function listModulePaths(params: {
     return undefined;
   }
 
-  const resolved = path.posix.normalize(
-    path.posix.join(path.posix.dirname(from), specifier)
-  );
+  const resolved = path.posix
+    .normalize(path.posix.join(path.posix.dirname(from), specifier))
+    .replace(TRAILING_SLASHES, "");
 
-  if (resolved === ".." || resolved.startsWith("../")) {
+  if (resolved === "." || resolved === ".." || resolved.startsWith("../")) {
     return undefined;
   }
 
@@ -127,28 +153,41 @@ export function listModulePaths(params: {
     return [`${resolved.slice(0, -extension.length)}${source}`, resolved];
   }
 
-  return MODULE_EXTENSIONS.includes(extension)
-    ? [resolved]
-    : SUFFIXES.map((suffix) => `${resolved}${suffix}`);
+  return extension === ""
+    ? SUFFIXES.map((suffix) => `${resolved}${suffix}`)
+    : [resolved];
 }
 
 /**
- * List a module's code lines, trimmed, with comments, blank lines, named
- * imports and a leading `export` left out, or say `undefined` when there's
- * no text or the lexer can't read it.
- *
- * @param text - The module's text, or `undefined` when it isn't there.
+ * List the files specifiers name, as one line each: the paths a relative
+ * one may name, or the specifier itself after `package:`, or say
+ * `undefined` when one leaves the repo.
  */
-function listCodeLines(text: string | undefined): string[] | undefined {
-  const split = text === undefined ? undefined : splitImports(text);
+function listTargets(params: {
+  /** The importing module's path from the repo root. @example "src/a.ts" */
+  from: string;
 
-  if (split === undefined) {
-    return undefined;
+  /** The specifiers, as the imports name them. @example `["./b.js"]` */
+  specifiers: readonly string[];
+}): string | undefined {
+  const { from, specifiers } = params;
+  const targets: string[] = [];
+
+  for (const specifier of specifiers) {
+    if (!RELATIVE_SPECIFIER.test(specifier)) {
+      targets.push(`package:${specifier}`);
+
+      continue;
+    }
+
+    const paths = listModulePaths({ from, specifier });
+
+    if (paths === undefined) {
+      return undefined;
+    }
+
+    targets.push(paths.join(" "));
   }
 
-  return split.rest
-    .replaceAll(IMPORTS_PLACEHOLDER, "\n")
-    .split("\n")
-    .map((line) => line.trim().replace(EXPORT_PREFIX, ""))
-    .filter((line) => line !== "" && !COMMENT_LINE.test(line));
+  return targets.join("\n");
 }

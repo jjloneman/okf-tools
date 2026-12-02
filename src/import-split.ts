@@ -20,23 +20,29 @@ import { parse } from "es-module-lexer/js";
 export type ImportSplit = {
   /**
    * Each name the named imports bind, as `<local>=<imported>`, the imported
-   * name `default` for a default import and `*` for a namespace, after
-   * `type ` for a type-only one and before any import attributes, sorted.
+   * name `default` for a default import and `*` for a namespace, before any
+   * import attributes, sorted.
    *
-   * @example `["a=default", "b=b", "ns=*", "type C=C"]`
+   * - After `type ` for a name marked `type` in braces, whose module still
+   *   loads, and after `type-only ` for one in an `import type`, which is
+   *   erased with its module.
+   *
+   * @example `["a=default", "b=b", "ns=*", "type C=C", "type-only D=D"]`
    */
   bindings: readonly string[];
 
   /**
-   * The module each of `bindings` comes from, as its import names it.
+   * Whether every import is static: no dynamic `import()` and no
+   * `import.meta`, either of which can mean something else from another
+   * folder.
    *
-   * @example `new Map([["b=b", "./b.ts"]])`
+   * @example true
    */
-  modules: ReadonlyMap<string, string>;
+  isStaticOnly: boolean;
 
   /**
    * The module every static import names, in the order they run, each
-   * once, side-effect imports and re-exports included.
+   * once, side-effect imports, re-exports and phase imports included.
    *
    * @example `["./setup.ts", "./b.ts"]`
    */
@@ -45,11 +51,20 @@ export type ImportSplit = {
   /**
    * The text with the named imports taken out, each with its semicolon and
    * the whitespace after it, and each run of them replaced by one
-   * `IMPORTS_PLACEHOLDER`.
+   * `IMPORTS_PLACEHOLDER`, and the module every other static import names
+   * replaced by `SPECIFIER_PLACEHOLDER`.
    *
    * @example "run(a);"
    */
   rest: string;
+
+  /**
+   * The module each of `bindings` comes from, as its import names it, in
+   * the same order.
+   *
+   * @example `["./b.ts"]`
+   */
+  sources: readonly string[];
 };
 
 /** A JavaScript identifier, as an import binds one. */
@@ -95,6 +110,12 @@ const NAMED_IMPORT_HEAD = /^import\b[\s\S]*\bfrom\s*$/u;
 /** The end of an import's clause: `from` and the whitespace around it. */
 const NAMED_IMPORT_FROM = /\s*\bfrom\s*$/u;
 
+/**
+ * What stands in the rest for the module an import left in it names, which
+ * `order` compares instead.
+ */
+const SPECIFIER_PLACEHOLDER = "\u0001";
+
 /** A name in quotes, which an import must rename with `as`. */
 const QUOTED_NAME = /^["']/u;
 
@@ -118,15 +139,23 @@ export function splitImports(text: string): ImportSplit | undefined {
     return undefined;
   }
 
-  const bindings: string[] = [];
-  const modules = new Map<string, string>();
+  const imported: {
+    /** The name bound, as `bindings` writes it. @example "a=a" */
+    binding: string;
+
+    /** The module it comes from. @example "./a.ts" */
+    source: string;
+  }[] = [];
   const order = new Set<string>();
+  let isStaticOnly = true;
   let rest = "";
   let position = 0;
   let runEnd = -1;
 
   for (const entry of imports) {
-    if (entry.type !== "static" || entry.phase !== null) {
+    if (entry.type === "dynamic" || entry.type === "import-meta") {
+      isStaticOnly = false;
+
       continue;
     }
 
@@ -138,13 +167,18 @@ export function splitImports(text: string): ImportSplit | undefined {
     const clause = head
       .replace(NAMED_IMPORT_FROM, "")
       .replace(IMPORT_START, "");
-    const names = NAMED_IMPORT_HEAD.test(head)
-      ? readClause(entry.typeOnly ? clause.replace(TYPE_KEYWORD, "") : clause)
-      : undefined;
+    const names =
+      entry.phase === null && NAMED_IMPORT_HEAD.test(head)
+        ? readClause(entry.typeOnly ? clause.replace(TYPE_KEYWORD, "") : clause)
+        : undefined;
 
     // An import whose names can't be read stays in the rest, so a change
-    // to it counts.
+    // to it counts, but its module is compared by `order`, so it may name
+    // the same file from another folder.
     if (names === undefined) {
+      rest += text.slice(position, entry.start) + SPECIFIER_PLACEHOLDER;
+      position = entry.end;
+
       continue;
     }
 
@@ -154,10 +188,10 @@ export function splitImports(text: string): ImportSplit | undefined {
         : ` ${text.slice(entry.attributesStart, entry.importEnd)}`;
 
     for (const name of names) {
-      const binding = `${entry.typeOnly ? "type " : ""}${name}${attributes}`;
-
-      bindings.push(binding);
-      modules.set(binding, specifier);
+      imported.push({
+        binding: `${entry.typeOnly ? "type-only " : ""}${name}${attributes}`,
+        source: specifier,
+      });
     }
 
     if (entry.importStart !== runEnd) {
@@ -170,11 +204,18 @@ export function splitImports(text: string): ImportSplit | undefined {
     runEnd = position;
   }
 
+  imported.sort(
+    (left, right) =>
+      Number(left.binding > right.binding) -
+      Number(left.binding < right.binding)
+  );
+
   return {
-    bindings: bindings.sort(),
-    modules,
+    bindings: imported.map(({ binding }) => binding),
+    isStaticOnly,
     order: [...order],
     rest: rest + text.slice(position),
+    sources: imported.map(({ source }) => source),
   };
 }
 

@@ -34,12 +34,11 @@ describe("markImportOnlyPaths", () => {
         "}",
         "",
       ].join("\n"),
-      description: "names split across modules, in a new group",
+      description: "names moved together, in a new group",
       now: [
-        'import type { Count } from "./count.ts";',
-        "",
         "import {",
         "  helper,",
+        "  type Count,",
         '} from "./lib/helper.ts";',
         "",
         "export function run(): Count {",
@@ -49,24 +48,12 @@ describe("markImportOnlyPaths", () => {
       ].join("\n"),
     },
     {
-      before: [
-        'import { helper, type Count } from "./helper.ts";',
-        "",
-        "export function run(): Count {",
-        "  return helper();",
-        "}",
-        "",
-      ].join("\n"),
-      description: "one of two names moved",
-      now: [
-        'import { type Count } from "./helper.ts";',
-        'import { helper } from "./lib/helper.ts";',
-        "",
-        "export function run(): Count {",
-        "  return helper();",
-        "}",
-        "",
-      ].join("\n"),
+      before: `import { DateTime } from "luxon";\n${MODULE}`,
+      description: "a module moved beside a package import",
+      now: `import { DateTime } from "luxon";\n${MODULE.replace(
+        "./helper.ts",
+        "./lib/helper.ts"
+      )}`,
     },
   ])("marks a source whose only change is $description", ({ before, now }) => {
     // Given - a record, then its cited module's imports changed
@@ -115,6 +102,34 @@ describe("markImportOnlyPaths", () => {
     const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
     // Then - the module's change counts
+    expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
+  });
+
+  test("doesn't mark names split across modules", () => {
+    // Given - a record, then one of its cited module's names imported from
+    // a module holding only part of the one it came from
+    const before = [
+      'import { helper, type Count } from "./helper.ts";',
+      "",
+      "export function run(): Count {",
+      "  return helper();",
+      "}",
+      "",
+    ].join("\n");
+
+    changeCited({
+      before,
+      now: before.replace(
+        'import { helper, type Count } from "./helper.ts";',
+        'import { type Count } from "./count.ts";\nimport { helper } from "./helper.ts";'
+      ),
+      repo,
+    });
+
+    // When - reading its history
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
+
+    // Then - a part of a module may not be what the name named, so it counts
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
   });
 
@@ -422,6 +437,7 @@ function fabricateUnseen(): {
         hasUncommittedStamp: false,
         importOnlyPaths: new Set(),
         lastSeen: { hash: "b".repeat(40), shortHash: "bbbbbbb" },
+        restamps: ["b".repeat(40)],
         unseen: new Set([changed.hash]),
       },
     ],

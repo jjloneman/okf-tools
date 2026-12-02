@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe("markImportOnlyPaths in a history with a merge", () => {
-  test("marks a module whose import moved after a merge, by the commit", () => {
+  test("doesn't mark a module a merge brought a change the other re-stamp saw", () => {
     // Given - a record re-stamped on a branch that changed its cited module
     // and the record's text, then re-stamped later on main, merged keeping
     // main's stamp, then the module's import moved
@@ -80,8 +80,79 @@ describe("markImportOnlyPaths in a history with a merge", () => {
       repo,
     });
 
-    // Then - the one unseen commit changed only an import, though the
-    // newest re-stamp saw other code
+    // Then - the merge differs from main's side by the branch's change, so
+    // it counts, though the branch's re-stamp saw it
+    expect(failures).toStrictEqual([]);
+    expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
+  });
+
+  test("marks a module whose import moved after a re-stamped merge", () => {
+    // Given - a record, then a branch that changed its cited module, merged,
+    // then the record re-stamped, then the module's import moved
+    commitAt({
+      date: 1,
+      message: "add the record",
+      repo,
+      write: () => {
+        addCited(repo);
+      },
+    });
+    repo.git("switch", "--quiet", "-c", "change");
+    commitAt({
+      date: 2,
+      message: "change the code",
+      repo,
+      write: () => {
+        repo.write("src/a.ts", MODULE.replace("helper();", "helper() + 1;"));
+      },
+    });
+    repo.git("switch", "--quiet", "main");
+    commitAt({
+      date: 3,
+      message: "add b",
+      repo,
+      write: () => {
+        repo.write("b.md", "b\n");
+      },
+    });
+    commitAt({
+      date: 4,
+      message: "merge",
+      repo,
+      write: () => {
+        repo.git("merge", "--quiet", "--no-commit", "change");
+      },
+    });
+    commitAt({
+      date: 5,
+      message: "re-stamp the record",
+      repo,
+      write: () => {
+        repo.write("kb/a.md", CITING.replace("15:00:00Z", "17:00:00Z"));
+      },
+    });
+    commitAt({
+      date: 6,
+      message: "move the import",
+      repo,
+      write: () => {
+        repo.write(
+          "src/a.ts",
+          MODULE.replace("helper();", "helper() + 1;").replace(
+            "./helper.ts",
+            "./lib/helper.ts"
+          )
+        );
+      },
+    });
+
+    // When - reading its history
+    const { failures, importOnly } = readImportOnly({
+      records: ["kb/a.md"],
+      repo,
+    });
+
+    // Then - the one commit since the re-stamp changed only an import
     expect(failures).toStrictEqual([]);
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", ["src/a.ts"]]]));
   });
@@ -146,6 +217,64 @@ describe("markImportOnlyPaths in a history with a merge", () => {
 
     // Then - the record's text was written against the branch's code, so
     // the change counts
+    expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
+  });
+
+  test("doesn't mark a module a merge took from a side that moved an import", () => {
+    // Given - a record re-stamped after a change to its cited module, then
+    // a branch from before that change that only moved an import, merged
+    // taking the branch's copy, which drops the change
+    commitAt({
+      date: 1,
+      message: "add the record",
+      repo,
+      write: () => {
+        addCited(repo);
+      },
+    });
+    repo.git("switch", "--quiet", "-c", "side");
+    commitAt({
+      date: 2,
+      message: "move the import",
+      repo,
+      write: () => {
+        repo.write(
+          "src/a.ts",
+          MODULE.replace("./helper.ts", "./lib/helper.ts")
+        );
+      },
+    });
+    repo.git("switch", "--quiet", "main");
+    commitAt({
+      date: 3,
+      message: "change the code",
+      repo,
+      write: () => {
+        repo.write("src/a.ts", MODULE.replace("helper();", "helper() + 1;"));
+      },
+    });
+    commitAt({
+      date: 4,
+      message: "re-stamp the record",
+      repo,
+      write: () => {
+        repo.write("kb/a.md", CITING.replace("15:00:00Z", "17:00:00Z"));
+      },
+    });
+    commitAt({
+      date: 5,
+      message: "merge, taking the side's copy",
+      repo,
+      write: () => {
+        repo.git("merge", "--quiet", "--no-commit", "-s", "ours", "side");
+        repo.git("checkout", "side", "--", "src/a.ts");
+      },
+    });
+
+    // When - reading its history
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
+
+    // Then - the merge dropped the change the re-stamp saw, so it counts
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
   });
 

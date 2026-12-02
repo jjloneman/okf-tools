@@ -511,6 +511,14 @@ export type UnseenCommits = {
   lastSeen: FileChange["commit"];
 
   /**
+   * The full hashes of every commit that re-stamped or signed off the
+   * record, newest first.
+   *
+   * @example `["5e6f7a8b…"]`
+   */
+  restamps: readonly string[];
+
+  /**
    * The commits, by full hash.
    *
    * @example `new Set(["1a2b3c4d…"])`

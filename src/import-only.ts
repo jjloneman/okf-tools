@@ -9,30 +9,31 @@
  *   commits touched it.
  *
  * - With a merge, the newest re-stamp isn't the only one the record's text
- *   was written against, so each unseen commit that changed the file is
- *   compared with every one of its parents instead.
+ *   was written against, so each commit that changed the file outside the
+ *   history of every re-stamp, by `git log --full-history`, is compared
+ *   with every one of its parents instead.
  *
  * - The names must match, each local name bound to the same imported name,
  *   as a type or a value, with the same import attributes, and the modules
- *   imported from both versions must run in the same order, so a name
- *   pointed at other code by its import line alone, such as
- *   `import { sortDesc as sort }` for `import { sortAsc as sort }`, a new
- *   import that hides a global, or a reorder of imports with side effects,
- *   still counts.
+ *   imported must run in the same order once each moved module takes the
+ *   old one's place, so a name pointed at other code by its import line
+ *   alone, such as `import { sortDesc as sort }` for
+ *   `import { sortAsc as sort }`, a new import that hides a global, or a
+ *   module dropped or reordered, still counts.
  *
  * - A name whose module changed counts unless the module it comes from now
- *   holds only code the old module held, by `isMovedCode`, so a move to a
- *   module with other code under the same name counts.
+ *   is the old module moved whole, by `isMovedModule`.
  */
 import type { UnseenCommits } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
 import type { PathChanges } from "./git.ts";
 import type { ImportSplit } from "./import-split.ts";
+import type { ModuleText } from "./moved-code.ts";
 
-import { readTextsAt } from "./git.ts";
+import { listUnseenFileCommits, readTextsAt } from "./git.ts";
 import { splitImports } from "./import-split.ts";
 import {
-  isMovedCode,
+  isMovedModule,
   listModulePaths,
   MODULE_EXTENSIONS,
 } from "./moved-code.ts";
@@ -118,6 +119,7 @@ export function markImportOnlyPaths(params: {
   unseen: Map<string, UnseenCommits>;
 }): string[] {
   const { cited, isLinear, pathChanges, repoRoot, unseen } = params;
+  const failures: string[] = [];
   const records = cited.flatMap(({ file, paths }) => {
     const commits = unseen.get(file.filePath);
     const lastSeen = commits?.lastSeen;
@@ -138,19 +140,38 @@ export function markImportOnlyPaths(params: {
         return [];
       }
 
-      const touched = changes.commits.filter(({ hash }) =>
-        commits.unseen.has(hash)
-      );
-      const comparisons = isLinear
-        ? [{ after: "HEAD", before: lastSeen.hash }]
-        : touched.flatMap(({ hash, parents }) =>
-            (parents.length === 0 ? [`${hash}^`] : parents).map((parent) => ({
-              after: hash,
-              before: parent,
-            }))
-          );
+      if (!changes.commits.some(({ hash }) => commits.unseen.has(hash))) {
+        return [];
+      }
 
-      return touched.length === 0 ? [] : [{ comparisons, filePath }];
+      if (isLinear) {
+        return [
+          { comparisons: [{ after: "HEAD", before: lastSeen.hash }], filePath },
+        ];
+      }
+
+      const listed = listUnseenFileCommits({
+        filePath,
+        from: commits.restamps,
+        repoRoot,
+      });
+
+      if (!listed.isOk) {
+        failures.push(
+          describeFailure({ filePath: file.filePath, reason: listed.reason })
+        );
+
+        return [];
+      }
+
+      const comparisons = listed.value.flatMap(({ hash, parents }) =>
+        (parents.length === 0 ? [`${hash}^`] : parents).map((parent) => ({
+          after: hash,
+          before: parent,
+        }))
+      );
+
+      return [{ comparisons, filePath }];
     });
 
     return checks.length === 0
@@ -170,9 +191,12 @@ export function markImportOnlyPaths(params: {
   });
 
   if (!versions.isOk) {
-    return records.map(({ filePath }) =>
-      describeFailure({ filePath, reason: versions.reason })
-    );
+    return [
+      ...failures,
+      ...records.map(({ filePath }) =>
+        describeFailure({ filePath, reason: versions.reason })
+      ),
+    ];
   }
 
   const splits = new Map(
@@ -205,8 +229,6 @@ export function markImportOnlyPaths(params: {
     ]),
     repoRoot,
   });
-  const failures: string[] = [];
-
   for (const { checks, commits, filePath } of judged) {
     const hasMoves = checks.some(({ moves }) =>
       moves.some((list) => list !== undefined && list.length > 0)
@@ -257,8 +279,9 @@ function isModulePath(filePath: string): boolean {
 }
 
 /**
- * Say whether a moved name's new module holds only code its old module
- * held, by `isMovedCode`, reading each module at the first path it's at.
+ * Say whether a moved name's new module is its old module moved whole, by
+ * `isMovedModule`, reading each module at the one path it's at, so a
+ * specifier that could name two files fails.
  */
 function isMoveKept(params: {
   /** The moved name. @example `{ after: "HEAD", before, from, to }` */
@@ -272,36 +295,24 @@ function isMoveKept(params: {
   texts: ReadonlyMap<string, string | undefined>;
 }): boolean {
   const { move, texts } = params;
-  const readFirst = (
+  const readOnly = (
     commit: string,
     filePaths: readonly string[]
-  ): string | undefined =>
-    filePaths
-      .map((filePath) => texts.get(`${commit}:${filePath}`))
-      .find((text) => text !== undefined);
+  ): ModuleText | undefined => {
+    const found = filePaths.flatMap((filePath) => {
+      const text = texts.get(`${commit}:${filePath}`);
 
-  return isMovedCode({
-    before: readFirst(move.before, move.from),
-    now: readFirst(move.after, move.to),
-  });
-}
+      return text === undefined ? [] : [{ filePath, text }];
+    });
 
-/**
- * Say whether two modules' imports run in the same order: the modules both
- * import from, in the order each imports them.
- */
-function isSameOrder(params: {
-  /** The modules imported now. @example `["./a.ts", "./b.ts"]` */
-  after: readonly string[];
+    return found.length === 1 ? found[0] : undefined;
+  };
+  const before = readOnly(move.before, move.from);
+  const now = readOnly(move.after, move.to);
 
-  /** The modules imported before. @example `["./a.ts", "./b.ts"]` */
-  before: readonly string[];
-}): boolean {
-  const { after, before } = params;
-  const shared = (list: readonly string[], other: readonly string[]): string =>
-    list.filter((specifier) => other.includes(specifier)).join("\n");
-
-  return shared(after, before) === shared(before, after);
+  return (
+    before !== undefined && now !== undefined && isMovedModule({ before, now })
+  );
 }
 
 /**
@@ -310,7 +321,7 @@ function isSameOrder(params: {
  * where its named imports come from, or can't be read.
  */
 function listMoves(params: {
-  /** It at the later commit. @example `{ bindings, modules, order, rest }` */
+  /** It at the later commit. @example `{ bindings, order, rest, sources }` */
   after: ImportSplit | undefined;
 
   /** It at the earlier commit, or `undefined`. @example undefined */
@@ -330,16 +341,16 @@ function listMoves(params: {
 
   if (
     after.rest !== before.rest ||
-    after.bindings.join("\n") !== before.bindings.join("\n") ||
-    !isSameOrder({ after: after.order, before: before.order })
+    after.bindings.join("\n") !== before.bindings.join("\n")
   ) {
     return undefined;
   }
 
   const moves: Move[] = [];
+  const renames = new Map<string, string>();
 
-  for (const [binding, specifier] of after.modules) {
-    const was = before.modules.get(binding);
+  for (const [index, specifier] of after.sources.entries()) {
+    const was = before.sources[index];
 
     if (was === specifier) {
       continue;
@@ -352,10 +363,22 @@ function listMoves(params: {
       return undefined;
     }
 
+    renames.set(from.join(" "), specifier);
     moves.push({ ...comparison, from, to });
   }
 
-  return moves;
+  // Each moved module takes the old one's place, and every other module
+  // keeps its own, so a module dropped or run in another order counts.
+  const order = new Set(
+    before.order.map(
+      (specifier) =>
+        renames.get(
+          listModulePaths({ from: filePath, specifier })?.join(" ") ?? ""
+        ) ?? specifier
+    )
+  );
+
+  return [...order].join("\n") === after.order.join("\n") ? moves : undefined;
 }
 
 /**

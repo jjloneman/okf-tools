@@ -9,9 +9,8 @@
  * - Which of a record's commits re-stamped or signed it off is read by
  *   `restamp-commits.ts`.
  *
- * - Which cited paths changed only in where their named imports come from,
- *   since the record's newest re-stamp or sign-off, is read by
- *   `import-only.ts`.
+ * - Which cited paths the record's unseen commits changed only in where
+ *   their named imports come from is read by `import-only.ts`.
  */
 import { DateTime } from "luxon";
 
@@ -249,6 +248,7 @@ function listUnseenCommits(params: {
         hasUncommittedStamp: stamps.uncommitted.has(filePath),
         importOnlyPaths: new Set(),
         lastSeen,
+        restamps: from,
         unseen: listed.value,
       });
     }

@@ -603,26 +603,7 @@ export function listFileCommits(params: {
     };
   }
 
-  return {
-    isOk: true,
-    value: output
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => {
-        // `%P` is empty for a root commit, but the space before it stays.
-        const hashEnd = line.indexOf(" ");
-        const shortHashEnd = line.indexOf(" ", hashEnd + 1);
-
-        return {
-          hash: line.slice(0, hashEnd),
-          parents: line
-            .slice(shortHashEnd + 1)
-            .split(" ")
-            .filter(Boolean),
-          shortHash: line.slice(hashEnd + 1, shortHashEnd),
-        };
-      }),
-  };
+  return { isOk: true, value: readFileCommits(output) };
 }
 
 /**
@@ -900,6 +881,54 @@ export function listUnreachedCommits(params: {
   } catch (error) {
     return { isOk: false, reason: describeGitFailure(error) };
   }
+}
+
+/**
+ * List the commits that changed a file, newest first, that aren't in the
+ * history of any of some others, each with its parents, in one `git log`.
+ *
+ * - `--full-history` keeps every merge that differs from a parent, and each
+ *   side's commits, which a plain `git log` on a path drops when the merge
+ *   took the file from one side, as a merge that undid the other side's
+ *   change does.
+ *
+ * - The hashes go in on stdin, so no list of them outgrows a command line.
+ *
+ * @returns the commits, with their parents as committed.
+ */
+export function listUnseenFileCommits(params: {
+  /** The file's path, relative to the repo root. @example "src/a.ts" */
+  filePath: string;
+
+  /** The full hashes whose history to leave out. @example `["5e6f7a8b…"]` */
+  from: readonly string[];
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): Outcome<FileCommit[]> {
+  const { filePath, from, repoRoot } = params;
+  let output: string;
+
+  try {
+    output = runGit({
+      args: [
+        "log",
+        "--full-history",
+        "--no-follow",
+        "--no-show-signature",
+        "--format=%H %h %P",
+        "--stdin",
+        "--",
+        filePath,
+      ],
+      input: ["HEAD", ...from.map((hash) => `^${hash}`), ""].join("\n"),
+      repoRoot,
+    });
+  } catch (error) {
+    return { isOk: false, reason: describeGitFailure(error) };
+  }
+
+  return { isOk: true, value: readFileCommits(output) };
 }
 
 /**
@@ -1335,6 +1364,31 @@ function describeGitFailure(error: unknown): string {
   const stderr = readGitFailure(error).stderr?.trim();
 
   return stderr === undefined || stderr === "" ? describeError(error) : stderr;
+}
+
+/**
+ * Read the commits `git log --format=%H %h %P` printed, one a line.
+ *
+ * @param output - What it printed.
+ */
+function readFileCommits(output: string): FileCommit[] {
+  return output
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      // `%P` is empty for a root commit, but the space before it stays.
+      const hashEnd = line.indexOf(" ");
+      const shortHashEnd = line.indexOf(" ", hashEnd + 1);
+
+      return {
+        hash: line.slice(0, hashEnd),
+        parents: line
+          .slice(shortHashEnd + 1)
+          .split(" ")
+          .filter(Boolean),
+        shortHash: line.slice(hashEnd + 1, shortHashEnd),
+      };
+    });
 }
 
 /**
