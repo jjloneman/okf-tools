@@ -56,12 +56,16 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
   - A new command adds its file, and its lines in `index.ts`, `src/cli.ts` and `src/guide.ts`.
   - **Rejected:** a barrel that re-exports every command from `src/options/index.ts`, which hides which command a caller depends on.
   - **Rejected:** a file per kind (the types, the usage texts, the parsers), which puts every new command in every file.
-- **Every parser reads its line through `readCommandLine` in `src/options/shared.ts`**[^options-shared] (as of 2026-12-02, [#223]), which runs the command's strict `parseArgs`, answers `--help` even beside a flag `parseArgs` refuses, and turns any other refusal into a usage error with `parseArgs`' message, so each command's file holds only its own flags and checks.
+- **Every parser reads its line through `readCommandLine` in `src/options/shared.ts`**[^options-shared] (as of 2026-12-02, [#223]), which runs a strict `parseArgs` over the command's flags, answers `--help` even beside a flag `parseArgs` refuses, and turns any other refusal into a usage error with `parseArgs`' message, so each command's file holds only its own flags and checks.
+  - A flag's value is never help: `--reason -h` is a usage error whose message says to write `--reason=-h`, where before it printed the help and exited `0` ([#237]). The re-read that looks for `--help` beside a refused flag reads the command's own flags, so it knows which flags take a value.
+  - **Rejected:** keeping a `parse` function per command and passing its flags beside it, which names each command's flags twice.
   - A check two commands share lives in `shared.ts`, such as `findBundlesProblem` for a command that takes bundles but no paths, or beside the command that owns it, such as `readStatusFormat` in `status.ts` for the formats `okf check` and `okf tags` take too, so the commands that share a check word its mistake the same way.
+  - `okf guide`, `okf sign-off` and the commands that take bundles but no paths word a path the same way, through `findNoPathsProblem`: `okf guide takes no paths, but was given verify.`; `okf deprecate` checks `--superseded-by` with `findTextProblem`, as `okf new` and `okf touch` check the text they write.
+  - **Rejected:** keeping `okf guide`'s "takes no arguments", which fits a command whose one flag is `--help` but words the same mistake two ways, and `parseArgs`' own refusal of a path for `okf sign-off`.
   - Every command returns `ParsedArgs<Options>` but `okf guide`, whose run takes no options.
   - **Rejected:** `findFormatProblem`, which returns only the message, so each caller would still narrow the value with a type guard; `readStatusFormat` returns the format or the reason as an `Outcome`, as the repo's other steps that can fail do.
   - **Rejected:** `readCommandLine(args, parse)`, with positional parameters, which AGENTS.md's rule for two or more parameters makes one object.
-  - **Rejected:** a callback form, `readCommandLine({ args, parse, read })`, that answers help and usage errors itself and hands `read` only the line, which saves each parser its early return but moves every command's own checks into a nested function.
+  - **Rejected:** a callback form, `readCommandLine({ args, flags, read })`, that answers help and usage errors itself and hands `read` only the line, which saves each parser its early return but moves every command's own checks into a nested function.
   - **Rejected:** one shared table of `parseArgs` options, such as a single `--bundle` declaration each command spreads in, which would hide a command's flags from its own file.
 - **A source file a change grows past 600 lines is split where a seam is clear, or flagged in the PR**, with its tests split beside it, and a new file starts under it; AGENTS.md states it as a code style rule, so an agent and a review pass read it.
   - A seam is a group of functions that read or do one thing apart from the rest, such as one command's flags, or a module's readers apart from its writers.
@@ -102,6 +106,7 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
 - [#221], the split of `src/house-rules.ts`
 - [#222], the split of `src/cli.ts` and `src/cli.test.ts`
 - [#223], which moved the checks the parsers repeated into `src/options/shared.ts` and `src/options/status.ts`
+- [#237], which made a flag's value of `-h` a usage error rather than a request for help
 - [Which repo files a decision record cites in sources](record-sources.md)
 - [Who verifies a record](who-verifies.md)
 - [What `--yes` verifies, and how it exits](yes-selection.md)
@@ -127,3 +132,4 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
 [#221]: https://github.com/jjloneman/okf-tools/issues/221
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
 [#223]: https://github.com/jjloneman/okf-tools/issues/223
+[#237]: https://github.com/jjloneman/okf-tools/issues/237
