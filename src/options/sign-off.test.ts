@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { parseSignOffArgs } from "./sign-off.ts";
 
 describe("parseSignOffArgs", () => {
-  test("takes no arguments", () => {
+  test("takes no paths or flags", () => {
     // When/Then - no options
     expect(parseSignOffArgs([])).toStrictEqual({
       kind: "options",

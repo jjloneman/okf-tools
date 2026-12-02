@@ -42,6 +42,10 @@ describe("readCommandLine", () => {
     { args: ["a.md", "-h"], description: "-h after a path" },
     { args: ["--bogus", "--help"], description: "--help beside a bad flag" },
     { args: ["--help", "--by"], description: "--help beside a missing value" },
+    {
+      args: ["--by", "-h", "--help"],
+      description: "--help after -h as a value",
+    },
   ])("asks for help with $description", ({ args }) => {
     // When/Then - help, even where the strict parse throws
     expect(readCommandLine({ args, flags: PROBE_FLAGS })).toStrictEqual({
@@ -52,7 +56,7 @@ describe("readCommandLine", () => {
   test.each([
     { args: ["--by", "-h"], description: "-h" },
     { args: ["--by", "--help", "a.md"], description: "--help" },
-  ])("reads $description after a string flag as its value", ({ args }) => {
+  ])("refuses $description where a flag's value should be", ({ args }) => {
     // When - reading a flag whose value looks like help
     const read = readCommandLine({ args, flags: PROBE_FLAGS });
 
@@ -60,6 +64,20 @@ describe("readCommandLine", () => {
     expect(read).toStrictEqual({
       kind: "invalid",
       message: expect.stringContaining("--by=-XYZ") as unknown,
+    });
+  });
+
+  test("refuses --help after --bogus where a flag's value should be", () => {
+    // When - reading an unknown flag, then --help as a known flag's value
+    const read = readCommandLine({
+      args: ["--bogus", "--by", "--help"],
+      flags: PROBE_FLAGS,
+    });
+
+    // Then - a usage error, since --help is --by's value, not a request
+    expect(read).toStrictEqual({
+      kind: "invalid",
+      message: expect.stringContaining("--bogus") as unknown,
     });
   });
 

@@ -970,7 +970,7 @@ describe.each([
   });
 });
 
-test("okf touch reads -h after --reason as its value", async () => {
+test("okf touch refuses -h where --reason's value should be", async () => {
   // Given - a draft
   repo.write("docs/decisions/a.md", draftRecord("A"));
 

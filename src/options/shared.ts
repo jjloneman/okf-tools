@@ -219,7 +219,7 @@ export function findTextProblem(
  *
  * - `--help` anywhere asks for help, even beside a flag `parseArgs` refuses.
  * - A flag's value is never help, so `--reason -h` is a usage error, whose
- *   message says to write `--reason=-h`'s form.
+ *   message says to pass it as `--reason=-h`.
  * - Any other refusal is a usage error, with `parseArgs`' message.
  */
 export function readCommandLine<const Flags extends CommandFlags>(params: {

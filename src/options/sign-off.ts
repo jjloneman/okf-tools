@@ -66,7 +66,7 @@ const SIGN_OFF_FLAGS = {
   help: { short: "h", type: "boolean" },
 } as const satisfies CommandFlags;
 
-/** Read `okf sign-off`'s command line, which takes no arguments. */
+/** Read `okf sign-off`'s command line, which takes no paths or flags. */
 export function parseSignOffArgs(
   args: readonly string[]
 ): ParsedArgs<SignOffOptions> {
