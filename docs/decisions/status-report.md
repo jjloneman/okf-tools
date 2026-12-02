@@ -83,7 +83,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since #200, `
 
 ## Links
 
-- [#43]
+- [#43] — the read-only status report, with JSON output.
 - [#115], which added `tier`
 - [#200], which split `src/options.ts` by command
 - [How okf-tools lays out its commands](command-layout.md)

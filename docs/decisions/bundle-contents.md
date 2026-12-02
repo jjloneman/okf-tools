@@ -70,7 +70,7 @@ As of 2026-11-25, from `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], a
 
 ## Links
 
-- [#42].
+- [#42] — reading bundles recursively, reserving `log.md`, and adding `okf.exclude`.
 
 [^okf-spec]: OKF v0.3 §3, the bundle layout, §3.1, the reserved file names, and §9, `log.md` at any level of the hierarchy.
 

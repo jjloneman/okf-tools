@@ -15,6 +15,9 @@ sources:
   - id: diff
     resource: ../../src/diff.ts
     title: src/diff.ts, the okf diff command
+  - id: git
+    resource: ../../src/git.ts
+    title: src/git.ts, running git, its config and base ref, and commits
   - id: git-blobs
     resource: ../../src/git-blobs.ts
     title: src/git-blobs.ts, a file's text at a commit, and its diff since
@@ -38,7 +41,7 @@ A record that was signed off and then regenerated needs a fresh sign-off, but th
 
 ## Decision
 
-As of 2026-11-25, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-diff], `listFileCommits` in `src/git-history.ts`[^git-history], `readTextAt` and `diffSince` in `src/git-blobs.ts`[^git-blobs], `src/interactive.ts`[^interactive], and `src/diff.ts`[^diff]:
+As of 2026-11-25, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-diff], `listFileCommits` in `src/git-history.ts`[^git-history], `readTextAt` and `diffSince` in `src/git-blobs.ts`[^git-blobs], `isShallowRepo` in `src/git.ts`[^git], `src/interactive.ts`[^interactive], and `src/diff.ts`[^diff]:
 
 - **The diff starts at the commit that set the signer's current sign-off.** Of the record's commits under its current name, it is the newest that:
   - holds the same `verified.at` for the signer as the disk, compared to the second;
@@ -65,11 +68,13 @@ As of 2026-11-25, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-dif
 
 ## Links
 
-- [#56]
+- [#56] — showing what changed since the signer's last sign-off.
 - [How okf-tools lays out its commands](command-layout.md)
 - [What a record counts as changed against](base-ref.md)
 
 [^sign-off-diff]: `src/sign-off-diff.ts`, what changed since a sign-off.
+
+[^git]: `src/git.ts`, running git, its config and base ref, and commits.
 
 [^git-blobs]: `src/git-blobs.ts`, a file's text at a commit, and its diff since.
 
