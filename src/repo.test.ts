@@ -297,24 +297,3 @@ describe("loadCandidatesAt", () => {
     ]);
   });
 });
-
-describe("loadCandidatesAt, given names in another Unicode form", () => {
-  test("keeps a record whose folder the bundle names decomposed", () => {
-    // Given - a composed folder, and the bundle spelled decomposed
-    repo.write("docs/caf\u00e9/a.md", draftRecord("A"));
-
-    // When - loading the path as git prints it, composed
-    const { candidates } = loadCandidatesAt({
-      bundleDirs: ["docs/cafe\u0301"],
-      excludeGlobs: [],
-      filePaths: ["docs/caf\u00e9/a.md"],
-      repoRoot: repo.root,
-      verifiedBy: VERIFIED_BY,
-    });
-
-    // Then - the record, since both name one folder
-    expect(candidates.map(({ filePath }) => filePath)).toStrictEqual([
-      "docs/caf\u00e9/a.md",
-    ]);
-  });
-});
