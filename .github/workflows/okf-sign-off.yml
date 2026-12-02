@@ -12,6 +12,7 @@ name: ✍️ OKF sign-off
 # - The app's secrets live in the caller's `environment`, which only the
 #   default branch may deploy to, so a run started from another branch, whose
 #   copy of these files anyone with write access can change, never gets them.
+#   The caller still passes both by name, as `secrets` below declares.
 #
 # - It never runs the pull request's code: okf-tools comes from npm at
 #   `okf-version`, installed outside the checkout, so neither the branch's
@@ -53,6 +54,17 @@ on:
           `okf sign-off`.
         required: true
         type: string
+    # By name, not `secrets: inherit`, which hands over every secret the
+    # caller can read; the README's "Signing off from GitHub" says why.
+    secrets:
+      OKF_SIGN_OFF_CLIENT_ID:
+        description: >-
+          The app's client ID, stored in `environment`. Pass it by name.
+        required: true
+      OKF_SIGN_OFF_PRIVATE_KEY:
+        description: >-
+          The app's private key, stored in `environment`. Pass it by name.
+        required: true
 
 jobs:
   sign-off:
@@ -63,8 +75,7 @@ jobs:
       contents: read
     steps:
       # The app's token reads the pull request and when the run was created,
-      # posts a refusal, and pushes; it holds only what those need. The
-      # secrets come from the job's environment, not the caller.
+      # posts a refusal, and pushes; it holds only what those need.
       - id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
