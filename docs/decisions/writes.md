@@ -47,9 +47,10 @@ sources:
   - id: repo
     resource: ../../src/repo.ts
     title: src/repo.ts, the file-system work on records
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T04:44:03Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:55:54Z }
 verified: { by: human:jjloneman, at: 2026-11-29T05:15:14Z }
+x-okf-restamp-reason: src/git.ts changed
 ---
 
 # How okf-verify writes and commits records
