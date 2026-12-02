@@ -24,8 +24,8 @@ sources:
   - id: output
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:45:04Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T07:51:19Z }
 verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 ---
 

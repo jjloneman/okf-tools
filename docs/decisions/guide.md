@@ -24,9 +24,10 @@ sources:
   - id: restamp-exceptions
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:45:28Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T07:51:19Z }
 verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
+x-okf-restamp-reason: src/options/guide.ts changed
 ---
 
 # What `okf guide` prints, and where the agent rules are written

@@ -23,9 +23,10 @@ sources:
   - id: options-verify
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:42:16Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T07:51:20Z }
 verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
+x-okf-restamp-reason: src/options/verify.ts changed
 ---
 
 # Who verifies a record
