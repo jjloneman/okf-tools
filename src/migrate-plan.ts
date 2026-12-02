@@ -3,6 +3,10 @@
  * move a bundle declared OKF v0.1 or v0.2, or undeclared, to v0.3, and the
  * problems only a person can settle.
  *
+ * - `migrate-index.ts` plans the root `index.md`, `migrate-paths.ts` reads
+ *   each bare path, and `migrate-edits.ts` applies the edits and checks what
+ *   the frontmatter means after them.
+ *
  * - v0.3 resolves a path without a leading `/` from the folder of the file
  *   that holds it, where v0.2's examples wrote path fields from the bundle
  *   root, so a bare path that resolves only from the root is rewritten to the

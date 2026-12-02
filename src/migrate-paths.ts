@@ -1,7 +1,13 @@
 /*
- * How `okf migrate` reads a record's bare paths, in its path fields and its
- * Markdown links, and rewrites one that names a file only from the bundle
- * root to the relative path v0.3 reads.
+ * How `okf migrate` reads a record's bare paths under v0.2's rule and v0.3's,
+ * and plans the rewrite of a path field that names a file only from the
+ * bundle root.
+ *
+ * - `planRecord`, in `migrate-plan.ts`, rewrites the Markdown links, with
+ *   `listTargets`, `splitSuffix` and `resolveBare` from here.
+ *
+ * - Every caller leaves out a record at the bundle root, where a bare path
+ *   reads the same under both rules, so `fileDir` is never `""`.
  */
 import type { Document, Scalar } from "yaml";
 
@@ -143,6 +149,9 @@ export function listTargets(masked: string): TargetMatch[] {
 /**
  * Plan a record's path fields: rewrite each that names a file only from the
  * bundle root, and report one that's ambiguous or names nothing.
+ *
+ * - Never called for a record at the bundle root, which `planRecord` returns
+ *   before.
  */
 export function planPathFields(
   params: {
@@ -253,6 +262,9 @@ export function planPathFields(
  *   opens with `./` or `../` reads the same under both rules.
  *
  * - A path that climbs out of the bundle names no file in it.
+ *
+ * - Never called for a file at the bundle root, which `planRecord` returns
+ *   before.
  */
 export function resolveBare(params: {
   /** The bundle's folder, from the repo root. @example "docs/decisions" */

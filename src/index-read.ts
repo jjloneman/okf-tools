@@ -2,6 +2,9 @@
  * How `okf index` reads an index's body: into lines kept as written and runs
  * of record lines, each a top-level list item that opens with a link to a
  * record, with the lines indented under it.
+ *
+ * - The tag index is rewritten as it's read, with `index-write.ts`'s
+ *   `writeTagIndex`, and kept as one piece written as is.
  */
 import path from "node:path";
 

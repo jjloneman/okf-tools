@@ -1,6 +1,6 @@
 /*
- * A fabricated bundle and the planners over it, for the tests of `okf
- * migrate`'s plan, imported as `#test/migrate-plan`.
+ * A fabricated bundle and the planners over it, for the tests of the plan
+ * `okf migrate` makes, imported as `#test/migrate-plan`.
  */
 import type {
   BundlePlan,
