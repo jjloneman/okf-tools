@@ -641,6 +641,9 @@ jobs:
     name: ✍️ Sign off
     permissions:
       contents: read
+    secrets:
+      OKF_SIGN_OFF_CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
+      OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
     uses: jjloneman/okf-tools/.github/workflows/okf-sign-off.yml@<commit SHA> # <release tag>
     with:
       environment: okf-sign-off
@@ -660,6 +663,9 @@ jobs:
 - **It pushes with a GitHub App's token**, since a push with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit.
   - Create an app with read and write access to contents and pull requests, and read access to actions, for when the run started, and install it on the repo.
   - Create an environment, such as `okf-sign-off`, that only the default branch may deploy to, and store the app's client ID and private key in it as `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY`. A run started from another branch, whose copy of the workflow anyone with write access can change, never gets them. A private repo needs a plan that has environments.
+    - Store them in the environment only, never as repository or organization secrets, which a run from any branch can read.
+  - Pass both secrets by name, as the example does. GitHub gives a reusable workflow only the secrets its caller passes, environment secrets too. A run that leaves one out fails before it starts.
+    - The caller's job can't name an environment, so `${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}` there names the secret, and the environment supplies its value in the called job. An environment's secret wins over a repository or organization secret of the same name, but a secret missing from the environment falls back to one, so don't add repository or organization secrets with these names.
   - The commit is the app's bot user's, so GitHub links it to the app; the record's `verified` entry names the person.
 - **It runs okf-tools from npm at `okf-version`**, installed outside the checkout, and never the pull request's own code, then checks it with `npm audit signatures`, which fails on a package whose registry signature, or provenance where it has one, doesn't verify. It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow. `okf-version` is required, and must have `okf sign-off`.
 - **Only a run of `workflow_dispatch` signs anything**; every input is off by default.
@@ -672,7 +678,12 @@ jobs:
 | `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                        |
 | `okf-version`  | The version of `@jjloneman/okf-tools` to run from npm. Required.                                                         |
 
-`okf sign-off` is the command the workflow runs; it reads the run's event, writes the outputs `branch` and `signed`, and never pushes. Never run it yourself.
+| Secret                     | Holds                                                     |
+| -------------------------- | --------------------------------------------------------- |
+| `OKF_SIGN_OFF_CLIENT_ID`   | The app's client ID, stored in `environment`. Required.   |
+| `OKF_SIGN_OFF_PRIVATE_KEY` | The app's private key, stored in `environment`. Required. |
+
+`okf sign-off` is the command the workflow runs; it reads the run's event, writes the outputs `branch`, `head` and `signed`, and never pushes. Never run it yourself.
 
 ### 📏 Rules
 

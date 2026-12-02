@@ -7,6 +7,8 @@ name: ✍️ Sign off
 #
 # - The app's secrets are in the `okf-sign-off` environment, which only
 #   `main` may deploy to, so a run started from another branch gets none.
+#   They're passed by name all the same, since a called workflow gets only
+#   the secrets its caller passes.
 #
 # - It runs okf-tools from npm, so it signs off only with a released version
 #   that has `okf sign-off`.
@@ -33,6 +35,9 @@ jobs:
     name: ✍️ Sign off
     permissions:
       contents: read
+    secrets:
+      OKF_SIGN_OFF_CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
+      OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
     uses: ./.github/workflows/okf-sign-off.yml
     with:
       environment: okf-sign-off
