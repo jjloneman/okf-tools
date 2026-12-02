@@ -6,9 +6,8 @@ name: ✍️ Sign off
 # - Only someone in `okf.signers` on `main`, with write access, can sign.
 #
 # - The app's secrets are in the `okf-sign-off` environment, which only
-#   `main` may deploy to, so a run started from another branch gets none.
-#   They're passed by name all the same, since a called workflow gets only
-#   the secrets its caller passes.
+#   `main` may deploy to, so a run started from another branch gets none;
+#   the job still passes both by name, as okf-sign-off.yml requires.
 #
 # - It runs okf-tools from npm, so it signs off only with a released version
 #   that has `okf sign-off`.

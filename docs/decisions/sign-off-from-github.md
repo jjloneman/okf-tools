@@ -78,7 +78,9 @@ As of 2026-11-30, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - GitHub gives a called workflow only the secrets its caller passes, environment secrets too, and an unpassed one reads as an empty string with no error, as GitHub's [Reuse workflows] page says, read on 2026-12-02: setting `environment` on the called job picks where the values come from, but "the caller workflow must still pass the secret", and it may pass one by name "even if it only exists in the environment".
   - So the caller's `${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}` names the secret, and the called job's environment supplies its value, which wins over a repository or organization secret of the same name; with none in the environment, such a secret's value would be used instead.
   - The values still come from the job's environment, so a run from another branch, which the environment refuses to deploy, still gets neither.
-  - `required: true` fails a caller that leaves one out before the job starts; it checks that the caller passed the secret, not that it has a value.
+  - `required: true` fails a caller that leaves one out before the job starts; it checks that the caller passed the secret, not that it has a value. Tried on 2026-12-02: a throwaway branch's `push` workflow called this one, passing both by name while they lived only in the `okf-sign-off` environment, so the caller's values were empty; GitHub started the [probe run], and the job was skipped by its own `if`, not refused.
+  - A secret the environment lacks, as when `environment` names the wrong one, still reads as empty; `actions/create-github-app-token` then fails, as its v3.4.0 source reads, read on 2026-12-02, saying its `client-id` or `private-key` "must be set to a non-empty string", and the README says to check the environment there.
+  - **Rejected:** a step of our own that fails on an empty value with a message naming `environment`, since the token step already fails first with one, and a check in the YAML would break AGENTS.md's rule to keep logic out of it.
   - The secrets must live only in the environment: as repository or organization secrets, a branch's copy of the workflow could drop `environment` and read them.
   - **Rejected:** `secrets: inherit`, which hands the called workflow every secret the caller can read, repository and organization ones included, such as this repo's `NTFY_TOPIC`, and works only across repos in one organization or enterprise, so a caller in another account couldn't use it.
   - **Rejected:** repository secrets, which a run from any branch can read, so a branch's copy of the workflow would get the key.
@@ -116,6 +118,7 @@ As of 2026-11-30, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#228] — the pull request that built it, where the owner asked for its actions to be pinned by SHA.
 - [#233] — the first real run's empty client ID, which settled that the caller passes the secrets by name.
 - [Reuse workflows] — GitHub's page on passing secrets to a reusable workflow, read on 2026-12-02.
+- [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
 
 [^config]: `src/config.ts`, which reads `okf.signers`.
 
@@ -140,3 +143,4 @@ As of 2026-11-30, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [#228]: https://github.com/jjloneman/okf-tools/pull/228
 [#233]: https://github.com/jjloneman/okf-tools/issues/233
 [Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
+[probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716
