@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf check judges whether a sign-off still holds
-description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite warns when a commit outside the history of the record's re-stamps and sign-offs changed it, and fails when it's gone; `--changed` reports only on what the branch changed."
+description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite warns when a commit outside the history of the record's re-stamps and sign-offs changed it beyond where its named imports come from, and fails when it's gone; `--changed` reports only on what the branch changed."
 tags:
   - change-detection
   - ci
@@ -26,6 +26,9 @@ sources:
   - id: git
     resource: ../../src/git.ts
     title: src/git.ts, every git call
+  - id: import-only
+    resource: ../../src/import-only.ts
+    title: src/import-only.ts, which cited files changed only in where their named imports come from
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -92,7 +95,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - A sign-off made on the branch came after the change, so it covers it.
   - **Rejected:** comparing the frontmatter too. Re-stamping and signing off change it themselves, and a key-by-key list of what counts as content would drift from the spec.
 - **`T007 source-changed` warns when a file in the repo that `sources` cites changed since the record was last written or signed off**, as #52 asked, so a record written from code shows when the code moved on.
-  - A `resource` counts when it resolves by §6's rules[^okf-spec] to a path in the repo, a folder included, even outside the bundle: a record about code cites the code. Only the path's git history and whether it exists are read, never its text, which §6 keeps a consumer from reading outside the bundle.
+  - A `resource` counts when it resolves by §6's rules[^okf-spec] to a path in the repo, a folder included, even outside the bundle: a record about code cites the code. Only the path's git history, whether it exists, and, for a module an unseen commit changed, its text at two commits are read, the text from git's objects, never the file on disk, which §6 keeps a consumer from reading outside the bundle.[^import-only]
   - A URL is skipped, and so is a value with a space, which §6 has a path percent-encode, so it's a scope descriptor.
   - A commit counts when it isn't in the history of any commit that re-stamped or signed off the record, changing its `generated` or `verified`, being neither one of them nor an ancestor of one[^check-history], as #140 and #144 asked: what the record was built on, not when either commit landed.
     - **Rejected:** the committer time, which #136 had chosen. A rebase resets it, so a source's commit made before the record's re-stamp in a later commit read as newer than the re-stamp and warned falsely, failing `--strict`; and `git log` on a path leaves out a merge that took the path from one side, so a branch's commit made before the re-stamp and merged after it read as seen.
@@ -111,6 +114,22 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - While it does, such as after an `okf touch` not committed yet, a commit counts only when it's also later than both `generated.at` and the latest sign-off, to the whole second, by its committer time[^git], since git can't say what the record saw; a record no commit re-stamped or signed off, such as one git has no commits of, is judged by that time alone.
     - An uncommitted edit that changes neither, such as an `okf format` fix or a change to `tags` alone, is judged as its commit will be, so it neither hides a source change nor brings back the clock (#151).
     - **Rejected:** counting any uncommitted edit to the record, as before #151. Between an `okf format` and its commit, the warning about a stale source went away, and it came back once the fix was committed.
+  - A JavaScript or TypeScript file whose text at `HEAD` differs from the record's newest re-stamp or sign-off only in where its named imports come from doesn't count, as #225 asked, so a module move doesn't send every record citing a caller back to draft: #200's split of `src/options.ts` changed nine files' imports alone, and 15 records were re-stamped for it.[^import-only]
+    - The two versions are compared with each `import … from` that brings in names taken out, found by es-module-lexer, with the semicolon and whitespace after it, so a squash merge, a merge from the default branch, and a change made and reverted are judged by what the file holds, not by which commits touched it.
+    - The names those imports bind must match too, each local name to the same imported name, as a type or a value, with the same import attributes, so only the module a name comes from may change. An import line alone can point a name at other code, such as `import { sortDesc as sort }` in place of `import { sortAsc as sort }`, or a new import that hides a global the code already calls; both still count.
+    - Kept, so they still count: a side-effect import, which runs code; an `export … from` re-export, which changes what the module exports; and a dynamic `import()`, which is code.
+    - Each run of imports leaves a placeholder in what's compared, so an import moved into the code counts, since it can change where a semicolon is inserted, while imports moved, split or reordered within a run don't.
+    - An import whose names it can't read, such as one with a comment among them, stays in what's compared, so a change to it counts.
+    - It still counts for any file that isn't `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, a file the lexer can't parse in either version, a record no commit re-stamped or signed off, and a file with uncommitted changes.
+    - The text is read at the record's newest re-stamp or sign-off and at `HEAD`, both in one `git cat-file --batch`, and only for a path an unseen commit changed[^git]; with no uncommitted changes, `HEAD` holds what the working tree does.
+    - It skips the finding entirely, rather than warning at a lower severity: a finding only a re-stamp clears would show on every run until the record's next real change, and teach people to stop reading the output. Gerrit carries a vote forward on a trivial rebase, and GitHub keeps an approval while the diff is unchanged, each by proving a narrow kind of change mechanically.
+    - **Known limitation:** a name moved to a module with other code under the same name, or with top-level code of its own, doesn't count, and nor does a change to the order imports run in. That's the module move this exists to allow, and the PR that makes one changes the module it moves to, which its own records cite.
+    - **Known limitations that warn when they needn't:** an import added below other code; and the file is compared with the record's newest re-stamp or sign-off alone, so after a merge of two branches that each re-stamped the record, a change the other re-stamp saw still counts.
+    - **Known limitation:** a record whose claims are about imports, such as [How okf-tools lays out its commands](command-layout.md), doesn't hear about an import-only change. The PR that makes one is a layout change and edits that record itself, as #200 did.
+    - **Rejected:** a re-stamp that keeps a sign-off. A sign-off is current only when it's later than `generated`, so it would need a new field naming the commits to ignore, which a squash merge gives new hashes; and it would have the agent declare that a change doesn't affect a record, which is the person's call.
+    - **Rejected:** a list of commits to ignore, like `.git-blame-ignore-revs`. A squash merge gives every commit a new hash on the default branch, so a list written on the branch names commits that never land.
+    - **Rejected:** `git diff -I '<regex>'`. It ships nothing, but a pattern such as `from "` matches ordinary code too, and each import form needs its own pattern.
+    - **Rejected:** a lower-severity finding, for the reason above.
   - It's a warning, not an error: it works at file level, so a change that leaves the record true still warns, and judging the prose is the review skill's audit mode.
   - A `generated.at` or sign-off later than now doesn't count, as `T003` and `T004` warn, so it can't hide a source change until the clock passes it.
   - **Rejected:** comparing `sources[].last_modified`. It's the source's own recency signal, written by hand, and goes stale the same way.
@@ -132,6 +151,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 - Adding a trust rule is another entry in `buildTrustRules`, or `SOURCE_RULES` for one on `sources`, with the next `T` code.
 - `okf check` reads every cited path's history, and each citing record's, in one `git status` and one `git log`, which name each commit's changed files, with a `git rev-list` to rule out a merge first, and one `git cat-file --batch` that reads each citing record's frontmatter at its commits and their parents: four git calls however many files a bundle cites, and a fifth, a `git rev-list` on a branch with a base, listing the branch's commits for `T001` and `--changed`, as of 2026-11-27.
+  - As of 2026-12-02, one more `git cat-file --batch` reads each cited JavaScript or TypeScript file an unseen commit changed, at the record's newest re-stamp or sign-off and at `HEAD`, and only when there is one.[^import-only]
   - With no merge, that `git log` lists every commit in the history's own order, so a source's commit is in a record's history when it comes no earlier than the record's newest commit, and placing it needs no more git.[^check-history]
   - In a history with a merge, it reads one `git status` and one `git log` for each path instead, since git simplifies history at a merge by every pathspec at once, and so could follow a parent that the path's own `git log` wouldn't.
     - It then places a source's commits with one `git rev-list` for each set of records re-stamped or signed off in the same commits, which reads about as many commits as landed since they last changed and takes the hashes on stdin, so no list of them outgrows a command line.[^check-history]
@@ -139,23 +159,27 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 ## Links
 
-- [#45](https://github.com/jjloneman/okf-tools/issues/45) — the trust rules and the gate, with the comment that tied them to OKF v0.3.
-- [#44](https://github.com/jjloneman/okf-tools/issues/44) — the engine they run on.
-- [#52](https://github.com/jjloneman/okf-tools/issues/52) — the rules on a record's `sources`.
-- [#77](https://github.com/jjloneman/okf-tools/issues/77) and [#92](https://github.com/jjloneman/okf-tools/issues/92) — how times ahead of the clock are handled.
-- [#136](https://github.com/jjloneman/okf-tools/issues/136) — dating a source's change by its committer time.
-- [#137](https://github.com/jjloneman/okf-tools/issues/137) — reading every cited path's history in one `git log`.
-- [#140](https://github.com/jjloneman/okf-tools/issues/140) — judging a source's change by commit ancestry instead of a clock.
-- [#144](https://github.com/jjloneman/okf-tools/issues/144) — counting only a record's re-stamps and sign-offs as having seen its sources.
-- [#146](https://github.com/jjloneman/okf-tools/issues/146) — one notice that says why a draft needs signing off again, and review comments for drafts.
-- [#151](https://github.com/jjloneman/okf-tools/issues/151) — judging an uncommitted edit by whether it re-stamps the record, as its commit will be.
-- [#154](https://github.com/jjloneman/okf-tools/issues/154) — naming the cited sources the branch changed under a re-stamped draft.
-- [#160](https://github.com/jjloneman/okf-tools/issues/160) — the uncommitted merge left as a known limitation, and the two fixes tried.
-- [#161](https://github.com/jjloneman/okf-tools/issues/161) — a reason stored with the re-stamp, with `okf touch --reason`.
-- [#203](https://github.com/jjloneman/okf-tools/issues/203) — `T001`'s message reworded in the order things happened, and its facts carried in `draft`.
+- [#45] — the trust rules and the gate, with the comment that tied them to OKF v0.3.
+- [#44] — the engine they run on.
+- [#52] — the rules on a record's `sources`.
+- [#77] and [#92] — how times ahead of the clock are handled.
+- [#136] — dating a source's change by its committer time.
+- [#137] — reading every cited path's history in one `git log`.
+- [#140] — judging a source's change by commit ancestry instead of a clock.
+- [#144] — counting only a record's re-stamps and sign-offs as having seen its sources.
+- [#146] — one notice that says why a draft needs signing off again, and review comments for drafts.
+- [#151] — judging an uncommitted edit by whether it re-stamps the record, as its commit will be.
+- [#154] — naming the cited sources the branch changed under a re-stamped draft.
+- [#160] — the uncommitted merge left as a known limitation, and the two fixes tried.
+- [#161] — a reason stored with the re-stamp, with `okf touch --reason`.
+- [#200] — the split of `src/options.ts` by command, which re-stamped 15 records for import changes alone.
+- [#203] — `T001`'s message reworded in the order things happened, and its facts carried in `draft`.
+- [#225] — skipping a cited file that changed only in where its named imports come from, with the options rejected.
 - [How okf-check.yml posts drafts as review comments](review-comments.md) — the reusable workflow's opt-in review comments.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
+
+[^import-only]: `src/import-only.ts`, which cited files changed only in where their named imports come from.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -174,3 +198,21 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
 
 [^git]: `src/git.ts`, every git call.
+
+[#44]: https://github.com/jjloneman/okf-tools/issues/44
+[#45]: https://github.com/jjloneman/okf-tools/issues/45
+[#52]: https://github.com/jjloneman/okf-tools/issues/52
+[#77]: https://github.com/jjloneman/okf-tools/issues/77
+[#92]: https://github.com/jjloneman/okf-tools/issues/92
+[#136]: https://github.com/jjloneman/okf-tools/issues/136
+[#137]: https://github.com/jjloneman/okf-tools/issues/137
+[#140]: https://github.com/jjloneman/okf-tools/issues/140
+[#144]: https://github.com/jjloneman/okf-tools/issues/144
+[#146]: https://github.com/jjloneman/okf-tools/issues/146
+[#151]: https://github.com/jjloneman/okf-tools/issues/151
+[#154]: https://github.com/jjloneman/okf-tools/issues/154
+[#160]: https://github.com/jjloneman/okf-tools/issues/160
+[#161]: https://github.com/jjloneman/okf-tools/issues/161
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#203]: https://github.com/jjloneman/okf-tools/issues/203
+[#225]: https://github.com/jjloneman/okf-tools/issues/225
