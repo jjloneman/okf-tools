@@ -22,6 +22,7 @@ description: okf-tools' design decisions, one record per decision, each saying w
 - [How okf-tools lays out its commands](command-layout.md) - One `okf` binary takes the command as its first argument, starting with `okf verify`; `okf-verify` stays as an alias that runs `okf verify` and prints under its own name; each command's flags live in their own file, and a source file a change grows past 600 lines is split.
 - [How okf-verify writes and commits records](writes.md) - Edits only an allowlist of layouts, writing a new entry in the record's own style, never through a symlink; all or nothing; each record is re-read just before writing and the time re-stamped at confirmation, a commit git would refuse writes nothing, a failed write rolls back the others, the commit names only the verified files and is unstaged if rejected, and it never pushes or skips hooks.
 - [How product ideas are found and decided](product-review.md) - A `/product-review` skill, run only on the owner's go-ahead, opens one `💡 idea` issue of at most three ranked ideas; an ntfy push every fourth Monday says one is due, and a rejected idea gets a one-line reason, closing its issue as not planned when no idea was taken.
+- [How the logo and the social preview are designed](logo.md) - The logo is a green tile holding two lines of text and a check as the record's last line, drawn as four flat shapes on a 32-unit grid with every pair at 3:1 or better; the social preview is a dark 1280 by 640 card with the tile, the name and a tagline.
 - [How the repo's own checks catch problems before CI](tooling.md) - Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included.
 - [What `--yes` verifies, and how it exits](yes-selection.md) - `--yes` needs an explicit selection, `--changed` or record paths, never both and never neither; it skips records already verified and committed, and exits `0` worked, `1` failed, `2` nothing to verify.
 - [What `okf guide` prints, and where the agent rules are written](guide.md) - `okf guide` prints the record rules, each command with when an agent may run it, and the skills `okf init` installs, as unprefixed Markdown from the installed version; the rules are one text in `src/guide.ts`, shared with the `okf init` block and the README, and `okf verify --help` points at the guide.
@@ -89,11 +90,13 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 
 ## Tag vocabulary
 
+- `accessibility` — Contrast and legibility, such as WCAG ratios.
 - `actors` — Who can sign or write a record: OKF actor strings such as `human:<id>`.
 - `agents` — How coding agents use the tool.
 - `aliases` — Other names a command runs under, such as `okf-verify`.
 - `api` — The library's exported functions and types.
 - `branches` — Which branch a change is judged against.
+- `branding` — How the project looks: its logo, colors and type.
 - `bundles` — What a bundle holds, and which of its files are records.
 - `case-sensitivity` — Paths that differ only in case or Unicode form.
 - `change-detection` — How the tool decides which records changed.
@@ -131,6 +134,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `json` — Output for programs to read, and how its shape is versioned.
 - `landscape` — Other OKF tools, and how okf-tools compares.
 - `links` — How docs and records link to the spec and to each other.
+- `logo` — The project's logo, also the sign-off app's avatar.
 - `merges` — How the tool merges two branches' versions of a record.
 - `node` — Node.js versions and features the tool relies on.
 - `npm` — The npm registry and package metadata.
@@ -145,6 +149,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `okf-merge-driver` — `okf merge-driver`.
 - `okf-migrate` — `okf migrate`.
 - `okf-new` — `okf new`.
+- `okf-sign-off` — `okf sign-off`, and the GitHub App that pushes its commits.
 - `okf-status` — `okf status`.
 - `okf-tags` — `okf tags`.
 - `okf-touch` — `okf touch`.
@@ -164,6 +169,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `scripts` — Repo scripts that are tested but never published.
 - `selection` — Which records a run acts on.
 - `skills` — The Agent Skills `okf init` installs, and what each may do.
+- `social-preview` — The card GitHub shows when the repo's link is shared.
 - `sources` — A record's `sources`, and what they cite.
 - `spec` — Which OKF spec text the tool follows.
 - `spec-watch` — How the tool watches the upstream spec for changes.
