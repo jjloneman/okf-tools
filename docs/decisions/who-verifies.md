@@ -24,7 +24,7 @@ sources:
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T07:51:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:37Z }
 verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
 x-okf-restamp-reason: src/options/verify.ts changed
 ---

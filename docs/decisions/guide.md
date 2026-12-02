@@ -25,7 +25,7 @@ sources:
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T07:51:19Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:35Z }
 verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
 x-okf-restamp-reason: src/options/guide.ts changed
 ---

@@ -32,7 +32,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T07:51:19Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:35Z }
 verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 x-okf-restamp-reason: src/options/check.ts changed
 ---

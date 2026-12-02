@@ -32,7 +32,7 @@ sources:
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T07:51:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:37Z }
 verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
 x-okf-restamp-reason: src/options/status.ts changed
 ---
