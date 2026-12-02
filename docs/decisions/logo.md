@@ -36,8 +36,9 @@ sources:
   - id: wcag-non-text-contrast
     resource: https://www.w3.org/TR/WCAG22/#non-text-contrast
     title: WCAG 2.2, success criterion 1.4.11 Non-text Contrast
-status: draft
+status: stable
 generated: { by: claude-code/claude-fable-5-2, at: 2026-12-02T03:52:34Z }
+verified: { by: human:jjloneman, at: 2026-12-02T04:56:17Z }
 ---
 
 # How the logo and the social preview are designed
