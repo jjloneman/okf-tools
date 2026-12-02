@@ -34,12 +34,11 @@ import { readRecordSummary } from "./frontmatter/read.ts";
 import { readString, readTimestamp } from "./frontmatter/shared.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { findIndexDrift } from "./index-sync.ts";
+import { checkIssueLinks } from "./issue-links.ts";
 import { hasScheme } from "./markdown.ts";
 import {
   isConceptFile,
-  maskLinks,
   readFootnotes,
-  readLinkTargets,
   readParsed,
   readProseLines,
   readSourceIds,
@@ -266,29 +265,6 @@ const LEVEL_SEVERITIES: Readonly<Record<HouseLevel, CheckSeverity>> = {
 /** A tag in kebab-case: lower-case words of letters and digits. */
 const KEBAB_CASE = /^[\da-z]+(?:-[\da-z]+)*$/u;
 
-/** An autolink, `<scheme:…>`, and its target. */
-const AUTOLINK = /<(?<target>[a-z][\d+.a-z-]*:[^\s<>]*)>/giu;
-
-/**
- * An issue cited as `#N`, not inside a word, a path, an HTML entity, or a
- * reference to another repo's, such as `owner/repo#12`; emphasis such as
- * `_#12_` and a range such as `#12-#14` still cite it.
- */
-const ISSUE_REFERENCE =
-  /(?<![\dA-Za-z#&/])#(?<number>\d+)(?![\dA-Za-z]|-[\dA-Za-z])/gu;
-
-/** An issue's number at the start of a link target's rest, and its end. */
-const ISSUE_NUMBER = /^(?<number>\d+)(?:[#/?]|$)/u;
-
-/**
- * A reference-style link's text and label, `[text][label]`, not text before
- * a footnote's `[^label]`.
- */
-const REFERENCE_LINK = /\[[^\]]*\]\[(?!\^)[^\]]*\]/gu;
-
-/** A reference-style link definition, not a footnote's, and its target. */
-const LINK_DEFINITION = /^ {0,3}\[(?!\^)[^\]]+\]:\s*<?(?<target>[^\s>]+)/u;
-
 /** The options each rule takes; a rule not listed takes none. */
 const RULE_OPTIONS: Readonly<
   Partial<Record<HouseRuleName, readonly string[]>>
@@ -338,16 +314,10 @@ const HOUSE_RULES: {
     code: "H008",
   },
   "issue-links": {
-    build: ({ url }) => {
-      const prefixes = url.endsWith("/issues/")
-        ? [url, `${url.slice(0, -"issues/".length)}pull/`]
-        : [url];
-
-      return {
-        checkFile: (file) =>
-          isConceptFile(file) ? checkIssueLinks({ file, prefixes, url }) : [],
-      };
-    },
+    build: ({ url }) => ({
+      checkFile: (file) =>
+        isConceptFile(file) ? checkIssueLinks({ file, url }) : [],
+    }),
     code: "H014",
   },
   "key-order": {
@@ -689,89 +659,6 @@ function checkIndexes(params: {
 }
 
 /**
- * Report each issue a record's body cites as `#N`, outside code, that no
- * link in its body points to, once, on the line of its first mention.
- *
- * - A link counts by its target alone, whatever its text, so a link to
- *   another repo's `#N` never counts.
- *
- * - A `#N` inside an inline or reference-style link's text is linked
- *   already, to wherever it points.
- */
-function checkIssueLinks(params: {
-  /**
-   * The record to check.
-   *
-   * @example `readCheckedFile({ … })`
-   */
-  file: CheckedFile;
-
-  /**
-   * The URLs a linked issue's number may follow: `url`, and its `pull/` twin
-   * when it ends in `issues/`.
-   *
-   * @example `["https://github.com/o/r/issues/", "https://github.com/o/r/pull/"]`
-   */
-  prefixes: readonly string[];
-
-  /**
-   * The URL an issue's number follows, for the message.
-   *
-   * @example "https://github.com/o/r/issues/"
-   */
-  url: string;
-}): RuleHit[] {
-  const { file, prefixes, url } = params;
-  const linked = new Set<string>();
-  const mentions = new Map<string, number>();
-
-  for (const { content, line } of readProseLines(file)) {
-    const definition = LINK_DEFINITION.exec(content)?.groups?.target;
-    const targets = [
-      ...readLinkTargets(content),
-      ...[...content.matchAll(AUTOLINK)].map((match) =>
-        match.slice(1).join("")
-      ),
-      ...(definition === undefined ? [] : [definition]),
-    ];
-
-    for (const target of targets) {
-      const issue = readIssueNumber({ prefixes, target });
-
-      if (issue !== undefined) {
-        linked.add(issue);
-      }
-    }
-
-    const prose =
-      definition === undefined
-        ? maskLinks(content).replaceAll(REFERENCE_LINK, (link) =>
-            " ".repeat(link.length)
-          )
-        : "";
-
-    for (const match of prose.matchAll(ISSUE_REFERENCE)) {
-      const issue = readIssue(match.slice(1).join(""));
-
-      if (!mentions.has(issue)) {
-        mentions.set(issue, line);
-      }
-    }
-  }
-
-  return [...mentions].flatMap(([issue, line]) =>
-    linked.has(issue)
-      ? []
-      : [
-          {
-            line,
-            message: `#${issue} isn't linked; add [#${issue}](${url}${issue}) to the record's links`,
-          },
-        ]
-  );
-}
-
-/**
  * Report the first top-level key out of the order `key-order` lists: the key
  * that belongs where another sits.
  */
@@ -999,41 +886,6 @@ function readIndexRecord(file: CheckedFile): IndexRecord[] {
           title: summary.title,
         },
       ];
-}
-
-/** Read an issue's digits as its number, without leading zeros. */
-function readIssue(digits: string): string {
-  return digits.replace(/^0+(?=\d)/u, "");
-}
-
-/**
- * Read the issue a link target points to under one of `issue-links`'
- * prefixes: its `url`, or its `pull/` twin, since GitHub redirects an issue's
- * URL and a pull request's to each other.
- */
-function readIssueNumber(params: {
-  /**
-   * The URLs an issue's number may follow.
-   *
-   * @example `["https://github.com/o/r/issues/"]`
-   */
-  prefixes: readonly string[];
-
-  /**
-   * The link's target.
-   *
-   * @example "https://github.com/o/r/pull/12#discussion_r1"
-   */
-  target: string;
-}): string | undefined {
-  const { prefixes, target } = params;
-  const prefix = prefixes.find((known) => target.startsWith(known));
-  const issue =
-    prefix === undefined
-      ? undefined
-      : ISSUE_NUMBER.exec(target.slice(prefix.length))?.groups?.number;
-
-  return issue === undefined ? undefined : readIssue(issue);
 }
 
 /** Read a turned-on rule's options against its own shape. */

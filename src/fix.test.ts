@@ -20,6 +20,9 @@ const { repo } = useTestRepo();
 /** Whether the tests run as root, who can write a read-only file. */
 const isRoot = process.getuid?.() === 0;
 
+/** The issue URL the `issue-links` fixes name. */
+const ISSUES = "https://github.com/o/r/issues/";
+
 /** A concept whose tags are out of order. */
 const UNSORTED = record(["type: Decision", "tags: [b, a]"]);
 
@@ -133,6 +136,116 @@ describe("applyFixes", () => {
             filePath: "kb/a.md",
             originalText: UNSORTED,
             text: record(["type: Decision", "tags: [a, b]"]),
+          },
+        ],
+      },
+    });
+  });
+
+  test("links a record's issues, and sorts its tags", () => {
+    // Given - a record with an unlinked issue and unsorted tags
+    const text = `${UNSORTED}See #12.\n`;
+
+    repo.write("kb/a.md", text);
+
+    // When - fixing both findings
+    const fixed = applyFixes({
+      bundles: [readBundle(["kb/a.md"])],
+      context: buildContext(),
+      findings: [
+        finding({ path: "kb/a.md", rule: "issue-links" }),
+        finding({ path: "kb/a.md", rule: "tags-sorted" }),
+      ],
+      houseRules: {
+        "issue-links": { level: "error", url: ISSUES },
+        "tags-sorted": "warn",
+      },
+    });
+
+    // Then - one write with both fixes
+    const expected = `${record(["type: Decision", "tags: [a, b]"])}See [#12].\n\n[#12]: ${ISSUES}12\n`;
+
+    expect(fixed).toStrictEqual({
+      isOk: true,
+      value: {
+        refusals: [],
+        written: [{ filePath: "kb/a.md", originalText: text, text: expected }],
+      },
+    });
+    expect(repo.read("kb/a.md")).toBe(expected);
+  });
+
+  test("sorts a record's tags when its issues can't be linked", () => {
+    // Given - an issue whose label links elsewhere, and unsorted tags
+    const text = `${UNSORTED}See #12.\n\n[#12]: https://x.test/12\n`;
+
+    repo.write("kb/a.md", text);
+
+    // When - fixing both findings
+    const fixed = applyFixes({
+      bundles: [readBundle(["kb/a.md"])],
+      context: buildContext(),
+      findings: [
+        finding({ path: "kb/a.md", rule: "issue-links" }),
+        finding({ path: "kb/a.md", rule: "tags-sorted" }),
+      ],
+      houseRules: {
+        "issue-links": { level: "error", url: ISSUES },
+        "tags-sorted": "warn",
+      },
+    });
+
+    // Then - the link refused, the tags sorted
+    expect(fixed).toStrictEqual({
+      isOk: true,
+      value: {
+        refusals: [
+          "kb/a.md: [#12] is defined already, as a link somewhere else; link #12 by hand",
+        ],
+        written: [
+          {
+            filePath: "kb/a.md",
+            originalText: text,
+            text: text.replace("tags: [b, a]", "tags: [a, b]"),
+          },
+        ],
+      },
+    });
+  });
+
+  test("links a record's issues when its tags can't be sorted", () => {
+    // Given - an unlinked issue, and unsorted tags with an anchor
+    const text = `${record(["type: Decision", "tags: &t [b, a]"])}See #12.\n`;
+
+    repo.write("kb/a.md", text);
+
+    // When - fixing both findings
+    const fixed = applyFixes({
+      bundles: [readBundle(["kb/a.md"])],
+      context: buildContext(),
+      findings: [
+        finding({ path: "kb/a.md", rule: "issue-links" }),
+        finding({ path: "kb/a.md", rule: "tags-sorted" }),
+      ],
+      houseRules: {
+        "issue-links": { level: "error", url: ISSUES },
+        "tags-sorted": "warn",
+      },
+    });
+
+    // Then - the tags refused, the issue linked
+    expect(fixed).toStrictEqual({
+      isOk: true,
+      value: {
+        refusals: [expect.stringMatching(/^kb\/a\.md: /u) as string],
+        written: [
+          {
+            filePath: "kb/a.md",
+            originalText: text,
+            text: text.replace(
+              "See #12.\n",
+              `See [#12].\n\n[#12]: ${ISSUES}12\n`
+            ),
           },
         ],
       },

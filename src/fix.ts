@@ -6,9 +6,12 @@
  *   `okf.rules` turns on decide what it touches, and under `--changed` so
  *   does the scope `check.ts` reports on.
  *
- * - A record's fixes, sorted tags, a block `tags` list, sorted sources and
- *   the key order, go through `formatRecord`, which moves text by position
- *   and never edits `generated` or `verified`.
+ * - A record's frontmatter fixes, sorted tags, a block `tags` list, sorted
+ *   sources and the key order, go through `formatRecord`, which moves text
+ *   by position and never edits `generated` or `verified`.
+ *
+ * - An unlinked issue in a record's body is linked reference-style by
+ *   `linkIssues`, before the frontmatter fixes, which read its result.
  *
  * - An index's fix writes the index the finding judged whole, as `okf index`
  *   would, so its other stale lines and its tag index are synced too.
@@ -26,6 +29,7 @@ import type { BundleContext } from "./run-context.ts";
 import { formatRecord } from "./frontmatter/format.ts";
 import { judgeIndexes } from "./house-rules.ts";
 import { planIndexSyncs } from "./index-command.ts";
+import { linkIssues } from "./issue-links.ts";
 import { describeError } from "./output.ts";
 import { findLinkedPath, isRecordUnchanged, writeRecords } from "./repo.ts";
 
@@ -54,8 +58,9 @@ const INDEX_RULES: Readonly<Record<IndexDrift["kind"], keyof HouseRules>> = {
   stale: "index-entry-stale",
 };
 
-/** The house rules whose findings `formatRecord` clears. */
+/** The house rules whose findings a record's own fixes clear. */
 const RECORD_RULES: ReadonlySet<string> = new Set<keyof HouseRules>([
+  "issue-links",
   "key-order",
   "sources-sorted",
   "tags-layout",
@@ -223,11 +228,13 @@ function findWriteProblem(params: {
 }
 
 /**
- * Plan each record's fixes from its findings: sort its tags, write them as a
- * block list, sort its sources, and order its keys, each as its rule's
- * options say.
+ * Plan each record's fixes from its findings: link its issues, sort its tags,
+ * write them as a block list, sort its sources, and order its keys, each as
+ * its rule's options say.
  *
  * - `tags-layout` has a fix only for `block`; a flow list stays a finding.
+ *
+ * - A fix that's refused leaves the record's other fixes to be made.
  */
 function planRecordFixes(params: {
   /** The checked bundles, whose records the fixes plan for. @example [] */
@@ -255,6 +262,7 @@ function planRecordFixes(params: {
 } {
   const { bundles, findings, houseRules } = params;
   const isBlockLayout = houseRules["tags-layout"]?.layout === "block";
+  const issuesUrl = houseRules["issue-links"]?.url;
   const keyOrder = houseRules["key-order"]?.order;
   const rulesByPath = new Map<string, Set<string>>();
 
@@ -269,36 +277,51 @@ function planRecordFixes(params: {
 
   const edits: RecordEdit[] = [];
   const refusals: string[] = [];
-  for (const { filePath, text } of bundles.flatMap((bundle) => bundle.files)) {
+  for (const file of bundles.flatMap((bundle) => bundle.files)) {
+    const { filePath } = file;
     const rules = rulesByPath.get(filePath) ?? new Set<string>();
     const shouldBlockTags = isBlockLayout && rules.has("tags-layout");
     const shouldSortSources = rules.has("sources-sorted");
     const shouldSortTags = rules.has("tags-sorted");
     const shouldOrderKeys = rules.has("key-order");
+    let { text } = file;
 
-    if (
-      !shouldBlockTags &&
-      !shouldSortSources &&
-      !shouldSortTags &&
-      !shouldOrderKeys
-    ) {
-      continue;
+    // The rule reports only while it's on, so a finding means a `url`.
+    if (rules.has("issue-links") && issuesUrl !== undefined) {
+      const linked = linkIssues({ file, url: issuesUrl });
+
+      if (linked.isOk) {
+        text = linked.value;
+      } else {
+        refusals.push(`${filePath}: ${linked.reason}`);
+      }
     }
 
-    const formatted = formatRecord({
-      keyOrder: shouldOrderKeys ? keyOrder : undefined,
-      shouldBlockTags,
-      shouldSortSources,
-      shouldSortTags,
-      text,
-    });
+    if (
+      shouldBlockTags ||
+      shouldSortSources ||
+      shouldSortTags ||
+      shouldOrderKeys
+    ) {
+      const formatted = formatRecord({
+        keyOrder: shouldOrderKeys ? keyOrder : undefined,
+        shouldBlockTags,
+        shouldSortSources,
+        shouldSortTags,
+        text,
+      });
 
-    // Each finding names a change the fix makes, so a fix that succeeds
-    // always changes the text.
-    if (formatted.isOk) {
-      edits.push({ filePath, originalText: text, text: formatted.text });
-    } else {
-      refusals.push(`${filePath}: ${formatted.reason}`);
+      if (formatted.isOk) {
+        text = formatted.text;
+      } else {
+        refusals.push(`${filePath}: ${formatted.reason}`);
+      }
+    }
+
+    // Each finding names a change its fix makes, so a record whose fixes
+    // were all refused is the only one left as it was.
+    if (text !== file.text) {
+      edits.push({ filePath, originalText: file.text, text });
     }
   }
 

@@ -76,12 +76,15 @@ run only as \`okf.rules\` in package.json turns each on: warn or error.
 
 --fix, or \`okf format\`, first fixes the house-rule findings that have
 one obvious fix: unsorted tags, a flow tags list under tags-layout block,
-sources out of order by id, keys out of key-order's order, and index
-lines okf index would rewrite.
-It moves text as written and never edits generated or verified, so a
-sign-off still holds. An index fix writes the whole index as okf index
-would. Under --changed it fixes only the files the branch changed, and
-their indexes. A file it can't fix safely is named, and keeps its
+sources out of order by id, keys out of key-order's order, index lines
+okf index would rewrite, and an unlinked issue, which it links as [#N]
+with a definition at the end of the record.
+It moves text as written and never edits generated or verified. A
+frontmatter fix keeps a sign-off holding; a linked issue changes the
+body, so re-stamp a signed-off record with okf touch and sign it off
+again. An index fix writes the whole index as okf index would. Under
+--changed it fixes only the files the branch changed, and their
+indexes. A file it can't fix safely is named, and keeps its
 findings, which decide the exit code. Then it reports what's left. It
 commits nothing.
 
