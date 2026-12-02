@@ -23,6 +23,9 @@ sources:
   - id: index-sync
     resource: ../../src/index-sync.ts
     title: src/index-sync.ts, the rewrite of one index.md
+  - id: issue-links
+    resource: ../../src/issue-links.ts
+    title: src/issue-links.ts, the issue-links rule and its fix
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -32,7 +35,7 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:45:29Z }
 verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
 ---
@@ -43,7 +46,7 @@ Repos enforce conventions the spec leaves open by hand: tags from one vocabulary
 
 ## Decision
 
-As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/spec-rules.ts`[^spec-rules], `src/index-sync.ts`[^index-sync], and `src/config.ts`[^config]:
+As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules], `src/index-sync.ts`[^index-sync], and `src/config.ts`[^config]:
 
 - **Every house rule is off until `okf.rules` names it**, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
 - **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in the `okf` block of `package.json`.
@@ -68,11 +71,11 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/spec-rules.ts`[^
 - **What counts as citing an issue:** a `#N` in the body, outside code, not right after a letter, a digit, a `/`, a `#` or `&`, and not followed by a letter, a digit, or a `-` and one of those.
   - So an anchor such as `a.md#2`, `C#3`, an entity such as `&#4;`, and `owner/repo#5`, which names another repo's issue, aren't citations.
   - Emphasis such as `_#12_` and a range such as `#12-#14` still cite it.
-  - A `#N` inside a link's text, inline, full or collapsed reference-style, points where its link does, so it's never reported; a reference definition, `[label]: url`, and an autolink, `<url>`, link like an inline link.
+  - A `#N` inside a link's text, inline, full, collapsed or shortcut reference-style, points where its link does, so it's never reported; a reference-style link is a link only when the record defines its label, as of #211; a reference definition, `[label]: url`, and an autolink, `<url>`, link like an inline link, but not inside HTML, such as a comment, as of #211.
   - **Rejected:** reading bare URLs and HTML anchors as links. Records link in Markdown, and recognizing a bare URL's end is guesswork.
   - The frontmatter isn't read: a `sources` entry citing an issue is evidence for a claim, while the Links section is where a reader follows the issue.
   - Each issue is reported once, on the line of its first mention, since one Links line clears them all.
-- **`okf check --fix` doesn't fix `issue-links`.** The line it would add to `## Links` needs a description of what the issue settled, which only the record's author can write.
+- **`okf check --fix` links an unlinked issue reference-style, as `[#N]` with its definition at the end of the record**, since #211 (see [What okf check --fix fixes, and how it writes](fixes.md)); it adds no `## Links` line, which needs a description of what the issue settled, which only the record's author can write.
   - **Rejected:** adding `- [#N](url)` with no description. It would pass the rule with a line that says nothing, in a section another tool doesn't own.
 - **The vocabulary is `tags-vocabulary`'s own option**, a list in `package.json`.
   - **Rejected:** reading it from the tag index in `index.md`. `okf index` adds every tag a record carries there, so it would never refuse one.
@@ -100,7 +103,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/spec-rules.ts`[^
 
 ## Consequences
 
-- `okf check --fix` fixes what these rules find where the fix is mechanical, such as sorted tags and `tags-layout: block` (see [What okf check --fix fixes, and how it writes](fixes.md)).
+- `okf check --fix` fixes what these rules find where the fix is mechanical, such as sorted tags, `tags-layout: block` and an unlinked issue (see [What okf check --fix fixes, and how it writes](fixes.md)).
 - The okf-record skill's tag audit reads `tags-count`'s findings to find sparse records when the rule is on, and otherwise counts each record's tags itself (#66).
 - The other path fields `validate.py` checks, `resource`, `computation`, `executor.resource` and `attester.resource`, wait; `T008` already fails a missing `sources[].resource` in the repo.
 
@@ -113,6 +116,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/spec-rules.ts`[^
 - [#150](https://github.com/jjloneman/okf-tools/issues/150) — `sources-sorted`.
 - [#167](https://github.com/jjloneman/okf-tools/pull/167) — the PR whose review found `#160` unlinked.
 - [#168](https://github.com/jjloneman/okf-tools/issues/168) — `issue-links`.
+- [#211] — fixing `issue-links` with a reference-style link.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -124,4 +128,8 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/spec-rules.ts`[^
 
 [^index-sync]: `src/index-sync.ts`, the rewrite of one `index.md`.
 
+[^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
+
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
+
+[#211]: https://github.com/jjloneman/okf-tools/issues/211

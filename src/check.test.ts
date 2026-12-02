@@ -817,6 +817,7 @@ describe("runCheck --fix", () => {
   /** Every fixable house rule, turned on. */
   const FIXABLE: HouseRules = {
     "index-entry-missing": "error",
+    "issue-links": { level: "error", url: "https://github.com/o/r/issues/" },
     "key-order": { level: "warn", order: ["type", "title", "tags"] },
     "tags-layout": { layout: "block", level: "warn" },
     "tags-sorted": "error",
@@ -827,13 +828,13 @@ describe("runCheck --fix", () => {
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write(
       "kb/z.md",
-      record([
+      `${record([
         "tags: [c, a, b] # kept",
         "title: A",
         "type: Decision",
         "x-acme-owner: data-team",
         "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-      ])
+      ])}See #12.\n`
     );
 
     // When - checking with --fix
@@ -848,7 +849,7 @@ describe("runCheck --fix", () => {
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
     expect(repo.read("kb/z.md")).toBe(
-      record([
+      `${record([
         "type: Decision",
         "title: A",
         "tags: # kept",
@@ -857,9 +858,18 @@ describe("runCheck --fix", () => {
         "  - c",
         "x-acme-owner: data-team",
         "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-      ])
+      ])}See [#12].\n\n[#12]: https://github.com/o/r/issues/12\n`
     );
     expect(repo.read("kb/index.md")).toContain("[A](z.md)");
+
+    // When - fixing again
+    infos.length = 0;
+    check({ houseRules: FIXABLE, isFix: true });
+
+    // Then - nothing left to fix
+    expect(infos).toStrictEqual([
+      "2 files checked: 0 errors, 0 warnings, 0 info.",
+    ]);
   });
 
   test("prints the fixes on stderr beside a JSON report", () => {
