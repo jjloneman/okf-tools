@@ -453,7 +453,16 @@ function readIssues(params: {
   const isDefined = (label: string): boolean =>
     definedLabels.has(normalizeLabel(label));
 
-  for (const { inline, isInHtmlBlock, line, markdown, offset, raw } of lines) {
+  for (const {
+    inline,
+    isBlank,
+    isInHtmlBlock,
+    isInOpenTag,
+    line,
+    markdown,
+    offset,
+    raw,
+  } of lines) {
     const definition = LINK_DEFINITION.exec(markdown)?.groups?.target;
     const targets = [
       ...readLinkTargets(markdown),
@@ -505,15 +514,14 @@ function readIssues(params: {
           // Code is blanked out of the line, so its indent is read from the
           // line as written.
           isCodeIndent: CODE_INDENT.test(raw),
-          isHtml: isInHtmlBlock,
+          isHtml: isInHtmlBlock || isInOpenTag,
           openBrackets: openBrackets + countBrackets(prose.slice(0, start)),
         }),
       });
     }
 
     // A blank line ends a paragraph, and with it any link text left open.
-    openBrackets =
-      inline.trim() === "" ? 0 : openBrackets + countBrackets(prose);
+    openBrackets = isBlank ? 0 : openBrackets + countBrackets(prose);
   }
 
   return { definedLabels, linked, mentions };

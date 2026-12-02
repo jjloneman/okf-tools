@@ -17,8 +17,23 @@ export type MarkdownLine = {
    */
   inline: string;
 
+  /**
+   * Whether it's blank once its code is blanked out, which ends a paragraph.
+   *
+   * @example false
+   */
+  isBlank: boolean;
+
   /** Whether it's inside an HTML block. @example false */
   isInHtmlBlock: boolean;
+
+  /**
+   * Whether part of it is inside an HTML tag that runs past its line, which
+   * it leaves as written, since it can't tell such a tag from text for sure.
+   *
+   * @example false
+   */
+  isInOpenTag: boolean;
 
   /** The 1-based line of the file it came from. @example 12 */
   line: number;
@@ -30,6 +45,9 @@ export type MarkdownLine = {
   raw: string;
 };
 
+/** What a line's HTML leaves open past it: a comment or a tag, or nothing. */
+type HtmlOpen = "comment" | "tag" | undefined;
+
 /**
  * A line that opens an HTML block, inside which Markdown isn't read: one of
  * CommonMark's block tags, or a whole line of one tag.
@@ -40,8 +58,11 @@ const HTML_BLOCK_START =
 /** A line that opens an HTML comment block, which ends at its `-->`. */
 const HTML_COMMENT_START = /^ {0,3}<!--/u;
 
-/** An HTML tag, not an autolink, which may run on past its line. */
-const HTML_TAG = /<\/?[a-z][\da-z-]*(?=[\s/>]|$)[^<>]*>?/giu;
+/** An HTML tag, not an autolink, closed on its line. */
+const HTML_TAG = /<\/?[a-z][\da-z-]*(?=[\s/>])[^<>]*>/giu;
+
+/** An HTML tag left open at the end of its line, which may run on past it. */
+const OPEN_TAG = /<\/?[a-z][\da-z-]*(?:\s[^<>]*)?$/iu;
 
 /**
  * Read a body's lines, each with code, HTML tags and HTML comments blanked
@@ -50,6 +71,9 @@ const HTML_TAG = /<\/?[a-z][\da-z-]*(?=[\s/>]|$)[^<>]*>?/giu;
  * - A block a tag opens ends at a blank line, and one a comment opens ends
  *   at the line that closes it, as CommonMark reads them.
  *
+ * - A comment or a tag inside a paragraph ends with it, at a blank line,
+ *   since inline HTML can't run past one.
+ *
  * - Masking keeps every offset, so each line's offset in the text is the
  *   sum of the lengths before it.
  */
@@ -57,20 +81,22 @@ export function readMarkdownLines(text: string): MarkdownLine[] {
   const bodyStart = findBodyStart(text);
   const firstLine = text.slice(0, bodyStart).split("\n").length;
   let block: "blank" | "comment" | undefined;
-  let isInComment = false;
+  let open: HtmlOpen;
   let offset = bodyStart;
 
   return splitLines(maskCode(text.slice(bodyStart))).map(
     ({ content, ending }, index) => {
       const start = offset;
+      const isBlank = content.trim() === "";
 
       offset += content.length + ending.length;
 
-      if (block === "blank" && content.trim() === "") {
-        block = undefined;
+      if (isBlank) {
+        block = block === "comment" ? block : undefined;
+        open = block === "comment" ? open : undefined;
       }
 
-      if (block === undefined && !isInComment) {
+      if (block === undefined && open === undefined) {
         if (HTML_COMMENT_START.test(content)) {
           block = "comment";
         } else if (HTML_BLOCK_START.test(content)) {
@@ -79,17 +105,19 @@ export function readMarkdownLines(text: string): MarkdownLine[] {
       }
 
       const isInHtmlBlock = block !== undefined;
-      const html = maskHtml({ content, isInComment });
+      const html = maskHtml({ content, open });
 
-      isInComment = html.isInComment;
+      open = html.open;
 
-      if (block === "comment" && !isInComment) {
+      if (block === "comment" && open !== "comment") {
         block = undefined;
       }
 
       return {
         inline: html.masked,
+        isBlank,
         isInHtmlBlock,
+        isInOpenTag: html.isInOpenTag,
         line: firstLine + index,
         offset: start,
         raw: text.slice(start, start + content.length),
@@ -99,46 +127,62 @@ export function readMarkdownLines(text: string): MarkdownLine[] {
 }
 
 /**
- * Blank out a line's HTML, its tags and its comments, keeping every offset,
- * and say whether a comment runs on past it.
+ * Blank out a line's HTML, its closed tags and its comments, keeping every
+ * offset, and say what it leaves open past the line.
  */
 function maskHtml(params: {
   /** The line. @example `"<!-- #12 -->"` */
   content: string;
 
-  /** Whether a comment from an earlier line is still open. @example false */
-  isInComment: boolean;
+  /** What an earlier line left open. @example undefined */
+  open: HtmlOpen;
 }): {
-  /** Whether a comment is still open at its end. @example false */
-  isInComment: boolean;
+  /** Whether part of it is inside a tag left open. @example false */
+  isInOpenTag: boolean;
 
   /** The line with its HTML blanked out. @example "            " */
   masked: string;
+
+  /** What it leaves open at its end. @example "comment" */
+  open: HtmlOpen;
 } {
   const { content } = params;
-  let { isInComment } = params;
+  let { open } = params;
+  let isInOpenTag = false;
   let masked = "";
   let index = 0;
 
   while (index < content.length) {
-    if (isInComment) {
+    if (open === "comment") {
       const close = content.indexOf("-->", index);
       const end = close === -1 ? content.length : close + "-->".length;
 
       masked += " ".repeat(end - index);
-      isInComment = close === -1;
+      open = close === -1 ? open : undefined;
+      index = end;
+    } else if (open === "tag") {
+      const close = content.indexOf(">", index);
+      const end = close === -1 ? content.length : close + 1;
+
+      masked += content.slice(index, end);
+      isInOpenTag = true;
+      open = close === -1 ? open : undefined;
       index = end;
     } else {
-      const open = content.indexOf("<!--", index);
-      const end = open === -1 ? content.length : open;
-
-      masked += content
+      const comment = content.indexOf("<!--", index);
+      const end = comment === -1 ? content.length : comment;
+      const text = content
         .slice(index, end)
         .replaceAll(HTML_TAG, (tag) => " ".repeat(tag.length));
-      isInComment = open !== -1;
+
+      const tagOpen: HtmlOpen = OPEN_TAG.test(text) ? "tag" : undefined;
+
+      masked += text;
+      open = comment === -1 ? tagOpen : "comment";
+      isInOpenTag ||= open === "tag";
       index = end;
     }
   }
 
-  return { isInComment, masked };
+  return { isInOpenTag, masked, open };
 }

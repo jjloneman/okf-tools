@@ -152,6 +152,16 @@ describe("checkIssueLinks", () => {
       text: `${CONCEPT}\n<div>\nSee #12\n</div>\n`,
     },
     {
+      description: "an issue after a comment left open in a paragraph",
+      expected: [11],
+      text: `${CONCEPT}\nWrite <!-- to open one.\n\nSee #12.\n`,
+    },
+    {
+      description: "an issue after text that only looks like a tag",
+      expected: [9],
+      text: `${CONCEPT}\nWhen count <limit we see #12.\n`,
+    },
+    {
       description: "a number written with a leading zero",
       expected: [],
       text: `${CONCEPT}\n#012\n\n[#12](${ISSUES}12)\n`,
@@ -445,6 +455,19 @@ describe("linkIssues", () => {
       description: "a number in brackets that may be a link's text",
       reason: risk({ why: "it's inside brackets, which may be a link's text" }),
       text: `${CONCEPT}\nAs [the review #12] said.\n`,
+    },
+    {
+      description: "a number in a tag that runs past its line",
+      reason: risk({ line: 10, why: "it's inside HTML" }),
+      text: `${CONCEPT}\n<img src="a.png"\n alt="#12">\n`,
+    },
+    {
+      description: "a number in link text past a line of inline HTML",
+      reason: risk({
+        line: 11,
+        why: "it's inside brackets, which may be a link's text",
+      }),
+      text: `${CONCEPT}\n[see\n<span></span>\n#12 here](https://x.test)\n`,
     },
   ])("refuses $description", ({ reason, text }) => {
     // When - linking its issues

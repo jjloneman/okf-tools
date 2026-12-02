@@ -14,14 +14,18 @@ describe("readMarkdownLines", () => {
     expect(lines).toStrictEqual([
       {
         inline: "See     .",
+        isBlank: false,
         isInHtmlBlock: false,
+        isInOpenTag: false,
         line: 4,
         offset: 26,
         raw: "See `#1`.",
       },
       {
         inline: "Done.",
+        isBlank: false,
         isInHtmlBlock: false,
+        isInOpenTag: false,
         line: 5,
         offset: 37,
         raw: "Done.",
@@ -39,6 +43,75 @@ describe("readMarkdownLines", () => {
 
     // Then - only the text outside them is left
     expect(inline).toStrictEqual(["See    #1    .        ", "       #4"]);
+  });
+
+  test("counts a byte order mark as the file's, not its first line's", () => {
+    // Given - a body with a byte order mark and no frontmatter
+    const text = "\uFEFFSee #12.";
+
+    // When - reading its lines
+    const [first] = readMarkdownLines(text);
+
+    // Then - the line starts after the mark
+    expect(first).toMatchObject({ line: 1, offset: 1, raw: "See #12." });
+  });
+
+  test("ends a comment inside a paragraph at a blank line", () => {
+    // Given - a comment opened mid-line and never closed
+    const text = "Write <!-- to open one.\n\nSee #12.\n";
+
+    // When - reading its lines
+    const inline = readMarkdownLines(text).map((line) => line.inline);
+
+    // Then - the text after the blank line is read
+    expect(inline).toStrictEqual(["Write                  ", "", "See #12."]);
+  });
+
+  test.each([
+    {
+      description: "text that only looks like a tag's start",
+      expected: [true],
+      text: "When count <limit we see #12.\n",
+    },
+    {
+      description: "a tag over two lines, up to its >",
+      expected: [true, true, false],
+      text: '<img src="a.png"\n alt="#12"> done\nSee #13\n',
+    },
+    {
+      description: "a tag over three lines, up to its >",
+      expected: [true, true, true],
+      text: '<img src="a.png"\n alt="#12"\n title="x">\n',
+    },
+    {
+      description: "a tag left open, up to a blank line",
+      expected: [true, false, false],
+      text: "<img src=a.png\n\nSee #12\n",
+    },
+  ])("keeps $description as written, marked open", ({ expected, text }) => {
+    // When - reading its lines
+    const lines = readMarkdownLines(text);
+
+    // Then - nothing blanked, and which lines a tag left open touches
+    expect(lines.map(({ inline, raw }) => inline === raw)).toStrictEqual(
+      expected.map(() => true)
+    );
+    expect(lines.map(({ isInOpenTag }) => isInOpenTag)).toStrictEqual(expected);
+  });
+
+  test("reads a line of only inline HTML as not blank", () => {
+    // Given - a paragraph with a line holding only a tag pair
+    const text = "[see\n<span></span>\n#12 here](https://x.test)\n";
+
+    // When - reading its lines
+    const lines = readMarkdownLines(text);
+
+    // Then - no line ends the paragraph
+    expect(lines.map(({ isBlank }) => isBlank)).toStrictEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   test.each([
