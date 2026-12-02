@@ -23,7 +23,7 @@ import type { CheckedFile, RuleHit } from "./check-engine.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readMarkdownLines } from "./markdown-lines.ts";
-import { maskLinks, readLinkTargets, readParsed } from "./spec-rules.ts";
+import { maskLinks, readLinkTargets, readParsed } from "./spec-readers.ts";
 import { readCurrentEvents } from "./trust-rules.ts";
 
 /** A `#N` in a record's body, outside code and links. */

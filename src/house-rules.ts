@@ -26,7 +26,7 @@ import type {
   RuleHit,
 } from "./check-engine.ts";
 import type { IndexDrift, IndexRecord } from "./index-sync.ts";
-import type { ParsedFile } from "./spec-rules.ts";
+import type { ParsedFile } from "./spec-readers.ts";
 
 import { readNodeLine } from "./check-engine.ts";
 import { orderKeyNames } from "./frontmatter/format.ts";
@@ -43,7 +43,7 @@ import {
   readProseLines,
   readSourceIds,
   withConcept,
-} from "./spec-rules.ts";
+} from "./spec-readers.ts";
 
 /** How loud a house rule is once turned on. */
 export type HouseLevel = (typeof HOUSE_LEVELS)[number];
