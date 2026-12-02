@@ -86,6 +86,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `spec/upstream.json` — the pin: the upstream spec okf-tools supports.
 - `docs/decisions/` — the repo's own OKF bundle of design decisions (see [Design decisions](#-design-decisions)).
 - `docs/references/` — the repo's OKF v0.3 bundle of dated reference records, such as the landscape of other OKF tools, each with a `stale_after` (see [References](#-references)).
+- `assets/` — the logo and the social preview card: `logo.svg` and `social-preview.svg` are the hand-written sources, and each `.png` beside them is a render of its SVG, so a change to an SVG renders its PNG again in the same PR; the logo's shapes are drawn in both SVGs, so a change to the logo edits both and exports both PNGs again, as the record says (see [How the logo and the social preview are designed](docs/decisions/logo.md)).
 - `test/repo.ts` — scratch git repos, fabricated records, and the shared `VERIFIED_BY` for the tests, imported as `#test/repo`.
 - `test/sign-off.ts` — a fake GitHub and a scratch pull request checkout for `okf sign-off`'s tests, imported as `#test/sign-off`.
 - `test/spec-watch.ts` — a fake `fetch` that answers for GitHub and ntfy, and a fabricated upstream, for the spec watch's tests, imported as `#test/spec-watch`.
@@ -112,6 +113,11 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - **TSDoc every export**, and give every property of a named type its own doc comment with one `@example`.
   - `jsdoc/require-jsdoc` fails a missing one on an export, a function declaration, a top-level `const` or `let`, or any property of a type, an inline literal's included, such as a function's object parameter or a return type; it can't tell whether the doc is right, so a reviewer still reads it.
 - **American English** in all prose.
+- **An issue or PR number in a Markdown file is a reference-style link**, such as `[#10]`, defined once at the bottom of the file, after any footnotes, as `[#10]: https://github.com/jjloneman/okf-tools/issues/10`, or `/pull/<n>` for a PR, since GitHub links a bare `#10` only in issues, PRs and commits.
+  - Leave numbers in frontmatter, code blocks and inline code as they are.
+  - Another repo's number links to that repo, as `[safe-fns#190]`.
+  - A changeset's summary is the exception: it is copied into `CHANGELOG.md`, where no definition follows it, so it names an issue in plain text.
+  - A record written before this rule links inline, as `[#10](https://…)`, until it is next edited.
 
 ## ✍️ Commit conventions
 
@@ -129,9 +135,9 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 | `refactor` | 🏗️      | refactor                           |
 | `test`     | 🧪      | tests                              |
 
-- **Branches**: `feature/`, `bugfix/`, or `release/`, then `gh-<n>-` for the issue, then a kebab-case slug (`feature/gh-1-extract-okf-verify`).
+- **Branches**: `feature/`, `bugfix/`, `release/`, or `chore/` for everything else, then `gh-<n>-` for the issue, then a kebab-case slug (`feature/gh-1-extract-okf-verify`).
 - **Stale branches**: `pnpm prune-branches` lists the local branches whose remote branch is gone, and deletes nothing; `pnpm prune-branches:force` deletes them all, unpushed commits included, so read the list first, and an agent runs it only with the owner's confirmation (see [Deleting things](#-deleting-things)).
-- **Issues and PRs** are assigned to `jjloneman` and labeled with a type (`✨ feature`, `🐞 bug`, `📦 dependencies`, or `💡 idea` for a product review's ideas); spell the emoji-prefixed labels exactly.
+- **Issues and PRs** are assigned to `jjloneman` and labeled with a type (`✨ feature`, `🐞 bug`, `📝 documentation`, `📦 dependencies`, or `💡 idea` for a product review's ideas), or left unlabeled when none fits, as for a chore; spell the emoji-prefixed labels exactly.
 - **PRs are squash-merged**, so the PR title becomes the commit on `main`.
 - **`main` is protected** by [.github/rulesets/main.json](.github/rulesets/main.json): changes land through a squash-merged PR, unresolved review threads block the merge, every CI job must pass, and there are no force pushes or deletion. After editing the file, reapply it with `gh api --method PUT repos/jjloneman/okf-tools/rulesets/<id> --input .github/rulesets/main.json`.
 - **AI-written text on GitHub opens with a disclaimer banner**: `> **🤖 Disclaimer**: This description was generated with AI. (**Model**: _<model name and version>_)`, with "comment" in place of "description" for a comment.
@@ -173,7 +179,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `release.yml` runs on every push to `main` (see below).
 - `spec-watch.yml` runs daily and on demand, never on a PR (see [Spec watch](#-spec-watch)).
 - `product-review-reminder.yml` runs weekly and on demand, never on a PR (see [Product review](#-product-review)).
-- **Keep logic out of workflow YAML.** A step's `run` holds only calls and the plumbing between them: building arguments, and passing a file or an output to the next step. Anything that parses, calls an API, or decides something goes in a tested command under `src/` or a script under `scripts/`, under the coverage gate, as the owner asked in review on PR #147.
+- **Keep logic out of workflow YAML.** A step's `run` holds only calls and the plumbing between them: building arguments, and passing a file or an output to the next step. Anything that parses, calls an API, or decides something goes in a tested command under `src/` or a script under `scripts/`, under the coverage gate, as the owner asked in review on PR [#147].
   - No inline `actions/github-script` or long `run` blocks: code in YAML isn't linted, typechecked, or tested, and a reviewer reads it without the tests beside it.
   - A reusable workflow such as `okf-check.yml` can't load a file from this repo, since it runs in the caller's checkout, so its logic ships in the package as an `okf` command, such as `okf review-comments`; `spec-watch.yml` runs `scripts/spec-watch/bin.ts`.
 - Every action is pinned to an exact `vX.Y.Z`, or, in `okf-sign-off.yml`, whose job holds the app's private key and a token that can push, to the commit SHA of one, the tag in a comment (`@<sha> # vX.Y.Z`), since a tag can be moved; and every job declares its own `permissions`, but `okf-check.yml`'s review comments job.
@@ -273,3 +279,5 @@ Why the package works the way it does is recorded in [docs/decisions/](docs/deci
 ## 🛑 Deleting things
 
 - Confirm with the owner before deleting anything the current task didn't create: files, branches, issues, remote state.
+
+[#147]: https://github.com/jjloneman/okf-tools/pull/147
