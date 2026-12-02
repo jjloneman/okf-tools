@@ -1,9 +1,6 @@
-import { parseArgs } from "node:util";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
-import type { ParsedArgs } from "./shared.ts";
-
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import { findNoPathsProblem, readCommandLine } from "./shared.ts";
 
 /** What an `okf sign-off` run was given: nothing, since its event says all. */
 export type SignOffOptions = Record<string, never>;
@@ -64,36 +61,27 @@ otherwise.
 options:
   --help, -h  print this help`;
 
-/** Read `okf sign-off`'s command line, which takes no arguments. */
+/** `okf sign-off`'s one flag, which `readCommandLine` reads. */
+const SIGN_OFF_FLAGS = {
+  help: { short: "h", type: "boolean" },
+} as const satisfies CommandFlags;
+
+/** Read `okf sign-off`'s command line, which takes no paths or flags. */
 export function parseSignOffArgs(
   args: readonly string[]
 ): ParsedArgs<SignOffOptions> {
-  let parsed: ReturnType<typeof parseSignOffLine>;
+  const read = readCommandLine({ args, flags: SIGN_OFF_FLAGS });
 
-  try {
-    parsed = parseSignOffLine(args);
-  } catch (error) {
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  return parsed.values.help === true
-    ? { kind: "help" }
-    : { kind: "options", options: {} };
-}
-
-/**
- * Run `parseArgs` over `okf sign-off`'s flags.
- *
- * - It throws on an unknown flag or any argument, which the caller turns
- *   into a usage error.
- */
-function parseSignOffLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: false,
-    args: [...args],
-    options: { help: { short: "h", type: "boolean" } },
-    strict: true,
+  const problem = findNoPathsProblem({
+    command: "okf sign-off",
+    positionals: read.line.positionals,
   });
+
+  return problem === undefined
+    ? { kind: "options", options: {} }
+    : { kind: "invalid", message: problem };
 }

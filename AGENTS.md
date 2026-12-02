@@ -28,8 +28,8 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
   - `agent-block.ts` — the agent block's text, `AGENT_BLOCK`, built from `guide.ts`'s rules, which the README's Agents section quotes word for word (a test checks it), and the pure logic that finds the markers and rewrites only what's between them; `findMarkedBlock` finds any pair of marker lines, for the tag index too, and `writeMarkedBlock` writes one, for `.gitattributes` too.
   - `options/` — `okf`'s commands, one file per command, each with its options type, its usage text, and the parser that says which combinations are valid; a new command adds its file and its line in `index.ts`.
     - `index.ts` — `OKF_COMMANDS`, `OKF_USAGE`, and `parseCommand`, which reads `okf`'s first argument; `okf index`'s own file is `index-command.ts`.
-    - `shared.ts` — `ParsedArgs`, the result every parser returns, and the checks several commands share, such as `isHelpAsked` and `findBundlesProblem`.
-    - `check.ts` holds `okf format`'s usage and parser too, since it takes `okf check`'s flags; `verify.ts` holds the verify command's, under `okf verify` and the `okf-verify` alias; `check.ts` and `tags.ts` take their formats from `status.ts`.
+    - `shared.ts` — `ParsedArgs`, the result every parser returns; `readCommandLine`, which runs a strict `parseArgs` over a command's flags and answers `--help` and a refused flag; and the checks several commands share, such as `findBundlesProblem`.
+    - `check.ts` holds `okf format`'s usage and parser too, since it takes `okf check`'s flags; `verify.ts` holds the verify command's, under `okf verify` and the `okf-verify` alias; `check.ts` and `tags.ts` take their formats from `status.ts`, through `readStatusFormat`.
   - `config.ts` — reads the `okf` block of `package.json`, `okf.rules` through `house-rules.ts`, and merges the flags over it.
   - `interactive.ts` and `non-interactive.ts` — the two verify modes.
   - `diff.ts` — `okf diff`; `sign-off-diff.ts` finds what changed in a record since its signer's last sign-off, for it and for the interactive mode.

@@ -1,12 +1,9 @@
-import { parseArgs } from "node:util";
+import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
-import type { ParsedArgs } from "./shared.ts";
-
-import { describeError } from "../output.ts";
 import {
   findBundleFlagProblem,
   findTextProblem,
-  isHelpAsked,
+  readCommandLine,
 } from "./shared.ts";
 
 /** The flags and path an `okf new` run was given. */
@@ -81,25 +78,26 @@ options:
                         (default: \`okf.bundles\` in package.json)
   --help, -h            print this help`;
 
+/** `okf new`'s flags, which `readCommandLine` reads. */
+const NEW_FLAGS = {
+  bundle: { multiple: true, type: "string" },
+  by: { type: "string" },
+  description: { type: "string" },
+  help: { short: "h", type: "boolean" },
+  tag: { multiple: true, type: "string" },
+  title: { type: "string" },
+  type: { type: "string" },
+} as const satisfies CommandFlags;
+
 /** Read `okf new`'s command line into options, or say why it can't run. */
 export function parseNewArgs(args: readonly string[]): ParsedArgs<NewOptions> {
-  let parsed: ReturnType<typeof parseNewLine>;
+  const read = readCommandLine({ args, flags: NEW_FLAGS });
 
-  try {
-    parsed = parseNewLine(args);
-  } catch (error) {
-    // Asking for help is never a usage error, even beside a flag that is.
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
+  const { positionals, values } = read.line;
   const [recordPath, extra] = positionals;
   const bundles = values.bundle ?? [];
   const tags = [...new Set(values.tag ?? [])].sort();
@@ -144,27 +142,4 @@ function findTagProblem(tags: readonly string[]): string | undefined {
   return bad === undefined
     ? undefined
     : `--tag ${JSON.stringify(bad)} can't hold whitespace or a backtick.`;
-}
-
-/**
- * Run `parseArgs` over `okf new`'s flags.
- *
- * - It throws on an unknown flag or a missing value, which the caller turns
- *   into a usage error.
- */
-function parseNewLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: {
-      bundle: { multiple: true, type: "string" },
-      by: { type: "string" },
-      description: { type: "string" },
-      help: { short: "h", type: "boolean" },
-      tag: { multiple: true, type: "string" },
-      title: { type: "string" },
-      type: { type: "string" },
-    },
-    strict: true,
-  });
 }

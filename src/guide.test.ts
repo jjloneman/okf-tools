@@ -80,7 +80,7 @@ describe("okf guide", () => {
     expect(code).toBe(EXIT_CODES.failure);
     expect(infos).toStrictEqual([]);
     expect(errors.join("\n")).toContain(
-      "[okf] okf guide takes no arguments, but was given docs."
+      "[okf] okf guide takes no paths, but was given docs."
     );
     expect(errors.join("\n")).toContain("[okf] usage: okf guide");
   });

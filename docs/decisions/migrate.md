@@ -30,8 +30,8 @@ sources:
     resource: ../../src/options/migrate.ts
     title: src/options/migrate.ts, okf migrate's flags and usage
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T08:53:24Z }
-verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:36Z }
+verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3

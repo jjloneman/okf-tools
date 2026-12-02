@@ -1,9 +1,6 @@
-import { parseArgs } from "node:util";
+import type { CommandFlags, ParsedArgsRefusal } from "./shared.ts";
 
-import type { ParsedArgs } from "./shared.ts";
-
-import { describeError } from "../output.ts";
-import { isHelpAsked } from "./shared.ts";
+import { findNoPathsProblem, readCommandLine } from "./shared.ts";
 
 /** What `okf guide`'s arguments asked for: help, the guide, or nothing valid. */
 export type ParsedGuideArgs =
@@ -15,13 +12,7 @@ export type ParsedGuideArgs =
        */
       kind: "guide";
     }
-  | Extract<
-      ParsedArgs,
-      {
-        /** The arguments asked for help, or aren't valid. @example "help" */
-        kind: "help" | "invalid";
-      }
-    >;
+  | ParsedArgsRefusal;
 
 /** How to call `okf guide`, printed for its `--help` and after a usage error. */
 export const GUIDE_USAGE = `usage: okf guide
@@ -33,44 +24,25 @@ installed version. It reads and writes nothing.
 options:
   --help, -h  print this help`;
 
+/** `okf guide`'s one flag, which `readCommandLine` reads. */
+const GUIDE_FLAGS = {
+  help: { short: "h", type: "boolean" },
+} as const satisfies CommandFlags;
+
 /** Read `okf guide`'s arguments, or say why they can't run. */
 export function parseGuideArgs(args: readonly string[]): ParsedGuideArgs {
-  let parsed: ReturnType<typeof parseGuideCommandLine>;
+  const read = readCommandLine({ args, flags: GUIDE_FLAGS });
 
-  try {
-    parsed = parseGuideCommandLine(args);
-  } catch (error) {
-    return isHelpAsked(args)
-      ? { kind: "help" }
-      : { kind: "invalid", message: describeError(error) };
+  if (read.kind !== "line") {
+    return read;
   }
 
-  const { positionals, values } = parsed;
-
-  if (values.help === true) {
-    return { kind: "help" };
-  }
-
-  const [extra] = positionals;
-
-  return extra === undefined
-    ? { kind: "guide" }
-    : {
-        kind: "invalid",
-        message: `okf guide takes no arguments, but was given ${extra}.`,
-      };
-}
-
-/**
- * Run `parseArgs` over `okf guide`'s one flag.
- *
- * - It throws on an unknown flag, which the caller turns into a usage error.
- */
-function parseGuideCommandLine(args: readonly string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args: [...args],
-    options: { help: { short: "h", type: "boolean" } },
-    strict: true,
+  const problem = findNoPathsProblem({
+    command: "okf guide",
+    positionals: read.line.positionals,
   });
+
+  return problem === undefined
+    ? { kind: "guide" }
+    : { kind: "invalid", message: problem };
 }

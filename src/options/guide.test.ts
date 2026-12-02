@@ -24,7 +24,7 @@ describe("parseGuideArgs", () => {
       description: "a positional argument",
       expected: {
         kind: "invalid",
-        message: "okf guide takes no arguments, but was given verify.",
+        message: "okf guide takes no paths, but was given verify.",
       },
     },
   ])("reads $description", ({ args, expected }) => {

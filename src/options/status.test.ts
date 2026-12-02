@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { parseStatusArgs } from "./status.ts";
+import { parseStatusArgs, readStatusFormat } from "./status.ts";
 
 /** The `okf status` options when no flag is passed. */
 const STATUS_DEFAULTS = {
@@ -81,5 +81,24 @@ describe("parseStatusArgs", () => {
   ])("rejects $description", ({ args, message }) => {
     // When/Then - a usage error saying why
     expect(parseStatusArgs(args)).toStrictEqual({ kind: "invalid", message });
+  });
+});
+
+describe("readStatusFormat", () => {
+  test.each([
+    { description: "no --format", format: undefined, value: "text" },
+    { description: "json", format: "json", value: "json" },
+    { description: "text", format: "text", value: "text" },
+  ])("reads $description", ({ format, value }) => {
+    // When/Then - the format, text by default
+    expect(readStatusFormat(format)).toStrictEqual({ isOk: true, value });
+  });
+
+  test("refuses a format it doesn't print, naming the ones it does", () => {
+    // When/Then - the reason, with every format it takes
+    expect(readStatusFormat("yaml")).toStrictEqual({
+      isOk: false,
+      reason: '--format takes json or text, not "yaml".',
+    });
   });
 });
