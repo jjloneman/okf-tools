@@ -27,10 +27,9 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:37Z }
-verified: { by: human:jjloneman, at: 2026-11-30T09:05:44Z }
-x-okf-restamp-reason: src/options/verify.ts changed
+verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
 ---
 
 # What `--yes` verifies, and how it exits
