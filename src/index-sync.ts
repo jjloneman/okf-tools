@@ -3,6 +3,9 @@
  * line that links to a record from that record's frontmatter, and the tag
  * index between its markers, keeping everything else as written.
  *
+ * - `index-read.ts` reads the body into pieces, and `index-write.ts` writes
+ *   them back.
+ *
  * - A record line is a top-level list item that opens with a link to a
  *   record: `- [Title](file.md) - description`.
  *
