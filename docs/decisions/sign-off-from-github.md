@@ -29,7 +29,7 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T05:29:24Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T07:11:17Z }
 verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
 ---
 
