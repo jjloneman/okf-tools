@@ -1,264 +1,22 @@
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import {
+  changeCited,
+  CITING,
+  MODULE,
+  readImportOnly,
+  writeHelpers,
+} from "#test/import-only";
 import { record, useTestRepo } from "#test/repo";
 
 import type { FileChange, UnseenCommits } from "./check-engine.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
-import { readSourceHistory } from "./check-history.ts";
-import { markImportOnlyPaths, splitImports } from "./import-only.ts";
-import { readSourcePaths } from "./source-rules.ts";
+import { markImportOnlyPaths } from "./import-only.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
-
-/** A record generated in 2026 that cites `src/a.ts`. */
-const CITING = record([
-  "type: Decision",
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-  "sources: [{ resource: ../src/a.ts }]",
-]);
-
-/** A module that imports a helper and calls it. */
-const MODULE = [
-  'import { helper } from "./helper.ts";',
-  "",
-  "export function run(): number {",
-  "  return helper();",
-  "}",
-  "",
-].join("\n");
-
-/**
- * Commit a record citing `src/a.ts` beside the file's first text, then
- * commit the file's second text, as a later change lands.
- */
-function changeCited(params: {
-  /**
-   * The file's text when the record is added.
-   *
-   * @example "export const a = 1;"
-   */
-  before: string;
-
-  /** The file's text after. @example MODULE.replace("./", "./lib/") */
-  now: string;
-}): void {
-  const { before, now } = params;
-
-  repo.write("src/a.ts", before);
-  repo.write("kb/a.md", CITING);
-  repo.commitAll("add the record");
-  repo.write("src/a.ts", now);
-  repo.commitAll("edit a");
-}
-
-/**
- * Read the history of records in the scratch repo, as `okf check` does, and
- * say which cited paths each changed only in where its named imports come
- * from, sorted.
- *
- * @param records - The records, from the repo root.
- */
-function readImportOnly(records: readonly string[]): {
-  /**
-   * Why git couldn't say, one line each.
-   *
-   * @example `["Couldn't tell which sources of kb/a.md …"]`
-   */
-  failures: string[];
-
-  /**
-   * Each record's import-only paths, by its path from the repo root.
-   *
-   * @example `new Map([["kb/a.md", ["src/a.ts"]]])`
-   */
-  importOnly: Map<string, readonly string[]>;
-} {
-  const history = new Map<string, readonly FileChange[]>();
-  const unseen = new Map<string, UnseenCommits>();
-  const cited = records.map((filePath) => {
-    const file = readCheckedFile({
-      bundleDir: "kb",
-      doesExist: (target) => existsSync(path.join(repo.root, target)),
-      filePath,
-      readChanges: (target) => history.get(target) ?? [],
-      text: repo.read(filePath),
-    });
-
-    return { file, paths: readSourcePaths(file) };
-  });
-
-  const failures = readSourceHistory({
-    cited,
-    hasHead: true,
-    history,
-    repoRoot: repo.root,
-    unseen,
-  });
-
-  return {
-    failures,
-    importOnly: new Map(
-      [...unseen].map(([filePath, { importOnlyPaths }]) => [
-        filePath,
-        [...importOnlyPaths].sort(),
-      ])
-    ),
-  };
-}
-
-describe("splitImports", () => {
-  test.each([
-    {
-      description: "a named import",
-      text: 'import { a } from "./a.ts";\nrun(a);\n',
-      want: { bindings: ["a=a"], rest: "\u0000run(a);\n" },
-    },
-    {
-      description: "a default and a namespace import, without semicolons",
-      text: 'import a from "a"\nimport * as b from "b"\nrun(a, b)\n',
-      want: { bindings: ["a=default", "b=*"], rest: "\u0000run(a, b)\n" },
-    },
-    {
-      description: "a default import beside named ones, with no spaces",
-      text: 'import a,{b as c,"d-e" as f}from"a";\nrun(a, c, f);\n',
-      want: {
-        bindings: ["a=default", "c=b", 'f="d-e"'],
-        rest: "\u0000run(a, c, f);\n",
-      },
-    },
-    {
-      description: "type-only imports",
-      text: [
-        'import type { A } from "./a.ts";',
-        'import { type B } from "./b.ts";',
-        'import type C from "./c.ts";',
-        "let a: A | B | C;",
-        "",
-      ].join("\n"),
-      want: {
-        bindings: ["type A=A", "type B=B", "type C=default"],
-        rest: "\u0000let a: A | B | C;\n",
-      },
-    },
-    {
-      description: "default imports named type and from",
-      text: 'import type from "./a.ts";\nimport from from "./b.ts";\nrun(type, from);\n',
-      want: {
-        bindings: ["from=default", "type=default"],
-        rest: "\u0000run(type, from);\n",
-      },
-    },
-    {
-      description: "a multi-line import, and the blank line after it",
-      text: 'import {\n  a,\n  b,\n} from "./a.ts";\n\nrun(a, b);\n',
-      want: { bindings: ["a=a", "b=b"], rest: "\u0000run(a, b);\n" },
-    },
-    {
-      description: "an import with attributes",
-      text: 'import data from "./a.json" with { type: "json" };\nrun(data);\n',
-      want: {
-        bindings: ['data=default { type: "json" }'],
-        rest: "\u0000run(data);\n",
-      },
-    },
-    {
-      description: "an import moved into the code",
-      text: 'foo\nimport { a } from "./a.ts"\n(bar)\n',
-      want: { bindings: ["a=a"], rest: "foo\n\u0000(bar)\n" },
-    },
-    {
-      description: "a side-effect import",
-      text: 'import "./setup.ts";\nrun();\n',
-      want: { bindings: [], rest: 'import "./setup.ts";\nrun();\n' },
-    },
-    {
-      description: "a re-export",
-      text: 'export { a } from "./a.ts";\nexport * from "./b.ts";\n',
-      want: {
-        bindings: [],
-        rest: 'export { a } from "./a.ts";\nexport * from "./b.ts";\n',
-      },
-    },
-    {
-      description: "a dynamic import",
-      text: 'const a = await import("./a.ts");\n',
-      want: { bindings: [], rest: 'const a = await import("./a.ts");\n' },
-    },
-    {
-      description: "a TypeScript import-equals",
-      text: 'import a = require("a");\n',
-      want: { bindings: [], rest: 'import a = require("a");\n' },
-    },
-    {
-      description: "a defer-phase import",
-      text: 'import defer * as a from "./a.ts";\nrun(a);\n',
-      want: {
-        bindings: [],
-        rest: 'import defer * as a from "./a.ts";\nrun(a);\n',
-      },
-    },
-    {
-      description: "an import written in a string",
-      text: "const text = 'import { a } from \"./a.ts\";';\n",
-      want: {
-        bindings: [],
-        rest: "const text = 'import { a } from \"./a.ts\";';\n",
-      },
-    },
-    {
-      description: "an import with a comment in its names",
-      text: 'import { a /* b */ } from "./a.ts";\nrun(a);\n',
-      want: {
-        bindings: [],
-        rest: 'import { a /* b */ } from "./a.ts";\nrun(a);\n',
-      },
-    },
-    {
-      description: "an import with a comment before its names",
-      text: 'import /* a */ a from "./a.ts";\nrun(a);\n',
-      want: {
-        bindings: [],
-        rest: 'import /* a */ a from "./a.ts";\nrun(a);\n',
-      },
-    },
-    {
-      description: "a quoted name with no local name",
-      text: 'import { "a-b" } from "./a.ts";\nrun();\n',
-      want: {
-        bindings: [],
-        rest: 'import { "a-b" } from "./a.ts";\nrun();\n',
-      },
-    },
-    {
-      description: "an import of no names",
-      text: 'import {} from "./a.ts";\nrun();\n',
-      want: { bindings: [], rest: 'import {} from "./a.ts";\nrun();\n' },
-    },
-  ])("takes out $description, or keeps it", ({ text, want }) => {
-    // Given - a module's text
-
-    // When - splitting out its named imports
-    const split = splitImports(text);
-
-    // Then - only named imports it can read are gone, and their names listed
-    expect(split).toStrictEqual(want);
-  });
-
-  test("says undefined for text the lexer can't read", () => {
-    // Given - a module with an unclosed brace
-    const text = 'import { a } from "./a.ts";\nfunction run() {\n';
-
-    // When - splitting out its named imports
-    const split = splitImports(text);
-
-    // Then - nothing to compare
-    expect(split).toBeUndefined();
-  });
-});
 
 describe("markImportOnlyPaths", () => {
   test.each([
@@ -290,12 +48,32 @@ describe("markImportOnlyPaths", () => {
         "",
       ].join("\n"),
     },
+    {
+      before: [
+        'import { helper, type Count } from "./helper.ts";',
+        "",
+        "export function run(): Count {",
+        "  return helper();",
+        "}",
+        "",
+      ].join("\n"),
+      description: "one of two names moved",
+      now: [
+        'import { type Count } from "./helper.ts";',
+        'import { helper } from "./lib/helper.ts";',
+        "",
+        "export function run(): Count {",
+        "  return helper();",
+        "}",
+        "",
+      ].join("\n"),
+    },
   ])("marks a source whose only change is $description", ({ before, now }) => {
     // Given - a record, then its cited module's imports changed
-    changeCited({ before, now });
+    changeCited({ before, now, repo });
 
     // When - reading its history
-    const { importOnly } = readImportOnly(["kb/a.md"]);
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
     // Then - the module changed only in its imports
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", ["src/a.ts"]]]));
@@ -331,10 +109,10 @@ describe("markImportOnlyPaths", () => {
     },
   ])("doesn't mark a source changed by $description", ({ now }) => {
     // Given - a record, then its cited module changed past its named imports
-    changeCited({ before: MODULE, now });
+    changeCited({ before: MODULE, now, repo });
 
     // When - reading its history
-    const { importOnly } = readImportOnly(["kb/a.md"]);
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
     // Then - the module's change counts
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
@@ -348,10 +126,11 @@ describe("markImportOnlyPaths", () => {
     changeCited({
       before: broken,
       now: broken.replace("./helper.ts", "./lib/helper.ts"),
+      repo,
     });
 
     // When - reading its history
-    const { importOnly } = readImportOnly(["kb/a.md"]);
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
     // Then - the change counts
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
@@ -373,7 +152,7 @@ describe("markImportOnlyPaths", () => {
     repo.commitAll("edit a");
 
     // When - reading its history
-    const { importOnly } = readImportOnly(["kb/a.md"]);
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
     // Then - the change counts
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
@@ -384,11 +163,11 @@ describe("markImportOnlyPaths", () => {
     // committed, then changed again in the working tree
     const moved = MODULE.replace("./helper.ts", "./lib/helper.ts");
 
-    changeCited({ before: MODULE, now: moved });
+    changeCited({ before: MODULE, now: moved, repo });
     repo.write("src/a.ts", moved.replace("./lib/", "./util/"));
 
     // When - reading its history
-    const { importOnly } = readImportOnly(["kb/a.md"]);
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
     // Then - the uncommitted change counts
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
@@ -401,7 +180,7 @@ describe("markImportOnlyPaths", () => {
     repo.write("kb/a.md", CITING);
 
     // When - reading its history
-    const { importOnly } = readImportOnly(["kb/a.md"]);
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
     // Then - nothing to compare with
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
@@ -432,7 +211,10 @@ describe("markImportOnlyPaths", () => {
     repo.commitAll("add a, delete b");
 
     // When - reading their history
-    const { importOnly } = readImportOnly(["kb/a.md", "kb/b.md"]);
+    const { importOnly } = readImportOnly({
+      records: ["kb/a.md", "kb/b.md"],
+      repo,
+    });
 
     // Then - neither has a version to compare with
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
@@ -442,6 +224,7 @@ describe("markImportOnlyPaths", () => {
     // Given - a record, then a branch that changed its cited module's code
     // and put it back, moving an import, squash-merged
     repo.write("src/a.ts", MODULE);
+    writeHelpers(repo);
     repo.write("kb/a.md", CITING);
     repo.commitAll("add the record");
     repo.git("switch", "--quiet", "-c", "side");
@@ -454,7 +237,7 @@ describe("markImportOnlyPaths", () => {
     repo.commitAll("squash the branch");
 
     // When - reading its history
-    const { importOnly } = readImportOnly(["kb/a.md"]);
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
     // Then - the squash commit changed only an import
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", ["src/a.ts"]]]));
@@ -464,6 +247,7 @@ describe("markImportOnlyPaths", () => {
     // Given - a record citing two modules changed only in imports, one with
     // a line break in its name, which git cat-file can't name
     repo.write("src/a.ts", MODULE);
+    writeHelpers(repo);
     repo.write("src/b\nc.ts", MODULE);
     repo.write(
       "kb/a.md",
@@ -479,39 +263,118 @@ describe("markImportOnlyPaths", () => {
     repo.commitAll("move the imports");
 
     // When - reading its history
-    const { failures, importOnly } = readImportOnly(["kb/a.md"]);
+    const { failures, importOnly } = readImportOnly({
+      records: ["kb/a.md"],
+      repo,
+    });
 
     // Then - only the other module is marked
     expect(failures).toStrictEqual([]);
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", ["src/a.ts"]]]));
   });
 
-  test("says when git can't read the modules", () => {
-    // Given - a record whose cited module an unseen commit changed, in a
-    // folder git can't run in
-    const changed = { hash: "a".repeat(40), shortHash: "aaaaaaa" };
-    const file = readCheckedFile({
-      bundleDir: "kb",
-      doesExist: () => true,
-      filePath: "kb/a.md",
-      readChanges: () => [{ at: 1790000000, commit: changed }],
-      text: CITING,
+  test("doesn't mark a name moved to a module with other code under it", () => {
+    // Given - a record, then its cited module's helper imported from a
+    // module that already held a helper of its own
+    repo.write(
+      "src/other.ts",
+      "export function helper(): number {\n  return 2;\n}\n"
+    );
+    changeCited({
+      before: MODULE,
+      now: MODULE.replace("./helper.ts", "./other.ts"),
+      repo,
     });
-    const unseen = new Map<string, UnseenCommits>([
-      [
-        "kb/a.md",
-        {
-          hasUncommittedStamp: false,
-          importOnlyPaths: new Set(),
-          lastSeen: { hash: "b".repeat(40), shortHash: "bbbbbbb" },
-          unseen: new Set([changed.hash]),
-        },
-      ],
-    ]);
+
+    // When - reading its history
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
+
+    // Then - the name now names other code, so the change counts
+    expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
+  });
+
+  test.each([
+    {
+      description: "a package",
+      now: MODULE.replace("./helper.ts", "helper-package"),
+    },
+    {
+      description: "a module that isn't there",
+      now: MODULE.replace("./helper.ts", "./gone.ts"),
+    },
+    {
+      description: "a module outside the repo",
+      now: MODULE.replace("./helper.ts", "../../helper.ts"),
+    },
+  ])("doesn't mark a name moved to $description", ({ now }) => {
+    // Given - a record, then its cited module's helper imported from a
+    // module whose code can't be read
+    changeCited({ before: MODULE, now, repo });
+
+    // When - reading its history
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
+
+    // Then - the change counts
+    expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
+  });
+
+  test("doesn't mark imports that run in another order", () => {
+    // Given - a record, then its cited module's imports reordered
+    const before = `import "./setup.ts";\n${MODULE}`;
+
+    changeCited({
+      before,
+      now: MODULE.replace(
+        './helper.ts";',
+        './helper.ts";\nimport "./setup.ts";'
+      ),
+      repo,
+    });
+
+    // When - reading its history
+    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
+
+    // Then - the order counts
+    expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
+  });
+
+  test("skips a source whose history git couldn't read", () => {
+    // Given - a record whose cited module an unseen commit changed, with no
+    // history read for the module
+    const { file, unseen } = fabricateUnseen();
 
     // When - marking its import-only paths
     const failures = markImportOnlyPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
+      isLinear: true,
+      pathChanges: new Map(),
+      repoRoot: repo.root,
+      unseen,
+    });
+
+    // Then - it reads nothing, and marks nothing
+    expect(failures).toStrictEqual([]);
+    expect(unseen.get("kb/a.md")?.importOnlyPaths).toStrictEqual(new Set());
+  });
+
+  test("says when git can't read the modules", () => {
+    // Given - a record whose cited module an unseen commit changed, in a
+    // folder git can't run in
+    const { changed, file, unseen } = fabricateUnseen();
+
+    // When - marking its import-only paths
+    const failures = markImportOnlyPaths({
+      cited: [{ file, paths: ["src/a.ts"] }],
+      isLinear: true,
+      pathChanges: new Map([
+        [
+          "src/a.ts",
+          {
+            commits: [{ committedAt: 1790000000, parents: [], ...changed }],
+            isDirty: false,
+          },
+        ],
+      ]),
       repoRoot: path.join(repo.root, "missing"),
       unseen,
     });
@@ -525,3 +388,44 @@ describe("markImportOnlyPaths", () => {
     expect(unseen.get("kb/a.md")?.importOnlyPaths).toStrictEqual(new Set());
   });
 });
+
+/**
+ * Fabricate a record citing `src/a.ts` with one unseen commit to it, and a
+ * re-stamp before that.
+ */
+function fabricateUnseen(): {
+  /** The unseen commit. @example `{ hash: "aaaa…", shortHash: "aaaaaaa" }` */
+  changed: NonNullable<FileChange["commit"]>;
+
+  /** The record, as read. @example `readCheckedFile({ … })` */
+  file: ReturnType<typeof readCheckedFile>;
+
+  /**
+   * Its unseen commits, by its path.
+   *
+   * @example `new Map([["kb/a.md", { … }]])`
+   */
+  unseen: Map<string, UnseenCommits>;
+} {
+  const changed = { hash: "a".repeat(40), shortHash: "aaaaaaa" };
+  const file = readCheckedFile({
+    bundleDir: "kb",
+    doesExist: () => true,
+    filePath: "kb/a.md",
+    readChanges: () => [{ at: 1790000000, commit: changed }],
+    text: CITING,
+  });
+  const unseen = new Map<string, UnseenCommits>([
+    [
+      "kb/a.md",
+      {
+        hasUncommittedStamp: false,
+        importOnlyPaths: new Set(),
+        lastSeen: { hash: "b".repeat(40), shortHash: "bbbbbbb" },
+        unseen: new Set([changed.hash]),
+      },
+    ],
+  ]);
+
+  return { changed, file, unseen };
+}

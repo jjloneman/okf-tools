@@ -578,13 +578,15 @@ describe("runCheck", () => {
   });
 
   test("passes a record whose source moved an import alone", () => {
-    // Given - a record, then its cited module's import moved to another
-    // module
+    // Given - a record, then its cited module's import moved to the module
+    // its code moved to
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", 'import { b } from "./b.ts";\n\nb();\n');
+    repo.write("src/b.ts", "export const b = () => 1;\n");
     repo.write("kb/a.md", CITING);
     repo.commitAll("add the record");
     repo.write("src/a.ts", 'import { b } from "./lib/b.ts";\n\nb();\n');
+    repo.write("src/lib/b.ts", "export const b = () => 1;\n");
     repo.commitAll("move b");
 
     // When - checking it

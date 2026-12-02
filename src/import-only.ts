@@ -1,123 +1,73 @@
 /*
- * Which cited files changed only in where their named imports come from
- * since a record was last re-stamped or signed off, so `T007` doesn't warn
- * about a module move that can't make a record's claim wrong.
+ * Which cited files changed only in where their named imports come from in
+ * a record's unseen commits, so `T007` doesn't warn about a module move that
+ * can't make a record's claim wrong.
  *
- * - The file at the record's newest re-stamp or sign-off and the file at
- *   `HEAD` are compared by what's left with their named imports taken out,
- *   and by the names those imports bind, so a squash merge, a merge from the
- *   default branch, or a change made and reverted is judged by what the
- *   file holds, not by which commits touched it.
+ * - In a history with no merge, the file at the record's newest re-stamp or
+ *   sign-off is compared with the file at `HEAD`, so a squash merge or a
+ *   change made and reverted is judged by what the file holds, not by which
+ *   commits touched it.
+ *
+ * - With a merge, the newest re-stamp isn't the only one the record's text
+ *   was written against, so each unseen commit that changed the file is
+ *   compared with every one of its parents instead.
  *
  * - The names must match, each local name bound to the same imported name,
- *   as a type or a value, with the same import attributes, so a name pointed
- *   at other code by its import line alone, such as
- *   `import { sortDesc as sort }` for `import { sortAsc as sort }`, or a new
- *   import that hides a global, still counts. Only the module a name comes
- *   from may change, which is the move this exists to allow.
+ *   as a type or a value, with the same import attributes, and the modules
+ *   imported from both versions must run in the same order, so a name
+ *   pointed at other code by its import line alone, such as
+ *   `import { sortDesc as sort }` for `import { sortAsc as sort }`, a new
+ *   import that hides a global, or a reorder of imports with side effects,
+ *   still counts.
  *
- * - Each run of imports leaves a placeholder, so an import moved into the
- *   code counts, but imports moved, split or reordered within a run don't.
- *
- * - Only named imports are taken out: a side-effect import, an
- *   `export … from` re-export and a dynamic `import()` stay, since each
- *   changes what the module does or exports.
- *
- * - The imports are found by es-module-lexer's asm.js build, which lexes
- *   TypeScript and runs with no Wasm to load first, so the check stays
- *   synchronous.
+ * - A name whose module changed counts unless the module it comes from now
+ *   holds only code the old module held, by `isMovedCode`, so a move to a
+ *   module with other code under the same name counts.
  */
-import { parse } from "es-module-lexer/js";
-
 import type { UnseenCommits } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
+import type { PathChanges } from "./git.ts";
+import type { ImportSplit } from "./import-split.ts";
 
 import { readTextsAt } from "./git.ts";
+import { splitImports } from "./import-split.ts";
+import {
+  isMovedCode,
+  listModulePaths,
+  MODULE_EXTENSIONS,
+} from "./moved-code.ts";
 
-/** A module's named imports, apart from where they come from, and the rest. */
-export type ImportSplit = {
-  /**
-   * Each name the named imports bind, as `<local>=<imported>`, the imported
-   * name `default` for a default import and `*` for a namespace, after
-   * `type ` for a type-only one and before any import attributes, sorted.
-   *
-   * @example `["a=default", "b=b", "ns=*", "type C=C"]`
-   */
-  bindings: readonly string[];
+/** Two commits a cited module is compared at. */
+type Comparison = {
+  /** The later commit, by hash or `HEAD`. @example "HEAD" */
+  after: string;
 
-  /**
-   * The text with the named imports taken out, each with its semicolon and
-   * the whitespace after it, and each run of them replaced by one
-   * `IMPORTS_PLACEHOLDER`.
-   *
-   * @example "run(a);"
-   */
-  rest: string;
+  /** The earlier commit, by hash. @example "5e6f7a8b…" */
+  before: string;
 };
 
-/** A JavaScript identifier, as an import binds one. */
-const IDENTIFIER = String.raw`[\p{ID_Start}$_][\p{ID_Continue}$‌‍]*`;
+/** A name a cited module imports from another module at the later commit. */
+type Move = {
+  /**
+   * The paths the module it came from may be at, in the order TypeScript
+   * tries them.
+   *
+   * @example `["src/a.ts"]`
+   */
+  from: readonly string[];
+
+  /**
+   * The paths the module it comes from now may be at, in that order.
+   *
+   * @example `["src/lib/a.ts"]`
+   */
+  to: readonly string[];
+} & Comparison;
 
 /**
- * An import clause: a default name, then a namespace or a list of names in
- * braces, each part optional.
- */
-const IMPORT_CLAUSE = new RegExp(
-  String.raw`^(?:(${IDENTIFIER})\s*(?:,\s*|$))?(?:\*\s*as\s+(${IDENTIFIER})|\{([^}]*)\})?$`,
-  "u"
-);
-
-/** An import statement's start, up to its clause or `type`. */
-const IMPORT_START = /^import\b\s*/u;
-
-/** One name in an import's braces: `a`, `type a`, `a as b`, `"a-b" as c`. */
-const IMPORT_SPECIFIER = new RegExp(
-  String.raw`^(type\s+)?(${IDENTIFIER}|"[^"]*"|'[^']*')(?:\s+as\s+(${IDENTIFIER}))?$`,
-  "u"
-);
-
-/**
- * What stands in the rest for each run of named imports, so an import moved
- * into the code, where it can change where a semicolon is inserted, counts.
- */
-const IMPORTS_PLACEHOLDER = "\u0000";
-
-/** The `type` of a type-only import, before its clause. */
-const TYPE_KEYWORD = /^type\b\s*/u;
-
-/**
- * What follows an import statement and goes with it: its semicolon and the
- * whitespace up to the next code, so a line added or a blank line between
- * import groups changes nothing.
- */
-const IMPORT_TAIL = /;?\s*/uy;
-
-/** The extensions of the files whose imports are read. */
-const MODULE_EXTENSIONS: readonly string[] = [
-  ".cjs",
-  ".cts",
-  ".js",
-  ".mjs",
-  ".mts",
-  ".ts",
-];
-
-/**
- * An import statement's text up to its specifier's opening quote, when it
- * brings in names: `import`, the names, then `from`.
- */
-const NAMED_IMPORT_HEAD = /^import\b[\s\S]*\bfrom\s*$/u;
-
-/** The end of an import's clause: `from` and the whitespace around it. */
-const NAMED_IMPORT_FROM = /\s*\bfrom\s*$/u;
-
-/** A name in quotes, which an import must rename with `as`. */
-const QUOTED_NAME = /^["']/u;
-
-/**
- * Mark the cited paths of each record in `unseen` whose text at `HEAD`
- * differs from its text at the record's newest re-stamp or sign-off only in
- * where its named imports come from, as `UnseenCommits.importOnlyPaths`.
+ * Mark the cited paths of each record in `unseen` that its unseen commits
+ * changed only in where their named imports come from, as
+ * `UnseenCommits.importOnlyPaths`.
  *
  * - Only a path some unseen commit changed, with no uncommitted changes and
  *   one of `MODULE_EXTENSIONS`, is read, so the rest are reported as before.
@@ -125,8 +75,9 @@ const QUOTED_NAME = /^["']/u;
  * - A record no commit re-stamped or signed off has nothing to compare with,
  *   and a path with a line break can't be named to git, so neither is read.
  *
- * - Both versions of every path are read in one `git cat-file --batch`, and
- *   each version is lexed once, however many records cite it.
+ * - The versions of every path are read in one `git cat-file --batch`, each
+ *   lexed once however many records cite it, then the modules its moved
+ *   names come from in one more, only when a name moved.
  *
  * @returns why git couldn't read the versions, one line a record, which
  *   then keeps its warnings.
@@ -139,6 +90,22 @@ export function markImportOnlyPaths(params: {
    */
   cited: readonly CitingFile[];
 
+  /**
+   * Whether the paths' history has no merge, so the newest re-stamp is the
+   * only one to compare with.
+   *
+   * @example true
+   */
+  isLinear: boolean;
+
+  /**
+   * What git read of each path: its commits, with their parents, and
+   * whether it has uncommitted changes, by path from the repo root.
+   *
+   * @example `new Map([["src/a.ts", { commits: [], isDirty: false }]])`
+   */
+  pathChanges: ReadonlyMap<string, PathChanges>;
+
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
 
@@ -150,7 +117,7 @@ export function markImportOnlyPaths(params: {
    */
   unseen: Map<string, UnseenCommits>;
 }): string[] {
-  const { cited, repoRoot, unseen } = params;
+  const { cited, isLinear, pathChanges, repoRoot, unseen } = params;
   const records = cited.flatMap(({ file, paths }) => {
     const commits = unseen.get(file.filePath);
     const lastSeen = commits?.lastSeen;
@@ -159,143 +126,125 @@ export function markImportOnlyPaths(params: {
       return [];
     }
 
-    const changed = paths.filter((filePath) => {
-      const changes = file.readChanges(filePath);
-      const hashes = changes.flatMap(({ commit }) =>
-        commit === undefined ? [] : [commit.hash]
-      );
+    const checks = paths.flatMap((filePath) => {
+      const changes = pathChanges.get(filePath);
 
-      return (
-        isModulePath(filePath) &&
-        !filePath.includes("\n") &&
-        hashes.length === changes.length &&
-        hashes.some((hash) => commits.unseen.has(hash))
+      if (
+        changes === undefined ||
+        changes.isDirty ||
+        !isModulePath(filePath) ||
+        filePath.includes("\n")
+      ) {
+        return [];
+      }
+
+      const touched = changes.commits.filter(({ hash }) =>
+        commits.unseen.has(hash)
       );
+      const comparisons = isLinear
+        ? [{ after: "HEAD", before: lastSeen.hash }]
+        : touched.flatMap(({ hash, parents }) =>
+            (parents.length === 0 ? [`${hash}^`] : parents).map((parent) => ({
+              after: hash,
+              before: parent,
+            }))
+          );
+
+      return touched.length === 0 ? [] : [{ comparisons, filePath }];
     });
 
-    return changed.length === 0
+    return checks.length === 0
       ? []
-      : [
-          {
-            commits,
-            filePath: file.filePath,
-            pairs: changed.map((filePath) => ({
-              before: `${lastSeen.hash}:${filePath}`,
-              filePath,
-              now: `HEAD:${filePath}`,
-            })),
-          },
-        ];
+      : [{ checks, commits, filePath: file.filePath }];
   });
-  const names = [
-    ...new Set(
-      records.flatMap(({ pairs }) =>
-        pairs.flatMap(({ before, now }) => [before, now])
+  const versions = readVersions({
+    names: records.flatMap(({ checks }) =>
+      checks.flatMap(({ comparisons, filePath }) =>
+        comparisons.flatMap(({ after, before }) => [
+          `${before}:${filePath}`,
+          `${after}:${filePath}`,
+        ])
       )
     ),
-  ];
+    repoRoot,
+  });
 
-  if (names.length === 0) {
-    return [];
-  }
-
-  const read = readTextsAt({ names, repoRoot });
-
-  if (!read.isOk) {
-    return records.map(
-      ({ filePath }) =>
-        `Couldn't tell which sources of ${filePath} changed only in their imports: ${read.reason}`
+  if (!versions.isOk) {
+    return records.map(({ filePath }) =>
+      describeFailure({ filePath, reason: versions.reason })
     );
   }
 
   const splits = new Map(
-    [...read.value].map(([name, text]) => [
+    [...versions.value].map(([name, text]) => [
       name,
       text === undefined ? undefined : splitImports(text),
     ])
   );
+  const judged = records.map((entry) => ({
+    ...entry,
+    checks: entry.checks.map(({ comparisons, filePath }) => ({
+      filePath,
+      moves: comparisons.map((comparison) =>
+        listMoves({
+          after: splits.get(`${comparison.after}:${filePath}`),
+          before: splits.get(`${comparison.before}:${filePath}`),
+          comparison,
+          filePath,
+        })
+      ),
+    })),
+  }));
+  const allMoves = judged.flatMap(({ checks }) =>
+    checks.flatMap(({ moves }) => moves.flatMap((list) => list ?? []))
+  );
+  const modules = readVersions({
+    names: allMoves.flatMap(({ after, before, from, to }) => [
+      ...from.map((filePath) => `${before}:${filePath}`),
+      ...to.map((filePath) => `${after}:${filePath}`),
+    ]),
+    repoRoot,
+  });
+  const failures: string[] = [];
 
-  for (const { commits, filePath, pairs } of records) {
+  for (const { checks, commits, filePath } of judged) {
+    const hasMoves = checks.some(({ moves }) =>
+      moves.some((list) => list !== undefined && list.length > 0)
+    );
+
+    if (hasMoves && !modules.isOk) {
+      failures.push(describeFailure({ filePath, reason: modules.reason }));
+    }
+
+    const texts = modules.isOk ? modules.value : new Map<string, undefined>();
     const importOnlyPaths = new Set(
-      pairs
-        .filter(({ before, now }) =>
-          isSameApartFromSources({
-            after: splits.get(now),
-            before: splits.get(before),
-          })
+      checks
+        .filter(({ moves }) =>
+          moves.every(
+            (list) =>
+              list?.every((move) => isMoveKept({ move, texts })) === true
+          )
         )
-        .map((pair) => pair.filePath)
+        .map((check) => check.filePath)
     );
 
     unseen.set(filePath, { ...commits, importOnlyPaths });
   }
 
-  return [];
+  return failures;
 }
 
-/**
- * Split a module's text into the names its named imports bind and the rest,
- * or say `undefined` when the lexer can't read it; an import whose names
- * can't be read, such as one with a comment among them, stays in the rest.
- *
- * @param text - The module's text.
- * @example `splitImports('import a from "./a.ts";')`
- */
-export function splitImports(text: string): ImportSplit | undefined {
-  let imports: ReturnType<typeof parse>[0];
+/** Say why git couldn't read the versions a record's sources are judged by. */
+function describeFailure(params: {
+  /** The record's path from the repo root. @example "kb/a.md" */
+  filePath: string;
 
-  try {
-    [imports] = parse(text);
-  } catch {
-    return undefined;
-  }
+  /** Why git couldn't read them. @example "fatal: …" */
+  reason: string;
+}): string {
+  const { filePath, reason } = params;
 
-  const bindings: string[] = [];
-  let rest = "";
-  let position = 0;
-  let runEnd = -1;
-
-  for (const entry of imports) {
-    if (entry.type !== "static" || entry.phase !== null) {
-      continue;
-    }
-
-    const head = text.slice(entry.importStart, entry.start - 1);
-    const clause = head
-      .replace(NAMED_IMPORT_FROM, "")
-      .replace(IMPORT_START, "");
-    const names = NAMED_IMPORT_HEAD.test(head)
-      ? readClause(entry.typeOnly ? clause.replace(TYPE_KEYWORD, "") : clause)
-      : undefined;
-
-    // An import whose names can't be read stays in the rest, so a change
-    // to it counts.
-    if (names === undefined) {
-      continue;
-    }
-
-    const attributes =
-      entry.attributesStart === -1
-        ? ""
-        : ` ${text.slice(entry.attributesStart, entry.importEnd)}`;
-
-    bindings.push(
-      ...names.map(
-        (name) => `${entry.typeOnly ? "type " : ""}${name}${attributes}`
-      )
-    );
-
-    if (entry.importStart !== runEnd) {
-      rest += text.slice(position, entry.importStart) + IMPORTS_PLACEHOLDER;
-    }
-
-    IMPORT_TAIL.lastIndex = entry.importEnd;
-    IMPORT_TAIL.test(text);
-    position = IMPORT_TAIL.lastIndex;
-    runEnd = position;
-  }
-
-  return { bindings: bindings.sort(), rest: rest + text.slice(position) };
+  return `Couldn't tell which sources of ${filePath} changed only in their imports: ${reason}; T007 warns about them as before.`;
 }
 
 /**
@@ -308,70 +257,122 @@ function isModulePath(filePath: string): boolean {
 }
 
 /**
- * Say whether two versions of a module differ only in where their named
- * imports come from: both exist, the lexer reads both, and they bind the
- * same names and match with those imports taken out.
+ * Say whether a moved name's new module holds only code its old module
+ * held, by `isMovedCode`, reading each module at the first path it's at.
  */
-function isSameApartFromSources(params: {
-  /** It now, or `undefined` when it's gone. @example `{ bindings, rest }` */
-  after: ImportSplit | undefined;
+function isMoveKept(params: {
+  /** The moved name. @example `{ after: "HEAD", before, from, to }` */
+  move: Move;
 
-  /** It before, or `undefined` when it wasn't there. @example undefined */
-  before: ImportSplit | undefined;
+  /**
+   * Each module's text, by `<commit>:<path>`.
+   *
+   * @example `new Map([["HEAD:src/lib/a.ts", "export const a = 1;"]])`
+   */
+  texts: ReadonlyMap<string, string | undefined>;
 }): boolean {
-  const { after, before } = params;
+  const { move, texts } = params;
+  const readFirst = (
+    commit: string,
+    filePaths: readonly string[]
+  ): string | undefined =>
+    filePaths
+      .map((filePath) => texts.get(`${commit}:${filePath}`))
+      .find((text) => text !== undefined);
 
-  if (after === undefined || before === undefined) {
-    return false;
-  }
-
-  return (
-    after.rest === before.rest &&
-    after.bindings.join("\n") === before.bindings.join("\n")
-  );
+  return isMovedCode({
+    before: readFirst(move.before, move.from),
+    now: readFirst(move.after, move.to),
+  });
 }
 
 /**
- * Read the names an import clause binds, as `<local>=<imported>`, or say
- * `undefined` when it isn't a clause this reads, such as one with a comment.
- *
- * @param clause - The text between `import` and `from`, `type` left out.
+ * Say whether two modules' imports run in the same order: the modules both
+ * import from, in the order each imports them.
  */
-function readClause(clause: string): string[] | undefined {
-  const match = IMPORT_CLAUSE.exec(clause);
+function isSameOrder(params: {
+  /** The modules imported now. @example `["./a.ts", "./b.ts"]` */
+  after: readonly string[];
 
-  if (match === null) {
+  /** The modules imported before. @example `["./a.ts", "./b.ts"]` */
+  before: readonly string[];
+}): boolean {
+  const { after, before } = params;
+  const shared = (list: readonly string[], other: readonly string[]): string =>
+    list.filter((specifier) => other.includes(specifier)).join("\n");
+
+  return shared(after, before) === shared(before, after);
+}
+
+/**
+ * List the names a module imports from another module at the later commit
+ * than the earlier one, or say `undefined` when it changed in more than
+ * where its named imports come from, or can't be read.
+ */
+function listMoves(params: {
+  /** It at the later commit. @example `{ bindings, modules, order, rest }` */
+  after: ImportSplit | undefined;
+
+  /** It at the earlier commit, or `undefined`. @example undefined */
+  before: ImportSplit | undefined;
+
+  /** The two commits. @example `{ after: "HEAD", before: "5e6f7a8b…" }` */
+  comparison: Comparison;
+
+  /** Its path from the repo root. @example "src/a.ts" */
+  filePath: string;
+}): Move[] | undefined {
+  const { after, before, comparison, filePath } = params;
+
+  if (after === undefined || before === undefined) {
     return undefined;
   }
 
-  const [, defaultName, namespace, braced] = match;
-  const names = [
-    ...(defaultName === undefined ? [] : [`${defaultName}=default`]),
-    ...(namespace === undefined ? [] : [`${namespace}=*`]),
-  ];
-
-  for (const part of (braced ?? "").split(",")) {
-    const specifier = IMPORT_SPECIFIER.exec(part.trim());
-
-    if (specifier === null) {
-      if (part.trim() === "") {
-        continue;
-      }
-
-      return undefined;
-    }
-
-    const [, typeKeyword, imported = "", alias] = specifier;
-    const local = alias ?? imported;
-
-    if (QUOTED_NAME.test(local)) {
-      return undefined;
-    }
-
-    names.push(
-      `${typeKeyword === undefined ? "" : "type "}${local}=${imported}`
-    );
+  if (
+    after.rest !== before.rest ||
+    after.bindings.join("\n") !== before.bindings.join("\n") ||
+    !isSameOrder({ after: after.order, before: before.order })
+  ) {
+    return undefined;
   }
 
-  return names.length === 0 ? undefined : names;
+  const moves: Move[] = [];
+
+  for (const [binding, specifier] of after.modules) {
+    const was = before.modules.get(binding);
+
+    if (was === specifier) {
+      continue;
+    }
+
+    const from = listModulePaths({ from: filePath, specifier: was });
+    const to = listModulePaths({ from: filePath, specifier });
+
+    if (from === undefined || to === undefined) {
+      return undefined;
+    }
+
+    moves.push({ ...comparison, from, to });
+  }
+
+  return moves;
+}
+
+/**
+ * Read files at commits in one `git cat-file --batch`, each name once, or
+ * none when there are none.
+ */
+function readVersions(params: {
+  /** The files, as `<commit>:<path>`. @example `["HEAD:src/a.ts"]` */
+  names: readonly string[];
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): ReturnType<typeof readTextsAt> {
+  const { names, repoRoot } = params;
+  const unique = [...new Set(names)];
+
+  return unique.length === 0
+    ? { isOk: true, value: new Map() }
+    : readTextsAt({ names: unique, repoRoot });
 }

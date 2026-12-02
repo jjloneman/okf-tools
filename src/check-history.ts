@@ -47,11 +47,12 @@ type CommitOrder = readonly string[] | undefined;
  * Read the history the source rules judge each file that cites a path by:
  * each path's changes into `history`, and each record's unseen commits into
  * `unseen`, with the cited paths that changed only in where their named
- * imports come from since its newest re-stamp or sign-off.
+ * imports come from in its unseen commits.
  *
  * @returns why git couldn't read a path's history, or say which commits
  *   re-stamped or signed off a record, or which are in its history, or read
- *   its cited modules, one line each.
+ *   its cited modules, one line each, ending with what the source rules do
+ *   without it.
  */
 export function readSourceHistory(params: {
   /**
@@ -101,12 +102,18 @@ export function readSourceHistory(params: {
     unseen,
   });
 
-  const importFailures = markImportOnlyPaths({ cited, repoRoot, unseen });
+  const importFailures = markImportOnlyPaths({
+    cited,
+    isLinear: order !== undefined,
+    pathChanges,
+    repoRoot,
+    unseen,
+  });
 
   return [
-    ...failures.values(),
-    ...stamped.failures,
-    ...unseenFailures,
+    ...[...failures.values(), ...stamped.failures, ...unseenFailures].map(
+      (reason) => `${reason}; the source rules skip it.`
+    ),
     ...importFailures,
   ];
 }

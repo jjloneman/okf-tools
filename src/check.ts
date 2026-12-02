@@ -198,7 +198,7 @@ export function runCheck(params: {
   // A history git can't read, such as a path in a submodule, only leaves
   // the source rules without it, so it's said but doesn't fail the run.
   for (const reason of historyFailures) {
-    output.error(toTerminalLine(`${reason}; the source rules skip it.`));
+    output.error(toTerminalLine(reason));
   }
 
   // On stderr in every format, so a JSON reader and a green CI job still
