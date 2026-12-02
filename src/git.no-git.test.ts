@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { findRepoRoot, listDirtyPaths } from "./git.ts";
+import { listDirtyPaths } from "./git-paths.ts";
+import { findRepoRoot } from "./git.ts";
 
 /** Holds the error the mocked `execFileSync` throws; each test sets it. */
 const { failure } = vi.hoisted(() => ({

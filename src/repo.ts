@@ -21,7 +21,7 @@ import path from "node:path";
 import picomatch from "picomatch";
 
 import type { RecordState, RecordTimes } from "./frontmatter/read.ts";
-import type { ChangedPaths } from "./git.ts";
+import type { ChangedPaths } from "./git-paths.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Candidate, RecordEdit } from "./records.ts";
 
@@ -37,8 +37,8 @@ import {
   listChangedPaths,
   listIgnoredFolders,
   listIndexPaths,
-  toPathKey,
-} from "./git.ts";
+} from "./git-paths.ts";
+import { toPathKey } from "./git.ts";
 import { describeError } from "./output.ts";
 
 /** A path read as a record: the record, or why it isn't one. */

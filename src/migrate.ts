@@ -19,7 +19,7 @@ import type { SkippedRecord } from "./repo.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { listWorkingPaths } from "./git.ts";
+import { listWorkingPaths } from "./git-paths.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { planBundle, UNDECLARED_VERSION } from "./migrate-plan.ts";
 import { describeError, toTerminalLine } from "./output.ts";

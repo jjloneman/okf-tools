@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { record, useTestRepo } from "#test/repo";
 
 import { readCheckedFile } from "./check-engine.ts";
-import { listPathChanges } from "./git.ts";
+import { listPathChanges } from "./git-history.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
 import { readSourcePaths } from "./source-rules.ts";
 

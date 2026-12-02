@@ -13,7 +13,8 @@ import type { GitHubClient } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { findSigner } from "./config.ts";
-import { readTextAt, runGit, writeConfigValue } from "./git.ts";
+import { readTextAt } from "./git-blobs.ts";
+import { runGit, writeConfigValue } from "./git.ts";
 import { describeError } from "./output.ts";
 
 /** The pull request's head the checkout is at. */

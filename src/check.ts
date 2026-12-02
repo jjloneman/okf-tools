@@ -47,13 +47,10 @@ import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
 import { readSourceHistory } from "./check-history.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { applyFixes } from "./fix.ts";
-import {
-  listBranchCommits,
-  readMergeBase,
-  readTextAt,
-  readWorkingPaths,
-  toPathKey,
-} from "./git.ts";
+import { readTextAt } from "./git-blobs.ts";
+import { listBranchCommits } from "./git-history.ts";
+import { readWorkingPaths } from "./git-paths.ts";
+import { readMergeBase, toPathKey } from "./git.ts";
 import { buildHouseRules } from "./house-rules.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import {

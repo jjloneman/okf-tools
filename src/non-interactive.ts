@@ -12,7 +12,8 @@ import {
   planVerification,
 } from "./apply.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
-import { listDirtyPaths, toPathKey } from "./git.ts";
+import { listDirtyPaths } from "./git-paths.ts";
+import { toPathKey } from "./git.ts";
 import { describeState, needsSignOff } from "./records.ts";
 import {
   listBundleChanges,
