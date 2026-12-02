@@ -59,7 +59,7 @@ As of 2026-11-25:
 - **Agents list a bundle's tags with a command that reads frontmatter,** not with `grep '^tags:'`, which misses a block list.
 - **The tools follow it,** as of 2026-11-26:
   - `okf tags` prints every tag with its record count, with `--format json` for scripts, as `okf status` takes it[^tags] (issue #53);
-  - the opt-in `tags-layout` house rule (`H005`)[^house-rules] takes `block`, `flow` or `any`, default `any`[^house-rules-config] (issue #46);
+  - the opt-in `tags-layout` house rule (`H005`)[^house-rules] takes `block`, `flow` or `any`, default `any`[^house-rules-config] (issue [#46]);
   - `check --fix`, with `tags-layout: block` on, rewrites a flow `tags` list as a block list: a flat list of plain scalars, `tags` only, keeping a comment on the `tags` line and refusing anchors, quoted keys or nested values[^frontmatter-format] (issue #47);
   - the agent-instructions block `okf init` writes says to write `tags` as a block list and to list them with `okf tags`[^tag-rules] (issues #49 and #53);
   - the record skill drafts `tags` as a block list (issue #51).

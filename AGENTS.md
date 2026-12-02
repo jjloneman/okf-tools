@@ -97,10 +97,10 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `assets/` — the logo and the social preview card: `logo.svg` and `social-preview.svg` are the hand-written sources, and each `.png` beside them is a render of its SVG, so a change to an SVG renders its PNG again in the same PR; the logo's shapes are drawn in both SVGs, so a change to the logo edits both and exports both PNGs again, as the record says (see [How the logo and the social preview are designed](docs/decisions/logo.md)).
 - `test/repo.ts` — scratch git repos, fabricated records, and the shared `VERIFIED_BY` for the tests, imported as `#test/repo`.
 - `test/check.ts` — `useCheck`, a scratch repo and an `okf check` runner that keeps the lines it prints, for `okf check`'s tests, imported as `#test/check`.
-- `test/house-rules.ts` — `checkFiles` and `findLines`, the house rules run over a scratch bundle, with `concept`, `tagged` and `ISSUES` for the records they read, for their tests, imported as `#test/house-rules`.
+- `test/house-rules.ts` — `checkFiles` and `findLines`, the house rules run over a scratch bundle, with `tagged` and `ISSUES` for the records they read, for their tests, imported as `#test/house-rules`.
 - `test/import-only.ts` — a record citing a module, the helpers it imports, and dated commits, for `markImportOnlyPaths`'s tests, imported as `#test/import-only`.
 - `test/sign-off.ts` — a fake GitHub and a scratch pull request checkout for `okf sign-off`'s tests, imported as `#test/sign-off`.
-- `test/spec-rules.ts` — `findHits` and `findLines`, the spec rules run over a scratch bundle, with `concept` and `ROOT_INDEX` for the files they read, for their tests, imported as `#test/spec-rules`.
+- `test/spec-rules.ts` — `findHits` and `findLines`, the spec rules run over a scratch bundle, with `ROOT_INDEX` for the files they read, for their tests, imported as `#test/spec-rules`.
 - `test/spec-watch.ts` — a fake `fetch` that answers for GitHub and ntfy, and a fabricated upstream, for the spec watch's tests, imported as `#test/spec-watch`.
 - `.changeset/` — pending changesets (see [Versioning & releases](#-versioning--releases)).
 - `.github/workflows/` — `ci.yml`, `okf-check.yml`, `okf-sign-off.yml`, `release.yml`, `sign-off.yml`, `spec-watch.yml`, and `product-review-reminder.yml`; `.github/actions/setup/` is the shared pnpm + Node + install prelude; `.github/rulesets/main.json` protects `main`.

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { record } from "#test/repo";
-import { concept, findHits, findLines, ROOT_INDEX } from "#test/spec-rules";
+import { concept, record } from "#test/repo";
+import { findHits, findLines, ROOT_INDEX } from "#test/spec-rules";
 
 import { SPEC_RULES } from "./spec-rules.ts";
 

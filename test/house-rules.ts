@@ -7,7 +7,7 @@ import type { HouseRules } from "../src/house-rules-config.ts";
 
 import { buildCheckReport, readCheckedFile } from "../src/check-engine.ts";
 import { buildHouseRules } from "../src/house-rules.ts";
-import { record } from "./repo.ts";
+import { concept } from "./repo.ts";
 
 /** The issue URL the `issue-links` tests name. */
 export const ISSUES = "https://github.com/o/r/issues/";
@@ -43,11 +43,6 @@ export function checkFiles(params: {
     rules: buildHouseRules(rules),
     skipped: [],
   });
-}
-
-/** A record of the type `Decision`, with more frontmatter lines. */
-export function concept(lines: readonly string[]): string {
-  return record(["type: Decision", ...lines]);
 }
 
 /**

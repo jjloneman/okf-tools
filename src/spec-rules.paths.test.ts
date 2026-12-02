@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { concept, findHits, findLines, ROOT_INDEX } from "#test/spec-rules";
+import { concept } from "#test/repo";
+import { findHits, findLines, ROOT_INDEX } from "#test/spec-rules";
 
 describe("W115 link-target", () => {
   test("reports each link to a path the bundle doesn't hold", () => {

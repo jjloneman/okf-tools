@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { checkFiles, concept, findLines } from "#test/house-rules";
+import { checkFiles, findLines } from "#test/house-rules";
+import { concept } from "#test/repo";
 
 import type { HouseRules } from "./house-rules-config.ts";
 

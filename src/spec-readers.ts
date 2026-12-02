@@ -6,8 +6,8 @@
  *   `issue-links.ts` and `cited-sources.ts`, so every rule reads a record the
  *   same way.
  *
- * - `isBlank`, `isConcept` and `isDateOnly` are the spec rules' alone, kept
- *   beside the readers built on them and on §5's timestamp forms.
+ * - `isDateOnly` is the spec rules' alone, kept beside `isValidTimestamp`,
+ *   which shares §5's timestamp forms with it.
  */
 import { DateTime } from "luxon";
 import { isMap, isScalar, isSeq } from "yaml";
