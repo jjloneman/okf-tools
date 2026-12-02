@@ -35,7 +35,7 @@ export type ChangedPaths = {
 };
 
 /** A path `git status` reports, as `readStatusPaths` reads it. */
-type StatusPath = {
+export type StatusPath = {
   /**
    * The path from the repo root, as git prints it.
    *

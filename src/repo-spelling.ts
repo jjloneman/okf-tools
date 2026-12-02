@@ -12,7 +12,7 @@ import { toPathKey } from "./git.ts";
  * git's index as a tree, for spelling a path as the index does: every path
  * it holds, folders included, and each folder's entries.
  */
-type GitIndex = {
+export type GitIndex = {
   /**
    * Each folder's entries, as paths from the repo root, by the folder's path;
    * the root is `.`.
