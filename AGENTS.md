@@ -116,7 +116,6 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - **An issue or PR number in a Markdown file is a reference-style link**, such as `[#10]`, defined once at the bottom of the file, after any footnotes, as `[#10]: https://github.com/jjloneman/okf-tools/issues/10`, or `/pull/<n>` for a PR, since GitHub links a bare `#10` only in issues, PRs and commits.
   - Leave numbers in frontmatter, code blocks and inline code as they are.
   - Another repo's number links to that repo, as `[safe-fns#190]`.
-  - A changeset's summary is the exception: it is copied into `CHANGELOG.md`, where no definition follows it, so it names an issue in plain text.
   - A record written before this rule links inline, as `[#10](https://…)`, until it is next edited.
 
 ## ✍️ Commit conventions
