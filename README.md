@@ -50,6 +50,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - [🏠 House rules](#-house-rules)
 - [🧭 Agents](#-agents)
   - [🧩 Skills](#-skills)
+  - [🪝 Claude Code hook](#-claude-code-hook)
 - [🏷️ Writing tags](#️-writing-tags)
   - [🎯 Choosing tags](#-choosing-tags)
   - [🔢 Listing tags](#-listing-tags)
@@ -149,6 +150,9 @@ pnpm exec okf init --bundle docs/decisions --by human:jjloneman
 # Refresh them after an upgrade; the config is kept
 pnpm exec okf init
 
+# Also check each record right after Claude Code edits it
+pnpm exec okf init --claude-hook
+
 # In every other clone: turn the merge driver on, writing no file
 pnpm exec okf init --git-config-only
 
@@ -170,13 +174,16 @@ pnpm exec okf init --check --no-git-config
   - Every Markdown file in the bundle is named, at any depth, its `index.md` included, which the driver merges as git would.
   - A line outside the markers that sets `merge` for the same pattern, or for `<bundle>/*.md`, to anything but `merge=okf` is refused, and nothing is written: someone chose that driver.
   - A bundle path is escaped and quoted as git reads it, so a wildcard, a quote, a space or a leading `!` in it matches itself.
+- **With `--claude-hook`, it adds [`okf hook`](#-claude-code-hook) to `.claude/settings.json`**, so Claude Code shows the agent what `okf check` finds in a record right after it edits one.
+  - It's off by default, since the settings file is shared by everyone who runs Claude Code in the repo.
+  - Settings that already hold the hook are always refreshed, and every other setting and hook is kept.
 - **It sets `merge.okf.name` and `merge.okf.driver` in the clone's git config**, after the files, since git never reads them from the repo.
   - The driver runs `node_modules/.bin/okf`, or, when the `okf` running is a file in the repo outside `node_modules`, as in okf-tools' own clone, `node <that file>`.
   - It first runs that command with `--version`, and when that fails, such as before an install or with no `node` on `PATH`, it runs `git merge-file` instead, so the record gets git's own markers rather than the current side with none.
   - The driver is set before the name, since git refuses to merge at all when a clone has the name and no driver.
   - git runs a merge driver from the top of the working tree, so the relative path works in a linked worktree too.
   - `--no-git-config` leaves the git config alone, as in CI or a read-only clone; `--git-config-only` sets only it, writing no file, as in a `prepare` script.
-- **`--check` writes nothing**, and exits `1` when a block, a skill or the `.gitattributes` lines are missing or out of date, a block's markers are malformed, a skill there isn't its own, or the clone's git config is unset or differs.
+- **`--check` writes nothing**, and exits `1` when a block, a skill, the `.gitattributes` lines, or under `--claude-hook` the hook, are missing or out of date, a block's markers are malformed, a skill there isn't its own, or the clone's git config is unset or differs.
   - `--no-git-config` skips the git config, as a CI clone never has it, and `--git-config-only` checks only it.
 - It never commits: review what it wrote, then commit it.
 - Exit codes: `0` worked or up to date, `1` failed or out of date.
@@ -909,6 +916,42 @@ The agent signs as the person (the configured `okf.verifiedBy`), since the appro
 - A skill is rewritten whole on every `okf init`, so to change one, copy it to a folder with another name, set its `name` to match, and delete its `Written by` line.
 
 The full reasoning is in [Which skills okf-tools ships, and how okf init installs them](docs/decisions/skills.md).
+
+### 🪝 Claude Code hook
+
+`okf init --claude-hook` adds a [`PostToolUse` hook](https://code.claude.com/docs/en/hooks#posttooluse) to `.claude/settings.json`, so an agent learns of a broken rule as soon as it writes a record, not at its next `okf check` or in CI:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "if [ -x \"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/okf ]; then \"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/okf hook; fi # okf init --claude-hook",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write"
+      }
+    ]
+  }
+}
+```
+
+- **After each `Edit` or `Write`, Claude Code runs `okf hook`**, which reads the tool's JSON on stdin and checks the file it wrote, when that file is a Markdown file in a bundle that `okf check` reads.
+  - It shows the agent each error and warning `okf check`'s rules find in that file, but the draft notice, since an agent writes every record as a draft; after an edit to an `index.md`, the index rules' findings on the records it lists.
+  - A cited file whose history git can't read is shown apart, as something to tell you about, not to fix.
+  - It prints nothing for any other file, for a file in another repository than the project's (a linked worktree of it counts as the project), or when there's nothing to fix.
+  - It reads only that file's cited sources' history, so a check takes about a second.
+- **It reports and never blocks**: the edit stays, and the findings reach the agent beside the tool's result.
+  - It exits `1` only when it can't read its input or the bundles, such as a bundle folder that's missing, which Claude Code shows you as a hook error, and the agent goes on. An `okf` config it can't read is left to `okf check`.
+  - Run by hand in a terminal, it says it's for Claude Code and exits `1`, rather than waiting for input.
+- **It runs the bin only once it's installed**, so a fresh clone doesn't show a hook error after every edit; `okf init` says so when it isn't installed yet.
+- **`okf init` finds the hook again by the `# okf init --claude-hook` comment** at the end of its command, refreshes that command in place, and leaves its matcher, its timeout and every other hook as they are; a second okf hook, as merged settings can hold, is dropped.
+
+The full reasoning is in [How okf hook checks a record after Claude Code edits it](docs/decisions/claude-hook.md).
 
 ## 🏷️ Writing tags
 

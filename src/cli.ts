@@ -1,9 +1,11 @@
+import type { HookInput } from "./cli/hook.ts";
 import type { ExitCode } from "./exit-codes.ts";
 import type { Program } from "./output.ts";
 
 import { runCheckCommand } from "./cli/check.ts";
 import { runDeprecateCommand } from "./cli/deprecate.ts";
 import { runDiffCommand } from "./cli/diff.ts";
+import { runHookCommand } from "./cli/hook.ts";
 import { runIndexCommand } from "./cli/index-command.ts";
 import { runMergeDriverCommand } from "./cli/merge-driver.ts";
 import { runMigrateCommand } from "./cli/migrate.ts";
@@ -40,6 +42,13 @@ export type RunParams = {
   cwd: string;
 
   /**
+   * The process's stdin, which only `okf hook` reads; empty when left out.
+   *
+   * @example `process.stdin`
+   */
+  input?: HookInput | undefined;
+
+  /**
    * Whether stdin and stdout are both a terminal, so prompts can run.
    *
    * @example true
@@ -58,8 +67,8 @@ export type RunParams = {
 
 /**
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
- * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf index`,
- * `okf init`, `okf merge-driver`, `okf migrate`, `okf new`,
+ * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf hook`,
+ * `okf index`, `okf init`, `okf merge-driver`, `okf migrate`, `okf new`,
  * `okf review-comments`, `okf sign-off`, `okf status`, `okf tags`,
  * `okf touch`, or
  * `okf verify`; `okf --version` prints the installed version.
@@ -72,7 +81,7 @@ export type RunParams = {
  * @returns the exit code.
  */
 export async function run(params: RunParams): Promise<ExitCode> {
-  const { args, cwd, isInteractive, program = "okf-verify" } = params;
+  const { args, cwd, input, isInteractive, program = "okf-verify" } = params;
   const output = createOutput(program);
 
   if (program === "okf-verify") {
@@ -154,6 +163,10 @@ export async function run(params: RunParams): Promise<ExitCode> {
 
   if (parsed.kind === "migrate") {
     return runMigrateCommand({ args: parsed.args, cwd, output });
+  }
+
+  if (parsed.kind === "hook") {
+    return runHookCommand({ args: parsed.args, input, output });
   }
 
   if (parsed.kind === "merge-driver") {

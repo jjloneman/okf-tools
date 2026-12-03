@@ -28,8 +28,9 @@ sources:
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:43:41Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:45:26Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:38:45Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf-tools lays out its commands

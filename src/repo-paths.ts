@@ -7,6 +7,7 @@ import path from "node:path";
 import picomatch from "picomatch";
 
 import type { Outcome } from "./outcome.ts";
+import type { GitIndex } from "./repo-spelling.ts";
 
 import { toPathKey } from "./git.ts";
 import {
@@ -300,19 +301,7 @@ export function resolveRecordPaths(params: {
 
   for (const recordPath of recordPaths) {
     const absolutePath = path.resolve(cwd, recordPath);
-    const typedPath = toRepoPath({ absolutePath, repoRoot });
-    const filePath =
-      typedPath !== undefined &&
-      isFile(absolutePath) &&
-      findLinkedPath({ filePath: typedPath, repoRoot }) === undefined
-        ? spellForGit({
-            filePath: typedPath,
-            index,
-            readName: (givenPath) =>
-              readRealName({ filePath: givenPath, repoRoot }),
-            repoRoot,
-          })
-        : typedPath;
+    const filePath = spellTypedPath({ absolutePath, index, repoRoot });
 
     if (filePath === undefined || !isRecordName({ bundleDirs, filePath })) {
       return {
@@ -338,6 +327,50 @@ export function resolveRecordPaths(params: {
   }
 
   return { isOk: true, value: resolved };
+}
+
+/**
+ * Spell a path typed by hand, or named by a tool, from the repo root as git
+ * will match it (see `spellForGit`), so a file named in another case or
+ * Unicode form, on a disk that accepts it, is the file git knows.
+ *
+ * - A path that isn't a file, or that a symlink in the repo leads elsewhere,
+ *   keeps its spelling, for its caller to refuse.
+ *
+ * @returns the path, or `undefined` when it's outside the repo.
+ */
+export function spellTypedPath(params: {
+  /**
+   * The path, with its folder spelled as the repo root is.
+   *
+   * @example "/repo/docs/Decisions/a.md"
+   */
+  absolutePath: string;
+
+  /**
+   * Git's index, read as a tree.
+   *
+   * @example `readGitIndex("/repo")`
+   */
+  index: GitIndex;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): string | undefined {
+  const { absolutePath, index, repoRoot } = params;
+  const typedPath = toRepoPath({ absolutePath, repoRoot });
+
+  return typedPath !== undefined &&
+    isFile(absolutePath) &&
+    findLinkedPath({ filePath: typedPath, repoRoot }) === undefined
+    ? spellForGit({
+        filePath: typedPath,
+        index,
+        readName: (givenPath) =>
+          readRealName({ filePath: givenPath, repoRoot }),
+        repoRoot,
+      })
+    : typedPath;
 }
 
 /**

@@ -8,15 +8,35 @@ describe("parseInitArgs", () => {
     by: undefined,
     gitConfig: "include",
     isCheck: false,
+    shouldWriteClaudeHook: false,
     shouldWriteCopilot: false,
   };
 
   test.each([
     { args: [], description: "no arguments", options: {} },
     {
-      args: ["--bundle", "a", "--bundle", "b", "--by", "human:x", "--copilot"],
+      args: [
+        "--bundle",
+        "a",
+        "--bundle",
+        "b",
+        "--by",
+        "human:x",
+        "--claude-hook",
+        "--copilot",
+      ],
       description: "every writing flag",
-      options: { bundles: ["a", "b"], by: "human:x", shouldWriteCopilot: true },
+      options: {
+        bundles: ["a", "b"],
+        by: "human:x",
+        shouldWriteClaudeHook: true,
+        shouldWriteCopilot: true,
+      },
+    },
+    {
+      args: ["--check", "--claude-hook"],
+      description: "--check with --claude-hook",
+      options: { isCheck: true, shouldWriteClaudeHook: true },
     },
     {
       args: ["--check", "--copilot"],
@@ -85,14 +105,17 @@ describe("parseInitArgs", () => {
       message:
         /^--git-config-only and --no-git-config can't be used together\.$/u,
     },
-    ...[["--bundle", "docs"], ["--by", "human:x"], ["--copilot"]].map(
-      (flag) => ({
-        args: ["--git-config-only", ...flag],
-        description: `--git-config-only with ${flag[0] ?? ""}`,
-        message:
-          /^--git-config-only sets only this clone's git config, so it takes no --bundle, --by, or --copilot\.$/u,
-      })
-    ),
+    ...[
+      ["--bundle", "docs"],
+      ["--by", "human:x"],
+      ["--claude-hook"],
+      ["--copilot"],
+    ].map((flag) => ({
+      args: ["--git-config-only", ...flag],
+      description: `--git-config-only with ${flag[0] ?? ""}`,
+      message:
+        /^--git-config-only sets only this clone's git config, so it takes no --bundle, --by, --claude-hook, or --copilot\.$/u,
+    })),
   ])("refuses $description", ({ args, message }) => {
     // When - parsing the arguments
     const parsed = parseInitArgs(args);

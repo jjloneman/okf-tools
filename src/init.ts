@@ -1,7 +1,8 @@
 /*
  * `okf init`: write the `okf` config, the agent-instructions block, the okf
- * skills, and the `.gitattributes` lines for the merge driver, then set the
- * driver in the clone's git config, or, with `--check`, only say whether
+ * skills, the `.gitattributes` lines for the merge driver, and under
+ * `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then set
+ * the driver in the clone's git config, or, with `--check`, only say whether
  * each is current.
  *
  * - Every file is planned before any is written, so a refusal in one leaves
@@ -13,6 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { ExitCode } from "./exit-codes.ts";
+import type { HookPlan } from "./init-hook.ts";
 import type { MergeSetting } from "./merge-config.ts";
 import type { InitOptions } from "./options/init.ts";
 import type { Outcome } from "./outcome.ts";
@@ -20,17 +22,17 @@ import type { Output } from "./output.ts";
 import type { Skill } from "./skills.ts";
 
 import { findBlock, writeBlock } from "./agent-block.ts";
-import {
-  describeBadActor,
-  describeNoBundles,
-  isActor,
-  isPlainObject,
-  readOkfConfig,
-  selectBundleDirs,
-} from "./config.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { findRepoRoot } from "./git.ts";
 import { GITATTRIBUTES_PATH } from "./gitattributes.ts";
+import { planConfig } from "./init-config.ts";
+import {
+  checkClaudeHook,
+  CLAUDE_SETTINGS_PATH,
+  findMissingInstall,
+  HOOK_UP_TO_DATE,
+  readHookTarget,
+} from "./init-hook.ts";
 import {
   checkGitattributes,
   checkSettings,
@@ -40,28 +42,9 @@ import {
 import { OKF_BIN_PATH, planMergeSettings } from "./merge-config.ts";
 import { INIT_USAGE, parseInitArgs } from "./options/init.ts";
 import { describeError } from "./output.ts";
-import { writeOkfMember } from "./package-json.ts";
 import { readRepoFile } from "./repo-file.ts";
-import { resolveBundleDirs } from "./repo-paths.ts";
 import { judgeSkill, skillFilePath, SKILLS } from "./skills.ts";
 import { spellLikeRepoRoot } from "./working-directory.ts";
-
-/** The `okf` config `okf init` plans, and the bundles it names. */
-type PlannedConfig = {
-  /**
-   * The bundles' folders, from the repo root, with `/` separators.
-   *
-   * @example `["docs/decisions"]`
-   */
-  bundleDirs: string[];
-
-  /**
-   * The new `package.json` text, or `undefined` when it wouldn't change.
-   *
-   * @example `"{\n  \"okf\": { … }\n}\n"`
-   */
-  text: string | undefined;
-};
 
 /** A file `okf init` will write, and the text it will hold. */
 type PlannedWrite = {
@@ -206,13 +189,11 @@ export function runInit(params: {
     const repoRoot = root.value;
     const cwd = spellLikeRepoRoot({ cwd: params.cwd, repoRoot });
     const { options } = parsed;
+    const binPath = params.binPath ?? OKF_BIN_PATH;
     const settings =
       options.gitConfig === "skip"
         ? []
-        : planMergeSettings({
-            binPath: params.binPath ?? OKF_BIN_PATH,
-            repoRoot,
-          });
+        : planMergeSettings({ binPath, repoRoot });
 
     if (options.gitConfig === "only") {
       return options.isCheck
@@ -236,8 +217,30 @@ export function runInit(params: {
       return EXIT_CODES.failure;
     }
 
+    const hook = readHookTarget({
+      binPath,
+      isAsked: options.shouldWriteClaudeHook,
+      repoRoot,
+    });
+
+    if (!hook.isOk) {
+      output.error(hook.reason);
+
+      return EXIT_CODES.failure;
+    }
+
+    const missingInstall =
+      hook.value === undefined
+        ? undefined
+        : findMissingInstall({ binPath, repoRoot });
+
+    if (missingInstall !== undefined) {
+      output.info(missingInstall);
+    }
+
     return options.isCheck
       ? checkAll({
+          hook: hook.value,
           output,
           repoRoot,
           settings,
@@ -246,6 +249,7 @@ export function runInit(params: {
         })
       : writeAll({
           cwd,
+          hook: hook.value,
           options,
           output,
           repoRoot,
@@ -262,12 +266,20 @@ export function runInit(params: {
 
 /**
  * Say whether each target holds the current block, each skill is current,
- * `.gitattributes` holds the current lines, and the clone's git config
- * turns the driver on, writing nothing.
+ * `.gitattributes` holds the current lines, the settings hold the current
+ * okf hook when they're checked, and the clone's git config turns the driver
+ * on, writing nothing.
  *
  * @returns `0` when every one is current, else `1`.
  */
 function checkAll(params: {
+  /**
+   * The okf hook's plan, or `undefined` when it isn't checked.
+   *
+   * @example `{ isNew: false, state: "current", text: "{}" }`
+   */
+  hook: HookPlan | undefined;
+
   /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
 
@@ -291,7 +303,7 @@ function checkAll(params: {
   /** The instruction files to check, each with its text. @example [] */
   targets: readonly Target[];
 }): ExitCode {
-  const { output, repoRoot, settings, skills, targets } = params;
+  const { hook, output, repoRoot, settings, skills, targets } = params;
   let isCurrent = true;
 
   for (const { filePath, text } of targets) {
@@ -317,9 +329,12 @@ function checkAll(params: {
   }
 
   const hasCurrentLines = checkGitattributes({ output, repoRoot });
+  const hasCurrentHook = checkClaudeHook({ hook, output });
   const hasCurrentSettings = checkSettings({ output, settings });
 
-  return toExitCode(isCurrent && hasCurrentLines && hasCurrentSettings);
+  return toExitCode(
+    isCurrent && hasCurrentLines && hasCurrentHook && hasCurrentSettings
+  );
 }
 
 /**
@@ -345,111 +360,6 @@ function findCheckProblem(text: string | undefined): string | undefined {
   return update.text === text
     ? undefined
     : "has an out-of-date okf block; run okf init to refresh it.";
-}
-
-/**
- * Plan the `okf` block of `package.json`: the flags over what's there.
- *
- * - `--bundle` replaces `okf.bundles`, stored from the repo root; `--by`
- *   replaces `okf.verifiedBy`. Every other key is kept, in its place, and
- *   only the `okf` member's text changes (see `writeOkfMember`).
- *
- * - `package.json` is read as the instruction files are, so one linked from
- *   outside the repo is refused rather than written through.
- *
- * - The bundles must exist inside the repo, as `okf verify` needs them; an
- *   actor is optional, since `okf verify --by` can name one instead.
- *
- * @returns the new text, or `undefined` when the block wouldn't change, and
- *   the bundles it names.
- */
-function planConfig(params: {
-  /** The directory the command was run from. @example "/repo" */
-  cwd: string;
-  /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
-  options: InitOptions;
-  /** Where the run prints its lines. @example createOutput("okf") */
-  output: Output;
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): Outcome<PlannedConfig> {
-  const { cwd, options, output, repoRoot } = params;
-  const packageJsonPath = path.join(repoRoot, "package.json");
-  const read = readRepoFile({ filePath: "package.json", repoRoot });
-
-  if (!read.isOk) {
-    return read;
-  }
-
-  const text = read.value;
-
-  if (text === undefined) {
-    return {
-      isOk: false,
-      reason: `No package.json at ${repoRoot}; okf-tools reads its config from there, so add one first.`,
-    };
-  }
-
-  const config = readOkfConfig(text);
-
-  if (!config.isOk) {
-    return config;
-  }
-
-  const manifest: unknown = JSON.parse(text);
-
-  if (!isPlainObject(manifest)) {
-    return { isOk: false, reason: "package.json must hold a JSON object." };
-  }
-
-  const bundleDirs = selectBundleDirs({
-    config: config.config,
-    cwd,
-    options,
-    repoRoot,
-  });
-
-  if (bundleDirs.length === 0) {
-    return { isOk: false, reason: describeNoBundles(packageJsonPath) };
-  }
-
-  const bundles = resolveBundleDirs({ bundleDirs, repoRoot });
-
-  if (!bundles.isOk) {
-    return bundles;
-  }
-
-  const verifiedBy = options.by ?? config.config.verifiedBy;
-
-  // A configured actor is checked too, so init never passes a config verify rejects.
-  if (verifiedBy !== undefined && !isActor(verifiedBy)) {
-    return { isOk: false, reason: describeBadActor(verifiedBy) };
-  }
-
-  if (verifiedBy === undefined) {
-    output.info(
-      "No `okf.verifiedBy` set, so okf verify will need --by <actor>; pass --by to okf init to set one."
-    );
-  }
-
-  const current = isPlainObject(manifest.okf) ? manifest.okf : {};
-
-  const next = {
-    ...current,
-    ...(options.bundles.length > 0 ? { bundles: bundles.value } : {}),
-    ...(verifiedBy === undefined ? {} : { verifiedBy }),
-  };
-
-  return {
-    isOk: true,
-    value: {
-      bundleDirs: bundles.value,
-      text:
-        JSON.stringify(next) === JSON.stringify(current)
-          ? undefined
-          : writeOkfMember({ text, value: next }),
-    },
-  };
 }
 
 /**
@@ -529,6 +439,14 @@ function toExitCode(isCurrent: boolean): ExitCode {
 function writeAll(params: {
   /** The directory the command was run from. @example "/repo" */
   cwd: string;
+
+  /**
+   * The okf hook's plan, or `undefined` when it isn't written.
+   *
+   * @example `{ isNew: true, state: "absent", text: "{}" }`
+   */
+  hook: HookPlan | undefined;
+
   /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
   options: InitOptions;
   /** Where the run prints its lines. @example createOutput("okf") */
@@ -557,7 +475,8 @@ function writeAll(params: {
    */
   targets: readonly Target[];
 }): ExitCode {
-  const { cwd, options, output, repoRoot, settings, skills, targets } = params;
+  const { cwd, hook, options, output, repoRoot, settings, skills, targets } =
+    params;
   const config = planConfig({ cwd, options, output, repoRoot });
 
   if (!config.isOk) {
@@ -629,6 +548,16 @@ function writeAll(params: {
     output.info(`${GITATTRIBUTES_PATH}'s okf lines are up to date.`);
   } else {
     writes.push({ filePath: GITATTRIBUTES_PATH, ...attributes.value });
+  }
+
+  if (hook?.state === "current") {
+    output.info(HOOK_UP_TO_DATE);
+  } else if (hook !== undefined) {
+    writes.push({
+      filePath: CLAUDE_SETTINGS_PATH,
+      isNew: hook.isNew,
+      text: hook.text,
+    });
   }
 
   const written: string[] = [];
