@@ -169,7 +169,7 @@ type ItemGroups = {
 };
 
 /** The file name of an index, which lists the records in its folder. */
-const INDEX_FILE = "index.md";
+export const INDEX_FILE = "index.md";
 
 /**
  * A top-level list item opening with a link: its indent, marker, link text,
@@ -425,13 +425,16 @@ function isNearestIndex(params: {
 }): boolean {
   const { doesExist, indexDir, linkedPath } = params;
 
+  if (indexDir !== "." && !linkedPath.startsWith(`${indexDir}/`)) {
+    return false;
+  }
+
   for (
     let folder = path.posix.dirname(linkedPath);
     folder !== indexDir;
     folder = path.posix.dirname(folder)
   ) {
-    // The repo root reached first: the path is outside the index's folder.
-    if (folder === "." || doesExist(path.posix.join(folder, INDEX_FILE))) {
+    if (doesExist(path.posix.join(folder, INDEX_FILE))) {
       return false;
     }
   }
@@ -501,8 +504,8 @@ function readItem(params: {
   const isGone =
     record === undefined &&
     linkedPath.endsWith(".md") &&
-    isNearestIndex({ doesExist, indexDir, linkedPath }) &&
-    !doesExist(linkedPath);
+    !doesExist(linkedPath) &&
+    isNearestIndex({ doesExist, indexDir, linkedPath });
 
   if (record === undefined && !isGone) {
     return undefined;

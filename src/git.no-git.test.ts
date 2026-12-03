@@ -28,25 +28,27 @@ describe("findRepoRoot when git can't run", () => {
     });
   });
 
-  test("says git failed when it printed nothing", () => {
+  test("names the error when git printed nothing", () => {
     // Given - a failure with no stderr
     failure.error = new Error("killed");
 
-    // When/Then - a generic reason
+    // When/Then - the error's own message
     expect(findRepoRoot("/")).toStrictEqual({
       isOk: false,
-      reason: "Couldn't find the repo root: git failed",
+      reason: "Couldn't find the repo root: killed",
     });
   });
 
-  test("says git failed when its stderr is blank", () => {
+  test("names the error when git's stderr is blank", () => {
     // Given - a failure whose stderr holds only whitespace, as from a signal
-    failure.error = Object.assign(new Error("killed"), { stderr: " \n" });
+    failure.error = Object.assign(new Error("killed by SIGTERM"), {
+      stderr: " \n",
+    });
 
-    // When/Then - a generic reason, not a blank one
+    // When/Then - the error's own message, not a blank reason
     expect(findRepoRoot("/")).toStrictEqual({
       isOk: false,
-      reason: "Couldn't find the repo root: git failed",
+      reason: "Couldn't find the repo root: killed by SIGTERM",
     });
   });
 });

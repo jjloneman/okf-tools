@@ -208,7 +208,7 @@ export function findIndexDrift(params: SyncIndexParams):
 
     // The line that sorts before the one above it is the one that moved, so
     // it's the one named; a missing record is reported as missing instead,
-    // and a record linked twice stays where okf index leaves it.
+    // and a record linked twice ranks level, so it stays where it is.
     let above: IndexRecord | undefined;
     let firstOut: RecordItem | undefined;
 
@@ -216,7 +216,6 @@ export function findIndexDrift(params: SyncIndexParams):
       if (
         firstOut === undefined &&
         above !== undefined &&
-        above.path !== item.record.path &&
         compareRecords(above, item.record) > 0
       ) {
         firstOut = item;

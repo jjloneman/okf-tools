@@ -18,13 +18,13 @@ import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { listIndexPaths } from "./git-paths.ts";
+import { INDEX_FILE } from "./index-read.ts";
 import { syncIndex } from "./index-sync.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import { matchExcluded } from "./repo-paths.ts";
 import { loadCandidates, readRecordText } from "./repo.ts";
 
 /** The file name of a folder's index. */
-const INDEX_FILE = "index.md";
 
 /**
  * The actor records are read as. An index needs no one's sign-off, so no

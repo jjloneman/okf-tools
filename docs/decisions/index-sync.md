@@ -62,7 +62,7 @@ As of 2026-11-25, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
   - A record any list line already links to, nested, numbered, or spelled in another case, isn't added again.
 - **Every `index.md` in a bundle that exists is synced:** each bundle's own, each one a record lists under, and each one git tracks, so an index whose records were all removed still loses their lines.
 - **A line linking to a gone Markdown file that this index would list is dropped**, since its record was removed: one in the index's folder, or in a folder below with no `index.md` between, the same nearest-index rule that adds a record ([#247]).
-  - A link outside that folder, or to a folder below with an `index.md` of its own, is kept, since another index lists it, and so is a link to anything but Markdown, and a gone line with lines indented under it, which are the person's own.
+  - A link outside that folder, or below a folder with an `index.md` of its own, is kept, since another index lists it, and so is a link to anything but Markdown, and a gone line with lines indented under it, which are the person's own.
   - Markdown here means a name ending in `.md` exactly, as a record's does, so a gone `old.MD` is kept.
   - **Rejected:** dropping a gone line only in the index's own folder, as this record first read; a bundle with one root index over records in subfolders would then keep every removed record's line.
   - **Rejected:** dropping a gone line anywhere below, as the code did before [#247]; that dropped a line a deeper `index.md` lists, which may be the person's own, such as a link to a moved file.
