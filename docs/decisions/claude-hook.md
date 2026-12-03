@@ -31,7 +31,7 @@ sources:
     resource: ../../src/options/hook.ts
     title: src/options/hook.ts, okf hook's usage
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T03:42:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:35:20Z }
 ---
 
 # How okf hook checks a record after Claude Code edits it
