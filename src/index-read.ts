@@ -6,13 +6,18 @@
  * - The tag index is rewritten as it's read, with `index-write.ts`'s
  *   `writeTagIndex`, and kept as one piece written as is.
  */
-import path from "node:path";
 
 import type { IndexRecord } from "./index-sync.ts";
 import type { BodyLine } from "./markdown.ts";
 
+import {
+  isInsideFolder,
+  isNearestIndex,
+  resolveTarget,
+} from "./index-links.ts";
 import { DEFAULT_STYLE, writeTagIndex } from "./index-write.ts";
-import { hasScheme, splitLines } from "./markdown.ts";
+import { splitLines } from "./markdown.ts";
+import { isRecordFileName } from "./repo-paths.ts";
 
 /** A piece of the body: a line kept as is, or a run of record lines. */
 export type BodyPiece =
@@ -239,8 +244,8 @@ export function listLinkedKeys(params: {
     const linkedPath =
       target === undefined ? undefined : resolveTarget({ indexDir, target });
 
-    // A link to nothing on disk, in any case, lists no record: its line is
-    // dropped as gone.
+    // A link to nothing on disk, in any case, lists no record, whether its
+    // line is dropped as gone or kept for a nearer index.
     if (
       linkedPath !== undefined &&
       (recordPaths.has(linkedPath) || doesExist(linkedPath))
@@ -399,7 +404,7 @@ export function readPieces(params: {
 
 /**
  * Read a line as a record line: a top-level list item opening with a link to
- * a record, or to a Markdown file in the index's folder that's gone.
+ * a record, or to a gone Markdown file this index would list.
  *
  * @returns the item, with no record for a gone one, or `undefined` for any
  * other line.
@@ -454,12 +459,15 @@ function readItem(params: {
   }
 
   const record = byPath.get(linkedPath);
-  const folder = indexDir === "." ? "" : `${indexDir}/`;
+
+  // A record's name ends in `.md` exactly, so a gone `.MD` was never one,
+  // and neither was a gone `index.md` or `log.md`.
   const isGone =
     record === undefined &&
-    linkedPath.startsWith(folder) &&
-    linkedPath.endsWith(".md") &&
-    !doesExist(linkedPath);
+    isRecordFileName(linkedPath) &&
+    isInsideFolder({ folder: indexDir, linkedPath }) &&
+    !doesExist(linkedPath) &&
+    isNearestIndex({ doesExist, indexDir, linkedPath });
 
   if (record === undefined && !isGone) {
     return undefined;
@@ -472,47 +480,6 @@ function readItem(params: {
     separator: SEPARATOR.exec(rest)?.[0] ?? DEFAULT_STYLE.separator,
     target,
   };
-}
-
-/**
- * Resolve a link target to a path from the repo root, or `undefined` for one
- * that names no file in the repo: a URL, an absolute path, a bare fragment,
- * or one that climbs out of it.
- */
-function resolveTarget(params: {
-  /**
-   * The index's folder from the repo root, `.` for the root.
-   *
-   * @example "docs/decisions"
-   */
-  indexDir: string;
-
-  /**
-   * The link target as written, which may be in angle brackets.
-   *
-   * @example "a.md"
-   */
-  target: string;
-}): string | undefined {
-  const { indexDir } = params;
-  const target = params.target.replace(/^<(?<inner>.*)>$/u, "$<inner>");
-  const filePart = target.replace(/[#?].*$/u, "");
-
-  if (filePart === "" || filePart.startsWith("/") || hasScheme(filePart)) {
-    return undefined;
-  }
-
-  let decoded: string;
-
-  try {
-    decoded = decodeURIComponent(filePart);
-  } catch {
-    decoded = filePart;
-  }
-
-  const resolved = path.posix.normalize(path.posix.join(indexDir, decoded));
-
-  return resolved === ".." || resolved.startsWith("../") ? undefined : resolved;
 }
 
 /**

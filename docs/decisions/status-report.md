@@ -38,8 +38,8 @@ sources:
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:45:20Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:48:30Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:54:39Z }
+verified: { by: human:jjloneman, at: 2026-12-03T04:56:24Z }
 ---
 
 # How okf status reports a bundle's trust state

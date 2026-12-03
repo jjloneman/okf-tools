@@ -19,8 +19,8 @@ sources:
     resource: ../../src/git-paths.ts
     title: src/git-paths.ts, the working tree and index reads
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:10:04Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T03:54:15Z }
+verified: { by: human:jjloneman, at: 2026-12-03T04:50:12Z }
 ---
 
 # What a record counts as changed against

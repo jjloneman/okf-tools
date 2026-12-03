@@ -34,8 +34,8 @@ sources:
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:45:19Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:48:30Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:54:37Z }
+verified: { by: human:jjloneman, at: 2026-12-03T04:56:24Z }
 ---
 
 # What `--yes` verifies, and how it exits
