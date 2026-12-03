@@ -22,10 +22,13 @@ sources:
     title: Open Knowledge Format specification
   - id: repo
     resource: ../../src/repo.ts
-    title: src/repo.ts, the file-system work on records
+    title: src/repo.ts, loading records
+  - id: repo-paths
+    resource: ../../src/repo-paths.ts
+    title: src/repo-paths.ts, resolving bundles and record paths
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:05:38Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:28:29Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:31:18Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:34:42Z }
 ---
 
 # Which files in a bundle are records
@@ -34,7 +37,7 @@ A bundle may hold subdirectories, and reserves `index.md` and `log.md` at every 
 
 ## Decision
 
-As of 2026-11-25, from `src/repo.ts`[^repo] and `src/config.ts`[^config]:
+As of 2026-11-25, from `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], and `src/config.ts`[^config]:
 
 - **A record is any `.md` file at any depth under a configured bundle**, both when the bundle is listed and when a path is named or found by `--changed`.
   - **Rejected:** only the files directly inside a bundle, as before, since a bundle that groups its records in folders had none of them offered.
@@ -67,10 +70,14 @@ As of 2026-11-25, from `src/repo.ts`[^repo] and `src/config.ts`[^config]:
 
 ## Links
 
-- [Issue #42](https://github.com/jjloneman/okf-tools/issues/42).
+- [#42] — reading bundles recursively, reserving `log.md`, and adding `okf.exclude`.
 
 [^okf-spec]: OKF v0.3 §3, the bundle layout, §3.1, the reserved file names, and §9, `log.md` at any level of the hierarchy.
 
-[^repo]: `src/repo.ts`, the file-system work on records.
+[^repo]: `src/repo.ts`, loading records.
+
+[^repo-paths]: `src/repo-paths.ts`, resolving bundles and record paths.
 
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
+
+[#42]: https://github.com/jjloneman/okf-tools/issues/42

@@ -19,17 +19,13 @@ import type { SkippedRecord } from "./repo.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { listWorkingPaths } from "./git.ts";
+import { listWorkingPaths } from "./git-paths.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { planBundle, UNDECLARED_VERSION } from "./migrate-plan.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import {
-  findOwningBundle,
-  loadCandidates,
-  matchExcluded,
-  readRecordText,
-  writeRecords,
-} from "./repo.ts";
+import { findOwningBundle, matchExcluded } from "./repo-paths.ts";
+import { writeRecords } from "./repo-write.ts";
+import { loadCandidates, readRecordText } from "./repo.ts";
 import { SUPPORTED_SPEC_VERSION } from "./version.ts";
 
 /** What `okf migrate` does with its plans: print, write, or only check. */

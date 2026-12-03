@@ -9,7 +9,7 @@ import { writeFields } from "./frontmatter/fields.ts";
 import { readStatusText } from "./frontmatter/read.ts";
 import { FRONTMATTER_KEYS } from "./frontmatter/shared.ts";
 import { signOffRecord } from "./frontmatter/sign-off.ts";
-import { findBundleDir } from "./repo.ts";
+import { findBundleDir } from "./repo-paths.ts";
 
 /** A record in a bundle that could be verified. */
 export type Candidate = {

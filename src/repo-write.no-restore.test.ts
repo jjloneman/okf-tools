@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import { useTestRepo } from "#test/repo";
 
-import { writeRecords } from "./repo.ts";
+import { writeRecords } from "./repo-write.ts";
 
 /**
  * What each write from the next one on does, in order; once the list runs

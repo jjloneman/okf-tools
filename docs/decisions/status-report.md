@@ -30,13 +30,16 @@ sources:
     title: src/options/status.ts, okf status's flags and usage
   - id: repo
     resource: ../../src/repo.ts
-    title: src/repo.ts, the file-system work on records
+    title: src/repo.ts, loading records
+  - id: repo-paths
+    resource: ../../src/repo-paths.ts
+    title: src/repo-paths.ts, resolving bundles and record paths
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:09:07Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:30:18Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:36:35Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:38:45Z }
 ---
 
 # How okf status reports a bundle's trust state
@@ -45,7 +48,7 @@ Repos tell agents to check a record's `verified` before changing the behavior it
 
 ## Decision
 
-As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200], `src/options/status.ts`[^options-status]), `src/cli.ts` (since [#222], `src/cli/status.ts`[^cli-status]), `src/repo.ts`[^repo], `src/frontmatter/read.ts`[^frontmatter-read], and `src/frontmatter/types.ts`[^frontmatter-types]:
+As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200], `src/options/status.ts`[^options-status]), `src/cli.ts` (since [#222], `src/cli/status.ts`[^cli-status]), `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], `src/frontmatter/read.ts`[^frontmatter-read], and `src/frontmatter/types.ts`[^frontmatter-types]:
 
 - **Each record is listed under one group, the first that fits**, in this order:
   - `changed`: signed off, then regenerated since, whatever its `status`; a sign-off ahead of the clock counts, as it does for `okf verify`;
@@ -83,7 +86,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 
 ## Links
 
-- [#43]
+- [#43] — the read-only status report, with JSON output.
 - [#115], which added `tier`
 - [#200], which split `src/options.ts` by command
 - [#222], which split `src/cli.ts` by command
@@ -95,7 +98,9 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 
 [^status]: `src/status.ts`, the `okf status` command.
 
-[^repo]: `src/repo.ts`, the file-system work on records.
+[^repo]: `src/repo.ts`, loading records.
+
+[^repo-paths]: `src/repo-paths.ts`, resolving bundles and record paths.
 
 [^frontmatter-read]: `src/frontmatter/read.ts`, the record state and trust tier reads.
 

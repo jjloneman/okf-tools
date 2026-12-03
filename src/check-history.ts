@@ -15,7 +15,7 @@
 import { DateTime } from "luxon";
 
 import type { CheckedFile, FileChange, UnseenCommits } from "./check-engine.ts";
-import type { PathChanges } from "./git.ts";
+import type { PathChanges } from "./git-history.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RecordStamps } from "./restamp-commits.ts";
 
@@ -23,7 +23,7 @@ import {
   listPathChanges,
   listPathChangesTogether,
   listUnreachedCommits,
-} from "./git.ts";
+} from "./git-history.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
 

@@ -14,10 +14,13 @@ tags:
 sources:
   - id: git
     resource: ../../src/git.ts
-    title: src/git.ts, every git call
+    title: src/git.ts, running git, its config and base ref, and commits
+  - id: git-paths
+    resource: ../../src/git-paths.ts
+    title: src/git-paths.ts, the working tree and index reads
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:55:54Z }
-verified: { by: human:jjloneman, at: 2026-12-02T19:12:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:10:04Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
 ---
 
 # What a record counts as changed against
@@ -26,7 +29,7 @@ The interactive checklist opens on the records changed on the branch, and `--yes
 
 ## Decision
 
-As of 2026-11-11, from `readBaseRef` and `listChangedPaths` in `src/git.ts`[^git]:
+As of 2026-11-11, from `readBaseRef` in `src/git.ts`[^git] and `listChangedPaths` in `src/git-paths.ts`[^git-paths]:
 
 - **The base ref, first match wins:**
   1. `origin/HEAD`, the remote's default branch;
@@ -36,7 +39,7 @@ As of 2026-11-11, from `readBaseRef` and `listChangedPaths` in `src/git.ts`[^git
   - in `git diff <base>...HEAD`, the changes since the branch left the base;
   - or reported by `git status`, staged, unstaged, or untracked.
 - **When the diff can't be read**, such as a base that doesn't exist, the run says so and uses uncommitted changes only, rather than failing.
-- **When `git status` fails**, such as on a corrupt index, the run fails with exit `1`, naming the bundles and git's message, since the uncommitted records it would miss are the ones most often verified (as of 2026-11-25, issue #34).
+- **When `git status` fails**, such as on a corrupt index, the run fails with exit `1`, naming the bundles and git's message, since the uncommitted records it would miss are the ones most often verified (as of 2026-11-25, issue [#34]).
 - **Every git path is literal** (`--literal-pathspecs`), so a record named `[ab].md` matches only itself.
 
 ## Why
@@ -52,6 +55,10 @@ As of 2026-11-11, from `readBaseRef` and `listChangedPaths` in `src/git.ts`[^git
 
 ## Links
 
-- [#34](https://github.com/jjloneman/okf-tools/issues/34) — returning an outcome instead of throwing when a file or git call fails.
+- [#34] — returning an outcome instead of throwing when a file or git call fails.
 
-[^git]: `src/git.ts`, every git call.
+[^git]: `src/git.ts`, running git, its config and base ref, and commits.
+
+[^git-paths]: `src/git-paths.ts`, the working tree and index reads.
+
+[#34]: https://github.com/jjloneman/okf-tools/issues/34
