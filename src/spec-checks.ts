@@ -43,27 +43,6 @@ const ACTOR = /^(?:[^\s/:]+\/\S+|[A-Za-z][\d+.A-Za-z-]*:\S+)$/u;
 const CORE_NON_STRING =
   /^(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][-+]?\d+)?|0o[0-7]+|0x[\dA-Fa-f]+|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)|true|True|TRUE|false|False|FALSE)$/u;
 
-/**
- * Whether a bundle reads a bare path field from its root too, v0.2's
- * reading (§6.2): its root `index.md` declares `okf_version` 0.2 or earlier,
- * or no version it can be read as.
- */
-export function canFallBackToRoot(bundle: CheckedBundle): boolean {
-  const indexPath = path.posix.join(bundle.bundleDir, "index.md");
-  const index = bundle.files.find((file) => file.filePath === indexPath);
-  const parsed = index === undefined ? undefined : readParsed(index);
-  const declared = readTimestamp(parsed?.get("okf_version"))?.split(".");
-
-  if (!declared?.every((part) => /^\d+$/u.test(part))) {
-    return true;
-  }
-
-  // Compared as upstream compares tuples, so 0.2.1 is past 0.2.
-  const [major = 0, minor = 0, ...rest] = declared.map(Number);
-
-  return major === 0 && (minor < 2 || (minor === 2 && rest.length === 0));
-}
-
 /** Warn about an actor in neither of §7's forms. */
 export function checkActor(params: {
   /** The frontmatter key, for the message. @example "generated.by" */
@@ -436,6 +415,27 @@ export function withRootIndex(
   return file.kind === "index" && file.isAtBundleRoot && parsed !== undefined
     ? check(parsed)
     : [];
+}
+
+/**
+ * Whether a bundle reads a bare path field from its root too, v0.2's
+ * reading (§6.2): its root `index.md` declares `okf_version` 0.2 or earlier,
+ * or no version it can be read as.
+ */
+function canFallBackToRoot(bundle: CheckedBundle): boolean {
+  const indexPath = path.posix.join(bundle.bundleDir, "index.md");
+  const index = bundle.files.find((file) => file.filePath === indexPath);
+  const parsed = index === undefined ? undefined : readParsed(index);
+  const declared = readTimestamp(parsed?.get("okf_version"))?.split(".");
+
+  if (!declared?.every((part) => /^\d+$/u.test(part))) {
+    return true;
+  }
+
+  // Compared as upstream compares tuples, so 0.2.1 is past 0.2.
+  const [major = 0, minor = 0, ...rest] = declared.map(Number);
+
+  return major === 0 && (minor < 2 || (minor === 2 && rest.length === 0));
 }
 
 /** Quote a value for a message, or name it when it isn't a single value. */
