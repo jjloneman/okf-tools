@@ -45,7 +45,7 @@ Repos tell agents to check a record's `verified` before changing the behavior it
 
 ## Decision
 
-As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since #200, `src/options/status.ts`[^options-status]), `src/cli.ts`, `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], `src/frontmatter/read.ts`[^frontmatter-read], and `src/frontmatter/types.ts`[^frontmatter-types]:
+As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200], `src/options/status.ts`[^options-status]), `src/cli.ts`, `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], `src/frontmatter/read.ts`[^frontmatter-read], and `src/frontmatter/types.ts`[^frontmatter-types]:
 
 - **Each record is listed under one group, the first that fits**, in this order:
   - `changed`: signed off, then regenerated since, whatever its `status`; a sign-off ahead of the clock counts, as it does for `okf verify`;
