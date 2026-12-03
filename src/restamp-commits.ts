@@ -9,9 +9,9 @@
  *   for every record.
  */
 import type { CitingFile } from "./check-history.ts";
-import type { PathChanges } from "./git.ts";
+import type { PathChanges } from "./git-history.ts";
 
-import { readTextsAt } from "./git.ts";
+import { readTextsAt } from "./git-blobs.ts";
 import { readStamp } from "./source-rules.ts";
 
 /**

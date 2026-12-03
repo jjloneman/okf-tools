@@ -17,10 +17,11 @@ import type { SkippedRecord } from "./repo.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { listIndexPaths } from "./git.ts";
+import { listIndexPaths } from "./git-paths.ts";
 import { syncIndex } from "./index-sync.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import { loadCandidates, matchExcluded, readRecordText } from "./repo.ts";
+import { matchExcluded } from "./repo-paths.ts";
+import { loadCandidates, readRecordText } from "./repo.ts";
 
 /** The file name of a folder's index. */
 const INDEX_FILE = "index.md";

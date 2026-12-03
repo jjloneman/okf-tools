@@ -20,7 +20,7 @@ import {
   removeRecordFile,
   resolveNewRecordPath,
   writeRecords,
-} from "./repo.ts";
+} from "./repo-write.ts";
 
 /**
  * Run `okf new`: write the record, then its index's new text.

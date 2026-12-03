@@ -31,7 +31,9 @@ import { judgeIndexes } from "./house-rules.ts";
 import { planIndexSyncs } from "./index-command.ts";
 import { linkIssues } from "./issue-links.ts";
 import { describeError } from "./output.ts";
-import { findLinkedPath, isRecordUnchanged, writeRecords } from "./repo.ts";
+import { findLinkedPath } from "./repo-paths.ts";
+import { writeRecords } from "./repo-write.ts";
+import { isRecordUnchanged } from "./repo.ts";
 
 /** What the fixes did: the files written, and the ones that couldn't be. */
 export type FixResult = {

@@ -28,8 +28,8 @@ sources:
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:09:07Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:30:18Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:36:08Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:38:45Z }
 ---
 
 # How okf-tools lays out its commands
@@ -81,8 +81,7 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
   - A seam is a group of functions that read or do one thing apart from the rest, such as one command's flags, or a module's readers apart from its writers.
   - 600 is where the owner flagged files on PRs [#197] and [#199]: a new 619-line `src/check-history.ts`, and `src/options.ts`.
   - As of 2026-11-30, 16 files in `src/` and one in `scripts/` are past it. The six largest, and `src/cli.ts` beside the largest test file, `src/cli.test.ts`, each have an issue naming its seam, each its own PR:
-    - [#216] for `src/git.ts`;
-    - [#217] for `src/repo.ts`;
+    - [#216] for `src/git.ts`, and [#217] for `src/repo.ts`, both split as of 2026-12-02;
     - [#218] for `src/migrate-plan.ts`;
     - [#219] for `src/index-sync.ts`;
     - [#220] for `src/spec-rules.ts`;

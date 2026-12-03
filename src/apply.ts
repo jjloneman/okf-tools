@@ -18,13 +18,9 @@ import {
 } from "./frontmatter/read.ts";
 import { signOffRecord } from "./frontmatter/sign-off.ts";
 import { ENTRY_STYLES } from "./frontmatter/types.ts";
-import {
-  checkCommittable,
-  commitFiles,
-  listDirtyPaths,
-  readCommittedText,
-  toPathKey,
-} from "./git.ts";
+import { readCommittedText } from "./git-blobs.ts";
+import { listDirtyPaths } from "./git-paths.ts";
+import { checkCommittable, commitFiles, toPathKey } from "./git.ts";
 import { describeError } from "./output.ts";
 import {
   buildCommitMessage,
@@ -33,7 +29,8 @@ import {
   prepareEdits,
   writeStaleAfter,
 } from "./records.ts";
-import { isRecordUnchanged, writeRecords } from "./repo.ts";
+import { writeRecords } from "./repo-write.ts";
+import { isRecordUnchanged } from "./repo.ts";
 
 /** What applying a plan did. */
 export type ApplyOutcome =

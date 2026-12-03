@@ -18,12 +18,9 @@ import { toPathKey } from "./git.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
-import {
-  findBundleDir,
-  loadCandidate,
-  resolveRecordPaths,
-  writeRecords,
-} from "./repo.ts";
+import { findBundleDir, resolveRecordPaths } from "./repo-paths.ts";
+import { writeRecords } from "./repo-write.ts";
+import { loadCandidate } from "./repo.ts";
 
 /**
  * Run `okf deprecate`: deprecate each named record, or write none when any

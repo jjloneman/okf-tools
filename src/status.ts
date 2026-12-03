@@ -18,12 +18,8 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { getTrustTier, isStale, readStatusText } from "./frontmatter/read.ts";
 import { RECORD_STATUSES } from "./frontmatter/types.ts";
 import { toTerminalLine } from "./output.ts";
-import {
-  loadCandidate,
-  loadCandidates,
-  orderRecordPaths,
-  resolveRecordPaths,
-} from "./repo.ts";
+import { orderRecordPaths, resolveRecordPaths } from "./repo-paths.ts";
+import { loadCandidate, loadCandidates } from "./repo.ts";
 
 /**
  * Which group `okf status` lists a record under, the first that fits, in

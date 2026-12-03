@@ -14,7 +14,7 @@ import {
   selectBundleDirs,
 } from "../config.ts";
 import { findRepoRoot } from "../git.ts";
-import { resolveBundleDirs } from "../repo.ts";
+import { resolveBundleDirs } from "../repo-paths.ts";
 import { spellLikeRepoRoot } from "../working-directory.ts";
 
 /**

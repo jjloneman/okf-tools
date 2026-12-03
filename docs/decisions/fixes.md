@@ -28,8 +28,8 @@ sources:
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:05:39Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:28:29Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:31:15Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:34:42Z }
 ---
 
 # What okf check --fix fixes, and how it writes

@@ -10,12 +10,9 @@ import type { Outcome } from "./outcome.ts";
 
 import { getRecordState, readRecordSummary } from "./frontmatter/read.ts";
 import { readTime } from "./frontmatter/shared.ts";
-import {
-  diffSince,
-  isShallowRepo,
-  listFileCommits,
-  readTextAt,
-} from "./git.ts";
+import { diffSince, readTextAt } from "./git-blobs.ts";
+import { listFileCommits } from "./git-history.ts";
+import { isShallowRepo } from "./git.ts";
 
 /** A carriage return's code unit. */
 const CARRIAGE_RETURN = 0x0d;

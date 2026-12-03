@@ -3,7 +3,8 @@ import type { RunContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { describeError } from "./output.ts";
-import { readRecordText, resolveRecordPaths } from "./repo.ts";
+import { resolveRecordPaths } from "./repo-paths.ts";
+import { readRecordText } from "./repo.ts";
 import { describeSignOffDiff, readSignOffDiff } from "./sign-off-diff.ts";
 
 /**

@@ -26,11 +26,12 @@
  */
 import type { UnseenCommits } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
-import type { PathChanges } from "./git.ts";
+import type { PathChanges } from "./git-history.ts";
 import type { ImportSplit } from "./import-split.ts";
 import type { ModuleText } from "./moved-code.ts";
 
-import { listUnseenFileCommits, readTextsAt } from "./git.ts";
+import { readTextsAt } from "./git-blobs.ts";
+import { listUnseenFileCommits } from "./git-history.ts";
 import { splitImports } from "./import-split.ts";
 import {
   isMovedModule,
