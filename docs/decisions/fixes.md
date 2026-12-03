@@ -27,10 +27,9 @@ sources:
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
-status: draft
+status: stable
 generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:31:15Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-03T01:34:42Z }
 ---
 
 # What okf check --fix fixes, and how it writes
