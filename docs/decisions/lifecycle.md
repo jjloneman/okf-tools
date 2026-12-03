@@ -36,8 +36,8 @@ sources:
   - id: revoke
     resource: ../../src/revoke.ts
     title: src/revoke.ts, the okf verify --revoke run
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:10:09Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:32:53Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
 ---
 
