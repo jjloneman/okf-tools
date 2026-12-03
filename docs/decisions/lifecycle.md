@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How okf deprecate and --stale-in write a record's lifecycle
-description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`, and `okf verify --stale-in` writes `stale_after` as an ISO 8601 duration past the sign-off, in UTC."
+title: How okf deprecate, --stale-in and --revoke write a record's lifecycle
+description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`; `okf verify --stale-in` writes `stale_after` as an ISO 8601 duration past the sign-off, in UTC; and `okf verify --revoke` takes the signer's own sign-off out of named records, setting `stable` back to `draft`."
 tags:
   - deprecation
   - frontmatter
@@ -13,6 +13,7 @@ tags:
   - status
   - timestamps
   - validation
+  - verification
 sources:
   - id: deprecate
     resource: ../../src/deprecate.ts
@@ -23,18 +24,24 @@ sources:
   - id: frontmatter-fields
     resource: ../../src/frontmatter/fields.ts
     title: src/frontmatter/fields.ts, writeFields' single-value edits
+  - id: frontmatter-revoke
+    resource: ../../src/frontmatter/revoke.ts
+    title: src/frontmatter/revoke.ts, revokeRecord's edits
   - id: frontmatter-touch
     resource: ../../src/frontmatter/touch.ts
     title: src/frontmatter/touch.ts, touchRecord's re-stamp
   - id: records
     resource: ../../src/records.ts
     title: src/records.ts, the record edits and stale_after from --stale-in
+  - id: revoke
+    resource: ../../src/revoke.ts
+    title: src/revoke.ts, the okf verify --revoke run
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:10:09Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
 ---
 
-# How okf deprecate and --stale-in write a record's lifecycle
+# How okf deprecate, --stale-in and --revoke write a record's lifecycle
 
 OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and `stale_after` (§5.5). As of 2026-11-25 nothing in okf-tools set either, so retiring a record or giving a sign-off a review date meant a hand edit. `okf deprecate` and `okf verify --stale-in` write them with the same position-based edits and refusals as `okf verify` and `okf touch`.
 
@@ -57,16 +64,32 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
   - It applies to the interactive mode too, and a re-run after a rejected commit still recognizes a sign-off with its `stale_after` as one, and commits it as it is.
 - **Both edit through `writeFields`**[^frontmatter-fields], which overwrites a field that holds one value, keeping its quotes, or adds it on a line of its own, and refuses whatever `verifyRecord` refuses, a field that isn't a single value, and a result that means more than the fields written.
 - **Neither adds or changes `verified` on its own account, and `okf deprecate` never commits**, writing nothing when any record refuses.
+- **`okf verify --revoke <record>...`**[^revoke] takes the signer's own sign-off back, as [#212] asks: every `verified` entry whose `by` is `okf.verifiedBy`, or `--by`, comes out, and a `stable` record goes back to `draft`, as `okf touch --draft` sets it, unless another signer's sign-off is still current; any other status stays.
+  - A `stable` record stays `stable` while another signer's latest sign-off is current, or dated ahead of the clock, which `T004` flags instead, as `okf check`'s `T002` reads one. **Rejected:** always setting `draft`, as [#212] first asked, which `okf check`'s `T002` would then flag as a draft with a current sign-off, and which `okf verify` would set `stable` again.
+  - Every entry of the signer's comes out, not only the latest. **Rejected:** only the entry a record's state is judged by, which would leave an older one that could still read as a sign-off.
+  - Another signer's entry is never touched; `--by` only names whose sign-off comes out.
+  - When no entry is left, the whole `verified` field goes, with the indented comment lines the parser reads as trailing it; a comment at the start of its line belongs to the next field, and stays. **Rejected:** leaving `verified: []`, which means no more than no field, and which a lone entry never had.
+  - A record with no entry of the signer's is reported and left alone, and a run with nothing to revoke exits `2`, as a sign-off with nothing to verify does.
+  - It edits through `revokeRecord`[^frontmatter-revoke], under `verifyRecord`'s refusals and layout allowlist, and refuses a result that doesn't mean the original without those entries. A `stable` status with an anchor, an alias or a tag is refused too, since setting it back could change another field.
+  - `generated` and `stale_after` stay as they are. **Rejected:** re-stamping `generated`, since a revocation changes no text anyone reviewed; and taking `stale_after` out, which another signer's sign-off may still date.
+  - It needs `--yes` and record paths. **Rejected:** a revoke checklist in the interactive mode, which would mix taking sign-offs back into the prompts for making them, for a rare step that's always about records the person can name; and `--changed`, since a changed record is one that needs a sign-off, not one to take back.
+  - It commits just those files through the same git checks as a sign-off, after checking none changed on disk since it was read, or with `--no-commit` leaves committing to the person.
+  - After a rejected commit, a re-run commits a record whose sign-off `HEAD` holds and the disk doesn't, warning when it has other changes too, as a sign-off's re-run does. **Rejected:** only when `HEAD`'s copy revokes to exactly the disk's, which a hook's reformat or a body edit would make it miss.
+  - A revocation that puts a record back as `HEAD` holds it, since its sign-off was never committed, is written but left out of the commit, which git would refuse as empty.
+  - `revokeRecord` isn't exported from the library. **Rejected:** exporting it beside `signOffRecord`, which adds to the public API before anyone needs it.
 
 ## Why
 
 - v0.3 retires a record by keeping it deprecated rather than deleting it, so links keep working, and asks producers to write `stale_after` as an absolute instant rather than a relative TTL; these commands write exactly that.
 - Re-stamping on deprecation follows the rule the spec gives for agent rewrites: a human review covers only the text the human read.
 - Reusing the editor means a deprecated or dated record reads the same to every other command, and inherits their refusals.
+- Before `--revoke`, a sign-off made by mistake could only be taken back by a hand edit, which none of the edits' refusals or layout checks guard; split out of [#63], one of the ideas seen in other OKF tools.
 
 ## Links
 
-- [Issue #55](https://github.com/jjloneman/okf-tools/issues/55)
+- [#55] — adding `okf deprecate` and `--stale-in`.
+- [#63] — the ideas seen in other OKF tools, which `--revoke` was split out of.
+- [#212] — adding `okf verify --revoke`.
 - [OKF v0.3 §5.4 and §5.5](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#54-lifecycle-status-and-superseded_by)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [How okf-verify writes and commits records](writes.md)
@@ -80,3 +103,11 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 [^frontmatter-touch]: `src/frontmatter/touch.ts`, `touchRecord`'s re-stamp.
 
 [^frontmatter-fields]: `src/frontmatter/fields.ts`, `writeFields`' single-value edits.
+
+[^revoke]: `src/revoke.ts`, the `okf verify --revoke` run.
+
+[^frontmatter-revoke]: `src/frontmatter/revoke.ts`, `revokeRecord`'s edits.
+
+[#55]: https://github.com/jjloneman/okf-tools/issues/55
+[#63]: https://github.com/jjloneman/okf-tools/issues/63
+[#212]: https://github.com/jjloneman/okf-tools/issues/212

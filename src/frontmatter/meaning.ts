@@ -90,12 +90,6 @@ type ReadKeyMeaningParams = {
  */
 export function checkMeaning(params: CheckMeaningParams): string | undefined {
   const { at, doc, editedDoc, isBlock, verifiedBy } = params;
-
-  // A last check that no edit, whatever the layout, left the YAML broken.
-  if (describeYamlErrors(editedDoc) !== undefined) {
-    return "the edit would leave the frontmatter invalid YAML";
-  }
-
   const intended = doc.clone();
   const status = intended.get(FRONTMATTER_KEYS.status, true);
 
@@ -104,6 +98,38 @@ export function checkMeaning(params: CheckMeaningParams): string | undefined {
   }
 
   addIntendedEntry({ at, doc: intended, isBlock, verifiedBy });
+
+  return compareMeaning({ editedDoc, intended });
+}
+
+/**
+ * Check that the edited frontmatter is valid YAML that means the same as a
+ * parsed copy of the original with the intended changes made to it, as
+ * `checkMeaning` and `revokeRecord` build it.
+ *
+ * @returns why the edit is refused, or `undefined` when it means what's meant.
+ */
+export function compareMeaning(params: {
+  /**
+   * The frontmatter after the edits, parsed.
+   *
+   * @example `parseFrontmatter("status: draft")`
+   */
+  editedDoc: Frontmatter;
+
+  /**
+   * A copy of the original frontmatter, with the intended changes made.
+   *
+   * @example `parseFrontmatter("status: draft")`
+   */
+  intended: Document;
+}): string | undefined {
+  const { editedDoc, intended } = params;
+
+  // A last check that no edit, whatever the layout, left the YAML broken.
+  if (describeYamlErrors(editedDoc) !== undefined) {
+    return "the edit would leave the frontmatter invalid YAML";
+  }
 
   // Resolving aliases throws past the parser's limit, which guards against
   // alias bombs, so such a record is refused rather than ending the run.

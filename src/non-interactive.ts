@@ -1,7 +1,8 @@
-import type { UncommittedSignOffs } from "./apply.ts";
+import type { ApplyOutcome, UncommittedSignOffs } from "./apply.ts";
 import type { ExitCode } from "./exit-codes.ts";
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
+import type { Output } from "./output.ts";
 import type { Candidate } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
 
@@ -58,6 +59,72 @@ type LoadResult =
        */
       reason: string;
     };
+
+/**
+ * Print what writing and committing a `--yes` run's edits did, and return
+ * its exit code.
+ */
+export function reportOutcome(params: {
+  /** The records edited, each printed with the verb. @example ["kb/a.md"] */
+  filePaths: readonly string[];
+
+  /** What writing and committing did. @example `{ kind: "written" }` */
+  outcome: ApplyOutcome;
+
+  /** Where the lines go. @example `createOutput("okf")` */
+  output: Output;
+
+  /** What was done to each record. @example "verified" */
+  verb: "revoked" | "verified";
+
+  /**
+   * What to say when the files were written but not committed, if not that
+   * `--no-commit` left them so.
+   *
+   * @example "Nothing to commit: HEAD never held these sign-offs."
+   */
+  writtenNote?: string | undefined;
+}): ExitCode {
+  const { filePaths, outcome, output, verb, writtenNote } = params;
+
+  const printEdited = (): void => {
+    filePaths.forEach((filePath) => {
+      output.info(`${verb} ${filePath}`);
+    });
+  };
+
+  switch (outcome.kind) {
+    case "commitFailed": {
+      printEdited();
+      output.error(outcome.message);
+      output.info(
+        "Once the commit can go through, run the same command again to commit it."
+      );
+
+      return EXIT_CODES.failure;
+    }
+
+    case "committed": {
+      printEdited();
+      output.info(`committed ${outcome.hash}`);
+
+      return EXIT_CODES.ok;
+    }
+
+    case "notWritten": {
+      output.error(outcome.message);
+
+      return EXIT_CODES.failure;
+    }
+
+    case "written": {
+      printEdited();
+      output.info(writtenNote ?? "Left uncommitted (--no-commit).");
+
+      return EXIT_CODES.ok;
+    }
+  }
+}
 
 /**
  * Verify records with no prompts: every changed record still needing a
@@ -189,43 +256,12 @@ function applySelection(params: {
 
   const outcome = applyVerification({ context, plan });
 
-  const printVerified = (): void => {
-    plan.candidates.forEach(({ filePath }) => {
-      output.info(`verified ${filePath}`);
-    });
-  };
-
-  switch (outcome.kind) {
-    case "commitFailed": {
-      printVerified();
-      output.error(outcome.message);
-      output.info(
-        "Once the commit can go through, run the same command again to commit it."
-      );
-
-      return EXIT_CODES.failure;
-    }
-
-    case "committed": {
-      printVerified();
-      output.info(`committed ${outcome.hash}`);
-
-      return EXIT_CODES.ok;
-    }
-
-    case "notWritten": {
-      output.error(outcome.message);
-
-      return EXIT_CODES.failure;
-    }
-
-    case "written": {
-      printVerified();
-      output.info("Left uncommitted (--no-commit).");
-
-      return EXIT_CODES.ok;
-    }
-  }
+  return reportOutcome({
+    filePaths: plan.candidates.map(({ filePath }) => filePath),
+    outcome,
+    output,
+    verb: "verified",
+  });
 }
 
 /** Load every changed record in the bundles. */

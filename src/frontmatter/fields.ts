@@ -22,6 +22,7 @@ import type {
   FrontmatterBlock,
   FrontmatterKey,
   Placed,
+  TextParams,
 } from "./shared.ts";
 
 import { applyEdits, writeScalar } from "./edit.ts";
@@ -218,6 +219,15 @@ export function parseRecord(recordText: string): ParsedRecord {
     : refuseLayout(ambiguity);
 }
 
+/** Refuse a layout that needs a hand edit, saying so. */
+export function refuseLayout(problem: string): Refusal {
+  return {
+    isOk: false,
+    kind: REFUSAL_KINDS.unsupportedLayout,
+    reason: `${problem}; ${HAND_EDIT_HINT}`,
+  };
+}
+
 /**
  * Take a top-level field out of a record, with its whole line or lines, or
  * leave the record as it is when it has no such field.
@@ -248,19 +258,19 @@ export function removeField(params: RemoveFieldParams): RecordVerification {
     return refuseLayout("the frontmatter isn't a block mapping");
   }
 
-  const start = readLineStart({ index: pair.key.range[0], text });
+  const start = pair.key.range[0];
 
   // An anchor or a tag before the key would be left behind on its own.
-  if (text.slice(start, pair.key.range[0]).trim() !== "") {
+  if (text.slice(readLineStart({ index: start, text }), start).trim() !== "") {
     return refuseLayout(`\`${key}\` doesn't start its line`);
   }
 
-  const lineEnd = findLineEnd({
-    index: Math.max(readNodeEnd(pair.key), readNodeEnd(pair.value)),
+  const edit = removeLines({
+    from: start,
     text,
+    to: Math.max(readNodeEnd(pair.key), readNodeEnd(pair.value)),
   });
-  const end = lineEnd + readLineBreak({ index: lineEnd, text }).length;
-  const edited = applyEdits({ edits: [{ end, start, text: "" }], text });
+  const edited = applyEdits({ edits: [edit], text });
   const editedDoc = parseFrontmatter(edited);
 
   // The frontmatter holds the field, so it reads as an object.
@@ -285,6 +295,29 @@ export function removeField(params: RemoveFieldParams): RecordVerification {
       edited,
       recordText.slice(block.end),
     ].join(""),
+  };
+}
+
+/**
+ * Plan the edit that takes out whole lines, from the start of the line
+ * holding `from` to the line break that ends the line holding `to`.
+ */
+export function removeLines(
+  params: {
+    /** A position on the first line to take out. @example 0 */
+    from: number;
+
+    /** A position on the last line to take out. @example 12 */
+    to: number;
+  } & TextParams
+): TextEdit {
+  const { from, text, to } = params;
+  const lineEnd = findLineEnd({ index: to, text });
+
+  return {
+    end: lineEnd + readLineBreak({ index: lineEnd, text }).length,
+    start: readLineStart({ index: from, text }),
+    text: "",
   };
 }
 
@@ -489,13 +522,4 @@ function planFields(params: {
   }));
 
   return { edits: [...added, ...overwrites], isOk: true };
-}
-
-/** Refuse a layout that needs a hand edit, saying so. */
-function refuseLayout(problem: string): Refusal {
-  return {
-    isOk: false,
-    kind: REFUSAL_KINDS.unsupportedLayout,
-    reason: `${problem}; ${HAND_EDIT_HINT}`,
-  };
 }

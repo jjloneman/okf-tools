@@ -7,11 +7,13 @@ import { runInteractive } from "../interactive.ts";
 import { runNonInteractive } from "../non-interactive.ts";
 import { formatVerifyUsage, parseCliArgs } from "../options/verify.ts";
 import { describeError } from "../output.ts";
+import { runRevoke } from "../revoke.ts";
 import { buildContext } from "./context.ts";
 
 /**
  * Run the verify command: read its arguments and config, then verify records
- * with prompts, or with none under `--yes`.
+ * with prompts, or with none under `--yes`, or revoke the signer's own
+ * sign-offs under `--revoke`.
  */
 export async function runVerify(
   params: {
@@ -47,6 +49,13 @@ export async function runVerify(
       output.error(context.reason);
 
       return EXIT_CODES.failure;
+    }
+
+    if (options.isRevoke) {
+      return runRevoke({
+        context: context.value,
+        recordPaths: options.recordPaths,
+      });
     }
 
     if (options.isYes) {

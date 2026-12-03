@@ -355,12 +355,7 @@ export function readRecordSummary(
   const doc = parseFrontmatter(block.text);
   const { contents } = doc;
   const ownEntry = findOwnEntry({ doc, verifiedBy });
-
-  const generated = readField({
-    doc,
-    key: FRONTMATTER_KEYS.generated,
-    map: contents,
-  });
+  const { generatedAt, verifications } = readTrustTimes(doc);
 
   const statusNode = readField({
     doc,
@@ -377,9 +372,7 @@ export function readRecordSummary(
     description: readString(
       readField({ doc, key: FRONTMATTER_KEYS.description, map: contents })
     ),
-    generatedAt: readTimestamp(
-      readField({ doc, key: ENTRY_KEYS.at, map: generated })
-    ),
+    generatedAt,
     staleAfter: readTimestamp(
       readField({ doc, key: FRONTMATTER_KEYS.staleAfter, map: contents })
     ),
@@ -394,7 +387,7 @@ export function readRecordSummary(
     type: readString(
       readField({ doc, key: FRONTMATTER_KEYS.type, map: contents })
     ),
-    verifications: readVerifications(doc),
+    verifications,
     verifiedAt: readTimestamp(
       readField({ doc, key: ENTRY_KEYS.at, map: ownEntry })
     ),
@@ -434,6 +427,40 @@ export function readStatusText(text: string): string | undefined {
   return isScalar(node)
     ? readString(node)
     : block.text.slice(node.range?.[0], readNodeEnd(node));
+}
+
+/**
+ * Read what a record's trust tier is judged by, `generated.at` and every
+ * `verified` event, from its parsed frontmatter, as `readRecordSummary`
+ * reads them.
+ */
+export function readTrustTimes(doc: Frontmatter): {
+  /**
+   * When the record was last generated, if it says.
+   *
+   * @example "2026-10-01T15:00:00Z"
+   */
+  generatedAt: Timestamp | undefined;
+
+  /**
+   * Every `verified` event with both a `by` and an `at`.
+   *
+   * @example `[{ at: "2026-10-02T13:30:00Z", by: "human:jjloneman" }]`
+   */
+  verifications: Verification[];
+} {
+  const generated = readField({
+    doc,
+    key: FRONTMATTER_KEYS.generated,
+    map: doc.contents,
+  });
+
+  return {
+    generatedAt: readTimestamp(
+      readField({ doc, key: ENTRY_KEYS.at, map: generated })
+    ),
+    verifications: readVerifications(doc),
+  };
 }
 
 /** Whether a readable timestamp is later than now, to the second. */
