@@ -16,7 +16,7 @@ import type { CheckedFile } from "./check-engine.ts";
 import type { ParsedFile } from "./spec-readers.ts";
 
 import { readTimestamp } from "./frontmatter/shared.ts";
-import { hasScheme } from "./markdown.ts";
+import { hasScheme, splitSuffix } from "./markdown.ts";
 import { decodePath } from "./spec-readers.ts";
 
 /** How a phrase lists sources: `a`, `a and b`, or `a, b, and c`. */
@@ -82,6 +82,43 @@ export function readCitedSources(parsed: ParsedFile): CitedSource[] {
 }
 
 /**
+ * Write a path from the repo root as a record's `resource`, in place of one
+ * it cites, or `undefined` when it can't be written as one that resolves to
+ * the path.
+ *
+ * - From the bundle root, with a leading `/`, when the old one was and the
+ *   path is in the bundle; else relative to the record's folder.
+ *
+ * - A `#` or `?` suffix the old one had is kept.
+ *
+ * - Only letters, digits, `_`, `-`, `.` and `/` are written, so no path
+ *   needs a percent escape, or quotes in a plain YAML scalar.
+ */
+export function writeSourceResource(params: {
+  /** The record that cites it. @example `readCheckedFile(…)` */
+  file: CheckedFile;
+
+  /** The path to cite, from the repo root. @example "src/b.ts" */
+  path: string;
+
+  /** The `resource` it replaces, as written. @example "../src/a.ts" */
+  resource: string;
+}): string | undefined {
+  const { file, path: target, resource } = params;
+  const fromBundle = path.posix.relative(file.bundleDir, target);
+  const written =
+    resource.startsWith("/") && !fromBundle.startsWith("../")
+      ? `/${fromBundle}`
+      : path.posix.relative(path.posix.dirname(file.filePath), target);
+  const { suffix } = splitSuffix(resource);
+
+  return /^[\w./-]+$/u.test(written) &&
+    resolveSourcePath({ file, resource: written }) === target
+    ? `${written}${suffix}`
+    : undefined;
+}
+
+/**
  * Resolve a `resource` to a path from the repo root, by §6's rules, or
  * `undefined` when it isn't a path in the repo.
  *
@@ -106,7 +143,7 @@ function resolveSourcePath(params: {
     return undefined;
   }
 
-  const clean = decodePath(resource.replace(/[#?].*$/u, ""));
+  const clean = decodePath(splitSuffix(resource).value);
   const base = clean.startsWith("/")
     ? file.bundleDir
     : path.posix.dirname(file.filePath);

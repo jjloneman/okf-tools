@@ -103,6 +103,21 @@ export function splitLines(text: string): BodyLine[] {
   });
 }
 
+/** Split a path from its `#fragment` or `?query`, which resolve with it. */
+export function splitSuffix(written: string): {
+  /** The `#fragment` or `?query`, or `""` when there's none. @example "#top" */
+  suffix: string;
+
+  /** The path before it. @example "metrics/margin.md" */
+  value: string;
+} {
+  const cut = written.search(/[#?]/u);
+
+  return cut === -1
+    ? { suffix: "", value: written }
+    : { suffix: written.slice(cut), value: written.slice(0, cut) };
+}
+
 /** Blank out the inline code spans on one line, keeping every offset. */
 function maskInlineCode(content: string): string {
   const runs = [...content.matchAll(BACKTICKS)];

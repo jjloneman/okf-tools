@@ -82,6 +82,13 @@ function findHits(params: {
   paths?: readonly string[];
 
   /**
+   * The cited paths renamed with no change, each to its new path.
+   *
+   * @example `{ "src/a.ts": "src/b.ts" }`
+   */
+  renamedPaths?: Readonly<Record<string, string>>;
+
+  /**
    * The record's text.
    *
    * @example `concept(["sources: [{ resource: ../../src/a.ts }]"])`
@@ -97,7 +104,13 @@ function findHits(params: {
    */
   unseen?: readonly string[] | undefined;
 }): string[] {
-  const { code, importOnlyPaths = [], paths = [], text } = params;
+  const {
+    code,
+    importOnlyPaths = [],
+    paths = [],
+    renamedPaths = {},
+    text,
+  } = params;
   const history: Record<string, readonly FileChange[]> = {
     [RECORD_PATH]: [{ at: toSeconds(GENERATED_AT), commit: undefined }],
     ...params.history,
@@ -138,6 +151,7 @@ function findHits(params: {
                           hasUncommittedStamp,
                           importOnlyPaths: new Set(importOnlyPaths),
                           lastSeen,
+                          renamedPaths: new Map(Object.entries(renamedPaths)),
                           restamps: [],
                           unseen: new Set(unseen),
                         }
@@ -447,6 +461,29 @@ describe("T007 source-changed", () => {
     expect(hits).toStrictEqual([
       "6: warning source ../../src/b.ts changed in bbbbbbb, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then re-stamp generated with okf touch",
     ]);
+  });
+
+  test("skips a source renamed to it with no change", () => {
+    // Given - a record citing a file a later commit renamed whole from a
+    // path the record cited when it was last re-stamped
+    const text = concept(["sources: [{ resource: ../../src/a.ts }]"]);
+    const history = {
+      "src/a.ts": [
+        { at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("a") },
+      ],
+    };
+
+    // When - checking it
+    const hits = findHits({
+      code: "T007",
+      history,
+      paths: ["src/a.ts"],
+      renamedPaths: { "src/old.ts": "src/a.ts" },
+      text,
+    });
+
+    // Then - the rename changed nothing the record says
+    expect(hits).toStrictEqual([]);
   });
 
   test("warns about a source with uncommitted changes", () => {
@@ -793,6 +830,129 @@ describe("T008 source-gone", () => {
     // Then - an error about the deleted one alone
     expect(hits).toStrictEqual([
       "5: error source ../../src/gone.ts no longer exists, though git history has it; cite where it is now, or remove the source",
+    ]);
+  });
+
+  test.each([
+    {
+      description: "as okf format writes it",
+      expected:
+        "4: error source ../../src/gone.ts#run was renamed with no change to ../../src/lib/new.ts#run; run okf format to cite it there, which keeps generated and status",
+      renamedTo: "src/lib/new.ts",
+    },
+    {
+      description: "from the repo root when no resource can name it",
+      expected:
+        "4: error source ../../src/gone.ts#run was renamed with no change to src/new file.ts, from the repo root; cite it there by hand",
+      renamedTo: "src/new file.ts",
+    },
+  ])("names a source's new path $description", ({ expected, renamedTo }) => {
+    // Given - a record citing a file git renamed with no change
+    const text = concept(["sources: [{ resource: ../../src/gone.ts#run }]"]);
+
+    // When - checking it
+    const hits = findHits({
+      code: "T008",
+      history: {
+        "src/gone.ts": [
+          { at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("a") },
+        ],
+      },
+      paths: [renamedTo],
+      renamedPaths: { "src/gone.ts": renamedTo },
+      text,
+    });
+
+    // Then - an error that says where it went
+    expect(hits).toStrictEqual([expected]);
+  });
+
+  test("says to cite renamed sources by hand when okf format can't", () => {
+    // Given - a record citing two files git renamed, one resource anchored,
+    // so the fix refuses the record
+    const text = concept([
+      "sources: [{ resource: &r ../../src/gone.ts }, { resource: ../../src/old.ts }]",
+      "x-r: *r",
+    ]);
+    const change = {
+      at: toSeconds("2026-10-05T08:30:00Z"),
+      commit: commit("a"),
+    };
+
+    // When - checking it
+    const hits = findHits({
+      code: "T008",
+      history: { "src/gone.ts": [change], "src/old.ts": [change] },
+      paths: ["src/lib/gone.ts", "src/lib/old.ts"],
+      renamedPaths: {
+        "src/gone.ts": "src/lib/gone.ts",
+        "src/old.ts": "src/lib/old.ts",
+      },
+      text,
+    });
+
+    // Then - the new paths, without a fix that would be refused, even for
+    // the plain one
+    expect(hits).toStrictEqual([
+      "4: error source ../../src/gone.ts was renamed with no change to ../../src/lib/gone.ts; cite it there by hand",
+      "4: error source ../../src/old.ts was renamed with no change to ../../src/lib/old.ts; cite it there by hand",
+    ]);
+  });
+
+  test("finds a rename by the path's composed spelling", () => {
+    // Given - a record citing a decomposed path that git renamed, and a
+    // record citing the composed path it took
+    const gone = "src/cafe\u0301.ts";
+    const moved = "src/lib/caf\u00e9.ts";
+    const history = {
+      [gone]: [{ at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("a") }],
+      "src/lib/cafe\u0301.ts": [
+        { at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("a") },
+      ],
+    };
+    const renamedPaths = { [gone.normalize("NFC")]: moved };
+
+    // When - checking both
+    const goneHits = findHits({
+      code: "T008",
+      history,
+      renamedPaths,
+      text: concept([`sources: [{ resource: ../../${gone} }]`]),
+    });
+    const changedHits = findHits({
+      code: "T007",
+      history,
+      paths: ["src/lib/cafe\u0301.ts"],
+      renamedPaths,
+      text: concept(["sources: [{ resource: ../../src/lib/cafe\u0301.ts }]"]),
+    });
+
+    // Then - the rename is found both ways
+    expect(goneHits).toStrictEqual([
+      `4: error source ../../${gone} was renamed with no change to ${moved}, from the repo root; cite it there by hand`,
+    ]);
+    expect(changedHits).toStrictEqual([]);
+  });
+
+  test("fails a gone source when git couldn't place the record's commits", () => {
+    // Given - a record citing a deleted file, with no unseen commits read
+    const text = concept(["sources: [{ resource: ../../src/gone.ts }]"]);
+
+    // When - checking it
+    const hits = findHits({
+      code: "T008",
+      history: {
+        "src/gone.ts": [
+          { at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("a") },
+        ],
+      },
+      text,
+      unseen: undefined,
+    });
+
+    // Then - the error it always gave
+    expect(hits).toStrictEqual([
+      "4: error source ../../src/gone.ts no longer exists, though git history has it; cite where it is now, or remove the source",
     ]);
   });
 });
