@@ -15,7 +15,12 @@ import type { RunContext } from "./run-context.ts";
 import { commitEdits, describeDirtyPaths, findDiskChange } from "./apply.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { revokeRecord } from "./frontmatter/revoke.ts";
-import { readCommittedText } from "./git-blobs.ts";
+import {
+  findOwnEntry,
+  parseFrontmatter,
+  splitFrontmatter,
+} from "./frontmatter/shared.ts";
+import { readTextsAt } from "./git-blobs.ts";
 import { listDirtyPaths } from "./git-paths.ts";
 import { reportOutcome } from "./non-interactive.ts";
 import { buildCommitMessage } from "./records.ts";
@@ -136,12 +141,24 @@ export function runRevoke(params: {
     return EXIT_CODES.failure;
   }
 
+  // A branch with no commits reads every file as missing, not as a failure.
+  const heads = readTextsAt({
+    names: dirty.value.map((filePath) => `HEAD:${filePath}`),
+    repoRoot,
+  });
+
+  if (!heads.isOk) {
+    output.error(heads.reason);
+
+    return EXIT_CODES.failure;
+  }
+
   const plan = planRevocations({
     candidates,
     headTexts: new Map(
       dirty.value.map((filePath) => [
         filePath,
-        readHeadText({ filePath, repoRoot }),
+        heads.value.get(`HEAD:${filePath}`),
       ])
     ),
     verifiedBy: context.verifiedBy,
@@ -246,7 +263,7 @@ function planRevocations(params: {
 
       // Only a changed record is in `headTexts`, so one that isn't is
       // committed as `HEAD` holds it.
-      if (headTexts.has(filePath) && !head.holdsOwn) {
+      if (headTexts.has(filePath) && !head.hasOwnSignOff) {
         plan.notes.push(
           `${filePath}: HEAD doesn't hold this sign-off, so the commit leaves it out`
         );
@@ -256,7 +273,7 @@ function planRevocations(params: {
 
       plan.selected.push(candidate);
 
-      if (head.holdsOwn && head.revokedText !== result.text) {
+      if (head.hasOwnSignOff && head.revokedText !== result.text) {
         plan.otherChanges.push(filePath);
       }
 
@@ -269,7 +286,7 @@ function planRevocations(params: {
       return;
     }
 
-    if (!head.holdsOwn) {
+    if (!head.hasOwnSignOff) {
       plan.notes.push(`skipped ${filePath}: ${result.reason}`);
 
       return;
@@ -294,7 +311,7 @@ function planRevocations(params: {
  * Read whether `HEAD`'s copy of a record holds the signer's sign-off, by
  * meaning, not bytes, and what it reads as with that sign-off taken out.
  *
- * - A copy whose layout the edit refuses still holds one, so a sign-off
+ * - A copy whose layout the edit refuses can still hold one, so a sign-off
  *   taken out by hand is committed on the re-run.
  */
 function readHeadSignOff(params: {
@@ -305,7 +322,7 @@ function readHeadSignOff(params: {
   verifiedBy: string;
 }): {
   /** Whether `HEAD`'s copy holds the signer's sign-off. @example true */
-  holdsOwn: boolean;
+  hasOwnSignOff: boolean;
 
   /**
    * `HEAD`'s copy with the sign-off taken out, when the edit can make it.
@@ -314,30 +331,18 @@ function readHeadSignOff(params: {
    */
   revokedText: string | undefined;
 } {
-  const { headText, verifiedBy } = params;
+  const { verifiedBy } = params;
 
   // A record `HEAD` doesn't hold reads as text with no frontmatter.
-  const revoked = revokeRecord({ text: headText ?? "", verifiedBy });
+  const headText = params.headText ?? "";
+  const block = splitFrontmatter(headText);
+  const revoked = revokeRecord({ text: headText, verifiedBy });
 
   return {
-    holdsOwn:
-      headText !== undefined && (revoked.isOk || revoked.kind !== "noSignOff"),
+    hasOwnSignOff:
+      block !== undefined &&
+      findOwnEntry({ doc: parseFrontmatter(block.text), verifiedBy }) !==
+        undefined,
     revokedText: revoked.isOk ? revoked.text : undefined,
   };
-}
-
-/**
- * Read a record as `HEAD` holds it, or `undefined` when it holds none or
- * can't be read, as on a branch with no commits.
- */
-function readHeadText(params: {
-  /** The record's path, from the repo root. @example "kb/a.md" */
-  filePath: string;
-
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): string | undefined {
-  const committed = readCommittedText(params);
-
-  return committed.isOk ? committed.value : undefined;
 }

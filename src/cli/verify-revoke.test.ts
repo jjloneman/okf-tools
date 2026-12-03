@@ -468,6 +468,60 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
+    test("skips a record whose HEAD copy the edit refuses, holding someone else's sign-off", async () => {
+      // Given - HEAD's list over several lines, only someone else's, then the
+      // record rewritten without it
+      repo.write(
+        "docs/decisions/b.md",
+        record([
+          ...HEAD_LINES,
+          "status: stable",
+          "verified: [ { by: human:someone,",
+          "  at: 2026-10-02T13:30:00Z } ]",
+        ])
+      );
+      repo.commitAll("add b");
+      repo.write(
+        "docs/decisions/b.md",
+        record([...HEAD_LINES, "status: draft"])
+      );
+
+      // When - revoking it
+      const code = await runIn(["--yes", "--revoke", "docs/decisions/b.md"]);
+
+      // Then - skipped, with nothing committed
+      expect({ code, infos }).toStrictEqual({
+        code: 2,
+        infos: [
+          `${invocation.prefix} skipped docs/decisions/b.md: no sign-off by human:jjloneman`,
+          `${invocation.prefix} Nothing to revoke.`,
+        ],
+      });
+    });
+
+    test("fails when HEAD's copies can't be read", async () => {
+      // Given - a changed record whose name holds a line break
+      const name = "docs/decisions/a\nb.md";
+
+      repo.write(name, verifiedRecord({ by: "human:jjloneman", title: "A" }));
+      repo.commitAll("add a");
+      repo.write(
+        name,
+        `${verifiedRecord({ by: "human:jjloneman", title: "A" })}More.\n`
+      );
+
+      // When - revoking it
+      const code = await runIn(["--yes", "--revoke", name]);
+
+      // Then - the reason, with the record left alone
+      expect({ code, errors }).toStrictEqual({
+        code: 1,
+        errors: [
+          `${invocation.prefix} git cat-file can't read a path with a line break`,
+        ],
+      });
+    });
+
     test("skips a revocation left on disk under --no-commit", async () => {
       // Given - a committed sign-off, revoked on disk but not committed
       repo.write(

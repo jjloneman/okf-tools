@@ -297,12 +297,7 @@ export function isHeldSignOff(params: {
    */
   generatedAt: Timestamp | undefined;
 }): boolean {
-  const { at, generatedAt } = params;
-
-  return (
-    isCurrentVerification({ at, generatedAt }) ||
-    isVerifiedAhead({ generatedAt: undefined, verifiedAt: at })
-  );
+  return isAhead(params.at) || isAtOrAfterGeneration(params);
 }
 
 /**
