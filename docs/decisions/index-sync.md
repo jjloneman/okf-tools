@@ -42,8 +42,8 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:40:45Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T03:56:00Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:42:24Z }
 ---
 
@@ -53,7 +53,7 @@ A bundle's `index.md` repeats each record's title and description on one line, s
 
 ## Decision
 
-As of 2026-11-25, from `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since [#200], `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts` (since [#222], `src/cli/index-command.ts`[^cli-index-command] and `src/cli/tags.ts`[^cli-tags]):
+As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since [#200], `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts` (since [#222], `src/cli/index-command.ts`[^cli-index-command] and `src/cli/tags.ts`[^cli-tags]):
 
 - **Only record lines are rewritten:** a top-level list item that opens with a link to a record. Its link text becomes the `title`, escaped, or the file name with none; what follows becomes the `description` on one line, after the separator the line already uses.
   - The target, anything indented under the line, the frontmatter (such as a root index's `okf_version`), headings, prose, fenced code, and every other line are kept as written.
