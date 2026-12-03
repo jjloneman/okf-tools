@@ -27,9 +27,10 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:36Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:10:08Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
+x-okf-restamp-reason: src/index-command.ts changed
 ---
 
 # How okf index keeps an index.md in step with its records

@@ -29,9 +29,10 @@ sources:
   - id: merge-driver
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:55:54Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:10:09Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:00Z }
+x-okf-restamp-reason: src/git.ts changed
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps
