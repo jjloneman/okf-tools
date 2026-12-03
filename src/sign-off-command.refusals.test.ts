@@ -1,25 +1,26 @@
-import { writeFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import type { FakeAnswer } from "#test/sign-off";
 
 import {
   COMMENTS,
+  contentsRoute,
   DISPATCH,
+  fileAnswer,
   GRAPHQL,
+  HEAD_SHA,
+  MAIN_BRANCH,
+  MAIN_REF,
   PERMISSION,
   PULL,
   RUN,
-  threadNode,
   threadsAnswer,
   useSignOff,
 } from "#test/sign-off";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { runSignOff } from "./sign-off-command.ts";
 
-/** The checkout and fake GitHub each test runs against. */
+/** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
 
 /** The head the fake pull request is at, over its open state and branch. */
@@ -33,11 +34,7 @@ function pullAt(params: {
   /** Its state. @example "closed" */
   state?: string;
 }): FakeAnswer {
-  const {
-    repo = "acme/kb",
-    sha = HARNESS.repo.git("rev-parse", "main").trim(),
-    state = "open",
-  } = params;
+  const { repo = "acme/kb", sha = HEAD_SHA, state = "open" } = params;
 
   return {
     body: {
@@ -68,12 +65,6 @@ describe("runSignOff's refusals", () => {
       routes: () => ({}),
     },
     {
-      description: "an app whose bot user it can't read",
-      env: { OKF_APP_SLUG: "okf-bot" },
-      reason: "Couldn't read okf-bot[bot]'s user ID:",
-      routes: () => ({}),
-    },
-    {
       description: "a re-run",
       env: { GITHUB_RUN_ATTEMPT: "2" },
       isPosted: false,
@@ -93,6 +84,17 @@ describe("runSignOff's refusals", () => {
       isPosted: false,
       reason: "Couldn't read jj's access:",
       routes: () => ({ [PERMISSION]: { status: 404 } }),
+    },
+    {
+      description:
+        "read access, on a closed pull request, before the pull request",
+      env: {},
+      isPosted: false,
+      reason: "jj has read access, and signing off needs write.",
+      routes: () => ({
+        [PERMISSION]: { body: { permission: "read" } },
+        [PULL]: pullAt({ state: "closed" }),
+      }),
     },
     {
       description: "a closed pull request",
@@ -119,12 +121,6 @@ describe("runSignOff's refusals", () => {
       routes: () => ({ [PULL]: { status: 404 } }),
     },
     {
-      description: "a head the checkout isn't at",
-      env: {},
-      reason: "The pull request moved on to other",
-      routes: () => ({ [PULL]: pullAt({ sha: "other" }) }),
-    },
-    {
       description: "a run whose start it can't read",
       env: {},
       reason: "Couldn't read when this run started:",
@@ -135,18 +131,6 @@ describe("runSignOff's refusals", () => {
       env: {},
       reason: "Couldn't read the review threads:",
       routes: () => ({ [GRAPHQL]: { status: 502 } }),
-    },
-    {
-      description: "a thread on a path outside the checkout",
-      env: {},
-      reason: "Couldn't read the checkout's records:",
-      routes: () => ({
-        [GRAPHQL]: {
-          body: threadsAnswer([
-            threadNode({ blob: "aaaa", path: "../outside.md" }),
-          ]),
-        },
-      }),
     },
     {
       description: "all, with no open draft review comment",
@@ -168,7 +152,7 @@ describe("runSignOff's refusals", () => {
         ? []
         : [expect.stringContaining(row.reason) as unknown]
     );
-    expect(HARNESS.verifyCalls).toStrictEqual([]);
+    expect(HARNESS.commits).toStrictEqual([]);
   });
 
   test("refuses a signer okf.signers doesn't name", async () => {
@@ -187,104 +171,72 @@ describe("runSignOff's refusals", () => {
 
   test.each([
     {
-      description: "a default branch the checkout can't read",
-      packageJson: undefined,
-      reason: "Couldn't read package.json at refs/remotes/origin/trunk:",
+      answer: { status: 500 },
+      description: "a default branch it can't read",
+      reason: "Couldn't read package.json on main:",
     },
     {
+      branch: { status: 404 },
+      description: "a default branch it can't find",
+      reason: "Couldn't read package.json on main:",
+    },
+    {
+      branch: {
+        body: { object: { sha: "x", type: "commit" }, ref: "refs/heads/m" },
+      },
+      description: "a default branch GitHub answers for another ref",
+      reason: "GitHub answered for another ref than main",
+    },
+    {
+      answer: { status: 404 },
+      description: "a default branch with no package.json",
+      reason: "main has no package.json",
+    },
+    {
+      answer: { body: { sha: "aaaa", type: "symlink" } },
+      description: "a default branch whose package.json isn't a file",
+      reason: "package.json on main isn't a file.",
+    },
+    {
+      answer: fileAnswer('{"okf":{"signers":["jj"]}}\n'),
       description: "signers it can't read",
-      packageJson: '{"okf":{"signers":["jj"]}}\n',
       reason: "`okf.signers` in package.json must map",
     },
     {
+      answer: fileAnswer("{\n"),
       description: "a package.json that isn't JSON",
-      packageJson: "{\n",
       reason: "package.json isn't valid JSON:",
     },
-  ])("refuses $description", async ({ packageJson, reason }) => {
-    // Given - main's package.json, or a default branch that isn't there
-    if (packageJson !== undefined) {
-      HARNESS.repo.write("package.json", packageJson);
-      HARNESS.repo.commitAll("broken");
-      HARNESS.repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
-    }
+  ] satisfies {
+    /** main's package.json, as the row answers for it. @example `{ status: 500 }` */
+    answer?: FakeAnswer;
 
-    const event = {
-      ...DISPATCH,
-      repository: {
-        default_branch: packageJson === undefined ? "trunk" : "main",
-      },
+    /** main's commit, as the row answers for it. @example `{ status: 404 }` */
+    branch?: FakeAnswer;
+
+    /** The row's name. @example "no package.json" */
+    description: string;
+
+    /** The start of why. @example "main has no package.json" */
+    reason: string;
+  }[])("refuses $description", async ({ answer, branch, reason }) => {
+    // Given - main's commit and package.json, as the row answers for them
+    const routes = {
+      ...(answer === undefined
+        ? {}
+        : { [contentsRoute({ path: "package.json", ref: MAIN_REF })]: answer }),
+      ...(branch === undefined ? {} : { [MAIN_BRANCH]: branch }),
     };
 
-    // When - run from the event's default branch
-    const code = await HARNESS.run({
-      env: {
-        GITHUB_REF: `refs/heads/${event.repository.default_branch}`,
-      },
-      event,
-    });
+    // When - run
+    const code = await HARNESS.run({ routes });
 
-    // Then - refused, saying why
+    // Then - refused, saying why, with nothing posted
     expect(code).toBe(EXIT_CODES.failure);
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(reason) as unknown,
     ]);
-  });
-
-  test("refuses each record okf verify can't sign, and signs the rest", async () => {
-    // Given - two current drafts
-    const routes = {
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }),
-          threadNode({ blob: HARNESS.blob("kb/b.md"), path: "kb/b.md" }),
-        ]),
-      },
-    };
-
-    // When - verify fails, committing nothing
-    const code = await HARNESS.run({
-      routes,
-      verify: { code: EXIT_CODES.failure, signs: [] },
-    });
-
-    // Then - both tried one at a time, both refused, nothing signed
-    expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.verifyCalls).toStrictEqual([["kb/a.md"], ["kb/b.md"]]);
-    expect(HARNESS.comments).toStrictEqual([
-      expect.stringContaining(
-        "- `kb/a.md` couldn't be signed off by okf verify"
-      ) as unknown,
-    ]);
-  });
-
-  test("refuses when it can't read what okf verify committed", async () => {
-    // When - verify leaves the checkout with no commit
-    const code = await HARNESS.run({ verify: { isOrphaning: true } });
-
-    // Then - refused, saying why
-    expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.errors).toStrictEqual([
-      expect.stringContaining(
-        "Couldn't read what okf verify committed:"
-      ) as unknown,
-    ]);
-  });
-
-  test("refuses a checkout with no commit", async () => {
-    // Given - an unborn branch checked out
-    HARNESS.repo.git("checkout", "--quiet", "--orphan", "empty");
-
-    // When - run
-    const code = await HARNESS.run();
-
-    // Then - refused, since it can't name the checkout's commit
-    expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.errors).toStrictEqual([
-      expect.stringContaining(
-        "Couldn't read the checkout's commit:"
-      ) as unknown,
-    ]);
+    expect(HARNESS.comments).toStrictEqual([]);
   });
 
   test("says so when it can't post a refusal", async () => {
@@ -360,35 +312,5 @@ describe("runSignOff's refusals", () => {
       expect.stringContaining(row.reason) as unknown,
     ]);
     expect(HARNESS.comments).toStrictEqual([]);
-  });
-
-  test("fails outside a git repo", async () => {
-    // Given - a dispatch, and a folder that isn't a repo
-    const eventFile = path.join(HARNESS.folder, "event.json");
-
-    writeFileSync(eventFile, JSON.stringify(DISPATCH));
-
-    // When - run from that folder
-    const code = await runSignOff({
-      cwd: HARNESS.folder,
-      env: {
-        GITHUB_EVENT_NAME: "workflow_dispatch",
-        GITHUB_EVENT_PATH: eventFile,
-        GITHUB_REPOSITORY: "acme/kb",
-        GITHUB_RUN_ID: "7",
-        GITHUB_TOKEN: "t",
-      },
-      fetch: () => Promise.reject(new Error("no calls expected")),
-      output: {
-        data: () => undefined,
-        error: (line) => HARNESS.errors.push(line),
-        info: () => undefined,
-      },
-      verify: () => Promise.resolve(EXIT_CODES.ok),
-    });
-
-    // Then - failed before any call
-    expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.errors).toHaveLength(1);
   });
 });

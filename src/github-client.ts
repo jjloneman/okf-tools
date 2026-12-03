@@ -1,6 +1,7 @@
 /*
  * The GitHub calls `okf review-comments` and `okf sign-off` make, over
- * `@octokit/core`.
+ * `@octokit/core`; `github-contents.ts` holds the file reads and the
+ * commit.
  *
  * - Every call returns an `Outcome`: Octokit throws on an error status or
  *   a GraphQL error, and each throw becomes a reason.
@@ -10,8 +11,14 @@
  */
 import { Octokit } from "@octokit/core";
 
+import type { BranchCommit, RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
 
+import {
+  createBranchCommit,
+  readBranchCommit,
+  readRepoFile,
+} from "./github-contents.ts";
 import { readArray, readPath } from "./json.ts";
 import { describeError } from "./output.ts";
 
@@ -20,6 +27,14 @@ export type Fetch = typeof globalThis.fetch;
 
 /** The calls `okf review-comments` and `okf sign-off` make on one pull request. */
 export type GitHubClient = {
+  /**
+   * Commit whole files to a branch, only while it's at `expectedHeadOid`.
+   *
+   * @returns the new commit's ID.
+   * @example `client.createCommit({ branch: "topic", … })`
+   */
+  createCommit: (commit: BranchCommit) => Promise<Outcome<string>>;
+
   /**
    * Post a file-level review comment on the pull request's head.
    *
@@ -36,6 +51,21 @@ export type GitHubClient = {
 
   /** List each changed file's blob. @example `client.listFiles()` */
   listFiles: () => Promise<Outcome<Map<string, string>>>;
+
+  /**
+   * Read the commit a branch is at now, matched exactly.
+   *
+   * @example `client.readBranchCommit("main")`
+   */
+  readBranchCommit: (branch: string) => Promise<Outcome<string>>;
+
+  /**
+   * Read a file at a commit or full ref, or `undefined` when nothing is at
+   * the path there.
+   *
+   * @example `client.readFile({ path: "package.json", ref: "refs/heads/main" })`
+   */
+  readFile: (file: FileAt) => Promise<Outcome<RepoFile | undefined>>;
 
   /**
    * Read a user's access to the repo: `admin`, `write`, `read` or `none`,
@@ -66,13 +96,6 @@ export type GitHubClient = {
    * @example `client.readRunCreatedAt(7)`
    */
   readRunCreatedAt: (runId: number) => Promise<Outcome<string>>;
-
-  /**
-   * Read a user's ID, by their login.
-   *
-   * @example `client.readUserId("okf-sign-off[bot]")`
-   */
-  readUserId: (login: string) => Promise<Outcome<number>>;
 
   /**
    * Resolve a review thread by its GraphQL node ID.
@@ -132,6 +155,15 @@ export type PullHead = {
   sha: string;
 };
 
+/** What every call needs: the client, and the pull request it's on. */
+export type Session = {
+  /** The Octokit client, holding the token. @example `new Octokit(…)` */
+  octokit: Octokit;
+
+  /** The pull request. @example `{ number: 147, owner: "jjloneman", … }` */
+  target: GitHubTarget;
+};
+
 /** A comment's new text. */
 type CommentEdit = {
   /** The comment's new text. @example "**📝 `T001` draft** · info" */
@@ -141,6 +173,15 @@ type CommentEdit = {
   commentId: number;
 };
 
+/** A file's path, and the commit or full ref to read it at. */
+type FileAt = {
+  /** The path, from the repo root. @example "docs/a.md" */
+  path: string;
+
+  /** The commit or full ref. @example "refs/heads/main" */
+  ref: string;
+};
+
 /** A new comment on one file. */
 type NewComment = {
   /** The comment's text. @example "**📝 `T001` draft** · info" */
@@ -148,15 +189,6 @@ type NewComment = {
 
   /** The file it's on, from the repo root. @example "docs/a.md" */
   path: string;
-};
-
-/** What every call needs: the client, and the pull request it's on. */
-type Session = {
-  /** The Octokit client, holding the token. @example `new Octokit(…)` */
-  octokit: Octokit;
-
-  /** The pull request. @example `{ number: 147, owner: "jjloneman", … }` */
-  target: GitHubTarget;
 };
 
 /** GitHub lists at most 3,000 files of a pull request: 30 pages. */
@@ -229,18 +261,23 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
   };
 
   return {
+    createCommit: (commit) =>
+      attempt(() => createBranchCommit({ commit, session })),
     createFileComment: (comment) =>
       attempt(() => createFileComment({ comment, session })),
     createPullComment: (body) =>
       attempt(() => createPullComment({ body, session })),
     listFiles: () => attempt(() => listFiles(session)),
+    readBranchCommit: (branch) =>
+      attempt(() => readBranchCommit({ branch, session })),
+    readFile: ({ path, ref }) =>
+      attempt(() => readRepoFile({ path, ref, session })),
     readPermission: (login) =>
       attempt(() => readPermission({ login, session })),
     readPullHead: () => attempt(() => readPullHead(session)),
     readReviewThreads: () => attempt(() => readReviewThreads(session)),
     readRunCreatedAt: (runId) =>
       attempt(() => readRunCreatedAt({ runId, session })),
-    readUserId: (login) => attempt(() => readUserId({ login, session })),
     resolveThread: (threadId) =>
       attempt(() => resolveThread({ session, threadId })),
     updateComment: (edit) => attempt(() => updateComment({ edit, session })),
@@ -509,22 +546,6 @@ async function readThreadsPage(params: {
       hasNextPage === true && typeof endCursor === "string" ? endCursor : null,
     nodes: readArray(nodes),
   };
-}
-
-/** Read a user's ID, by their login. */
-async function readUserId(params: {
-  /** The user's login. @example "okf-sign-off[bot]" */
-  login: string;
-
-  /** The client, whose target it doesn't need. @example `{ octokit, target }` */
-  session: Session;
-}): Promise<number> {
-  const { login, session } = params;
-  const { data } = await session.octokit.request("GET /users/{username}", {
-    username: login,
-  });
-
-  return Number(data.id);
 }
 
 /** Resolve a review thread by its GraphQL node ID. */

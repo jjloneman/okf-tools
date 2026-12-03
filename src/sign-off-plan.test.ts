@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { ReviewThread } from "./review-plan.ts";
 
 import {
+  listCandidates,
   planSignOff,
   readRequestedPaths,
   wordSignOffComment,
@@ -75,6 +76,7 @@ describe("planSignOff", () => {
       files: FILES,
       requested: "all",
       threads,
+      unread: new Map(),
     });
 
     // Then - the current one signed, the outdated one refused, the rest not asked for
@@ -103,6 +105,7 @@ describe("planSignOff", () => {
       files: FILES,
       requested: ["kb/b.md", "kb/c.md", "kb/a.md"],
       threads,
+      unread: new Map(),
     });
 
     // Then - both signed, sorted, and the third refused
@@ -129,6 +132,7 @@ describe("planSignOff's thread choice and times", () => {
       files: FILES,
       requested: ["kb/a.md"],
       threads,
+      unread: new Map(),
     });
 
     // Then - signed by the current thread
@@ -154,6 +158,7 @@ describe("planSignOff's thread choice and times", () => {
       files: FILES,
       requested: ["kb/a.md"],
       threads,
+      unread: new Map(),
     });
 
     // Then - refused, asking for a new run
@@ -167,6 +172,60 @@ describe("planSignOff's thread choice and times", () => {
       ],
       sign: [],
     });
+  });
+});
+
+describe("planSignOff's unread records", () => {
+  test("refuses a record it couldn't read for that, in the order asked for", () => {
+    // Given - two current threads, one on a record that couldn't be read
+    const threads = [
+      thread({ blob: "aaaa", path: "kb/a.md" }),
+      thread({ blob: "bbbb", path: "kb/b.md" }),
+    ];
+
+    // When - asked for both, and one with no thread
+    const plan = planSignOff({
+      ...TIMES,
+      files: FILES,
+      requested: ["kb/c.md", "kb/b.md", "kb/a.md"],
+      threads,
+      unread: new Map([["kb/b.md", "couldn't be read at the head: `500`"]]),
+    });
+
+    // Then - the unread one refused for the read, after the one with no thread
+    expect(plan).toStrictEqual({
+      refused: [
+        { path: "kb/c.md", reason: "has no open draft review comment" },
+        { path: "kb/b.md", reason: "couldn't be read at the head: `500`" },
+      ],
+      sign: ["kb/a.md"],
+    });
+  });
+});
+
+describe("listCandidates", () => {
+  test.each([
+    {
+      description: "every open draft's record, once, for all",
+      expected: ["kb/a.md", "kb/b.md"],
+      requested: "all" as const,
+    },
+    {
+      description: "only the records asked for",
+      expected: ["kb/b.md"],
+      requested: ["kb/b.md", "kb/z.md"],
+    },
+  ])("lists $description", ({ expected, requested }) => {
+    // Given - open drafts on two records, one twice, and a resolved one
+    const threads = [
+      thread({ blob: "aaaa", path: "kb/a.md" }),
+      thread({ blob: "old", path: "kb/a.md" }),
+      thread({ blob: "bbbb", path: "kb/b.md" }),
+      thread({ blob: "cccc", isResolved: true, path: "kb/c.md" }),
+    ];
+
+    // When/Then - the records a sign-off could sign
+    expect(listCandidates({ requested, threads })).toStrictEqual(expected);
   });
 });
 
@@ -217,20 +276,20 @@ describe("wordSignOffComment", () => {
   });
 
   test("lists what it signed, then what it refused, each path as code", () => {
-    // Given - a plan with both, one path holding a backtick
+    // Given - an outcome with both, one path holding a backtick
     const plan = {
       refused: [
         { path: "kb/`b`.md", reason: "has no open draft review comment" },
       ],
-      sign: ["kb/a.md"],
+      signed: { commit: "c0ff", paths: ["kb/a.md"] },
     };
 
-    // When/Then - both lists
+    // When/Then - both lists, naming the commit
     expect(wordSignOffComment({ login: "jj", outcome: plan })).toBe(
       [
         "**OKF sign-off for `jj`**",
         "",
-        "Signed off in this run's commit, which reaches the branch only if the run's push succeeds:",
+        "Signed off in c0ff:",
         "",
         "- `kb/a.md`",
         "",
@@ -241,13 +300,37 @@ describe("wordSignOffComment", () => {
     );
   });
 
+  test("says why it signed nothing, then what it refused", () => {
+    // Given - an outcome that failed at the commit
+    const plan = {
+      failure: "Couldn't commit.",
+      refused: [
+        { path: "kb/a.md", reason: "has no open draft review comment" },
+      ],
+      signed: undefined,
+    };
+
+    // When/Then - the failure, then the refusals
+    expect(wordSignOffComment({ login: "jj", outcome: plan })).toBe(
+      [
+        "**OKF sign-off for `jj`**",
+        "",
+        "Nothing was signed off. Couldn't commit.",
+        "",
+        "Refused:",
+        "",
+        "- `kb/a.md` has no open draft review comment.",
+      ].join("\n")
+    );
+  });
+
   test("lists only what it refused when it signed nothing", () => {
-    // Given - a plan that signs nothing
+    // Given - an outcome that signed nothing
     const plan = {
       refused: [
         { path: "kb/a.md", reason: "has no open draft review comment" },
       ],
-      sign: [],
+      signed: undefined,
     };
 
     // When/Then - the refusals alone

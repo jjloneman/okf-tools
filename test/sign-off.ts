@@ -1,14 +1,18 @@
 /*
- * A fake GitHub and a scratch pull request checkout for `okf sign-off`'s
- * tests, imported as `#test/sign-off`.
+ * A fake GitHub for `okf sign-off`'s tests, imported as `#test/sign-off`.
  *
  * - The fake answers by route, over defaults for a signer with write
- *   access, an open pull request at the checkout's head, a run started
- *   after every comment, a current draft thread on `kb/a.md`, and an
- *   outdated one on `kb/b.md`; both records are committed on `main`.
+ *   access, an open pull request at `HEAD_SHA`, a run started after every
+ *   comment, a current draft thread on `kb/a.md`, and an outdated one on
+ *   `kb/b.md`.
  *
- * - `verify` is faked: it commits a change to each record it's given, so
- *   the run reads what it signed from the commit, as with the real one.
+ * - It serves files through the contents API from two trees: the default
+ *   branch's, whose `package.json` lists `jj` in `okf.signers`, and the
+ *   head's, whose `package.json` names the `kb` bundle and which holds both
+ *   drafts.
+ *
+ * - It records each `createCommitOnBranch` input, and answers it with
+ *   `COMMIT_OID`.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,12 +22,11 @@ import { afterEach, beforeEach } from "vitest";
 import type { ExitCode } from "../src/exit-codes.ts";
 import type { Fetch } from "../src/github-client.ts";
 import type { Output } from "../src/output.ts";
-import type { TestRepo } from "./repo.ts";
 
-import { EXIT_CODES } from "../src/exit-codes.ts";
+import { toGitBlobId } from "../src/github-contents.ts";
 import { readPath } from "../src/json.ts";
 import { runSignOff } from "../src/sign-off-command.ts";
-import { useTestRepo } from "./repo.ts";
+import { draftRecord } from "./repo.ts";
 
 /** How the fake answers one route: a status and a body, or a throw. */
 export type FakeAnswer =
@@ -44,36 +47,21 @@ export type RunOptions = {
   /** The event, over a dispatch for all of pull request 5. @example `{}` */
   event?: unknown;
 
+  /**
+   * The head's files, over its defaults; `undefined` takes one out.
+   *
+   * @example `{ "kb/a.md": "not a record\n" }`
+   */
+  files?: Record<string, Buffer | string | undefined>;
+
   /** Answers by route, over the defaults. @example `{ [PULL]: { status: 404 } }` */
   routes?: Record<string, FakeAnswer>;
-
-  /**
-   * What the fake `verify` does: sign every record, sign only some, or
-   * return a code without committing.
-   *
-   * @example `{ code: 2 }`
-   */
-  verify?: {
-    /** The exit code it returns. @example 2 */
-    code?: ExitCode;
-
-    /**
-     * Whether it leaves the checkout on a branch with no commit, so what it
-     * committed can't be read.
-     *
-     * @example true
-     */
-    isOrphaning?: boolean;
-
-    /** The records it commits, from the repo root; all when unset. @example [] */
-    signs?: readonly string[];
-  };
 };
 
 /** What a test reads after a run. */
 export type SignOffHarness = {
   /**
-   * A record's blob as `main` holds it.
+   * A record's blob as the head holds it by default.
    *
    * @example `HARNESS.blob("kb/a.md")`
    */
@@ -82,30 +70,47 @@ export type SignOffHarness = {
   /** The comments the fake GitHub received. @example ["**OKF sign-off…"] */
   comments: string[];
 
+  /**
+   * Each `createCommitOnBranch` input the fake GitHub received.
+   *
+   * @example `[{ expectedHeadOid: "4c2a9f0e8b1d", … }]`
+   */
+  commits: unknown[];
+
   /** The run's error lines. @example ["jj has read access, …"] */
   errors: string[];
 
-  /** A scratch folder for the event and outputs. @example "/tmp/okf-sign-off-x" */
+  /** A scratch folder for the event. @example "/tmp/okf-sign-off-x" */
   folder: string;
 
   /** The run's info lines. @example ["1 signed off as human:jj, 1 refused."] */
   infos: string[];
 
-  /** The pull request's checkout. @example `createTestRepo()` */
-  repo: TestRepo;
+  /**
+   * Each request's route, in the order the run made them.
+   *
+   * @example ["GET /repos/acme/kb/pulls/5"]
+   */
+  requests: string[];
 
   /** Run `okf sign-off` against the fake GitHub. @example `run({})` */
   run: (options?: RunOptions) => Promise<ExitCode>;
-
-  /** The record sets `verify` was asked to sign, from the repo root. @example [] */
-  verifyCalls: string[][];
 };
 
 /** The route of the comment a refusal posts. */
 export const COMMENTS = "POST /repos/acme/kb/issues/5/comments";
 
+/** The pseudo-route of the `createCommitOnBranch` mutation. */
+export const COMMIT = "POST /graphql createCommitOnBranch";
+
+/** The commit the fake `createCommitOnBranch` answers with. */
+export const COMMIT_OID = "c0ffee00";
+
 /** The route of the GraphQL API, which answers the review threads. */
 export const GRAPHQL = "POST /graphql";
+
+/** The commit the fake pull request's head is at. */
+export const HEAD_SHA = "4c2a9f0e8b1d";
 
 /** The route of the signer's access. */
 export const PERMISSION = "GET /repos/acme/kb/collaborators/jj/permission";
@@ -122,6 +127,82 @@ export const DISPATCH = {
   repository: { default_branch: "main" },
   sender: { login: "jj" },
 };
+
+/** The default branch's commit now, which `okf.signers` is read at. */
+export const MAIN_REF = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c";
+
+/** The route of the default branch's commit, through the git refs API. */
+export const MAIN_BRANCH = "GET /repos/acme/kb/git/ref/heads%2Fmain";
+
+/** The head's files by default. */
+const HEAD_FILES: Readonly<Record<string, string>> = {
+  "kb/a.md": draftRecord("A"),
+  "kb/b.md": draftRecord("B"),
+  "package.json": `${JSON.stringify({ okf: { bundles: ["kb"] } })}\n`,
+};
+
+/** The default branch's files. */
+const MAIN_FILES: Readonly<Record<string, string>> = {
+  "package.json": `${JSON.stringify({ okf: { signers: { JJ: "human:jj" } } })}\n`,
+};
+
+/** What a fake GitHub records of the requests it answers. */
+export type FakeCalls = Pick<
+  SignOffHarness,
+  "comments" | "commits" | "requests"
+>;
+
+/** The route the contents API reads a file at a ref by, as Octokit sends it. */
+export function contentsRoute(params: {
+  /** The file, from the repo root. @example "kb/a.md" */
+  path: string;
+
+  /** The commit or full ref. @example "refs/heads/main" */
+  ref: string;
+}): string {
+  const { path: filePath, ref } = params;
+
+  return `GET /repos/acme/kb/contents/${encodeURIComponent(filePath)}?ref=${encodeURIComponent(ref)}`;
+}
+
+/**
+ * A fake `fetch` that answers from the routes, unknown ones with a 404,
+ * recording comments, commits and every request's route in the calls.
+ */
+export function createFakeFetch(params: {
+  /** Where it records what it received. @example `useSignOff()` */
+  calls: FakeCalls;
+
+  /** The answers by route. @example `{ [PULL]: { status: 404 } }` */
+  routes: Readonly<Record<string, FakeAnswer>>;
+}): Fetch {
+  const { calls, routes } = params;
+
+  return (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+
+    return answer({
+      harness: calls,
+      requestBody: init?.body,
+      route: `${init?.method ?? "GET"} ${url.pathname}${url.search}`,
+      routes,
+    });
+  };
+}
+
+/** The contents API's answer for a file's bytes. */
+export function fileAnswer(bytes: Buffer | string): FakeAnswer {
+  const buffer = typeof bytes === "string" ? Buffer.from(bytes) : bytes;
+
+  return {
+    body: {
+      content: buffer.toString("base64"),
+      encoding: "base64",
+      sha: toGitBlobId(buffer),
+      type: "file",
+    },
+  };
+}
 
 /** A thread node okf-check posted on a record, at a blob, at a time. */
 export function threadNode(params: {
@@ -186,37 +267,26 @@ export function threadsAnswer(nodes: readonly unknown[]): unknown {
   };
 }
 
-/**
- * Give each test in the calling file a fresh checkout whose `main` lists
- * `jj` in `okf.signers`, and a fresh fake GitHub, removed after it.
- */
+/** Give each test in the calling file a fresh fake GitHub and event folder. */
 export function useSignOff(): SignOffHarness {
-  const { repo } = useTestRepo();
   const harness: SignOffHarness = {
-    blob: (record) => repo.git("rev-parse", `main:${record}`).trim(),
+    blob: (record) => toGitBlobId(Buffer.from(String(HEAD_FILES[record]))),
     comments: [],
+    commits: [],
     errors: [],
     folder: "",
     infos: [],
-    repo,
+    requests: [],
     run: (options = {}) => runAgainst({ harness, options }),
-    verifyCalls: [],
   };
 
   beforeEach(() => {
     harness.comments = [];
+    harness.commits = [];
     harness.errors = [];
     harness.folder = mkdtempSync(path.join(tmpdir(), "okf-sign-off-"));
     harness.infos = [];
-    harness.verifyCalls = [];
-    repo.write(
-      "package.json",
-      `${JSON.stringify({ okf: { signers: { JJ: "human:jj" } } })}\n`
-    );
-    repo.write("kb/a.md", "a\n");
-    repo.write("kb/b.md", "b\n");
-    repo.commitAll("signers and drafts");
-    repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    harness.requests = [];
   });
 
   afterEach(() => {
@@ -226,25 +296,40 @@ export function useSignOff(): SignOffHarness {
   return harness;
 }
 
-/** Answer a fake request from the routes, recording any comment. */
+/** Answer a fake request from the routes, recording comments and commits. */
 function answer(params: {
-  /** The comments posted so far. @example [] */
-  comments: string[];
+  /** Where it records what it received. @example `useSignOff()` */
+  harness: FakeCalls;
 
   /** The request's body. @example `'{"body":"…"}'` */
   requestBody: unknown;
 
-  /** The route, as `<method> <path>`. @example "GET /repos/acme/kb/pulls/5" */
+  /** The route, as `<method> <path><query>`. @example "GET /repos/acme/kb/pulls/5" */
   route: string;
 
   /** The answers by route. @example `{}` */
   routes: Readonly<Record<string, FakeAnswer>>;
 }): Promise<Response> {
-  const { comments, requestBody, route, routes } = params;
+  const { harness, requestBody, routes } = params;
+  const parsed: unknown =
+    typeof requestBody === "string" ? JSON.parse(requestBody) : undefined;
+  const query = readPath({ keys: ["query"], value: parsed });
+  let { route } = params;
 
-  if (route === COMMENTS && typeof requestBody === "string") {
-    comments.push(
-      String(readPath({ keys: ["body"], value: JSON.parse(requestBody) }))
+  harness.requests.push(route);
+
+  if (route === COMMENTS) {
+    harness.comments.push(String(readPath({ keys: ["body"], value: parsed })));
+  }
+
+  if (
+    route === GRAPHQL &&
+    typeof query === "string" &&
+    query.includes("createCommitOnBranch")
+  ) {
+    route = COMMIT;
+    harness.commits.push(
+      readPath({ keys: ["variables", "input"], value: parsed })
     );
   }
 
@@ -264,6 +349,28 @@ function answer(params: {
   );
 }
 
+/** The routes of the contents API for every file of both trees. */
+function listFileRoutes(
+  files: Readonly<Record<string, Buffer | string | undefined>>
+): Record<string, FakeAnswer> {
+  const routes: Record<string, FakeAnswer> = {};
+  const trees = [
+    { files: MAIN_FILES, ref: MAIN_REF },
+    { files: { ...HEAD_FILES, ...files }, ref: HEAD_SHA },
+  ];
+
+  for (const tree of trees) {
+    for (const [filePath, bytes] of Object.entries(tree.files)) {
+      if (bytes !== undefined) {
+        routes[contentsRoute({ path: filePath, ref: tree.ref })] =
+          fileAnswer(bytes);
+      }
+    }
+  }
+
+  return routes;
+}
+
 /** Run `okf sign-off` for one test, against the fake GitHub. */
 async function runAgainst(params: {
   /** The test's harness, whose lines and calls it fills. @example `useSignOff()` */
@@ -273,11 +380,13 @@ async function runAgainst(params: {
   options: RunOptions;
 }): Promise<ExitCode> {
   const { harness, options } = params;
-  const { folder, repo } = harness;
-  const eventFile = path.join(folder, "event.json");
-  const head = repo.git("rev-parse", "main").trim();
+  const eventFile = path.join(harness.folder, "event.json");
   const routes: Record<string, FakeAnswer> = {
+    ...listFileRoutes(options.files ?? {}),
     [COMMENTS]: { status: 201 },
+    [COMMIT]: {
+      body: { data: { createCommitOnBranch: { commit: { oid: COMMIT_OID } } } },
+    },
     [GRAPHQL]: {
       body: threadsAnswer([
         threadNode({ blob: harness.blob("kb/a.md"), path: "kb/a.md" }),
@@ -293,10 +402,16 @@ async function runAgainst(params: {
         },
       ]),
     },
+    [MAIN_BRANCH]: {
+      body: {
+        object: { sha: MAIN_REF, type: "commit" },
+        ref: "refs/heads/main",
+      },
+    },
     [PERMISSION]: { body: { permission: "write" } },
     [PULL]: {
       body: {
-        head: { ref: "topic", repo: { full_name: "acme/kb" }, sha: head },
+        head: { ref: "topic", repo: { full_name: "acme/kb" }, sha: HEAD_SHA },
         state: "open",
       },
     },
@@ -306,16 +421,7 @@ async function runAgainst(params: {
 
   writeFileSync(eventFile, JSON.stringify(options.event ?? DISPATCH));
 
-  const fetch: Fetch = (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-
-    return answer({
-      comments: harness.comments,
-      requestBody: init?.body,
-      route: `${init?.method ?? "GET"} ${url.pathname}`,
-      routes,
-    });
-  };
+  const fetch = createFakeFetch({ calls: harness, routes });
   const output: Output = {
     data: () => undefined,
     error: (message) => harness.errors.push(message),
@@ -323,7 +429,6 @@ async function runAgainst(params: {
   };
 
   return runSignOff({
-    cwd: repo.root,
     env: {
       GITHUB_EVENT_NAME: "workflow_dispatch",
       GITHUB_EVENT_PATH: eventFile,
@@ -336,29 +441,5 @@ async function runAgainst(params: {
     },
     fetch,
     output,
-    verify: (request) => {
-      const records = request.paths.map((record) =>
-        path.relative(repo.root, record)
-      );
-      const signs = (options.verify?.signs ?? records).filter((record) =>
-        records.includes(record)
-      );
-
-      harness.verifyCalls.push(records);
-
-      for (const record of signs) {
-        repo.write(record, `signed ${record}\n`);
-      }
-
-      if (signs.length > 0) {
-        repo.commitAll("verify");
-      }
-
-      if (options.verify?.isOrphaning === true) {
-        repo.git("checkout", "--quiet", "--orphan", "gone");
-      }
-
-      return Promise.resolve(options.verify?.code ?? EXIT_CODES.ok);
-    },
   });
 }

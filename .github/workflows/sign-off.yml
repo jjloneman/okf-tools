@@ -32,8 +32,8 @@ permissions: {}
 jobs:
   sign-off:
     name: ✍️ Sign off
-    permissions:
-      contents: read
+    # The app's token makes every call, so the job needs no GITHUB_TOKEN.
+    permissions: {}
     secrets:
       OKF_SIGN_OFF_CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
       OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}

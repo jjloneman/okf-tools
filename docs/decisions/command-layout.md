@@ -28,8 +28,8 @@ sources:
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:35:21Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:42:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:49:48Z }
+verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
 ---
 
 # How okf-tools lays out its commands
@@ -59,7 +59,7 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
   - A new command adds its file, its runner in `src/cli/`, and its lines in `index.ts`, `src/cli.ts` and `src/guide.ts`.
   - **Rejected:** a barrel that re-exports every command from `src/options/index.ts`, which hides which command a caller depends on.
   - **Rejected:** a file per kind (the types, the usage texts, the parsers), which puts every new command in every file.
-- **Each command's runner lives in its own file, `src/cli/<command>.ts`** (as of 2026-12-02, [#222]): its runner, such as `runStatusCommand`, or `runVerify` for `okf verify`, which `okf sign-off` reuses, parses the command's arguments, prints its usage for `--help` or a usage error, builds the context it needs, and calls the command; `src/cli.ts` keeps only `run`, which reads the command and dispatches to a runner.
+- **Each command's runner lives in its own file, `src/cli/<command>.ts`** (as of 2026-12-02, [#222]): its runner, such as `runStatusCommand`, or `runVerify` for `okf verify`, parses the command's arguments, prints its usage for `--help` or a usage error, builds the context it needs, and calls the command; `src/cli.ts` keeps only `run`, which reads the command and dispatches to a runner.
   - The files are named as in `src/options/`: `okf format` shares `check.ts`, and `okf index`'s is `index-command.ts`; `okf guide` and `okf init` have none, since `run` hands them their arguments as they are.
   - `src/cli/context.ts`[^cli-context] holds what the runners share: `CommandParams`, and `buildContext` and `buildBundleContext`, which resolve the repo, config, and bundles, and the signer for a command that needs one.
   - **Rejected:** keeping the context in `src/cli.ts`, as [#222] first planned, since `src/cli.ts` imports every runner, and each runner would import it back, a cycle.

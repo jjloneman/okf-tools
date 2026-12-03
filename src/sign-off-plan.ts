@@ -25,6 +25,31 @@ export type Refusal = {
 /** Which records were asked for: every open draft, or the ones named. */
 export type RequestedPaths = "all" | readonly string[];
 
+/** What a run signed, in which commit, and what it refused. */
+export type SignOffOutcome = {
+  /**
+   * Why nothing was signed, when the run failed after planning.
+   *
+   * @example "Couldn't commit the sign-off to `topic` over 4c2a: …"
+   */
+  failure?: string;
+
+  /**
+   * The records it won't sign, in the order asked for.
+   *
+   * @example `[{ path: "docs/b.md", reason: "has no open draft review comment" }]`
+   */
+  refused: readonly Refusal[];
+
+  /**
+   * The commit that signed records off, and those records, or `undefined`
+   * when it signed none.
+   *
+   * @example `{ commit: "9f3c2a1b", paths: ["docs/a.md"] }`
+   */
+  signed: SignedCommit | undefined;
+};
+
 /** What `okf sign-off` signs, and what it refuses. */
 export type SignOffPlan = {
   /**
@@ -42,11 +67,54 @@ export type SignOffPlan = {
   sign: readonly string[];
 };
 
+/** A commit that signed records off, and the records. */
+type SignedCommit = {
+  /** The commit's ID. @example "9f3c2a1b" */
+  commit: string;
+
+  /** The records it signed, from the repo root. @example ["docs/a.md"] */
+  paths: readonly string[];
+};
+
 /** The code of the finding a draft's review thread is for. */
 const DRAFT_CODE = "T001";
 
 /** The blob a resolved thread's marker holds. */
 const RESOLVED_BLOB = "0";
+
+/**
+ * Whether a thread is an open draft thread the bot started on the record
+ * its marker names, as a sign-off needs, whatever blob it names.
+ */
+export function isOpenDraft(thread: ReviewThread): boolean {
+  return (
+    !thread.isResolved &&
+    thread.code === DRAFT_CODE &&
+    thread.blob !== RESOLVED_BLOB &&
+    isTrusted(thread)
+  );
+}
+
+/**
+ * List the records a sign-off could sign, so only those are read at the
+ * head: each asked for with an open draft thread, by its first thread.
+ */
+export function listCandidates(params: {
+  /** The records asked for. @example "all" */
+  requested: RequestedPaths;
+
+  /** The pull request's review threads okf started. @example [] */
+  threads: readonly ReviewThread[];
+}): string[] {
+  const { requested, threads } = params;
+  const asked = requested === "all" ? undefined : new Set(requested);
+  const paths = threads
+    .filter((thread) => isOpenDraft(thread))
+    .map((thread) => thread.path)
+    .filter((path) => asked?.has(path) ?? true);
+
+  return [...new Set(paths)];
+}
 
 /**
  * Plan a sign-off: each record asked for is signed when it has an open draft
@@ -63,13 +131,15 @@ const RESOLVED_BLOB = "0";
  *
  * - Only a thread on the file its marker names, whose comment no one but the
  *   bot edited, counts, so a forged or edited marker can't pick a record.
+ *
+ * - A record that couldn't be read at the head is refused for that.
  */
 export function planSignOff(params: {
   /** When the person asked, in ISO 8601. @example "2026-11-30T20:00:00Z" */
   askedAt: string;
 
   /**
-   * Each record's blob as the checkout's head holds it.
+   * Each record's blob at the pull request's head.
    *
    * @example `new Map([["docs/a.md", "3b18e512"]])`
    */
@@ -80,20 +150,22 @@ export function planSignOff(params: {
 
   /** The pull request's review threads okf started. @example [] */
   threads: readonly ReviewThread[];
+
+  /**
+   * Why each record that couldn't be read at the head wasn't, as a clause.
+   *
+   * @example `new Map([["docs/a.md", "couldn't be read at the head: …"]])`
+   */
+  unread: ReadonlyMap<string, string>;
 }): SignOffPlan {
-  const { askedAt, files, requested, threads } = params;
+  const { askedAt, files, requested, threads, unread } = params;
   const asked = DateTime.fromISO(askedAt);
   const open = new Map<string, ReviewThread>();
 
   for (const thread of threads) {
-    const isOpenDraft =
-      !thread.isResolved &&
-      thread.code === DRAFT_CODE &&
-      thread.blob !== RESOLVED_BLOB &&
-      isTrusted(thread);
     const isCurrent = files.get(thread.path) === thread.blob;
 
-    if (isOpenDraft && (isCurrent || !open.has(thread.path))) {
+    if (isOpenDraft(thread) && (isCurrent || !open.has(thread.path))) {
       open.set(thread.path, thread);
     }
   }
@@ -105,9 +177,12 @@ export function planSignOff(params: {
   for (const path of paths) {
     const thread = open.get(path);
     const changed = DateTime.fromISO(thread?.changedAt ?? "");
+    const unreadReason = unread.get(path);
 
     if (thread === undefined) {
       refused.push({ path, reason: "has no open draft review comment" });
+    } else if (unreadReason !== undefined) {
+      refused.push({ path, reason: unreadReason });
     } else if (files.get(path) !== thread.blob) {
       refused.push({
         path,
@@ -168,8 +243,8 @@ export function wordSignOffComment(params: {
   /** Who asked, by login. @example "jjloneman" */
   login: string;
 
-  /** The plan, or a reason nothing could be planned. @example "…" */
-  outcome: SignOffPlan | string;
+  /** What the run did, or why it did nothing. @example "…" */
+  outcome: SignOffOutcome | string;
 }): string {
   const { login, outcome } = params;
   const heading = `**OKF sign-off for ${formatOwnText(login)}**`;
@@ -180,12 +255,15 @@ export function wordSignOffComment(params: {
 
   const lines = [heading, ""];
 
-  if (outcome.sign.length > 0) {
-    lines.push(
-      "Signed off in this run's commit, which reaches the branch only if the run's push succeeds:",
-      ""
-    );
-    lines.push(...outcome.sign.map((path) => `- ${formatOwnText(path)}`), "");
+  if (outcome.failure !== undefined) {
+    lines.push(`Nothing was signed off. ${outcome.failure}`, "");
+  }
+
+  if (outcome.signed !== undefined) {
+    const { commit, paths } = outcome.signed;
+
+    lines.push(`Signed off in ${commit}:`, "");
+    lines.push(...paths.map((path) => `- ${formatOwnText(path)}`), "");
   }
 
   lines.push("Refused:", "");

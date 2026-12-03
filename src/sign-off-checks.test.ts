@@ -1,82 +1,150 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import { useTestRepo } from "#test/repo";
+import type { GitHubClient, PullHead } from "./github-client.ts";
+import type { RepoFile } from "./github-contents.ts";
+import type { Outcome } from "./outcome.ts";
 
-import type { GitHubClient } from "./github-client.ts";
+import { toGitBlobId } from "./github-contents.ts";
+import { checkHead, checkSigner } from "./sign-off-checks.ts";
 
-import { readCheckoutBlobs, setGitIdentity } from "./sign-off-checks.ts";
+/** An open pull request's head, with its branch in `acme/kb`. */
+const OPEN: PullHead = {
+  branch: "topic",
+  isOpen: true,
+  repo: "acme/kb",
+  sha: "4c2a",
+};
 
-/** The current test's scratch repo. */
-const { repo } = useTestRepo();
+/** The commit the signer list is read at. */
+const SHA = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c";
 
-describe("readCheckoutBlobs", () => {
-  test("reads each file's blob, leaving out one the commit doesn't have", () => {
-    // Given - one committed record, its name holding a space
-    repo.write("kb/my a.md", "a\n");
-    repo.commitAll("record");
+/** A client whose default branch holds the file, and whose access is set. */
+function clientWith(params: {
+  /** The default branch's package.json, if any. @example `fileOf("{}")` */
+  file: RepoFile | undefined;
 
-    // When - reading it and a missing one
-    const blobs = readCheckoutBlobs({
-      paths: ["kb/my a.md", "kb/gone.md"],
-      repoRoot: repo.root,
-    });
+  /** The signer's access. @example "write" */
+  permission?: string;
+}): {
+  /** Each ref a file was read at. @example ["0f1e…"] */
+  refs: string[];
+} & Pick<GitHubClient, "readBranchCommit" | "readFile" | "readPermission"> {
+  const { file, permission = "write" } = params;
+  const refs: string[] = [];
 
-    // Then - only the committed one, at its blob
-    expect(blobs).toStrictEqual({
-      isOk: true,
-      value: new Map([
-        ["kb/my a.md", repo.git("rev-parse", "HEAD:kb/my a.md").trim()],
-      ]),
-    });
-  });
+  return {
+    readBranchCommit: () => Promise.resolve({ isOk: true, value: SHA }),
+    readFile: ({ ref }) => {
+      refs.push(ref);
 
-  test("reads nothing for no paths", () => {
-    // When/Then - an empty map, with no git call
-    expect(
-      readCheckoutBlobs({ paths: [], repoRoot: "/nowhere" })
-    ).toStrictEqual({ isOk: true, value: new Map() });
-  });
+      return Promise.resolve({ isOk: true, value: file });
+    },
+    readPermission: () => Promise.resolve({ isOk: true, value: permission }),
+    refs,
+  };
+}
 
-  test("says why when git can't read the checkout", () => {
-    // Given - a folder that isn't a repo
-    const folder = mkdtempSync(path.join(tmpdir(), "okf-blobs-"));
+/** A file as the contents API answers for this text. */
+function fileOf(text: string): RepoFile {
+  const bytes = Buffer.from(text);
 
-    // When - reading from it
-    const blobs = readCheckoutBlobs({ paths: ["kb/a.md"], repoRoot: folder });
+  return { bytes, sha: toGitBlobId(bytes), type: "file" };
+}
 
-    rmSync(folder, { force: true, recursive: true });
+describe("checkHead", () => {
+  test.each([
+    {
+      description: "a head it couldn't read",
+      head: { isOk: false, reason: "GitHub answered 404" },
+      reason: "Couldn't read the pull request: GitHub answered 404",
+    },
+    {
+      description: "a closed pull request",
+      head: { isOk: true, value: { ...OPEN, isOpen: false } },
+      reason: "The pull request isn't open",
+    },
+    {
+      description: "a fork's branch",
+      head: { isOk: true, value: { ...OPEN, repo: "fork/kb" } },
+      reason: "The pull request's branch isn't in this repo",
+    },
+  ] satisfies {
+    /** The row's name. @example "a fork's branch" */
+    description: string;
 
-    // Then - the reason
-    expect(blobs).toStrictEqual({
+    /** GitHub's answer. @example `{ isOk: true, value }` */
+    head: Outcome<PullHead>;
+
+    /** The start of why. @example "The pull request isn't open" */
+    reason: string;
+  }[])("refuses $description", ({ head, reason }) => {
+    // When/Then - refused, saying why
+    expect(checkHead({ fullName: "acme/kb", head })).toStrictEqual({
       isOk: false,
-      reason: expect.stringContaining(
-        "Couldn't read the checkout's records:"
-      ) as unknown,
+      reason: expect.stringContaining(reason) as unknown,
     });
+  });
+
+  test("gives an open pull request's branch and commit in this repo", () => {
+    // When/Then - the branch and the commit
+    expect(
+      checkHead({ fullName: "acme/kb", head: { isOk: true, value: OPEN } })
+    ).toStrictEqual({ isOk: true, value: { branch: "topic", sha: "4c2a" } });
   });
 });
 
-describe("setGitIdentity", () => {
-  test("says why when git can't write the identity", async () => {
-    // Given - a bot user's ID, and a folder that isn't a repo
-    const folder = mkdtempSync(path.join(tmpdir(), "okf-identity-"));
-    const client: Pick<GitHubClient, "readUserId"> = {
-      readUserId: () => Promise.resolve({ isOk: true, value: 41 }),
-    };
-
-    // When - setting the identity there
-    const outcome = await setGitIdentity({
-      client,
-      repoRoot: folder,
-      slug: "okf-bot",
-    }).finally(() => {
-      rmSync(folder, { force: true, recursive: true });
+describe("checkSigner", () => {
+  test("gives the actor a writer's login maps to, read at the branch's commit", async () => {
+    // Given - a default branch naming jj
+    const client = clientWith({
+      file: fileOf(JSON.stringify({ okf: { signers: { jj: "human:jj" } } })),
     });
 
-    // Then - git's reason
-    expect(outcome.isOk).toBe(false);
+    // When - checking jj
+    const signer = await checkSigner({
+      client,
+      defaultBranch: "main",
+      login: "jj",
+    });
+
+    // Then - their actor, read at the commit
+    expect(signer).toStrictEqual({ isOk: true, value: "human:jj" });
+    expect(client.refs).toStrictEqual([SHA]);
+  });
+
+  test.each([
+    {
+      description: "no package.json",
+      file: undefined,
+      reason: "main has no package.json",
+    },
+    {
+      description: "a package.json that isn't a file",
+      file: { bytes: undefined, sha: "aaaa", type: "symlink" },
+      reason: "package.json on main isn't a file",
+    },
+    {
+      description: "a package.json too big to send",
+      file: { bytes: undefined, sha: "aaaa", type: "file" },
+      reason: "package.json on main is over 1 megabyte",
+    },
+    {
+      description: "a login okf.signers doesn't name",
+      file: fileOf(JSON.stringify({ okf: { signers: {} } })),
+      reason: "jj isn't in `okf.signers` on main",
+    },
+  ])("refuses $description", async ({ file, reason }) => {
+    // When - checking jj
+    const signer = await checkSigner({
+      client: clientWith({ file }),
+      defaultBranch: "main",
+      login: "jj",
+    });
+
+    // Then - refused, saying why
+    expect(signer).toStrictEqual({
+      isOk: false,
+      reason: expect.stringContaining(reason) as unknown,
+    });
   });
 });

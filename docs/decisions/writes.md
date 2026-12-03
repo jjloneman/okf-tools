@@ -60,8 +60,8 @@ sources:
     resource: ../../src/repo-write.ts
     title: src/repo-write.ts, writing records
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:54:38Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:56:24Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T05:01:24Z }
+verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
 ---
 
 # How okf-verify writes and commits records

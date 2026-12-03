@@ -27,8 +27,8 @@ sources:
     resource: ../../src/repo-paths.ts
     title: src/repo-paths.ts, resolving bundles and record paths
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:46:50Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:50:12Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T05:01:26Z }
+verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
 ---
 
 # Which files in a bundle are records

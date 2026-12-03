@@ -1,20 +1,59 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { verifiedRecord } from "#test/repo";
 import {
   COMMENTS,
+  COMMIT,
+  COMMIT_OID,
+  contentsRoute,
   DISPATCH,
   GRAPHQL,
+  HEAD_SHA,
   threadNode,
   threadsAnswer,
   useSignOff,
 } from "#test/sign-off";
 
 import { EXIT_CODES } from "./exit-codes.ts";
+import { toGitBlobId } from "./github-contents.ts";
+import { readPath } from "./json.ts";
 
-/** The checkout and fake GitHub each test runs against. */
+/** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
+
+/** A dispatch for `kb/a.md` alone. */
+const ONLY_A = {
+  ...DISPATCH,
+  inputs: { ...DISPATCH.inputs, paths: "kb/a.md" },
+};
+
+/** Read the one commit the run made, its files' text decoded. */
+function readCommit(): {
+  /** The commit's input, as GitHub received it. @example `{ … }` */
+  input: unknown;
+
+  /** Each file's path and decoded text. @example `[["kb/a.md", "---\n…"]]` */
+  texts: [string, string][];
+} {
+  expect(HARNESS.commits).toHaveLength(1);
+
+  const [input] = HARNESS.commits;
+  const additions = readPath({
+    keys: ["fileChanges", "additions"],
+    value: input,
+  });
+
+  return {
+    input,
+    texts: (Array.isArray(additions) ? additions : []).map((addition) => [
+      String(readPath({ keys: ["path"], value: addition })),
+      Buffer.from(
+        String(readPath({ keys: ["contents"], value: addition })),
+        "base64"
+      ).toString("utf8"),
+    ]),
+  };
+}
 
 describe("runSignOff", () => {
   test.each([
@@ -26,49 +65,53 @@ describe("runSignOff", () => {
 
     // Then - nothing signed, and a clean exit
     expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.verifyCalls).toStrictEqual([]);
+    expect(HARNESS.commits).toStrictEqual([]);
     expect(HARNESS.infos).toStrictEqual([
       `Nothing to sign off for a ${name ?? "missing"} event.`,
     ]);
   });
 
-  test("signs the current draft as the signer, whatever the login's case, and refuses the outdated one on the pull request", async () => {
-    // Given - somewhere to write the outputs, and the head before the run
-    const outputFile = path.join(HARNESS.folder, "output");
-    const head = HARNESS.repo.git("rev-parse", "main").trim();
-
+  test("commits the current draft signed off as the signer, over the head it read, and refuses the outdated one on the pull request", async () => {
     // When - asked for all
-    const code = await HARNESS.run({ env: { GITHUB_OUTPUT: outputFile } });
+    const code = await HARNESS.run();
 
-    // Then - the current one signed, the outputs written, and the refusal posted
+    // Then - one commit on the branch, over the head, signing the current one
     expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.verifyCalls).toStrictEqual([["kb/a.md"]]);
-    expect(readFileSync(outputFile, "utf8")).toBe(
-      `branch=topic\nhead=${head}\nsigned=1\n`
-    );
+
+    const { input, texts } = readCommit();
+
+    expect(input).toMatchObject({
+      branch: { branchName: "topic", repositoryNameWithOwner: "acme/kb" },
+      expectedHeadOid: HEAD_SHA,
+      message: {
+        body: "- A (a.md)",
+        headline: "docs(kb): 📝 verify 1 decision record",
+      },
+    });
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.[0]).toBe("kb/a.md");
+    expect(texts[0]?.[1]).toContain("status: stable\n");
+    expect(texts[0]?.[1]).toMatch(/\nverified: \{ by: human:jj, at: \d{4}-/u);
     expect(HARNESS.infos).toStrictEqual([
-      "1 signed off as human:jj, 1 refused.",
+      `1 signed off as human:jj in ${COMMIT_OID}, 1 refused.`,
     ]);
     expect(HARNESS.comments).toStrictEqual([
-      expect.stringContaining(
-        "- `kb/b.md` changed after its review comment"
+      expect.stringMatching(
+        new RegExp(
+          `Signed off in ${COMMIT_OID}:\\n\\n- \`kb/a.md\`[\\s\\S]*- \`kb/b.md\` changed after its review comment`,
+          "u"
+        )
       ) as unknown,
     ]);
   });
 
   test("posts nothing when it signs everything asked for", async () => {
-    // Given - a dispatch for the current draft alone
-    const event = {
-      ...DISPATCH,
-      inputs: { ...DISPATCH.inputs, paths: "kb/a.md" },
-    };
+    // When - run for the current draft alone
+    const code = await HARNESS.run({ event: ONLY_A });
 
-    // When - run
-    const code = await HARNESS.run({ event });
-
-    // Then - signed, and no comment
+    // Then - committed, and no comment
     expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.verifyCalls).toHaveLength(1);
+    expect(HARNESS.commits).toHaveLength(1);
     expect(HARNESS.comments).toStrictEqual([]);
   });
 
@@ -82,10 +125,13 @@ describe("runSignOff", () => {
     // When - run
     const code = await HARNESS.run({ event });
 
-    // Then - nothing signed, and the refusal posted
+    // Then - nothing committed, and the refusal posted
     expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.verifyCalls).toStrictEqual([]);
+    expect(HARNESS.commits).toStrictEqual([]);
     expect(HARNESS.comments).toHaveLength(1);
+    expect(HARNESS.infos).toStrictEqual([
+      "0 signed off as human:jj, 1 refused.",
+    ]);
   });
 
   test("refuses a record whose comment changed after the run was started", async () => {
@@ -114,73 +160,62 @@ describe("runSignOff", () => {
     ]);
   });
 
-  test("lists a record okf verify skipped as refused, and counts only what it committed", async () => {
-    // Given - two current drafts
+  test("refuses a record okf verify would skip, and commits the rest", async () => {
+    // Given - one current draft, and one record already signed off
+    const signed = verifiedRecord({ by: "human:jj", title: "B" });
     const routes = {
       [GRAPHQL]: {
         body: threadsAnswer([
           threadNode({ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }),
-          threadNode({ blob: HARNESS.blob("kb/b.md"), path: "kb/b.md" }),
+          threadNode({
+            blob: toGitBlobId(Buffer.from(signed)),
+            path: "kb/b.md",
+          }),
         ]),
       },
     };
 
-    // When - verify signs only one of them
-    const code = await HARNESS.run({
-      routes,
-      verify: { signs: ["kb/b.md"] },
-    });
+    // When - run
+    const code = await HARNESS.run({ files: { "kb/b.md": signed }, routes });
 
-    // Then - one counted, the other refused as skipped
+    // Then - one committed, the other refused as signed off
     expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.infos).toStrictEqual([
-      "1 signed off as human:jj, 1 refused.",
+    expect(readCommit().texts.map(([filePath]) => filePath)).toStrictEqual([
+      "kb/a.md",
     ]);
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/a.md` was skipped by okf verify, as already signed off"
+        "- `kb/b.md` is already signed off by human:jj."
       ) as unknown,
     ]);
   });
 
-  test("fails when okf verify signs nothing at all", async () => {
-    // Given - a dispatch for the current draft alone
-    const event = {
-      ...DISPATCH,
-      inputs: { ...DISPATCH.inputs, paths: "kb/a.md" },
-    };
-
-    // When - verify finds nothing to sign
-    const code = await HARNESS.run({
-      event,
-      verify: { code: EXIT_CODES.nothingToVerify, signs: [] },
-    });
-
-    // Then - failed, with the skip posted
-    expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.comments).toStrictEqual([
-      expect.stringContaining("was skipped by okf verify") as unknown,
-    ]);
-  });
-
-  test("commits as the app's bot user when the workflow names the app", async () => {
-    // Given - the bot user's ID
+  test("fails, committing nothing, when every planned record is refused", async () => {
+    // Given - the current draft's text, which isn't a record
+    const text = "no frontmatter\n";
     const routes = {
-      "GET /users/okf-bot%5Bbot%5D": { body: { id: 41 } },
+      [GRAPHQL]: {
+        body: threadsAnswer([
+          threadNode({ blob: toGitBlobId(Buffer.from(text)), path: "kb/a.md" }),
+        ]),
+      },
     };
 
-    // When - run with the app's slug
+    // When - run for it alone
     const code = await HARNESS.run({
-      env: { OKF_APP_SLUG: "okf-bot" },
+      event: ONLY_A,
+      files: { "kb/a.md": text },
       routes,
     });
 
-    // Then - the checkout's identity is the bot's, by its ID
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.repo.git("config", "user.email").trim()).toBe(
-      "41+okf-bot[bot]@users.noreply.github.com"
-    );
-    expect(HARNESS.repo.git("config", "user.name").trim()).toBe("okf-bot[bot]");
+    // Then - nothing committed, and the refusal posted
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.commits).toStrictEqual([]);
+    expect(HARNESS.comments).toStrictEqual([
+      expect.stringContaining(
+        "- `kb/a.md` has no frontmatter block."
+      ) as unknown,
+    ]);
   });
 
   test.each([
@@ -202,13 +237,9 @@ describe("runSignOff", () => {
         ]),
       },
     };
-    const event = {
-      ...DISPATCH,
-      inputs: { ...DISPATCH.inputs, paths: "kb/a.md" },
-    };
 
     // When - run
-    const code = await HARNESS.run({ event, routes });
+    const code = await HARNESS.run({ event: ONLY_A, routes });
 
     // Then - refused as having no open draft review comment
     expect(code).toBe(EXIT_CODES.failure);
@@ -236,54 +267,169 @@ describe("runSignOff", () => {
     // When - run
     const code = await HARNESS.run({ routes });
 
-    // Then - signed
+    // Then - committed
     expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.verifyCalls).toStrictEqual([["kb/a.md"]]);
+    expect(HARNESS.commits).toHaveLength(1);
   });
 
-  test("refuses with the plan's reasons, never looking up the bot, when nothing can be signed", async () => {
-    // Given - a dispatch for the outdated draft alone, from the workflow
-    const event = {
-      ...DISPATCH,
-      inputs: { ...DISPATCH.inputs, paths: "kb/b.md" },
-    };
+  test("refuses a draft its thread names that the head no longer has", async () => {
+    // When - run with the current draft gone from the head
+    const code = await HARNESS.run({
+      event: ONLY_A,
+      files: { "kb/a.md": undefined },
+    });
 
-    // When - run with an app whose bot user can't be read
-    const code = await HARNESS.run({ env: { OKF_APP_SLUG: "okf-bot" }, event });
-
-    // Then - the plan's refusal, not the lookup's
+    // Then - refused as changed after its comment
     expect(code).toBe(EXIT_CODES.failure);
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/b.md` changed after its review comment"
+        "- `kb/a.md` changed after its review comment"
       ) as unknown,
     ]);
+  });
+
+  test("refuses, with the other refusals, when GitHub refuses the commit", async () => {
+    // Given - GitHub refusing the commit, as for a branch that moved on
+    const routes = {
+      [COMMIT]: {
+        body: {
+          data: null,
+          errors: [{ message: "Expected branch to point to x" }],
+        },
+      },
+    };
+
+    // When - run
+    const code = await HARNESS.run({ routes });
+
+    // Then - refused, with GitHub's reason, and the outdated draft still listed
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.errors).toStrictEqual([
+      expect.stringContaining(
+        `Couldn't commit the sign-off to \`topic\` over ${HEAD_SHA}: \`GraphQL mutation failed: Expected branch to point to x\`. If the branch moved on`
+      ) as unknown,
+    ]);
+    expect(HARNESS.comments).toStrictEqual([
+      expect.stringMatching(
+        /Nothing was signed off\. Couldn't commit[\s\S]*- `kb\/b\.md` changed after/u
+      ) as unknown,
+    ]);
+  });
+
+  test("refuses with the reason alone when GitHub refuses the commit and nothing else was refused", async () => {
+    // When - run for the current draft alone, with the commit refused
+    const code = await HARNESS.run({
+      event: ONLY_A,
+      routes: { [COMMIT]: { status: 502 } },
+    });
+
+    // Then - one refusal line on the pull request
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.comments).toStrictEqual([
+      expect.stringContaining(
+        ": refused. Couldn't commit the sign-off"
+      ) as unknown,
+    ]);
+  });
+
+  test("refuses, saying why, when signing throws what it didn't foresee", async () => {
+    // Given - an exclude glob longer than picomatch compiles
+    const packageJson = JSON.stringify({
+      okf: { bundles: ["kb"], exclude: ["a".repeat(70_000)] },
+    });
+
+    // When - run
+    const code = await HARNESS.run({
+      event: ONLY_A,
+      files: { "package.json": packageJson },
+    });
+
+    // Then - refused, with nothing committed
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.commits).toStrictEqual([]);
+    expect(HARNESS.errors).toStrictEqual([
+      expect.stringContaining("Couldn't sign the records off:") as unknown,
+    ]);
+  });
+
+  test.each([
+    {
+      answer: { status: 500 },
+      description: "a package.json it can't read",
+      reason: "Couldn't read the pull request's package.json:",
+    },
+    {
+      answer: { status: 404 },
+      description: "no package.json",
+      reason: "The pull request has no package.json",
+    },
+    {
+      answer: undefined,
+      description: "bundles it can't read",
+      reason: "`okf.bundles` in package.json must be a list",
+    },
+  ])("refuses the sign-off on $description at the head", async (row) => {
+    // When - run with the head's package.json as the row has it
+    const code = await HARNESS.run({
+      files: { "package.json": '{"okf":{"bundles":"kb"}}\n' },
+      routes:
+        row.answer === undefined
+          ? {}
+          : {
+              [contentsRoute({ path: "package.json", ref: HEAD_SHA })]:
+                row.answer,
+            },
+    });
+
+    // Then - refused, saying why, with nothing committed
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.errors).toStrictEqual([
+      expect.stringContaining(row.reason) as unknown,
+    ]);
+    expect(HARNESS.commits).toStrictEqual([]);
+  });
+
+  test("refuses a record it can't read at the head, and commits the rest", async () => {
+    // Given - GitHub failing to send the outdated draft
+    const routes = {
+      [contentsRoute({ path: "kb/b.md", ref: HEAD_SHA })]: { status: 500 },
+    };
+
+    // When - run
+    const code = await HARNESS.run({ routes });
+
+    // Then - the current draft committed, and the other refused for the read
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(HARNESS.commits).toHaveLength(1);
+    expect(HARNESS.comments).toStrictEqual([
+      expect.stringContaining(
+        "- `kb/b.md` couldn't be read at the head:"
+      ) as unknown,
+    ]);
+  });
+
+  test("reads only the records asked for", async () => {
+    // When - run for the current draft alone
+    await HARNESS.run({ event: ONLY_A });
+
+    // Then - the outdated draft never read
+    expect(HARNESS.requests).toContain(
+      contentsRoute({ path: "kb/a.md", ref: HEAD_SHA })
+    );
+    expect(HARNESS.requests).not.toContain(
+      contentsRoute({ path: "kb/b.md", ref: HEAD_SHA })
+    );
   });
 
   test("says so when it can't post the comment", async () => {
     // When - GitHub refuses the comment
     const code = await HARNESS.run({ routes: { [COMMENTS]: { status: 403 } } });
 
-    // Then - still signed, with the failure printed
+    // Then - still committed, with the failure printed
     expect(code).toBe(EXIT_CODES.ok);
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(
         "Couldn't comment on the pull request:"
-      ) as unknown,
-    ]);
-  });
-
-  test("fails when it can't write the outputs", async () => {
-    // When - GITHUB_OUTPUT names a folder
-    const code = await HARNESS.run({
-      env: { GITHUB_OUTPUT: HARNESS.folder },
-    });
-
-    // Then - failed, saying why
-    expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.errors).toStrictEqual([
-      expect.stringContaining(
-        "Couldn't write the outputs to GITHUB_OUTPUT:"
       ) as unknown,
     ]);
   });

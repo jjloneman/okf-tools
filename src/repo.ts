@@ -11,22 +11,14 @@ import { isUtf8 } from "node:buffer";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { RecordState, RecordTimes } from "./frontmatter/read.ts";
 import type { ChangedPaths } from "./git-paths.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 
-import {
-  findFrontmatterProblem,
-  getRecordState,
-  isGeneratedAhead,
-  isVerifiedAhead,
-  readRecordSummary,
-} from "./frontmatter/read.ts";
-import { findSignOffProblem } from "./frontmatter/sign-off.ts";
 import { listChangedPaths, listIgnoredFolders } from "./git-paths.ts";
 import { toPathKey } from "./git.ts";
 import { describeError } from "./output.ts";
+import { checkRecordText } from "./record-text.ts";
 import {
   findLinkedPath,
   isFile,
@@ -260,50 +252,24 @@ export function loadCandidate(params: {
     };
   }
 
-  const problem = findFrontmatterProblem(text);
+  const checked = checkRecordText({ isReadOnly, text, verifiedBy });
 
-  if (problem !== undefined) {
-    return { kind: "invalid", reason: `${filePath}: ${problem}` };
+  switch (checked.kind) {
+    case "invalid": {
+      return { kind: "invalid", reason: `${filePath}: ${checked.problem}` };
+    }
+
+    case "notRecord": {
+      return {
+        kind: "notRecord",
+        reason: `${filePath} has no frontmatter block.`,
+      };
+    }
+
+    case "record": {
+      return { candidate: { filePath, ...checked.record }, kind: "record" };
+    }
   }
-
-  const summary = readRecordSummary({ text, verifiedBy });
-
-  if (summary === undefined) {
-    return {
-      kind: "notRecord",
-      reason: `${filePath} has no frontmatter block.`,
-    };
-  }
-
-  const candidate: Candidate = {
-    filePath,
-    state: readListedState(summary),
-    summary,
-    text,
-  };
-
-  // A report only reads the record, so what would stop an edit doesn't
-  // matter to it.
-  if (isReadOnly) {
-    return { candidate, kind: "record" };
-  }
-
-  // A layout the sign-off refuses is reported now, since choosing it would
-  // stop the records chosen with it from being written too.
-  const editProblem = findSignOffProblem({ text, verifiedBy });
-
-  if (editProblem !== undefined) {
-    return { kind: "invalid", reason: `${filePath}: ${editProblem}` };
-  }
-
-  // No sign-off made now can follow a generation time still to come, and an
-  // older one would hide the regeneration, so its time zone is fixed first.
-  return isGeneratedAhead(summary)
-    ? {
-        kind: "invalid",
-        reason: `${filePath}: generated.at is ahead of the clock; fix its time zone`,
-      }
-    : { candidate, kind: "record" };
 }
 
 /**
@@ -581,15 +547,4 @@ function listFiles(params: {
         ? []
         : listFiles({ ...params, folder: filePath });
     });
-}
-
-/**
- * Judge a listed record's state, reading the clock as `getRecordState` never
- * does.
- *
- * - A sign-off still to come would hide every regeneration until the clock
- *   passed it, so it counts as `changed`, whatever the generation time.
- */
-function readListedState(summary: RecordTimes): RecordState {
-  return isVerifiedAhead(summary) ? "changed" : getRecordState(summary);
 }

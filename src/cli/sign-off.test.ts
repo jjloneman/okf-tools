@@ -3,11 +3,29 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import type { FakeAnswer, FakeCalls } from "#test/sign-off";
+
 import { useCli } from "#test/cli";
 import { draftRecord } from "#test/repo";
+import {
+  COMMIT,
+  contentsRoute,
+  createFakeFetch,
+  fileAnswer,
+  GRAPHQL,
+  MAIN_BRANCH,
+  MAIN_REF,
+  PERMISSION,
+  PULL,
+  RUN,
+  threadNode,
+  threadsAnswer,
+} from "#test/sign-off";
 
 import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
+import { toGitBlobId } from "../github-contents.ts";
+import { readPath } from "../json.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
 const { errors, infos, repo } = useCli();
@@ -46,63 +64,43 @@ describe("run as okf sign-off", () => {
     expect(errors.join("\n")).toContain("usage: okf sign-off");
   });
 
-  test("signs a current draft off as its signer, and commits it", async () => {
-    // Given - a draft, a signer on the default branch, and a dispatch for it
+  test("signs a current draft off as its signer, in one commit through GitHub", async () => {
+    // Given - a draft at the head, a signer on the default branch, and a dispatch for it
     const folder = mkdtempSync(path.join(tmpdir(), "okf-cli-sign-off-"));
     const eventFile = path.join(folder, "event.json");
-
-    repo.write(
-      "package.json",
-      JSON.stringify({
-        okf: {
-          bundles: ["docs/decisions"],
-          signers: { jj: "human:jjloneman" },
-        },
-      })
-    );
-    repo.write("docs/decisions/a.md", draftRecord("A"));
-    repo.commitAll("draft");
-    repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
-
-    const head = repo.git("rev-parse", "HEAD").trim();
-    const blob = repo.git("rev-parse", "HEAD:docs/decisions/a.md").trim();
-    const answers: Record<string, unknown> = {
-      "GET /repos/acme/kb/actions/runs/7": {
-        created_at: "2026-11-30T12:00:00Z",
+    const draft = Buffer.from(draftRecord("A"));
+    const calls: FakeCalls = { comments: [], commits: [], requests: [] };
+    const answers: Record<string, FakeAnswer> = {
+      [COMMIT]: {
+        body: { data: { createCommitOnBranch: { commit: { oid: "c0ff" } } } },
       },
-      "GET /repos/acme/kb/collaborators/jj/permission": { permission: "admin" },
-      "GET /repos/acme/kb/pulls/5": {
-        head: { ref: "topic", repo: { full_name: "acme/kb" }, sha: head },
-        state: "open",
+      [contentsRoute({ path: "docs/decisions/a.md", ref: "4c2a" })]:
+        fileAnswer(draft),
+      [contentsRoute({ path: "package.json", ref: "4c2a" })]: fileAnswer(
+        JSON.stringify({ okf: { bundles: ["docs/decisions"] } })
+      ),
+      [contentsRoute({ path: "package.json", ref: MAIN_REF })]: fileAnswer(
+        JSON.stringify({ okf: { signers: { jj: "human:jjloneman" } } })
+      ),
+      [GRAPHQL]: {
+        body: threadsAnswer([
+          threadNode({ blob: toGitBlobId(draft), path: "docs/decisions/a.md" }),
+        ]),
       },
-      "POST /graphql": {
-        data: {
-          repository: {
-            pullRequest: {
-              reviewThreads: {
-                nodes: [
-                  {
-                    comments: {
-                      nodes: [
-                        {
-                          author: { login: "github-actions" },
-                          body: `Draft.\n\n<!-- okf-check: docs%2Fdecisions%2Fa.md T001 ${blob} -->`,
-                          createdAt: "2026-11-30T10:00:00Z",
-                          databaseId: 1,
-                        },
-                      ],
-                    },
-                    id: "T1",
-                    isResolved: false,
-                    path: "docs/decisions/a.md",
-                  },
-                ],
-                pageInfo: { endCursor: null, hasNextPage: false },
-              },
-            },
-          },
+      [MAIN_BRANCH]: {
+        body: {
+          object: { sha: MAIN_REF, type: "commit" },
+          ref: "refs/heads/main",
         },
       },
+      [PERMISSION]: { body: { permission: "admin" } },
+      [PULL]: {
+        body: {
+          head: { ref: "topic", repo: { full_name: "acme/kb" }, sha: "4c2a" },
+          state: "open",
+        },
+      },
+      [RUN]: { body: { created_at: "2026-11-30T12:00:00Z" } },
     };
 
     writeFileSync(
@@ -116,29 +114,37 @@ describe("run as okf sign-off", () => {
     vi.stubEnv("GITHUB_API_URL", "https://api.github.com");
     vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
     vi.stubEnv("GITHUB_EVENT_PATH", eventFile);
-    vi.stubEnv("GITHUB_OUTPUT", "");
     vi.stubEnv("GITHUB_REF", "refs/heads/main");
     vi.stubEnv("GITHUB_REPOSITORY", "acme/kb");
     vi.stubEnv("GITHUB_RUN_ATTEMPT", "1");
     vi.stubEnv("GITHUB_RUN_ID", "7");
     vi.stubEnv("GITHUB_TOKEN", "t");
-    vi.stubGlobal("fetch", (input: Request | string, init?: RequestInit) => {
-      const url = new URL(input instanceof Request ? input.url : input);
-
-      return Promise.resolve(
-        Response.json(answers[`${init?.method ?? "GET"} ${url.pathname}`])
-      );
-    });
+    vi.stubGlobal("fetch", createFakeFetch({ calls, routes: answers }));
 
     // When - signing off, the event's folder removed whatever happens
     const code = await runSignOff([]).finally(() => {
       rmSync(folder, { force: true, recursive: true });
     });
 
-    // Then - the record signed off as the signer's actor, and committed
+    // Then - the record signed off as the signer's actor, in one commit, and the clone untouched
     expect(code).toBe(EXIT_CODES.ok);
-    expect(repo.read("docs/decisions/a.md")).toContain("human:jjloneman");
+    expect(infos).toContain(
+      "[okf] 1 signed off as human:jjloneman in c0ff, 0 refused."
+    );
+    expect(calls.commits).toHaveLength(1);
+
+    const additions = readPath({
+      keys: ["fileChanges", "additions"],
+      value: calls.commits[0],
+    });
+    const contents = readPath({
+      keys: ["contents"],
+      value: Array.isArray(additions) ? additions[0] : undefined,
+    });
+
+    expect(Buffer.from(String(contents), "base64").toString("utf8")).toContain(
+      "verified: { by: human:jjloneman"
+    );
     expect(repo.git("status", "--porcelain")).toBe("");
-    expect(repo.git("rev-parse", "HEAD").trim()).not.toBe(head);
   });
 });

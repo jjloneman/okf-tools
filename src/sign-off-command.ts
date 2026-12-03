@@ -1,15 +1,17 @@
 /*
  * `okf sign-off`: sign a pull request's draft records off on behalf of the
- * person who asked, from a GitHub Actions run, and leave the commit for the
- * workflow to push.
+ * person who asked, from a GitHub Actions run, through GitHub's API, with
+ * no checkout.
  *
  * - The person is the event's `sender`, whom GitHub names, never text in the
  *   request; they need write access, and a line in `okf.signers` as the
- *   default branch holds it, which maps their login to the actor they sign
- *   as, so a pull request can't add its own author.
+ *   default branch holds it, which maps their login to the actor they
+ *   sign as, so a pull request can't add its own author.
  *
- * - `sign-off-plan.ts` decides which records to sign; the sign-off itself is
- *   `okf verify --yes`, which commits and never pushes.
+ * - `sign-off-plan.ts` decides which records to sign; `sign-off-records.ts`
+ *   reads them at the head and signs them off in memory, as `okf verify`
+ *   does; one `createCommitOnBranch` commits them, only while the branch is
+ *   still at that head.
  *
  * - Only a `workflow_dispatch` run asks for a sign-off; any other event does
  *   nothing, and exits `0`. A re-run is refused, since it keeps the first
@@ -19,42 +21,34 @@
  *   before they started the run, so a queued run can't sign one posted
  *   while it waited.
  */
-import { appendFileSync } from "node:fs";
-import path from "node:path";
-
 import type { ExitCode } from "./exit-codes.ts";
 import type { Fetch, GitHubClient } from "./github-client.ts";
+import type { RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
-import type { RequestedPaths, SignOffPlan } from "./sign-off-plan.ts";
+import type { CheckedHead } from "./sign-off-checks.ts";
+import type { RequestedPaths } from "./sign-off-plan.ts";
+import type { SignedRecords, SignOffConfig } from "./sign-off-records.ts";
 
 import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
-import { findRepoRoot, runGit } from "./git.ts";
 import { createGitHubClient } from "./github-client.ts";
 import { readPath } from "./json.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import { readReviewThread } from "./review-plan.ts";
+import { currentTimestamp } from "./records.ts";
+import { formatOwnText, readReviewThread } from "./review-plan.ts";
+import { checkHead, checkSigner } from "./sign-off-checks.ts";
 import {
-  checkHead,
-  checkSigner,
-  readCheckoutBlobs,
-  setGitIdentity,
-} from "./sign-off-checks.ts";
-import {
+  listCandidates,
   planSignOff,
   readRequestedPaths,
   wordSignOffComment,
 } from "./sign-off-plan.ts";
-
-/** Sign records off as an actor with `okf verify --yes`, which commits. */
-export type Verify = (request: {
-  /** Who signs. @example "human:jjloneman" */
-  actor: string;
-
-  /** The records, as absolute paths. @example ["/repo/docs/a.md"] */
-  paths: readonly string[];
-}) => Promise<ExitCode>;
+import {
+  readRecordFiles,
+  readSignOffConfig,
+  signRecords,
+} from "./sign-off-records.ts";
 
 /** What a run was asked, read from its event. */
 type SignOffRequest = {
@@ -76,11 +70,8 @@ type SignOffRequest = {
 
 /** Sign off the records a person asked for, by the job's environment. */
 export async function runSignOff(params: {
-  /** Where it was run: the pull request's checkout. @example "/repo" */
-  cwd: string;
-
   /**
-   * The job's environment, for its token, the event, and `GITHUB_OUTPUT`.
+   * The job's environment, for its token and the event.
    *
    * @example `process.env`
    */
@@ -91,11 +82,8 @@ export async function runSignOff(params: {
 
   /** Where the run prints. @example `createOutput("okf")` */
   output: Output;
-
-  /** Sign records off. @example `({ actor, paths }) => runVerify(…)` */
-  verify: Verify;
 }): Promise<ExitCode> {
-  const { cwd, env, fetch, output, verify } = params;
+  const { env, fetch, output } = params;
   const fail = (reason: string): ExitCode => {
     output.error(toTerminalLine(reason));
 
@@ -120,12 +108,6 @@ export async function runSignOff(params: {
 
   if (!actionsRepo.isOk) {
     return fail(`${actionsRepo.reason}.`);
-  }
-
-  const repoRoot = findRepoRoot(cwd);
-
-  if (!repoRoot.isOk) {
-    return fail(repoRoot.reason);
   }
 
   const { defaultBranch, login, number, requested, runId } = request.value;
@@ -160,54 +142,60 @@ export async function runSignOff(params: {
     );
   }
 
-  const signer = await checkSigner({
-    client,
-    defaultBranch,
-    login,
-    repoRoot: repoRoot.value,
-  });
+  // Independent reads, so they run together; each is judged in turn below.
+  const [signer, pull, askedAt, nodes] = await Promise.all([
+    checkSigner({ client, defaultBranch, login }),
+    client.readPullHead(),
+    client.readRunCreatedAt(runId),
+    client.readReviewThreads(),
+  ]);
 
   if (!signer.isOk) {
     return fail(signer.reason);
   }
 
-  const head = await checkHead({
-    client,
-    fullName: `${owner}/${repo}`,
-    repoRoot: repoRoot.value,
-  });
+  const head = checkHead({ fullName: `${owner}/${repo}`, head: pull });
 
   if (!head.isOk) {
     return refuse(head.reason);
   }
 
-  const askedAt = await client.readRunCreatedAt(runId);
-
   if (!askedAt.isOk) {
     return refuse(`Couldn't read when this run started: ${askedAt.reason}`);
   }
-
-  const nodes = await client.readReviewThreads();
 
   if (!nodes.isOk) {
     return refuse(`Couldn't read the review threads: ${nodes.reason}`);
   }
 
   const threads = nodes.value.flatMap((node) => readReviewThread(node) ?? []);
-  const files = readCheckoutBlobs({
-    paths: [...new Set(threads.map((thread) => thread.path))],
-    repoRoot: repoRoot.value,
+
+  const candidates = listCandidates({ requested, threads });
+
+  /*
+   * Only what a sign-off could need is read, at the same head.
+   *
+   * - Only the records the plan could sign, so a pull request with many
+   *   threads costs no more reads than the records asked for.
+   *
+   * - The config only when there's a record to read, alongside them; it's
+   *   awaited only when there's one to sign.
+   */
+  const config: Promise<Outcome<SignOffConfig>> =
+    candidates.length === 0
+      ? Promise.resolve({ isOk: false, reason: "There's nothing to sign." })
+      : readSignOffConfig({ client, ref: head.value.sha });
+  const { failed, files } = await readRecordFiles({
+    client,
+    paths: candidates,
+    ref: head.value.sha,
   });
-
-  if (!files.isOk) {
-    return refuse(files.reason);
-  }
-
   const plan = planSignOff({
     askedAt: askedAt.value,
-    files: files.value,
+    files: new Map([...files].map(([filePath, file]) => [filePath, file.sha])),
     requested,
     threads,
+    unread: new Map(failed.map(({ path, reason }) => [path, reason])),
   });
 
   if (plan.sign.length === 0 && plan.refused.length === 0) {
@@ -216,61 +204,61 @@ export async function runSignOff(params: {
     );
   }
 
-  const identity =
-    plan.sign.length === 0
-      ? { isOk: true as const, value: undefined }
-      : await setGitIdentity({
-          client,
-          repoRoot: repoRoot.value,
-          slug: env.OKF_APP_SLUG,
-        });
-
-  if (!identity.isOk) {
-    return refuse(identity.reason);
-  }
-
-  const signed = await signRecords({
+  const signed = await signPlanned({
     actor: signer.value,
-    head: head.value.sha,
+    client,
+    config,
+    files,
+    head: head.value,
     paths: plan.sign,
-    repoRoot: repoRoot.value,
-    verify,
   });
 
+  // The records refused already are listed too, so a run that fails at the
+  // commit still says what else needs doing.
   if (!signed.isOk) {
-    return refuse(signed.reason);
+    if (plan.refused.length === 0) {
+      return refuse(signed.reason);
+    }
+
+    await postComment({
+      body: wordSignOffComment({
+        login,
+        outcome: {
+          failure: signed.reason,
+          refused: plan.refused,
+          signed: undefined,
+        },
+      }),
+      client,
+      output,
+    });
+
+    return fail(signed.reason);
   }
 
-  const refused = [...plan.refused, ...signed.value.refused];
-  const written = writeOutputs({
-    file: env.GITHUB_OUTPUT,
-    outputs: {
-      branch: head.value.branch,
-      head: head.value.sha,
-      signed: String(signed.value.sign.length),
-    },
-  });
-
-  if (!written.isOk) {
-    return refuse(written.reason);
-  }
+  const { commit, records } = signed.value;
+  const sign = records.files.map((file) => file.path);
+  const refused = [...plan.refused, ...records.refused];
 
   output.info(
-    `${String(signed.value.sign.length)} signed off as ${signer.value}, ${String(refused.length)} refused.`
+    `${String(sign.length)} signed off as ${signer.value}${commit === undefined ? "" : ` in ${commit}`}, ${String(refused.length)} refused.`
   );
 
   if (refused.length > 0) {
     await postComment({
       body: wordSignOffComment({
         login,
-        outcome: { refused, sign: signed.value.sign },
+        outcome: {
+          refused,
+          signed: commit === undefined ? undefined : { commit, paths: sign },
+        },
       }),
       client,
       output,
     });
   }
 
-  return signed.value.sign.length > 0 ? EXIT_CODES.ok : EXIT_CODES.failure;
+  return sign.length > 0 ? EXIT_CODES.ok : EXIT_CODES.failure;
 }
 
 /** Post a comment on the pull request, printing why when GitHub refuses. */
@@ -348,103 +336,95 @@ function readRequest(
 }
 
 /**
- * Sign records off with `okf verify --yes`, one at a time, so one it can't
- * load doesn't stop the rest, then read which it signed from the commits it
- * made, since it skips a record already signed off.
+ * Sign the planned records off in memory, then commit them in one commit
+ * on the pull request's branch, only while it's still at the head the run
+ * read them at.
  *
- * @returns the records signed, from the repo root, sorted, and each it
- *   refused or skipped, with why.
+ * @returns the records signed and refused, and the commit, if any.
  */
-async function signRecords(params: {
+async function signPlanned(params: {
   /** Who signs. @example "human:jjloneman" */
   actor: string;
 
-  /** The commit the checkout was at before. @example "4c2a9f0e8b1d" */
-  head: string;
+  /** The pull request's client. @example `createGitHubClient(target)` */
+  client: GitHubClient;
+
+  /** The config as the head holds it, once read. @example `readConfig()` */
+  config: Promise<Outcome<SignOffConfig>>;
+
+  /**
+   * The records as the head holds them.
+   *
+   * @example `new Map([["kb/a.md", { bytes, sha: "78981922", type: "file" }]])`
+   */
+  files: ReadonlyMap<string, RepoFile>;
+
+  /** The head the records were read at. @example `{ branch: "topic", sha }` */
+  head: CheckedHead;
 
   /** The records to sign, from the repo root. @example ["kb/a.md"] */
   paths: readonly string[];
+}): Promise<
+  Outcome<{
+    /** The new commit, or `undefined` with nothing signed. @example "9f3c" */
+    commit: string | undefined;
 
-  /** The checkout's root. @example "/repo" */
-  repoRoot: string;
-
-  /** Sign records off. @example `({ actor, paths }) => runVerify(…)` */
-  verify: Verify;
-}): Promise<Outcome<SignOffPlan>> {
-  const { actor, head, paths, repoRoot, verify } = params;
-  const failed = new Set<string>();
+    /** What was signed and refused. @example `{ files: [], … }` */
+    records: SignedRecords;
+  }>
+> {
+  const { actor, client, config, files, head, paths } = params;
 
   if (paths.length === 0) {
-    return { isOk: true, value: { refused: [], sign: [] } };
-  }
-
-  for (const record of paths) {
-    const code = await verify({ actor, paths: [path.join(repoRoot, record)] });
-
-    if (code === EXIT_CODES.failure) {
-      failed.add(record);
-    }
-  }
-
-  let changed: Set<string>;
-
-  try {
-    changed = new Set(
-      runGit({
-        args: ["diff", "--name-only", "-z", head, "HEAD"],
-        repoRoot,
-      }).split("\0")
-    );
-  } catch (error) {
     return {
-      isOk: false,
-      reason: `Couldn't read what okf verify committed: ${describeError(error)}`,
+      isOk: true,
+      value: {
+        commit: undefined,
+        records: { files: [], message: undefined, refused: [] },
+      },
     };
   }
 
-  return {
-    isOk: true,
-    value: {
-      refused: paths
-        .filter((record) => !changed.has(record))
-        .map((record) => ({
-          path: record,
-          reason: failed.has(record)
-            ? "couldn't be signed off by okf verify; its run says why"
-            : "was skipped by okf verify, as already signed off; its run says why",
-        })),
-      sign: paths.filter((record) => changed.has(record)),
-    },
-  };
-}
+  const read = await config;
 
-/** Write the step's outputs for the workflow's next steps. */
-function writeOutputs(params: {
-  /** `GITHUB_OUTPUT`'s file, or nothing outside Actions. @example "/tmp/out" */
-  file: string | undefined;
-
-  /** The outputs. @example `{ branch: "main", signed: "1" }` */
-  outputs: Readonly<Record<string, string>>;
-}): Outcome<void> {
-  const { file, outputs } = params;
-
-  if (file === undefined || file === "") {
-    return { isOk: true, value: undefined };
+  if (!read.isOk) {
+    return read;
   }
 
-  try {
-    appendFileSync(
-      file,
-      Object.entries(outputs)
-        .map(([name, value]) => `${name}=${value}\n`)
-        .join("")
-    );
+  let records: SignedRecords;
 
-    return { isOk: true, value: undefined };
+  // Each refusal it knows of is a result, so this only catches the unknown,
+  // such as a glob picomatch won't compile, which would end the run unsaid.
+  try {
+    records = signRecords({
+      actor,
+      at: currentTimestamp(),
+      config: read.value,
+      files,
+      paths,
+    });
   } catch (error) {
     return {
       isOk: false,
-      reason: `Couldn't write the outputs to GITHUB_OUTPUT: ${describeError(error)}`,
+      reason: `Couldn't sign the records off: ${formatOwnText(describeError(error))}`,
     };
   }
+
+  if (records.message === undefined) {
+    return { isOk: true, value: { commit: undefined, records } };
+  }
+
+  const commit = await client.createCommit({
+    branch: head.branch,
+    expectedHeadOid: head.sha,
+    files: records.files,
+    message: records.message,
+  });
+
+  return commit.isOk
+    ? { isOk: true, value: { commit: commit.value, records } }
+    : {
+        isOk: false,
+        reason: `Couldn't commit the sign-off to ${formatOwnText(head.branch)} over ${head.sha}: ${formatOwnText(commit.reason)}. If the branch moved on, start a new run once the OKF check on its latest commit has run.`,
+      };
 }
