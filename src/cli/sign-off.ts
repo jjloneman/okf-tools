@@ -3,16 +3,15 @@ import type { CommandParams } from "./context.ts";
 
 import { EXIT_CODES } from "../exit-codes.ts";
 import { parseSignOffArgs, SIGN_OFF_USAGE } from "../options/sign-off.ts";
-import { runVerify } from "./verify.ts";
 
 /**
  * Run `okf sign-off`: read its arguments, then sign off what the run's event
- * asks for, through `okf verify --yes`.
+ * asks for, through GitHub's API.
  */
 export async function runSignOffCommand(
   params: CommandParams
 ): Promise<ExitCode> {
-  const { args, cwd, output } = params;
+  const { args, output } = params;
   const parsed = parseSignOffArgs(args);
 
   if (parsed.kind === "help") {
@@ -31,18 +30,5 @@ export async function runSignOffCommand(
   // returns every failure as a reason, so it never throws.
   const { runSignOff } = await import("../sign-off-command.ts");
 
-  return runSignOff({
-    cwd,
-    env: process.env,
-    fetch: globalThis.fetch,
-    output,
-    verify: ({ actor, paths }) =>
-      runVerify({
-        args: ["--yes", "--by", actor, "--", ...paths],
-        cwd,
-        isInteractive: false,
-        output,
-        program: "okf",
-      }),
-  });
+  return runSignOff({ env: process.env, fetch: globalThis.fetch, output });
 }

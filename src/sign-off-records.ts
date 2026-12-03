@@ -1,0 +1,335 @@
+/*
+ * The records `okf sign-off` reads through GitHub's contents API, and the
+ * sign-off it makes in memory, with the refusals `okf verify` makes on a
+ * checkout, so a record it wouldn't sign there isn't signed here either.
+ *
+ * - The config, `okf.bundles`, `okf.exclude` and `okf.style`, is read from
+ *   `package.json` at the head, as `okf verify` reads the checkout's.
+ *
+ * - A record is checked against the blob GitHub names for its path, so a
+ *   symlink, whose text the contents API follows to its target, is refused,
+ *   as `okf verify` refuses one.
+ */
+import path from "node:path";
+
+import type { GitHubClient } from "./github-client.ts";
+import type { FileText, RepoFile } from "./github-contents.ts";
+import type { Outcome } from "./outcome.ts";
+import type { Candidate } from "./records.ts";
+import type { RunContext } from "./run-context.ts";
+import type { Refusal } from "./sign-off-plan.ts";
+
+import { readOkfConfig } from "./config.ts";
+import { signOffRecord } from "./frontmatter/sign-off.ts";
+import { ENTRY_STYLES } from "./frontmatter/types.ts";
+import { readRepoText } from "./github-contents.ts";
+import { checkRecordText } from "./record-text.ts";
+import { buildCommitMessage } from "./records.ts";
+import { isRecordName, matchExcluded } from "./repo-paths.ts";
+import { formatOwnText } from "./review-plan.ts";
+
+/** The records read at a commit, and those that couldn't be. */
+export type RecordFiles = {
+  /**
+   * Each record that couldn't be read, and why.
+   *
+   * @example `[{ path: "kb/a.md", reason: "couldn't be read at the head: …" }]`
+   */
+  failed: readonly Refusal[];
+
+  /**
+   * Each record read, by its path; one nothing is at is left out.
+   *
+   * @example `new Map([["kb/a.md", { bytes, sha: "78981922", type: "file" }]])`
+   */
+  files: ReadonlyMap<string, RepoFile>;
+};
+
+/** The records signed off in memory, and those refused. */
+export type SignedRecords = {
+  /**
+   * Each signed record's new text, sorted by path.
+   *
+   * @example `[{ path: "kb/a.md", text: "---\nstatus: stable\n---\n" }]`
+   */
+  files: readonly FileText[];
+
+  /**
+   * The commit message, as `okf verify` builds it, or `undefined` when
+   * nothing was signed.
+   *
+   * @example `"docs(kb): 📝 verify 1 decision record\n\n- A (a.md)"`
+   */
+  message: string | undefined;
+
+  /**
+   * The records it won't sign, and why, in the order asked for.
+   *
+   * @example `[{ path: "kb/b.md", reason: "is already signed off by human:jj" }]`
+   */
+  refused: readonly Refusal[];
+};
+
+/** What `okf verify` reads from the `okf` block to sign records off. */
+export type SignOffConfig = Pick<
+  RunContext,
+  "bundleDirs" | "excludeGlobs" | "style"
+>;
+
+/**
+ * How many files are read at once: well under the 100 requests at once
+ * GitHub's secondary rate limit allows, as its REST docs say.
+ */
+const READS_AT_ONCE = 10;
+
+/**
+ * Read each file at a commit, a few at a time, so one that can't be read
+ * is refused on its own.
+ */
+export async function readRecordFiles(params: {
+  /** The pull request's client. @example `createGitHubClient(target)` */
+  client: Pick<GitHubClient, "readFile">;
+
+  /** The files, from the repo root. @example ["kb/a.md"] */
+  paths: readonly string[];
+
+  /** The commit to read at. @example "4c2a9f0e8b1d" */
+  ref: string;
+}): Promise<RecordFiles> {
+  const { client, paths, ref } = params;
+  const failed: Refusal[] = [];
+  const files = new Map<string, RepoFile>();
+
+  for (let start = 0; start < paths.length; start += READS_AT_ONCE) {
+    const reads = await Promise.all(
+      paths.slice(start, start + READS_AT_ONCE).map(async (filePath) => ({
+        filePath,
+        read: await client.readFile({ path: filePath, ref }),
+      }))
+    );
+
+    for (const { filePath, read } of reads) {
+      if (!read.isOk) {
+        failed.push({
+          path: filePath,
+          reason: `couldn't be read at the head: ${formatOwnText(read.reason)}`,
+        });
+      } else if (read.value !== undefined) {
+        files.set(filePath, read.value);
+      }
+    }
+  }
+
+  return { failed, files };
+}
+
+/**
+ * Read `okf.bundles`, `okf.exclude` and `okf.style` from `package.json` at
+ * a commit, as `okf verify` reads them from the checkout.
+ *
+ * - A bundle outside the repo is refused, as `okf verify` refuses one.
+ */
+export async function readSignOffConfig(params: {
+  /** The pull request's client. @example `createGitHubClient(target)` */
+  client: Pick<GitHubClient, "readFile">;
+
+  /** The commit to read at. @example "4c2a9f0e8b1d" */
+  ref: string;
+}): Promise<Outcome<SignOffConfig>> {
+  const { client, ref } = params;
+  const file = await client.readFile({ path: "package.json", ref });
+
+  if (!file.isOk) {
+    return {
+      isOk: false,
+      reason: `Couldn't read the pull request's package.json: ${file.reason}`,
+    };
+  }
+
+  if (file.value === undefined) {
+    return {
+      isOk: false,
+      reason:
+        "The pull request has no package.json, so it names no bundles to sign records off in.",
+    };
+  }
+
+  const text = readRepoText(file.value);
+
+  if (!text.isOk) {
+    return {
+      isOk: false,
+      reason: `The pull request's package.json ${text.reason}.`,
+    };
+  }
+
+  const read = readOkfConfig(text.value);
+
+  if (!read.isOk) {
+    return {
+      isOk: false,
+      reason: `The pull request's package.json can't be read: ${formatOwnText(read.reason)}`,
+    };
+  }
+
+  const {
+    bundles = [],
+    exclude = [],
+    style = ENTRY_STYLES.match,
+  } = read.config;
+
+  if (bundles.length === 0) {
+    return {
+      isOk: false,
+      reason:
+        "The pull request's package.json names no bundles in `okf.bundles`, so no record can be signed off.",
+    };
+  }
+
+  const bundleDirs = bundles.map((dir) => path.posix.normalize(dir));
+  const outside = bundleDirs.find(
+    (dir) => dir === ".." || dir.startsWith("../") || path.posix.isAbsolute(dir)
+  );
+
+  if (outside !== undefined) {
+    return {
+      isOk: false,
+      reason: `The pull request's \`okf.bundles\` names ${formatOwnText(outside)}, which is outside the repo.`,
+    };
+  }
+
+  return {
+    isOk: true,
+    value: {
+      bundleDirs: bundleDirs.map((dir) => dir.replace(/(?<=.)\/$/u, "")),
+      excludeGlobs: exclude,
+      style,
+    },
+  };
+}
+
+/**
+ * Sign each record off in memory as `okf verify --yes` would, refusing
+ * each one it would refuse or skip, so one doesn't stop the rest.
+ */
+export function signRecords(params: {
+  /** Who signs. @example "human:jjloneman" */
+  actor: string;
+
+  /** The sign-off time, in UTC. @example "2026-12-02T20:00:00Z" */
+  at: string;
+
+  /** The pull request's config. @example `{ bundleDirs: ["kb"], … }` */
+  config: SignOffConfig;
+
+  /**
+   * Each record as the head holds it.
+   *
+   * @example `new Map([["kb/a.md", { bytes, sha: "78981922", type: "file" }]])`
+   */
+  files: ReadonlyMap<string, RepoFile>;
+
+  /** The records to sign, from the repo root. @example ["kb/a.md"] */
+  paths: readonly string[];
+}): SignedRecords {
+  const { actor, at, config, files, paths } = params;
+  const { bundleDirs, style } = config;
+  const isExcluded = matchExcluded(config.excludeGlobs);
+  const refused: Refusal[] = [];
+  const selected: Candidate[] = [];
+  const signed: FileText[] = [];
+
+  for (const filePath of paths) {
+    const loaded = loadRecord({
+      actor,
+      file: files.get(filePath),
+      isRecord: isRecordName({ bundleDirs, filePath }) && !isExcluded(filePath),
+    });
+
+    if (!loaded.isOk) {
+      refused.push({ path: filePath, reason: loaded.reason });
+      continue;
+    }
+
+    const { text } = loaded.value;
+
+    // Loading checked the same text for the sign-off, so this guards against
+    // the two checks ever disagreeing, as for a time it can't write.
+    const result = signOffRecord({ at, style, text, verifiedBy: actor });
+
+    if (result.isOk) {
+      selected.push({ filePath, ...loaded.value });
+      signed.push({ path: filePath, text: result.text });
+    } else {
+      refused.push({
+        path: filePath,
+        reason: `can't be signed off: ${formatOwnText(result.reason)}`,
+      });
+    }
+  }
+
+  return {
+    files: signed,
+    message:
+      selected.length === 0
+        ? undefined
+        : buildCommitMessage({ bundleDirs, selected }),
+    refused,
+  };
+}
+
+/**
+ * Load a record's text for a sign-off, with `okf verify`'s checks, or say
+ * why `okf verify` wouldn't sign it, as a clause.
+ */
+function loadRecord(params: {
+  /** Who signs, whose state the record is read in. @example "human:jj" */
+  actor: string;
+
+  /** The file at the head, if any. @example `{ bytes, sha, type: "file" }` */
+  file: RepoFile | undefined;
+
+  /** Whether its path names a record the config doesn't exclude. @example true */
+  isRecord: boolean;
+}): Outcome<Omit<Candidate, "filePath">> {
+  const { actor, file, isRecord } = params;
+
+  if (!isRecord) {
+    return {
+      isOk: false,
+      reason:
+        "isn't a record in the bundles `okf.bundles` names, or `okf.exclude` leaves it out",
+    };
+  }
+
+  const text = readRepoText(file);
+
+  if (!text.isOk) {
+    return text;
+  }
+
+  const checked = checkRecordText({
+    isReadOnly: false,
+    text: text.value,
+    verifiedBy: actor,
+  });
+
+  switch (checked.kind) {
+    case "invalid": {
+      return {
+        isOk: false,
+        reason: `can't be signed off: ${formatOwnText(checked.problem)}`,
+      };
+    }
+
+    case "notRecord": {
+      return { isOk: false, reason: "has no frontmatter block" };
+    }
+
+    case "record": {
+      return checked.record.state === "verified"
+        ? { isOk: false, reason: `is already signed off by ${actor}` }
+        : { isOk: true, value: checked.record };
+    }
+  }
+}

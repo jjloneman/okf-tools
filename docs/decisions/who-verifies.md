@@ -57,13 +57,14 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts` (since [#222], `src/cli/
 ## Consequences
 
 - An agent that verifies unasked is breaking documented guidance, not working around a guard; the guidance lives where agents read it.
-- A GitHub Actions run signs off with no new mode: `okf sign-off` runs `okf verify --yes --by <actor> <paths>` for the person who asked (see [How a record is signed off from GitHub](sign-off-from-github.md)).
+- A GitHub Actions run signs off for the person who asked with `okf sign-off`, which makes the sign-off `okf verify --yes --by <actor>` makes, with its refusals, in memory, and commits it through GitHub's API with no checkout, as [#227] settled (see [How a record is signed off from GitHub](sign-off-from-github.md)).
 
 ## Links
 
 - [#1] — extracting okf:verify into this package, where this was decided.
 - [#200], which split `src/options.ts` by command
 - [#222], which split `src/cli.ts` by command
+- [#227] — the sign-off from GitHub made in memory and committed through GitHub's API, no longer through `okf verify` itself.
 
 [^okf-spec]: OKF v0.3 §5.3's trust tiers derive from the current `verified` events: unverified, machine-confirmed, or human-reviewed.
 
@@ -78,3 +79,4 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts` (since [#222], `src/cli/
 [#1]: https://github.com/jjloneman/okf-tools/issues/1
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
+[#227]: https://github.com/jjloneman/okf-tools/issues/227

@@ -6,7 +6,7 @@ description: okf-tools' design decisions, one record per decision, each saying w
 
 # Decisions
 
-- [How a record is signed off from GitHub](sign-off-from-github.md) - A run of the reusable okf-sign-off.yml workflow signs a pull request's drafts off for the person who asked, through okf sign-off and okf verify --yes, only when they have write access and a line in okf.signers on the default branch, and only for a record whose open draft review comment names its text at the head; a GitHub App's token pushes the commit so CI runs on it, and okf-tools comes from npm, never the pull request's code.
+- [How a record is signed off from GitHub](sign-off-from-github.md) - A run of the reusable okf-sign-off.yml workflow signs a pull request's drafts off for the person who asked, through okf sign-off, only when they have write access and a line in okf.signers on the default branch, and only for a record whose open draft review comment names its text at the head; it signs them off in memory with okf verify's refusals and commits through GitHub's API with a GitHub App's token, so CI runs on the commit, with no checkout, and okf-tools comes from npm, never the pull request's code.
 - [How a record's tags are laid out](tags-layout.md) - okf-tools recommends a block list for `tags`, one `- tag` per line, since Prettier rewraps a long one-line flow list; it reads every valid layout, and recommends block only for new and fixed records.
 - [How changelog lines are built](changelog-formatter.md) - `scripts/changelog.ts` prefixes each changeset's summary with the gitmoji and scope of the squash commit that added it, under changesets' own bump-type headings; it's tested but never published, and runs under Node's type stripping.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) - `okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite warns when a commit outside the history of the record's re-stamps and sign-offs changed it beyond where its named imports come from, and fails when it's gone; `--changed` reports only on what the branch changed.
@@ -149,7 +149,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `okf-merge-driver` — `okf merge-driver`.
 - `okf-migrate` — `okf migrate`.
 - `okf-new` — `okf new`.
-- `okf-sign-off` — `okf sign-off`, and the GitHub App that pushes its commits.
+- `okf-sign-off` — `okf sign-off`, and the GitHub App whose token commits its sign-offs.
 - `okf-status` — `okf status`.
 - `okf-tags` — `okf tags`.
 - `okf-touch` — `okf touch`.

@@ -201,7 +201,8 @@ export function describeNoBundles(packageJsonPath: string): string {
 /**
  * Find the actor `okf.signers` maps a GitHub login to, reading only that key
  * of a `package.json`'s text, so another key on the default branch can't
- * stop the signer check; `okf verify` still reads the branch's whole block.
+ * stop the signer check; `okf sign-off` reads the pull request's whole
+ * block, as `okf verify` does.
  *
  * - Logins match whatever their case, as GitHub's do.
  *

@@ -640,8 +640,7 @@ on:
 jobs:
   sign-off:
     name: ✍️ Sign off
-    permissions:
-      contents: read
+    permissions: {}
     secrets:
       OKF_SIGN_OFF_CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
       OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
@@ -657,11 +656,15 @@ jobs:
   - whoever ran it has write access, and `okf.signers` on the default branch maps their login to the actor they sign as, whatever the login's case, so a pull request can't add its own author;
   - the run started from the default branch, whose copy of the workflow is the reviewed one, and is a first attempt, since a re-run keeps the first run's sender whoever re-runs it;
   - the pull request is open, and its branch is in the same repo;
-  - the record has an open draft review comment from `review-comments: true` (see [In GitHub Actions](#-in-github-actions)), on the file its marker names and edited by no one but the bot, whose marker names the record's text as the checkout holds it, so nothing is signed off that changed after the comment;
+  - the record has an open draft review comment from `review-comments: true` (see [In GitHub Actions](#-in-github-actions)), on the file its marker names and edited by no one but the bot, whose marker names the record's text at the pull request's head, so nothing is signed off that changed after the comment;
   - and that comment was posted or last edited before the second the run started, so a run that waited in the queue signs nothing its starter couldn't have read.
 - **It refuses every other record**, and says why in a comment on the pull request, as it does for `all` when there's no open draft review comment. A run that fails the branch, re-run or signer checks only prints why on the Actions tab, so no one else can make the app comment.
-- **It signs off with `okf verify --yes --by <actor>`**, one record at a time, so one it can't sign doesn't stop the rest, counting what those commits changed, so a record `okf verify` skips is listed as refused, then pushes them, only over the commit it checked, so a branch deleted or force-pushed meanwhile refuses the push to the pull request's branch; the pull request's checks run on it, and the next OKF check resolves the signed-off threads.
-- **It pushes with a GitHub App's token**, since a push with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit.
+- **It never checks the pull request out.** It reads each record at the head through GitHub's contents API, and signs it off in memory as `okf verify --yes --by <actor>` would, refusing each record `okf verify` would refuse or skip, such as one already signed off or a symlink, so one doesn't stop the rest.
+  - It commits the rest in one commit through GitHub's API, only while the branch is still at the head it read them at, so a branch that moved on meanwhile refuses the commit; the pull request's checks run on it, and the next OKF check resolves the signed-off threads.
+  - A record over 1 megabyte is refused, since the contents API sends no more, and so is one GitHub fails to send, each on its own.
+  - It reads `okf.signers` at the default branch's commit when the job runs, found by the branch's exact ref, so no branch or tag named like the default branch can stand in for it, and someone taken out of it while the run waited no longer signs.
+- **The job needs no `GITHUB_TOKEN` permissions,** since the app's token makes every call, so the calling job can grant none, as the example does.
+- **It commits with a GitHub App's token**, since a commit made with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit.
   - Create an app with read and write access to contents and pull requests, and read access to actions, for when the run started, and install it on the repo.
   - Create an environment, such as `okf-sign-off`, that only the default branch may deploy to, and store the app's client ID and private key in it as `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY`. A run started from another branch, whose copy of the workflow anyone with write access can change, never gets them. A private repo needs a plan that has environments.
     - Store them in the environment only, never as repository or organization secrets, which a run from any branch can read, and which a secret missing from the environment falls back to.
@@ -669,10 +672,10 @@ jobs:
     - The caller's job can't name an environment, so its `${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}` is empty; the called job's environment supplies the value.
     - A caller that leaves one out fails before the job starts. One the environment lacks, such as when `environment` names the wrong one, reads as empty, and the token step fails saying its `client-id` or `private-key` "must be set to a non-empty string": check the environment's name and its secrets.
   - Pin a release newer than 0.2.0. 0.2.0's `okf-sign-off.yml` declares no secrets, so GitHub refuses the `secrets` block, and without it the token step reads an empty client ID.
-  - The commit is the app's bot user's, so GitHub links it to the app; the record's `verified` entry names the person.
-- **It runs okf-tools from npm at `okf-version`**, installed outside the checkout, and never the pull request's own code, then checks it with `npm audit signatures`, which fails on a package whose registry signature, or provenance where it has one, doesn't verify. It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow. `okf-version` is required, and must have `okf sign-off`.
+  - The commit is the app's bot user's, and GitHub signs it, so it shows as verified; the record's `verified` entry names the person.
+- **It runs okf-tools from npm at `okf-version`**, and never the pull request's own code, then checks it with `npm audit signatures`, which fails on a package whose registry signature, or provenance where it has one, doesn't verify. It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow. `okf-version` is required, and should be the release the workflow's commit is tagged with, since the workflow and `okf sign-off` change together.
 - **Only a run of `workflow_dispatch` signs anything**; every input is off by default.
-- **One run at a time signs each pull request.** GitHub keeps only the newest run waiting behind it, and cancels the one it replaces, which posts nothing; nor does a run whose push fails because the branch moved, which shows only on the Actions tab. Start either again.
+- **One run at a time signs each pull request.** GitHub keeps only the newest run waiting behind it, and cancels the one it replaces, which posts nothing. Start it again.
 
 | Input          | Does                                                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -686,7 +689,7 @@ jobs:
 | `OKF_SIGN_OFF_CLIENT_ID`   | The app's client ID, stored in `environment`. Required.   |
 | `OKF_SIGN_OFF_PRIVATE_KEY` | The app's private key, stored in `environment`. Required. |
 
-`okf sign-off` is the command the workflow runs; it reads the run's event, writes the outputs `branch`, `head` and `signed`, and never pushes. Never run it yourself.
+`okf sign-off` is the command the workflow runs; it reads the run's event, and commits through GitHub's API with the workflow's token. Never run it yourself.
 
 ### 📏 Rules
 

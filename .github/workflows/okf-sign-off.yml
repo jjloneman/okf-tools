@@ -14,17 +14,19 @@ name: ✍️ OKF sign-off
 #   copy of these files anyone with write access can change, never gets them.
 #   The caller still passes both by name, as `secrets` below declares.
 #
-# - It never runs the pull request's code: okf-tools comes from npm at
-#   `okf-version`, installed outside the checkout, so neither the branch's
-#   scripts nor its `.npmrc` take part.
+# - It never checks the pull request out or runs its code: `okf sign-off`
+#   reads the records through GitHub's API, and okf-tools comes from npm at
+#   `okf-version`, so neither the branch's scripts nor its `.npmrc` take
+#   part. `okf-version` should be the release this workflow's commit is
+#   tagged with, since the two change together.
 #
 # - Its actions are pinned by commit SHA, the tag in a comment, since the
-#   job holds the app's private key and a token that can push, and a tag
+#   job holds the app's private key and a token that can commit, and a tag
 #   can be moved to other code.
 #
-# - It pushes with a GitHub App's token, since a push with `GITHUB_TOKEN`
-#   starts no workflow, so the pull request's required checks would never
-#   report on the sign-off commit.
+# - `okf sign-off` commits with a GitHub App's token, since a commit made
+#   with `GITHUB_TOKEN` starts no workflow, so the pull request's required
+#   checks would never report on the sign-off commit.
 on:
   workflow_call:
     inputs:
@@ -50,8 +52,9 @@ on:
         type: string
       okf-version:
         description: >-
-          The version of @jjloneman/okf-tools to run from npm; it must have
-          `okf sign-off`.
+          The version of @jjloneman/okf-tools to run from npm: the release
+          this workflow's commit is tagged with, since the two change
+          together.
         required: true
         type: string
     # By name, not `secrets: inherit`, which hands over every secret the
@@ -71,11 +74,12 @@ jobs:
     name: ✍️ OKF sign-off
     if: ${{ inputs.manual && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    # It never uses GITHUB_TOKEN, since the app's token does every call.
+    permissions: {}
     steps:
-      # The app's token reads the pull request and when the run was created,
-      # posts a refusal, and pushes; it holds only what those need.
+      # The app's token reads the pull request, its records and when the run
+      # was created, posts a refusal, and commits; it holds only what those
+      # need.
       - id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -84,15 +88,6 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           private-key: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
-
-      # The head as data, with every branch, so `okf sign-off` reads
-      # `okf.signers` from the default branch, not from the pull request.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          path: pull-request
-          persist-credentials: false
-          ref: refs/pull/${{ github.event.inputs.pull-request }}/head
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -108,33 +103,17 @@ jobs:
           npm install --ignore-scripts \
             --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
           npm audit signatures --prefix "$RUNNER_TEMP/okf"
-
         working-directory: ${{ runner.temp }}
-      # `okf sign-off` commits as the app's bot user, named by OKF_APP_SLUG.
-      - id: sign
-        env:
+
+      # It commits only over the head it read the records at, so a branch
+      # that moved on meanwhile refuses the commit.
+      - env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
-          OKF_APP_SLUG: ${{ steps.token.outputs.app-slug }}
         shell: bash
         run: '"$RUNNER_TEMP/okf/node_modules/.bin/okf" sign-off'
+        working-directory: ${{ runner.temp }}
 
-        working-directory: pull-request
-      # Only over the commit `okf sign-off` checked, so a branch deleted or
-      # force-pushed meanwhile refuses the push rather than being recreated
-      # or rewound.
-      - if: ${{ steps.sign.outputs.signed != '0' }}
-        env:
-          BRANCH: ${{ steps.sign.outputs.branch }}
-          HEAD_SHA: ${{ steps.sign.outputs.head }}
-          TOKEN: ${{ steps.token.outputs.token }}
-        shell: bash
-        run: |
-          host="${GITHUB_SERVER_URL#https://}"
-          remote="https://x-access-token:$TOKEN@$host/$GITHUB_REPOSITORY.git"
-          git push --force-with-lease="refs/heads/$BRANCH:$HEAD_SHA" \
-            "$remote" "HEAD:refs/heads/$BRANCH"
-        working-directory: pull-request
-    # One sign-off at a time for each pull request, so two never push over
+    # One sign-off at a time for each pull request, so two never commit over
     # each other; GitHub keeps only the newest waiting run, and cancels the
     # one it replaces, which posts nothing.
     concurrency:

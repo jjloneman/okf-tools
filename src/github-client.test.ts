@@ -175,6 +175,95 @@ describe("createGitHubClient", () => {
     ]);
   });
 
+  test("reads a file at a ref through the contents API", async () => {
+    // Given - GitHub's answer for a file, its base64 wrapped as GitHub wraps it
+    const { client, requests } = fakeClient([
+      {
+        body: {
+          content: "YQo=\n",
+          encoding: "base64",
+          sha: "78981922",
+          type: "file",
+        },
+      },
+    ]);
+
+    // When/Then - its bytes, blob and type, read at the full ref
+    expect(
+      await client.readFile({ path: "kb/a b.md", ref: "refs/heads/main" })
+    ).toStrictEqual({
+      isOk: true,
+      value: { bytes: Buffer.from("a\n"), sha: "78981922", type: "file" },
+    });
+    expect(requests.map(({ line }) => line)).toStrictEqual([
+      "GET https://api.github.com/repos/acme/kb/contents/kb%2Fa%20b.md?ref=refs%2Fheads%2Fmain",
+    ]);
+  });
+
+  test.each([
+    {
+      answer: { body: { encoding: "none", sha: "s", type: "file" } },
+      description: "a file too large to send, with no bytes",
+      value: { bytes: undefined, sha: "s", type: "file" },
+    },
+    {
+      answer: { body: { sha: "s", target: "/etc", type: "symlink" } },
+      description: "a symlink out of the repo, with no bytes",
+      value: { bytes: undefined, sha: "s", type: "symlink" },
+    },
+    {
+      answer: { body: { message: "Not Found" }, status: 404 },
+      description: "nothing at the path, as undefined",
+      value: undefined,
+    },
+  ])("reads $description", async ({ answer, value }) => {
+    // Given - GitHub's answer
+    const { client } = fakeClient([answer]);
+
+    // When/Then - the file as read
+    expect(
+      await client.readFile({ path: "kb/a.md", ref: "4c2a" })
+    ).toStrictEqual({ isOk: true, value });
+  });
+
+  test("commits whole files on a branch over the head it expects", async () => {
+    // Given - GitHub's answer for the new commit
+    const { client, requests } = fakeClient([
+      { body: { data: { createCommitOnBranch: { commit: { oid: "c0ff" } } } } },
+    ]);
+
+    // When - committing one file
+    const commit = await client.createCommit({
+      branch: "topic",
+      expectedHeadOid: "4c2a",
+      files: [{ path: "kb/a.md", text: "é\n" }],
+      message: "docs(kb): 📝 verify 1 record\n\n- A (a.md)",
+    });
+
+    // Then - the new commit, from one mutation naming the branch and head
+    expect(commit).toStrictEqual({ isOk: true, value: "c0ff" });
+    expect(requests[0]?.body).toMatchObject({
+      variables: {
+        input: {
+          branch: { branchName: "topic", repositoryNameWithOwner: "acme/kb" },
+          expectedHeadOid: "4c2a",
+          fileChanges: {
+            additions: [
+              {
+                contents: Buffer.from("é\n").toString("base64"),
+                path: "kb/a.md",
+              },
+            ],
+          },
+          message: {
+            body: "- A (a.md)",
+            headline: "docs(kb): 📝 verify 1 record",
+          },
+        },
+      },
+    });
+  });
+
   test("edits a comment and resolves a thread", async () => {
     // Given - a client
     const { client, requests } = fakeClient([{}, { body: { data: {} } }]);
@@ -298,6 +387,33 @@ describe("createGitHubClient", () => {
       call: (client: GitHubClient) => client.readReviewThreads(),
       description: "an answer without the threads",
       reason: "GitHub answered without the pull request's review threads",
+    },
+    {
+      answers: [{ body: [{ name: "a.md", sha: "s", type: "file" }] }],
+      call: (client: GitHubClient) =>
+        client.readFile({ path: "kb", ref: "4c2a" }),
+      description: "a folder where a file was asked for",
+      reason: "kb is a folder, not a file",
+    },
+    {
+      answers: [{ body: { message: "Server Error" }, status: 500 }],
+      call: (client: GitHubClient) =>
+        client.readFile({ path: "kb/a.md", ref: "4c2a" }),
+      description: "a file it can't read",
+      reason:
+        "GET https://api.github.com/repos/acme/kb/contents/kb%2Fa.md?ref=4c2a answered 500: Server Error",
+    },
+    {
+      answers: [{ body: { data: { createCommitOnBranch: null } } }],
+      call: (client: GitHubClient) =>
+        client.createCommit({
+          branch: "topic",
+          expectedHeadOid: "4c2a",
+          files: [],
+          message: "m",
+        }),
+      description: "a commit answer without the commit",
+      reason: "GitHub answered without the new commit",
     },
   ])("says why on $description", async ({ answers, call, reason }) => {
     // When - the call fails
