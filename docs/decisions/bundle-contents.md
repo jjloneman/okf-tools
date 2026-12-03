@@ -27,9 +27,9 @@ sources:
     resource: ../../src/repo-paths.ts
     title: src/repo-paths.ts, resolving bundles and record paths
 status: draft
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:45:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:49:48Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:34:42Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+x-okf-restamp-reason: src/config.ts and src/repo.ts changed
 ---
 
 # Which files in a bundle are records
