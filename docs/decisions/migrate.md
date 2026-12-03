@@ -38,10 +38,9 @@ sources:
   - id: options-migrate
     resource: ../../src/options/migrate.ts
     title: src/options/migrate.ts, okf migrate's flags and usage
-status: draft
+status: stable
 generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:40:45Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:34:51Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-03T01:42:24Z }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3

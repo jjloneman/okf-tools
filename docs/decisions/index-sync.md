@@ -39,10 +39,9 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: draft
+status: stable
 generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:40:45Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:38:58Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-03T01:42:24Z }
 ---
 
 # How okf index keeps an index.md in step with its records
