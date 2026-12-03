@@ -38,4 +38,15 @@ describe("findRepoRoot when git can't run", () => {
       reason: "Couldn't find the repo root: git failed",
     });
   });
+
+  test("says git failed when its stderr is blank", () => {
+    // Given - a failure whose stderr holds only whitespace, as from a signal
+    failure.error = Object.assign(new Error("killed"), { stderr: " \n" });
+
+    // When/Then - a generic reason, not a blank one
+    expect(findRepoRoot("/")).toStrictEqual({
+      isOk: false,
+      reason: "Couldn't find the repo root: git failed",
+    });
+  });
 });

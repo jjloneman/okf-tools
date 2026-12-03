@@ -144,6 +144,10 @@ export function compareRecords(left: IndexRecord, right: IndexRecord): number {
     return leftLabel < rightLabel ? -1 : 1;
   }
 
+  if (left.path === right.path) {
+    return 0;
+  }
+
   return left.path < right.path ? -1 : 1;
 }
 

@@ -168,6 +168,9 @@ type ItemGroups = {
   target: string;
 };
 
+/** The file name of an index, which lists the records in its folder. */
+const INDEX_FILE = "index.md";
+
 /**
  * A top-level list item opening with a link: its indent, marker, link text,
  * target, and the rest of the line.
@@ -398,8 +401,47 @@ export function readPieces(params: {
 }
 
 /**
+ * Whether this index is the nearest `index.md` to a linked path, the one that
+ * would list a record there: the path is in its folder or one below, with no
+ * `index.md` in a folder between.
+ */
+function isNearestIndex(params: {
+  /**
+   * Whether a path from the repo root exists on disk.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
+  doesExist: (filePath: string) => boolean;
+
+  /**
+   * The index's folder from the repo root, `.` for the root.
+   *
+   * @example "docs/decisions"
+   */
+  indexDir: string;
+
+  /** The linked path from the repo root. @example "docs/decisions/a.md" */
+  linkedPath: string;
+}): boolean {
+  const { doesExist, indexDir, linkedPath } = params;
+
+  for (
+    let folder = path.posix.dirname(linkedPath);
+    folder !== indexDir;
+    folder = path.posix.dirname(folder)
+  ) {
+    // The repo root reached first: the path is outside the index's folder.
+    if (folder === "." || doesExist(path.posix.join(folder, INDEX_FILE))) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
  * Read a line as a record line: a top-level list item opening with a link to
- * a record, or to a Markdown file in the index's folder that's gone.
+ * a record, or to a gone Markdown file this index would list.
  *
  * @returns the item, with no record for a gone one, or `undefined` for any
  * other line.
@@ -454,11 +496,12 @@ function readItem(params: {
   }
 
   const record = byPath.get(linkedPath);
-  const folder = indexDir === "." ? "" : `${indexDir}/`;
+
+  // A record's name ends in `.md` exactly, so a gone `.MD` was never one.
   const isGone =
     record === undefined &&
-    linkedPath.startsWith(folder) &&
     linkedPath.endsWith(".md") &&
+    isNearestIndex({ doesExist, indexDir, linkedPath }) &&
     !doesExist(linkedPath);
 
   if (record === undefined && !isGone) {

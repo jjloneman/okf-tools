@@ -208,6 +208,10 @@ describe("syncIndex", () => {
         line: "- [Other](../other/x.md)",
       },
       { description: "a link that isn't first", line: "- See [A](a.md)." },
+      {
+        description: "a missing file ending in an upper-case .MD",
+        line: "- [Old](old.MD)",
+      },
       { description: "a nested item", line: "    - [A](x.md)" },
       { description: "an unclosed link", line: "- [A](a.md" },
     ])("keeps a line linking to $description", ({ line }) => {
@@ -272,6 +276,44 @@ describe("syncIndex", () => {
 
       // Then - the run gone, the lines around it kept
       expect(synced).toBe("# Decisions\n\n\nText.\n");
+    });
+
+    test.each([
+      {
+        description: "a subfolder with its own index.md",
+        doesExist: (filePath: string) =>
+          filePath === "docs/decisions/archive/index.md",
+        line: "- [Old](archive/old.md) - x",
+      },
+      {
+        description: "a folder under one with its own index.md",
+        doesExist: (filePath: string) =>
+          filePath === "docs/decisions/archive/index.md",
+        line: "- [Old](archive/2025/old.md) - x",
+      },
+    ])(
+      "keeps a gone link in $description, which that index lists",
+      ({ doesExist, line }) => {
+        // Given - the gone line, and a record line after it
+        const text = `${line}\n\n- [Old](a.md)\n`;
+
+        // When - syncing it
+        const synced = sync(text, { doesExist, records: [A] });
+
+        // Then - the gone line kept as written
+        expect(synced).toBe(`${line}\n\n- [A](a.md) - The first.\n`);
+      }
+    );
+
+    test("drops a gone link in a subfolder with no index.md of its own", () => {
+      // Given - a gone record two folders down, no index.md between
+      const text = "- [Old](archive/2025/old.md) - x\n- [A](a.md)\n";
+
+      // When - syncing it
+      const synced = sync(text, { records: [A] });
+
+      // Then - the gone one dropped, since this index would list it
+      expect(synced).toBe("- [A](a.md) - The first.\n");
     });
 
     test("drops a gone record anywhere in a root index", () => {
