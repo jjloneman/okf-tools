@@ -142,6 +142,117 @@ describe("applyFixes", () => {
     });
   });
 
+  test.each([
+    {
+      description: "points a renamed source at its new path",
+      expected: {
+        refusals: [],
+        text: record([
+          "type: Decision",
+          "sources: [{ resource: ../src/gone.ts }, { resource: ../src/lib/b.ts }]",
+        ]),
+      },
+      renamedPaths: { "src/b.ts": "src/lib/b.ts" },
+      sources: "[{ resource: ../src/gone.ts }, { resource: ../src/b.ts }]",
+    },
+    {
+      description: "leaves a source alone when git couldn't place its commits",
+      expected: undefined,
+      renamedPaths: undefined,
+      sources: "[{ resource: ../src/b.ts }]",
+    },
+    {
+      description: "leaves a source alone that's still there",
+      expected: undefined,
+      renamedPaths: { "kb/a.md": "kb/b.md" },
+      sources: "[{ resource: a.md }]",
+    },
+    {
+      description: "leaves a source alone that no resource can name",
+      expected: undefined,
+      renamedPaths: { "src/b.ts": "src/new b.ts" },
+      sources: "[{ resource: ../src/b.ts }]",
+    },
+    {
+      description: "names a source it can't point at its new path",
+      expected: {
+        refusals: [
+          "kb/a.md: the `resource` ../src/b.ts carries an anchor or isn't on one line; cite the new path by hand",
+        ],
+        text: undefined,
+      },
+      renamedPaths: { "src/b.ts": "src/lib/b.ts" },
+      sources: "[{ resource: &b ../src/b.ts }]\nx-b: *b",
+    },
+  ])("$description", ({ expected, renamedPaths, sources }) => {
+    // Given - a record whose source is gone, git having renamed some
+    const text = record(["type: Decision", `sources: ${sources}`]);
+    const file = readCheckedFile({
+      bundleDir: "kb",
+      doesExist: (target) => target === "kb/a.md",
+      filePath: "kb/a.md",
+      readUnseenCommits: () =>
+        renamedPaths === undefined
+          ? undefined
+          : {
+              hasUncommittedStamp: false,
+              importOnlyPaths: new Set(),
+              lastSeen: undefined,
+              renamedPaths: new Map(Object.entries(renamedPaths)),
+              restamps: [],
+              unseen: new Set(),
+            },
+      text,
+    });
+
+    repo.write("kb/a.md", text);
+
+    // When - fixing its source-gone finding
+    const fixed = applyFixes({
+      bundles: [{ bundleDir: "kb", files: [file] }],
+      context: buildContext(),
+      findings: [finding({ path: "kb/a.md", rule: "source-gone" })],
+      houseRules: {},
+    });
+
+    // Then - the source pointed where git renamed it, or left as it was
+    expect(fixed).toStrictEqual({
+      isOk: true,
+      value: {
+        refusals: expected?.refusals ?? [],
+        written:
+          expected?.text === undefined
+            ? []
+            : [
+                {
+                  filePath: "kb/a.md",
+                  originalText: text,
+                  text: expected.text,
+                },
+              ],
+      },
+    });
+  });
+
+  test("leaves a file that isn't a record alone", () => {
+    // Given - a file with no frontmatter, reported as citing a gone source
+    repo.write("kb/a.md", "# A\n");
+
+    // When - fixing it
+    const fixed = applyFixes({
+      bundles: [readBundle(["kb/a.md"])],
+      context: buildContext(),
+      findings: [finding({ path: "kb/a.md", rule: "source-gone" })],
+      houseRules: {},
+    });
+
+    // Then - nothing to point anywhere
+    expect(fixed).toStrictEqual({
+      isOk: true,
+      value: { refusals: [], written: [] },
+    });
+  });
+
   test("links a record's issues, and sorts its tags", () => {
     // Given - a record with an unlinked issue and unsorted tags
     const text = `${UNSORTED}See #12.\n`;
