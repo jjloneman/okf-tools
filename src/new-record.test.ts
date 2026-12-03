@@ -15,7 +15,7 @@ import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { TAG_INDEX_END, TAG_INDEX_START } from "./index-sync.ts";
+import { TAG_INDEX_END, TAG_INDEX_START } from "./index-write.ts";
 import { runNew } from "./new-record.ts";
 
 /** The current test's scratch repo, fresh for each test. */

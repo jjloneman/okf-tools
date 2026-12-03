@@ -9,7 +9,7 @@ import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { findNearestIndex, runIndex, toIndexRecord } from "./index-command.ts";
-import { TAG_INDEX_START } from "./index-sync.ts";
+import { TAG_INDEX_START } from "./index-write.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
