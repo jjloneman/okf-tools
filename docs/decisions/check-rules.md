@@ -25,6 +25,9 @@ sources:
   - id: options-check
     resource: ../../src/options/check.ts
     title: src/options/check.ts, okf check's and okf format's flags and usage
+  - id: spec-checks
+    resource: ../../src/spec-checks.ts
+    title: src/spec-checks.ts, the checks the spec rules call
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
@@ -32,8 +35,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-02T20:13:37Z }
-verified: { by: human:jjloneman, at: 2026-12-02T20:16:17Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:05:37Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:28:29Z }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -42,7 +45,7 @@ verified: { by: human:jjloneman, at: 2026-12-02T20:16:17Z }
 
 ## Decision
 
-As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules], `src/check.ts`, and `src/options.ts` (since #200, `src/options/check.ts`[^options-check]):
+As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules] (since [#220], with the checks it calls in `src/spec-checks.ts`[^spec-checks]), `src/check.ts`, and `src/options.ts` (since [#200], `src/options/check.ts`[^options-check]):
 
 - **Rules run on a pure engine.** A rule gets one file, read once with the frontmatter parser `okf verify` uses, or a whole bundle, and returns lines and messages; the engine adds its code, name, severity, and path. Later rule sets, such as #45's trust rules, add to a list.
 - **Each rule takes the code, severity, and wording of upstream's `validate.py`** at the pinned commit, and a kebab-case name beside it, so the two tools report a finding the same way.
@@ -86,22 +89,23 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 
 ## Consequences
 
-- When the pin moves, `SPEC_RULES` moves to that commit's `validate.py` in the same PR, as AGENTS.md's spec watch section says.
+- When the pin moves, `SPEC_RULES` and the checks it calls in `src/spec-checks.ts` move to that commit's `validate.py` in the same PR, as AGENTS.md's spec watch section says.
 - A change to the JSON report's shape bumps `CHECK_SCHEMA_VERSION`, and is a breaking change.
   - Version 2 added `sources` to a finding that names cited sources, as `T001` does, for a review comment to link each one to its diff (see [How okf-check.yml posts drafts as review comments](review-comments.md)).
 
 ## Links
 
-- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
-- [#44](https://github.com/jjloneman/okf-tools/issues/44) — the engine and the spec rules, with the comment that aligned them with v0.3.
-- [#40](https://github.com/jjloneman/okf-tools/issues/40) — the trial that settled who owns the rules.
-- [#45](https://github.com/jjloneman/okf-tools/issues/45) — the trust rules, next on the engine.
-- [#46](https://github.com/jjloneman/okf-tools/issues/46) — the house rules, which settled the v0.2 fallback for links.
-- [#164](https://github.com/jjloneman/okf-tools/issues/164) — an alias before its anchor, reported as `E002`.
-- [#169](https://github.com/jjloneman/okf-tools/issues/169) — an anchor set twice, reported as `E002`, and which of several problems is reported.
-- [#203](https://github.com/jjloneman/okf-tools/issues/203) — `draft` on `T001`'s finding, for the review comment.
-- [#177](https://github.com/jjloneman/okf-tools/issues/177) — refusing an anchor set twice before an edit, as `okf check` now reports it.
-- [#186](https://github.com/jjloneman/okf-tools/issues/186) — placing an anchor set twice at its own `&`, not at a comment naming it.
+- [#200], which split `src/options.ts` by command
+- [#44] — the engine and the spec rules, with the comment that aligned them with v0.3.
+- [#40] — the trial that settled who owns the rules.
+- [#45] — the trust rules, next on the engine.
+- [#46] — the house rules, which settled the v0.2 fallback for links.
+- [#164] — an alias before its anchor, reported as `E002`.
+- [#169] — an anchor set twice, reported as `E002`, and which of several problems is reported.
+- [#203] — `draft` on `T001`'s finding, for the review comment.
+- [#177] — refusing an anchor set twice before an edit, as `okf check` now reports it.
+- [#186] — placing an anchor set twice at its own `&`, not at a comment naming it.
+- [#220] — the split of `src/spec-rules.ts`, which moved the checks `SPEC_RULES` calls to `src/spec-checks.ts`.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -113,4 +117,18 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
 
+[^spec-checks]: `src/spec-checks.ts`, the checks the spec rules call, in upstream's wording.
+
 [^options-check]: `src/options/check.ts`, okf check's and okf format's flags and usage.
+
+[#40]: https://github.com/jjloneman/okf-tools/issues/40
+[#44]: https://github.com/jjloneman/okf-tools/issues/44
+[#45]: https://github.com/jjloneman/okf-tools/issues/45
+[#46]: https://github.com/jjloneman/okf-tools/issues/46
+[#164]: https://github.com/jjloneman/okf-tools/issues/164
+[#169]: https://github.com/jjloneman/okf-tools/issues/169
+[#177]: https://github.com/jjloneman/okf-tools/issues/177
+[#186]: https://github.com/jjloneman/okf-tools/issues/186
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#203]: https://github.com/jjloneman/okf-tools/issues/203
+[#220]: https://github.com/jjloneman/okf-tools/issues/220

@@ -201,6 +201,11 @@ const BODY = "\n# Title\n\nBody text.\n";
  */
 export const DISK_SPELLING: DiskSpelling = probeDiskSpelling();
 
+/** A record of the type `Decision`, with more frontmatter lines. */
+export function concept(lines: readonly string[]): string {
+  return record(["type: Decision", ...lines]);
+}
+
 /**
  * Create a repo on `main` with one commit holding a `package.json`.
  *

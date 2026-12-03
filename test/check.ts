@@ -8,7 +8,7 @@
 import { beforeEach } from "vitest";
 
 import type { DraftPolicy } from "../src/config.ts";
-import type { HouseRules } from "../src/house-rules.ts";
+import type { HouseRules } from "../src/house-rules-config.ts";
 import type { BundleContext } from "../src/run-context.ts";
 import type { TestRepo } from "./repo.ts";
 

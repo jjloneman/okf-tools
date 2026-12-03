@@ -28,9 +28,10 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:10:10Z }
+status: draft
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:31:13Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How a record is signed off from GitHub

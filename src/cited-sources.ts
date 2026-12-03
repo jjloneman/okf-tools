@@ -13,11 +13,11 @@ import path from "node:path";
 import { isSeq } from "yaml";
 
 import type { CheckedFile } from "./check-engine.ts";
-import type { ParsedFile } from "./spec-rules.ts";
+import type { ParsedFile } from "./spec-readers.ts";
 
 import { readTimestamp } from "./frontmatter/shared.ts";
 import { hasScheme } from "./markdown.ts";
-import { decodePath } from "./spec-rules.ts";
+import { decodePath } from "./spec-readers.ts";
 
 /** How a phrase lists sources: `a`, `a and b`, or `a, b, and c`. */
 const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
