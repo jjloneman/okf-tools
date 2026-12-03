@@ -19,7 +19,7 @@ import type {
 } from "./check-engine.ts";
 import type { DraftPolicy } from "./config.ts";
 import type { DraftChange } from "./draft-facts.ts";
-import type { ParsedFile } from "./spec-rules.ts";
+import type { ParsedFile } from "./spec-readers.ts";
 
 import { readCheckedFile, readNodeLine } from "./check-engine.ts";
 import { nameSources, readCitedSources } from "./cited-sources.ts";
@@ -36,7 +36,7 @@ import {
   readTimestamp,
 } from "./frontmatter/shared.ts";
 import { findBodyStart } from "./markdown.ts";
-import { readEvents, readParsed, withConcept } from "./spec-rules.ts";
+import { readEvents, readParsed, withConcept } from "./spec-readers.ts";
 
 /** A `verified` event with a `by` and an `at` that can be read as text. */
 export type TrustEvent = {

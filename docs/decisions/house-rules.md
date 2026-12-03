@@ -20,6 +20,9 @@ sources:
   - id: house-rules
     resource: ../../src/house-rules.ts
     title: src/house-rules.ts, the opt-in house rules
+  - id: house-rules-config
+    resource: ../../src/house-rules-config.ts
+    title: src/house-rules-config.ts, which reads okf.rules
   - id: index-read
     resource: ../../src/index-read.ts
     title: src/index-read.ts, reading an index's body into lines and runs
@@ -38,6 +41,12 @@ sources:
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
+  - id: spec-checks
+    resource: ../../src/spec-checks.ts
+    title: src/spec-checks.ts, the checks the spec rules call
+  - id: spec-readers
+    resource: ../../src/spec-readers.ts
+    title: src/spec-readers.ts, the readers okf check's rules share
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
@@ -45,8 +54,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:03:19Z }
-verified: { by: human:jjloneman, at: 2026-12-02T19:13:05Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:05:37Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:28:29Z }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
@@ -55,13 +64,13 @@ Repos enforce conventions the spec leaves open by hand: tags from one vocabulary
 
 ## Decision
 
-As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules], `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), and `src/config.ts`[^config]:
+As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with reading `okf.rules` in `src/house-rules-config.ts`[^house-rules-config]), `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules] (since [#220], with its checks in `src/spec-checks.ts`[^spec-checks]), `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), and `src/config.ts`[^config]:
 
 - **Every house rule is off until `okf.rules` names it**, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
 - **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in the `okf` block of `package.json`.
   - **Rejected:** a key per rule at the top of the `okf` block, such as `okf.tagVocabulary`. The block would grow a key for every rule, and nothing would group them.
   - **Rejected:** an object per rule, `{ "level": "warn", "max": 10 }`. ESLint's pair is the shape users already know, and a level alone stays a string.
-- **A name, level or option `okf check` doesn't know refuses the config**, so a typo can't silently leave a rule off.
+- **A name, level or option `okf check` doesn't know refuses the config**[^house-rules-config], so a typo can't silently leave a rule off.
 - **Codes start with `H`**, a range `validate.py` doesn't use, like the trust rules' `T`.
 - **The rules, as of 2026-11-28:**
   - tags: `tags-required`, `tags-sorted`, `tags-kebab-case`, `tags-vocabulary` with its `tags`, `tags-layout` with `block`, `flow` or `any` (the default; see [How a record's tags are laid out](tags-layout.md)), and `tags-count` with `min` and `max`, by default 5 and 10, from #66;
@@ -70,7 +79,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
   - sources: `source-uncited`, a `sources` entry no footnote cites, and `sources-sorted`, the first entry whose `id` sorts before the one above it, from #150;
   - links: `wikilink`, a `[[wikilink]]`, which §6.1 says isn't a link[^okf-spec], and `issue-links` with its `url`, an issue cited as `#N` that no link points to, from #168.
 - **`sources-sorted` is off by default, like the rest**, though this repo turns it on: some repos list a record's main source first, and that order carries meaning.
-  - It compares `id`s by code unit, as `tags-sorted` compares tags, and passes over an entry with no `id`.
+  - It compares `id`s by code unit, as `tags-sorted` compares tags, and passes over an entry with no `id`[^spec-readers].
 - **`issue-links` takes the URL an issue's number follows**, such as `https://github.com/jjloneman/okf-tools/issues/`, and has no default, so a repo names its own tracker; this repo turns it on at `error`, after #167's review found a `#160` with no link.
   - **Rejected:** a `repo` option, `owner/name`, that builds a GitHub URL. A `url` works for any tracker whose issue URLs end in the number after a `/`.
 - **A link counts by its target alone**, `url` then the number, ending there or at a `#`, `/` or `?`, whatever its text says; the prefix is matched as written, so an `http:` link under an `https:` `url` doesn't count.
@@ -99,7 +108,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
   - a footnote with no `sources` entry by that `id` is `W108`, always on;
   - a broken link is `W115`, now in records' bodies too, not only in `index.md`;
   - **Rejected:** keeping house versions of both, as #46 first planned. Two rules for one problem report it twice, or disagree.
-- **A link resolves as v0.3 reads it**: from its file's folder, or from the bundle root with a leading `/` (§6). In a bundle declared v0.2 or earlier, or undeclared, a bare link that resolves only from the bundle root passes too.
+- **A link resolves as v0.3 reads it**[^spec-checks]: from its file's folder, or from the bundle root with a leading `/` (§6). In a bundle declared v0.2 or earlier, or undeclared, a bare link that resolves only from the bundle root passes too.
   - **Rejected:** accepting both readings in every bundle, as #46 first planned. v0.3 settled the question, and v0.2's reading is only a fallback.
   - Upstream reads a link from its file alone in every bundle; okf-tools falls back for links too in a v0.2 bundle, as #46's owner-approved comment on v0.3 says, so an old bundle's links don't all warn.
 - **`superseded_by` must resolve**: `W116` when it resolves to nothing, `W119` when it resolves only through v0.2's fallback, and `W123` when the record isn't `status: deprecated`, as `validate.py` reports them.
@@ -118,15 +127,17 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
 
 ## Links
 
-- [#46](https://github.com/jjloneman/okf-tools/issues/46) — the house rules, with the comment that aligned them with v0.3.
-- [#47](https://github.com/jjloneman/okf-tools/issues/47) — `key-order`, and the fixes.
-- [#65](https://github.com/jjloneman/okf-tools/issues/65) — `tags-layout`.
-- [#66](https://github.com/jjloneman/okf-tools/issues/66) — `tags-count`, and the tag audit that reads it.
-- [#150](https://github.com/jjloneman/okf-tools/issues/150) — `sources-sorted`.
-- [#167](https://github.com/jjloneman/okf-tools/pull/167) — the PR whose review found `#160` unlinked.
-- [#168](https://github.com/jjloneman/okf-tools/issues/168) — `issue-links`.
+- [#46] — the house rules, with the comment that aligned them with v0.3.
+- [#47] — `key-order`, and the fixes.
+- [#65] — `tags-layout`.
+- [#66] — `tags-count`, and the tag audit that reads it.
+- [#150] — `sources-sorted`.
+- [#167] — the PR whose review found `#160` unlinked.
+- [#168] — `issue-links`.
 - [#211] — fixing `issue-links` with a reference-style link.
 - [#219] — the split of `src/index-sync.ts` into reading and writing an index.
+- [#220] — the split of `src/spec-rules.ts`, which moved the checks `SPEC_RULES` calls to `src/spec-checks.ts`.
+- [#221] — the split of `src/house-rules.ts`, which moved reading `okf.rules` to `src/house-rules-config.ts`.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -134,7 +145,13 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
 
 [^house-rules]: `src/house-rules.ts`, the opt-in house rules.
 
+[^house-rules-config]: `src/house-rules-config.ts`, which reads `okf.rules`.
+
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
+
+[^spec-checks]: `src/spec-checks.ts`, the checks the spec rules call, in upstream's wording.
+
+[^spec-readers]: `src/spec-readers.ts`, the readers `okf check`'s rules share.
 
 [^index-sync]: `src/index-sync.ts`, the rewrite of one `index.md`.
 
@@ -148,5 +165,14 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules], `src/issue-links.ts`[
 
 [^markdown-lines]: `src/markdown-lines.ts`, a body's lines with code and HTML masked.
 
+[#46]: https://github.com/jjloneman/okf-tools/issues/46
+[#47]: https://github.com/jjloneman/okf-tools/issues/47
+[#65]: https://github.com/jjloneman/okf-tools/issues/65
+[#66]: https://github.com/jjloneman/okf-tools/issues/66
+[#150]: https://github.com/jjloneman/okf-tools/issues/150
+[#167]: https://github.com/jjloneman/okf-tools/pull/167
+[#168]: https://github.com/jjloneman/okf-tools/issues/168
 [#211]: https://github.com/jjloneman/okf-tools/issues/211
 [#219]: https://github.com/jjloneman/okf-tools/issues/219
+[#220]: https://github.com/jjloneman/okf-tools/issues/220
+[#221]: https://github.com/jjloneman/okf-tools/issues/221
