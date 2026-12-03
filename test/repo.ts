@@ -295,15 +295,17 @@ export function refusedRecord(type: string): string {
  *
  * - Its own `beforeEach` runs before any the file registers later, so those
  *   can already fill the repo.
+ *
+ * @param packageJson - Each repo's `package.json`, `{}` when left out.
  */
-export function useTestRepo(): {
+export function useTestRepo(packageJson?: string): {
   /** The current test's scratch repo. @example `createTestRepo()` */
   repo: TestRepo;
 } {
   let current: TestRepo | undefined;
 
   beforeEach(() => {
-    current = createTestRepo();
+    current = createTestRepo(packageJson);
   });
 
   afterEach(() => {
