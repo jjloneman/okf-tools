@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 
-import { isNearestIndex, resolveTarget } from "./index-links.ts";
+import {
+  isNearestIndex,
+  rememberProbes,
+  resolveTarget,
+} from "./index-links.ts";
 
 describe("isNearestIndex", () => {
   test.each([
@@ -27,6 +31,12 @@ describe("isNearestIndex", () => {
       indexDir: "docs/d",
       isExpected: false,
       linkedPath: "docs/dx/a.md",
+    },
+    {
+      description: "an absolute path under a root index",
+      indexDir: ".",
+      isExpected: false,
+      linkedPath: "/a/b.md",
     },
     {
       description: "any path below a root index",
@@ -76,5 +86,26 @@ describe("resolveTarget", () => {
   ])("resolves $target to $expected", ({ expected, target }) => {
     // Given/When/Then - the path from the repo root, or none
     expect(resolveTarget({ indexDir: "docs/d", target })).toBe(expected);
+  });
+});
+
+describe("rememberProbes", () => {
+  test("probes each path once, whatever it found", () => {
+    // Given - a probe that counts its calls, finding only a.md
+    const probed: string[] = [];
+    const doesExist = rememberProbes((filePath) => {
+      probed.push(filePath);
+
+      return filePath === "a.md";
+    });
+
+    // When - asking about each path twice
+    const answers = ["a.md", "b.md", "a.md", "b.md"].map(doesExist);
+
+    // Then - the same answers, each path probed once
+    expect({ answers, probed }).toStrictEqual({
+      answers: [true, false, true, false],
+      probed: ["a.md", "b.md"],
+    });
   });
 });

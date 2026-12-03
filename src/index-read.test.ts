@@ -212,6 +212,14 @@ describe("syncIndex", () => {
         description: "a missing file ending in an upper-case .MD",
         line: "- [Old](old.MD)",
       },
+      {
+        description: "a missing index.md below, which is never a record",
+        line: "- [Archive](archive/index.md)",
+      },
+      {
+        description: "a missing log.md, which is never a record",
+        line: "- [Log](log.md)",
+      },
       { description: "a nested item", line: "    - [A](x.md)" },
       { description: "an unclosed link", line: "- [A](a.md" },
     ])("keeps a line linking to $description", ({ line }) => {

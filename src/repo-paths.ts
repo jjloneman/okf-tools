@@ -24,7 +24,10 @@ export const LINK_EXPLANATION =
  * The file names OKF reserves in a bundle, which are never records: the
  * listing and the update history.
  */
-const RESERVED_FILES: ReadonlySet<string> = new Set(["index.md", "log.md"]);
+export const RESERVED_FILES: ReadonlySet<string> = new Set([
+  "index.md",
+  "log.md",
+]);
 
 /**
  * Find the first bundle that holds a path from the repo root, at any depth.

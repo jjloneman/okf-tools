@@ -13,6 +13,25 @@ import { hasScheme } from "./markdown.ts";
 export const INDEX_FILE = "index.md";
 
 /**
+ * Whether a path from the repo root is in a folder or one below it; never
+ * an absolute path, whose walk up would end at `/`, not `.`.
+ */
+export function isInsideFolder(params: {
+  /** The folder from the repo root, `.` for the root. @example "docs/d" */
+  folder: string;
+  /** The path from the repo root. @example "docs/d/sub/a.md" */
+  linkedPath: string;
+}): boolean {
+  const { folder, linkedPath } = params;
+
+  if (path.posix.isAbsolute(linkedPath)) {
+    return false;
+  }
+
+  return folder === "." || linkedPath.startsWith(`${folder}/`);
+}
+
+/**
  * Whether this index is the nearest `index.md` to a linked path, the one that
  * would list a record there: the path is in its folder or one below, with no
  * `index.md` in a folder between.
@@ -37,7 +56,7 @@ export function isNearestIndex(params: {
 }): boolean {
   const { doesExist, indexDir, linkedPath } = params;
 
-  if (indexDir !== "." && !linkedPath.startsWith(`${indexDir}/`)) {
+  if (!isInsideFolder({ folder: indexDir, linkedPath })) {
     return false;
   }
 
@@ -52,6 +71,30 @@ export function isNearestIndex(params: {
   }
 
   return true;
+}
+
+/**
+ * Wrap a probe of the disk so each path is probed once: each gone line
+ * probes the folders above it, which its neighbors share.
+ */
+export function rememberProbes(
+  doesExist: (filePath: string) => boolean
+): (filePath: string) => boolean {
+  const found = new Map<string, boolean>();
+
+  return (filePath) => {
+    const wasFound = found.get(filePath);
+
+    if (wasFound !== undefined) {
+      return wasFound;
+    }
+
+    const isFound = doesExist(filePath);
+
+    found.set(filePath, isFound);
+
+    return isFound;
+  };
 }
 
 /**

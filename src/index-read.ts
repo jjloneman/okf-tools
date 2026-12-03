@@ -7,12 +7,19 @@
  *   `writeTagIndex`, and kept as one piece written as is.
  */
 
+import path from "node:path";
+
 import type { IndexRecord } from "./index-sync.ts";
 import type { BodyLine } from "./markdown.ts";
 
-import { isNearestIndex, resolveTarget } from "./index-links.ts";
+import {
+  isInsideFolder,
+  isNearestIndex,
+  resolveTarget,
+} from "./index-links.ts";
 import { DEFAULT_STYLE, writeTagIndex } from "./index-write.ts";
 import { splitLines } from "./markdown.ts";
+import { RESERVED_FILES } from "./repo-paths.ts";
 
 /** A piece of the body: a line kept as is, or a run of record lines. */
 export type BodyPiece =
@@ -308,22 +315,6 @@ export function readPieces(params: {
 }): BodyPiece[] {
   const { body, masked, region } = params;
   const byPath = new Map(params.records.map((record) => [record.path, record]));
-  const existing = new Map<string, boolean>();
-
-  // Each gone line probes the folders above it, so a path is probed once.
-  const doesExist = (filePath: string): boolean => {
-    const wasFound = existing.get(filePath);
-
-    if (wasFound !== undefined) {
-      return wasFound;
-    }
-
-    const isFound = params.doesExist(filePath);
-
-    existing.set(filePath, isFound);
-
-    return isFound;
-  };
   const pieces: BodyPiece[] = [];
   const queue = splitLines(body);
   let offset = 0;
@@ -361,7 +352,7 @@ export function readPieces(params: {
       continue;
     }
 
-    const item = readItem({ ...params, byPath, doesExist, line });
+    const item = readItem({ ...params, byPath, line });
 
     if (item === undefined) {
       pieces.push({ kind: "line", line });
@@ -471,10 +462,13 @@ function readItem(params: {
 
   const record = byPath.get(linkedPath);
 
-  // A record's name ends in `.md` exactly, so a gone `.MD` was never one.
+  // A record's name ends in `.md` exactly, so a gone `.MD` was never one,
+  // and neither was a gone `index.md` or `log.md`.
   const isGone =
     record === undefined &&
     linkedPath.endsWith(".md") &&
+    !RESERVED_FILES.has(path.posix.basename(linkedPath)) &&
+    isInsideFolder({ folder: indexDir, linkedPath }) &&
     !doesExist(linkedPath) &&
     isNearestIndex({ doesExist, indexDir, linkedPath });
 

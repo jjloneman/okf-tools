@@ -67,7 +67,7 @@ As of 2026-11-25, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 - **A line linking to a gone Markdown file that this index would list is dropped**, by `src/index-links.ts`[^index-links], since its record was removed: one in the index's folder, or in a folder below with no `index.md` between, the same nearest-index rule that adds a record ([#247]).
   - A link outside that folder, or below a folder with an `index.md` of its own, is kept, since another index lists it, and so is a link to anything but Markdown, and a gone line with lines indented under it, which are the person's own.
   - So a record listed in both a parent index and a nearer one, once removed, loses only the nearer one's line; the parent's is kept, since `okf index` can't tell it from a line the person wrote.
-  - Markdown here means a name ending in `.md` exactly, as a record's does, so a gone `old.MD` is kept.
+  - Markdown here means a name ending in `.md` exactly, as a record's does, so a gone `old.MD` is kept, and so is a gone `index.md` or `log.md`, which is never a record.
   - **Rejected:** dropping a gone line only in the index's own folder, as this record first read; a bundle with one root index over records in subfolders would then keep every removed record's line.
   - **Rejected:** dropping a gone line anywhere below, as the code did before [#247]; that dropped a line a deeper `index.md` lists, which may be the person's own, such as a link to a moved file.
 - **It edits only `index.md` files that exist.** An index listing a record it can't read is refused, since its line can't be written, and so is a symlinked one, as records are.
