@@ -1,5 +1,22 @@
 # @jjloneman/okf-tools
 
+## 0.3.0
+
+### Minor Changes
+
+- ✨ **sign-off:** **Breaking:** `okf sign-off` reads the records through GitHub's contents API, signs them off in memory with `okf verify`'s refusals, and commits them in one commit through `createCommitOnBranch`, only over the head it read, with no checkout. `okf-sign-off.yml` no longer checks the pull request out, sets a git identity or pushes, so pin the workflow's commit and `okf-version` to the same release: an older `okf sign-off` needs the checkout, and this one doesn't write the outputs an older workflow pushes with. (38bc802)
+- 🔧 **sign-off:** **Breaking:** The reusable `okf-sign-off.yml` workflow now declares `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY` as required secrets, so its caller must pass both by name: add the `secrets` block from the README's "Signing off from GitHub" when you pin this release. (fd0ad88)
+
+### Patch Changes
+
+- ✨ **check:** `okf check --fix` and `okf format` now fix an `issue-links` (`H014`) finding: each bare `#N` of the issue in the record's body becomes `[#N]`, with `[#N]: <url>N` defined once at the end of the record. It refuses a record whose sign-off still counts, a `[#N]` already defined as a link somewhere else, and a `#N` whose brackets could change the text around it, such as after a `\` or in an HTML block. The rule now counts a `#N` inside a shortcut link, `[text]`, as linked when the record defines its label, and inside a full reference, `[text][label]`, only then; it ignores links, definitions and `#N` mentions inside HTML comments and tags closed on their line; and its message names the fix. (a5bbf0e)
+- ✨ **verify:** `okf verify --yes --revoke <record>...` takes your own sign-off back: it removes every `verified` entry of the signer's, `okf.verifiedBy` or `--by`, from the named records, sets a `stable` record back to `draft` unless another signer's sign-off is still current, and commits just those files, or leaves them uncommitted with `--no-commit`. Another signer's entry is never touched, and a record with no entry of the signer's is reported and left alone. (e5e5dfd)
+- ✨ **init:** `okf init --claude-hook` adds `okf hook` to `.claude/settings.json`, a Claude Code `PostToolUse` hook on `Edit` and `Write` that runs `okf check`'s rules on a record right after an agent writes it, and shows the agent each error and warning but the draft notice. It never blocks the edit, prints nothing for a file outside the bundles, and runs only once okf is installed. It's off by default; settings that already hold it are refreshed by `okf init`, and `okf init --check --claude-hook` fails when they don't. (d7cdb30)
+- 🔧 **cli:** A flag's value of `-h` or `--help`, such as `--reason -h`, is now a usage error that says to pass it as `--reason=-h`, instead of printing the help and exiting `0`; `okf guide` and `okf sign-off` now say "takes no paths" for a path, as the other commands do; and `okf deprecate` refuses a blank `--superseded-by` or one with a line break, worded as `okf new` and `okf touch` word their text flags. (a426f69)
+- ✨ **check:** `okf check` no longer warns with `T007` when a cited JavaScript or TypeScript file changed only in where its named imports come from since the record was last re-stamped or signed off, so moving or renaming a module doesn't send every record citing a caller back to draft. (699786e)
+- ✨ **check:** `okf check` now follows a cited file that git renamed with no change since the record was last re-stamped or signed off: `T008` names the new path, and `okf format` cites it there while keeping `generated` and `status`, so the record stays signed off. A rename with any change still counts as a change, and the record rules, the tag rules and the okf-record skill list the new exception. (6fdd6f0)
+- 🔧 **index:** `okf index` drops a gone link only where the index would list its record, keeps two lines for the same record in the order written, and `okf` names a git failure that printed nothing when finding the repo root. (992a25c)
+
 ## 0.2.0
 
 ### Minor Changes
