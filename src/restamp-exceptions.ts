@@ -13,8 +13,9 @@
  * - The builders join one, two, or more entries as English lists, and take
  *   only a list that holds one, so no phrase they build can be empty.
  *
- * - The list's type holds the shape the tag rules' sentence assumes: `tags`
- *   first and alone, then one reorder or more.
+ * - The list is built from `tags`, then the reorders, then the rename, so
+ *   it holds the shape the tag rules' sentence assumes: `tags` first and
+ *   alone, then the edits it lists apart from them.
  */
 
 /** A list that holds at least one entry. */
@@ -37,20 +38,6 @@ type RestampException = {
   owned: string;
 };
 
-/**
- * Every edit that keeps `generated` and `status`: the change to `tags` alone,
- * then the reorders.
- *
- * - The tag rules name `tags` by hand and every other entry as a reorder
- *   beside it, so a new entry that isn't a reorder changes this type, and
- *   their sentence with it.
- */
-type RestampExceptionList = readonly [
-  RestampException,
-  RestampReorder,
-  ...RestampReorder[],
-];
-
 /** An edit that keeps `generated` and `status` by only reordering. */
 type RestampReorder = {
   /**
@@ -61,9 +48,14 @@ type RestampReorder = {
   reorderOf: string;
 } & RestampException;
 
-/** Every edit that keeps `generated` and `status`, in the order named. */
-export const RESTAMP_EXCEPTION_LIST: RestampExceptionList = [
-  { bare: "`tags`", owned: "its `tags`" },
+/** The change to `tags` alone, which the tag rules name by hand. */
+const TAGS_EXCEPTION: RestampException = {
+  bare: "`tags`",
+  owned: "its `tags`",
+};
+
+/** The edits that keep `generated` and `status` by only reordering. */
+const REORDERS: NonEmptyList<RestampReorder> = [
   {
     bare: "the order of `sources`",
     owned: "the order of its `sources`",
@@ -76,8 +68,31 @@ export const RESTAMP_EXCEPTION_LIST: RestampExceptionList = [
   },
 ];
 
-/** The reorders among the edits that keep `generated`, in the order named. */
-const [, ...RESTAMP_REORDER_LIST] = RESTAMP_EXCEPTION_LIST;
+/** A `sources` path that follows its file to where git renamed it. */
+const RENAME_EXCEPTION: RestampException = {
+  bare: "a `sources` path that follows its file's rename with no change",
+  owned:
+    "a path in its `sources` that follows its file's rename with no change",
+};
+
+/**
+ * The edits other than to `tags` that keep `generated` and `status`, which
+ * the tag rules list after them: the reorders, then a path that follows a
+ * rename.
+ */
+const OTHER_EDITS: NonEmptyList<RestampException | RestampReorder> = [
+  ...REORDERS,
+  RENAME_EXCEPTION,
+];
+
+/**
+ * Every edit that keeps `generated` and `status`, in the order named: the
+ * change to `tags` alone, which the tag rules name by hand, first, then the
+ * rest.
+ */
+export const RESTAMP_EXCEPTION_LIST: NonEmptyList<
+  RestampException | RestampReorder
+> = [TAGS_EXCEPTION, ...OTHER_EDITS];
 
 /** The edits that keep `generated`, after "only", naming parts bare. */
 export const RESTAMP_EXCEPTIONS: string = listExceptions(
@@ -89,10 +104,11 @@ export const OWNED_RESTAMP_EXCEPTIONS: string = listExceptions(
   mapList({ list: RESTAMP_EXCEPTION_LIST, read: ({ owned }) => owned })
 );
 
-/** The reorders that keep `generated`, as "a reorder of …". */
-export const RESTAMP_REORDERS: string = listReorders(
-  mapList({ list: RESTAMP_REORDER_LIST, read: ({ reorderOf }) => reorderOf })
-);
+/**
+ * The edits other than to `tags` that keep `generated`, after "apart
+ * from": the reorders as one "a reorder of …", then each other edit.
+ */
+export const RESTAMP_OTHER_EDITS: string = listOtherEdits(OTHER_EDITS);
 
 /**
  * List the edits as one phrase that also allows any mix of them.
@@ -107,6 +123,26 @@ export function listExceptions(edits: NonEmptyList<string>): string {
     return joinWithOr([...edits, "several of these"]);
   }
   return joinWithOr(edits);
+}
+
+/**
+ * List the edits after the change to `tags`, the reorders first, as one
+ * "a reorder of …", then each other edit, joined with ", or ".
+ *
+ * @example `listOtherEdits([reorder, rename])` // "a reorder of …, or …"
+ */
+export function listOtherEdits(
+  edits: NonEmptyList<RestampException | RestampReorder>
+): string {
+  const [first, ...rest] = edits.flatMap((edit) =>
+    "reorderOf" in edit ? [edit.reorderOf] : []
+  );
+  const reorders = first === undefined ? [] : [listReorders([first, ...rest])];
+  const others = edits.flatMap((edit) =>
+    "reorderOf" in edit ? [] : [edit.bare]
+  );
+
+  return [...reorders, ...others].join(", or ");
 }
 
 /**

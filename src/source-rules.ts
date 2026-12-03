@@ -27,13 +27,15 @@ import type {
 import type { ParsedFile } from "./spec-readers.ts";
 
 import { readNodeLine } from "./check-engine.ts";
-import { readCitedSources } from "./cited-sources.ts";
+import { readCitedSources, writeSourceResource } from "./cited-sources.ts";
 import { isGeneratedAhead, isVerifiedAhead } from "./frontmatter/read.ts";
 import {
   parseFrontmatter,
   readTimestamp,
   splitFrontmatter,
 } from "./frontmatter/shared.ts";
+import { citeRenamedSources } from "./frontmatter/sources.ts";
+import { toPathKey } from "./git.ts";
 import {
   isValidTimestamp,
   readEvents,
@@ -57,6 +59,22 @@ export const SOURCE_RULES: readonly CheckRule[] = [
     severity: "error",
   },
 ];
+
+/**
+ * List each `resource` of a record that git renamed with no change, with
+ * the `resource` that names where it is now, for `T008` and its fix; one
+ * no `resource` can name is left out.
+ */
+export function listRenamedSources(file: CheckedFile): Map<string, string> {
+  const parsed = readParsed(file);
+
+  return mapRenames(
+    (parsed === undefined ? [] : readCitedSources(parsed)).map((source) => ({
+      ...source,
+      renamed: readRenamedSource({ file, ...source }),
+    }))
+  );
+}
 
 /**
  * Read the paths in the repo a record's `sources` cite, each once, or none
@@ -137,6 +155,10 @@ export function readStamp(text: string | undefined): string | undefined {
  *   where its named imports come from doesn't count, as
  *   `UnseenCommits.importOnlyPaths` says.
  *
+ * - A file renamed with no change from a path the record cited at its
+ *   newest re-stamp or sign-off doesn't count, as
+ *   `UnseenCommits.renamedPaths` says.
+ *
  * - When git couldn't read the record's history, or say which commits it
  *   holds, the record is skipped, as `okf check` says on stderr.
  *
@@ -156,7 +178,14 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
       return [];
     }
 
-    const { hasUncommittedStamp, importOnlyPaths, lastSeen, unseen } = seen;
+    const {
+      hasUncommittedStamp,
+      importOnlyPaths,
+      lastSeen,
+      renamedPaths,
+      unseen,
+    } = seen;
+    const renamedTo = new Set([...renamedPaths.values()].map(toPathKey));
     const isUnseen = ({ at, commit }: FileChange): boolean =>
       commit === undefined
         ? !hasUncommittedStamp
@@ -164,7 +193,11 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
           ((!hasUncommittedStamp && lastSeen !== undefined) || at > writtenAt);
 
     return readCitedSources(parsed).flatMap(({ node, path, resource }) => {
-      if (!file.doesExist(path) || importOnlyPaths.has(path)) {
+      if (
+        !file.doesExist(path) ||
+        importOnlyPaths.has(path) ||
+        renamedTo.has(toPathKey(path))
+      ) {
         return [];
       }
 
@@ -189,18 +222,35 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
   });
 }
 
-/** Fail a cited path that git history has but the working tree doesn't. */
+/**
+ * Fail a cited path that git history has but the working tree doesn't.
+ *
+ * - When git renamed it with no change since the record's newest re-stamp
+ *   or sign-off, the message names the new path, written as `okf format`
+ *   writes it, as `UnseenCommits.renamedPaths` says.
+ */
 function checkSourceGone(file: CheckedFile): RuleHit[] {
-  return withConcept(file, (parsed) =>
-    readCitedSources(parsed)
+  return withConcept(file, (parsed) => {
+    const gone = readCitedSources(parsed)
       .filter(
         ({ path }) => !file.doesExist(path) && file.readChanges(path).length > 0
       )
-      .map(({ node, resource }) => ({
-        line: readNodeLine({ file, node }),
-        message: `source ${resource} no longer exists, though git history has it; cite where it is now, or remove the source`,
-      }))
-  );
+      .map((source) => ({
+        ...source,
+        renamed: readRenamedSource({ file, ...source }),
+      }));
+    const renames = mapRenames(gone);
+
+    // Planned once for the record, as `okf format` makes it, since the fix
+    // refuses the whole record when it refuses any one rename.
+    const isFixable =
+      renames.size > 0 && citeRenamedSources({ renames, text: file.text }).isOk;
+
+    return gone.map(({ node, renamed, resource }) => ({
+      line: readNodeLine({ file, node }),
+      message: describeGone({ isFixable, renamed, resource }),
+    }));
+  });
 }
 
 /**
@@ -253,11 +303,118 @@ function describeChange(params: {
     : `${changed}, which isn't in the history of the record's last re-stamp or sign-off, ${lastSeen.shortHash}`;
 }
 
+/**
+ * Say that a cited path is gone, and where to cite it now when git renamed
+ * it with no change: as `okf format` writes it, or from the repo root when
+ * it can't be written as a `resource`.
+ *
+ * - It says to run `okf format` only when the fix would make the record's
+ *   edits, as planned, so it never names a fix that's refused.
+ */
+function describeGone(params: {
+  /**
+   * Whether `okf format` would cite every renamed source of the record
+   * where it is now.
+   *
+   * @example true
+   */
+  isFixable: boolean;
+
+  /**
+   * Where git renamed the path with no change, as `readRenamedSource` reads
+   * it, or `undefined` when it didn't.
+   *
+   * @example `{ renamedTo: "src/lib/a.ts", written: "../../src/lib/a.ts" }`
+   */
+  renamed: ReturnType<typeof readRenamedSource>;
+
+  /** The `resource` as written. @example "../../src/a.ts" */
+  resource: string;
+}): string {
+  const { isFixable, renamed, resource } = params;
+
+  if (renamed === undefined) {
+    return `source ${resource} no longer exists, though git history has it; cite where it is now, or remove the source`;
+  }
+
+  const { renamedTo, written } = renamed;
+  const where = written ?? `${renamedTo}, from the repo root`;
+
+  return isFixable && written !== undefined
+    ? `source ${resource} was renamed with no change to ${where}; run okf format to cite it there, which keeps generated and status`
+    : `source ${resource} was renamed with no change to ${where}; cite it there by hand`;
+}
+
 /** Write whole seconds since the epoch as a UTC date-time. */
 function formatSeconds(seconds: number): string {
   return DateTime.fromSeconds(seconds, { zone: "utc" }).toFormat(
     "yyyy-MM-dd'T'HH:mm:ss'Z'"
   );
+}
+
+/**
+ * Map each renamed `resource` to the `resource` that names where it is now,
+ * leaving out one no `resource` can name.
+ */
+function mapRenames(
+  sources: readonly {
+    /**
+     * Where git renamed it, or `undefined` when it didn't.
+     *
+     * @example `{ renamedTo: "src/lib/a.ts", written: "../src/lib/a.ts" }`
+     */
+    renamed: ReturnType<typeof readRenamedSource>;
+
+    /** The `resource` as written. @example "../src/a.ts" */
+    resource: string;
+  }[]
+): Map<string, string> {
+  return new Map(
+    sources.flatMap(({ renamed, resource }) =>
+      renamed?.written === undefined
+        ? []
+        : [[resource, renamed.written] as const]
+    )
+  );
+}
+
+/**
+ * Read where git renamed a cited path with no change, when it's gone from
+ * the working tree, and the `resource` that names the new path, for `T008`
+ * and its fix, or `undefined` when it wasn't renamed so.
+ *
+ * - `written` is `undefined` when no `resource` can name the new path, as
+ *   `writeSourceResource` says.
+ */
+function readRenamedSource(params: {
+  /** The record. @example `readCheckedFile({ … })` */
+  file: CheckedFile;
+
+  /** The cited path, from the repo root. @example "src/a.ts" */
+  path: string;
+
+  /** The `resource` as written. @example "../../src/a.ts" */
+  resource: string;
+}):
+  | {
+      /** The new path, from the repo root. @example "src/lib/a.ts" */
+      renamedTo: string;
+
+      /** The `resource` naming it. @example "../../src/lib/a.ts" */
+      written: string | undefined;
+    }
+  | undefined {
+  const { file, path, resource } = params;
+  const renamedTo = file
+    .readUnseenCommits(file.filePath)
+    ?.renamedPaths.get(toPathKey(path));
+
+  return renamedTo === undefined || file.doesExist(path)
+    ? undefined
+    : {
+        renamedTo,
+        written: writeSourceResource({ file, path: renamedTo, resource }),
+      };
 }
 
 /**

@@ -60,9 +60,9 @@ sources:
     resource: ../../src/repo-write.ts
     title: src/repo-write.ts, writing records
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:35:20Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:37:17Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
-x-okf-restamp-reason: src/repo-paths.ts changed
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf-verify writes and commits records

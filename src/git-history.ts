@@ -7,6 +7,15 @@ import type { Outcome } from "./outcome.ts";
 import { readStatusPaths } from "./git-paths.ts";
 import { describeGitFailure, runGit, toPathKey, tryGit } from "./git.ts";
 
+/** A file renamed with no change, as `listExactRenames` lists it. */
+export type ExactRename = {
+  /** The path it had, from the repo root. @example "src/a.ts" */
+  from: string;
+
+  /** The path it has now, from the repo root. @example "src/lib/a.ts" */
+  to: string;
+};
+
 /** A commit that changed a file. */
 export type FileCommit = {
   /**
@@ -126,6 +135,71 @@ export function listBranchCommits(params: {
   return (tryGit({ args: ["rev-list", `${base}..HEAD`], repoRoot }) ?? "")
     .split("\n")
     .filter(Boolean);
+}
+
+/**
+ * List the files renamed with no change from a commit to the working tree,
+ * each from its path at the commit to its path now, in one `git diff`.
+ *
+ * - `--find-renames=100%` pairs a deleted file with an added one only when
+ *   their content is the same, and `--diff-filter=R` keeps only those
+ *   pairs, so a copy or a rename with any change isn't listed.
+ *
+ * - The working tree counts as git's index sees it, so a file moved with
+ *   `git mv` is paired before it's committed, and one moved without telling
+ *   git, whose new path is untracked, isn't.
+ *
+ * - git runs from the repo root, so every path is from there, whatever
+ *   `diff.relative` says, with no `--no-relative`, which git before 2.28
+ *   refuses.
+ *
+ * @returns each rename, as git lists them.
+ */
+export function listExactRenames(params: {
+  /** The commit to diff from, as a full hash. @example "5e6f7a8b…" */
+  commit: string;
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): Outcome<ExactRename[]> {
+  const { commit, repoRoot } = params;
+  let output: string;
+
+  try {
+    output = runGit({
+      args: [
+        "diff",
+        "--diff-filter=R",
+        "--find-renames=100%",
+        "--name-status",
+        "--no-ext-diff",
+        "-z",
+        commit,
+        "--",
+      ],
+      repoRoot,
+    });
+  } catch (error) {
+    return {
+      isOk: false,
+      reason: `Couldn't list the files renamed since ${commit}: ${describeGitFailure(error)}`,
+    };
+  }
+
+  const renames: ExactRename[] = [];
+  let from = "";
+
+  // Each rename is its status, then the path it left, then the path it
+  // took, every field ended by a NUL, so the last field is empty.
+  for (const [index, field] of output.split("\0").entries()) {
+    if (index % 3 === 1) {
+      from = field;
+    } else if (index % 3 === 2) {
+      renames.push({ from, to: field });
+    }
+  }
+
+  return { isOk: true, value: renames };
 }
 
 /**

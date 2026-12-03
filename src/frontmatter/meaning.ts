@@ -41,7 +41,7 @@ import { RECORD_STATUSES } from "./types.ts";
 const NULL_MEANING = Symbol("null");
 
 /** Why a record whose aliases resolve past the parser's limit is refused. */
-const TOO_MANY_ALIASES =
+export const TOO_MANY_ALIASES =
   "the frontmatter has too many aliases to check the edit";
 
 /** What `checkMeaning` needs: the original and edited parses, who, and when. */

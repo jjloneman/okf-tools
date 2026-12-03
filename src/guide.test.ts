@@ -10,7 +10,7 @@ import { OKF_USAGE } from "./options/index.ts";
 import { formatVerifyUsage } from "./options/verify.ts";
 import {
   OWNED_RESTAMP_EXCEPTIONS,
-  RESTAMP_REORDERS,
+  RESTAMP_OTHER_EDITS,
 } from "./restamp-exceptions.ts";
 import { TAG_RULES } from "./tag-rules.ts";
 
@@ -105,7 +105,7 @@ describe("GUIDE", () => {
     expect(GUIDE).toContain(TAG_RULES);
   });
 
-  test("skips the re-stamp for a sources or key reorder, as for tags", () => {
+  test("skips the re-stamp for a reorder or a rename, as for tags", () => {
     // Given - the guide's re-stamp rule and its okf touch line
     const exception = `only ${OWNED_RESTAMP_EXCEPTIONS}`;
 
@@ -113,7 +113,10 @@ describe("GUIDE", () => {
     expect(RECORD_RULES).toContain(`changes ${exception}, re-stamp it`);
     expect(RECORD_RULES).toContain("A reorder of `sources` keeps");
     expect(RECORD_RULES).toContain("A reorder of the top-level keys, such as");
-    expect(TAG_RULES).toContain(`apart from ${RESTAMP_REORDERS}.`);
+    expect(RECORD_RULES).toContain(
+      "A path in `sources` that follows its file's rename with no change keeps"
+    );
+    expect(TAG_RULES).toContain(`apart from ${RESTAMP_OTHER_EDITS}.`);
     expect(GUIDE).toContain(`one that changes ${exception}, in the same`);
   });
 

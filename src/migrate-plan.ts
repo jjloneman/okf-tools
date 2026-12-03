@@ -23,7 +23,7 @@ import path from "node:path";
 import type { Edit, FilePlan } from "./migrate-edits.ts";
 
 import { parseFrontmatter, splitFrontmatter } from "./frontmatter/shared.ts";
-import { findBodyStart, maskCode } from "./markdown.ts";
+import { findBodyStart, maskCode, splitSuffix } from "./markdown.ts";
 import {
   ANCHORS_REFUSAL,
   applyEdits,
@@ -35,12 +35,7 @@ import {
   planIndex,
   readDeclaredVersion,
 } from "./migrate-index.ts";
-import {
-  listTargets,
-  planPathFields,
-  resolveBare,
-  splitSuffix,
-} from "./migrate-paths.ts";
+import { listTargets, planPathFields, resolveBare } from "./migrate-paths.ts";
 import { SUPPORTED_SPEC_VERSION } from "./version.ts";
 
 /** What `planBundle` came to for one bundle. */
