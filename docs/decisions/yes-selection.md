@@ -33,10 +33,9 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: draft
+status: stable
 generated: { by: okf-tools/0.2.0, at: 2026-12-03T05:01:24Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
 ---
 
 # What `--yes` verifies, and how it exits
