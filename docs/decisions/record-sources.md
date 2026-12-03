@@ -16,10 +16,9 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
-status: draft
+status: stable
 generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:30:30Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:30:18Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-03T01:33:31Z }
 ---
 
 # Which repo files a decision record cites in sources
