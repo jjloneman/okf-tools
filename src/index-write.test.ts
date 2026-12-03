@@ -289,7 +289,7 @@ describe("compareRecords", () => {
     expect(compareRecords(left, right)).toBe(expected);
   });
 
-  test("keeps a record linked twice in a run, each with a child, in order", () => {
+  test("keeps two lines for one record, each with a child, in order", () => {
     // Given - B listed twice, each line with its own note, around A and C
     const text =
       "- [C](c.md) - The third.\n- [B](b.md) - The second.\n  - First note.\n- [A](a.md) - The first.\n- [B](b.md) - The second.\n  - Second note.\n";

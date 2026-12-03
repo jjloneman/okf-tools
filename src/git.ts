@@ -242,13 +242,14 @@ export function findRepoRoot(cwd: string): Outcome<string> {
 
     // A git killed by a signal, or failing silently, leaves `stderr` blank.
     const detail = stderr?.trim() ?? "";
+    const cause = detail === "" ? "git failed" : detail;
 
     return {
       isOk: false,
       reason:
         code === "ENOENT"
           ? "git isn't installed, or isn't on PATH."
-          : `Couldn't find the repo root: ${detail === "" ? "git failed" : detail}`,
+          : `Couldn't find the repo root: ${cause}`,
     };
   }
 }
