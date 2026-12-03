@@ -218,6 +218,22 @@ pnpm okf:verify --yes --changed
   - `stale_after` is written in UTC to the second, after `verified`, as OKF v0.3's absolute instant.
 - Exit codes: `0` worked, `1` failed, `2` nothing needed verifying.
 
+To take your own sign-off back, such as one made by mistake, name the records with `--revoke`:
+
+```sh
+pnpm okf:verify --yes --revoke docs/decisions/package-promise.md
+```
+
+- It takes out every `verified` entry of the signer's, `okf.verifiedBy` or `--by`, and sets a `stable` record back to `status: draft`, unless another signer's sign-off is still current; any other status stays as it is.
+  - Another signer's entry is never touched.
+  - The whole `verified` field goes when every entry in it was the signer's.
+- A record with no entry of the signer's is reported and left alone, and exit code `2` says there was nothing to revoke.
+- It edits under the same refusals as a sign-off, and writes nothing when any record refuses.
+- It commits just those files, as a sign-off does, or with `--no-commit` leaves committing to you.
+  - After a rejected commit, the same command commits the revocation left on disk.
+  - A sign-off that `HEAD` doesn't hold, since it was never committed, is taken out, but left out of the commit.
+- It needs `--yes` and record paths, and doesn't take `--changed` or `--stale-in`; the prompts never revoke.
+
 ### 🏳️ Flags
 
 | Flag                    | Does                                                                          |
@@ -228,6 +244,7 @@ pnpm okf:verify --yes --changed
 | `--changed`             | With `--yes`: every changed record still needing a sign-off.                  |
 | `--no-commit`           | Edit the files, but leave committing to you.                                  |
 | `--stale-in <duration>` | Set each record's `stale_after` that long after its sign-off, such as `P90D`. |
+| `--revoke`              | With `--yes` and record paths: take your own sign-off out of each record.     |
 | `--help`, `-h`          | Print the usage.                                                              |
 
 ### 🔍 Diff

@@ -7,6 +7,7 @@ const DEFAULTS = {
   bundles: [],
   by: undefined,
   isChanged: false,
+  isRevoke: false,
   isYes: false,
   recordPaths: [],
   shouldCommit: true,
@@ -43,6 +44,17 @@ describe("parseCliArgs", () => {
       args: ["--yes", "docs/a.md", "--stale-in", "P90D"],
       description: "--stale-in in days",
       options: { isYes: true, recordPaths: ["docs/a.md"], staleIn: "P90D" },
+    },
+    {
+      args: ["--yes", "--revoke", "--no-commit", "--by", "human:x", "a.md"],
+      description: "--revoke with --yes, a record path and other flags",
+      options: {
+        by: "human:x",
+        isRevoke: true,
+        isYes: true,
+        recordPaths: ["a.md"],
+        shouldCommit: false,
+      },
     },
     {
       args: ["--stale-in", "P1Y2M"],
@@ -151,6 +163,31 @@ describe("parseCliArgs", () => {
       description: "a --stale-in that goes back",
       message:
         '--stale-in "P-1D" isn\'t an ISO 8601 duration from a second to the year 9999, such as P90D or P6M.',
+    },
+    {
+      args: ["--revoke", "a.md"],
+      description: "--revoke without --yes",
+      message: "--revoke needs --yes and at least one record path.",
+    },
+    {
+      args: ["--yes", "--revoke"],
+      description: "--revoke with no record path",
+      message: "--revoke needs --yes and at least one record path.",
+    },
+    {
+      args: ["--revoke"],
+      description: "--revoke alone",
+      message: "--revoke needs --yes and at least one record path.",
+    },
+    {
+      args: ["--yes", "--revoke", "--changed"],
+      description: "--revoke with --changed",
+      message: "--revoke takes the record paths to revoke, not --changed.",
+    },
+    {
+      args: ["--yes", "--revoke", "--stale-in", "P90D", "a.md"],
+      description: "--revoke with --stale-in",
+      message: "--stale-in dates a sign-off, so it doesn't go with --revoke.",
     },
   ])("rejects $description", ({ args, message }) => {
     // When/Then - a usage error saying why

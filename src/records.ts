@@ -88,7 +88,7 @@ export type RecordEdit = {
 
 /**
  * Build the commit message: a subject counting the records, then one bullet
- * per record.
+ * per record, for a sign-off or, with `isRevoke`, for revoking one.
  *
  * - The scope is the bundle's folder name, or `okf` when the records span more
  *   than one bundle or the bundle is the repo root.
@@ -100,10 +100,13 @@ export function buildCommitMessage(params: {
   /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
 
+  /** Whether the records' sign-offs were revoked, not made. @example false */
+  isRevoke?: boolean | undefined;
+
   /** The records chosen for sign-off. @example [candidate] */
   selected: readonly Candidate[];
 }): string {
-  const { selected } = params;
+  const { isRevoke = false, selected } = params;
   const bundleDirs = new Set(
     selected.map(({ filePath }) =>
       findBundleDir({ bundleDirs: params.bundleDirs, filePath })
@@ -123,7 +126,7 @@ export function buildCommitMessage(params: {
   });
 
   return [
-    `docs(${scopeFor(onlyBundle)}): 📝 verify ${count} ${noun} ${count === 1 ? "record" : "records"}`,
+    `docs(${scopeFor(onlyBundle)}): 📝 ${isRevoke ? "revoke sign-off on" : "verify"} ${count} ${noun} ${count === 1 ? "record" : "records"}`,
     "",
     ...bullets,
   ].join("\n");

@@ -8,7 +8,7 @@
 import type { RecordSummary } from "./frontmatter/read.ts";
 import type { Timestamp } from "./frontmatter/types.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Candidate } from "./records.ts";
+import type { Candidate, RecordEdit } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
 
 import {
@@ -187,41 +187,13 @@ export function applyVerification(params: {
   const { repoRoot, shouldCommit, staleIn, style, verifiedBy } = context;
   const { candidates, filePaths, message, uncommitted } = plan;
 
-  const changedPaths: string[] = [];
+  const diskChange = findDiskChange({
+    records: [...candidates, ...uncommitted],
+    repoRoot,
+  });
 
-  for (const { filePath, text } of [...candidates, ...uncommitted]) {
-    let isUnchanged: boolean;
-
-    try {
-      isUnchanged = isRecordUnchanged({ filePath, repoRoot, text });
-    } catch (error) {
-      return {
-        kind: "notWritten",
-        message: `${filePath} can't be read any more: ${describeError(error)}\nNo files changed.`,
-      };
-    }
-
-    if (!isUnchanged) {
-      changedPaths.push(filePath);
-    }
-  }
-
-  if (changedPaths.length > 0) {
-    return {
-      kind: "notWritten",
-      message: `${changedPaths.join(", ")} changed on disk since it was read; nothing written.`,
-    };
-  }
-
-  if (shouldCommit) {
-    const committable = checkCommittable({ filePaths, repoRoot });
-
-    if (!committable.isOk) {
-      return {
-        kind: "notWritten",
-        message: `${committable.reason}\nNo files changed.`,
-      };
-    }
+  if (diskChange !== undefined) {
+    return diskChange;
   }
 
   // Listing checked these same texts for the sign-off, so this guards
@@ -241,6 +213,47 @@ export function applyVerification(params: {
       kind: "notWritten",
       message: `No files changed.\n${failures.join("\n")}`,
     };
+  }
+
+  return commitEdits({ edits, filePaths, message, repoRoot, shouldCommit });
+}
+
+/**
+ * Write the edits, then commit the files unless the run says not to.
+ *
+ * - A committing run asks git first whether it would commit these files, so
+ *   a refusal git is known to make leaves them as they were.
+ *
+ * - The commit names `filePaths`, which may hold files edited earlier, such
+ *   as a sign-off left on disk by a rejected commit, beside the edited ones.
+ */
+export function commitEdits(params: {
+  /** The records' new text. @example `[{ filePath: "kb/a.md", … }]` */
+  edits: readonly RecordEdit[];
+
+  /** The files the commit names. @example ["kb/a.md"] */
+  filePaths: readonly string[];
+
+  /** The commit message. @example "docs(kb): 📝 verify 1 okf record" */
+  message: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+
+  /** Whether to commit after writing. @example true */
+  shouldCommit: boolean;
+}): ApplyOutcome {
+  const { edits, filePaths, message, repoRoot, shouldCommit } = params;
+
+  if (shouldCommit) {
+    const committable = checkCommittable({ filePaths, repoRoot });
+
+    if (!committable.isOk) {
+      return {
+        kind: "notWritten",
+        message: `${committable.reason}\nNo files changed.`,
+      };
+    }
   }
 
   const written = writeRecords({ edits, repoRoot });
@@ -266,6 +279,51 @@ export function applyVerification(params: {
 /** Word the warning about chosen records that have other uncommitted changes. */
 export function describeDirtyPaths(dirtyPaths: readonly string[]): string {
   return `These also have other uncommitted changes, which the commit will include:\n${dirtyPaths.join("\n")}`;
+}
+
+/**
+ * Check that each record still reads as it did when it was loaded, so a
+ * write never overwrites an edit made since.
+ *
+ * @returns why nothing may be written, or `undefined` when none changed.
+ */
+export function findDiskChange(params: {
+  /**
+   * The records, each with its text as it was loaded.
+   *
+   * @example `[{ filePath: "kb/a.md", text: "---\n…" }]`
+   */
+  records: readonly Pick<Candidate, "filePath" | "text">[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): ApplyOutcome | undefined {
+  const { records, repoRoot } = params;
+  const changedPaths: string[] = [];
+
+  for (const { filePath, text } of records) {
+    let isUnchanged: boolean;
+
+    try {
+      isUnchanged = isRecordUnchanged({ filePath, repoRoot, text });
+    } catch (error) {
+      return {
+        kind: "notWritten",
+        message: `${filePath} can't be read any more: ${describeError(error)}\nNo files changed.`,
+      };
+    }
+
+    if (!isUnchanged) {
+      changedPaths.push(filePath);
+    }
+  }
+
+  return changedPaths.length > 0
+    ? {
+        kind: "notWritten",
+        message: `${changedPaths.join(", ")} changed on disk since it was read; nothing written.`,
+      }
+    : undefined;
 }
 
 /**

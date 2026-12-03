@@ -29,6 +29,14 @@ export type CliOptions = {
   isChanged: boolean;
 
   /**
+   * Whether `--revoke` asked to take the signer's own sign-off out of the
+   * named records, rather than add one.
+   *
+   * @example true
+   */
+  isRevoke: boolean;
+
+  /**
    * Whether `--yes` asked for a run with no prompts.
    *
    * @example true
@@ -69,6 +77,7 @@ export type VerifyCommand = "okf-verify" | "okf verify";
 export function formatVerifyUsage(command: VerifyCommand): string {
   return `usage: ${command} [options]
        ${command} --yes (--changed | <record>...) [options]
+       ${command} --yes --revoke <record>... [options]
 
 Marks OKF records \`status: stable\` with a \`verified\` entry, then commits
 just those files. Without --yes it asks which records, in a terminal.
@@ -83,6 +92,10 @@ options:
   --stale-in <duration>
                   set each record's \`stale_after\` that long after its
                   sign-off, as an ISO 8601 duration such as P90D or P6M
+  --revoke        with --yes and record paths: take your own sign-off out
+                  of each record, and set \`stable\` back to \`draft\`
+                  unless another sign-off still holds; other people's
+                  sign-offs stay
   --help, -h      print this help
 
 An agent runs --yes only when the person asks it to, naming the files they
@@ -97,6 +110,7 @@ const VERIFY_FLAGS = {
   changed: { type: "boolean" },
   help: { short: "h", type: "boolean" },
   "no-commit": { type: "boolean" },
+  revoke: { type: "boolean" },
   "stale-in": { type: "string" },
   yes: { short: "y", type: "boolean" },
 } as const satisfies CommandFlags;
@@ -114,6 +128,7 @@ export function parseCliArgs(args: readonly string[]): ParsedArgs {
     bundles: values.bundle ?? [],
     by: values.by,
     isChanged: values.changed === true,
+    isRevoke: values.revoke === true,
     isYes: values.yes === true,
     recordPaths: positionals,
     shouldCommit: values["no-commit"] !== true,
@@ -122,12 +137,42 @@ export function parseCliArgs(args: readonly string[]): ParsedArgs {
 
   const problem =
     findBundleFlagProblem(options.bundles) ??
+    findRevokeProblem(options) ??
     findSelectionProblem(options) ??
     findStaleInProblem(options.staleIn);
 
   return problem === undefined
     ? { kind: "options", options }
     : { kind: "invalid", message: problem };
+}
+
+/**
+ * Check that `--revoke` comes with `--yes` and record paths, and without
+ * `--changed` or `--stale-in`.
+ *
+ * - Revoking is for records the person names, so it never takes `--changed`
+ *   and has no prompts.
+ *
+ * @returns the problem, or `undefined` when there is none or no `--revoke`.
+ */
+function findRevokeProblem(options: CliOptions): string | undefined {
+  const { isChanged, isRevoke, isYes, recordPaths, staleIn } = options;
+
+  if (!isRevoke) {
+    return undefined;
+  }
+
+  if (isChanged) {
+    return "--revoke takes the record paths to revoke, not --changed.";
+  }
+
+  if (staleIn !== undefined) {
+    return "--stale-in dates a sign-off, so it doesn't go with --revoke.";
+  }
+
+  return isYes && recordPaths.length > 0
+    ? undefined
+    : "--revoke needs --yes and at least one record path.";
 }
 
 /**

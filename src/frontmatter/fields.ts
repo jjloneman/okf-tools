@@ -22,6 +22,7 @@ import type {
   FrontmatterBlock,
   FrontmatterKey,
   Placed,
+  TextParams,
 } from "./shared.ts";
 
 import { applyEdits, writeScalar } from "./edit.ts";
@@ -44,6 +45,39 @@ import { REFUSAL_KINDS } from "./types.ts";
 
 /** What a refusal of an unsupported layout tells the person to do instead. */
 const HAND_EDIT_HINT = "edit the record by hand";
+
+/** The edits that write the fields, or why they can't be made. */
+export type FieldsPlan =
+  | {
+      /**
+       * The edits to make, none overlapping another.
+       *
+       * @example `[{ end: 14, start: 8, text: "deprecated" }]`
+       */
+      edits: TextEdit[];
+
+      /**
+       * Whether the edits can be made; `true` here.
+       *
+       * @example true
+       */
+      isOk: true;
+    }
+  | {
+      /**
+       * Whether the edits can be made; `false` here.
+       *
+       * @example false
+       */
+      isOk: false;
+
+      /**
+       * Why not.
+       *
+       * @example "`stale_after` isn't a single value"
+       */
+      reason: string;
+    };
 
 /** One top-level field to write, and where it goes when it's missing. */
 export type FieldWrite = {
@@ -143,39 +177,6 @@ export type WriteFieldsParams = {
   text: string;
 };
 
-/** The edits that write the fields, or why they can't be made. */
-type FieldsPlan =
-  | {
-      /**
-       * The edits to make, none overlapping another.
-       *
-       * @example `[{ end: 14, start: 8, text: "deprecated" }]`
-       */
-      edits: TextEdit[];
-
-      /**
-       * Whether the edits can be made; `true` here.
-       *
-       * @example true
-       */
-      isOk: true;
-    }
-  | {
-      /**
-       * Whether the edits can be made; `false` here.
-       *
-       * @example false
-       */
-      isOk: false;
-
-      /**
-       * Why not.
-       *
-       * @example "`stale_after` isn't a single value"
-       */
-      reason: string;
-    };
-
 /**
  * Parse a record's frontmatter for an edit, refusing what `verifyRecord`
  * refuses before it plans one: no frontmatter, YAML that isn't valid or
@@ -218,6 +219,15 @@ export function parseRecord(recordText: string): ParsedRecord {
     : refuseLayout(ambiguity);
 }
 
+/** Refuse a layout that needs a hand edit, saying so. */
+export function refuseLayout(problem: string): Refusal {
+  return {
+    isOk: false,
+    kind: REFUSAL_KINDS.unsupportedLayout,
+    reason: `${problem}; ${HAND_EDIT_HINT}`,
+  };
+}
+
 /**
  * Take a top-level field out of a record, with its whole line or lines, or
  * leave the record as it is when it has no such field.
@@ -248,19 +258,19 @@ export function removeField(params: RemoveFieldParams): RecordVerification {
     return refuseLayout("the frontmatter isn't a block mapping");
   }
 
-  const start = readLineStart({ index: pair.key.range[0], text });
+  const start = pair.key.range[0];
 
   // An anchor or a tag before the key would be left behind on its own.
-  if (text.slice(start, pair.key.range[0]).trim() !== "") {
+  if (text.slice(readLineStart({ index: start, text }), start).trim() !== "") {
     return refuseLayout(`\`${key}\` doesn't start its line`);
   }
 
-  const lineEnd = findLineEnd({
-    index: Math.max(readNodeEnd(pair.key), readNodeEnd(pair.value)),
+  const edit = removeLines({
+    from: start,
     text,
+    to: Math.max(readNodeEnd(pair.key), readNodeEnd(pair.value)),
   });
-  const end = lineEnd + readLineBreak({ index: lineEnd, text }).length;
-  const edited = applyEdits({ edits: [{ end, start, text: "" }], text });
+  const edited = applyEdits({ edits: [edit], text });
   const editedDoc = parseFrontmatter(edited);
 
   // The frontmatter holds the field, so it reads as an object.
@@ -285,6 +295,29 @@ export function removeField(params: RemoveFieldParams): RecordVerification {
       edited,
       recordText.slice(block.end),
     ].join(""),
+  };
+}
+
+/**
+ * Plan the edit that takes out whole lines, from the start of the line
+ * holding `from` to the line break that ends the line holding `to`.
+ */
+export function removeLines(
+  params: {
+    /** A position on the first line to take out. @example 0 */
+    from: number;
+
+    /** A position on the last line to take out. @example 12 */
+    to: number;
+  } & TextParams
+): TextEdit {
+  const { from, text, to } = params;
+  const lineEnd = findLineEnd({ index: to, text });
+
+  return {
+    end: lineEnd + readLineBreak({ index: lineEnd, text }).length,
+    start: readLineStart({ index: from, text }),
+    text: "",
   };
 }
 
@@ -489,13 +522,4 @@ function planFields(params: {
   }));
 
   return { edits: [...added, ...overwrites], isOk: true };
-}
-
-/** Refuse a layout that needs a hand edit, saying so. */
-function refuseLayout(problem: string): Refusal {
-  return {
-    isOk: false,
-    kind: REFUSAL_KINDS.unsupportedLayout,
-    reason: `${problem}; ${HAND_EDIT_HINT}`,
-  };
 }
