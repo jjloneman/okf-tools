@@ -30,9 +30,9 @@ sources:
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:21:23Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:34:42Z }
+verified: { by: human:jjloneman, at: 2026-12-03T04:31:34Z }
 ---
 
 # What okf check --fix fixes, and how it writes
