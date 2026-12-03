@@ -59,9 +59,9 @@ sources:
   - id: repo-write
     resource: ../../src/repo-write.ts
     title: src/repo-write.ts, writing records
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:10:04Z }
-verified: { by: human:jjloneman, at: 2026-12-02T19:12:00Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
 ---
 
 # How okf-verify writes and commits records
