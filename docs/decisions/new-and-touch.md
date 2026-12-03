@@ -35,10 +35,9 @@ sources:
   - id: touch
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
-status: draft
+status: stable
 generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:41:14Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-03T04:43:39Z }
 ---
 
 # How okf new and okf touch stamp generated
