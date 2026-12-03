@@ -26,6 +26,7 @@ import { nameSources, readCitedSources } from "./cited-sources.ts";
 import {
   isCurrentVerification,
   isGeneratedAhead,
+  isHeldSignOff,
   isVerifiedAhead,
   readLatestByActor,
 } from "./frontmatter/read.ts";
@@ -201,9 +202,7 @@ function checkDraft(file: CheckedFile): RuleHit[] {
       generatedAt !== undefined &&
       readTime(generatedAt).isValid &&
       readLatestByActor(events).every(
-        ({ at }) =>
-          !isVerifiedAhead({ generatedAt: undefined, verifiedAt: at }) &&
-          !isCurrentVerification({ at, generatedAt })
+        ({ at }) => !isHeldSignOff({ at, generatedAt })
       );
 
     if (last === undefined || !isOutdated) {

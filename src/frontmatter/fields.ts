@@ -46,6 +46,39 @@ import { REFUSAL_KINDS } from "./types.ts";
 /** What a refusal of an unsupported layout tells the person to do instead. */
 const HAND_EDIT_HINT = "edit the record by hand";
 
+/** The edits that write the fields, or why they can't be made. */
+export type FieldsPlan =
+  | {
+      /**
+       * The edits to make, none overlapping another.
+       *
+       * @example `[{ end: 14, start: 8, text: "deprecated" }]`
+       */
+      edits: TextEdit[];
+
+      /**
+       * Whether the edits can be made; `true` here.
+       *
+       * @example true
+       */
+      isOk: true;
+    }
+  | {
+      /**
+       * Whether the edits can be made; `false` here.
+       *
+       * @example false
+       */
+      isOk: false;
+
+      /**
+       * Why not.
+       *
+       * @example "`stale_after` isn't a single value"
+       */
+      reason: string;
+    };
+
 /** One top-level field to write, and where it goes when it's missing. */
 export type FieldWrite = {
   /**
@@ -143,39 +176,6 @@ export type WriteFieldsParams = {
    */
   text: string;
 };
-
-/** The edits that write the fields, or why they can't be made. */
-type FieldsPlan =
-  | {
-      /**
-       * The edits to make, none overlapping another.
-       *
-       * @example `[{ end: 14, start: 8, text: "deprecated" }]`
-       */
-      edits: TextEdit[];
-
-      /**
-       * Whether the edits can be made; `true` here.
-       *
-       * @example true
-       */
-      isOk: true;
-    }
-  | {
-      /**
-       * Whether the edits can be made; `false` here.
-       *
-       * @example false
-       */
-      isOk: false;
-
-      /**
-       * Why not.
-       *
-       * @example "`stale_after` isn't a single value"
-       */
-      reason: string;
-    };
 
 /**
  * Parse a record's frontmatter for an edit, refusing what `verifyRecord`

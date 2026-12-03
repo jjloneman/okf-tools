@@ -16,6 +16,7 @@ import type { Document, YAMLSeq } from "yaml";
 import { isMap, isScalar, isSeq } from "yaml";
 
 import type { RecordVerification, TextEdit } from "./edit.ts";
+import type { FieldsPlan } from "./fields.ts";
 import type { Entry } from "./layout.ts";
 import type { Frontmatter, Placed, TextParams } from "./shared.ts";
 
@@ -23,12 +24,7 @@ import { applyEdits, writeScalar } from "./edit.ts";
 import { parseRecord, refuseLayout, removeLines } from "./fields.ts";
 import { readEditableLayout, readEntries } from "./layout.ts";
 import { compareMeaning, findAmbiguity } from "./meaning.ts";
-import {
-  isCurrentVerification,
-  isVerifiedAhead,
-  readLatestByActor,
-  readTrustTimes,
-} from "./read.ts";
+import { isHeldSignOff, readLatestByActor, readTrustTimes } from "./read.ts";
 import {
   findLineEnd,
   FRONTMATTER_KEYS,
@@ -91,39 +87,6 @@ export type RevokeRecordParams = {
    */
   verifiedBy: string;
 };
-
-/** The edits that take the signer's entries out, or why they can't. */
-type EditPlan =
-  | {
-      /**
-       * The edits to make, none overlapping another.
-       *
-       * @example `[{ end: 60, start: 14, text: "" }]`
-       */
-      edits: TextEdit[];
-
-      /**
-       * Whether the edits can be made; `true` here.
-       *
-       * @example true
-       */
-      isOk: true;
-    }
-  | {
-      /**
-       * Whether the edits can be made; `false` here.
-       *
-       * @example false
-       */
-      isOk: false;
-
-      /**
-       * Why not.
-       *
-       * @example "a `verified` item doesn't start its line"
-       */
-      reason: string;
-    };
 
 /**
  * Take the signer's own sign-off out of a record: every `verified` entry
@@ -308,8 +271,8 @@ function buildIntended(params: {
 
 /**
  * Whether someone other than the signer has a sign-off that keeps the record
- * `stable`, as `okf check`'s `T002` reads one: each actor's latest, current
- * or dated ahead of the clock, which `T004` flags instead.
+ * `stable`: an actor's latest that `isHeldSignOff` holds, so `okf check`'s
+ * `T002` never flags the record as a draft.
  */
 function isSignedOffByOthers(params: {
   /** The frontmatter, parsed. @example `parseFrontmatter("status: stable")` */
@@ -323,11 +286,7 @@ function isSignedOffByOthers(params: {
 
   return readLatestByActor(
     verifications.filter(({ by }) => by !== verifiedBy)
-  ).some(
-    ({ at }) =>
-      isCurrentVerification({ at, generatedAt }) ||
-      isVerifiedAhead({ generatedAt: undefined, verifiedAt: at })
-  );
+  ).some(({ at }) => isHeldSignOff({ at, generatedAt }));
 }
 
 /**
@@ -351,7 +310,7 @@ function planItemRemoval(
     /** The `verified` list. @example `doc.get("verified", true)` */
     sequence: Placed<YAMLSeq>;
   } & TextParams
-): EditPlan {
+): FieldsPlan {
   const { entries, ownIndexes, sequence, text } = params;
   const kept = entries.filter((_entry, index) => !ownIndexes.has(index));
   const own = entries.filter((_entry, index) => ownIndexes.has(index));
@@ -405,7 +364,7 @@ function planStatusEdit(
     /** The frontmatter, parsed. @example `parseFrontmatter("status: stable")` */
     doc: Document;
   } & TextParams
-): EditPlan {
+): FieldsPlan {
   const { doc, text } = params;
   const value: unknown = doc.get(FRONTMATTER_KEYS.status, true);
 

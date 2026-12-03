@@ -74,8 +74,9 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
   - `generated` and `stale_after` stay as they are. **Rejected:** re-stamping `generated`, since a revocation changes no text anyone reviewed; and taking `stale_after` out, which another signer's sign-off may still date.
   - It needs `--yes` and record paths. **Rejected:** a revoke checklist in the interactive mode, which would mix taking sign-offs back into the prompts for making them, for a rare step that's always about records the person can name; and `--changed`, since a changed record is one that needs a sign-off, not one to take back.
   - It commits just those files through the same git checks as a sign-off, after checking none changed on disk since it was read, or with `--no-commit` leaves committing to the person.
-  - After a rejected commit, a re-run commits a record whose sign-off `HEAD` holds and the disk doesn't, warning when it has other changes too, as a sign-off's re-run does. **Rejected:** only when `HEAD`'s copy revokes to exactly the disk's, which a hook's reformat or a body edit would make it miss.
-  - A revocation that puts a record back as `HEAD` holds it, since its sign-off was never committed, is written but left out of the commit, which git would refuse as empty.
+  - Whether `HEAD` holds the signer's sign-off is read by meaning, not by comparing bytes, so a hook's reformat, line-ending conversion or a body edit can't change the answer.
+  - After a rejected commit, a re-run commits a record whose sign-off `HEAD` holds and the disk doesn't, even in a layout the edit refuses, so one taken out by hand is committed too, warning when it has other changes, as a sign-off's re-run does. **Rejected:** only when `HEAD`'s copy revokes to exactly the disk's, which those changes would make it miss.
+  - A revocation of a sign-off `HEAD` doesn't hold, since it was never committed, is written but left out of the commit, which git would refuse as empty, or which would commit a new record as a revocation.
   - `revokeRecord` isn't exported from the library. **Rejected:** exporting it beside `signOffRecord`, which adds to the public API before anyone needs it.
 
 ## Why

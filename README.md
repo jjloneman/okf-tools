@@ -224,7 +224,7 @@ pnpm okf:verify --yes --revoke docs/decisions/package-promise.md
 - It edits under the same refusals as a sign-off, and writes nothing when any record refuses.
 - It commits just those files, as a sign-off does, or with `--no-commit` leaves committing to you.
   - After a rejected commit, the same command commits the revocation left on disk.
-  - A sign-off that was never committed is taken out, but left out of the commit, since `HEAD` already reads that way.
+  - A sign-off that `HEAD` doesn't hold, since it was never committed, is taken out, but left out of the commit.
 - It needs `--yes` and record paths, and doesn't take `--changed` or `--stale-in`; the prompts never revoke.
 
 ### 🏳️ Flags

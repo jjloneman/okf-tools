@@ -81,7 +81,7 @@ export function reportOutcome(params: {
    * What to say when the files were written but not committed, if not that
    * `--no-commit` left them so.
    *
-   * @example "Nothing to commit: HEAD never held these sign-offs."
+   * @example "Nothing to commit: HEAD doesn't hold these sign-offs."
    */
   writtenNote?: string | undefined;
 }): ExitCode {

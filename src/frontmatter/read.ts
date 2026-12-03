@@ -276,6 +276,36 @@ export function isGeneratedAhead(summary: RecordTimes): boolean {
 }
 
 /**
+ * Whether a sign-off still holds a record `stable`, so `draft` would be
+ * flagged: current, or dated ahead of the clock, which `okf check`'s `T004`
+ * flags instead.
+ *
+ * - It reads the clock, as `isCurrentVerification` does.
+ */
+export function isHeldSignOff(params: {
+  /**
+   * When the event says it signed the record off.
+   *
+   * @example "2026-10-02T13:30:00Z"
+   */
+  at: Timestamp;
+
+  /**
+   * When the record was last generated, if it says.
+   *
+   * @example "2026-10-01T15:00:00Z"
+   */
+  generatedAt: Timestamp | undefined;
+}): boolean {
+  const { at, generatedAt } = params;
+
+  return (
+    isCurrentVerification({ at, generatedAt }) ||
+    isVerifiedAhead({ generatedAt: undefined, verifiedAt: at })
+  );
+}
+
+/**
  * Whether a record is past its `stale_after`: stale from that instant on, as
  * OKF defines it.
  *

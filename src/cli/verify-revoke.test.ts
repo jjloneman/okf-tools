@@ -345,7 +345,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
-    test("writes a sign-off HEAD never held back out, leaving it out of the commit", async () => {
+    test("writes a sign-off HEAD doesn't hold back out, leaving it out of the commit", async () => {
       // Given - one committed sign-off, and one made but never committed
       repo.write(
         "docs/decisions/a.md",
@@ -367,7 +367,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - both revoked, and only the committed one in the commit
       expect(code).toBe(0);
       expect(infos[0]).toBe(
-        `${invocation.prefix} docs/decisions/b.md: HEAD never held this sign-off, so the commit leaves it out`
+        `${invocation.prefix} docs/decisions/b.md: HEAD doesn't hold this sign-off, so the commit leaves it out`
       );
       expect(repo.git("log", "-1", "--format=%B").trim()).toBe(
         "docs(decisions): 📝 revoke sign-off on 1 decision record\n\n- A (a.md)"
@@ -389,12 +389,82 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect({ code, infos }).toStrictEqual({
         code: 0,
         infos: [
-          `${invocation.prefix} docs/decisions/b.md: HEAD never held this sign-off, so the commit leaves it out`,
+          `${invocation.prefix} docs/decisions/b.md: HEAD doesn't hold this sign-off, so the commit leaves it out`,
           `${invocation.prefix} revoked docs/decisions/b.md`,
-          `${invocation.prefix} Nothing to commit: HEAD never held these sign-offs.`,
+          `${invocation.prefix} Nothing to commit: HEAD doesn't hold these sign-offs.`,
         ],
       });
       expect(repo.git("log", "-1", "--format=%s")).toBe("add b\n");
+      expect(repo.git("status", "--porcelain")).toBe("");
+    });
+
+    test("leaves a new record's sign-off out of the commit", async () => {
+      // Given - a signed-off record git doesn't track yet
+      repo.write(
+        "docs/decisions/a.md",
+        verifiedRecord({ by: "human:jjloneman", title: "A" })
+      );
+
+      // When - revoking it
+      const code = await runIn(["--yes", "--revoke", "docs/decisions/a.md"]);
+
+      // Then - revoked on disk, with nothing committed
+      expect(code).toBe(0);
+      expect(infos.at(-1)).toBe(
+        `${invocation.prefix} Nothing to commit: HEAD doesn't hold these sign-offs.`
+      );
+      expect(repo.git("status", "--porcelain", "--untracked-files=all")).toBe(
+        "?? docs/decisions/a.md\n"
+      );
+    });
+
+    test("doesn't warn about a renewed sign-off it takes out whole", async () => {
+      // Given - a committed sign-off, renewed on disk with a later at
+      const signed = verifiedRecord({ by: "human:jjloneman", title: "B" });
+
+      repo.write("docs/decisions/b.md", signed);
+      repo.commitAll("add b");
+      repo.write(
+        "docs/decisions/b.md",
+        signed.replace("2026-10-02T13:30:00Z", "2026-10-03T08:00:00Z")
+      );
+
+      // When - revoking it
+      const code = await runIn(["--yes", "--revoke", "docs/decisions/b.md"]);
+
+      // Then - committed with no warning about other changes
+      expect(code).toBe(0);
+      expect(infos[0]).toBe(`${invocation.prefix} revoked docs/decisions/b.md`);
+      expect(repo.git("status", "--porcelain")).toBe("");
+    });
+
+    test("commits a sign-off taken out by hand from a layout the edit refuses", async () => {
+      // Given - a committed sign-off in a list over several lines, then
+      // taken out by hand
+      repo.write(
+        "docs/decisions/b.md",
+        record([
+          ...HEAD_LINES,
+          "status: stable",
+          "verified: [ { by: human:jjloneman,",
+          "  at: 2026-10-02T13:30:00Z } ]",
+        ])
+      );
+      repo.commitAll("add b");
+      repo.write(
+        "docs/decisions/b.md",
+        record([...HEAD_LINES, "status: draft"])
+      );
+
+      // When - revoking it
+      const code = await runIn(["--yes", "--revoke", "docs/decisions/b.md"]);
+
+      // Then - committed as it is, warned about since HEAD can't be compared
+      expect(code).toBe(0);
+      expect(infos.slice(0, 2)).toStrictEqual([
+        `${invocation.prefix} committing docs/decisions/b.md: sign-off already revoked, not yet committed`,
+        `${invocation.prefix} These also have other uncommitted changes, which the commit will include:\n${invocation.prefix} docs/decisions/b.md`,
+      ]);
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 

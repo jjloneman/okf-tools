@@ -62,15 +62,16 @@ type RevokePlan = {
 };
 
 /** What a committing run that has nothing to commit says. */
-const NOTHING_TO_COMMIT = "Nothing to commit: HEAD never held these sign-offs.";
+const NOTHING_TO_COMMIT =
+  "Nothing to commit: HEAD doesn't hold these sign-offs.";
 
 /**
  * Take the signer's own sign-off out of each named record, and set a
  * `stable` record back to `draft`, then commit just those files unless
  * `--no-commit` says not to.
  *
- * - A revocation that puts a record back as `HEAD` holds it, since its
- *   sign-off was never committed, is written but left out of the commit.
+ * - A revocation of a sign-off `HEAD` doesn't hold, since it was never
+ *   committed, is written but left out of the commit.
  */
 export function runRevoke(params: {
   /**
@@ -234,15 +235,20 @@ function planRevocations(params: {
 
   candidates.forEach((candidate) => {
     const { filePath, text } = candidate;
-    const headText = headTexts.get(filePath);
     const result = revokeRecord({ text, verifiedBy });
+    const head = readHeadSignOff({
+      headText: headTexts.get(filePath),
+      verifiedBy,
+    });
 
     if (result.isOk) {
       plan.edits.push({ filePath, originalText: text, text: result.text });
 
-      if (result.text === headText) {
+      // Only a changed record is in `headTexts`, so one that isn't is
+      // committed as `HEAD` holds it.
+      if (headTexts.has(filePath) && !head.holdsOwn) {
         plan.notes.push(
-          `${filePath}: HEAD never held this sign-off, so the commit leaves it out`
+          `${filePath}: HEAD doesn't hold this sign-off, so the commit leaves it out`
         );
 
         return;
@@ -250,7 +256,7 @@ function planRevocations(params: {
 
       plan.selected.push(candidate);
 
-      if (headText !== undefined) {
+      if (head.holdsOwn && head.revokedText !== result.text) {
         plan.otherChanges.push(filePath);
       }
 
@@ -263,10 +269,7 @@ function planRevocations(params: {
       return;
     }
 
-    // A record `HEAD` doesn't hold reads as text with no frontmatter.
-    const headRevoked = revokeRecord({ text: headText ?? "", verifiedBy });
-
-    if (!headRevoked.isOk) {
+    if (!head.holdsOwn) {
       plan.notes.push(`skipped ${filePath}: ${result.reason}`);
 
       return;
@@ -277,7 +280,7 @@ function planRevocations(params: {
     );
     uncommitted.push(candidate);
 
-    if (headRevoked.text !== text) {
+    if (head.revokedText !== text) {
       plan.otherChanges.push(filePath);
     }
   });
@@ -285,6 +288,42 @@ function planRevocations(params: {
   plan.selected.push(...uncommitted);
 
   return plan;
+}
+
+/**
+ * Read whether `HEAD`'s copy of a record holds the signer's sign-off, by
+ * meaning, not bytes, and what it reads as with that sign-off taken out.
+ *
+ * - A copy whose layout the edit refuses still holds one, so a sign-off
+ *   taken out by hand is committed on the re-run.
+ */
+function readHeadSignOff(params: {
+  /** `HEAD`'s copy, if it has one. @example `"---\nverified: …\n---\n"` */
+  headText: string | undefined;
+
+  /** Whose sign-off comes out. @example "human:jjloneman" */
+  verifiedBy: string;
+}): {
+  /** Whether `HEAD`'s copy holds the signer's sign-off. @example true */
+  holdsOwn: boolean;
+
+  /**
+   * `HEAD`'s copy with the sign-off taken out, when the edit can make it.
+   *
+   * @example `"---\nstatus: draft\n---\n"`
+   */
+  revokedText: string | undefined;
+} {
+  const { headText, verifiedBy } = params;
+
+  // A record `HEAD` doesn't hold reads as text with no frontmatter.
+  const revoked = revokeRecord({ text: headText ?? "", verifiedBy });
+
+  return {
+    holdsOwn:
+      headText !== undefined && (revoked.isOk || revoked.kind !== "noSignOff"),
+    revokedText: revoked.isOk ? revoked.text : undefined,
+  };
 }
 
 /**
