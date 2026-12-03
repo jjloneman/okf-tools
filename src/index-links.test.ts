@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  isInsideFolder,
   isNearestIndex,
   rememberProbes,
   resolveTarget,
@@ -27,18 +28,6 @@ describe("isNearestIndex", () => {
       linkedPath: "docs/d/sub/2025/a.md",
     },
     {
-      description: "a path in a sibling folder that shares a prefix",
-      indexDir: "docs/d",
-      isExpected: false,
-      linkedPath: "docs/dx/a.md",
-    },
-    {
-      description: "an absolute path under a root index",
-      indexDir: ".",
-      isExpected: false,
-      linkedPath: "/a/b.md",
-    },
-    {
       description: "any path below a root index",
       indexDir: ".",
       isExpected: true,
@@ -52,28 +41,22 @@ describe("isNearestIndex", () => {
     // When/Then - whether this index would list a record there
     expect(isNearestIndex({ doesExist, ...params })).toBe(isExpected);
   });
+});
 
-  test("probes no folder for a path outside the index's folder", () => {
-    // Given - a probe that records each path it's asked about
-    const probed: string[] = [];
-
-    // When - asking about a path elsewhere in the repo
-    const isNearest = isNearestIndex({
-      doesExist: (filePath) => {
-        probed.push(filePath);
-
-        return false;
-      },
-      indexDir: "docs/d",
-      linkedPath: "other/deep/a.md",
-    });
-
-    // Then - no, with nothing probed
-    expect({ isNearest, probed }).toStrictEqual({
-      isNearest: false,
-      probed: [],
-    });
-  });
+describe("isInsideFolder", () => {
+  test.each([
+    { folder: "docs/d", isExpected: true, linkedPath: "docs/d/a.md" },
+    { folder: "docs/d", isExpected: true, linkedPath: "docs/d/sub/a.md" },
+    { folder: "docs/d", isExpected: false, linkedPath: "docs/dx/a.md" },
+    { folder: "docs/d", isExpected: false, linkedPath: "other/a.md" },
+    { folder: ".", isExpected: true, linkedPath: "docs/a.md" },
+  ])(
+    "says $isExpected for $linkedPath in $folder",
+    ({ isExpected, ...params }) => {
+      // Given/When/Then - in the folder or below it, by whole folder names
+      expect(isInsideFolder(params)).toBe(isExpected);
+    }
+  );
 });
 
 describe("resolveTarget", () => {

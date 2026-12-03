@@ -12,10 +12,7 @@ import { hasScheme } from "./markdown.ts";
 /** The file name of an index, which lists the records in its folder. */
 export const INDEX_FILE = "index.md";
 
-/**
- * Whether a path from the repo root is in a folder or one below it; never
- * an absolute path, whose walk up would end at `/`, not `.`.
- */
+/** Whether a path from the repo root is in a folder or one below it. */
 export function isInsideFolder(params: {
   /** The folder from the repo root, `.` for the root. @example "docs/d" */
   folder: string;
@@ -24,17 +21,16 @@ export function isInsideFolder(params: {
 }): boolean {
   const { folder, linkedPath } = params;
 
-  if (path.posix.isAbsolute(linkedPath)) {
-    return false;
-  }
-
   return folder === "." || linkedPath.startsWith(`${folder}/`);
 }
 
 /**
- * Whether this index is the nearest `index.md` to a linked path, the one that
- * would list a record there: the path is in its folder or one below, with no
- * `index.md` in a folder between.
+ * Whether this index is the nearest `index.md` to a linked path in its
+ * folder or one below, the one that would list a record there: no folder
+ * between has an `index.md`.
+ *
+ * - Check the path with `isInsideFolder` first: the walk up stops only at
+ *   the index's folder.
  */
 export function isNearestIndex(params: {
   /**
@@ -51,14 +47,14 @@ export function isNearestIndex(params: {
    */
   indexDir: string;
 
-  /** The linked path from the repo root. @example "docs/decisions/a.md" */
+  /**
+   * The linked path from the repo root, in the index's folder or below.
+   *
+   * @example "docs/decisions/a.md"
+   */
   linkedPath: string;
 }): boolean {
   const { doesExist, indexDir, linkedPath } = params;
-
-  if (!isInsideFolder({ folder: indexDir, linkedPath })) {
-    return false;
-  }
 
   for (
     let folder = path.posix.dirname(linkedPath);

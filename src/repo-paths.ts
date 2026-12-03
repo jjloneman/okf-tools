@@ -24,10 +24,7 @@ export const LINK_EXPLANATION =
  * The file names OKF reserves in a bundle, which are never records: the
  * listing and the update history.
  */
-export const RESERVED_FILES: ReadonlySet<string> = new Set([
-  "index.md",
-  "log.md",
-]);
+const RESERVED_FILES: ReadonlySet<string> = new Set(["index.md", "log.md"]);
 
 /**
  * Find the first bundle that holds a path from the repo root, at any depth.
@@ -108,6 +105,17 @@ export function isFile(filePath: string): boolean {
 }
 
 /**
+ * Whether a path's file name is a record's: an `.md`, other than `index.md`
+ * and `log.md`, which OKF reserves at every level.
+ */
+export function isRecordFileName(filePath: string): boolean {
+  return (
+    filePath.endsWith(".md") &&
+    !RESERVED_FILES.has(path.posix.basename(filePath))
+  );
+}
+
+/**
  * Whether a path from the repo root is named like a record: an `.md` at any
  * depth inside a bundle, other than `index.md` and `log.md`, which OKF
  * reserves at every level.
@@ -126,8 +134,7 @@ export function isRecordName(params: {
 
   return (
     bundleDirs.some((bundleDir) => isInsideBundle({ bundleDir, key })) &&
-    filePath.endsWith(".md") &&
-    !RESERVED_FILES.has(path.posix.basename(filePath))
+    isRecordFileName(filePath)
   );
 }
 

@@ -36,14 +36,16 @@ describe("findRepoRoot when git can't run", () => {
 
   test.each([
     {
-      description: "no stderr, status, or signal",
-      error: new Error("Command failed: git rev-parse --show-toplevel"),
-      expected: "git failed",
+      description: "no stderr, status, or signal, such as EACCES",
+      error: Object.assign(new Error("spawnSync git EACCES"), {
+        code: "EACCES",
+      }),
+      expected: "spawnSync git EACCES",
     },
     {
       description: "a thrown value that isn't an Error",
       error: "boom",
-      expected: "git failed",
+      expected: "boom",
     },
     {
       description: "a blank stderr and a signal",

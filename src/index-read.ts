@@ -7,8 +7,6 @@
  *   `writeTagIndex`, and kept as one piece written as is.
  */
 
-import path from "node:path";
-
 import type { IndexRecord } from "./index-sync.ts";
 import type { BodyLine } from "./markdown.ts";
 
@@ -19,7 +17,7 @@ import {
 } from "./index-links.ts";
 import { DEFAULT_STYLE, writeTagIndex } from "./index-write.ts";
 import { splitLines } from "./markdown.ts";
-import { RESERVED_FILES } from "./repo-paths.ts";
+import { isRecordFileName } from "./repo-paths.ts";
 
 /** A piece of the body: a line kept as is, or a run of record lines. */
 export type BodyPiece =
@@ -466,8 +464,7 @@ function readItem(params: {
   // and neither was a gone `index.md` or `log.md`.
   const isGone =
     record === undefined &&
-    linkedPath.endsWith(".md") &&
-    !RESERVED_FILES.has(path.posix.basename(linkedPath)) &&
+    isRecordFileName(linkedPath) &&
     isInsideFolder({ folder: indexDir, linkedPath }) &&
     !doesExist(linkedPath) &&
     isNearestIndex({ doesExist, indexDir, linkedPath });

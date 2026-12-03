@@ -558,5 +558,5 @@ function describeSilentFailure(error: unknown): string {
 
   return typeof status === "number"
     ? `git exited with status ${String(status)}`
-    : "git failed";
+    : describeError(error);
 }
