@@ -95,6 +95,7 @@ describe("bin", () => {
     expect(run).toHaveBeenCalledWith({
       args: process.argv.slice(2),
       cwd: initCwd,
+      input: process.stdin,
       isInteractive: true,
       program: "okf-verify",
     });

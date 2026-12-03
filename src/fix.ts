@@ -13,6 +13,11 @@
  * - An unlinked issue in a record's body is linked reference-style by
  *   `linkIssues`, before the frontmatter fixes, which read its result.
  *
+ * - A `sources` path gone since git renamed it with no change, which `T008`
+ *   reports, is pointed at the new path by `citeRenamedSources`, before the
+ *   house rules' frontmatter fixes; it edits neither `generated` nor
+ *   `status`, as the re-stamp exceptions allow.
+ *
  * - An index's fix writes the index the finding judged whole, as `okf index`
  *   would, so its other stale lines and its tag index are synced too.
  *
@@ -27,6 +32,7 @@ import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { formatRecord } from "./frontmatter/format.ts";
+import { citeRenamedSources } from "./frontmatter/sources.ts";
 import { judgeIndexes } from "./house-rules.ts";
 import { planIndexSyncs } from "./index-command.ts";
 import { linkIssues } from "./issue-links.ts";
@@ -34,6 +40,7 @@ import { describeError } from "./output.ts";
 import { findLinkedPath } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { isRecordUnchanged } from "./repo.ts";
+import { listRenamedSources } from "./source-rules.ts";
 
 /** What the fixes did: the files written, and the ones that couldn't be. */
 export type FixResult = {
@@ -60,10 +67,16 @@ const INDEX_RULES: Readonly<Record<IndexDrift["kind"], keyof HouseRules>> = {
   stale: "index-entry-stale",
 };
 
-/** The house rules whose findings a record's own fixes clear. */
-const RECORD_RULES: ReadonlySet<string> = new Set<keyof HouseRules>([
+/**
+ * The rules whose findings a record's own fixes clear: the house rules with
+ * a fix, and `T008` for a source renamed with no change.
+ */
+const RECORD_RULES: ReadonlySet<string> = new Set<
+  "source-gone" | keyof HouseRules
+>([
   "issue-links",
   "key-order",
+  "source-gone",
   "sources-sorted",
   "tags-layout",
   "tags-sorted",
@@ -230,9 +243,10 @@ function findWriteProblem(params: {
 }
 
 /**
- * Plan each record's fixes from its findings: link its issues, sort its tags,
- * write them as a block list, sort its sources, and order its keys, each as
- * its rule's options say.
+ * Plan each record's fixes from its findings: link its issues, cite its
+ * renamed sources where they are now, sort its tags, write them as a block
+ * list, sort its sources, and order its keys, each as its rule's options
+ * say.
  *
  * - `tags-layout` has a fix only for `block`; a flow list stays a finding.
  *
@@ -296,6 +310,18 @@ function planRecordFixes(params: {
         text = linked.value;
       } else {
         refusals.push(`${filePath}: ${linked.reason}`);
+      }
+    }
+
+    if (rules.has("source-gone")) {
+      const renames = listRenamedSources(file);
+      const cited =
+        renames.size === 0 ? undefined : citeRenamedSources({ renames, text });
+
+      if (cited?.isOk === true) {
+        text = cited.text;
+      } else if (cited !== undefined) {
+        refusals.push(`${filePath}: ${cited.reason}`);
       }
     }
 

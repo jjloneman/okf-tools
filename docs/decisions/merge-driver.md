@@ -30,9 +30,9 @@ sources:
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T03:54:15Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:46:48Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:29:43Z }
-x-okf-restamp-reason: src/git.ts changed
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps

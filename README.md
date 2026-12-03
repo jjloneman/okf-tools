@@ -50,6 +50,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - [🏠 House rules](#-house-rules)
 - [🧭 Agents](#-agents)
   - [🧩 Skills](#-skills)
+  - [🪝 Claude Code hook](#-claude-code-hook)
 - [🏷️ Writing tags](#️-writing-tags)
   - [🎯 Choosing tags](#-choosing-tags)
   - [🔢 Listing tags](#-listing-tags)
@@ -149,6 +150,9 @@ pnpm exec okf init --bundle docs/decisions --by human:jjloneman
 # Refresh them after an upgrade; the config is kept
 pnpm exec okf init
 
+# Also check each record right after Claude Code edits it
+pnpm exec okf init --claude-hook
+
 # In every other clone: turn the merge driver on, writing no file
 pnpm exec okf init --git-config-only
 
@@ -170,13 +174,16 @@ pnpm exec okf init --check --no-git-config
   - Every Markdown file in the bundle is named, at any depth, its `index.md` included, which the driver merges as git would.
   - A line outside the markers that sets `merge` for the same pattern, or for `<bundle>/*.md`, to anything but `merge=okf` is refused, and nothing is written: someone chose that driver.
   - A bundle path is escaped and quoted as git reads it, so a wildcard, a quote, a space or a leading `!` in it matches itself.
+- **With `--claude-hook`, it adds [`okf hook`](#-claude-code-hook) to `.claude/settings.json`**, so Claude Code shows the agent what `okf check` finds in a record right after it edits one.
+  - It's off by default, since the settings file is shared by everyone who runs Claude Code in the repo.
+  - Settings that already hold the hook are always refreshed, and every other setting and hook is kept.
 - **It sets `merge.okf.name` and `merge.okf.driver` in the clone's git config**, after the files, since git never reads them from the repo.
   - The driver runs `node_modules/.bin/okf`, or, when the `okf` running is a file in the repo outside `node_modules`, as in okf-tools' own clone, `node <that file>`.
   - It first runs that command with `--version`, and when that fails, such as before an install or with no `node` on `PATH`, it runs `git merge-file` instead, so the record gets git's own markers rather than the current side with none.
   - The driver is set before the name, since git refuses to merge at all when a clone has the name and no driver.
   - git runs a merge driver from the top of the working tree, so the relative path works in a linked worktree too.
   - `--no-git-config` leaves the git config alone, as in CI or a read-only clone; `--git-config-only` sets only it, writing no file, as in a `prepare` script.
-- **`--check` writes nothing**, and exits `1` when a block, a skill or the `.gitattributes` lines are missing or out of date, a block's markers are malformed, a skill there isn't its own, or the clone's git config is unset or differs.
+- **`--check` writes nothing**, and exits `1` when a block, a skill, the `.gitattributes` lines, or under `--claude-hook` the hook, are missing or out of date, a block's markers are malformed, a skill there isn't its own, or the clone's git config is unset or differs.
   - `--no-git-config` skips the git config, as a CI clone never has it, and `--git-config-only` checks only it.
 - It never commits: review what it wrote, then commit it.
 - Exit codes: `0` worked or up to date, `1` failed or out of date.
@@ -557,6 +564,8 @@ pnpm okf format
   - An edit to the record that changes neither, such as to `tags` alone or an `okf format`, doesn't count as having seen the file, and neither does a merge that only took one side's re-stamp. A commit that added the record counts, a `git mv` included, since git's history of a path doesn't follow a rename.
   - While the record's own `generated` or `verified` differs from `HEAD`'s, both readable, as an uncommitted re-stamp from `okf touch` leaves it, uncommitted changes to the file don't count, and a commit counts only when it's also later than both `generated.at` and the latest sign-off; a record no commit re-stamped or signed off, such as one not committed yet, is judged by that time alone. An uncommitted edit that changes neither, such as an `okf format` fix, is judged as its commit will be.
   - A JavaScript or TypeScript file (`.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`) that those commits changed only in where its named imports come from doesn't count, so moving or renaming a module doesn't warn. A name added, removed, bound to another name, or changed between a type and a value still counts, and so do imports that run in another order, a name moved to a module that isn't the old one moved whole, as a split of a module makes, an import moved into the code, a side-effect import, an `export … from` re-export, a dynamic `import()`, uncommitted changes, and a file that can't be parsed.
+  - A file git renamed with no change, from a path the record cited at its newest re-stamp or sign-off, doesn't count either. `T008` on the old path names the new one, and `okf format` cites it there, keeping `generated` and `status`, so a signed-off record stays signed off.
+  - A rename with any change still counts, and so does a move git hasn't been told of with `git mv` or `git add`, whose new path is untracked, and any rename in a history with a merge, where the newest re-stamp isn't the only one the record was written against.
   - It works at file level, so it stays a warning: whether the prose still holds is the reviewer's call.
   - It reads the history git has, so in CI fetch it all, as for `T006`: in a shallow checkout the oldest commit seems to change every file, the record included, so it doesn't count.
 - **`--changed` reports only on the files changed since the base branch**, from the branch diff and `git status`, and on the records whose `sources` cite a file the branch changed, for a pull request's check. Without a base to diff against, it says so on stderr and reports on uncommitted changes alone.
@@ -733,8 +742,8 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 | T004 | `verified-ahead`   | warning                  | A `verified[].at` later than now, which would hide every change until then.                                                                                                                                                                                |
 | T005 | `self-verified`    | warning                  | A current sign-off by the actor in `generated.by`, so no one else has checked the record.                                                                                                                                                                  |
 | T006 | `unstamped-change` | error                    | A body changed since the base branch under a sign-off the base already held that still counts.                                                                                                                                                             |
-| T007 | `source-changed`   | warning                  | A file in the repo that `sources` cites, changed beyond where its named imports come from, in a commit outside the history of the record's re-stamps and sign-offs.                                                                                        |
-| T008 | `source-gone`      | error                    | A file in the repo that `sources` cites, which git history has but the working tree doesn't.                                                                                                                                                               |
+| T007 | `source-changed`   | warning                  | A file in the repo that `sources` cites, changed beyond where its named imports come from or a rename with no change, in a commit outside the history of the record's re-stamps and sign-offs.                                                             |
+| T008 | `source-gone`      | error                    | A file in the repo that `sources` cites, which git history has but the working tree doesn't, naming the new path when git renamed it with no change.                                                                                                       |
 
 ### 🏠 House rules
 
@@ -793,7 +802,7 @@ pnpm okf check --fix
 pnpm okf format --changed
 ```
 
-`okf check --fix`, or `okf format`, fixes the house-rule findings that have one obvious fix, then reports what's left, with the exit code `okf check` would give.
+`okf check --fix`, or `okf format`, fixes the house-rule findings that have one obvious fix, and a `T008` that names where git renamed a source with no change, then reports what's left, with the exit code `okf check` would give.
 
 ```text
 [okf] Fixed docs/decisions/a.md.
@@ -801,16 +810,17 @@ pnpm okf format --changed
 [okf] 12 files checked: 0 errors, 0 warnings, 0 info.
 ```
 
-| Rule                  | Fix                                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------ |
-| `tags-sorted`         | Sorts `tags` in place, flow or block, keeping each tag's quotes.                           |
-| `tags-layout`         | With `block`, rewrites a flow list as a block list; a comment after it moves to `tags:`.   |
-| `sources-sorted`      | Sorts `sources` by `id`, moving each entry as written, comments inside it included.        |
-| `key-order`           | Moves each top-level key, with its lines, into the order `order` lists.                    |
-| `index-entry-missing` | Writes the record's nearest `index.md` as `okf index` would.                               |
-| `index-entry-stale`   | The same.                                                                                  |
-| `index-entry-order`   | The same.                                                                                  |
-| `issue-links`         | Writes each bare `#N` as `[#N]`, and defines `[#N]: <url>N` once at the end of the record. |
+| Rule                  | Fix                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| `tags-sorted`         | Sorts `tags` in place, flow or block, keeping each tag's quotes.                              |
+| `tags-layout`         | With `block`, rewrites a flow list as a block list; a comment after it moves to `tags:`.      |
+| `sources-sorted`      | Sorts `sources` by `id`, moving each entry as written, comments inside it included.           |
+| `key-order`           | Moves each top-level key, with its lines, into the order `order` lists.                       |
+| `index-entry-missing` | Writes the record's nearest `index.md` as `okf index` would.                                  |
+| `index-entry-stale`   | The same.                                                                                     |
+| `index-entry-order`   | The same.                                                                                     |
+| `issue-links`         | Writes each bare `#N` as `[#N]`, and defines `[#N]: <url>N` once at the end of the record.    |
+| `source-gone`         | Points the `resource` at the path git renamed the file to with no change, keeping its quotes. |
 
 - **It fixes only what `okf check` reported**, so `okf.rules` and `okf.exclude` decide what it touches.
   - Under `--changed`, it fixes the files the branch changed, the indexes that list them, and the records reported for citing a changed file.
@@ -828,7 +838,8 @@ pnpm okf format --changed
   - keys with a comment line between two of them;
   - an issue whose `[#N]` is defined already as a link somewhere else, or whose definition would land in a code block or a comment left open;
   - an issue whose brackets could change the text around it: right after a `\`, a `!` or a `]`, right before a `(` or a `[`, before a `:` at the start of a line, on a line indented as code, inside other brackets, inside an HTML block, or inside a tag that runs past its line;
-  - an issue in a record whose sign-off still counts: re-stamp it with `okf touch`, run `okf format` again, and sign it off again.
+  - an issue in a record whose sign-off still counts: re-stamp it with `okf touch`, run `okf format` again, and sign it off again;
+  - a renamed source's `resource` that an alias names, that carries an anchor, or that's a block scalar, or a new path with a character other than a letter, a digit, `_`, `-`, `.` or `/`, which `T008` names from the repo root instead.
 - **It writes as `okf verify` does:** never through a symlink, only over a file still holding the text it checked, and all or nothing.
 - **Prettier leaves its output alone,** at Prettier's defaults, so a repo can run both.
 - **Under `--format json`**, the fixes print on stderr and the report of what's left on stdout.
@@ -852,9 +863,10 @@ The Markdown files in the bundles that `okf.bundles` lists in `package.json` are
 - **Start a new record with `okf new <record> --type <type> --by <producer>/<version>`**, such as `--by claude-code/2.1.316`, which writes it as `status: draft` with `generated` stamped from the clock, and lists it in its index; then write its body.
 - **List in `sources` each repo file or folder a record was written from**, with `resource` relative to the record's folder, such as `../../src/git.ts`, and footnote each claim it rests on with a footnote whose label is the source's `id`, such as `[^git]`, so `okf check` warns when a cited file changes after the record was written or signed off.
   - Cite files, or a folder only when the record covers all of it, and leave out a file nearly every change touches, such as `package.json`, which would warn on every release.
-- **When you edit a record, other than an edit that changes only its `tags`, the order of its `sources`, the order of its top-level keys, or several of these, re-stamp it with `okf touch <record>... --by <producer>/<version> --draft`**, which sets `generated` from the clock and a `stable` one back to `status: draft`, keeping its `verified` entry, so it shows as changed until it's signed off again.
+- **When you edit a record, other than an edit that changes only its `tags`, the order of its `sources`, the order of its top-level keys, a path in its `sources` that follows its file's rename with no change, or several of these, re-stamp it with `okf touch <record>... --by <producer>/<version> --draft`**, which sets `generated` from the clock and a `stable` one back to `status: draft`, keeping its `verified` entry, so it shows as changed until it's signed off again.
   - A reorder of `sources` keeps `generated` and `status`, since a footnote cites its source by `id`, so the order changes no claim. Adding, removing, or editing an entry is re-stamped as usual.
   - A reorder of the top-level keys, such as `okf format` makes under the `key-order` house rule, keeps them too, since a key means the same wherever it sits.
+  - A path in `sources` that follows its file's rename with no change keeps them too, since the file says what it said; `okf format` writes it when `okf check` reports `T008` with the new path, and when `T008` says to cite it by hand, change only that path. A rename with any change is re-stamped as usual.
   - Never type `generated.at` by hand; a wrong time makes a record look changed, or not.
 - **Never add or change a `verified` entry yourself.** Signing a record off is the person's call.
 - **Verify only when the person asks you to**, with `okf verify --yes <record>...`, naming the files they approved.
@@ -870,7 +882,7 @@ The Markdown files in the bundles that `okf.bundles` lists in `package.json` are
   - Never add a near-duplicate of a tag the bundle has, such as its plural or another spelling.
 - **Write `tags` as a block list**, one `- tag` per line, sorted, in kebab-case, even where upstream's examples show a one-line `[a, b]` list, which okf-tools reads as the same tags.
 - **A change to `tags` alone keeps `generated` and `status`**, so a signed-off record stays signed off: don't run `okf touch` for it.
-  - Any other change in the same edit, to the body or another field, `title` and `description` included, is re-stamped as usual, apart from a reorder of `sources` or of the top-level keys.
+  - Any other change in the same edit, to the body or another field, `title` and `description` included, is re-stamped as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path that follows its file's rename with no change.
   - Run `okf index` after it, which syncs each tag index.
 - **Where `okf.rules` in `package.json` turns on a tag rule, it wins over these:**
   - `tags-count`'s `min` and `max` replace 5 to 10;
@@ -902,6 +914,42 @@ The agent signs as the person (the configured `okf.verifiedBy`), since the appro
 
 The full reasoning is in [Which skills okf-tools ships, and how okf init installs them](docs/decisions/skills.md).
 
+### 🪝 Claude Code hook
+
+`okf init --claude-hook` adds a [`PostToolUse` hook](https://code.claude.com/docs/en/hooks#posttooluse) to `.claude/settings.json`, so an agent learns of a broken rule as soon as it writes a record, not at its next `okf check` or in CI:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "if [ -x \"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/okf ]; then \"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/okf hook; fi # okf init --claude-hook",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write"
+      }
+    ]
+  }
+}
+```
+
+- **After each `Edit` or `Write`, Claude Code runs `okf hook`**, which reads the tool's JSON on stdin and checks the file it wrote, when that file is a Markdown file in a bundle that `okf check` reads.
+  - It shows the agent each error and warning `okf check`'s rules find in that file, but the draft notice, since an agent writes every record as a draft; after an edit to an `index.md`, the index rules' findings on the records it lists.
+  - A cited file whose history git can't read is shown apart, as something to tell you about, not to fix.
+  - It prints nothing for any other file, for a file in another repository than the project's (a linked worktree of it counts as the project), or when there's nothing to fix.
+  - It reads only that file's cited sources' history, so a check takes about a second.
+- **It reports and never blocks**: the edit stays, and the findings reach the agent beside the tool's result.
+  - It exits `1` only when it can't read its input or the bundles, such as a bundle folder that's missing, which Claude Code shows you as a hook error, and the agent goes on. An `okf` config it can't read is left to `okf check`.
+  - Run by hand in a terminal, it says it's for Claude Code and exits `1`, rather than waiting for input.
+- **It runs the bin only once it's installed**, so a fresh clone doesn't show a hook error after every edit; `okf init` says so when it isn't installed yet.
+- **`okf init` finds the hook again by the `# okf init --claude-hook` comment** at the end of its command, refreshes that command in place, and leaves its matcher, its timeout and every other hook as they are; a second okf hook, as merged settings can hold, is dropped.
+
+The full reasoning is in [How okf hook checks a record after Claude Code edits it](docs/decisions/claude-hook.md).
+
 ## 🏷️ Writing tags
 
 Write a record's `tags` as a block list, one tag per line:
@@ -926,7 +974,7 @@ The full reasoning is in [How a record's tags are laid out](docs/decisions/tags-
   - The agent block, `okf guide`, and the `okf-record` skill all print the same tag rules.
 - **A change to `tags` alone keeps `generated` and `status`**, so retagging a signed-off record leaves it signed off.
   - Tags help a reader find a record; they don't change what it says.
-  - Any other change in the same edit, `title` and `description` included, is re-stamped with `okf touch` as usual, apart from a reorder of `sources` or of the top-level keys.
+  - Any other change in the same edit, `title` and `description` included, is re-stamped with `okf touch` as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path that follows its file's rename with no change.
 - **`okf-record` audits a bundle's tags** when asked:
   - it finds records outside 5 to 10 tags, from the [`tags-count`](#-house-rules) house rule when it's on;
   - it proposes each fuller list in one table, and writes only the ones the person approves;

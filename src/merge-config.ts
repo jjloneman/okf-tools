@@ -66,10 +66,41 @@ const FALLBACK_MERGE =
   "git merge-file --marker-size=%L -L %X -L %S -L %Y %A %O %B";
 
 /** The package's bin from the repo root, which every package manager links. */
-const PACKAGE_BIN = "node_modules/.bin/okf";
+export const PACKAGE_BIN = "node_modules/.bin/okf";
 
 /** A word the shell reads as itself, needing no quotes. */
 const PLAIN_WORD = /^[\w./@+-]+$/u;
+
+/**
+ * Find the running `okf` entry's path from the repo root when it's the
+ * repo's own source, as in okf-tools' own clone.
+ *
+ * - The entry is compared by its real path, as the disk spells it, since
+ *   node keeps the case a path was typed in on a case-insensitive disk.
+ *
+ * @returns the entry, with `/` separators, or `undefined` when it's outside
+ *   the repo or in `node_modules`, so okf runs as the package's bin.
+ */
+export function findSourceEntry(params: {
+  /** The `okf` entry that's running. @example "/repo/src/okf-bin.ts" */
+  binPath: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): string | undefined {
+  const { binPath, repoRoot } = params;
+  const relative = path.relative(
+    realpathSync.native(repoRoot),
+    readRealPath(binPath)
+  );
+  const parts = relative.split(path.sep);
+
+  return path.isAbsolute(relative) ||
+    parts[0] === ".." ||
+    parts.includes("node_modules")
+    ? undefined
+    : parts.join("/");
+}
 
 /**
  * Plan the settings that turn the driver on, each with the clone's value.
@@ -103,19 +134,21 @@ export function planMergeSettings(params: {
   }));
 }
 
-/** Quote a word for the shell git runs the driver through, `'` and all. */
-function quoteForShell(word: string): string {
+/**
+ * Quote a word for a shell, `'` and all, unless it needs no quotes: the
+ * shell git runs the driver through, or the one Claude Code runs a hook in.
+ */
+export function quoteForShell(word: string): string {
+  if (PLAIN_WORD.test(word)) {
+    return word;
+  }
+
   return `'${word.replaceAll("'", String.raw`'\''`)}'`;
 }
 
 /**
- * The command that runs okf in the clone.
- *
- * - `node <entry>` when the running entry is a file in the repo outside
- *   `node_modules`, as in okf-tools' own clone; otherwise the package's bin.
- *
- * - The entry is compared by its real path, as the disk spells it, since
- *   node keeps the case a path was typed in on a case-insensitive disk.
+ * The command that runs okf in the clone: `node <entry>` when the running
+ * entry is the repo's own source, otherwise the package's bin.
  */
 function readLauncher(params: {
   /** The `okf` entry that's running. @example "/repo/src/okf-bin.ts" */
@@ -124,24 +157,9 @@ function readLauncher(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string {
-  const { binPath, repoRoot } = params;
-  const relative = path.relative(
-    realpathSync.native(repoRoot),
-    readRealPath(binPath)
-  );
-  const parts = relative.split(path.sep);
+  const entry = findSourceEntry(params);
 
-  if (
-    path.isAbsolute(relative) ||
-    parts[0] === ".." ||
-    parts.includes("node_modules")
-  ) {
-    return PACKAGE_BIN;
-  }
-
-  const entry = parts.join("/");
-
-  return `node ${PLAIN_WORD.test(entry) ? entry : quoteForShell(entry)}`;
+  return entry === undefined ? PACKAGE_BIN : `node ${quoteForShell(entry)}`;
 }
 
 /** A path as the disk spells it, or as given when it doesn't exist. */

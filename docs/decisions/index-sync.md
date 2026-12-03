@@ -43,8 +43,9 @@ sources:
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T03:56:00Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:46:49Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:42:24Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf index keeps an index.md in step with its records
