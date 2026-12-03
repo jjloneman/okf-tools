@@ -6,13 +6,13 @@
  * - The tag index is rewritten as it's read, with `index-write.ts`'s
  *   `writeTagIndex`, and kept as one piece written as is.
  */
-import path from "node:path";
 
 import type { IndexRecord } from "./index-sync.ts";
 import type { BodyLine } from "./markdown.ts";
 
+import { isNearestIndex, resolveTarget } from "./index-links.ts";
 import { DEFAULT_STYLE, writeTagIndex } from "./index-write.ts";
-import { hasScheme, splitLines } from "./markdown.ts";
+import { splitLines } from "./markdown.ts";
 
 /** A piece of the body: a line kept as is, or a run of record lines. */
 export type BodyPiece =
@@ -168,9 +168,6 @@ type ItemGroups = {
   target: string;
 };
 
-/** The file name of an index, which lists the records in its folder. */
-export const INDEX_FILE = "index.md";
-
 /**
  * A top-level list item opening with a link: its indent, marker, link text,
  * target, and the rest of the line.
@@ -242,8 +239,8 @@ export function listLinkedKeys(params: {
     const linkedPath =
       target === undefined ? undefined : resolveTarget({ indexDir, target });
 
-    // A link to nothing on disk, in any case, lists no record: its line is
-    // dropped as gone.
+    // A link to nothing on disk, in any case, lists no record, whether its
+    // line is dropped as gone or kept for a nearer index.
     if (
       linkedPath !== undefined &&
       (recordPaths.has(linkedPath) || doesExist(linkedPath))
@@ -311,6 +308,22 @@ export function readPieces(params: {
 }): BodyPiece[] {
   const { body, masked, region } = params;
   const byPath = new Map(params.records.map((record) => [record.path, record]));
+  const existing = new Map<string, boolean>();
+
+  // Each gone line probes the folders above it, so a path is probed once.
+  const doesExist = (filePath: string): boolean => {
+    const wasFound = existing.get(filePath);
+
+    if (wasFound !== undefined) {
+      return wasFound;
+    }
+
+    const isFound = params.doesExist(filePath);
+
+    existing.set(filePath, isFound);
+
+    return isFound;
+  };
   const pieces: BodyPiece[] = [];
   const queue = splitLines(body);
   let offset = 0;
@@ -348,7 +361,7 @@ export function readPieces(params: {
       continue;
     }
 
-    const item = readItem({ ...params, byPath, line });
+    const item = readItem({ ...params, byPath, doesExist, line });
 
     if (item === undefined) {
       pieces.push({ kind: "line", line });
@@ -398,48 +411,6 @@ export function readPieces(params: {
 
   // A run whose every line was dropped writes nothing, and keeps no ending.
   return pieces.filter((piece) => piece.kind !== "run" || piece.items.length);
-}
-
-/**
- * Whether this index is the nearest `index.md` to a linked path, the one that
- * would list a record there: the path is in its folder or one below, with no
- * `index.md` in a folder between.
- */
-function isNearestIndex(params: {
-  /**
-   * Whether a path from the repo root exists on disk.
-   *
-   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
-   */
-  doesExist: (filePath: string) => boolean;
-
-  /**
-   * The index's folder from the repo root, `.` for the root.
-   *
-   * @example "docs/decisions"
-   */
-  indexDir: string;
-
-  /** The linked path from the repo root. @example "docs/decisions/a.md" */
-  linkedPath: string;
-}): boolean {
-  const { doesExist, indexDir, linkedPath } = params;
-
-  if (indexDir !== "." && !linkedPath.startsWith(`${indexDir}/`)) {
-    return false;
-  }
-
-  for (
-    let folder = path.posix.dirname(linkedPath);
-    folder !== indexDir;
-    folder = path.posix.dirname(folder)
-  ) {
-    if (doesExist(path.posix.join(folder, INDEX_FILE))) {
-      return false;
-    }
-  }
-
-  return true;
 }
 
 /**
@@ -518,47 +489,6 @@ function readItem(params: {
     separator: SEPARATOR.exec(rest)?.[0] ?? DEFAULT_STYLE.separator,
     target,
   };
-}
-
-/**
- * Resolve a link target to a path from the repo root, or `undefined` for one
- * that names no file in the repo: a URL, an absolute path, a bare fragment,
- * or one that climbs out of it.
- */
-function resolveTarget(params: {
-  /**
-   * The index's folder from the repo root, `.` for the root.
-   *
-   * @example "docs/decisions"
-   */
-  indexDir: string;
-
-  /**
-   * The link target as written, which may be in angle brackets.
-   *
-   * @example "a.md"
-   */
-  target: string;
-}): string | undefined {
-  const { indexDir } = params;
-  const target = params.target.replace(/^<(?<inner>.*)>$/u, "$<inner>");
-  const filePart = target.replace(/[#?].*$/u, "");
-
-  if (filePart === "" || filePart.startsWith("/") || hasScheme(filePart)) {
-    return undefined;
-  }
-
-  let decoded: string;
-
-  try {
-    decoded = decodeURIComponent(filePart);
-  } catch {
-    decoded = filePart;
-  }
-
-  const resolved = path.posix.normalize(path.posix.join(indexDir, decoded));
-
-  return resolved === ".." || resolved.startsWith("../") ? undefined : resolved;
 }
 
 /**

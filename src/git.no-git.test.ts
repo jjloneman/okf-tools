@@ -3,9 +3,15 @@ import { describe, expect, test, vi } from "vitest";
 import { findRepoRoot } from "./git.ts";
 
 /** Holds the error the mocked `execFileSync` throws; each test sets it. */
-const { failure } = vi.hoisted(() => ({
-  failure: { error: new Error("unset") },
-}));
+const { failure } = vi.hoisted(() => {
+  /** What the mocked `execFileSync` throws. */
+  const holder: {
+    /** The thrown value, not always an Error. @example `new Error("x")` */
+    error: unknown;
+  } = { error: new Error("unset") };
+
+  return { failure: holder };
+});
 
 // Stands in for git failing in ways no real test machine shows.
 vi.mock(import("node:child_process"), () => ({
@@ -28,27 +34,43 @@ describe("findRepoRoot when git can't run", () => {
     });
   });
 
-  test("names the error when git printed nothing", () => {
-    // Given - a failure with no stderr
-    failure.error = new Error("killed");
+  test.each([
+    {
+      description: "no stderr, status, or signal",
+      error: new Error("Command failed: git rev-parse --show-toplevel"),
+      expected: "git failed",
+    },
+    {
+      description: "a thrown value that isn't an Error",
+      error: "boom",
+      expected: "git failed",
+    },
+    {
+      description: "a blank stderr and a signal",
+      error: Object.assign(new Error("Command failed"), {
+        signal: "SIGTERM",
+        status: null,
+        stderr: " \n",
+      }),
+      expected: "git was stopped by SIGTERM",
+    },
+    {
+      description: "an empty stderr and an exit status",
+      error: Object.assign(new Error("Command failed"), {
+        signal: null,
+        status: 3,
+        stderr: "",
+      }),
+      expected: "git exited with status 3",
+    },
+  ])("says how git failed with $description", ({ error, expected }) => {
+    // Given - git failing without printing why
+    failure.error = error;
 
-    // When/Then - the error's own message
+    // When/Then - the signal or status named, never a blank reason
     expect(findRepoRoot("/")).toStrictEqual({
       isOk: false,
-      reason: "Couldn't find the repo root: killed",
-    });
-  });
-
-  test("names the error when git's stderr is blank", () => {
-    // Given - a failure whose stderr holds only whitespace, as from a signal
-    failure.error = Object.assign(new Error("killed by SIGTERM"), {
-      stderr: " \n",
-    });
-
-    // When/Then - the error's own message, not a blank reason
-    expect(findRepoRoot("/")).toStrictEqual({
-      isOk: false,
-      reason: "Couldn't find the repo root: killed by SIGTERM",
+      reason: `Couldn't find the repo root: ${expected}`,
     });
   });
 });

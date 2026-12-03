@@ -316,6 +316,31 @@ describe("syncIndex", () => {
       expect(synced).toBe("- [A](a.md) - The first.\n");
     });
 
+    test("probes each folder once for gone lines that share it", () => {
+      // Given - two gone lines in the same subfolder, and a counting probe
+      const text = "- [X](archive/x.md)\n- [Y](archive/y.md)\n- [A](a.md)\n";
+      const probed: string[] = [];
+
+      // When - syncing it
+      const synced = sync(text, {
+        doesExist: (filePath) => {
+          probed.push(filePath);
+
+          return false;
+        },
+        records: [A],
+      });
+
+      // Then - both dropped, and the subfolder's index.md probed once
+      expect({
+        probed: probed.filter((p) => p.endsWith("archive/index.md")),
+        synced,
+      }).toStrictEqual({
+        probed: ["docs/decisions/archive/index.md"],
+        synced: "- [A](a.md) - The first.\n",
+      });
+    });
+
     test("drops a gone record anywhere in a root index", () => {
       // Given - a root index linking to a gone record in a folder
       const text =
