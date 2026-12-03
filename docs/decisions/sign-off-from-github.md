@@ -37,8 +37,8 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:31:13Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:43:41Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:34:42Z }
 ---
 
