@@ -41,6 +41,9 @@ sources:
   - id: git
     resource: ../../src/git.ts
     title: src/git.ts, running git, its config and base ref, and commits
+  - id: git-blobs
+    resource: ../../src/git-blobs.ts
+    title: src/git-blobs.ts, a file's text at a commit, and its diff since
   - id: git-paths
     resource: ../../src/git-paths.ts
     title: src/git-paths.ts, the working tree and index reads
@@ -67,7 +70,7 @@ Between listing records and committing them, the interactive mode waits on a per
 
 ## Decision
 
-As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontmatter-edit], `meaning.ts`[^frontmatter-meaning], `layout.ts`[^frontmatter-layout], `read.ts`[^frontmatter-read], `shared.ts`[^frontmatter-shared], `src/git.ts`[^git], `src/git-paths.ts`[^git-paths], `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], and `src/repo-write.ts`[^repo-write]:
+As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontmatter-edit], `meaning.ts`[^frontmatter-meaning], `layout.ts`[^frontmatter-layout], `read.ts`[^frontmatter-read], `shared.ts`[^frontmatter-shared], `src/git.ts`[^git], `src/git-blobs.ts`[^git-blobs], `src/git-paths.ts`[^git-paths], `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], and `src/repo-write.ts`[^repo-write]:
 
 - **Targeted edits, never a YAML round-trip:** `status: draft` becomes `stable` (any other status is left alone), and the signer's `verified` entry is added or renewed. Nothing else in the record is reformatted.
   - As of 2026-11-12, fields are read with the `yaml` package's failsafe schema, and an edit replaces only the characters it changes, at the positions the parser reports.
@@ -178,6 +181,8 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [^frontmatter-shared]: `src/frontmatter/shared.ts`, the failsafe-schema parse and the positions the edits share.
 
 [^git]: `src/git.ts`, running git, its config and base ref, and commits.
+
+[^git-blobs]: `src/git-blobs.ts`, a file's text at a commit, and its diff since.
 
 [^git-paths]: `src/git-paths.ts`, the working tree and index reads.
 
