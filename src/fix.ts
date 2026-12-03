@@ -20,7 +20,7 @@
  *   file still holding the text the check read.
  */
 import type { CheckedBundle, CheckFinding } from "./check-engine.ts";
-import type { HouseRules } from "./house-rules.ts";
+import type { HouseRules } from "./house-rules-config.ts";
 import type { IndexDrift } from "./index-sync.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RecordEdit } from "./records.ts";

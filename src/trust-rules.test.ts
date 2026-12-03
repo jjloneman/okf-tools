@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { record } from "#test/repo";
+import { concept } from "#test/repo";
 
 import type { FileChange } from "./check-engine.ts";
 import type { DraftPolicy } from "./config.ts";
@@ -15,11 +15,6 @@ const GENERATED =
 
 /** A current sign-off by a person. */
 const SIGNED = "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]";
-
-/** A record of the type `Decision`, with more frontmatter lines. */
-function concept(lines: readonly string[]): string {
-  return record(["type: Decision", ...lines]);
-}
 
 /** Run `T001` over one record, `kb/a.md`, and keep each finding's facts. */
 function findFacts(params: {

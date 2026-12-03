@@ -24,7 +24,7 @@ import type {
   FileChange,
   RuleHit,
 } from "./check-engine.ts";
-import type { ParsedFile } from "./spec-rules.ts";
+import type { ParsedFile } from "./spec-readers.ts";
 
 import { readNodeLine } from "./check-engine.ts";
 import { readCitedSources } from "./cited-sources.ts";
@@ -39,7 +39,7 @@ import {
   readEvents,
   readParsed,
   withConcept,
-} from "./spec-rules.ts";
+} from "./spec-readers.ts";
 import { readChangedAt } from "./trust-rules.ts";
 
 /** The source rules, by code. */
