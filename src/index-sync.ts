@@ -339,24 +339,21 @@ function readIndex(params: SyncIndexParams):
     return { isOk: false, problem: region.problem };
   }
 
+  const indexDir = path.posix.dirname(indexPath);
+  const tagIndex = region.kind === "found" ? region : undefined;
   const pieces = readPieces({
     ...params,
     body,
-    indexDir: path.posix.dirname(indexPath),
+    indexDir,
     lineBreak,
     masked,
-    region: region.kind === "found" ? region : undefined,
+    region: tagIndex,
   });
 
   addMissingRecords({
     ...params,
     lineBreak,
-    linked: listLinkedKeys({
-      ...params,
-      indexDir: path.posix.dirname(indexPath),
-      masked,
-      region: region.kind === "found" ? region : undefined,
-    }),
+    linked: listLinkedKeys({ ...params, indexDir, masked, region: tagIndex }),
     pieces,
   });
 

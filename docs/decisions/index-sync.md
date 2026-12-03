@@ -44,7 +44,7 @@ A bundle's `index.md` repeats each record's title and description on one line, s
 
 ## Decision
 
-As of 2026-11-25, from `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since #200, `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts`:
+As of 2026-11-25, from `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since [#200], `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts`:
 
 - **Only record lines are rewritten:** a top-level list item that opens with a link to a record. Its link text becomes the `title`, escaped, or the file name with none; what follows becomes the `description` on one line, after the separator the line already uses.
   - The target, anything indented under the line, the frontmatter (such as a root index's `okf_version`), headings, prose, fenced code, and every other line are kept as written.
@@ -95,4 +95,5 @@ As of 2026-11-25, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 
 [^options-tags]: `src/options/tags.ts`, okf tags' flags and usage.
 
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#219]: https://github.com/jjloneman/okf-tools/issues/219

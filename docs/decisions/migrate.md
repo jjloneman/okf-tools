@@ -49,7 +49,7 @@ OKF v0.3 reads a path without a leading `/` from the folder of the file that hol
 
 ## Decision
 
-As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with `src/migrate-index.ts`[^migrate-index], `src/migrate-paths.ts`[^migrate-paths] and `src/migrate-edits.ts`[^migrate-edits]), `src/migrate.ts`[^migrate], `src/options.ts` (since #200, `src/options/migrate.ts`[^options-migrate]), and issue #59:
+As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with `src/migrate-index.ts`[^migrate-index], `src/migrate-paths.ts`[^migrate-paths] and `src/migrate-edits.ts`[^migrate-edits]), `src/migrate.ts`[^migrate], `src/options.ts` (since [#200], `src/options/migrate.ts`[^options-migrate]), and issue [#59]:
 
 - **A bare path that names a file only from the bundle root is rewritten**, in the same step as the version bump, to the shortest relative path that names the same file from its own folder.
   - It covers the path fields v0.3 lists[^okf-spec] and every Markdown link and link reference in a record's body, and in every other Markdown file in a subfolder that git doesn't ignore, such as a folder's `index.md` or `log.md`; a URL, a `/` path, a bare fragment, and a path opening with `./` or `../` read the same under both rules and are never touched, nor is a footnote or anything in fenced or inline code. A path's own `#fragment` or `?query` is kept.
@@ -103,4 +103,6 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 
 [^options-migrate]: `src/options/migrate.ts`, okf migrate's flags and usage.
 
+[#59]: https://github.com/jjloneman/okf-tools/issues/59
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#218]: https://github.com/jjloneman/okf-tools/issues/218
