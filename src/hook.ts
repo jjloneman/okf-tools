@@ -27,7 +27,7 @@ import { readBundles } from "./check-read.ts";
 import { formatFinding, listCheckRules } from "./check.ts";
 import { readRepoConfig, resolveBundleContext } from "./cli/context.ts";
 import { findRepoRoot, toPathKey, tryGit } from "./git.ts";
-import { INDEX_FILE } from "./index-command.ts";
+import { INDEX_FILE } from "./index-links.ts";
 import { HOOK_EVENT } from "./init-hook.ts";
 import { readPath } from "./json.ts";
 import { describeError, toTerminalLine } from "./output.ts";

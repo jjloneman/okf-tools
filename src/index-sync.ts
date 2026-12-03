@@ -21,6 +21,7 @@ import path from "node:path";
 import type { BodyPiece, RecordItem } from "./index-read.ts";
 
 import { findMarkedBlock } from "./agent-block.ts";
+import { rememberProbes } from "./index-links.ts";
 import { listLinkedKeys, readPieces } from "./index-read.ts";
 import {
   addMissingRecords,
@@ -208,7 +209,7 @@ export function findIndexDrift(params: SyncIndexParams):
 
     // The line that sorts before the one above it is the one that moved, so
     // it's the one named; a missing record is reported as missing instead,
-    // and a record linked twice stays where okf index leaves it.
+    // and a record linked twice ranks level, so it stays where it is.
     let above: IndexRecord | undefined;
     let firstOut: RecordItem | undefined;
 
@@ -216,7 +217,6 @@ export function findIndexDrift(params: SyncIndexParams):
       if (
         firstOut === undefined &&
         above !== undefined &&
-        above.path !== item.record.path &&
         compareRecords(above, item.record) > 0
       ) {
         firstOut = item;
@@ -255,8 +255,9 @@ export function findIndexDrift(params: SyncIndexParams):
  *   escaped as link text, then the separator the line already uses, then the
  *   description on one line.
  *
- * - A line linking to a Markdown file in the index's folder that no longer
- *   exists is dropped, since its record was removed.
+ * - A line linking to a gone Markdown file that this index would list is
+ *   dropped, since its record was removed: one in the index's folder, or in
+ *   a folder below with no `index.md` between.
  *
  * - A scoped record no line links to joins the first run of record lines, or
  *   a new list under the first heading, or at the end with none.
@@ -340,10 +341,12 @@ function readIndex(params: SyncIndexParams):
   }
 
   const indexDir = path.posix.dirname(indexPath);
+  const doesExist = rememberProbes(params.doesExist);
   const tagIndex = region.kind === "found" ? region : undefined;
   const pieces = readPieces({
     ...params,
     body,
+    doesExist,
     indexDir,
     lineBreak,
     masked,
@@ -353,7 +356,13 @@ function readIndex(params: SyncIndexParams):
   addMissingRecords({
     ...params,
     lineBreak,
-    linked: listLinkedKeys({ ...params, indexDir, masked, region: tagIndex }),
+    linked: listLinkedKeys({
+      ...params,
+      doesExist,
+      indexDir,
+      masked,
+      region: tagIndex,
+    }),
     pieces,
   });
 

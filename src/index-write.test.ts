@@ -3,7 +3,11 @@ import { describe, expect, test } from "vitest";
 import { A, B, C, INDEX_PATH, makeRecord, sync } from "#test/index-sync";
 
 import { syncIndex } from "./index-sync.ts";
-import { TAG_INDEX_END, TAG_INDEX_START } from "./index-write.ts";
+import {
+  compareRecords,
+  TAG_INDEX_END,
+  TAG_INDEX_START,
+} from "./index-write.ts";
 
 describe("syncIndex", () => {
   describe("missing records", () => {
@@ -256,5 +260,46 @@ describe("syncIndex", () => {
       // Then - refused, saying why
       expect(result).toStrictEqual({ isOk: false, problem });
     });
+  });
+});
+
+describe("compareRecords", () => {
+  test("ranks a record level with itself", () => {
+    // Given/When/Then - the same record both ways, so a stable sort keeps it
+    expect(compareRecords(B, B)).toBe(0);
+  });
+
+  test.each([
+    { description: "a lower title", expected: -1, left: A, right: B },
+    { description: "a higher title", expected: 1, left: B, right: A },
+    {
+      description: "the same title and a lower path",
+      expected: -1,
+      left: makeRecord({ path: "docs/decisions/a.md", title: "X" }),
+      right: makeRecord({ path: "docs/decisions/b.md", title: "X" }),
+    },
+    {
+      description: "the same title and a higher path",
+      expected: 1,
+      left: makeRecord({ path: "docs/decisions/b.md", title: "X" }),
+      right: makeRecord({ path: "docs/decisions/a.md", title: "X" }),
+    },
+  ])("orders $description", ({ expected, left, right }) => {
+    // Given/When/Then - the order by title, then by path
+    expect(compareRecords(left, right)).toBe(expected);
+  });
+
+  test("keeps two lines for one record, each with a child, in order", () => {
+    // Given - B listed twice, each line with its own note, around A and C
+    const text =
+      "- [C](c.md) - The third.\n- [B](b.md) - The second.\n  - First note.\n- [A](a.md) - The first.\n- [B](b.md) - The second.\n  - Second note.\n";
+
+    // When - syncing it
+    const synced = sync(text);
+
+    // Then - the run sorted, the two B lines in the order written
+    expect(synced).toBe(
+      "- [A](a.md) - The first.\n- [B](b.md) - The second.\n  - First note.\n- [B](b.md) - The second.\n  - Second note.\n- [C](c.md) - The third.\n"
+    );
   });
 });

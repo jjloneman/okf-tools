@@ -239,13 +239,15 @@ export function findRepoRoot(cwd: string): Outcome<string> {
     return { isOk: true, value };
   } catch (error) {
     const { code, stderr } = readGitFailure(error);
+    const detail = stderr?.trim() ?? "";
+    const cause = detail === "" ? describeSilentFailure(error) : detail;
 
     return {
       isOk: false,
       reason:
         code === "ENOENT"
           ? "git isn't installed, or isn't on PATH."
-          : `Couldn't find the repo root: ${stderr?.trim() ?? "git failed"}`,
+          : `Couldn't find the repo root: ${cause}`,
     };
   }
 }
@@ -538,4 +540,23 @@ export function writeConfigValue(params: {
       reason: `Couldn't set ${key}: ${describeGitFailure(error)}`,
     };
   }
+}
+
+/**
+ * Say how git failed when it printed nothing, such as when a signal stopped
+ * it, since Node's own message names only the command.
+ */
+function describeSilentFailure(error: unknown): string {
+  const signal: unknown =
+    error instanceof Error ? Reflect.get(error, "signal") : undefined;
+  const status: unknown =
+    error instanceof Error ? Reflect.get(error, "status") : undefined;
+
+  if (typeof signal === "string") {
+    return `git was stopped by ${signal}`;
+  }
+
+  return typeof status === "number"
+    ? `git exited with status ${String(status)}`
+    : describeError(error);
 }
