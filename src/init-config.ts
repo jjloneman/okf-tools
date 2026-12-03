@@ -1,0 +1,143 @@
+/*
+ * The `okf` block of `package.json` that `okf init` plans: the flags over
+ * what's there, written by position so every other byte is kept.
+ */
+import path from "node:path";
+
+import type { InitOptions } from "./options/init.ts";
+import type { Outcome } from "./outcome.ts";
+import type { Output } from "./output.ts";
+
+import {
+  describeBadActor,
+  describeNoBundles,
+  isActor,
+  isPlainObject,
+  readOkfConfig,
+  selectBundleDirs,
+} from "./config.ts";
+import { writeJsonMember } from "./json-member.ts";
+import { readRepoFile } from "./repo-file.ts";
+import { resolveBundleDirs } from "./repo-paths.ts";
+
+/** The `okf` config `okf init` plans, and the bundles it names. */
+export type PlannedConfig = {
+  /**
+   * The bundles' folders, from the repo root, with `/` separators.
+   *
+   * @example `["docs/decisions"]`
+   */
+  bundleDirs: string[];
+
+  /**
+   * The new `package.json` text, or `undefined` when it wouldn't change.
+   *
+   * @example `"{\n  \"okf\": { … }\n}\n"`
+   */
+  text: string | undefined;
+};
+
+/**
+ * Plan the `okf` block of `package.json`: the flags over what's there.
+ *
+ * - `--bundle` replaces `okf.bundles`, stored from the repo root; `--by`
+ *   replaces `okf.verifiedBy`. Every other key is kept, in its place, and
+ *   only the `okf` member's text changes (see `writeJsonMember`).
+ *
+ * - `package.json` is read as the instruction files are, so one linked from
+ *   outside the repo is refused rather than written through.
+ *
+ * - The bundles must exist inside the repo, as `okf verify` needs them; an
+ *   actor is optional, since `okf verify --by` can name one instead.
+ *
+ * @returns the new text, or `undefined` when the block wouldn't change, and
+ *   the bundles it names.
+ */
+export function planConfig(params: {
+  /** The directory the command was run from. @example "/repo" */
+  cwd: string;
+  /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
+  options: InitOptions;
+  /** Where the run prints its lines. @example createOutput("okf") */
+  output: Output;
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): Outcome<PlannedConfig> {
+  const { cwd, options, output, repoRoot } = params;
+  const packageJsonPath = path.join(repoRoot, "package.json");
+  const read = readRepoFile({ filePath: "package.json", repoRoot });
+
+  if (!read.isOk) {
+    return read;
+  }
+
+  const text = read.value;
+
+  if (text === undefined) {
+    return {
+      isOk: false,
+      reason: `No package.json at ${repoRoot}; okf-tools reads its config from there, so add one first.`,
+    };
+  }
+
+  const config = readOkfConfig(text);
+
+  if (!config.isOk) {
+    return config;
+  }
+
+  const manifest: unknown = JSON.parse(text);
+
+  if (!isPlainObject(manifest)) {
+    return { isOk: false, reason: "package.json must hold a JSON object." };
+  }
+
+  const bundleDirs = selectBundleDirs({
+    config: config.config,
+    cwd,
+    options,
+    repoRoot,
+  });
+
+  if (bundleDirs.length === 0) {
+    return { isOk: false, reason: describeNoBundles(packageJsonPath) };
+  }
+
+  const bundles = resolveBundleDirs({ bundleDirs, repoRoot });
+
+  if (!bundles.isOk) {
+    return bundles;
+  }
+
+  const verifiedBy = options.by ?? config.config.verifiedBy;
+
+  // A configured actor is checked too, so init never passes a config verify rejects.
+  if (verifiedBy !== undefined && !isActor(verifiedBy)) {
+    return { isOk: false, reason: describeBadActor(verifiedBy) };
+  }
+
+  if (verifiedBy === undefined) {
+    output.info(
+      "No `okf.verifiedBy` set, so okf verify will need --by <actor>; pass --by to okf init to set one."
+    );
+  }
+
+  const current = isPlainObject(manifest.okf) ? manifest.okf : {};
+
+  const next = {
+    ...current,
+    ...(options.bundles.length > 0 ? { bundles: bundles.value } : {}),
+    ...(verifiedBy === undefined ? {} : { verifiedBy }),
+  };
+
+  return {
+    isOk: true,
+    value: {
+      bundleDirs: bundles.value,
+      text:
+        JSON.stringify(next) === JSON.stringify(current)
+          ? undefined
+          : writeJsonMember({ key: "okf", text, value: next }),
+    },
+  };
+}

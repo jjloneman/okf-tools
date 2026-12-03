@@ -31,6 +31,22 @@ export type CommandParams = {
   output: Output;
 };
 
+/** A repo found from a folder, with the `okf` block of its `package.json`. */
+export type RepoConfig = {
+  /**
+   * The `okf` block of the repo's `package.json`.
+   *
+   * @example `{ bundles: ["docs/decisions"], … }`
+   */
+  config: OkfConfig;
+
+  /** The directory, spelled as the repo's root is. @example "/repo/docs" */
+  cwd: string;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+};
+
 /**
  * Resolve the repo and bundles a command works with when it needs no one's
  * sign-off: `okf check`, `okf deprecate`, `okf index`, `okf migrate`,
@@ -49,43 +65,9 @@ export function buildBundleContext(params: {
   const { bundles, output } = params;
   const repo = readRepo(params.cwd);
 
-  if (!repo.isOk) {
-    return repo;
-  }
-
-  const { config, cwd, repoRoot } = repo.value;
-  const bundleDirs = selectBundleDirs({
-    config,
-    cwd,
-    options: { bundles },
-    repoRoot,
-  });
-
-  if (bundleDirs.length === 0) {
-    return {
-      isOk: false,
-      reason: describeNoBundles(path.join(repoRoot, "package.json")),
-    };
-  }
-
-  const resolved = resolveBundleDirs({ bundleDirs, repoRoot });
-
-  if (!resolved.isOk) {
-    return resolved;
-  }
-
-  return {
-    isOk: true,
-    value: {
-      bundleDirs: resolved.value,
-      cwd,
-      drafts: config.drafts,
-      excludeGlobs: config.exclude ?? [],
-      output,
-      repoRoot,
-      rules: config.rules,
-    },
-  };
+  return repo.isOk
+    ? resolveBundleContext({ bundles, output, repo: repo.value })
+    : repo;
 }
 
 /** Resolve the repo, config, bundles, and actor a run works with. */
@@ -147,30 +129,17 @@ export function buildContext(params: {
 }
 
 /**
- * Find the repo the command was run in, spell the directory as its root
- * does, and read the `okf` block of its `package.json`.
+ * Spell a folder in a repo already found as its root does, and read the
+ * `okf` block of the repo's `package.json`.
  */
-function readRepo(runFrom: string): Outcome<{
-  /**
-   * The `okf` block of the repo's `package.json`.
-   *
-   * @example `{ bundles: ["docs/decisions"], … }`
-   */
-  config: OkfConfig;
-
-  /** The directory, spelled as the repo's root is. @example "/repo/docs" */
-  cwd: string;
-
+export function readRepoConfig(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
-}> {
-  const root = findRepoRoot(runFrom);
 
-  if (!root.isOk) {
-    return root;
-  }
-
-  const repoRoot = root.value;
+  /** The folder in the repo the run starts from. @example "/repo/docs" */
+  runFrom: string;
+}): Outcome<RepoConfig> {
+  const { repoRoot, runFrom } = params;
   const cwd = spellLikeRepoRoot({ cwd: runFrom, repoRoot });
   const packageJsonPath = path.join(repoRoot, "package.json");
 
@@ -185,4 +154,71 @@ function readRepo(runFrom: string): Outcome<{
   }
 
   return { isOk: true, value: { config: config.config, cwd, repoRoot } };
+}
+
+/**
+ * Resolve the bundles of a repo already read, for `buildBundleContext` and
+ * for `okf hook`, which finds its repo from the file it checks.
+ *
+ * @returns the context, or why the bundles can't be read: none is named, or
+ *   one isn't a folder in the repo.
+ */
+export function resolveBundleContext(params: {
+  /** The bundle directories asked for, over the config's. @example [] */
+  bundles: readonly string[];
+
+  /** Where the command prints. @example `createOutput("okf")` */
+  output: Output;
+
+  /**
+   * The repo and its config, from `readRepoConfig`.
+   *
+   * @example `{ config: { bundles: ["docs"] }, cwd: "/repo", … }`
+   */
+  repo: RepoConfig;
+}): Outcome<BundleContext & Pick<OkfConfig, "drafts" | "rules">> {
+  const { bundles, output, repo } = params;
+  const { config, cwd, repoRoot } = repo;
+  const bundleDirs = selectBundleDirs({
+    config,
+    cwd,
+    options: { bundles },
+    repoRoot,
+  });
+
+  if (bundleDirs.length === 0) {
+    return {
+      isOk: false,
+      reason: describeNoBundles(path.join(repoRoot, "package.json")),
+    };
+  }
+
+  const resolved = resolveBundleDirs({ bundleDirs, repoRoot });
+
+  if (!resolved.isOk) {
+    return resolved;
+  }
+
+  return {
+    isOk: true,
+    value: {
+      bundleDirs: resolved.value,
+      cwd,
+      drafts: config.drafts,
+      excludeGlobs: config.exclude ?? [],
+      output,
+      repoRoot,
+      rules: config.rules,
+    },
+  };
+}
+
+/**
+ * Find the repo the command was run in, spell the directory as its root
+ * does, and read the `okf` block of its `package.json`.
+ */
+function readRepo(runFrom: string): Outcome<RepoConfig> {
+  const root = findRepoRoot(runFrom);
+
+  return root.isOk ? readRepoConfig({ repoRoot: root.value, runFrom }) : root;
 }

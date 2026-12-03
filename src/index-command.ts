@@ -24,7 +24,7 @@ import { matchExcluded } from "./repo-paths.ts";
 import { loadCandidates, readRecordText } from "./repo.ts";
 
 /** The file name of a folder's index. */
-const INDEX_FILE = "index.md";
+export const INDEX_FILE = "index.md";
 
 /**
  * The actor records are read as. An index needs no one's sign-off, so no

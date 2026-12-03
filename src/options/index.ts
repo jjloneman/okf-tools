@@ -57,6 +57,7 @@ export const OKF_COMMANDS = [
   "diff",
   "format",
   "guide",
+  "hook",
   "index",
   "init",
   "merge-driver",
@@ -87,10 +88,13 @@ commands:
           unsorted tags; the same as okf check --fix
   guide   print when an agent may run each command, and the rules for
           writing records
+  hook    the Claude Code hook that checks a record after an agent edits
+          it; okf init --claude-hook adds it
   index   sync each index.md's record lines and tag index from the
           records' frontmatter, or check they're current
   init    write the \`okf\` config, the agent-instructions block, and the
-          okf skills, or check the block and the skills are current
+          okf skills, or check the block and the skills are current;
+          --claude-hook adds okf hook to .claude/settings.json
   merge-driver
           a git merge driver that merges a record whose only conflict
           is its sign-off stamps, setting it back to draft

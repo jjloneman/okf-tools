@@ -178,6 +178,17 @@ export function spellListedPath(params: {
 }
 
 /**
+ * The key two spellings of a name share when they differ only in case or
+ * Unicode form, for narrowing which index entries to compare on disk, and
+ * which bundle `okf hook` may find a path in.
+ *
+ * - Upper case first, so a final sigma and a medial one share a key.
+ */
+export function toFoldKey(filePath: string): string {
+  return toPathKey(filePath).toUpperCase().toLowerCase();
+}
+
+/**
  * Express a relative path with `/` separators; the repo root itself is `.`,
  * which git and `path.posix` both read as is.
  */
@@ -280,14 +291,4 @@ function isDiskSpelling(params: {
   } catch {
     return false;
   }
-}
-
-/**
- * The key two spellings of a name share when they differ only in case or
- * Unicode form, for narrowing which index entries to compare on disk.
- *
- * - Upper case first, so a final sigma and a medial one share a key.
- */
-function toFoldKey(filePath: string): string {
-  return toPathKey(filePath).toUpperCase().toLowerCase();
 }
