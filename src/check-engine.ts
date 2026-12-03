@@ -511,6 +511,17 @@ export type UnseenCommits = {
   lastSeen: FileChange["commit"];
 
   /**
+   * The paths, from the repo root, that the record cited at its newest
+   * re-stamp or sign-off and that git renamed since with no change, each to
+   * the path it has in the working tree, so `T008` names where it went and
+   * `T007` doesn't warn about the new path; each old path is keyed by
+   * `toPathKey`, and each new path is as git spells it.
+   *
+   * @example `new Map([["src/a.ts", "src/lib/a.ts"]])`
+   */
+  renamedPaths: ReadonlyMap<string, string>;
+
+  /**
    * The full hashes of every commit that re-stamped or signed off the
    * record, newest first.
    *

@@ -2,12 +2,13 @@ import { describe, expect, expectTypeOf, test } from "vitest";
 
 import {
   listExceptions,
+  listOtherEdits,
   listReorders,
   type NonEmptyList,
   OWNED_RESTAMP_EXCEPTIONS,
   RESTAMP_EXCEPTION_LIST,
   RESTAMP_EXCEPTIONS,
-  RESTAMP_REORDERS,
+  RESTAMP_OTHER_EDITS,
 } from "./restamp-exceptions.ts";
 import { TAG_RULES } from "./tag-rules.ts";
 
@@ -16,7 +17,8 @@ describe("restamp exceptions", () => {
     {
       description: "names the parts bare",
       expected: [
-        "`tags`, the order of `sources`, the order of top-level keys, or",
+        "`tags`, the order of `sources`, the order of top-level keys, a",
+        "`sources` path that follows its file's rename with no change, or",
         "several of these",
       ].join(" "),
       phrase: RESTAMP_EXCEPTIONS,
@@ -25,14 +27,18 @@ describe("restamp exceptions", () => {
       description: "names the parts as the record's own",
       expected: [
         "its `tags`, the order of its `sources`, the order of its top-level",
-        "keys, or several of these",
+        "keys, a path in its `sources` that follows its file's rename with no",
+        "change, or several of these",
       ].join(" "),
       phrase: OWNED_RESTAMP_EXCEPTIONS,
     },
     {
-      description: "names only the reorders",
-      expected: "a reorder of `sources` or of the top-level keys",
-      phrase: RESTAMP_REORDERS,
+      description: "names the edits other than to `tags`",
+      expected: [
+        "a reorder of `sources` or of the top-level keys, or a `sources` path",
+        "that follows its file's rename with no change",
+      ].join(" "),
+      phrase: RESTAMP_OTHER_EDITS,
     },
   ])("$description", ({ expected, phrase }) => {
     // Given - one of the shared phrases
@@ -42,7 +48,7 @@ describe("restamp exceptions", () => {
   });
 
   test("names `tags` first, as the tag rules write it by hand", () => {
-    // Given - the list, whose type holds `tags` first and the reorders after
+    // Given - the list, built with `tags` first and the other edits after
 
     // When - its first entry is read
     const [{ bare }] = RESTAMP_EXCEPTION_LIST;
@@ -50,6 +56,58 @@ describe("restamp exceptions", () => {
     // Then - it's the `tags` the tag rules' sentence names
     expect(bare).toBe("`tags`");
     expect(TAG_RULES).toContain(`**A change to ${bare} alone keeps`);
+  });
+});
+
+describe("RESTAMP_OTHER_EDITS", () => {
+  test("names every edit in the list but `tags`", () => {
+    // Given - every entry after `tags`, each as the tag rules name it
+    const [, ...others] = RESTAMP_EXCEPTION_LIST;
+    const phrases = others.map((entry) =>
+      "reorderOf" in entry ? entry.reorderOf : entry.bare
+    );
+
+    // When/Then - the tag rules' phrase names each one
+    for (const phrase of phrases) {
+      expect(RESTAMP_OTHER_EDITS).toContain(phrase);
+    }
+  });
+});
+
+describe("listOtherEdits", () => {
+  test.each<{
+    /** The row's name. @example "the rest alone" */
+    description: string;
+
+    /** The edits after `tags`. @example `[{ bare: "y", owned: "its y" }]` */
+    edits: Parameters<typeof listOtherEdits>[0];
+
+    /** The phrase. @example "y, or z" */
+    expected: string;
+  }>([
+    {
+      description: "the reorders as one phrase, then the rest",
+      edits: [
+        { bare: "x", owned: "its x", reorderOf: "of x" },
+        { bare: "y", owned: "its y", reorderOf: "of y" },
+        { bare: "z", owned: "its z" },
+      ],
+      expected: "a reorder of x or of y, or z",
+    },
+    {
+      description: "the rest alone when there are no reorders",
+      edits: [
+        { bare: "y", owned: "its y" },
+        { bare: "z", owned: "its z" },
+      ],
+      expected: "y, or z",
+    },
+  ])("lists $description", ({ edits, expected }) => {
+    // Given/When - the edits after `tags`
+    const phrase = listOtherEdits(edits);
+
+    // Then - one phrase, the reorders first
+    expect(phrase).toBe(expected);
   });
 });
 
