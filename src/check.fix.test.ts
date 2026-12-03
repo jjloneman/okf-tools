@@ -6,7 +6,7 @@ import { useCheck } from "#test/check";
 import { record } from "#test/repo";
 
 import type { CheckReport } from "./check-engine.ts";
-import type { HouseRules } from "./house-rules.ts";
+import type { HouseRules } from "./house-rules-config.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 

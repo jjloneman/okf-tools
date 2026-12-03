@@ -4,7 +4,7 @@ import { record } from "#test/repo";
 
 import { readCheckedFile } from "./check-engine.ts";
 import { nameSources, readCitedSources } from "./cited-sources.ts";
-import { readParsed } from "./spec-rules.ts";
+import { readParsed } from "./spec-readers.ts";
 
 /** Read the cited sources of `kb/notes/a.md`, as `resource -> path`. */
 function readPaths(lines: readonly string[]): string[] {
