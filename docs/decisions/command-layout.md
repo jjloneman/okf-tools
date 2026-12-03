@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf-tools lays out its commands
-description: One `okf` binary takes the command as its first argument, starting with `okf verify`; `okf-verify` stays as an alias that runs `okf verify` and prints under its own name; each command's flags live in their own file, and a source file a change grows past 600 lines is split.
+description: One `okf` binary takes the command as its first argument, starting with `okf verify`; `okf-verify` stays as an alias that runs `okf verify` and prints under its own name; each command's flags and its runner live in their own files, and a source file a change grows past 600 lines is split.
 tags:
   - aliases
   - cli
@@ -15,6 +15,9 @@ sources:
   - id: bin
     resource: ../../src/bin.ts
     title: src/bin.ts, the okf-verify entry
+  - id: cli-context
+    resource: ../../src/cli/context.ts
+    title: src/cli/context.ts, the context the runners build
   - id: okf-bin
     resource: ../../src/okf-bin.ts
     title: src/okf-bin.ts, the okf entry
@@ -24,7 +27,7 @@ sources:
   - id: output
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:35Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
 ---
@@ -53,9 +56,16 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
   - `src/options/index.ts` holds the command list, `OKF_USAGE`, and `parseCommand`; `src/options/shared.ts` holds `ParsedArgs` and the checks several commands share; `okf format` shares `check.ts`, since it takes `okf check`'s flags.
   - `src/options.ts` had grown to 2,267 lines, sorted as one module, so each new command's lines landed among every other command's, and its last three commands sat in a second block appended after the first.
   - Callers import from the command's file, so a change to one command's flags touches its file and its test, and the commands that share them: `okf check` and `okf tags` take their formats from `status.ts`, and `okf diff` its options from `verify.ts`.
-  - A new command adds its file, and its lines in `index.ts`, `src/cli.ts` and `src/guide.ts`.
+  - A new command adds its file, its runner in `src/cli/`, and its lines in `index.ts`, `src/cli.ts` and `src/guide.ts`.
   - **Rejected:** a barrel that re-exports every command from `src/options/index.ts`, which hides which command a caller depends on.
   - **Rejected:** a file per kind (the types, the usage texts, the parsers), which puts every new command in every file.
+- **Each command's runner lives in its own file, `src/cli/<command>.ts`** (as of 2026-12-02, [#222]): its runner, such as `runStatusCommand`, or `runVerify` for `okf verify`, which `okf sign-off` reuses, parses the command's arguments, prints its usage for `--help` or a usage error, builds the context it needs, and calls the command; `src/cli.ts` keeps only `run`, which reads the command and dispatches to a runner.
+  - The files are named as in `src/options/`: `okf format` shares `check.ts`, and `okf index`'s is `index-command.ts`; `okf guide` and `okf init` have none, since `run` hands them their arguments as they are.
+  - `src/cli/context.ts`[^cli-context] holds what the runners share: `CommandParams`, and `buildContext` and `buildBundleContext`, which resolve the repo, config, and bundles, and the signer for a command that needs one.
+  - **Rejected:** keeping the context in `src/cli.ts`, as [#222] first planned, since `src/cli.ts` imports every runner, and each runner would import it back, a cycle.
+  - `okf review-comments` and `okf sign-off` still load their commands with a dynamic `import()`, now from their runners, so no other command loads Octokit.
+  - Their tests sit beside them, sharing their setup through `#test/cli`; `src/cli.test.ts` keeps `run`'s own tests and the tables that run several commands the same way, and the verify command's tests span four files, each under the size below.
+  - **Rejected:** a file per command for those tables, which would copy each table's tests into every command's file.
 - **Every parser reads its line through `readCommandLine` in `src/options/shared.ts`**[^options-shared] (as of 2026-12-02, [#223]), which runs a strict `parseArgs` over the command's flags, answers `--help` even beside a flag `parseArgs` refuses, and turns any other refusal into a usage error with `parseArgs`' message, so each command's file holds only its own flags and checks.
   - A flag's value is never help: `--reason -h` is a usage error whose message says to pass a value starting with a dash as `--reason=-XYZ`, where before it printed the help and exited `0` ([#237]). The re-read that looks for `--help` beside a refused flag reads the command's own flags, so it knows which flags take a value.
   - **Rejected:** keeping a `parse` function per command and passing its flags beside it, which names each command's flags twice.
@@ -104,7 +114,7 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
 - [#219], the split of `src/index-sync.ts`
 - [#220], the split of `src/spec-rules.ts`
 - [#221], the split of `src/house-rules.ts`
-- [#222], the split of `src/cli.ts` and `src/cli.test.ts`
+- [#222], which split `src/cli.ts` and `src/cli.test.ts` by command
 - [#223], which moved the checks the parsers repeated into `src/options/shared.ts` and `src/options/status.ts`
 - [#237], which made a flag's value of `-h` a usage error rather than a request for help
 - [Which repo files a decision record cites in sources](record-sources.md)
@@ -118,6 +128,8 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
 [^output]: `src/output.ts`, the prefixed output lines.
 
 [^options-shared]: `src/options/shared.ts`, `readCommandLine` and the checks several parsers share.
+
+[^cli-context]: `src/cli/context.ts`, the context the runners build.
 
 [#41]: https://github.com/jjloneman/okf-tools/issues/41
 [#59]: https://github.com/jjloneman/okf-tools/issues/59

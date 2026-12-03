@@ -14,6 +14,9 @@ sources:
   - id: bin
     resource: ../../src/bin.ts
     title: src/bin.ts, the okf-verify entry
+  - id: cli-verify
+    resource: ../../src/cli/verify.ts
+    title: src/cli/verify.ts, the verify command's runner
   - id: guide
     resource: ../../src/guide.ts
     title: src/guide.ts, the okf guide text and record rules
@@ -23,7 +26,7 @@ sources:
   - id: options-verify
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:37Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
 ---
@@ -34,7 +37,7 @@ A `verified` entry says a person reviewed a record[^okf-spec]. The question is w
 
 ## Decision
 
-As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts` (since #200, `src/options/verify.ts`[^options-verify]), and the README:
+As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts` (since [#222], `src/cli/verify.ts`[^cli-verify]), `src/options.ts` (since [#200], `src/options/verify.ts`[^options-verify]), and the README:
 
 - **Verification is the person's call; how it's recorded is not restricted.**
   - The interactive mode, the default, prompts in a terminal and refuses to start without one on both stdin and stdout.
@@ -48,7 +51,7 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts` (since
 ## Why
 
 - Much OKF authoring now happens in a chat with a coding agent: the owner edits a record with the agent until it meets their bar, then tells the agent it's verified. Making them leave the chat for a terminal prompt adds a step without adding review.
-- safe-fns' original script had no way to skip its prompts, which is what kept `verified` a human act there; this package drops that rule in favor of the guidance above (decided in issue #1, 2026-11).
+- safe-fns' original script had no way to skip its prompts, which is what kept `verified` a human act there; this package drops that rule in favor of the guidance above (decided in issue [#1], 2026-11).
 - `--yes` alone does nothing (see [What `--yes` verifies](yes-selection.md)), so the tool can't verify everything by accident even when an agent runs it.
 
 ## Consequences
@@ -58,8 +61,9 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts` (since
 
 ## Links
 
-- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
-- [#1](https://github.com/jjloneman/okf-tools/issues/1) — extracting okf:verify into this package, where this was decided.
+- [#1] — extracting okf:verify into this package, where this was decided.
+- [#200], which split `src/options.ts` by command
+- [#222], which split `src/cli.ts` by command
 
 [^okf-spec]: OKF v0.3 §5.3's trust tiers derive from the current `verified` events: unverified, machine-confirmed, or human-reviewed.
 
@@ -68,3 +72,9 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts`, `src/options.ts` (since
 [^guide]: `src/guide.ts`, the `okf guide` text and record rules.
 
 [^options-verify]: `src/options/verify.ts`, the verify command's flags and usage.
+
+[^cli-verify]: `src/cli/verify.ts`, the verify command's runner.
+
+[#1]: https://github.com/jjloneman/okf-tools/issues/1
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#222]: https://github.com/jjloneman/okf-tools/issues/222

@@ -12,6 +12,12 @@ tags:
   - safety
   - tags
 sources:
+  - id: cli-index-command
+    resource: ../../src/cli/index-command.ts
+    title: src/cli/index-command.ts, okf index's runner
+  - id: cli-tags
+    resource: ../../src/cli/tags.ts
+    title: src/cli/tags.ts, okf tags' runner
   - id: index-command
     resource: ../../src/index-command.ts
     title: src/index-command.ts, the okf index command
@@ -27,7 +33,7 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:36Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
 ---
@@ -38,7 +44,7 @@ A bundle's `index.md` repeats each record's title and description on one line, s
 
 ## Decision
 
-As of 2026-11-25, from `src/index-sync.ts`[^index-sync], `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since #200, `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts`:
+As of 2026-11-25, from `src/index-sync.ts`[^index-sync], `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since [#200], `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts` (since [#222], `src/cli/index-command.ts`[^cli-index-command] and `src/cli/tags.ts`[^cli-tags]):
 
 - **Only record lines are rewritten:** a top-level list item that opens with a link to a record. Its link text becomes the `title`, escaped, or the file name with none; what follows becomes the `description` on one line, after the separator the line already uses.
   - The target, anything indented under the line, the frontmatter (such as a root index's `okf_version`), headings, prose, fenced code, and every other line are kept as written.
@@ -68,9 +74,10 @@ As of 2026-11-25, from `src/index-sync.ts`[^index-sync], `src/index-command.ts`[
 
 ## Links
 
-- [Issue #53](https://github.com/jjloneman/okf-tools/issues/53)
-- [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which asked for `okf tags`
-- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
+- [#53]
+- [#65], which asked for `okf tags`
+- [#200], which split `src/options.ts` by command
+- [#222], which split `src/cli.ts` by command
 - [How a record's tags are laid out](tags-layout.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 
@@ -83,3 +90,12 @@ As of 2026-11-25, from `src/index-sync.ts`[^index-sync], `src/index-command.ts`[
 [^options-index-command]: `src/options/index-command.ts`, okf index's flags and usage.
 
 [^options-tags]: `src/options/tags.ts`, okf tags' flags and usage.
+
+[^cli-index-command]: `src/cli/index-command.ts`, okf index's runner.
+
+[^cli-tags]: `src/cli/tags.ts`, okf tags' runner.
+
+[#53]: https://github.com/jjloneman/okf-tools/issues/53
+[#65]: https://github.com/jjloneman/okf-tools/issues/65
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#222]: https://github.com/jjloneman/okf-tools/issues/222
