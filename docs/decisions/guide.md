@@ -25,9 +25,9 @@ sources:
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:32:53Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:41:16Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
-x-okf-restamp-reason: src/guide.ts changed
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # What `okf guide` prints, and where the agent rules are written
@@ -46,9 +46,10 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 - **The guide prints with no `[okf]` prefix,** like `okf status --format json`, so it reads, and pastes, as the Markdown it is. Its `--help` and usage errors are prefixed like any other line.
   - **Rejected:** prefixing every line, which breaks the Markdown an agent reads.
 - **The intro and the rules are one text, `RECORDS_INTRO` and `RECORD_RULES` in `src/guide.ts`.** The guide prints them, `AGENT_BLOCK` is built from them, and the README's Agents section quotes the block, with tests keeping all three the same.
-  - **The edits that keep a record's `generated` and `status` are one list too,** in `src/restamp-exceptions.ts`: the record rules and the `okf-record` skill quote it in the grammar each sentence needs, and the tag rules quote its reorders, so a new exception reaches every copy at once (#166).[^restamp-exceptions]
+  - **The edits that keep a record's `generated` and `status` are one list too,** in `src/restamp-exceptions.ts`: the record rules and the `okf-record` skill quote it in the grammar each sentence needs, and the tag rules quote every edit in it but `tags`, so a new exception reaches every copy at once (#166).[^restamp-exceptions]
     - **Rejected:** writing the list out in each sentence, with a test pinning each copy, which let one copy go unchanged when an exception was added.
-    - **The builders take only a list with one entry or more,** a non-empty tuple type, so none can build an empty phrase, and the list's type holds `tags` first and alone, then one reorder or more, the shape the tag rules' sentence assumes; a new exception that isn't a reorder changes that type, and the sentence with it (#183).[^restamp-exceptions]
+    - **The builders take only a list with one entry or more,** a non-empty tuple type, so none can build an empty phrase (#183). As of 2026-12-03, the list is built from three parts, `tags`, the reorders, and a `sources` path that follows its file's rename, so `tags` stays first and alone, the shape the tag rules' sentence assumes, and that sentence names the reorders as one "a reorder of …" before the rename ([#242]).[^restamp-exceptions]
+      - **Rejected:** keeping the list's type as `tags`, then reorders only, which #183 chose. The rename isn't a reorder, so the type changed, as #183 foresaw, and the tag rules' sentence with it.
       - **Rejected:** refusing an empty list when the phrase is built, since the phrases are module constants, so a refusal would fail every command at import rather than the typecheck.
     - **The tag rules write "A change to `tags` alone" by hand,** with a test that the list's first entry is that `tags`, since the sentence is about tags in a text about tags, and building it from the list would read worse without letting the entry change on its own (#183).
   - **The block keeps the rules inline,** and adds one line pointing at `okf guide` for the commands.
@@ -70,6 +71,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 - [Issue #166](https://github.com/jjloneman/okf-tools/issues/166)
 - [Issue #183](https://github.com/jjloneman/okf-tools/issues/183)
 - [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
+- [#242], which added the rename to the re-stamp exceptions
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [Who verifies a record](who-verifies.md)
 - [How okf-tools lays out its commands](command-layout.md)
@@ -81,3 +83,5 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 [^restamp-exceptions]: `src/restamp-exceptions.ts`, the edits that keep a record's `generated` and `status`.
 
 [^options-guide]: `src/options/guide.ts`, okf guide's flags and usage.
+
+[#242]: https://github.com/jjloneman/okf-tools/issues/242

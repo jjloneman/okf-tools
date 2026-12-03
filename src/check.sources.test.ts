@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -152,6 +152,107 @@ describe("runCheck on cited sources", () => {
     expect(infos).toStrictEqual([
       "kb/a.md:4: error T008 source-gone: source ../src/a.ts no longer exists, though git history has it; cite where it is now, or remove the source",
       "2 files checked: 1 error, 0 warnings, 0 info.",
+    ]);
+  });
+
+  test("follows a source renamed with no change, keeping the sign-off", () => {
+    // Given - a signed-off record, then its cited file renamed whole
+    const signed = record([
+      "type: Decision",
+      "status: stable",
+      GENERATED_LINE,
+      `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T13:30:00Z }`,
+      "sources: [{ resource: ../src/a.ts }]",
+    ]);
+
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", signed);
+    repo.commitAll("add the record");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+    repo.commitAll("move a");
+
+    // When - checking it, fixing it, then checking it once committed
+    const before = check({});
+    const reported = [...infos];
+    infos.length = 0;
+    const fixed = check({ isFix: true });
+    const fixedLines = [...infos];
+    infos.length = 0;
+    repo.commitAll("cite a where it is now");
+    const after = check({});
+
+    // Then - the error names the new path, the fix points the source there
+    // and nothing else, and the record passes, still signed off
+    expect(before).toBe(EXIT_CODES.failure);
+    expect(reported).toStrictEqual([
+      "kb/a.md:6: error T008 source-gone: source ../src/a.ts was renamed with no change to ../src/lib/a.ts; run okf format to cite it there, which keeps generated and status",
+      "2 files checked: 1 error, 0 warnings, 0 info.",
+    ]);
+    expect(fixed).toBe(EXIT_CODES.ok);
+    expect(fixedLines).toStrictEqual([
+      "Fixed kb/a.md.",
+      "2 files checked: 0 errors, 0 warnings, 0 info.",
+    ]);
+    expect(repo.read("kb/a.md")).toBe(
+      signed.replace("../src/a.ts", "../src/lib/a.ts")
+    );
+    expect(after).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual([
+      "2 files checked: 0 errors, 0 warnings, 0 info.",
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+
+  test("follows a source moved with git mv before it's committed", () => {
+    // Given - a record, then its cited file moved with git mv, uncommitted
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", CITING);
+    repo.commitAll("add the record");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+
+    // When - fixing it, then checking it under --strict
+    check({ isFix: true });
+    infos.length = 0;
+    const code = check({ isStrict: true });
+
+    // Then - it cites the new path, with nothing to warn about
+    expect(repo.read("kb/a.md")).toBe(
+      CITING.replace("../src/a.ts", "../src/lib/a.ts")
+    );
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual([
+      "2 files checked: 0 errors, 0 warnings, 0 info.",
+    ]);
+  });
+
+  test("warns about a source renamed and changed, once it's cited there", () => {
+    // Given - a record, then its cited file renamed and changed, and the
+    // record pointed at the new path by hand
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", CITING);
+    repo.commitAll("add the record");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+    repo.write("src/lib/a.ts", "a2\n");
+    repo.commitAll("move and change a");
+    repo.write("kb/a.md", CITING.replace("../src/a.ts", "../src/lib/a.ts"));
+    repo.commitAll("cite a where it is now");
+
+    // When - checking it
+    const code = check({});
+
+    // Then - the change counts, as for any change
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual([
+      expect.stringMatching(
+        /^kb\/a\.md:4: warning T007 source-changed: source \.\.\/src\/lib\/a\.ts changed in [0-9a-f]{7,}, at .+, which isn't in the history of the record's last re-stamp or sign-off, [0-9a-f]{7,}; check the record still holds, then re-stamp generated with okf touch$/u
+      ),
+      "2 files checked: 0 errors, 1 warning, 0 info.",
     ]);
   });
 

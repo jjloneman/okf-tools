@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: What okf check --fix fixes, and how it writes
-description: "`okf check --fix`, also `okf format`, fixes only the house-rule findings with one obvious fix, sorted tags, a block tags list, sorted sources, key order, index lines and unlinked issues, moving text by position under verify's guards; it never edits generated or verified, refuses what it can't move safely, and commits nothing."
+description: "`okf check --fix`, also `okf format`, fixes only the findings with one obvious fix, sorted tags, a block tags list, sorted sources, key order, index lines, unlinked issues and a source git renamed with no change, moving text by position under verify's guards; it never edits generated or verified, refuses what it can't move safely, and commits nothing."
 tags:
   - formatting
   - frontmatter
@@ -21,6 +21,9 @@ sources:
   - id: frontmatter-format
     resource: ../../src/frontmatter/format.ts
     title: src/frontmatter/format.ts, the --fix formatting edits
+  - id: frontmatter-sources
+    resource: ../../src/frontmatter/sources.ts
+    title: src/frontmatter/sources.ts, which points sources at their renamed files
   - id: house-rules
     resource: ../../src/house-rules.ts
     title: src/house-rules.ts, the opt-in house rules
@@ -28,8 +31,8 @@ sources:
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:31:15Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:34:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:21:23Z }
+verified: { by: human:jjloneman, at: 2026-12-03T04:31:34Z }
 ---
 
 # What okf check --fix fixes, and how it writes
@@ -52,6 +55,10 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
   - `sources-sorted`, `H013`, sorts `sources` by `id`, by code unit as `tags-sorted` compares tags, moving each entry's text as written, comments inside it included, and keeping two entries with the same `id` in their order (#150);
   - `key-order`, a new house rule, `H012`, puts the top-level keys its `order` lists first, in that order, and the rest after them in their own order;
   - `index-entry-missing`, `index-entry-stale` and `index-entry-order` write the index the rule judged, whole, as `okf index` would, its other stale lines and its tag index included;
+  - `source-gone`, `T008`, when it names where git renamed the cited file with no change, points the `resource` there, as of 2026-12-03, from `src/frontmatter/sources.ts`[^frontmatter-sources], overwriting the value by position and keeping its quotes; it's the one trust-rule finding with a fix, since a rename with no change can't make a claim wrong (see [How okf check judges whether a sign-off still holds](trust-rules.md), [#242]).
+    - **Known limitation:** it rewrites only `resource`, so a `title` or other text in the entry that names the old path keeps it, under a sign-off that still counts; [#265] asks how to catch it.
+    - It runs before the house rules' frontmatter fixes, which read its result, and refuses a `resource` an alias names, one that carries an anchor or sits in an entry or a list that does, and a block scalar, so no other value changes with it.
+    - It keeps `generated` and `status`, as the re-stamp exceptions allow a path that follows its file's rename (see [How okf new and okf touch stamp generated](new-and-touch.md)), and `T007` then skips the new path, so a signed-off record stays signed off.
   - `issue-links` links each issue the rule reported reference-style, as of 2026-12-02, from `src/issue-links.ts`[^issue-links]: every bare `#N` of it in the body, outside code and links, becomes `[#N]`, and `[#N]: <url>N` is defined once at the end of the record, after any footnotes (#211).
 - **An unlinked issue is linked reference-style, as this repo's `AGENTS.md` asks of every issue number in Markdown**, since `[#N]` needs no words only the author can write.
   - Every bare mention of the issue is wrapped, not only the first, so the record reads the same way throughout; a `#N` already in brackets, `[#N]`, gets only its definition.
@@ -103,14 +110,20 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 - [#150](https://github.com/jjloneman/okf-tools/issues/150) — the `sources` sort.
 - [#151](https://github.com/jjloneman/okf-tools/issues/151) — judging an uncommitted edit by whether it re-stamps the record.
 - [#211] — linking an unlinked issue reference-style.
+- [#242] — pointing a source at the file git renamed it to with no change.
+- [#265] — keeping a source's `title` in step with its rename.
 - [Which house rules okf check runs, and how a repo turns them on](house-rules.md) — the rules these fix.
 
 [^fix]: `src/fix.ts`, which plans and writes the `--fix` fixes.
 
 [^frontmatter-format]: `src/frontmatter/format.ts`, the `--fix` formatting edits.
 
+[^frontmatter-sources]: `src/frontmatter/sources.ts`, which points `sources` at their renamed files.
+
 [^house-rules]: `src/house-rules.ts`, the opt-in house rules.
 
 [^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
 
 [#211]: https://github.com/jjloneman/okf-tools/issues/211
+[#242]: https://github.com/jjloneman/okf-tools/issues/242
+[#265]: https://github.com/jjloneman/okf-tools/issues/265

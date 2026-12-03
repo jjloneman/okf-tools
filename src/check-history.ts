@@ -11,6 +11,9 @@
  *
  * - Which cited paths the record's unseen commits changed only in where
  *   their named imports come from is read by `import-only.ts`.
+ *
+ * - Which cited paths git renamed with no change since the record's newest
+ *   re-stamp or sign-off is read by `renamed-sources.ts`.
  */
 import { DateTime } from "luxon";
 
@@ -25,6 +28,7 @@ import {
   listUnreachedCommits,
 } from "./git-history.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
+import { markRenamedPaths } from "./renamed-sources.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
 
 /** A file `okf check` read, with the paths in the repo its `sources` cite. */
@@ -46,7 +50,7 @@ type CommitOrder = readonly string[] | undefined;
  * Read the history the source rules judge each file that cites a path by:
  * each path's changes into `history`, and each record's unseen commits into
  * `unseen`, with the cited paths that changed only in where their named
- * imports come from in its unseen commits.
+ * imports come from in its unseen commits, and those renamed with no change.
  *
  * @returns why git couldn't read a path's history, or say which commits
  *   re-stamped or signed off a record, or which are in its history, or read
@@ -109,11 +113,19 @@ export function readSourceHistory(params: {
     unseen,
   });
 
+  const renameFailures = markRenamedPaths({
+    cited,
+    isLinear: order !== undefined,
+    repoRoot,
+    unseen,
+  });
+
   return [
     ...[...failures.values(), ...stamped.failures, ...unseenFailures].map(
       (reason) => `${reason}; the source rules skip it.`
     ),
     ...importFailures,
+    ...renameFailures,
   ];
 }
 
@@ -248,6 +260,7 @@ function listUnseenCommits(params: {
         hasUncommittedStamp: stamps.uncommitted.has(filePath),
         importOnlyPaths: new Set(),
         lastSeen,
+        renamedPaths: new Map(),
         restamps: from,
         unseen: listed.value,
       });

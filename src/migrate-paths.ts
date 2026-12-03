@@ -4,7 +4,8 @@
  * bundle root.
  *
  * - `planRecord`, in `migrate-plan.ts`, rewrites the Markdown links, with
- *   `listTargets`, `splitSuffix` and `resolveBare` from here.
+ *   `listTargets` and `resolveBare` from here, and `markdown.ts`'s
+ *   `splitSuffix`.
  *
  * - Every caller leaves out a record at the bundle root, where a bare path
  *   reads the same under both rules, so `fileDir` is never `""`.
@@ -23,7 +24,7 @@ import type {
 } from "./migrate-plan.ts";
 
 import { isPlaced } from "./frontmatter/shared.ts";
-import { hasScheme } from "./markdown.ts";
+import { hasScheme, splitSuffix } from "./markdown.ts";
 
 /** How a bare path reads under v0.2's bundle-root rule and v0.3's own. */
 export type Resolution =
@@ -332,21 +333,6 @@ export function resolveBare(params: {
   }
 
   return isFromFile ? { kind: "same" } : { kind: "unresolved" };
-}
-
-/** Split a path from its `#fragment` or `?query`, which resolve with it. */
-export function splitSuffix(written: string): {
-  /** The `#fragment` or `?query`, or `""` when there's none. @example "#top" */
-  suffix: string;
-
-  /** The path before it. @example "metrics/margin.md" */
-  value: string;
-} {
-  const cut = written.search(/[#?]/u);
-
-  return cut === -1
-    ? { suffix: "", value: written }
-    : { suffix: written.slice(cut), value: written.slice(0, cut) };
 }
 
 /** Decode a percent-encoded path, or keep it as written when it can't be. */

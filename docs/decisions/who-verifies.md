@@ -27,9 +27,9 @@ sources:
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:32:54Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:41:11Z }
 verified: { by: human:jjloneman, at: 2026-12-03T01:30:18Z }
-x-okf-restamp-reason: src/cli/verify.ts, src/guide.ts and src/options/verify.ts changed
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # Who verifies a record
