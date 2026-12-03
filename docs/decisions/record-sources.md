@@ -17,8 +17,8 @@ sources:
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:05:40Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:28:29Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T01:30:30Z }
+verified: { by: human:jjloneman, at: 2026-12-03T01:33:31Z }
 ---
 
 # Which repo files a decision record cites in sources
@@ -35,21 +35,22 @@ As of 2026-11-26:
 - **Files that nearly every change touches are left out:**
   - `package.json`, which every version PR and dependency bump edits; CI runs `okf check --strict` on every PR, so the version PR, which touches no record, would fail.[^ci-workflow]
   - `src/options.ts` and `src/cli.ts`, which nearly every feature edits; nine and six records cited them, so most PRs would have had to re-stamp up to nine signed-off records.
-    - As of 2026-11-30, `src/options.ts` is split by command (#200), so `src/options/index.ts`, the command list every new command edits, is left out in its place; a command's own `src/options/<command>.ts` changes with that command's flags, and with those of the commands that share them, such as `okf check`'s formats from `status.ts`, so a record may cite it.
-  - `src/check.ts`, which nearly every `okf check` feature edits: as of 2026-11-28, 13 of the 79 commits on `main` since 2026-11-20 changed it, and four records cited it, so most of those PRs re-stamped them for it alone (#156).
+    - As of 2026-11-30, `src/options.ts` is split by command ([#200]), so `src/options/index.ts`, the command list every new command edits, is left out in its place; a command's own `src/options/<command>.ts` changes with that command's flags, and with those of the commands that share them, such as `okf check`'s formats from `status.ts`, so a record may cite it.
+    - As of 2026-12-02, `src/cli.ts` is split by command too ([#222]): it keeps only `run`'s dispatch, which every new command edits, so it stays out; a command's own runner, `src/cli/<command>.ts`, changes with that command alone, and `src/cli/context.ts` only when how the runners resolve the repo, config, and bundles changes, so a record may cite either.
+  - `src/check.ts`, which nearly every `okf check` feature edits: as of 2026-11-28, 13 of the 79 commits on `main` since 2026-11-20 changed it, and four records cited it, so most of those PRs re-stamped them for it alone ([#156]).
     - Each claim moved to the narrower file it comes from, such as `src/source-rules.ts`'s `readStamp` for how a re-stamp is read; a claim only `src/check.ts` holds, such as how it lists a bundle's files, names it in prose without a footnote.
-    - How `T007` reads a record's history moved out of `src/check.ts` to `src/check-history.ts` and `src/restamp-commits.ts` (#192), so `trust-rules.md` cites them.
+    - How `T007` reads a record's history moved out of `src/check.ts` to `src/check-history.ts` and `src/restamp-commits.ts` ([#192]), so `trust-rules.md` cites them.
     - **Rejected:** keeping it cited, since a record's footnotes on it covered a handful of its claims, while the file changes with every new rule.
   - `README.md` and `AGENTS.md`, which change in most PRs.
   - **Rejected:** citing them anyway, which would teach a reviewer to re-stamp records without re-reading them.
 - **A file several records cite stays cited**, such as `src/config.ts` and `src/repo.ts` (four records each): a PR that changes one re-stamps the records citing it, and the owner signs them off again, which is the drift check doing its job.
-- **The okf-record skill says to cite a record's repo files**, and this repo's AGENTS.md states the rule with the files it leaves out; `okf guide`'s rules carry it in #135.
+- **The okf-record skill says to cite a record's repo files**, and this repo's AGENTS.md states the rule with the files it leaves out; `okf guide`'s rules carry it in [#135].
 
 ## Why
 
-- A warning when the code moves catches drift when it happens, in CI and the pre-commit hook, rather than at the next review: #124's review found 5 of 24 drafts had drifted within a day.
+- A warning when the code moves catches drift when it happens, in CI and the pre-commit hook, rather than at the next review: [#124]'s review found 5 of 24 drafts had drifted within a day.
 - `T007` works at file level, so a change that leaves a record true still warns; leaving out the files nearly every change touches keeps those warnings rare enough to be read.
-  - As of 2026-12-02, a cited JavaScript or TypeScript file whose change since the record's newest re-stamp or sign-off is only to where its named imports come from doesn't warn (#225), so a file stays cited when a module move would change its imports, as #200's did for nine cited files, re-stamping 15 records.
+  - As of 2026-12-02, a cited JavaScript or TypeScript file whose change since the record's newest re-stamp or sign-off is only to where its named imports come from doesn't warn ([#225]), so a file stays cited when a module move would change its imports, as [#200]'s did for nine cited files, re-stamping 15 records.
 
 ## Links
 
@@ -59,6 +60,7 @@ As of 2026-11-26:
 - [#156], which left `src/check.ts` out
 - [#192], which moved `T007`'s history reading out of it
 - [#200], which split `src/options.ts` by command
+- [#222], which split `src/cli.ts` by command
 - [#225], which stopped `T007` warning when only where a file's named imports come from changed
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
@@ -73,4 +75,5 @@ As of 2026-11-26:
 [#156]: https://github.com/jjloneman/okf-tools/issues/156
 [#192]: https://github.com/jjloneman/okf-tools/issues/192
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#222]: https://github.com/jjloneman/okf-tools/issues/222
 [#225]: https://github.com/jjloneman/okf-tools/issues/225
