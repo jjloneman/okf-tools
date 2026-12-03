@@ -3,9 +3,10 @@
  * okf-tools' trust rules, as text for a person, JSON for a program, or
  * annotations in GitHub Actions.
  *
- * - It reads every Markdown file in the bundles that git would track,
- *   records, `index.md` and `log.md` files, and other Markdown alike, but
- *   none `okf.exclude` matches and none in a folder starting with `.`.
+ * - It reads, through `check-read.ts`, every Markdown file in the bundles
+ *   that git would track, records, `index.md` and `log.md` files, and other
+ *   Markdown alike, but none `okf.exclude` matches and none in a folder
+ *   starting with `.`.
  *
  * - Each file changed since the base branch is also read as the branch's
  *   merge base holds it, for the rule that fails a record changed without
@@ -21,41 +22,30 @@
  *   or under `--strict` a warning; otherwise `0`, so a fix it refused counts
  *   by the findings it leaves.
  */
-import { existsSync, realpathSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { writeFileSync } from "node:fs";
 
 import type {
-  CheckedBundle,
-  CheckedFile,
   CheckFinding,
   CheckReport,
+  CheckRule,
   CheckSeverity,
-  CheckSkipped,
-  FileChange,
-  UnseenCommits,
 } from "./check-engine.ts";
-import type { CitingFile } from "./check-history.ts";
+import type { ReadBundles } from "./check-read.ts";
 import type { DraftPolicy } from "./config.ts";
 import type { ExitCode } from "./exit-codes.ts";
 import type { HouseRules } from "./house-rules-config.ts";
 import type { CheckFormat } from "./options/check.ts";
-import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
-import { readSourceHistory } from "./check-history.ts";
+import { readBundles } from "./check-read.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { applyFixes } from "./fix.ts";
-import { readTextAt } from "./git-blobs.ts";
-import { listBranchCommits } from "./git-history.ts";
-import { readWorkingPaths } from "./git-paths.ts";
-import { readMergeBase, toPathKey } from "./git.ts";
+import { toPathKey } from "./git.ts";
 import { buildHouseRules } from "./house-rules.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import { findOwningBundle, matchExcluded } from "./repo-paths.ts";
-import { listBundleChanges, readRecordText } from "./repo.ts";
-import { readSourcePaths, SOURCE_RULES } from "./source-rules.ts";
+import { SOURCE_RULES } from "./source-rules.ts";
 import { SPEC_RULES } from "./spec-rules.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
@@ -92,6 +82,35 @@ export function formatSummary(report: CheckReport): string {
   const { counts, filesChecked } = report;
 
   return `${count({ noun: "file", total: filesChecked })} checked: ${count({ noun: "error", total: counts.error })}, ${count({ noun: "warning", total: counts.warning })}, ${counts.info} info.`;
+}
+
+/**
+ * List every rule `okf check` runs: the spec's, the trust and source rules,
+ * then the house rules the repo turned on.
+ */
+export function listCheckRules(params: {
+  /**
+   * How a draft record is reported, from `okf.drafts`; a notice when unset.
+   *
+   * @example "block"
+   */
+  drafts: DraftPolicy | undefined;
+
+  /**
+   * The house rules the repo turned on, from `okf.rules`.
+   *
+   * @example `{ "tags-sorted": "error" }`
+   */
+  houseRules: HouseRules;
+}): CheckRule[] {
+  const { drafts, houseRules } = params;
+
+  return [
+    ...SPEC_RULES,
+    ...buildTrustRules(drafts),
+    ...SOURCE_RULES,
+    ...buildHouseRules(houseRules),
+  ];
 }
 
 /**
@@ -178,7 +197,11 @@ export function runCheck(params: {
     reviewFile,
   } = params;
   const { output } = context;
-  const read = readBundles(context);
+  const read = readBundles({
+    context,
+    onlyPath: undefined,
+    shouldReadBranch: true,
+  });
 
   if (!read.isOk) {
     output.error(read.reason);
@@ -202,13 +225,8 @@ export function runCheck(params: {
     );
   }
 
-  const rules = [
-    ...SPEC_RULES,
-    ...buildTrustRules(drafts),
-    ...SOURCE_RULES,
-    ...buildHouseRules(houseRules),
-  ];
-  const buildReport = (checked: typeof read.value): CheckReport =>
+  const rules = listCheckRules({ drafts, houseRules });
+  const buildReport = (checked: ReadBundles): CheckReport =>
     buildCheckReport({
       bundles: checked.bundles,
       isInScope: isChanged
@@ -353,206 +371,9 @@ function escapeProperty(text: string): string {
   return escapeData(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
 }
 
-/**
- * Whether a file a path names lies inside its bundle once symlinks are
- * followed, since OKF never follows one out of the bundle (§3.2).
- */
-function isInsideOnDisk(params: {
-  /** The bundle's folder from the repo root. @example "docs/decisions" */
-  bundleDir: string;
-  /** The file's path from the repo root. @example "docs/decisions/a.md" */
-  filePath: string;
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): boolean {
-  const { bundleDir, filePath, repoRoot } = params;
-  const root = realpathSync(path.join(repoRoot, bundleDir));
-  const target = realpathSync(path.join(repoRoot, filePath));
-  const relative = path.relative(root, target);
-
-  return relative !== ".." && !relative.startsWith(`..${path.sep}`);
-}
-
 /** Whether a finding is a draft's, which `okf review-comments` posts. */
 function isReviewDraft(finding: CheckFinding): boolean {
   return finding.code === "T001";
-}
-
-/**
- * List the records whose `sources` cite a path changed on the branch, by a
- * commit the base doesn't have or by uncommitted changes, each as its
- * `toPathKey`.
- */
-function listCitingKeys(cited: readonly CitingFile[]): Set<string> {
-  return new Set(
-    cited
-      .filter(({ file, paths }) =>
-        paths.some((sourcePath) =>
-          file.readChanges(sourcePath).some(file.isOnBranch)
-        )
-      )
-      .map(({ file }) => toPathKey(file.filePath))
-  );
-}
-
-/**
- * Read every Markdown file in the bundles git would track, grouped by the
- * deepest bundle that holds each, the files that couldn't be read, the files
- * changed since the base branch, and the records citing a file the branch
- * changed.
- *
- * - A changed file is also read as the branch's merge base holds it, or
- *   `HEAD` when there's no base to diff against.
- */
-function readBundles(context: BundleContext): Outcome<{
-  /**
-   * Every bundle, with the Markdown files it holds.
-   *
-   * @example `[{ bundleDir: "docs", files: [] }]`
-   */
-  bundles: CheckedBundle[];
-
-  /**
-   * The files changed since the base, each as its `toPathKey`.
-   *
-   * @example `new Set(["docs/a.md"])`
-   */
-  changedKeys: ReadonlySet<string>;
-
-  /**
-   * The records citing a changed file, each as its `toPathKey`.
-   *
-   * @example `new Set(["docs/b.md"])`
-   */
-  citingKeys: ReadonlySet<string>;
-
-  /** Whether there is a base branch to diff against. @example true */
-  hasBase: boolean;
-
-  /**
-   * The reasons a path's history couldn't be read.
-   *
-   * @example `["Couldn't read the history of docs/a.md: …"]`
-   */
-  historyFailures: string[];
-
-  /** The files that couldn't be read, with why. @example `[]` */
-  skipped: CheckSkipped[];
-}> {
-  const { bundleDirs, excludeGlobs, repoRoot } = context;
-  const isExcluded = matchExcluded(excludeGlobs);
-  const doesExist = (filePath: string): boolean =>
-    existsSync(path.join(repoRoot, filePath));
-  const files: CheckedFile[] = [];
-  const history = new Map<string, readonly FileChange[]>();
-  const readChanges = (filePath: string): readonly FileChange[] =>
-    history.get(filePath) ?? [];
-  const unseen = new Map<string, UnseenCommits>();
-  const readUnseenCommits = (filePath: string): undefined | UnseenCommits =>
-    unseen.get(filePath);
-  const skipped: CheckSkipped[] = [];
-
-  const listed = readWorkingPaths(repoRoot);
-
-  if (!listed.isOk) {
-    return listed;
-  }
-
-  const changes = listBundleChanges({ bundleDirs, repoRoot });
-
-  if (!changes.isOk) {
-    return changes;
-  }
-
-  const base = readMergeBase(repoRoot);
-  const baseCommit = base?.commit;
-  const changedKeys = new Set([...changes.value.paths].map(toPathKey));
-
-  // Read on every run, not only under `--changed`, since the draft rule
-  // names the cited sources the branch changed.
-  const branchCommits = new Set(
-    base?.isBranchBase === true
-      ? listBranchCommits({ base: base.commit, repoRoot })
-      : []
-  );
-  const isOnBranch = ({ commit }: FileChange): boolean =>
-    commit === undefined || branchCommits.has(commit.hash);
-
-  for (const filePath of [...listed.value].sort()) {
-    const bundleDir = findOwningBundle({ bundleDirs, filePath });
-
-    if (
-      bundleDir === undefined ||
-      !filePath.endsWith(".md") ||
-      path.posix
-        .relative(bundleDir, filePath)
-        .split("/")
-        .some((part) => part.startsWith(".")) ||
-      isExcluded(filePath) ||
-      !doesExist(filePath) ||
-      !isInsideOnDisk({ bundleDir, filePath, repoRoot })
-    ) {
-      continue;
-    }
-
-    const baseText: Outcome<string | undefined> =
-      baseCommit === undefined || !changedKeys.has(toPathKey(filePath))
-        ? { isOk: true, value: undefined }
-        : readTextAt({ filePath, ref: baseCommit, repoRoot });
-
-    if (!baseText.isOk) {
-      skipped.push({ path: filePath, reason: baseText.reason });
-
-      continue;
-    }
-
-    try {
-      files.push(
-        readCheckedFile({
-          baseText: baseText.value,
-          bundleDir,
-          doesExist,
-          filePath,
-          isOnBranch,
-          readChanges,
-          readUnseenCommits,
-          text: readRecordText({ filePath, repoRoot }),
-        })
-      );
-    } catch (error) {
-      skipped.push({
-        path: filePath,
-        reason: `${filePath} can't be read: ${describeError(error)}`,
-      });
-    }
-  }
-
-  const cited = files.map((file) => ({
-    file,
-    paths: readSourcePaths(file),
-  }));
-  const historyFailures = readSourceHistory({
-    cited,
-    hasHead: base !== undefined,
-    history,
-    repoRoot,
-    unseen,
-  });
-
-  return {
-    isOk: true,
-    value: {
-      bundles: bundleDirs.map((bundleDir) => ({
-        bundleDir,
-        files: files.filter((file) => file.bundleDir === bundleDir),
-      })),
-      changedKeys,
-      citingKeys: listCitingKeys(cited),
-      hasBase: base?.isBranchBase === true,
-      historyFailures,
-      skipped,
-    },
-  };
 }
 
 /**

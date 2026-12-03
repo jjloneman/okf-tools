@@ -26,9 +26,10 @@ sources:
   - id: options-verify
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:41:11Z }
+status: draft
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:45:20Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:43:39Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # Who verifies a record

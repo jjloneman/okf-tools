@@ -1,8 +1,10 @@
 /*
- * Write the `okf` member of a `package.json` by position, so the rest of the
- * file keeps its text byte for byte.
+ * Write one top-level member of a JSON file by position, such as the `okf`
+ * member of a `package.json`, or the `hooks` member of Claude Code's
+ * `.claude/settings.json`, so the rest of the file keeps its text byte for
+ * byte.
  *
- * - Only the `okf` value is replaced, or one member is added before the
+ * - Only the member's value is replaced, or one member is added before the
  *   closing brace; every other key, escape, number, and line keeps its form.
  *
  * - The new value follows the file's own layout: its indent, its line
@@ -58,28 +60,31 @@ type ObjectLayout = {
 };
 
 /**
- * Write a value as the `okf` member of a `package.json`'s text.
+ * Write a value as a top-level member of a JSON file's text.
  *
- * - The text must be valid JSON holding an object, as `readOkfConfig` has
- *   already checked; the last `okf` member is the one replaced, as
+ * - The text must be valid JSON holding an object, as its reader has already
+ *   checked; the last member with the key is the one replaced, as
  *   `JSON.parse` reads the last.
  */
-export function writeOkfMember(params: {
+export function writeJsonMember(params: {
+  /** The member's key. @example "okf" */
+  key: string;
+
   /**
-   * The `package.json` text.
+   * The file's text.
    *
    * @example `"{\n  \"name\": \"x\"\n}\n"`
    */
   text: string;
 
   /**
-   * The new `okf` value.
+   * The member's new value.
    *
    * @example `{ bundles: ["docs/decisions"] }`
    */
   value: Record<string, unknown>;
 }): string {
-  const { text, value } = params;
+  const { key, text, value } = params;
   const layout = readObjectLayout(text);
   const indent = /^(?<indent>[ \t]+)\S/mu.exec(text)?.groups?.indent;
   const lineBreak = text.includes("\r\n") ? "\r\n" : "\n";
@@ -94,16 +99,17 @@ export function writeOkfMember(params: {
           value,
         });
 
-  const existing = layout.members.filter(({ key }) => key === "okf").at(-1);
+  const existing = layout.members.filter((member) => member.key === key).at(-1);
 
   if (existing !== undefined) {
     return `${text.slice(0, existing.start)}${json}${text.slice(existing.end)}`;
   }
 
+  const name = JSON.stringify(key);
   const member =
     indent === undefined
-      ? `"okf":${json}`
-      : `${lineBreak}${indent}"okf": ${json}`;
+      ? `${name}:${json}`
+      : `${lineBreak}${indent}${name}: ${json}`;
 
   const last = layout.members.at(-1);
 
@@ -116,7 +122,7 @@ export function writeOkfMember(params: {
 }
 
 /**
- * Format the `okf` value one level in, one key per line.
+ * Format a member's value one level in, one key per line.
  *
  * - An array of strings sits on one line when the file keeps its arrays on
  *   one line, as Prettier does, and one item per line otherwise.
@@ -136,7 +142,7 @@ function formatValue(params: {
   lineBreak: string;
 
   /**
-   * The `okf` block's keys and values.
+   * The member's keys and values.
    *
    * @example `{ bundles: ["docs/decisions"] }`
    */
@@ -147,7 +153,7 @@ function formatValue(params: {
 
   const lines = Object.entries(value).map(([key, item]) => {
     const json =
-      isInline && Array.isArray(item)
+      isInline && isStringArray(item)
         ? `[${item.map((element) => JSON.stringify(element)).join(", ")}]`
         : JSON.stringify(item, undefined, indent).replaceAll(
             "\n",
@@ -158,6 +164,13 @@ function formatValue(params: {
   });
 
   return `{${lineBreak}${lines.join(`,${lineBreak}`)}${lineBreak}${indent}}`;
+}
+
+/** Whether a value is an array of strings, which Prettier keeps on one line. */
+function isStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+  );
 }
 
 /**
@@ -234,7 +247,7 @@ function skipString(params: {
   /** The index of the opening quote. @example 12 */
   start: number;
 
-  /** The `package.json` text. @example `{ "name": "a" }` */
+  /** The JSON text. @example `{ "name": "a" }` */
   text: string;
 }): number {
   const { start, text } = params;

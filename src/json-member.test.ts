@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { writeOkfMember } from "./package-json.ts";
+import { writeJsonMember } from "./json-member.ts";
 
 /** The `okf` member each test writes. */
 const VALUE = { bundles: ["docs"], verifiedBy: "human:x" };
 
-describe("writeOkfMember", () => {
+describe("writeJsonMember", () => {
   test.each([
     {
       description: "an empty object",
@@ -32,7 +32,7 @@ describe("writeOkfMember", () => {
     },
   ])("adds the member to $description", ({ expected, text }) => {
     // When/Then - the member after the last one, in the file's layout
-    expect(writeOkfMember({ text, value: VALUE })).toBe(expected);
+    expect(writeJsonMember({ key: "okf", text, value: VALUE })).toBe(expected);
   });
 
   test("replaces the okf value and keeps every other byte", () => {
@@ -41,7 +41,7 @@ describe("writeOkfMember", () => {
       '{\n  "a\\"}{": "x\\\\\\u00e9",\n  "okf": { "bundles": ["old"] } ,\n  "nested": {"okf": [1.0, {"b": "]"}]}\n}';
 
     // When - writing a new value
-    const written = writeOkfMember({ text, value: VALUE });
+    const written = writeJsonMember({ key: "okf", text, value: VALUE });
 
     // Then - only the top-level okf value changes
     expect(written).toBe(
@@ -50,12 +50,29 @@ describe("writeOkfMember", () => {
     expect(JSON.parse(written)).toMatchObject({ okf: VALUE });
   });
 
+  test("keeps a list of objects over lines in a file whose string lists sit on one line", () => {
+    // Given - a file whose arrays of strings sit on one line
+    const text = '{\n  "allow": ["a"]\n}\n';
+
+    // When - writing a member holding a list of objects
+    const written = writeJsonMember({
+      key: "hooks",
+      text,
+      value: { PostToolUse: [{ matcher: "Edit" }] },
+    });
+
+    // Then - the objects break over lines, under a key of their own
+    expect(written).toBe(
+      '{\n  "allow": ["a"],\n  "hooks": {\n    "PostToolUse": [\n      {\n        "matcher": "Edit"\n      }\n    ]\n  }\n}\n'
+    );
+  });
+
   test("replaces the last okf member, as JSON.parse reads it", () => {
     // Given - two okf members
     const text = '{"okf":{},"okf":{"bundles":[]}}';
 
     // When/Then - the second is replaced
-    expect(writeOkfMember({ text, value: VALUE })).toBe(
+    expect(writeJsonMember({ key: "okf", text, value: VALUE })).toBe(
       '{"okf":{},"okf":{"bundles":["docs"],"verifiedBy":"human:x"}}'
     );
   });

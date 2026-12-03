@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: What `okf init` writes, and how it keeps the agent block current
-description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, and marked `.gitattributes` lines for the merge driver, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, and `--check` fails when any of them is missing or stale."
+description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, marked `.gitattributes` lines for the merge driver, and under `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, and `--check` fails when any of them is missing or stale."
 tags:
   - agents
   - config
@@ -9,6 +9,7 @@ tags:
   - git
   - gitattributes
   - instructions
+  - okf-hook
   - okf-init
   - okf-merge-driver
   - package-json
@@ -29,6 +30,12 @@ sources:
   - id: init
     resource: ../../src/init.ts
     title: src/init.ts, the okf init command
+  - id: init-config
+    resource: ../../src/init-config.ts
+    title: src/init-config.ts, the okf block of package.json okf init plans
+  - id: init-hook
+    resource: ../../src/init-hook.ts
+    title: src/init-hook.ts, okf init's Claude Code half
   - id: init-merge
     resource: ../../src/init-merge.ts
     title: src/init-merge.ts, okf init's merge-driver half
@@ -41,9 +48,10 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:41:15Z }
+status: draft
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:45:22Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:43:39Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
@@ -61,7 +69,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - **Malformed markers are refused, and nothing is written:** a marker without its pair, a repeated one, or the end before the start. The person fixes them by hand.
   - **Rejected:** repairing them, which means guessing where the person's text ends.
 - **`AGENTS.md` always gets the block; `.github/copilot-instructions.md` gets it under `--copilot`,** or whenever it already holds a marker, so a refresh doesn't depend on remembering the flag. A Copilot file that isn't asked for and can't be read is skipped, not refused.
-- **The `okf` block of `package.json` takes the flags over what's there.** `--bundle` replaces `okf.bundles`, read from where it's run and stored from the repo root; `--by` sets `okf.verifiedBy`. Only the `okf` member's text changes, found by position: every other byte of the file is kept, and the new value follows the file's indent, line breaks, and whether its arrays sit on one line (a one-line file stays on one line). It's written only when the `okf` block changes.
+- **The `okf` block of `package.json` takes the flags over what's there**, planned in `src/init-config.ts`[^init-config]. `--bundle` replaces `okf.bundles`, read from where it's run and stored from the repo root; `--by` sets `okf.verifiedBy`. Only the `okf` member's text changes, found by position: every other byte of the file is kept, and the new value follows the file's indent, line breaks, and whether its arrays sit on one line (a one-line file stays on one line). It's written only when the `okf` block changes.
   - **Rejected:** re-serializing the whole file with `JSON.stringify`, which reformats unrelated keys, unescapes strings, and rewrites numbers such as `1.0`, so a Prettier check fails after every run.
   - The bundles must already exist inside the repo, checked as `okf verify` checks them; `okf init` creates no folders or records.
   - **An actor is optional:** with none set, it says `okf verify` will need `--by`. One that is set, by `--by` or in the config, must be an actor a record can hold, so init never passes a config `okf verify` rejects.
@@ -79,6 +87,11 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
     - **Rejected:** overriding it, since the okf lines come last and git takes the last match, which would silently undo someone's choice.
     - **Rejected:** a warning alone, which leaves which driver runs to the lines' order.
     - Only the same pattern counts: a broader one written after the markers, such as `*.md merge=union`, still wins, as git reads it.
+- **As of 2026-12-03, `--claude-hook` adds `okf hook` to `.claude/settings.json`, and without it `okf init` leaves the settings alone**, the default [#215] asked to decide, since the hook runs after every agent edit for everyone who runs Claude Code in the repo; see [How okf hook checks a record after Claude Code edits it](claude-hook.md).[^init-hook]
+  - **Rejected:** writing it by default, beside the skills, which would change every agent session in each repo that runs `okf init` to refresh its block, with no way to say no but deleting it after every run.
+  - **Rejected:** a prompt, since `okf init` runs without prompts, in scripts and CI as well as by hand.
+  - Settings that already hold okf's hook are refreshed without the flag, as a Copilot file that holds the block is, so an upgrade doesn't depend on remembering it.
+  - `--check --claude-hook` fails when the settings don't hold the current hook; `--check` alone checks it only when they hold one.
 - **Then it sets `merge.okf.name` and `merge.okf.driver` in the clone it's run in**, the owner's call on #198, since git never reads its config from the repo.[^init-merge]
   - **Rejected:** writing `.gitattributes` alone, with a README step for each clone, which a clone that skips it gets wrong silently: git ignores `merge=okf` and merges the records as text.
   - **Rejected:** a committed file each clone pulls in with `include.path`, which still takes one `git config` per clone.
@@ -91,11 +104,11 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
     - **The driver runs that command with `--version` first**, and when that fails, such as in a worktree before its install, or with no `node` on `PATH`, it runs `git merge-file` instead, so git stops with its own markers.
       - **Rejected:** testing only that `node_modules/.bin/okf` or `node_modules` exists, which misses an install that can't start.
       - **Rejected:** running the command regardless, since a driver that can't start leaves the current side in the file with no markers, which a `git add` would take as resolved, losing the other side.
-  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by` or `--copilot`.
+  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by`, `--claude-hook` or `--copilot`.
     - **Rejected:** no flag, which would fail `okf init --check` in every CI clone, and leave an install script rewriting the repo's files.
 - **okf-tools sets its own clones up on `pnpm install`**: its `prepare` script runs `node src/okf-bin.ts init --git-config-only || true` after it sets `core.hooksPath`, so the source runs before `dist/` exists, and an install never fails for it. Its `.gitattributes` names `docs/decisions` and `docs/references`.
   - **Rejected:** the two `git config` lines written into `package.json` by hand, which would drift from what `okf init` sets and `--check` expects.
-- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; or when the clone's git config doesn't turn the driver on. It doesn't check the `okf` config, though it reads `okf.bundles`. `--check` takes no `--bundle` or `--by`.
+- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; or when the clone's git config doesn't turn the driver on. It doesn't check the `okf` config, though it reads `okf.bundles`. `--check` takes no `--bundle` or `--by`.
   - For `.gitattributes`, that's a missing file, no okf lines, stale ones, malformed markers, or a line naming another driver for the same records; it reads `okf.bundles` to know the lines, and fails when there are none.
   - **A clone missing only the git config fails too**, naming each setting unset or out of date, the owner's call on #198: that clone merges the records as text. `--no-git-config` skips the git config, since a CI clone never has it, and `--git-config-only` checks only it.
 - **The block's text is one constant, `AGENT_BLOCK`,** which the README's Agents section quotes, and a test keeps the two the same, so the rules are written once.
@@ -119,11 +132,13 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #66](https://github.com/jjloneman/okf-tools/issues/66), which added the tag rules the block ends with
 - [Issue #198](https://github.com/jjloneman/okf-tools/issues/198), where `okf init` came to set the merge driver up
 - [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
+- [Issue #215][#215], where `okf init` came to add the Claude Code hook under `--claude-hook`
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 - [How a record's tags are laid out](tags-layout.md)
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
+- [How okf hook checks a record after Claude Code edits it](claude-hook.md)
 - [Who verifies a record](who-verifies.md)
 
 [^init]: `src/init.ts`, the `okf init` command.
@@ -141,3 +156,9 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [^tag-rules]: `src/tag-rules.ts`, how an agent chooses a record's tags.
 
 [^options-init]: `src/options/init.ts`, okf init's flags and usage.
+
+[^init-config]: `src/init-config.ts`, the `okf` block of `package.json` that `okf init` plans.
+
+[^init-hook]: `src/init-hook.ts`, which plans or checks the hook in `.claude/settings.json`.
+
+[#215]: https://github.com/jjloneman/okf-tools/issues/215

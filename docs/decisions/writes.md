@@ -59,9 +59,10 @@ sources:
   - id: repo-write
     resource: ../../src/repo-write.ts
     title: src/repo-write.ts, writing records
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:41:10Z }
+status: draft
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:45:19Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:43:39Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf-verify writes and commits records
