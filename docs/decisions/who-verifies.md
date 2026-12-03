@@ -27,8 +27,8 @@ sources:
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:21:25Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:31:34Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:37:17Z }
+verified: { by: human:jjloneman, at: 2026-12-03T04:42:07Z }
 ---
 
 # Who verifies a record
