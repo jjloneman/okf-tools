@@ -1,6 +1,7 @@
 /*
- * Property tests for `verifyRecord`: generate frontmatter as data, render it in
- * a random layout, and check the same promises on every one.
+ * Property tests for `verifyRecord` and `revokeRecord`: generate frontmatter
+ * as data, render it in a random layout, and check the same promises on
+ * every one.
  *
  * - Allowed layouts must always be edited, to exactly the intended meaning,
  *   with every other line kept byte for byte.
@@ -19,7 +20,8 @@ import type { EntryStyle } from "./types.ts";
 
 import { currentTimestamp } from "../records.ts";
 import { verifyRecord } from "./edit.ts";
-import { getRecordState, readRecordSummary } from "./read.ts";
+import { getRecordState, getTrustTier, readRecordSummary } from "./read.ts";
+import { revokeRecord } from "./revoke.ts";
 import { readTime } from "./shared.ts";
 
 /** One `verified` entry, any of whose keys may be missing. */
@@ -209,6 +211,14 @@ type Rendered = {
    * @example `new Set([1])`
    */
   touchable: Set<number>;
+
+  /**
+   * Indexes into `lines` of the `verified` field, which a revocation may
+   * take out.
+   *
+   * @example `new Set([2, 3])`
+   */
+  verifiedIndexes: Set<number>;
 };
 
 /** One rendered frontmatter line, and whether an edit may touch it. */
@@ -219,6 +229,13 @@ type RenderedLine = {
    * @example false
    */
   isTouchable: boolean;
+
+  /**
+   * Whether the line is part of the `verified` field.
+   *
+   * @example true
+   */
+  isVerified?: boolean;
 
   /**
    * The line, without its line break.
@@ -710,18 +727,7 @@ const RECORD_ARB: fc.Arbitrary<RecordModel> = fc
 
 /** Build the meaning the edited frontmatter must have, from the model alone. */
 function expectedMeaning(model: RecordModel): Record<string, unknown> {
-  const meaning: Record<string, unknown> = {};
-
-  for (const { key, value } of model.fields) {
-    if ("tail" in value) {
-      meaning[key] = value.meaning;
-    } else {
-      meaning[key] =
-        "by" in value
-          ? { at: value.at.value, by: value.by.value }
-          : value.value;
-    }
-  }
+  const meaning = readFieldsMeaning(model);
 
   if (model.status !== undefined) {
     const { value } = model.status.value;
@@ -729,21 +735,12 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
     meaning.status = value === "draft" ? "stable" : value;
   }
 
-  const toObject = (entry: EntryModel): Record<string, string> =>
-    Object.fromEntries(
-      (["by", "at", "note"] as const).flatMap((key) => {
-        const value = entry[key];
-
-        return value === undefined ? [] : [[key, value.value]];
-      })
-    );
-
   const newEntry = { at: AT, by: model.verifiedBy };
   const { layout } = model.verified;
 
   const entries = readModelEntries(layout);
 
-  const objects = entries.map(toObject);
+  const objects = entries.map(toEntryObject);
   const ownIndex = findRenewedIndex({
     entries,
     verifiedBy: model.verifiedBy,
@@ -768,6 +765,39 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
     default: {
       meaning.verified = ownIndex === -1 ? [...objects, newEntry] : objects;
     }
+  }
+
+  return meaning;
+}
+
+/**
+ * Build the meaning a revoked record must have, from the model alone: the
+ * signer's entries out, the field with them when none is left, and `draft`
+ * for `stable`.
+ */
+function expectedRevokedMeaning(params: {
+  /** Whether a sign-off of someone else's still counts. @example false */
+  isHeldByOthers: boolean;
+
+  /** The record's model. @example `fc.sample(RECORD_ARB, 1)[0]` */
+  model: RecordModel;
+}): Record<string, unknown> {
+  const { isHeldByOthers, model } = params;
+  const meaning = readFieldsMeaning(model);
+
+  if (model.status !== undefined) {
+    const { value } = model.status.value;
+
+    meaning.status = value === "stable" && !isHeldByOthers ? "draft" : value;
+  }
+
+  const { layout } = model.verified;
+  const kept = readModelEntries(layout)
+    .filter((entry) => !isOwn({ entry, verifiedBy: model.verifiedBy }))
+    .map(toEntryObject);
+
+  if (layout.kind !== "entry" && kept.length > 0) {
+    meaning.verified = kept;
   }
 
   return meaning;
@@ -817,6 +847,19 @@ function isBlockExpected(model: RecordModel): boolean {
   );
 }
 
+/** Whether a sign-off of someone else's still counts in a revoked record. */
+function isHeldByOthers(params: {
+  /** The revoked record. @example `"---\nstatus: stable\n---\n"` */
+  text: string;
+
+  /** Whose sign-off was revoked. @example "human:jjloneman" */
+  verifiedBy: string;
+}): boolean {
+  const summary = readRecordSummary(params);
+
+  return summary !== undefined && getTrustTier(summary) !== "unverified";
+}
+
 /** Whether `needle` appears in `haystack` in order, with gaps allowed. */
 function isSubsequence(params: {
   /** The lines to look through. @example ["---", "status: draft", "---"] */
@@ -852,6 +895,24 @@ function numberKeyAnchors(lines: readonly string[]): string[] {
   );
 }
 
+/** Build the meaning of every field but `status` and `verified`. */
+function readFieldsMeaning(model: RecordModel): Record<string, unknown> {
+  const meaning: Record<string, unknown> = {};
+
+  for (const { key, value } of model.fields) {
+    if ("tail" in value) {
+      meaning[key] = value.meaning;
+    } else {
+      meaning[key] =
+        "by" in value
+          ? { at: value.at.value, by: value.by.value }
+          : value.value;
+    }
+  }
+
+  return meaning;
+}
+
 /** Read a record's frontmatter as YAML's failsafe schema means it. */
 function readMeaning(text: string): unknown {
   const frontmatter =
@@ -885,7 +946,10 @@ function render(model: RecordModel): Rendered {
     }))
   );
 
-  const verifiedLines = renderVerified({ indent, layout: verified.layout });
+  const verifiedLines = renderVerified({
+    indent,
+    layout: verified.layout,
+  }).map((line) => ({ ...line, isVerified: true }));
 
   if (verifiedLines.length > 0) {
     blocks.splice(Math.min(verified.index, blocks.length), 0, verifiedLines);
@@ -917,16 +981,21 @@ function render(model: RecordModel): Rendered {
   ];
 
   const touchable = new Set<number>();
+  const verifiedIndexes = new Set<number>();
   const numbered = numberKeyAnchors(all.map(({ line }) => line));
-  const lines = all.map(({ isTouchable }, index) => {
+  const lines = all.map(({ isTouchable, isVerified }, index) => {
     if (isTouchable) {
       touchable.add(index);
+    }
+
+    if (isVerified === true) {
+      verifiedIndexes.add(index);
     }
 
     return `${numbered[index] ?? ""}${model.lineBreaks[index % model.lineBreaks.length] ?? "\n"}`;
   });
 
-  return { lines, touchable };
+  return { lines, touchable, verifiedIndexes };
 }
 
 /** Write an entry as block mapping lines, each at `indent`. */
@@ -1111,6 +1180,17 @@ function renderVerified(params: {
 /** Split text into lines that keep their line breaks. */
 function splitLines(text: string): string[] {
   return text.split(/(?<=\n)/u);
+}
+
+/** An entry's meaning, with only the keys it has. */
+function toEntryObject(entry: EntryModel): Record<string, string> {
+  return Object.fromEntries(
+    (["by", "at", "note"] as const).flatMap((key) => {
+      const value = entry[key];
+
+      return value === undefined ? [] : [[key, value.value]];
+    })
+  );
 }
 
 describe("verifyRecord over generated layouts", () => {
@@ -1315,6 +1395,119 @@ describe("verifyRecord over generated layouts", () => {
           });
         }
       ),
+      RUN_OPTIONS
+    );
+  });
+});
+
+describe("revokeRecord over generated layouts", () => {
+  test("takes out exactly the signer's entries, from every allowed layout", () => {
+    fc.assert(
+      fc.property(RECORD_ARB, (model) => {
+        // Given - a record rendered from the model
+        const { lines, touchable, verifiedIndexes } = render(model);
+        const text = `${lines.join("")}${BODY}`;
+        const hasOwn = readModelEntries(model.verified.layout).some((entry) =>
+          isOwn({ entry, verifiedBy: model.verifiedBy })
+        );
+
+        // When - revoking the signer's sign-off
+        const result = revokeRecord({ text, verifiedBy: model.verifiedBy });
+
+        // Then - left alone without an entry of the signer's
+        if (!hasOwn) {
+          expect(result).toMatchObject({ isOk: false, kind: "noSignOff" });
+
+          return;
+        }
+
+        // Then - edited to the meaning without the signer's entries
+        expect(result).toMatchObject({ isOk: true });
+
+        const edited = result.isOk ? result.text : "";
+
+        // Frontmatter left with no field reads as null, not an empty mapping.
+        expect(readMeaning(edited) ?? {}).toStrictEqual(
+          expectedRevokedMeaning({
+            isHeldByOthers: isHeldByOthers({
+              text: edited,
+              verifiedBy: model.verifiedBy,
+            }),
+            model,
+          })
+        );
+        expect(
+          readRecordSummary({ text: edited, verifiedBy: model.verifiedBy })
+            ?.verifiedAt
+        ).toBeUndefined();
+
+        // Then - every line outside `status` and `verified` kept, break included
+        const untouched = lines.filter(
+          (_line, index) => !touchable.has(index) && !verifiedIndexes.has(index)
+        );
+
+        expect(edited.endsWith(`${lines.at(-1) ?? ""}${BODY}`)).toBe(true);
+        expect(
+          isSubsequence({
+            haystack: splitLines(edited.slice(0, -BODY.length)),
+            needle: untouched,
+          })
+        ).toBe(true);
+      }),
+      RUN_OPTIONS
+    );
+  });
+
+  test("takes a fresh sign-off back out, keeping everyone else's", () => {
+    fc.assert(
+      fc.property(RECORD_ARB, (model) => {
+        // Given - a record the signer has just signed off
+        const text = `${render(model).lines.join("")}${BODY}`;
+        const signed = verifyRecord({
+          at: AT,
+          style: model.style,
+          text,
+          verifiedBy: model.verifiedBy,
+        });
+        const verified = signed.isOk ? signed.text : "";
+
+        // When - revoking it
+        const result = revokeRecord({
+          text: verified,
+          verifiedBy: model.verifiedBy,
+        });
+
+        // Then - no sign-off of the signer's left, and every other entry kept
+        expect(result).toMatchObject({ isOk: true });
+
+        // A sign-off turns someone else's lone entry into a list, which
+        // keeps that entry once the signer's goes.
+        const kept = readModelEntries(model.verified.layout)
+          .filter((entry) => !isOwn({ entry, verifiedBy: model.verifiedBy }))
+          .map(toEntryObject);
+        const revoked = result.isOk ? result.text : "";
+        const isHeld = isHeldByOthers({
+          text: revoked,
+          verifiedBy: model.verifiedBy,
+        });
+        const expected = expectedRevokedMeaning({
+          isHeldByOthers: isHeld,
+          model,
+        });
+
+        delete expected.verified;
+
+        // The sign-off set a draft `stable`, which stays while another's holds.
+        if (model.status?.value.value === "draft") {
+          expected.status = isHeld ? "stable" : "draft";
+        }
+
+        if (kept.length > 0) {
+          expected.verified = kept;
+        }
+
+        expect(readMeaning(revoked) ?? {}).toStrictEqual(expected);
+      }),
       RUN_OPTIONS
     );
   });

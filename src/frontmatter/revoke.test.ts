@@ -1,0 +1,290 @@
+import { describe, expect, test } from "vitest";
+
+import { revokeRecord } from "./revoke.ts";
+
+/** The signer whose sign-offs are revoked. */
+const SIGNER = "human:jjloneman";
+
+/** What every refusal of a layout tells the person to do. */
+const HAND_EDIT_HINT = "; edit the record by hand";
+
+/** Wrap frontmatter lines in fences, with a body after. */
+function withFences(lines: readonly string[]): string {
+  return `---\n${lines.join("\n")}\n---\n# Title\n`;
+}
+
+describe("revokeRecord", () => {
+  test.each([
+    {
+      description: "a lone inline entry, with its field",
+      expected: ["title: A", "status: draft"],
+      lines: [
+        "title: A",
+        "status: stable",
+        `verified: { by: ${SIGNER}, at: 2026-10-02T13:30:00Z }`,
+      ],
+    },
+    {
+      description: "a lone block entry, with its trailing comment",
+      expected: ["status: draft", "title: A"],
+      lines: [
+        "status: stable",
+        "verified:",
+        `  by: ${SIGNER}`,
+        "  at: 2026-10-02T13:30:00Z",
+        "  # signed after review",
+        "title: A",
+      ],
+    },
+    {
+      description: "every entry of a list being the signer's",
+      expected: ["status: draft"],
+      lines: [
+        "status: stable",
+        "verified:",
+        `  - { by: ${SIGNER}, at: 2026-10-01T00:00:00Z }`,
+        `  - by: ${SIGNER}`,
+        "    at: 2026-10-02T00:00:00Z",
+      ],
+    },
+    {
+      description: "the signer's items from an inline list",
+      expected: [
+        "status: draft",
+        "verified: [ { by: human:a }, { by: human:b } ]",
+      ],
+      lines: [
+        "status: stable",
+        `verified: [ { by: ${SIGNER} }, { by: human:a }, { by: ${SIGNER} }, { by: human:b } ]`,
+      ],
+    },
+    {
+      description:
+        "the signer's items from a block list, keeping comments, and stable while another's sign-off holds",
+      expected: [
+        "status: stable",
+        "verified:",
+        "  # the reviewers",
+        "  - { by: human:a, at: 2026-10-01T00:00:00Z }",
+        "stale_after: 2027-01-01T00:00:00Z",
+      ],
+      lines: [
+        "status: stable",
+        "verified:",
+        "  # the reviewers",
+        "  - { by: human:a, at: 2026-10-01T00:00:00Z }",
+        `  - !!str by: ${SIGNER}`,
+        "    at: 2026-10-02T00:00:00Z",
+        "stale_after: 2027-01-01T00:00:00Z",
+      ],
+    },
+    {
+      description:
+        "the signer's entry, setting stable back when another's is outdated",
+      expected: [
+        "status: draft",
+        "generated: { by: claude-code/model, at: 2026-10-01T12:00:00Z }",
+        "verified:",
+        "  - { by: human:a, at: 2026-10-01T00:00:00Z }",
+      ],
+      lines: [
+        "status: stable",
+        "generated: { by: claude-code/model, at: 2026-10-01T12:00:00Z }",
+        "verified:",
+        "  - { by: human:a, at: 2026-10-01T00:00:00Z }",
+        `  - { by: ${SIGNER}, at: 2026-10-02T00:00:00Z }`,
+      ],
+    },
+    {
+      description:
+        "the signer's entry, keeping stable on another's dated ahead of the clock",
+      expected: [
+        "status: stable",
+        "verified: [{ by: human:a, at: 2999-01-01T00:00:00Z }]",
+      ],
+      lines: [
+        "status: stable",
+        `verified: [{ by: human:a, at: 2999-01-01T00:00:00Z }, { by: ${SIGNER} }]`,
+      ],
+    },
+    {
+      description: "a lone block entry, keeping a comment that starts its line",
+      expected: ["status: draft", "", "# the next field", "title: A"],
+      lines: [
+        "status: stable",
+        "verified:",
+        `  by: ${SIGNER}`,
+        "  at:",
+        "  # signed after review",
+        "",
+        "# the next field",
+        "title: A",
+      ],
+    },
+    {
+      description: "a quoted stable status, keeping its quotes",
+      expected: ['status: "draft"'],
+      lines: ['status: "stable"', `verified: { by: ${SIGNER} }`],
+    },
+    {
+      description: "a status other than stable, which stays",
+      expected: ["status: deprecated"],
+      lines: ["status: deprecated", `verified: { by: ${SIGNER} }`],
+    },
+    {
+      description: "a record with no status, which gets none",
+      expected: ["type: Decision"],
+      lines: ["type: Decision", `verified: [{ by: ${SIGNER} }]`],
+    },
+  ])("takes out $description", ({ expected, lines }) => {
+    // When - revoking the signer's sign-off
+    const result = revokeRecord({
+      text: withFences(lines),
+      verifiedBy: SIGNER,
+    });
+
+    // Then - the entries gone, and everything else kept
+    expect(result).toStrictEqual({ isOk: true, text: withFences(expected) });
+  });
+
+  test("leaves empty frontmatter when the sign-off was all it held", () => {
+    // Given - frontmatter of only the signer's entry, with CRLF breaks
+    const text = `---\r\nverified: { by: ${SIGNER} }\r\n---\r\nBody\r\n`;
+
+    // When - revoking it
+    const result = revokeRecord({ text, verifiedBy: SIGNER });
+
+    // Then - the field's line gone, the fences and body kept
+    expect(result).toStrictEqual({
+      isOk: true,
+      text: "---\r\n---\r\nBody\r\n",
+    });
+  });
+
+  test.each([
+    { description: "no verified", lines: ["status: stable"] },
+    {
+      description: "a null verified",
+      lines: ["status: stable", "verified: ~"],
+    },
+    {
+      description: "someone else's entry only",
+      lines: ["status: stable", "verified: { by: human:a }"],
+    },
+    {
+      description: "entries with no by, or a null one",
+      lines: ["verified:", "  - { at: 2026-10-01T00:00:00Z }", "  - { by: ~ }"],
+    },
+    { description: "no fields at all", lines: ["# only a comment"] },
+  ])(
+    "says there's no sign-off to take out, given $description",
+    ({ lines }) => {
+      // When - revoking the signer's sign-off
+      const result = revokeRecord({
+        text: withFences(lines),
+        verifiedBy: SIGNER,
+      });
+
+      // Then - refused as having none, with nothing edited
+      expect(result).toStrictEqual({
+        isOk: false,
+        kind: "noSignOff",
+        reason: `no sign-off by ${SIGNER}`,
+      });
+    }
+  );
+
+  test.each([
+    {
+      description: "a signer whose name holds a line break",
+      expected: {
+        kind: "invalidParams",
+        reason: "the signer's name holds a line break",
+      },
+      lines: [`verified: { by: ${SIGNER} }`],
+      verifiedBy: "human:\njj",
+    },
+    {
+      description: "frontmatter that isn't valid YAML",
+      expected: { kind: "invalidYaml" },
+      lines: ["verified: [", "title: : :"],
+      verifiedBy: SIGNER,
+    },
+    {
+      description: "a verified list spread over several lines",
+      expected: {
+        kind: "unsupportedLayout",
+        reason: `\`verified\` spans several lines${HAND_EDIT_HINT}`,
+      },
+      lines: [`verified: [ { by: ${SIGNER} },`, "  { by: human:a } ]"],
+      verifiedBy: SIGNER,
+    },
+    {
+      description: "the signer's item starting on the line after its -",
+      expected: {
+        kind: "unsupportedLayout",
+        reason: `a \`verified\` item doesn't start on its \`-\` line${HAND_EDIT_HINT}`,
+      },
+      lines: ["verified:", "  -", `    by: ${SIGNER}`, "  - { by: human:a }"],
+      verifiedBy: SIGNER,
+    },
+    {
+      description: "a stable status with an anchor",
+      expected: {
+        kind: "unsupportedLayout",
+        reason: `\`status\` has an anchor, an alias or a tag${HAND_EDIT_HINT}`,
+      },
+      lines: [
+        "status: &s stable",
+        `verified: { by: ${SIGNER} }`,
+        "previous: *s",
+      ],
+      verifiedBy: SIGNER,
+    },
+    {
+      description: "a status that's an alias of stable",
+      expected: {
+        kind: "unsupportedLayout",
+        reason: `\`status\` has an anchor, an alias or a tag${HAND_EDIT_HINT}`,
+      },
+      lines: [
+        "previous: &s stable",
+        "status: *s",
+        `verified: { by: ${SIGNER} }`,
+      ],
+      verifiedBy: SIGNER,
+    },
+    {
+      description: "a stable status with a tag",
+      expected: {
+        kind: "unsupportedLayout",
+        reason: `\`status\` has an anchor, an alias or a tag${HAND_EDIT_HINT}`,
+      },
+      lines: ["status: !!str stable", `verified: { by: ${SIGNER} }`],
+      verifiedBy: SIGNER,
+    },
+    {
+      description: "an entry holding an anchor another field uses",
+      expected: {
+        kind: "unsupportedLayout",
+        reason: `taking the sign-off out would break an alias: the alias \`*n\` names no anchor set before it${HAND_EDIT_HINT}`,
+      },
+      lines: [`verified: [{ by: ${SIGNER}, note: &n hi }]`, "title: *n"],
+      verifiedBy: SIGNER,
+    },
+  ])("refuses $description", ({ expected, lines, verifiedBy }) => {
+    // When - revoking the sign-off
+    const result = revokeRecord({ text: withFences(lines), verifiedBy });
+
+    // Then - refused, saying why
+    expect(result).toMatchObject({ isOk: false, ...expected });
+  });
+
+  test("refuses a record with no frontmatter", () => {
+    // When - revoking a sign-off from a file with none
+    const result = revokeRecord({ text: "# Title\n", verifiedBy: SIGNER });
+
+    // Then - refused as having no frontmatter
+    expect(result).toMatchObject({ isOk: false, kind: "noFrontmatter" });
+  });
+});

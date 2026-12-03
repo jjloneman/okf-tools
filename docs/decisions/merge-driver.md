@@ -30,8 +30,8 @@ sources:
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:35:21Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:42:07Z }
+generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:45:22Z }
+verified: { by: human:jjloneman, at: 2026-12-03T04:48:30Z }
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps

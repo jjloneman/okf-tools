@@ -220,6 +220,13 @@ type ReadLayoutPartParams = {
 /** What `readVerifiedList` needs: the list, what to call it, and the signer. */
 type ReadVerifiedListParams = {
   /**
+   * The `verified` key.
+   *
+   * @example `pair.key`
+   */
+  key: Placed<Scalar>;
+
+  /**
    * The `verified` list.
    *
    * @example `doc.get("verified", true)`
@@ -269,6 +276,13 @@ type VerifiedLayout =
        * @example `[{ at, by, node }]`
        */
       entries: Entry[];
+
+      /**
+       * The `verified` key, so the whole field can be taken out.
+       *
+       * @example `pair.key`
+       */
+      key: Placed<Scalar>;
 
       /**
        * The layout: a list, flow on one line or block.
@@ -558,7 +572,7 @@ function readVerifiedLayout(
   }
 
   return isSeq(value) && isPlaced(value)
-    ? readVerifiedList({ field, node: value, text, verifiedBy })
+    ? readVerifiedList({ field, key, node: value, text, verifiedBy })
     : readVerifiedScalar({ field, key, node: value });
 }
 
@@ -569,7 +583,7 @@ function readVerifiedLayout(
 function readVerifiedList(
   params: ReadVerifiedListParams
 ): LayoutPartResult<VerifiedLayout> {
-  const { field, node, text, verifiedBy } = params;
+  const { field, key, node, text, verifiedBy } = params;
 
   if (node.flow === true && !isOneLine({ node, text })) {
     return { isOk: false, reason: spansLines(field) };
@@ -599,7 +613,7 @@ function readVerifiedList(
     entries.push(entry.value);
   }
 
-  return { isOk: true, value: { entries, kind: "list", node } };
+  return { isOk: true, value: { entries, key, kind: "list", node } };
 }
 
 /**
