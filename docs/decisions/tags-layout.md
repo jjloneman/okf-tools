@@ -30,8 +30,8 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T08:05:50Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:05:37Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:13:05Z }
 ---
 

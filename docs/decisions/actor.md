@@ -24,9 +24,10 @@ sources:
   - id: yaml-spec
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:45:28Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:05:38Z }
 verified: { by: human:jjloneman, at: 2026-12-01T00:05:11Z }
+x-okf-restamp-reason: src/config.ts changed
 ---
 
 # Which actors can sign a record
