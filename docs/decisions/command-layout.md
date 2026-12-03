@@ -28,7 +28,7 @@ sources:
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T16:44:35Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:09:07Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:28Z }
 ---
 

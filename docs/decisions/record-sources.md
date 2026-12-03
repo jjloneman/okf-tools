@@ -17,7 +17,7 @@ sources:
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T08:04:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:09:07Z }
 verified: { by: human:jjloneman, at: 2026-12-02T19:12:00Z }
 ---
 
