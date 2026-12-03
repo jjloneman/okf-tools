@@ -28,6 +28,13 @@ import {
 } from "./repo-paths.ts";
 import { readGitIndex, readRealName, spellForGit } from "./repo-spelling.ts";
 
+/** How a new record is opened: created, never over a file or a symlink. */
+const CREATE_FLAGS =
+  constants.O_WRONLY |
+  constants.O_CREAT |
+  constants.O_EXCL |
+  constants.O_NOFOLLOW;
+
 /**
  * How a record is opened for writing: never through a symlink at its own
  * name, so one swapped in after the re-read fails the write instead.
@@ -36,163 +43,6 @@ const WRITE_FLAGS =
   constants.O_WRONLY |
   constants.O_CREAT |
   constants.O_TRUNC |
-  constants.O_NOFOLLOW;
-
-/**
- * Write each record's new text to disk, all or nothing.
- *
- * - When a write fails partway, the records already written get their
- *   original text back, so no record is left half-verified. That text was
- *   read as strict UTF-8, so it re-encodes to the original bytes.
- *
- * - A record that has become a symlink since it was read fails its write,
- *   rather than edit the file the link points to.
- *
- * - That rollback is best effort, and covers the record whose write failed
- *   too, since a failed write can leave it truncated: a record it can't
- *   restore is named, so the person knows which are left changed.
- */
-export function writeRecords(params: {
-  /**
-   * The records' edits, each with its original and new text.
-   *
-   * @example `[{ filePath: "docs/decisions/a.md", … }]`
-   */
-  edits: readonly RecordEdit[];
-
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): Outcome<undefined> {
-  const { edits, repoRoot } = params;
-  const written: RecordEdit[] = [];
-
-  for (const edit of edits) {
-    try {
-      writeRecordFile({
-        filePath: path.join(repoRoot, edit.filePath),
-        text: edit.text,
-      });
-    } catch (error) {
-      const unrestored = restoreRecords({
-        edits: [...written, edit],
-        repoRoot,
-      });
-
-      return {
-        isOk: false,
-        reason: [
-          `Couldn't write ${edit.filePath}: ${describeError(error)}`,
-          unrestored.length === 0
-            ? "No files changed."
-            : `These are left changed, since restoring them failed:\n${unrestored.join("\n")}`,
-        ].join("\n"),
-      };
-    }
-
-    written.push(edit);
-  }
-
-  return { isOk: true, value: undefined };
-}
-
-/**
- * Whether a record needs no restoring: it's a symlink, which no write went
- * through, or it can be read and holds the given text.
- */
-function holdsText(params: {
-  /**
-   * The record's path, as an absolute path.
-   *
-   * @example "/repo/docs/decisions/a.md"
-   */
-  filePath: string;
-
-  /**
-   * The record's text before it was edited.
-   *
-   * @example `"---\ntype: Decision\n---\n"`
-   */
-  originalText: string;
-}): boolean {
-  const { filePath, originalText } = params;
-
-  try {
-    return (
-      lstatSync(filePath).isSymbolicLink() ||
-      readFileSync(filePath, "utf8") === originalText
-    );
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Write each record's original text back, unless it already holds it.
- *
- * - A record already holding its original text is left alone, so one whose
- *   write was refused before it opened isn't reported as unrestored; so is
- *   a symlink, whose write `O_NOFOLLOW` refused.
- *
- * @returns why each record that couldn't be restored wasn't, naming it.
- */
-function restoreRecords(params: {
-  /**
-   * The records' edits, each with its original and new text.
-   *
-   * @example `[{ filePath: "docs/decisions/a.md", … }]`
-   */
-  edits: readonly RecordEdit[];
-
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): string[] {
-  const { edits, repoRoot } = params;
-  const unrestored: string[] = [];
-
-  for (const { filePath, originalText } of edits) {
-    if (holdsText({ filePath: path.join(repoRoot, filePath), originalText })) {
-      continue;
-    }
-
-    try {
-      writeRecordFile({
-        filePath: path.join(repoRoot, filePath),
-        text: originalText,
-      });
-    } catch (error) {
-      unrestored.push(`${filePath}: ${describeError(error)}`);
-    }
-  }
-
-  return unrestored;
-}
-
-/**
- * Write a record's text in place, refusing a symlink at its name, which
- * fails with `ELOOP` rather than edit the file the link points to.
- */
-function writeRecordFile(params: {
-  /** The record's path, as an absolute path. @example "/repo/docs/a.md" */
-  filePath: string;
-
-  /** The text to write. @example `"---\ntype: Decision\n---\n"` */
-  text: string;
-}): void {
-  const { filePath, text } = params;
-  const descriptor = openSync(filePath, WRITE_FLAGS);
-
-  try {
-    writeFileSync(descriptor, text);
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
-/** How a new record is opened: created, never over a file or a symlink. */
-const CREATE_FLAGS =
-  constants.O_WRONLY |
-  constants.O_CREAT |
-  constants.O_EXCL |
   constants.O_NOFOLLOW;
 
 /**
@@ -368,6 +218,63 @@ export function resolveNewRecordPath(params: {
       };
 }
 
+/**
+ * Write each record's new text to disk, all or nothing.
+ *
+ * - When a write fails partway, the records already written get their
+ *   original text back, so no record is left half-verified. That text was
+ *   read as strict UTF-8, so it re-encodes to the original bytes.
+ *
+ * - A record that has become a symlink since it was read fails its write,
+ *   rather than edit the file the link points to.
+ *
+ * - That rollback is best effort, and covers the record whose write failed
+ *   too, since a failed write can leave it truncated: a record it can't
+ *   restore is named, so the person knows which are left changed.
+ */
+export function writeRecords(params: {
+  /**
+   * The records' edits, each with its original and new text.
+   *
+   * @example `[{ filePath: "docs/decisions/a.md", … }]`
+   */
+  edits: readonly RecordEdit[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): Outcome<undefined> {
+  const { edits, repoRoot } = params;
+  const written: RecordEdit[] = [];
+
+  for (const edit of edits) {
+    try {
+      writeRecordFile({
+        filePath: path.join(repoRoot, edit.filePath),
+        text: edit.text,
+      });
+    } catch (error) {
+      const unrestored = restoreRecords({
+        edits: [...written, edit],
+        repoRoot,
+      });
+
+      return {
+        isOk: false,
+        reason: [
+          `Couldn't write ${edit.filePath}: ${describeError(error)}`,
+          unrestored.length === 0
+            ? "No files changed."
+            : `These are left changed, since restoring them failed:\n${unrestored.join("\n")}`,
+        ].join("\n"),
+      };
+    }
+
+    written.push(edit);
+  }
+
+  return { isOk: true, value: undefined };
+}
+
 /** Whether anything is at a path, a broken symlink included. */
 function doesPathExist(absolutePath: string): boolean {
   try {
@@ -376,5 +283,98 @@ function doesPathExist(absolutePath: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Whether a record needs no restoring: it's a symlink, which no write went
+ * through, or it can be read and holds the given text.
+ */
+function holdsText(params: {
+  /**
+   * The record's path, as an absolute path.
+   *
+   * @example "/repo/docs/decisions/a.md"
+   */
+  filePath: string;
+
+  /**
+   * The record's text before it was edited.
+   *
+   * @example `"---\ntype: Decision\n---\n"`
+   */
+  originalText: string;
+}): boolean {
+  const { filePath, originalText } = params;
+
+  try {
+    return (
+      lstatSync(filePath).isSymbolicLink() ||
+      readFileSync(filePath, "utf8") === originalText
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Write each record's original text back, unless it already holds it.
+ *
+ * - A record already holding its original text is left alone, so one whose
+ *   write was refused before it opened isn't reported as unrestored; so is
+ *   a symlink, whose write `O_NOFOLLOW` refused.
+ *
+ * @returns why each record that couldn't be restored wasn't, naming it.
+ */
+function restoreRecords(params: {
+  /**
+   * The records' edits, each with its original and new text.
+   *
+   * @example `[{ filePath: "docs/decisions/a.md", … }]`
+   */
+  edits: readonly RecordEdit[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): string[] {
+  const { edits, repoRoot } = params;
+  const unrestored: string[] = [];
+
+  for (const { filePath, originalText } of edits) {
+    if (holdsText({ filePath: path.join(repoRoot, filePath), originalText })) {
+      continue;
+    }
+
+    try {
+      writeRecordFile({
+        filePath: path.join(repoRoot, filePath),
+        text: originalText,
+      });
+    } catch (error) {
+      unrestored.push(`${filePath}: ${describeError(error)}`);
+    }
+  }
+
+  return unrestored;
+}
+
+/**
+ * Write a record's text in place, refusing a symlink at its name, which
+ * fails with `ELOOP` rather than edit the file the link points to.
+ */
+function writeRecordFile(params: {
+  /** The record's path, as an absolute path. @example "/repo/docs/a.md" */
+  filePath: string;
+
+  /** The text to write. @example `"---\ntype: Decision\n---\n"` */
+  text: string;
+}): void {
+  const { filePath, text } = params;
+  const descriptor = openSync(filePath, WRITE_FLAGS);
+
+  try {
+    writeFileSync(descriptor, text);
+  } finally {
+    closeSync(descriptor);
   }
 }
