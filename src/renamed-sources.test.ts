@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -198,6 +198,102 @@ describe("markRenamedPaths", () => {
     );
   });
 
+  test("marks each record re-stamped at another commit", () => {
+    // Given - two records committed apart, then their file renamed
+    repo.write("src/a.ts", MODULE);
+    repo.write("kb/a.md", CITING);
+    repo.commitAll("add a record");
+    repo.write("kb/b.md", CITING);
+    repo.commitAll("add another record");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+    repo.commitAll("move a");
+
+    // When - reading both
+    const { renamed } = readRenamed(["kb/a.md", "kb/b.md"]);
+
+    // Then - both see the rename
+    expect(renamed).toStrictEqual(
+      new Map([
+        ["kb/a.md", ["src/a.ts -> src/lib/a.ts"]],
+        ["kb/b.md", ["src/a.ts -> src/lib/a.ts"]],
+      ])
+    );
+  });
+
+  test("marks a committed rename renamed again in the working tree", () => {
+    // Given - a record, its cited file renamed and committed, then moved
+    // again with git mv, uncommitted
+    commitRename();
+    mkdirSync(path.join(repo.root, "src/lib2"));
+    repo.git("mv", "src/lib/a.ts", "src/lib2/a.ts");
+
+    // When - reading its history
+    const { renamed } = readRenamed(["kb/a.md"]);
+
+    // Then - from the path it cited to the newest
+    expect(renamed.get("kb/a.md")).toStrictEqual(["src/a.ts -> src/lib2/a.ts"]);
+  });
+
+  test("marks a rename in the working tree after later commits", () => {
+    // Given - a record, another commit, then its cited file moved with git
+    // mv, uncommitted
+    repo.write("src/a.ts", MODULE);
+    repo.write("kb/a.md", CITING);
+    repo.commitAll("add the record");
+    repo.write("src/b.ts", "export const b = 1;\n");
+    repo.commitAll("add b");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+
+    // When - reading its history
+    const { renamed } = readRenamed(["kb/a.md"]);
+
+    // Then - the rename, though HEAD isn't the record's re-stamp
+    expect(renamed.get("kb/a.md")).toStrictEqual(["src/a.ts -> src/lib/a.ts"]);
+  });
+
+  test.each([
+    {
+      change: () => {
+        repo.git("mv", "src/lib/a.ts", "src/a.ts");
+      },
+      description: "undone in the working tree",
+    },
+    {
+      change: () => {
+        repo.write("src/a.ts", "export const a = 2;\n");
+        repo.git("add", "src/a.ts");
+      },
+      description: "whose old path is added back in the working tree",
+    },
+  ])("doesn't mark a rename $description", ({ change }) => {
+    // Given - a record citing two files, one renamed and one deleted in a
+    // commit, then the old path back, uncommitted, so the gone file still
+    // sends the record through the diffs
+    repo.write("src/a.ts", MODULE);
+    repo.write("src/b.ts", "export const b = 1;\n");
+    repo.write(
+      "kb/a.md",
+      CITING.replace(
+        "[{ resource: ../src/a.ts }]",
+        "[{ resource: ../src/a.ts }, { resource: ../src/b.ts }]"
+      )
+    );
+    repo.commitAll("add the record");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+    repo.git("rm", "--quiet", "src/b.ts");
+    repo.commitAll("move a, remove b");
+    change();
+
+    // When - reading its history
+    const { renamed } = readRenamed(["kb/a.md"]);
+
+    // Then - the committed rename isn't followed, since the old path is back
+    expect(renamed.get("kb/a.md")).toStrictEqual([]);
+  });
+
   test.each([
     {
       change: () => {
@@ -329,6 +425,50 @@ describe("markRenamedPaths", () => {
     ]);
     expect(unseen.get("kb/a.md")?.renamedPaths).toStrictEqual(new Map());
   });
+
+  test.each([
+    {
+      break: () => {
+        repo.git("switch", "--quiet", "--orphan", "empty");
+      },
+      description: "HEAD",
+      pattern: /Couldn't read HEAD's commit: /u,
+    },
+    {
+      break: () => {
+        writeFileSync(path.join(repo.root, ".git/index"), "not an index\n");
+      },
+      description: "the working tree",
+      pattern:
+        /Couldn't list the files renamed in the working tree since [\da-f]{40}: /u,
+    },
+  ])(
+    "says why git couldn't read $description",
+    ({ break: breakRepo, pattern }) => {
+      // Given - a record whose cited file is gone, in a repo git can't diff
+      const file = readCheckedFile({
+        bundleDir: "kb",
+        doesExist: () => false,
+        filePath: "kb/a.md",
+        readChanges: () => GONE_HISTORY,
+        text: CITING,
+      });
+      const unseen = new Map([["kb/a.md", unseenAt("0".repeat(40))]]);
+      breakRepo();
+
+      // When - marking its renamed paths
+      const failures = markRenamedPaths({
+        cited: [{ file, paths: ["src/a.ts"] }],
+        isLinear: true,
+        repoRoot: repo.root,
+        unseen,
+      });
+
+      // Then - git's reason, and the record keeps its findings
+      expect(failures).toStrictEqual([expect.stringMatching(pattern)]);
+      expect(unseen.get("kb/a.md")?.renamedPaths).toStrictEqual(new Map());
+    }
+  );
 
   test("reads no rename when the commit doesn't hold the record", () => {
     // Given - a commit that renamed a file, but holds no record

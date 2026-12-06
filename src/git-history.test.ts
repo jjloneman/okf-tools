@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -8,7 +8,6 @@ import { DISK_SPELLING, useTestRepo } from "#test/repo";
 
 import {
   listBranchCommits,
-  listExactRenames,
   listPathChanges,
   listPathChangesTogether,
   listUnreachedCommits,
@@ -39,59 +38,6 @@ describe("listBranchCommits", () => {
       commits: [head],
       unknown: [],
     });
-  });
-});
-
-describe("listExactRenames", () => {
-  test("lists the files renamed with no change since a commit", () => {
-    // Given - files committed, then one renamed whole and committed, one
-    // renamed whole and staged, one renamed and changed, one renamed with no
-    // git mv, and one copied, with diff.relative set
-    repo.write("src/a.ts", "export const a = 1;\n");
-    repo.write("src/b.ts", "export const b = 2;\n");
-    repo.write("src/c.ts", "export const c = 3;\n");
-    repo.write("src/d.ts", "export const d = 4;\n");
-    repo.write("src/e.ts", "export const e = 5;\n");
-    repo.commitAll("add the files");
-    const base = repo.git("rev-parse", "HEAD").trim();
-    mkdirSync(path.join(repo.root, "src/lib"));
-    repo.git("mv", "src/a.ts", "src/lib/a b.ts");
-    repo.commitAll("move a");
-    repo.git("mv", "src/b.ts", "src/lib/b.ts");
-    repo.git("mv", "src/c.ts", "src/lib/c.ts");
-    repo.write("src/lib/c.ts", "export const c = 30;\n");
-    rmSync(path.join(repo.root, "src/d.ts"));
-    repo.write("src/lib/d.ts", "export const d = 4;\n");
-    repo.write("src/lib/e.ts", "export const e = 5;\n");
-    repo.git("add", "src/lib/e.ts");
-
-    repo.git("config", "diff.relative", "true");
-
-    // When - listing the renames since the first commit, under a config
-    // that writes paths from the folder git runs in
-    const renames = listExactRenames({ commit: base, repoRoot: repo.root });
-
-    // Then - the two whole renames git was told of, from the repo root
-    expect(renames).toStrictEqual({
-      isOk: true,
-      value: [
-        { from: "src/a.ts", to: "src/lib/a b.ts" },
-        { from: "src/b.ts", to: "src/lib/b.ts" },
-      ],
-    });
-  });
-
-  test("says why when git can't read the commit", () => {
-    // Given/When - a hash no commit has
-    const renames = listExactRenames({
-      commit: "0".repeat(40),
-      repoRoot: repo.root,
-    });
-
-    // Then - git's reason, naming the commit
-    expect(renames.isOk ? undefined : renames.reason).toMatch(
-      /^Couldn't list the files renamed since 0{40}: \S/u
-    );
   });
 });
 
