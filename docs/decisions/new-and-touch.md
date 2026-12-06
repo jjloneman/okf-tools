@@ -35,9 +35,9 @@ sources:
   - id: touch
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:43:39Z }
+verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
 ---
 
 # How okf new and okf touch stamp generated

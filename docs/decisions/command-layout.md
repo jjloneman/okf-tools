@@ -31,9 +31,9 @@ sources:
   - id: text-diff
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
-verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
+verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
 ---
 
 # How okf-tools lays out its commands

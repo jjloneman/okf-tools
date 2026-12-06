@@ -36,9 +36,9 @@ sources:
   - id: revoke
     resource: ../../src/revoke.ts
     title: src/revoke.ts, the okf verify --revoke run
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:43:39Z }
+verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle
