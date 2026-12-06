@@ -113,6 +113,56 @@ describe("runCheck on cited sources", () => {
     ]);
   });
 
+  test("still warns about a source changed before a sign-off was revoked", () => {
+    // Given - a record, then its cited file changed, then the record signed
+    // off and its sign-off taken out, each in a commit of its own
+    /** The record, with any lines added before its sources. */
+    function citing(lines: readonly string[]): string {
+      return record([
+        "type: Decision",
+        "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
+        ...lines,
+        "sources: [{ resource: ../src/a.ts }]",
+      ]);
+    }
+
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", citing(["status: draft"]));
+    repo.commitAll("add the record");
+    repo.write("src/a.ts", "a2\n");
+    repo.commitAll("edit a");
+    repo.write(
+      "kb/a.md",
+      citing([
+        "status: stable",
+        `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T15:00:00Z }`,
+      ])
+    );
+    repo.commitAll("sign the record off");
+    const signOff = repo.git("rev-parse", "HEAD").trim();
+    repo.write("src/a.ts", "a3\n");
+    repo.commitAll("edit a again");
+    repo.write("kb/a.md", citing(["status: draft"]));
+    repo.commitAll("revoke the sign-off");
+
+    // When - checking it
+    const code = check({});
+
+    // Then - the change after the sign-off still warns, naming the sign-off
+    // and not the revocation as what the record last saw
+    const lastSeen = infos
+      .map((line) =>
+        /^kb\/a\.md:\d+: warning T007 source-changed: source \.\.\/src\/a\.ts changed in [\da-f]+, at [^,]+, which isn't in the history of the record's last re-stamp or sign-off, (?<hash>[\da-f]+);/u.exec(
+          line
+        )
+      )
+      .flatMap((match) => match?.groups?.hash ?? []);
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(lastSeen).toHaveLength(1);
+    expect(signOff.startsWith(lastSeen[0] ?? "-")).toBe(true);
+  });
+
   test("passes a record whose source moved an import alone", () => {
     // Given - a record, then its cited module's import moved to the module
     // its code moved to

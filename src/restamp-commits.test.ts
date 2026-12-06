@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest";
 import { record, useTestRepo } from "#test/repo";
 
 import { readCheckedFile } from "./check-engine.ts";
+import { revokeRecord } from "./frontmatter/revoke.ts";
 import { listPathChanges } from "./git-history.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
 import { readSourcePaths } from "./source-rules.ts";
@@ -205,6 +206,164 @@ describe("listRestampCommits", () => {
     // Then - the sign-off, beside the commit that added it
     expect(listed.stamps).toStrictEqual(
       new Map([["kb/a.md", ["add the record", "sign the record off"]]])
+    );
+  });
+
+  test("doesn't count okf verify --revoke taking a sign-off out", () => {
+    // Given - a record signed off, then its sign-off revoked as
+    // `okf verify --revoke` writes it
+    const signed = CITING.replace(
+      "sources:",
+      "status: stable\nverified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
+    );
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", signed);
+    repo.commitAll("add the record");
+    const revoked = revokeRecord({ text: signed, verifiedBy: "human:a" });
+
+    if (!revoked.isOk) {
+      throw new Error(revoked.reason);
+    }
+
+    repo.write("kb/a.md", revoked.text);
+    repo.commitAll("revoke the sign-off");
+
+    // When - listing its re-stamps
+    const listed = listStampsOf({ records: ["kb/a.md"] });
+
+    // Then - only the commit that added it
+    expect(repo.read("kb/a.md")).not.toContain("verified");
+    expect(listed.stamps).toStrictEqual(
+      new Map([["kb/a.md", ["add the record"]]])
+    );
+  });
+
+  test.each([
+    {
+      description: "taking out the newer of a signer's two sign-offs",
+      edited:
+        "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }, { by: human:b, at: 2026-10-04T15:00:00Z }]",
+      isCounted: false,
+    },
+    {
+      description: "taking out one signer and keeping the other",
+      edited: "verified: [{ by: human:b, at: 2026-10-04T15:00:00Z }]",
+      isCounted: false,
+    },
+    {
+      description: "renewing a sign-off",
+      edited:
+        "verified: [{ by: human:a, at: 2026-10-05T15:00:00Z }, { by: human:b, at: 2026-10-04T15:00:00Z }]",
+      isCounted: true,
+    },
+    {
+      description: "taking a sign-off out and adding another's",
+      edited: "verified: [{ by: human:c, at: 2026-10-05T15:00:00Z }]",
+      isCounted: true,
+    },
+  ])(
+    "judges $description by the sign-offs it gains",
+    ({ edited, isCounted }) => {
+      // Given - a record signed off twice, then its verified edited
+      const verified =
+        "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }, { by: human:a, at: 2026-10-03T15:00:00Z }, { by: human:b, at: 2026-10-04T15:00:00Z }]";
+      repo.write("src/a.ts", "a\n");
+      repo.write(
+        "kb/a.md",
+        CITING.replace("sources:", `${verified}\nsources:`)
+      );
+      repo.commitAll("add the record");
+      repo.write("kb/a.md", CITING.replace("sources:", `${edited}\nsources:`));
+      repo.commitAll("edit the sign-offs");
+
+      // When - listing its re-stamps
+      const listed = listStampsOf({ records: ["kb/a.md"] });
+
+      // Then - the edit only when it gained a sign-off
+      expect(listed.stamps).toStrictEqual(
+        new Map([
+          [
+            "kb/a.md",
+            isCounted
+              ? ["add the record", "edit the sign-offs"]
+              : ["add the record"],
+          ],
+        ])
+      );
+    }
+  );
+
+  test("counts a re-stamp that also takes a sign-off out", () => {
+    // Given - a record signed off, then re-stamped and its sign-off taken
+    // out in one commit
+    repo.write("src/a.ts", "a\n");
+    repo.write(
+      "kb/a.md",
+      CITING.replace(
+        "sources:",
+        "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
+      )
+    );
+    repo.commitAll("add the record");
+    repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
+    repo.commitAll("re-stamp and revoke");
+
+    // When - listing its re-stamps
+    const listed = listStampsOf({ records: ["kb/a.md"] });
+
+    // Then - the re-stamp counts
+    expect(listed.stamps).toStrictEqual(
+      new Map([["kb/a.md", ["add the record", "re-stamp and revoke"]]])
+    );
+  });
+
+  test("doesn't count an uncommitted revocation as a re-stamp", () => {
+    // Given - a record signed off, then its sign-off taken out, not
+    // committed yet
+    repo.write("src/a.ts", "a\n");
+    repo.write(
+      "kb/a.md",
+      CITING.replace(
+        "sources:",
+        "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
+      )
+    );
+    repo.commitAll("add the record");
+    repo.write("kb/a.md", CITING);
+
+    // When - listing its re-stamps
+    const listed = listStampsOf({ records: ["kb/a.md"] });
+
+    // Then - nothing uncommitted
+    expect(listed.uncommitted).toStrictEqual([]);
+  });
+
+  test("doesn't count a merge that combined a revocation with a body edit", () => {
+    // Given - a record signed off, its sign-off taken out on a side branch
+    // while main changed its body, merged with both edits to the record
+    const signed = CITING.replace(
+      "sources:",
+      "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
+    );
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", signed);
+    repo.commitAll("add the record");
+    repo.git("switch", "--quiet", "-c", "side");
+    repo.write("kb/a.md", CITING);
+    repo.commitAll("revoke the sign-off");
+    repo.git("switch", "--quiet", "main");
+    repo.write("kb/a.md", `${signed}\nMore.\n`);
+    repo.commitAll("edit the record's body");
+    repo.git("merge", "--quiet", "--no-ff", "--no-edit", "side");
+
+    // When - listing its re-stamps
+    const listed = listStampsOf({ records: ["kb/a.md"] });
+
+    // Then - only the commit that added it, since the merge gained no
+    // sign-off against main
+    expect(repo.read("kb/a.md")).toBe(`${CITING}\nMore.\n`);
+    expect(listed.stamps).toStrictEqual(
+      new Map([["kb/a.md", ["add the record"]]])
     );
   });
 

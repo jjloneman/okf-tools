@@ -2,14 +2,16 @@
  * Which commits re-stamped or signed off each record that cites a path, for
  * the source rules, by its frontmatter at each commit and its parents.
  *
- * - A re-stamp or sign-off is a change to `generated` or `verified` from
- *   what every parent held, each read by what it means, by `readStamp`.
+ * - A re-stamp or sign-off is a change to `generated`, or a `verified`
+ *   entry gained or renewed, from what every parent held, each read by what
+ *   it means, by `readStamp`; a sign-off only taken out isn't one.
  *
  * - The frontmatter at every commit is read in one `git cat-file --batch`
  *   for every record.
  */
 import type { CitingFile } from "./check-history.ts";
 import type { PathChanges } from "./git-history.ts";
+import type { RecordStamp } from "./source-rules.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
 import { readStamp } from "./source-rules.ts";
@@ -38,8 +40,9 @@ export type RecordStamps = {
 
 /**
  * List, for each record that cites a path, the commits that re-stamped or
- * signed it off: changed its `generated` or `verified` from what every
- * parent held, by `readStamp`, in one `git cat-file --batch` for them all.
+ * signed it off: changed its `generated`, or gained or renewed a `verified`
+ * entry, against what every parent held, by `isRestamp`, in one
+ * `git cat-file --batch` for them all.
  *
  * - A commit that added the record counts, and one that deleted it doesn't.
  *
@@ -57,10 +60,10 @@ export type RecordStamps = {
  *
  * - A record with uncommitted changes counts as re-stamped in the working
  *   tree by the same test, against the newest commit that changed it, which
- *   holds it as `HEAD` does: its stamp there, `generated` and `verified`
- *   together, can be read and differs from that commit's, or no commit has
- *   changed it yet; a clean one never does, and nor does one whose newest
- *   commit has no blob for it.
+ *   holds it as `HEAD` does: its stamp there can be read and re-stamps or
+ *   signs off that commit's, or no commit has changed it yet; a clean one
+ *   never does, and nor does one whose newest commit has no blob for it, or
+ *   one that only takes a sign-off out.
  *
  * @returns each record's re-stamps and sign-offs, and why git couldn't say,
  *   for each record.
@@ -191,8 +194,13 @@ export function listRestampCommits(params: {
 
 /**
  * Say whether a version of a record re-stamped or signed it off: its
- * `generated` and `verified` can be read, and differ from those of every
- * version it follows that held the record, each of which can be read too.
+ * `generated` and `verified` can be read, and, against every version it
+ * follows that held the record, each of which can be read too, its
+ * `generated` differs or its `verified` holds a sign-off that one doesn't.
+ *
+ * - A sign-off is a `by` and `at` pair, so a renewed one counts, and one
+ *   only taken out, as `okf verify --revoke` does, doesn't, since no one
+ *   read the record against its sources to take it out.
  */
 function isRestamp(params: {
   /**
@@ -203,8 +211,8 @@ function isRestamp(params: {
    */
   parentTexts: readonly (string | undefined)[];
 
-  /** Its stamp, by `readStamp`. @example `'[{"at":"…","by":"…"},null]'` */
-  stamp: string | undefined;
+  /** Its stamp, by `readStamp`. @example `{ generated: "…", signOffs }` */
+  stamp: RecordStamp | undefined;
 }): boolean {
   const { parentTexts, stamp } = params;
 
@@ -215,7 +223,11 @@ function isRestamp(params: {
 
       return (
         text === undefined ||
-        (parentStamp !== undefined && parentStamp !== stamp)
+        (parentStamp !== undefined &&
+          (parentStamp.generated !== stamp.generated ||
+            [...stamp.signOffs].some(
+              (signOff) => !parentStamp.signOffs.has(signOff)
+            )))
       );
     })
   );
