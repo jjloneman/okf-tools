@@ -33,8 +33,8 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T05:01:24Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
 verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
 ---
 

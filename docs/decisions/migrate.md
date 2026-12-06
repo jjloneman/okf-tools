@@ -38,8 +38,11 @@ sources:
   - id: options-migrate
     resource: ../../src/options/migrate.ts
     title: src/options/migrate.ts, okf migrate's flags and usage
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:21:24Z }
+  - id: text-diff
+    resource: ../../src/text-diff.ts
+    title: src/text-diff.ts, the diffs a preview prints
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:31:34Z }
 ---
 
@@ -65,7 +68,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - **The root `index.md` gets `okf_version: "0.3"`, and a missing `title` and `description`** from its first heading and the paragraph right after it, each reported as filled in; with no heading or paragraph, the key is left for a person.
 - **Every edit replaces only the characters it changes, by position**, in the YAML style the value was written in, and the edited frontmatter must parse to the original plus the intended values, or the bundle is refused.
 - **v0.1's `timestamp` and `# Citations` are reported, not converted**, since `generated` needs a `by` the record doesn't name.
-- **A dry run by default**, printing each change as a diff; `--write` applies it, and `--check` exits `1` while a bundle still needs migrating, for CI.
+- **A dry run by default**, printing each change as a diff[^text-diff]; `--write` applies it, and `--check` exits `1` while a bundle still needs migrating, for CI.
   - Bundles come from `--bundle`, like every other command, not from positional arguments as the issue sketched.
 - **`okf --version`** prints the installed version and `SUPPORTED_SPEC_VERSION`, the OKF version okf-tools follows, which a test keeps equal to `spec/upstream.json`'s `version`.
 
@@ -102,6 +105,8 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 [^migrate]: `src/migrate.ts`, the `okf migrate` command.
 
 [^options-migrate]: `src/options/migrate.ts`, okf migrate's flags and usage.
+
+[^text-diff]: `src/text-diff.ts`, `formatDiff`, the unified diff with no context lines that the plan prints.
 
 [#59]: https://github.com/jjloneman/okf-tools/issues/59
 [#200]: https://github.com/jjloneman/okf-tools/issues/200

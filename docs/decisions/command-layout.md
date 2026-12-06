@@ -6,6 +6,7 @@ tags:
   - aliases
   - cli
   - commands
+  - dry-run
   - exit-codes
   - file-size
   - help
@@ -27,8 +28,11 @@ sources:
   - id: output
     resource: ../../src/output.ts
     title: src/output.ts, the prefixed output lines
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:49:48Z }
+  - id: text-diff
+    resource: ../../src/text-diff.ts
+    title: src/text-diff.ts, the diffs a dry run prints
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
 verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
 ---
 
@@ -93,6 +97,17 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
   - **Rejected:** ESLint's `max-lines` as a hard limit, which fails a file that has no clear seam, where a person should judge.
   - **Rejected:** splitting every file past the size in one PR, which would re-stamp most records at once and make one diff too large to review.
 
+As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, and [#213]:
+
+- **Every command that writes takes `--dry-run`**: `okf touch`, `okf deprecate`, `okf new`, `okf check --fix` and `okf format`, and `okf verify --yes`, `--revoke` included. It prints each file's edit as a unified diff with no context lines, then what the run would do, such as `Would re-stamp <record> at <time>.`, then `Dry run: nothing was written.`, and writes and commits nothing.
+  - A dry run makes every check the real run makes before writing, such as a record changed on disk since it was read, or git refusing a commit during a merge, so it fails, or exits `2` with nothing to verify, where the real run would.
+  - **The diffs print through `output.info`**, so each line carries the `[okf]` prefix, as every other output line does; under `okf check --format json` they go to stderr with its other lines, so stdout stays the report, built from the fixed text a real run would leave.
+  - **Rejected:** printing the diffs unprefixed, as `okf migrate` prints its plan through `output.data`, which would make a dry run's lines the only unprefixed ones in a log beside the command's own; `okf migrate` keeps its plan as it was.
+  - **`okf check --dry-run` needs `--fix`**, and `okf verify --dry-run` needs `--yes`; either alone is a usage error, since `okf check` writes nothing without `--fix`, and the prompts already show each record before it's chosen. `--dry-run` with `--review-file` is a usage error too, since a dry run writes nothing.
+  - **Rejected:** `--dry-run` as another name for `okf migrate`'s default or for the `--check` flags of `okf init`, `okf index` and `okf migrate`, which already write nothing, and say whether anything needs writing rather than what.
+  - `okf sign-off` takes none: it runs only in a workflow, and its plan is the review threads, which the pull request already shows.
+  - The agent rules don't name it, since an agent may run each command only when it may run it for real.
+
 ## Why
 
 - A single entry point is the usual shape for a package of tools (`git`, `npm`, `pnpm`), and gives a place for `okf --help` to list them.
@@ -115,6 +130,7 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
 - [#221], the split of `src/house-rules.ts`
 - [#222], which split `src/cli.ts` and `src/cli.test.ts` by command
 - [#223], which moved the checks the parsers repeated into `src/options/shared.ts` and `src/options/status.ts`
+- [#213], which added `--dry-run` to every command that writes
 - [#237], which made a flag's value of `-h` a usage error rather than a request for help
 - [Which repo files a decision record cites in sources](record-sources.md)
 - [Who verifies a record](who-verifies.md)
@@ -130,11 +146,14 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
 
 [^cli-context]: `src/cli/context.ts`, the context the runners build.
 
+[^text-diff]: `src/text-diff.ts`, `formatDiff` and `printPreviews`, the diffs a dry run prints.
+
 [#41]: https://github.com/jjloneman/okf-tools/issues/41
 [#59]: https://github.com/jjloneman/okf-tools/issues/59
 [#197]: https://github.com/jjloneman/okf-tools/pull/197
 [#199]: https://github.com/jjloneman/okf-tools/pull/199
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#213]: https://github.com/jjloneman/okf-tools/issues/213
 [#216]: https://github.com/jjloneman/okf-tools/issues/216
 [#217]: https://github.com/jjloneman/okf-tools/issues/217
 [#218]: https://github.com/jjloneman/okf-tools/issues/218

@@ -114,6 +114,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `dependencies` — How consumers depend on the package.
 - `deprecation` — Retiring a record as `status: deprecated`, and what replaces it.
 - `distribution` — How the package is published and installed.
+- `dry-run` — `--dry-run`, which prints what a command would write as diffs and writes nothing.
 - `encoding` — How record bytes are read and written, such as UTF-8 and line endings.
 - `eslint` — ESLint, whose rule config the house rules follow.
 - `exit-codes` — What each exit code means.
