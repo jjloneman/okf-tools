@@ -32,6 +32,9 @@ sources:
   - id: git-history
     resource: ../../src/git-history.ts
     title: src/git-history.ts, the commits that changed a path
+  - id: git-renames
+    resource: ../../src/git-renames.ts
+    title: src/git-renames.ts, the files renamed with no change, and the chain of two diffs
   - id: import-only
     resource: ../../src/import-only.ts
     title: src/import-only.ts, which cited files changed only in where their named imports come from
@@ -66,8 +69,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T05:01:25Z }
-verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:59:18Z }
+verified: { by: human:jjloneman, at: 2026-12-06T23:30:36Z }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -156,11 +159,17 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** `git diff -I '<regex>'`. It ships nothing, but a pattern such as `from "` matches ordinary code too, and each import form needs its own pattern.
     - **Rejected:** a lower-severity finding, for the reason above.
   - A file git renamed with no change, from a path the record cited at its newest re-stamp or sign-off, doesn't count either, as [#242] asked, so a rename doesn't send a record back for sign-off once `sources` names the new path.[^renamed-sources]
-    - The newest re-stamp or sign-off is diffed against the working tree with `git diff --find-renames=100% --diff-filter=R`[^git-history], which pairs a deleted file with an added one only when their content is the same, so the file at the new path holds what the record last saw at the old one, whichever commits moved it.
+    - The newest re-stamp or sign-off is diffed against `HEAD`, and `HEAD` against the working tree, each with `git diff --find-renames=100%`, which pairs a deleted file with an added one only when their content is the same, and the two are chained, so the file at the new path holds what the record last saw at the old one, whichever commits moved it.[^git-renames]
+      - A rename to `HEAD` counts when the working tree touches neither path, or renamed the new path again whole; one in the working tree counts when nothing to `HEAD` touched either path; anything else counts as before.
+      - `HEAD` is read once, as a hash, so a `HEAD` that moves partway can't pair one diff with another's snapshot.
+      - **Rejected:** diffing each re-stamp against the working tree, as [#242] first did. That diff reads every tracked file's state, about 1.4 milliseconds per thousand files, as measured for [#260] on 2026-12-06, so a 100,000-file repo paid about 140 milliseconds for each re-stamp, on every check until its records were re-stamped, while a diff between two commits there took 12.
+      - **Rejected:** chaining each re-stamp to the next, as [#260] first suggested. It saves the same scan, but needs the re-stamps in commit order and a link for each, where diffing each to `HEAD` costs about the same, since a diff between commits skips every folder whose tree didn't change.
+      - **Rejected:** diffing each re-stamp against the index with `--cached`. It's cheap, but misses a renamed file's unstaged edit, so it could call a changed file a rename with no change.
     - The old path must be one the record cited at that re-stamp or sign-off, read from the record as that commit holds it, so pointing `sources` at a renamed file by hand, from a path the record never cited, still counts.
     - A rename with any change still counts, as does one git wasn't told of with `git mv` or `git add`, whose new path is untracked, and one in a record no commit re-stamped or signed off.
     - **Known limitation:** in a history with a merge, a rename counts as before, since the newest re-stamp isn't the only one the record's text was written against, as the import-only skip says above; comparing against every re-stamp would read a diff for each. This repo squash-merges, so its history has none.
     - **Known limitation:** git pairs files by content alone, so a cited file deleted while an unrelated file with the same bytes is added reads as its rename, and when several match, git picks the pair. The text the record last saw is still the text at the new path, so its claims about the file hold, and the fix shows the new path in the pull request's diff for a reviewer to read.
+    - **Known limitation:** a rename counts as before when one of the two diffs touches a path the other's pair needs, even where one diff from the re-stamp would pair it, as found by a fuzz of 900 random histories on 2026-12-06: a rename committed and then any uncommitted change to its new path, its mode alone included; a mode change committed and then an uncommitted `git mv`; a copy committed and then its original deleted, uncommitted; a file deleted before `HEAD` that a file added in the working tree copies; a path added with other content before `HEAD` and changed to match since; or a file changed in a commit and changed back while it moved. Each misses a rename, never claims one.
     - **Known limitation:** a rename that changes only a name's case, on a file system that ignores case, as macOS does by default, leaves the old path still found, so it counts as before.
     - Each old path is matched by `toPathKey`, as git on macOS composes the names it prints while a record may spell one decomposed.
     - **Rejected:** only a new phrase in the re-stamp exceptions, so a person could point `sources` at the new path without a re-stamp. `T007` would then warn about the new path, since the commit that added it isn't in the record's history, so the exception alone would leave the record warning until its next sign-off.
@@ -191,7 +200,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 - Adding a trust rule is another entry in `buildTrustRules`, or `SOURCE_RULES` for one on `sources`, with the next `T` code.
 - `okf check` reads every cited path's history, and each citing record's, in one `git status` and one `git log`, which name each commit's changed files, with a `git rev-list` to rule out a merge first, and one `git cat-file --batch` that reads each citing record's frontmatter at its commits and their parents: four git calls however many files a bundle cites, and a fifth, a `git rev-list` on a branch with a base, listing the branch's commits for `T001` and `--changed`, as of 2026-11-27.
-  - As of 2026-12-03, in a history with no merge, a record that cites a path gone from the working tree, or one with a change that's unseen or uncommitted, adds one `git cat-file --batch`, shared by every such record, that reads each at its newest re-stamp or sign-off with those cited files; a record citing a gone path, or one with no file there then, as a rename's new path has, adds one `git diff` for each such newest re-stamp, shared by the records it re-stamped ([#260] asks whether that costs too much).[^renamed-sources]
+  - As of 2026-12-03, in a history with no merge, a record that cites a path gone from the working tree, or one with a change that's unseen or uncommitted, adds one `git cat-file --batch`, shared by every such record, that reads each at its newest re-stamp or sign-off with those cited files; a record citing a gone path, or one with no file there then, as a rename's new path has, adds one `git rev-parse` and one `git diff` from `HEAD` to the working tree, shared by every record, and one `git diff` from each such newest re-stamp to `HEAD` but `HEAD` itself, shared by the records it re-stamped, as of 2026-12-06 ([#260]).[^renamed-sources]
   - As of 2026-12-02, one more `git cat-file --batch` reads each cited JavaScript or TypeScript file an unseen commit changed, at the record's newest re-stamp or sign-off and at `HEAD`, or with a merge at each such commit and its parents, and only when there is one, and another reads the modules a name moved between, only when one did.[^import-only]
   - With no merge, that `git log` lists every commit in the history's own order, so a source's commit is in a record's history when it comes no earlier than the record's newest commit, and placing it needs no more git.[^check-history]
   - In a history with a merge, it reads one `git status` and one `git log` for each path instead, since git simplifies history at a merge by every pathspec at once, and so could follow a parent that the path's own `git log` wouldn't.
@@ -219,7 +228,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#239] — the PR that made the skip, whose reviews tightened it to a whole module moved.
 - [#242] — following a cited file git renamed with no change, with the options rejected.
 - [#214] — `okf mv`, which renames a record and fixes the links to it.
-- [#260] — whether the rename diffs, one for each newest re-stamp, cost too much.
+- [#260] — the rename diffs, measured: the working tree is diffed once, and each re-stamp only against `HEAD`.
 - [How okf-check.yml posts drafts as review comments](review-comments.md) — the reusable workflow's opt-in review comments.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
@@ -255,6 +264,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^git-blobs]: `src/git-blobs.ts`, a file's text at a commit, and its diff since.
 
 [^git-history]: `src/git-history.ts`, the commits that changed a path.
+
+[^git-renames]: `src/git-renames.ts`, the files renamed with no change, and the chain of two diffs.
 
 [#44]: https://github.com/jjloneman/okf-tools/issues/44
 [#45]: https://github.com/jjloneman/okf-tools/issues/45

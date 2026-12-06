@@ -1,0 +1,225 @@
+/*
+ * The git calls that find files renamed with no change, and the pure chain
+ * that joins two such diffs into one, always relative to the repo root.
+ *
+ * - A diff against the working tree reads every tracked file's state, so it
+ *   costs about as much as the repo is large, while a diff between two
+ *   commits skips every folder whose tree didn't change.
+ *
+ * - So a commit is diffed against `HEAD`, and `HEAD` once against the
+ *   working tree, however many commits are diffed, and the two are chained.
+ */
+import type { Outcome } from "./outcome.ts";
+
+import { describeGitFailure, runGit } from "./git.ts";
+
+/** What one `git diff` with exact rename detection says changed. */
+export type ExactChanges = {
+  /**
+   * Each file renamed with no change, as git paired it.
+   *
+   * @example `[{ from: "src/a.ts", to: "src/lib/a.ts" }]`
+   */
+  renames: ExactRename[];
+
+  /**
+   * Every path the diff names, either side of a rename included, as git
+   * prints it.
+   *
+   * @example `new Set(["src/a.ts", "src/lib/a.ts", "src/b.ts"])`
+   */
+  touched: Set<string>;
+};
+
+/** A file renamed with no change. */
+export type ExactRename = {
+  /** The path it had, from the repo root. @example "src/a.ts" */
+  from: string;
+
+  /** The path it has now, from the repo root. @example "src/lib/a.ts" */
+  to: string;
+};
+
+/**
+ * Chain a diff from a commit to `HEAD` with one from `HEAD` to the working
+ * tree, into the files renamed with no change from the commit to the working
+ * tree.
+ *
+ * - Each pair names a path gone from the working tree, whose content at the
+ *   commit a path the commit didn't have holds now, so it never names a
+ *   rename with a change.
+ *
+ * - A rename to `HEAD` counts when the working tree touches neither path, or,
+ *   when it renamed the new path again whole, from the old path to the
+ *   newest, unless the commit had that path.
+ *
+ * - A rename in the working tree counts when nothing to `HEAD` touched either
+ *   path.
+ *
+ * - Anything else is left out, so its record's findings stay as before,
+ *   even where the one diff from the commit would pair two files whose
+ *   content met only across both, such as a file deleted to `HEAD` that a
+ *   file added in the working tree copies.
+ *
+ * - Paths are joined as git prints them, never by `toPathKey`, so two
+ *   spellings of one name that the tree holds as two files are never joined.
+ *
+ * @returns each rename, from its path at the commit to its path now.
+ */
+export function chainRenames(params: {
+  /**
+   * What changed from `HEAD` to the working tree.
+   *
+   * @example `listExactChanges({ from: head, repoRoot })`
+   */
+  sinceHead: ExactChanges;
+
+  /**
+   * What changed from the commit to `HEAD`.
+   *
+   * @example `listExactChanges({ from: commit, repoRoot, to: head })`
+   */
+  toHead: ExactChanges;
+}): ExactRename[] {
+  const { sinceHead, toHead } = params;
+  const movedOn = new Map(
+    sinceHead.renames.map(({ from, to }) => [from, to] as const)
+  );
+
+  const committed = toHead.renames.flatMap(({ from, to }) => {
+    if (sinceHead.touched.has(from)) {
+      return [];
+    }
+
+    if (!sinceHead.touched.has(to)) {
+      return [{ from, to }];
+    }
+
+    const newest = movedOn.get(to);
+
+    // A path the commit had was renamed or deleted before `HEAD`, so the
+    // one diff would compare it with the commit's file, not pair it.
+    return newest === undefined || toHead.touched.has(newest)
+      ? []
+      : [{ from, to: newest }];
+  });
+
+  const uncommitted = sinceHead.renames.filter(
+    ({ from, to }) => !toHead.touched.has(from) && !toHead.touched.has(to)
+  );
+
+  return [...committed, ...uncommitted];
+}
+
+/**
+ * List what changed from a commit to another, or to the working tree, with
+ * renames paired only when their content is the same, in one `git diff`.
+ *
+ * - `--find-renames=100%` pairs a deleted file with an added one only when
+ *   their content is the same, and turns off the copies `diff.renames` may
+ *   ask for, so a rename with any change is a deletion and an addition.
+ *
+ * - The working tree counts as git's index sees it, so a file moved with
+ *   `git mv` is paired before it's committed, and one moved without telling
+ *   git, whose new path is untracked, isn't.
+ *
+ * - git runs from the repo root, so every path is from there, whatever
+ *   `diff.relative` says, with no `--no-relative`, which git before 2.28
+ *   refuses.
+ *
+ * @returns each rename, as git lists them, and every path the diff names.
+ */
+export function listExactChanges(params: {
+  /** The commit to diff from, as a full hash. @example "5e6f7a8b…" */
+  from: string;
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+
+  /**
+   * The commit to diff to, as a full hash, or none for the working tree.
+   *
+   * @example "9a8b7c6d…"
+   */
+  to?: string;
+}): Outcome<ExactChanges> {
+  const { from, repoRoot, to } = params;
+  let output: string;
+
+  try {
+    output = runGit({
+      args: [
+        "diff",
+        "--find-renames=100%",
+        "--name-status",
+        "--no-ext-diff",
+        "-z",
+        from,
+        ...(to === undefined ? [] : [to]),
+        "--",
+      ],
+      repoRoot,
+    });
+  } catch (error) {
+    return {
+      isOk: false,
+      reason: `Couldn't list the files renamed ${to === undefined ? "in the working tree " : ""}since ${from}: ${describeGitFailure(error)}`,
+    };
+  }
+
+  return { isOk: true, value: readNameStatus(output) };
+}
+
+/**
+ * Read `HEAD`'s commit as a full hash, so every diff in one check names the
+ * same commit, even when `HEAD` moves partway.
+ */
+export function readHeadCommit(repoRoot: string): Outcome<string> {
+  try {
+    return {
+      isOk: true,
+      value: runGit({
+        args: ["rev-parse", "--verify", "HEAD^{commit}"],
+        repoRoot,
+      }).trim(),
+    };
+  } catch (error) {
+    return {
+      isOk: false,
+      reason: `Couldn't read HEAD's commit: ${describeGitFailure(error)}`,
+    };
+  }
+}
+
+/**
+ * Read `git diff --name-status -z`'s output: each entry is its status, then
+ * one path, or two for a rename or a copy, every field ended by a NUL, so
+ * the last field is empty.
+ */
+function readNameStatus(output: string): ExactChanges {
+  const renames: ExactRename[] = [];
+  const touched = new Set<string>();
+  let status = "";
+  let pathsLeft = 0;
+  let firstPath = "";
+
+  for (const field of output.split("\0").slice(0, -1)) {
+    if (pathsLeft === 0) {
+      status = field;
+      pathsLeft = /^[CR]/u.test(field) ? 2 : 1;
+
+      continue;
+    }
+
+    touched.add(field);
+    pathsLeft -= 1;
+
+    if (pathsLeft === 1) {
+      firstPath = field;
+    } else if (status.startsWith("R")) {
+      renames.push({ from: firstPath, to: field });
+    }
+  }
+
+  return { renames, touched };
+}

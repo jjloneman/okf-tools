@@ -1,0 +1,306 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, test } from "vitest";
+
+import { useTestRepo } from "#test/repo";
+
+import type { ExactChanges } from "./git-renames.ts";
+
+import {
+  chainRenames,
+  listExactChanges,
+  readHeadCommit,
+} from "./git-renames.ts";
+
+/** The current test's scratch repo, fresh for each test. */
+const { repo } = useTestRepo();
+
+/** A diff that changed nothing. */
+const UNCHANGED: ExactChanges = { renames: [], touched: new Set() };
+
+/** Build a diff's changes from its renames and the other paths it names. */
+function changes(params: {
+  /** Other paths the diff names. @example `["src/b.ts"]` */
+  others?: readonly string[];
+
+  /** Each rename, as `[from, to]`. @example `[["src/a.ts", "src/b.ts"]]` */
+  renames?: readonly (readonly [string, string])[];
+}): ExactChanges {
+  const { others = [], renames = [] } = params;
+
+  return {
+    renames: renames.map(([from, to]) => ({ from, to })),
+    touched: new Set([...renames.flat(), ...others]),
+  };
+}
+
+describe("chainRenames", () => {
+  test.each([
+    {
+      description: "a rename to HEAD the working tree didn't touch",
+      expected: [{ from: "a", to: "b" }],
+      sinceHead: changes({ others: ["z"] }),
+      toHead: changes({ renames: [["a", "b"]] }),
+    },
+    {
+      description: "a rename to HEAD then renamed again whole, to the newest",
+      expected: [{ from: "a", to: "c" }],
+      sinceHead: changes({ renames: [["b", "c"]] }),
+      toHead: changes({ renames: [["a", "b"]] }),
+    },
+    {
+      description: "a rename in the working tree that HEAD's diff didn't touch",
+      expected: [{ from: "x", to: "y" }],
+      sinceHead: changes({ renames: [["x", "y"]] }),
+      toHead: changes({ others: ["z"] }),
+    },
+    {
+      description: "nothing for a rename undone in the working tree",
+      expected: [],
+      sinceHead: changes({ renames: [["b", "a"]] }),
+      toHead: changes({ renames: [["a", "b"]] }),
+    },
+    {
+      description: "nothing for a rename's old path added back",
+      expected: [],
+      sinceHead: changes({ others: ["a"] }),
+      toHead: changes({ renames: [["a", "b"]] }),
+    },
+    {
+      description: "nothing for a rename then changed in the working tree",
+      expected: [],
+      sinceHead: changes({ others: ["b"] }),
+      toHead: changes({ renames: [["a", "b"]] }),
+    },
+    {
+      description: "nothing for a rename on to a path the commit had",
+      expected: [],
+      sinceHead: changes({ renames: [["b", "c"]] }),
+      toHead: changes({ others: ["c"], renames: [["a", "b"]] }),
+    },
+    {
+      description: "nothing for a working-tree rename from a changed path",
+      expected: [],
+      sinceHead: changes({ renames: [["x", "y"]] }),
+      toHead: changes({ others: ["x"] }),
+    },
+    {
+      description: "nothing for a working-tree rename to a path the commit had",
+      expected: [],
+      sinceHead: changes({ renames: [["x", "y"]] }),
+      toHead: changes({ others: ["y"] }),
+    },
+  ])("lists $description", ({ expected, sinceHead, toHead }) => {
+    // Given/When - a diff to HEAD and one from HEAD to the working tree
+    const renames = chainRenames({ sinceHead, toHead });
+
+    // Then - only the renames with no change from the commit on
+    expect(renames).toStrictEqual(expected);
+  });
+
+  test("joins paths as git prints them, not by their key", () => {
+    // Given - a rename to a composed name, then a decomposed one renamed on
+    const composed = "src/café.ts";
+    const decomposed = "src/café.ts";
+
+    // When - chaining them
+    const renames = chainRenames({
+      sinceHead: changes({ renames: [[decomposed, "src/c.ts"]] }),
+      toHead: changes({ renames: [["src/a.ts", composed]] }),
+    });
+
+    // Then - two files, so each rename stands alone and none chains
+    expect(renames).toStrictEqual([
+      { from: "src/a.ts", to: composed },
+      { from: decomposed, to: "src/c.ts" },
+    ]);
+  });
+
+  test("lists nothing when nothing changed", () => {
+    // Given/When - two empty diffs
+    const renames = chainRenames({ sinceHead: UNCHANGED, toHead: UNCHANGED });
+
+    // Then - no rename
+    expect(renames).toStrictEqual([]);
+  });
+});
+
+describe("listExactChanges", () => {
+  test("lists what changed since a commit, with the renames with no change", () => {
+    // Given - files committed, then one renamed whole and committed, one
+    // renamed whole and staged, one renamed and changed, one renamed with no
+    // git mv, and one copied, with diff.relative set
+    repo.write("src/a.ts", "export const a = 1;\n");
+    repo.write("src/b.ts", "export const b = 2;\n");
+    repo.write("src/c.ts", "export const c = 3;\n");
+    repo.write("src/d.ts", "export const d = 4;\n");
+    repo.write("src/e.ts", "export const e = 5;\n");
+    repo.commitAll("add the files");
+    const base = repo.git("rev-parse", "HEAD").trim();
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a b.ts");
+    repo.commitAll("move a");
+    repo.git("mv", "src/b.ts", "src/lib/b.ts");
+    repo.git("mv", "src/c.ts", "src/lib/c.ts");
+    repo.write("src/lib/c.ts", "export const c = 30;\n");
+    rmSync(path.join(repo.root, "src/d.ts"));
+    repo.write("src/lib/d.ts", "export const d = 4;\n");
+    repo.write("src/lib/e.ts", "export const e = 5;\n");
+    repo.git("add", "src/lib/e.ts");
+
+    repo.git("config", "diff.relative", "true");
+
+    // When - listing the changes since the first commit, under a config
+    // that writes paths from the folder git runs in
+    const listed = listExactChanges({ from: base, repoRoot: repo.root });
+
+    // Then - the two whole renames git was told of, from the repo root, and
+    // every path the diff names
+    expect(listed).toStrictEqual({
+      isOk: true,
+      value: {
+        renames: [
+          { from: "src/a.ts", to: "src/lib/a b.ts" },
+          { from: "src/b.ts", to: "src/lib/b.ts" },
+        ],
+        touched: new Set([
+          "src/a.ts",
+          "src/b.ts",
+          "src/c.ts",
+          "src/d.ts",
+          "src/lib/a b.ts",
+          "src/lib/b.ts",
+          "src/lib/c.ts",
+          "src/lib/e.ts",
+        ]),
+      },
+    });
+  });
+
+  test("lists what changed between two commits, leaving the working tree", () => {
+    // Given - a file renamed in a commit, then renamed again and another
+    // changed, uncommitted, with copies asked for
+    repo.write("src/a.ts", "export const a = 1;\n");
+    repo.write("src/b.ts", "export const b = 2;\n");
+    repo.commitAll("add the files");
+    const base = repo.git("rev-parse", "HEAD").trim();
+    repo.git("mv", "src/a.ts", "src/c.ts");
+    repo.write("src/d.ts", "export const b = 2;\n");
+    repo.commitAll("move a and copy b");
+    const head = repo.git("rev-parse", "HEAD").trim();
+    repo.git("mv", "src/c.ts", "src/e.ts");
+    repo.write("src/b.ts", "export const b = 20;\n");
+    repo.git("config", "diff.renames", "copies");
+
+    // When - listing the changes from the first commit to the second
+    const listed = listExactChanges({
+      from: base,
+      repoRoot: repo.root,
+      to: head,
+    });
+
+    // Then - the committed rename, and the copy as an added file
+    expect(listed).toStrictEqual({
+      isOk: true,
+      value: {
+        renames: [{ from: "src/a.ts", to: "src/c.ts" }],
+        touched: new Set(["src/a.ts", "src/c.ts", "src/d.ts"]),
+      },
+    });
+  });
+
+  test("names an unmerged path as changed", () => {
+    // Given - a merge that stopped on a conflict
+    repo.write("a.md", "a\n");
+    repo.commitAll("add a");
+    repo.git("switch", "--quiet", "-c", "side");
+    repo.write("a.md", "side\n");
+    repo.commitAll("change a on the side");
+    repo.git("switch", "--quiet", "main");
+    repo.write("a.md", "main\n");
+    repo.commitAll("change a on main");
+    const head = repo.git("rev-parse", "HEAD").trim();
+
+    try {
+      repo.git("merge", "--quiet", "--no-edit", "side");
+    } catch {
+      // The conflict is the point.
+    }
+
+    // When - listing the changes since HEAD
+    const listed = listExactChanges({ from: head, repoRoot: repo.root });
+
+    // Then - the path, once, and no rename
+    expect(listed).toStrictEqual({
+      isOk: true,
+      value: { renames: [], touched: new Set(["a.md"]) },
+    });
+  });
+
+  test.each([
+    {
+      description: "to the working tree",
+      pattern:
+        /^Couldn't list the files renamed in the working tree since 0{40}: \S/u,
+      target: {},
+    },
+    {
+      description: "to a commit",
+      pattern: /^Couldn't list the files renamed since 0{40}: \S/u,
+      target: { to: "HEAD" },
+    },
+  ])(
+    "says why when git can't read the commit, $description",
+    ({ pattern, target }) => {
+      // Given/When - a hash no commit has
+      const listed = listExactChanges({
+        from: "0".repeat(40),
+        repoRoot: repo.root,
+        ...target,
+      });
+
+      // Then - git's reason, naming the commit
+      expect(listed.isOk ? undefined : listed.reason).toMatch(pattern);
+    }
+  );
+
+  test("says why when git can't read the index", () => {
+    // Given - an index that isn't one
+    const head = repo.git("rev-parse", "HEAD").trim();
+    writeFileSync(path.join(repo.root, ".git/index"), "not an index\n");
+
+    // When - listing the changes in the working tree
+    const listed = listExactChanges({ from: head, repoRoot: repo.root });
+
+    // Then - git's reason
+    expect(listed.isOk ? undefined : listed.reason).toMatch(
+      /^Couldn't list the files renamed in the working tree since [\da-f]{40}: \S/u
+    );
+  });
+});
+
+describe("readHeadCommit", () => {
+  test("reads HEAD's commit as a full hash", () => {
+    // Given/When - a repo with a commit
+    const head = readHeadCommit(repo.root);
+
+    // Then - its hash
+    expect(head).toStrictEqual({
+      isOk: true,
+      value: repo.git("rev-parse", "HEAD").trim(),
+    });
+  });
+
+  test("says why when HEAD has no commit", () => {
+    // Given - a branch with no commit yet
+    repo.git("switch", "--quiet", "--orphan", "empty");
+
+    // When - reading HEAD's commit
+    const head = readHeadCommit(repo.root);
+
+    // Then - git's reason
+    expect(head.isOk ? undefined : head.reason).toMatch(
+      /^Couldn't read HEAD's commit: \S/u
+    );
+  });
+});
