@@ -1,6 +1,7 @@
 /*
  * `okf touch`: re-stamps records' `generated` from the clock after an edit,
- * with `--reason`'s why, all or nothing, and commits nothing.
+ * with `--reason`'s why, all or nothing, and commits nothing; under
+ * `--dry-run` it prints the edits as diffs and writes nothing.
  */
 import type { ExitCode } from "./exit-codes.ts";
 import type { TouchOptions } from "./options/touch.ts";
@@ -16,6 +17,7 @@ import { currentTimestamp } from "./records.ts";
 import { resolveRecordPaths } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { loadCandidate } from "./repo.ts";
+import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
 
 /**
  * Run `okf touch`: re-stamp each named record, or write none when any
@@ -41,7 +43,7 @@ export function runTouch(params: {
 }): ExitCode {
   const { context, options } = params;
   const { bundleDirs, cwd, excludeGlobs, output, repoRoot } = context;
-  const { by, reason, recordPaths, shouldDraft } = options;
+  const { by, isDryRun, reason, recordPaths, shouldDraft } = options;
 
   if (!isActor(by)) {
     output.error(describeBadActor(by));
@@ -99,6 +101,18 @@ export function runTouch(params: {
     output.error("Nothing was written.");
 
     return EXIT_CODES.failure;
+  }
+
+  if (isDryRun) {
+    printPreviews({ files: edits, say: output.info });
+
+    for (const { filePath } of edits) {
+      output.info(`Would re-stamp ${filePath} at ${at}.`);
+    }
+
+    output.info(DRY_RUN_NOTE);
+
+    return EXIT_CODES.ok;
   }
 
   const written = writeRecords({ edits, repoRoot });

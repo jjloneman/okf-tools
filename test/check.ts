@@ -60,6 +60,13 @@ export type CheckParams = {
   isChanged?: boolean;
 
   /**
+   * Whether `--dry-run` writes none of the fixes.
+   *
+   * @example true
+   */
+  isDryRun?: boolean;
+
+  /**
    * Whether `--fix` fixes what it can first.
    *
    * @example true
@@ -123,6 +130,7 @@ export function useCheck(): {
       format = "text",
       houseRules = {},
       isChanged = false,
+      isDryRun = false,
       isFix = false,
       isGitHubActions = false,
       isStrict = false,
@@ -146,6 +154,7 @@ export function useCheck(): {
       format,
       houseRules,
       isChanged,
+      isDryRun,
       isFix,
       isGitHubActions,
       isStrict,

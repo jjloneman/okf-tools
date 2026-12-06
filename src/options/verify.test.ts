@@ -7,6 +7,7 @@ const DEFAULTS = {
   bundles: [],
   by: undefined,
   isChanged: false,
+  isDryRun: false,
   isRevoke: false,
   isYes: false,
   recordPaths: [],
@@ -61,6 +62,11 @@ describe("parseCliArgs", () => {
       description: "--stale-in in years and months",
       options: { staleIn: "P1Y2M" },
     },
+    {
+      args: ["--yes", "--changed", "--dry-run"],
+      description: "--dry-run with --yes",
+      options: { isChanged: true, isDryRun: true, isYes: true },
+    },
   ])("reads $description", ({ args, options }) => {
     // When - parsing the arguments
     const parsed = parseCliArgs(args);
@@ -99,6 +105,12 @@ describe("parseCliArgs", () => {
       args: ["--yes", "--changed", "--bundle", ""],
       description: "an empty --bundle",
       message: "--bundle needs a directory, not an empty string.",
+    },
+    {
+      args: ["--dry-run"],
+      description: "--dry-run without --yes",
+      message:
+        "--dry-run needs --yes; without it, the prompts ask before anything is written.",
     },
     {
       args: ["--yes"],

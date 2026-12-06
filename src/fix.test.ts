@@ -124,6 +124,7 @@ describe("applyFixes", () => {
         finding({ path: "kb/a.md", rule: "tags-sorted" }),
       ],
       houseRules: { "tags-sorted": "warn" },
+      isDryRun: false,
     });
 
     // Then - its tags sorted, as for any other record
@@ -213,6 +214,7 @@ describe("applyFixes", () => {
       context: buildContext(),
       findings: [finding({ path: "kb/a.md", rule: "source-gone" })],
       houseRules: {},
+      isDryRun: false,
     });
 
     // Then - the source pointed where git renamed it, or left as it was
@@ -244,6 +246,7 @@ describe("applyFixes", () => {
       context: buildContext(),
       findings: [finding({ path: "kb/a.md", rule: "source-gone" })],
       houseRules: {},
+      isDryRun: false,
     });
 
     // Then - nothing to point anywhere
@@ -271,6 +274,7 @@ describe("applyFixes", () => {
         "issue-links": { level: "error", url: ISSUES },
         "tags-sorted": "warn",
       },
+      isDryRun: false,
     });
 
     // Then - one write with both fixes
@@ -304,6 +308,7 @@ describe("applyFixes", () => {
         "issue-links": { level: "error", url: ISSUES },
         "tags-sorted": "warn",
       },
+      isDryRun: false,
     });
 
     // Then - the link refused, the tags sorted
@@ -342,6 +347,7 @@ describe("applyFixes", () => {
         "issue-links": { level: "error", url: ISSUES },
         "tags-sorted": "warn",
       },
+      isDryRun: false,
     });
 
     // Then - the tags refused, the issue linked
@@ -380,6 +386,7 @@ describe("applyFixes", () => {
       context: buildContext(),
       findings: [finding({ path: "kb/a.md", rule: "sources-sorted" })],
       houseRules: { "sources-sorted": "warn" },
+      isDryRun: false,
     });
 
     // Then - the sources sorted, on disk too
@@ -441,6 +448,7 @@ describe("applyFixes", () => {
       context: buildContext(),
       findings: [finding({ path: "kb/link.md", rule: "tags-sorted" })],
       houseRules: { "tags-sorted": "warn" },
+      isDryRun: false,
     });
 
     // Then - refused, nothing written
@@ -469,6 +477,7 @@ describe("applyFixes", () => {
           finding({ path: "kb/b.md", rule: "tags-sorted" }),
         ],
         houseRules: { "index-entry-missing": "warn", "tags-sorted": "warn" },
+        isDryRun: false,
       });
     } finally {
       chmodSync(path.join(repo.root, "kb/index.md"), 0o644);
@@ -494,6 +503,7 @@ describe("applyFixes", () => {
       context: buildContext({ bundleDirs: ["kb", "missing"] }),
       findings: [finding({ path: "kb/a.md", rule: "index-entry-missing" })],
       houseRules: { "index-entry-missing": "warn" },
+      isDryRun: false,
     });
 
     // Then - why
@@ -518,6 +528,7 @@ describe("applyFixes", () => {
       context: buildContext(),
       findings: [finding({ path: "kb/sub/x.md", rule: "index-entry-stale" })],
       houseRules: { "index-entry-stale": "warn" },
+      isDryRun: false,
     });
 
     // Then - the root index, where the line is
@@ -549,6 +560,7 @@ describe("applyFixes", () => {
       context: buildContext({ excludeGlobs: ["kb/sub/index.md"] }),
       findings: [finding({ path: "kb/sub/a.md", rule: "index-entry-missing" })],
       houseRules: { "index-entry-missing": "warn" },
+      isDryRun: false,
     });
 
     // Then - neither index written, the excluded one least of all, and why
@@ -576,6 +588,7 @@ describe("applyFixes", () => {
         finding({ path: "kb/sub/index.md", rule: "index-entry-order" }),
       ],
       houseRules: { "index-entry-order": "warn" },
+      isDryRun: false,
     });
 
     // Then - refused, naming it

@@ -13,7 +13,11 @@ import { draftRecord, record, useTestRepo, VERIFIED_BY } from "#test/repo";
 
 import type { Candidate } from "./records.ts";
 
-import { applyVerification, planVerification } from "./apply.ts";
+import {
+  applyVerification,
+  planVerification,
+  previewVerification,
+} from "./apply.ts";
 import { getRecordState, readRecordSummary } from "./frontmatter/read.ts";
 import { loadCandidatesAt } from "./repo.ts";
 
@@ -228,5 +232,44 @@ describe("planVerification", () => {
 
     // Then - warned about, under the disk's spelling
     expect(plan.dirtyPaths).toStrictEqual([filePath]);
+  });
+});
+
+describe("previewVerification", () => {
+  test("refuses as a real run does when a record changed since it was read", () => {
+    // Given - a draft listed, then edited on disk
+    repo.write("docs/decisions/a.md", draftRecord("A"));
+
+    const candidates = [
+      toCandidate({ filePath: "docs/decisions/a.md", text: draftRecord("A") }),
+    ];
+
+    repo.write("docs/decisions/a.md", draftRecord("Edited"));
+
+    // When - previewing the plan
+    const outcome = previewVerification({
+      context: {
+        repoRoot: repo.root,
+        shouldCommit: false,
+        staleIn: undefined,
+        style: "match",
+        verifiedBy: VERIFIED_BY,
+      },
+      plan: {
+        candidates,
+        dirtyPaths: [],
+        filePaths: ["docs/decisions/a.md"],
+        message: "docs(okf): ✅ verify 1 record",
+        uncommitted: [],
+      },
+    });
+
+    // Then - not written, and the edit left alone
+    expect(outcome).toStrictEqual({
+      kind: "notWritten",
+      message:
+        "docs/decisions/a.md changed on disk since it was read; nothing written.",
+    });
+    expect(repo.read("docs/decisions/a.md")).toBe(draftRecord("Edited"));
   });
 });

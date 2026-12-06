@@ -1,16 +1,17 @@
-import type { ApplyOutcome, UncommittedSignOffs } from "./apply.ts";
+import type { ApplyOutcome, DryRunOutcome } from "./apply.ts";
 import type { ExitCode } from "./exit-codes.ts";
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 import type { Candidate } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
+import type { UncommittedSignOffs } from "./uncommitted-sign-offs.ts";
 
 import {
   applyVerification,
   describeDirtyPaths,
-  findUncommittedSignOffs,
   planVerification,
+  previewVerification,
 } from "./apply.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { listDirtyPaths } from "./git-paths.ts";
@@ -18,6 +19,8 @@ import { toPathKey } from "./git.ts";
 import { describeState, needsSignOff } from "./records.ts";
 import { orderRecordPaths, resolveRecordPaths } from "./repo-paths.ts";
 import { listBundleChanges, loadCandidate, loadCandidatesAt } from "./repo.ts";
+import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
+import { findUncommittedSignOffs } from "./uncommitted-sign-offs.ts";
 
 /** The records a run would consider, or why they can't be loaded. */
 type LoadResult =
@@ -68,8 +71,12 @@ export function reportOutcome(params: {
   /** The records edited, each printed with the verb. @example ["kb/a.md"] */
   filePaths: readonly string[];
 
-  /** What writing and committing did. @example `{ kind: "written" }` */
-  outcome: ApplyOutcome;
+  /**
+   * What writing and committing did, or under `--dry-run` would do.
+   *
+   * @example `{ kind: "written" }`
+   */
+  outcome: ApplyOutcome | DryRunOutcome;
 
   /** Where the lines go. @example `createOutput("okf")` */
   output: Output;
@@ -78,8 +85,8 @@ export function reportOutcome(params: {
   verb: "revoked" | "verified";
 
   /**
-   * What to say when the files were written but not committed, if not that
-   * `--no-commit` left them so.
+   * What to say when the files were written but not committed, or under
+   * `--dry-run` would be, if not that `--no-commit` left them so.
    *
    * @example "Nothing to commit: HEAD doesn't hold these sign-offs."
    */
@@ -107,6 +114,25 @@ export function reportOutcome(params: {
     case "committed": {
       printEdited();
       output.info(`committed ${outcome.hash}`);
+
+      return EXIT_CODES.ok;
+    }
+
+    case "dryRun": {
+      printPreviews({ files: outcome.edits, say: output.info });
+      filePaths.forEach((filePath) => {
+        output.info(
+          `would ${verb === "verified" ? "verify" : "revoke"} ${filePath}`
+        );
+      });
+
+      if (outcome.commitPaths.length > 0) {
+        output.info(`would commit ${outcome.commitPaths.join(", ")}`);
+      } else if (writtenNote !== undefined) {
+        output.info(writtenNote);
+      }
+
+      output.info(DRY_RUN_NOTE);
 
       return EXIT_CODES.ok;
     }
@@ -147,7 +173,7 @@ export function runNonInteractive(params: {
    *
    * @example `{ isChanged: true, recordPaths: [] }`
    */
-  options: Pick<CliOptions, "isChanged" | "recordPaths">;
+  options: Pick<CliOptions, "isChanged" | "isDryRun" | "recordPaths">;
 }): ExitCode {
   const { context, options } = params;
   const { output } = context;
@@ -185,7 +211,7 @@ export function runNonInteractive(params: {
 
     if (uncommittedPaths.has(filePath)) {
       output.info(
-        `committing ${filePath}: already verified, not yet committed`
+        `${options.isDryRun ? "would commit" : "committing"} ${filePath}: already verified, not yet committed`
       );
     } else if (!isChosen(candidate)) {
       output.info(`skipped ${filePath}: ${describeState(candidate)}`);
@@ -202,13 +228,17 @@ export function runNonInteractive(params: {
 
   return applySelection({
     context,
+    isDryRun: options.isDryRun,
     selected,
     statusPaths: loaded.statusPaths,
     uncommitted,
   });
 }
 
-/** Edit, then commit unless told not to, reporting each step. */
+/**
+ * Edit, then commit unless told not to, reporting each step, or under
+ * `--dry-run` make every check before writing and print the edits.
+ */
 function applySelection(params: {
   /**
    * The run's repo, signer, and flags.
@@ -216,6 +246,9 @@ function applySelection(params: {
    * @example `{ bundleDirs: ["docs/decisions"], … }`
    */
   context: RunContext;
+
+  /** Whether `--dry-run` asked to write nothing. @example true */
+  isDryRun: boolean;
   /** The records chosen to sign off. @example [] */
   selected: readonly Candidate[];
 
@@ -233,7 +266,7 @@ function applySelection(params: {
    */
   uncommitted: UncommittedSignOffs;
 }): ExitCode {
-  const { context, selected, uncommitted } = params;
+  const { context, isDryRun, selected, uncommitted } = params;
   const { output } = context;
   const statusPaths = readChosenStatus(params);
 
@@ -254,7 +287,9 @@ function applySelection(params: {
     output.info(describeDirtyPaths(plan.dirtyPaths));
   }
 
-  const outcome = applyVerification({ context, plan });
+  const outcome = isDryRun
+    ? previewVerification({ context, plan })
+    : applyVerification({ context, plan });
 
   return reportOutcome({
     filePaths: plan.candidates.map(({ filePath }) => filePath),

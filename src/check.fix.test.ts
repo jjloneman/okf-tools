@@ -96,6 +96,86 @@ describe("runCheck --fix", () => {
     );
   });
 
+  test.each([
+    {
+      description: "as text, on stdout",
+      format: "text" as const,
+      stderr: [],
+    },
+    {
+      description: "beside a JSON report, on stderr",
+      format: "json" as const,
+      stderr: undefined,
+    },
+  ])(
+    "--dry-run prints each fix as a diff $description, and writes nothing",
+    ({ format, stderr }) => {
+      // Given - a record with unsorted tags
+      const text = record(["type: Decision", "tags: [b, a]"]);
+      repo.write("kb/index.md", ROOT_INDEX);
+      repo.write("kb/a.md", text);
+
+      // When - checking with --fix as a dry run
+      const code = check({
+        format,
+        houseRules: { "tags-sorted": "error" },
+        isDryRun: true,
+        isFix: true,
+      });
+
+      // Then - the diff, the record as it was, and the report as the fix
+      // would leave it
+      const lines = [
+        [
+          "--- a/kb/a.md",
+          "+++ b/kb/a.md",
+          "@@ -3 +3 @@",
+          "-tags: [b, a]",
+          "+tags: [a, b]",
+        ].join("\n"),
+        "Would fix kb/a.md.",
+        "Dry run: nothing was written.",
+      ];
+
+      expect(code).toBe(EXIT_CODES.ok);
+      expect(repo.read("kb/a.md")).toBe(text);
+
+      if (stderr === undefined) {
+        expect(errors).toStrictEqual(lines);
+        expect(infos).toStrictEqual([]);
+        expect(
+          (JSON.parse(data.join("")) as CheckReport).findings
+        ).toStrictEqual([]);
+      } else {
+        expect(errors).toStrictEqual(stderr);
+        expect(infos).toStrictEqual([
+          ...lines,
+          "2 files checked: 0 errors, 0 warnings, 0 info.",
+        ]);
+      }
+    }
+  );
+
+  test("--dry-run exits as the fixes it refuses would leave it", () => {
+    // Given - unsorted tags with an anchor, which can't be fixed
+    const text = record(["type: Decision", "tags: &t [b, a]"]);
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("kb/a.md", text);
+
+    // When - checking with --fix as a dry run
+    const code = check({
+      houseRules: { "tags-sorted": "error" },
+      isDryRun: true,
+      isFix: true,
+    });
+
+    // Then - the refusal, the finding, and nothing written
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(errors[0]).toMatch(/^Not fixed: kb\/a\.md/u);
+    expect(infos).toContain("Dry run: nothing was written.");
+    expect(repo.read("kb/a.md")).toBe(text);
+  });
+
   test("names what it can't fix, and keeps its findings", () => {
     // Given - unsorted tags with an anchor, a flow list under the flow layout,
     // and an index okf index can't read

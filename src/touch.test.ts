@@ -73,6 +73,7 @@ function touch(options: Partial<TouchOptions> = {}): number {
     options: {
       bundles: [],
       by: BY,
+      isDryRun: false,
       reason: undefined,
       recordPaths: ["docs/decisions/a.md"],
       shouldDraft: false,
@@ -303,5 +304,54 @@ describe("runTouch", () => {
     } finally {
       chmodSync(filePath, 0o644);
     }
+  });
+
+  test("--dry-run prints the edit a real run makes, and writes nothing", () => {
+    // Given - a draft
+    repo.write("docs/decisions/a.md", DRAFT);
+
+    // When - touching it as a dry run
+    const code = touch({ isDryRun: true });
+
+    // Then - the diff of the re-stamp, and the record as it was
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(errors).toStrictEqual([]);
+    expect(infos).toStrictEqual([
+      [
+        "--- a/docs/decisions/a.md",
+        "+++ b/docs/decisions/a.md",
+        "@@ -4 +4 @@",
+        "-generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+        `+generated: { by: ${BY}, at: ${AT} }`,
+      ].join("\n"),
+      `Would re-stamp docs/decisions/a.md at ${AT}.`,
+      "Dry run: nothing was written.",
+    ]);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+
+    // When - touching it for real
+    touch();
+
+    // Then - the edit the dry run printed
+    expect(repo.read("docs/decisions/a.md")).toBe(
+      record([
+        "type: Decision",
+        "status: draft",
+        `generated: { by: ${BY}, at: ${AT} }`,
+      ])
+    );
+  });
+
+  test("--dry-run still fails on a record that refuses", () => {
+    // Given - a record touch refuses
+    repo.write("docs/decisions/a.md", REFUSED);
+
+    // When - touching it as a dry run
+    const code = touch({ isDryRun: true });
+
+    // Then - the refusal a real run gives
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(errors.at(-1)).toBe("Nothing was written.");
+    expect(infos).toStrictEqual([]);
   });
 });

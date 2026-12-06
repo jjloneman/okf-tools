@@ -62,6 +62,7 @@ export function runCheckCommand(
       format: options.format,
       houseRules: context.value.rules,
       isChanged: options.isChanged,
+      isDryRun: options.isDryRun,
       isFix: isFormat || options.isFix,
       isGitHubActions: process.env.GITHUB_ACTIONS === "true",
       isStrict: options.isStrict,

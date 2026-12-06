@@ -59,9 +59,12 @@ sources:
   - id: repo-write
     resource: ../../src/repo-write.ts
     title: src/repo-write.ts, writing records
+  - id: uncommitted-sign-offs
+    resource: ../../src/uncommitted-sign-offs.ts
+    title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T05:01:24Z }
-verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
+verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
 ---
 
 # How okf-verify writes and commits records
@@ -96,7 +99,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
   - The new `at` is quoted as `generated.at` is, else as the first other entry's `at`, passing over an alias or a null, else plain, in every style.
   - Any other `style` passed to `verifyRecord`, such as `null` from a caller without the types, is refused as `invalidParams`, as a bad `at` is.
   - Listing records (`findSignOffProblem`, or `findEditProblem` for `verifyRecord` alone) plans in the default style, since no refusal depends on the style.[^frontmatter-sign-off]
-  - A sign-off left on disk is recognized by redoing it in every style, so one written before `okf.style` changed still counts as a sign-off on the re-run. One written unquoted by an earlier okf-tools, in a record whose timestamps are quoted, doesn't, and is committed with a warning that it has other changes.
+  - A sign-off left on disk is recognized by redoing it in every style, so one written before `okf.style` changed still counts as a sign-off on the re-run[^uncommitted-sign-offs]. One written unquoted by an earlier okf-tools, in a record whose timestamps are quoted, doesn't, and is committed with a warning that it has other changes.
   - The meaning check tells a null from an empty string, though the failsafe schema reads both as `""`.
   - A status other than `draft`, and other people's `at`, are never edited, so they may take any form.
   - The frontmatter is sliced out of the record by position, after any byte order mark, so no line ending outside an edit is rewritten, and a line an edit adds takes the line break of the line it follows.
@@ -197,6 +200,8 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [^frontmatter-fields]: `src/frontmatter/fields.ts`, which takes out a re-stamp's reason.
 
 [^frontmatter-sign-off]: `src/frontmatter/sign-off.ts`, the sign-off and its listing check.
+
+[^uncommitted-sign-offs]: `src/uncommitted-sign-offs.ts`, the sign-offs on disk that `HEAD` doesn't hold, recognized by redoing them in every style.
 
 [#2]: https://github.com/jjloneman/okf-tools/pull/2
 [#8]: https://github.com/jjloneman/okf-tools/issues/8

@@ -4,9 +4,14 @@
  *
  * - Everything is worked out before anything is written, so a record it
  *   can't list is never left behind.
+ *
+ * - Under `--dry-run` it prints the record and its index's edit as diffs,
+ *   and writes nothing.
  */
 import type { ExitCode } from "./exit-codes.ts";
 import type { NewOptions } from "./options/new.ts";
+import type { Output } from "./output.ts";
+import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { describeBadActor, isActor } from "./config.ts";
@@ -21,6 +26,7 @@ import {
   resolveNewRecordPath,
   writeRecords,
 } from "./repo-write.ts";
+import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
 
 /**
  * Run `okf new`: write the record, then its index's new text.
@@ -46,7 +52,7 @@ export function runNew(params: {
 }): ExitCode {
   const { context, options } = params;
   const { bundleDirs, cwd, excludeGlobs, output, repoRoot } = context;
-  const { by, description, recordPath, tags, title, type } = options;
+  const { by, description, isDryRun, recordPath, tags, title, type } = options;
 
   if (!isActor(by)) {
     output.error(describeBadActor(by));
@@ -81,26 +87,29 @@ export function runNew(params: {
     return EXIT_CODES.failure;
   }
 
-  const created = createRecordFile({
-    filePath,
-    repoRoot,
-    text: scaffoldRecord({
-      at: currentTimestamp(),
-      by,
-      description,
-      tags,
-      title,
-      type,
-    }),
+  const text = scaffoldRecord({
+    at: currentTimestamp(),
+    by,
+    description,
+    tags,
+    title,
+    type,
   });
+  const edit = index.value;
+
+  if (isDryRun) {
+    previewNew({ edit, filePath, output, text });
+
+    return EXIT_CODES.ok;
+  }
+
+  const created = createRecordFile({ filePath, repoRoot, text });
 
   if (!created.isOk) {
     output.error(created.reason);
 
     return EXIT_CODES.failure;
   }
-
-  const edit = index.value;
 
   if (edit === undefined) {
     output.info(
@@ -137,4 +146,53 @@ export function runNew(params: {
   );
 
   return EXIT_CODES.ok;
+}
+
+/**
+ * Print what `okf new` would write: the record as a new file, then its
+ * index's edit when there is one, worded as a real run would say it.
+ */
+function previewNew(params: {
+  /**
+   * The index's planned edit, or `undefined` when no index lists the record.
+   *
+   * @example `{ filePath: "docs/decisions/index.md", originalText, text }`
+   */
+  edit: RecordEdit | undefined;
+
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
+  filePath: string;
+
+  /** Where the lines go. @example `createOutput("okf")` */
+  output: Output;
+
+  /** The record's text. @example `"---\ntype: Decision\n---\n"` */
+  text: string;
+}): void {
+  const { edit, filePath, output, text } = params;
+  const isListed = edit !== undefined && edit.text !== edit.originalText;
+
+  printPreviews({
+    files: [
+      { filePath, isNew: true, originalText: "", text },
+      ...(isListed ? [edit] : []),
+    ],
+    say: output.info,
+  });
+
+  if (edit === undefined) {
+    output.info(
+      `Would write ${filePath} as a draft. No index.md in its folder or above lists it.`
+    );
+  } else if (isListed) {
+    output.info(
+      `Would write ${filePath} as a draft, and list it in ${edit.filePath}.`
+    );
+  } else {
+    output.info(
+      `Would write ${filePath} as a draft. ${edit.filePath} already lists it.`
+    );
+  }
+
+  output.info(DRY_RUN_NOTE);
 }

@@ -90,6 +90,7 @@ function runNewRecord(): number {
       bundles: [],
       by: "claude-code/2.2.0",
       description: undefined,
+      isDryRun: false,
       recordPath: RECORD_PATH,
       tags: [],
       title: undefined,

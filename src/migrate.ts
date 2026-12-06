@@ -26,6 +26,7 @@ import { describeError, toTerminalLine } from "./output.ts";
 import { findOwningBundle, matchExcluded } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { loadCandidates, readRecordText } from "./repo.ts";
+import { formatDiff } from "./text-diff.ts";
 import { SUPPORTED_SPEC_VERSION } from "./version.ts";
 
 /** What `okf migrate` does with its plans: print, write, or only check. */
@@ -54,84 +55,6 @@ type BundleFiles = {
    */
   skipped: SkippedRecord[];
 };
-
-/** A line of a diff: kept, removed, or added. */
-type DiffLine = {
-  /**
-   * The line's text, without its line break.
-   *
-   * @example `okf_version: "0.2"`
-   */
-  content: string;
-
-  /**
-   * Whether it's in both texts, only the old one, or only the new one.
-   *
-   * @example "-"
-   */
-  mark: "-" | " " | "+";
-};
-
-/**
- * Print the changes between two texts as a unified diff with no context
- * lines, under `--- a/<path>` and `+++ b/<path>` headers.
- */
-export function formatDiff(params: {
-  /** The text after the change. @example `"okf_version: \"0.3\"\n"` */
-  after: string;
-
-  /** The text before the change. @example `"okf_version: \"0.2\"\n"` */
-  before: string;
-
-  /**
-   * The file's path from the repo root, for the diff's headers.
-   *
-   * @example "docs/decisions/index.md"
-   */
-  filePath: string;
-}): string {
-  const { after, before, filePath } = params;
-  const lines = diffLines({ after: toLines(after), before: toLines(before) });
-  const output = [`--- a/${filePath}`, `+++ b/${filePath}`];
-  let oldLine = 1;
-  let newLine = 1;
-
-  for (let index = 0; index < lines.length;) {
-    const line = lines[index];
-
-    if (line?.mark === " ") {
-      oldLine += 1;
-      newLine += 1;
-      index += 1;
-      continue;
-    }
-
-    let end = index;
-
-    while (end < lines.length && lines[end]?.mark !== " ") {
-      end += 1;
-    }
-
-    const hunk = lines.slice(index, end);
-    const removed = hunk.filter((entry) => entry.mark === "-").length;
-    const added = hunk.length - removed;
-
-    output.push(
-      `@@ -${formatRange({ count: removed, start: oldLine })} +${formatRange({ count: added, start: newLine })} @@`,
-      ...hunk
-        .filter((entry) => entry.mark === "-")
-        .map((entry) => `-${entry.content}`),
-      ...hunk
-        .filter((entry) => entry.mark === "+")
-        .map((entry) => `+${entry.content}`)
-    );
-    oldLine += removed;
-    newLine += added;
-    index = end;
-  }
-
-  return output.join("\n");
-}
 
 /**
  * Run `okf migrate` over the bundles: print each plan, write it under
@@ -209,114 +132,6 @@ export function runMigrate(params: {
   }
 
   return isFailed ? EXIT_CODES.failure : EXIT_CODES.ok;
-}
-
-/**
- * Diff two lists of lines: kept lines in step, and each run of changes ending
- * at the nearest line the two share again.
- *
- * - The migration replaces lines in place and inserts a few, so the nearest
- *   shared line is the right one; it isn't a minimal diff in general.
- *
- * - Within a run of changes, every removed line comes before every added one.
- */
-function diffLines(params: {
-  /** The lines after the change. @example ["okf_version: \"0.3\""] */
-  after: readonly string[];
-
-  /** The lines before the change. @example ["okf_version: \"0.2\""] */
-  before: readonly string[];
-}): DiffLine[] {
-  const { after, before } = params;
-  const lines: DiffLine[] = [];
-  let left = 0;
-  let right = 0;
-
-  for (
-    let kept = before[left];
-    left < before.length || right < after.length;
-    kept = before[left]
-  ) {
-    if (kept !== undefined && kept === after[right]) {
-      lines.push({ content: kept, mark: " " });
-      left += 1;
-      right += 1;
-      continue;
-    }
-
-    const next = findSharedLine({ after, before, left, right });
-
-    lines.push(
-      ...before
-        .slice(left, next.left)
-        .map((content): DiffLine => ({ content, mark: "-" })),
-      ...after
-        .slice(right, next.right)
-        .map((content): DiffLine => ({ content, mark: "+" }))
-    );
-    left = next.left;
-    right = next.right;
-  }
-
-  return lines;
-}
-
-/**
- * Find the nearest pair of positions, from `left` and `right` on, where the
- * two lists hold the same line, or their ends when there's none.
- */
-function findSharedLine(params: {
-  /** The lines after the change. @example ["a", "b"] */
-  after: readonly string[];
-
-  /** The lines before the change. @example ["a", "c"] */
-  before: readonly string[];
-
-  /** Where to start looking in `before`. @example 1 */
-  left: number;
-
-  /** Where to start looking in `after`. @example 1 */
-  right: number;
-}): {
-  /** The shared line's position in `before`. @example 3 */
-  left: number;
-
-  /** The shared line's position in `after`. @example 4 */
-  right: number;
-} {
-  const { after, before, left, right } = params;
-  let best = { left: before.length, right: after.length };
-
-  for (const [offset, line] of before.slice(left).entries()) {
-    const match = after.indexOf(line, right);
-    const candidate = { left: left + offset, right: match };
-
-    if (
-      match !== -1 &&
-      candidate.left + candidate.right < best.left + best.right
-    ) {
-      best = candidate;
-    }
-  }
-
-  return best;
-}
-
-/** Write a hunk range: its start line, and its line count unless it's one. */
-function formatRange(params: {
-  /** How many lines the range holds. @example 2 */
-  count: number;
-
-  /** The range's first line, counting from 1. @example 5 */
-  start: number;
-}): string {
-  const { count, start } = params;
-
-  if (count === 0) {
-    return `${start - 1},0`;
-  }
-
-  return count === 1 ? `${start}` : `${start},${count}`;
 }
 
 /** The path of a bundle's root `index.md`, from the repo root. */
@@ -603,9 +418,4 @@ function reportPlan(params: {
   );
 
   return true;
-}
-
-/** Split a text into lines for a diff, dropping each line break. */
-function toLines(text: string): string[] {
-  return text === "" ? [] : text.replace(/\r?\n$/u, "").split(/\r?\n/u);
 }

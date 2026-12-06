@@ -10,6 +10,7 @@ describe("parseTouchArgs", () => {
       options: {
         bundles: [],
         by: "claude-code/2.2.0",
+        isDryRun: false,
         reason: undefined,
         recordPaths: ["a.md"],
         shouldDraft: false,
@@ -26,11 +27,13 @@ describe("parseTouchArgs", () => {
         "docs",
         "--reason",
         "the spec moved",
+        "--dry-run",
       ],
-      description: "two records, --draft, a bundle, and a reason",
+      description: "two records, --draft, a bundle, a reason, and --dry-run",
       options: {
         bundles: ["docs"],
         by: "claude-code/2.2.0",
+        isDryRun: true,
         reason: "the spec moved",
         recordPaths: ["a.md", "b.md"],
         shouldDraft: true,

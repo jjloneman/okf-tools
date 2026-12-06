@@ -1,7 +1,8 @@
 /*
  * `okf deprecate`: marks records `status: deprecated`, naming the record that
  * replaces them when there is one, re-stamps their `generated` from the
- * clock, all or nothing, and commits nothing.
+ * clock, all or nothing, and commits nothing; under `--dry-run` it prints the
+ * edits as diffs and writes nothing.
  */
 import path from "node:path";
 
@@ -21,6 +22,7 @@ import { currentTimestamp } from "./records.ts";
 import { findBundleDir, resolveRecordPaths } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { loadCandidate } from "./repo.ts";
+import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
 
 /**
  * Run `okf deprecate`: deprecate each named record, or write none when any
@@ -47,7 +49,7 @@ export function runDeprecate(params: {
 }): ExitCode {
   const { context, options } = params;
   const { bundleDirs, cwd, excludeGlobs, output, repoRoot } = context;
-  const { by, recordPaths, supersededBy } = options;
+  const { by, isDryRun, recordPaths, supersededBy } = options;
 
   if (!isActor(by)) {
     output.error(describeBadActor(by));
@@ -127,6 +129,21 @@ export function runDeprecate(params: {
     return EXIT_CODES.failure;
   }
 
+  const suffix =
+    replacement === undefined ? "" : `, superseded by ${replacement.value}`;
+
+  if (isDryRun) {
+    printPreviews({ files: edits, say: output.info });
+
+    for (const { filePath } of edits) {
+      output.info(`Would deprecate ${filePath}${suffix}.`);
+    }
+
+    output.info(DRY_RUN_NOTE);
+
+    return EXIT_CODES.ok;
+  }
+
   const written = writeRecords({ edits, repoRoot });
 
   if (!written.isOk) {
@@ -134,9 +151,6 @@ export function runDeprecate(params: {
 
     return EXIT_CODES.failure;
   }
-
-  const suffix =
-    replacement === undefined ? "" : `, superseded by ${replacement.value}`;
 
   for (const { filePath } of edits) {
     output.info(`Deprecated ${filePath}${suffix}.`);

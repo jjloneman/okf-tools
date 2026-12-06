@@ -20,7 +20,8 @@
  *   it found that has one obvious fix, then report what's left. It exits `1`
  *   on an error-level finding, a file it couldn't read, a write that failed,
  *   or under `--strict` a warning; otherwise `0`, so a fix it refused counts
- *   by the findings it leaves.
+ *   by the findings it leaves. Under `--dry-run` the fixes print as diffs
+ *   and are never written, and the report judges the files as they'd be.
  */
 import { writeFileSync } from "node:fs";
 
@@ -47,6 +48,7 @@ import { buildHouseRules } from "./house-rules.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import { SOURCE_RULES } from "./source-rules.ts";
 import { SPEC_RULES } from "./spec-rules.ts";
+import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
 /** The workflow command GitHub Actions annotates a file with, by severity. */
@@ -155,6 +157,14 @@ export function runCheck(params: {
   isChanged: boolean;
 
   /**
+   * Whether `--dry-run` asked to print the fixes as diffs and write nothing,
+   * then report what they'd leave.
+   *
+   * @example true
+   */
+  isDryRun: boolean;
+
+  /**
    * Whether `--fix` asked to fix what has one obvious fix first, then report
    * what's left.
    *
@@ -191,6 +201,7 @@ export function runCheck(params: {
     format,
     houseRules,
     isChanged,
+    isDryRun,
     isFix,
     isGitHubActions,
     isStrict,
@@ -255,6 +266,7 @@ export function runCheck(params: {
       context,
       findings: report.findings,
       houseRules,
+      isDryRun,
     });
 
     if (!fixed.isOk) {
@@ -276,12 +288,21 @@ export function runCheck(params: {
       output.error(toTerminalLine(`Not fixed: ${reason}`));
     }
 
-    for (const { filePath } of fixed.value.written) {
-      say(toTerminalLine(`Fixed ${filePath}.`));
+    if (isDryRun) {
+      printPreviews({ files: fixed.value.written, say });
     }
 
-    // The report that follows reads each fixed file as written, so it says
-    // what the fixes left, with nothing read twice.
+    for (const { filePath } of fixed.value.written) {
+      say(toTerminalLine(`${isDryRun ? "Would fix" : "Fixed"} ${filePath}.`));
+    }
+
+    if (isDryRun) {
+      say(DRY_RUN_NOTE);
+    }
+
+    // The report that follows reads each fixed file as written, or as a dry
+    // run would write it, so it says what the fixes left, with nothing read
+    // twice.
     const texts = new Map(
       fixed.value.written.map(({ filePath, text }) => [filePath, text])
     );

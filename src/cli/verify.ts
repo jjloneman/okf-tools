@@ -54,6 +54,7 @@ export async function runVerify(
     if (options.isRevoke) {
       return runRevoke({
         context: context.value,
+        isDryRun: options.isDryRun,
         recordPaths: options.recordPaths,
       });
     }

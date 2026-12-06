@@ -74,6 +74,7 @@ function check(): {
     format: "text",
     houseRules: {},
     isChanged: false,
+    isDryRun: false,
     isFix: false,
     isGitHubActions: false,
     isStrict: false,

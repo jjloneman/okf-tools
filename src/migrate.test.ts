@@ -10,7 +10,7 @@ import type { RunContext } from "./run-context.ts";
 import type { StatusReport } from "./status.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { formatDiff, runMigrate } from "./migrate.ts";
+import { runMigrate } from "./migrate.ts";
 import { runStatus } from "./status.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -610,65 +610,4 @@ describe("runMigrate", () => {
       );
     }
   );
-});
-
-describe("formatDiff", () => {
-  test.each([
-    {
-      after: "a\nx\nc\n",
-      before: "a\nb\nc\n",
-      description: "a changed line",
-      expected: ["@@ -2 +2 @@", "-b", "+x"],
-    },
-    {
-      after: "x\na\n",
-      before: "a\n",
-      description: "a line added at the top",
-      expected: ["@@ -0,0 +1 @@", "+x"],
-    },
-    {
-      after: "a\n",
-      before: "a\nb\nc\n",
-      description: "lines removed at the end",
-      expected: ["@@ -2,2 +1,0 @@", "-b", "-c"],
-    },
-    {
-      after: "x\r\nb\r\ny\r\nz\r\n",
-      before: "a\r\nb\r\nc\r\n",
-      description: "two hunks, with CRLF line breaks",
-      expected: ["@@ -1 +1 @@", "-a", "+x", "@@ -3 +3,2 @@", "-c", "+y", "+z"],
-    },
-    {
-      after: "a\n",
-      before: "",
-      description: "a new file",
-      expected: ["@@ -0,0 +1 @@", "+a"],
-    },
-    {
-      after: "a\nb\n",
-      before: "a\n",
-      description: "a line added at the end",
-      expected: ["@@ -1,0 +2 @@", "+b"],
-    },
-    {
-      after: "x\ny\n",
-      before: "a\nb\n",
-      description: "every line replaced",
-      expected: ["@@ -1,2 +1,2 @@", "-a", "-b", "+x", "+y"],
-    },
-    {
-      after: "a\n",
-      before: "a\n",
-      description: "no change",
-      expected: [],
-    },
-  ])("prints $description", ({ after, before, expected }) => {
-    // Given/When - diffing two texts
-    const diff = formatDiff({ after, before, filePath: "docs/a.md" });
-
-    // Then - the headers, then each hunk with no context
-    expect(diff).toBe(
-      ["--- a/docs/a.md", "+++ b/docs/a.md", ...expected].join("\n")
-    );
-  });
 });
