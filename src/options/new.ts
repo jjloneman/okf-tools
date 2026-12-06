@@ -31,6 +31,14 @@ export type NewOptions = {
   description: string | undefined;
 
   /**
+   * Whether `--dry-run` asked to print the record and its index's edit as
+   * diffs and write nothing.
+   *
+   * @example true
+   */
+  isDryRun: boolean;
+
+  /**
    * The record's path, relative to where the command was run.
    *
    * @example "docs/decisions/package-promise.md"
@@ -74,6 +82,8 @@ options:
   --title <title>       its \`title\`
   --description <text>  its \`description\`, one sentence
   --tag <tag>           a tag; repeat for more
+  --dry-run             print the record and its index's edit as diffs,
+                        and write nothing
   --bundle <dir>        a bundle directory it goes in; repeat for more
                         (default: \`okf.bundles\` in package.json)
   --help, -h            print this help`;
@@ -83,6 +93,7 @@ const NEW_FLAGS = {
   bundle: { multiple: true, type: "string" },
   by: { type: "string" },
   description: { type: "string" },
+  "dry-run": { type: "boolean" },
   help: { short: "h", type: "boolean" },
   tag: { multiple: true, type: "string" },
   title: { type: "string" },
@@ -125,7 +136,16 @@ export function parseNewArgs(args: readonly string[]): ParsedArgs<NewOptions> {
   return problem === undefined
     ? {
         kind: "options",
-        options: { bundles, by, description, recordPath, tags, title, type },
+        options: {
+          bundles,
+          by,
+          description,
+          isDryRun: values["dry-run"] === true,
+          recordPath,
+          tags,
+          title,
+          type,
+        },
       }
     : { kind: "invalid", message: problem };
 }

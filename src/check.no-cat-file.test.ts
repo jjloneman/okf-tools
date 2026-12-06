@@ -61,6 +61,7 @@ describe("runCheck when git can't read a record's past frontmatter", () => {
       format: "text",
       houseRules: {},
       isChanged: false,
+      isDryRun: false,
       isFix: false,
       isGitHubActions: false,
       isStrict: false,

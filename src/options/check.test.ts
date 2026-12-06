@@ -11,6 +11,7 @@ describe("parseFormatArgs", () => {
         bundles: [],
         format: "text",
         isChanged: true,
+        isDryRun: false,
         isFix: false,
         isStrict: false,
         reviewFile: undefined,
@@ -32,6 +33,7 @@ describe("parseCheckArgs", () => {
         bundles: [],
         format: "text",
         isChanged: false,
+        isDryRun: false,
         isFix: false,
         isStrict: false,
         reviewFile: undefined,
@@ -44,6 +46,7 @@ describe("parseCheckArgs", () => {
         bundles: [],
         format: "text",
         isChanged: false,
+        isDryRun: false,
         isFix: false,
         isStrict: false,
         reviewFile: "drafts.json",
@@ -66,14 +69,36 @@ describe("parseCheckArgs", () => {
         bundles: ["a", "b"],
         format: "json",
         isChanged: true,
+        isDryRun: false,
         isFix: true,
         isStrict: true,
+        reviewFile: undefined,
+      },
+    },
+    {
+      args: ["--fix", "--dry-run"],
+      description: "--fix with --dry-run",
+      options: {
+        bundles: [],
+        format: "text",
+        isChanged: false,
+        isDryRun: true,
+        isFix: true,
+        isStrict: false,
         reviewFile: undefined,
       },
     },
   ])("reads $description", ({ args, options }) => {
     // When/Then - the options
     expect(parseCheckArgs(args)).toStrictEqual({ kind: "options", options });
+  });
+
+  test("okf format takes --dry-run without --fix", () => {
+    // When/Then - a dry run of the fixes okf format makes
+    expect(parseFormatArgs(["--dry-run"])).toMatchObject({
+      kind: "options",
+      options: { isDryRun: true, isFix: false },
+    });
   });
 
   test.each([
@@ -108,6 +133,17 @@ describe("parseCheckArgs", () => {
       args: ["--review-file", "d.json", "--format", "json"],
       description: "--review-file with --format json",
       message: "--review-file takes the text format, not --format json.",
+    },
+    {
+      args: ["--dry-run"],
+      description: "--dry-run without --fix",
+      message:
+        "--dry-run goes with --fix; okf check writes nothing without it.",
+    },
+    {
+      args: ["--fix", "--dry-run", "--review-file", "d.json"],
+      description: "--dry-run with --review-file",
+      message: "--dry-run writes nothing, so it doesn't take --review-file.",
     },
     {
       args: ["docs/decisions/a.md"],

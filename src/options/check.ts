@@ -33,6 +33,14 @@ export type CheckOptions = {
   isChanged: boolean;
 
   /**
+   * Whether `--dry-run` asked to print the fixes as diffs and write nothing,
+   * then report what they'd leave.
+   *
+   * @example true
+   */
+  isDryRun: boolean;
+
+  /**
    * Whether `--fix` asked to fix what has one obvious fix, then report
    * what's left.
    *
@@ -86,7 +94,8 @@ again. An index fix writes the whole index as okf index would. Under
 --changed it fixes only the files the branch changed, and their
 indexes. A file it can't fix safely is named, and keeps its
 findings, which decide the exit code. Then it reports what's left. It
-commits nothing.
+commits nothing. With --dry-run it prints each fix as a diff instead,
+writes nothing, and reports what the fixes would leave.
 
 It exits 1 on an error-level finding, a file it can't read, or a write
 that fails, and under --strict on a warning too; otherwise 0.
@@ -96,6 +105,8 @@ options:
                      (default: \`okf.bundles\` in package.json)
   --changed          report only on files changed since the base branch
   --fix              fix what has one obvious fix, then report the rest
+  --dry-run          with --fix: print each fix as a diff, and write
+                     nothing
   --format <format>  text (the default) or json
   --review-file <file>
                      write each draft's T001 finding to <file> as JSON,
@@ -121,6 +132,7 @@ options:
                      (default: \`okf.bundles\` in package.json)
   --changed          fix only the files changed since the base branch,
                      and their indexes, and report on those
+  --dry-run          print each fix as a diff, and write nothing
   --format <format>  text (the default) or json
   --review-file <file>
                      write each draft's T001 finding to <file> as JSON,
@@ -132,6 +144,7 @@ options:
 const CHECK_FLAGS = {
   bundle: { multiple: true, type: "string" },
   changed: { type: "boolean" },
+  "dry-run": { type: "boolean" },
   fix: { type: "boolean" },
   format: { type: "string" },
   help: { short: "h", type: "boolean" },
@@ -198,13 +211,33 @@ function parseCheckCommandArgs(params: {
     };
   }
 
+  const isDryRun = values["dry-run"] === true;
+  const isFix = values.fix === true;
+
+  // `okf check` alone writes nothing, so a dry run of it would mean nothing.
+  if (isDryRun && command === "okf check" && !isFix) {
+    return {
+      kind: "invalid",
+      message:
+        "--dry-run goes with --fix; okf check writes nothing without it.",
+    };
+  }
+
+  if (isDryRun && reviewFile !== undefined) {
+    return {
+      kind: "invalid",
+      message: "--dry-run writes nothing, so it doesn't take --review-file.",
+    };
+  }
+
   return {
     kind: "options",
     options: {
       bundles,
       format: format.value,
       isChanged: values.changed === true,
-      isFix: values.fix === true,
+      isDryRun,
+      isFix,
       isStrict: values.strict === true,
       reviewFile,
     },

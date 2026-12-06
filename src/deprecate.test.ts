@@ -88,6 +88,7 @@ function deprecate(
     options: {
       bundles: [],
       by: BY,
+      isDryRun: false,
       recordPaths: ["docs/decisions/a.md"],
       supersededBy: undefined,
       ...overrides,
@@ -277,5 +278,36 @@ describe("runDeprecate", () => {
     } finally {
       chmodSync(filePath, 0o644);
     }
+  });
+
+  test("--dry-run prints the edit a real run makes, and writes nothing", () => {
+    // Given - a draft and the record that replaces it
+    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/b.md", DRAFT);
+
+    // When - deprecating it as a dry run
+    const code = deprecate({
+      isDryRun: true,
+      supersededBy: "docs/decisions/b.md",
+    });
+
+    // Then - the diff, what it would do, and the record as it was
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(errors).toStrictEqual([]);
+    expect(infos).toStrictEqual([
+      [
+        "--- a/docs/decisions/a.md",
+        "+++ b/docs/decisions/a.md",
+        "@@ -3,2 +3,3 @@",
+        "-status: draft",
+        "-generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+        "+status: deprecated",
+        "+superseded_by: /b.md",
+        `+generated: { by: ${BY}, at: ${AT} }`,
+      ].join("\n"),
+      "Would deprecate docs/decisions/a.md, superseded by /b.md.",
+      "Dry run: nothing was written.",
+    ]);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
   });
 });

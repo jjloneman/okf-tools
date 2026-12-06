@@ -29,6 +29,14 @@ export type CliOptions = {
   isChanged: boolean;
 
   /**
+   * Whether `--dry-run` asked to make every check, print the edits as diffs,
+   * and write and commit nothing.
+   *
+   * @example true
+   */
+  isDryRun: boolean;
+
+  /**
    * Whether `--revoke` asked to take the signer's own sign-off out of the
    * named records, rather than add one.
    *
@@ -96,6 +104,8 @@ options:
                   of each record, and set \`stable\` back to \`draft\`
                   unless another sign-off still holds; other people's
                   sign-offs stay
+  --dry-run       with --yes: print each edit as a diff, and write and
+                  commit nothing
   --help, -h      print this help
 
 An agent runs --yes only when the person asks it to, naming the files they
@@ -108,6 +118,7 @@ const VERIFY_FLAGS = {
   bundle: { multiple: true, type: "string" },
   by: { type: "string" },
   changed: { type: "boolean" },
+  "dry-run": { type: "boolean" },
   help: { short: "h", type: "boolean" },
   "no-commit": { type: "boolean" },
   revoke: { type: "boolean" },
@@ -128,6 +139,7 @@ export function parseCliArgs(args: readonly string[]): ParsedArgs {
     bundles: values.bundle ?? [],
     by: values.by,
     isChanged: values.changed === true,
+    isDryRun: values["dry-run"] === true,
     isRevoke: values.revoke === true,
     isYes: values.yes === true,
     recordPaths: positionals,
@@ -139,11 +151,26 @@ export function parseCliArgs(args: readonly string[]): ParsedArgs {
     findBundleFlagProblem(options.bundles) ??
     findRevokeProblem(options) ??
     findSelectionProblem(options) ??
+    findDryRunProblem(options) ??
     findStaleInProblem(options.staleIn);
 
   return problem === undefined
     ? { kind: "options", options }
     : { kind: "invalid", message: problem };
+}
+
+/**
+ * Check that `--dry-run` comes with `--yes`: the prompts already ask before
+ * anything is written, and a dry run is for the records named or changed.
+ *
+ * @returns the problem, or `undefined` when there is none.
+ */
+function findDryRunProblem(options: CliOptions): string | undefined {
+  const { isDryRun, isYes } = options;
+
+  return isDryRun && !isYes
+    ? "--dry-run needs --yes; without it, the prompts ask before anything is written."
+    : undefined;
 }
 
 /**

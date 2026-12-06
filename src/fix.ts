@@ -83,12 +83,16 @@ const RECORD_RULES: ReadonlySet<string> = new Set<
 ]);
 
 /**
- * Fix what `okf check` found that has one obvious fix, and write it.
+ * Fix what `okf check` found that has one obvious fix, and write it, or
+ * under `--dry-run` only plan it.
  *
  * - A file that can't be fixed is named with why, and the rest are still
  *   written; its findings stay in the report that follows.
  *
  * - A failed write restores the files already written, and fails the run.
+ *
+ * - A dry run makes every check a real run makes before writing, so it
+ *   refuses the same files.
  */
 export function applyFixes(params: {
   /**
@@ -118,8 +122,15 @@ export function applyFixes(params: {
    * @example `{ "tags-layout": { layout: "block", level: "warn" } }`
    */
   houseRules: HouseRules;
+
+  /**
+   * Whether `--dry-run` asked to plan the fixes but write none.
+   *
+   * @example true
+   */
+  isDryRun: boolean;
 }): Outcome<FixResult> {
-  const { bundles, context, findings, houseRules } = params;
+  const { bundles, context, findings, houseRules, isDryRun } = params;
   const { repoRoot } = context;
   const refusals: string[] = [];
   const records = planRecordFixes({ bundles, findings, houseRules });
@@ -150,7 +161,9 @@ export function applyFixes(params: {
     }
   }
 
-  const written = writeRecords({ edits, repoRoot });
+  const written = isDryRun
+    ? { isOk: true as const }
+    : writeRecords({ edits, repoRoot });
 
   // The run ends on the failure, so the files it never got to are named in
   // it too.

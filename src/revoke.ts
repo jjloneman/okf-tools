@@ -7,12 +7,20 @@
  * - A record with no sign-off of the signer's is reported and left alone,
  *   unless `HEAD`'s copy holds one, as after a rejected commit: a committing
  *   run then commits it as it is.
+ *
+ * - Under `--dry-run` it makes every check before writing, then prints the
+ *   edits as diffs and writes nothing.
  */
 import type { ExitCode } from "./exit-codes.ts";
 import type { Candidate, RecordEdit } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
 
-import { commitEdits, describeDirtyPaths, findDiskChange } from "./apply.ts";
+import {
+  commitEdits,
+  describeDirtyPaths,
+  findDiskChange,
+  previewCommit,
+} from "./apply.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { revokeRecord } from "./frontmatter/revoke.ts";
 import {
@@ -86,10 +94,13 @@ export function runRevoke(params: {
    */
   context: RunContext;
 
+  /** Whether `--dry-run` asked to write nothing. @example true */
+  isDryRun: boolean;
+
   /** The records named on the command line, as typed. @example ["kb/a.md"] */
   recordPaths: readonly string[];
 }): ExitCode {
-  const { context, recordPaths } = params;
+  const { context, isDryRun, recordPaths } = params;
   const { bundleDirs, cwd, excludeGlobs, output, repoRoot, shouldCommit } =
     context;
   const resolved = resolveRecordPaths({
@@ -161,6 +172,7 @@ export function runRevoke(params: {
         heads.value.get(`HEAD:${filePath}`),
       ])
     ),
+    isDryRun,
     verifiedBy: context.verifiedBy,
   });
 
@@ -189,22 +201,27 @@ export function runRevoke(params: {
     ...editedPaths,
     ...plan.selected.map(({ filePath }) => filePath),
   ]);
+  const commit = {
+    edits: plan.edits,
+    filePaths: plan.selected.map(({ filePath }) => filePath),
+    repoRoot,
+    shouldCommit: shouldCommit && plan.selected.length > 0,
+  };
   const outcome =
     findDiskChange({
       records: candidates.filter(({ filePath }) => writtenPaths.has(filePath)),
       repoRoot,
     }) ??
-    commitEdits({
-      edits: plan.edits,
-      filePaths: plan.selected.map(({ filePath }) => filePath),
-      message: buildCommitMessage({
-        bundleDirs,
-        isRevoke: true,
-        selected: plan.selected,
-      }),
-      repoRoot,
-      shouldCommit: shouldCommit && plan.selected.length > 0,
-    });
+    (isDryRun
+      ? previewCommit(commit)
+      : commitEdits({
+          ...commit,
+          message: buildCommitMessage({
+            bundleDirs,
+            isRevoke: true,
+            selected: plan.selected,
+          }),
+        }));
 
   return reportOutcome({
     filePaths: editedPaths,
@@ -237,10 +254,13 @@ function planRevocations(params: {
    */
   headTexts: ReadonlyMap<string, string | undefined>;
 
+  /** Whether `--dry-run` asked to write nothing. @example true */
+  isDryRun: boolean;
+
   /** Whose sign-off comes out. @example "human:jjloneman" */
   verifiedBy: string;
 }): RevokePlan {
-  const { candidates, headTexts, verifiedBy } = params;
+  const { candidates, headTexts, isDryRun, verifiedBy } = params;
   const plan: RevokePlan = {
     edits: [],
     failures: [],
@@ -293,7 +313,7 @@ function planRevocations(params: {
     }
 
     plan.notes.push(
-      `committing ${filePath}: sign-off already revoked, not yet committed`
+      `${isDryRun ? "would commit" : "committing"} ${filePath}: sign-off already revoked, not yet committed`
     );
     uncommitted.push(candidate);
 

@@ -10,6 +10,7 @@ describe("parseDeprecateArgs", () => {
       options: {
         bundles: [],
         by: "claude-code/2.2.0",
+        isDryRun: false,
         recordPaths: ["a.md"],
         supersededBy: undefined,
       },
@@ -24,11 +25,13 @@ describe("parseDeprecateArgs", () => {
         "c.md",
         "--bundle",
         "docs",
+        "--dry-run",
       ],
-      description: "two records, a replacement, and a bundle",
+      description: "two records, a replacement, a bundle, and --dry-run",
       options: {
         bundles: ["docs"],
         by: "claude-code/2.2.0",
+        isDryRun: true,
         recordPaths: ["a.md", "b.md"],
         supersededBy: "c.md",
       },

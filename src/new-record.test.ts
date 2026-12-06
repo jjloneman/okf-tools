@@ -17,6 +17,7 @@ import type { BundleContext } from "./run-context.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { TAG_INDEX_END, TAG_INDEX_START } from "./index-write.ts";
 import { runNew } from "./new-record.ts";
+import { formatDiff } from "./text-diff.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -49,6 +50,7 @@ const NEW_OPTIONS: NewOptions = {
   bundles: [],
   by: BY,
   description: "The new one.",
+  isDryRun: false,
   recordPath: RECORD_PATH,
   tags: ["cli"],
   title: "New",
@@ -214,6 +216,72 @@ describe("runNew", () => {
     ]);
     expect(repo.read("docs/decisions/index.md")).toBe(index);
   });
+
+  test.each([
+    {
+      description: "an index that would list it",
+      expected: [
+        [
+          "--- a/docs/decisions/index.md",
+          "+++ b/docs/decisions/index.md",
+          "@@ -3,0 +4 @@",
+          "+- [New](new.md) - The new one.",
+        ].join("\n"),
+        `Would write ${RECORD_PATH} as a draft, and list it in docs/decisions/index.md.`,
+      ],
+      index: "# Decisions\n\n- [A](a.md) - The first.\n",
+    },
+    {
+      description: "an index that already lists it",
+      expected: [
+        `Would write ${RECORD_PATH} as a draft. docs/decisions/index.md already lists it.`,
+      ],
+      index:
+        "# Decisions\n\n- [A](a.md) - The first.\n- [New](new.md) - The new one.\n",
+    },
+    {
+      description: "no index",
+      expected: [
+        `Would write ${RECORD_PATH} as a draft. No index.md in its folder or above lists it.`,
+      ],
+      index: undefined,
+    },
+  ])(
+    "--dry-run prints the record, with $description, and writes nothing",
+    ({ expected, index }) => {
+      // Given - a bundle with or without an index
+      repo.write(
+        "docs/decisions/a.md",
+        record(["type: Decision", "title: A", "description: The first."])
+      );
+
+      if (index !== undefined) {
+        repo.write("docs/decisions/index.md", index);
+      }
+
+      // When - writing a new record as a dry run
+      const code = runNewRecord({ options: { isDryRun: true } });
+
+      // Then - the record as a new file, the index's edit, and nothing written
+      expect(code).toBe(EXIT_CODES.ok);
+      expect(errors).toStrictEqual([]);
+      expect(infos).toStrictEqual([
+        formatDiff({
+          after: NEW_RECORD,
+          before: "",
+          filePath: RECORD_PATH,
+          isNew: true,
+        }),
+        ...expected,
+        "Dry run: nothing was written.",
+      ]);
+      expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
+
+      if (index !== undefined) {
+        expect(repo.read("docs/decisions/index.md")).toBe(index);
+      }
+    }
+  );
 
   test("writes nothing when the index can't be synced", () => {
     // Given - a record the index lists that can't be read

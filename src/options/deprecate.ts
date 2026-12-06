@@ -25,6 +25,13 @@ export type DeprecateOptions = {
   by: string;
 
   /**
+   * Whether `--dry-run` asked to print the edits as diffs and write nothing.
+   *
+   * @example true
+   */
+  isDryRun: boolean;
+
+  /**
    * Record files named on the command line, relative to where it was run.
    *
    * @example `["docs/decisions/old-pin.md"]`
@@ -56,6 +63,7 @@ replaces it, as a path from the bundle root. It never adds or changes
 options:
   --by <producer>           who deprecated it, as \`<producer>/<version>\`
   --superseded-by <record>  the record that replaces it, in the same bundle
+  --dry-run                 print each edit as a diff, and write nothing
   --bundle <dir>            a bundle directory the records are in; repeat
                             for more (default: \`okf.bundles\` in
                             package.json)
@@ -65,6 +73,7 @@ options:
 const DEPRECATE_FLAGS = {
   bundle: { multiple: true, type: "string" },
   by: { type: "string" },
+  "dry-run": { type: "boolean" },
   help: { short: "h", type: "boolean" },
   "superseded-by": { type: "string" },
 } as const satisfies CommandFlags;
@@ -103,7 +112,13 @@ export function parseDeprecateArgs(
   return problem === undefined
     ? {
         kind: "options",
-        options: { bundles, by, recordPaths: positionals, supersededBy },
+        options: {
+          bundles,
+          by,
+          isDryRun: values["dry-run"] === true,
+          recordPaths: positionals,
+          supersededBy,
+        },
       }
     : { kind: "invalid", message: problem };
 }

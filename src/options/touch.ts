@@ -25,6 +25,13 @@ export type TouchOptions = {
   by: string;
 
   /**
+   * Whether `--dry-run` asked to print the edits as diffs and write nothing.
+   *
+   * @example true
+   */
+  isDryRun: boolean;
+
+  /**
    * Why the records were re-stamped, passed with `--reason`; `undefined`
    * takes out any reason an earlier re-stamp wrote.
    *
@@ -58,6 +65,7 @@ adds or changes \`verified\`, and writes nothing when any record refuses.
 options:
   --by <producer>  who edited it, as \`<producer>/<version>\`
   --draft          set a \`stable\` record back to \`status: draft\`
+  --dry-run        print each edit as a diff, and write nothing
   --reason <why>   say why, as \`x-okf-restamp-reason\`, which okf check
                    quotes and okf verify takes out; without it, any old
                    reason is taken out
@@ -70,6 +78,7 @@ const TOUCH_FLAGS = {
   bundle: { multiple: true, type: "string" },
   by: { type: "string" },
   draft: { type: "boolean" },
+  "dry-run": { type: "boolean" },
   help: { short: "h", type: "boolean" },
   reason: { type: "string" },
 } as const satisfies CommandFlags;
@@ -108,6 +117,7 @@ export function parseTouchArgs(
         options: {
           bundles,
           by,
+          isDryRun: values["dry-run"] === true,
           reason,
           recordPaths: positionals,
           shouldDraft: values.draft === true,

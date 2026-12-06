@@ -69,6 +69,7 @@ describe("runCheck when git can't place a source's commits", () => {
       format: "text",
       houseRules: {},
       isChanged: false,
+      isDryRun: false,
       isFix: false,
       isGitHubActions: false,
       isStrict: false,

@@ -234,6 +234,16 @@ pnpm okf:verify --yes --revoke docs/decisions/package-promise.md
   - A sign-off that `HEAD` doesn't hold, since it was never committed, is taken out, but left out of the commit.
 - It needs `--yes` and record paths, and doesn't take `--changed` or `--stale-in`; the prompts never revoke.
 
+To see what a `--yes` run would do first, add `--dry-run`:
+
+```sh
+pnpm okf:verify --yes --dry-run docs/decisions/package-promise.md
+```
+
+- It prints each record's edit as a diff, then what it would verify or revoke and commit, and writes and commits nothing.
+- It makes every check a real run makes before writing, so it fails, or exits `2`, where the real run would.
+- It needs `--yes`, since the prompts already show each record before you choose it.
+
 ### 🏳️ Flags
 
 | Flag                    | Does                                                                          |
@@ -245,6 +255,7 @@ pnpm okf:verify --yes --revoke docs/decisions/package-promise.md
 | `--no-commit`           | Edit the files, but leave committing to you.                                  |
 | `--stale-in <duration>` | Set each record's `stale_after` that long after its sign-off, such as `P90D`. |
 | `--revoke`              | With `--yes` and record paths: take your own sign-off out of each record.     |
+| `--dry-run`             | With `--yes`: print each edit as a diff, and write and commit nothing.        |
 | `--help`, `-h`          | Print the usage.                                                              |
 
 ### 🔍 Diff
@@ -417,6 +428,7 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft \
   - It edits in place, as `okf verify` does, keeping every other byte, and refuses a record whose frontmatter it can't edit safely, such as a `generated` that isn't a mapping.
   - It writes nothing when any record refuses.
 - **Neither adds or changes `verified`, and neither commits.**
+- **With `--dry-run`, each prints what it would write as a diff, and writes nothing**, after the same checks, so it fails where a real run would; `okf new` prints the record as a new file, and its index's edit.
 - `--by` must be an actor, such as `claude-code/2.1.316`; it names who wrote the record, not who signs it off.
 - Exit codes: `0` worked, `1` failed.
 
@@ -429,6 +441,7 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft \
 | `--tag <tag>`          | `okf new`: a tag; repeat for more.                                     |
 | `--draft`              | `okf touch`: set a `stable` record back to `status: draft`.            |
 | `--reason <why>`       | `okf touch`: say why, in one line, as `x-okf-restamp-reason`.          |
+| `--dry-run`            | Print what it would write as a diff, and write nothing.                |
 | `--bundle <dir>`       | A bundle the records are in, relative to where you run it; repeatable. |
 | `--help`, `-h`         | Print the usage.                                                       |
 
@@ -448,12 +461,14 @@ OKF v0.3 retires a record by keeping the file with `status: deprecated`, and nam
   - Without it, any `superseded_by` is left as it is.
 - **It re-stamps `generated`** as `okf touch` does, since a deprecation changes what the record means to its readers: a signed-off record shows as changed until it's signed off again, and signing it off keeps it deprecated.
 - It edits in place, keeping every other byte, never adds or changes `verified`, never commits, and writes nothing when any record refuses.
+- With `--dry-run`, it prints each edit as a diff, and writes nothing.
 - Exit codes: `0` worked, `1` failed.
 
 | Flag                       | Does                                                                   |
 | -------------------------- | ---------------------------------------------------------------------- |
 | `--by <producer>`          | Who deprecated the record, an actor. Required.                         |
 | `--superseded-by <record>` | The record that replaces it, in the same bundle.                       |
+| `--dry-run`                | Print each edit as a diff, and write nothing.                          |
 | `--bundle <dir>`           | A bundle the records are in, relative to where you run it; repeatable. |
 | `--help`, `-h`             | Print the usage.                                                       |
 
@@ -597,6 +612,7 @@ pnpm okf format
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `--bundle <dir>`       | A bundle to check, relative to where you run it; repeat for more.                                                               |
 | `--changed`            | Report only on what changed since the base branch.                                                                              |
+| `--dry-run`            | With `--fix`: print each fix as a diff, write nothing, and report as if the fixes were made.                                    |
 | `--fix`                | Fix what has one obvious fix first, then report the rest.                                                                       |
 | `--format <format>`    | `text`, the default, or `json`.                                                                                                 |
 | `--review-file <file>` | Write each draft's `T001` to `<file>` as JSON for `okf review-comments`, and leave it out of the annotations; text format only. |
@@ -863,6 +879,7 @@ pnpm okf format --changed
 - **It writes as `okf verify` does:** never through a symlink, only over a file still holding the text it checked, and all or nothing.
 - **Prettier leaves its output alone,** at Prettier's defaults, so a repo can run both.
 - **Under `--format json`**, the fixes print on stderr and the report of what's left on stdout.
+- **With `--dry-run`**, it prints each fix as a diff and `Would fix <file>.`, writes nothing, and reports what a real run would leave, with its exit code.
 
 ## 🧭 Agents
 
