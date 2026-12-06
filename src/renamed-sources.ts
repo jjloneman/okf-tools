@@ -7,10 +7,15 @@
  *   sign-off, read from the record as that commit holds it, so citing a new
  *   path by hand never hides a change.
  *
- * - The commit is diffed against the working tree, with git pairing only a
- *   deleted and an added file of the same content, so a rename with any
- *   change, or one undone, counts as before, and a rename followed by
+ * - The commit is diffed against `HEAD`, and `HEAD` against the working
+ *   tree, with git pairing only a deleted and an added file of the same
+ *   content, and the two chained as `git-renames.ts` says, so a rename with
+ *   any change, or one undone, counts as before, and a rename followed by
  *   more renames is listed once, from the first path to the last.
+ *
+ * - The working tree is diffed once, however many re-stamps are, since that
+ *   diff reads every tracked file's state, and `HEAD` is read once, so each
+ *   diff names the same commit.
  *
  * - Only a record that cites a path git history has that's gone from the
  *   working tree, or one with a change that's unseen or uncommitted and no
@@ -28,23 +33,41 @@
  */
 import type { UnseenCommits } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
-import type { ExactRename } from "./git-history.ts";
+import type { ExactChanges, ExactRename } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
 import { readTextsAt } from "./git-blobs.ts";
-import { listExactRenames } from "./git-history.ts";
+import {
+  chainRenames,
+  listExactChanges,
+  readHeadCommit,
+} from "./git-renames.ts";
 import { toPathKey } from "./git.ts";
 import { readSourcePaths } from "./source-rules.ts";
+
+/** `HEAD`'s commit, and what changed from it to the working tree. */
+type HeadChanges = {
+  /**
+   * What changed from `HEAD` to the working tree.
+   *
+   * @example `{ renames: [], touched: new Set(["src/a.ts"]) }`
+   */
+  changes: ExactChanges;
+
+  /** `HEAD`'s commit, as a full hash. @example "9a8b7c6d…" */
+  head: string;
+};
 
 /**
  * Mark the cited paths of each record in `unseen` that git renamed with no
  * change since its newest re-stamp or sign-off, as
  * `UnseenCommits.renamedPaths`.
  *
- * - Records with the same newest re-stamp share one `git diff`, and every
- *   record's text at it, with its cited files', is read in one
- *   `git cat-file --batch`.
+ * - Records with the same newest re-stamp share one `git diff` to `HEAD`,
+ *   every record shares the one from `HEAD` to the working tree, run only
+ *   when a record needs it, and every record's text at its re-stamp, with
+ *   its cited files', is read in one `git cat-file --batch`.
  *
  * - A record no commit re-stamped or signed off has nothing to compare with,
  *   and one whose path has a line break can't be named to git, so neither
@@ -142,6 +165,9 @@ export function markRenamedPaths(params: {
 
   const failures: string[] = [];
   const diffs = new Map<string, Outcome<ExactRename[]>>();
+  let sinceHead: Outcome<HeadChanges> | undefined;
+  const readSinceHead = (): Outcome<HeadChanges> =>
+    (sinceHead ??= readWorkingTree(repoRoot));
 
   for (const { commits, file, isGone, lastSeen, present } of records) {
     // A rename's new path had no file at the re-stamp, so a record citing
@@ -156,7 +182,8 @@ export function markRenamedPaths(params: {
     }
 
     const renames =
-      diffs.get(lastSeen) ?? listExactRenames({ commit: lastSeen, repoRoot });
+      diffs.get(lastSeen) ??
+      listRenamesSince({ commit: lastSeen, readSinceHead, repoRoot });
 
     diffs.set(lastSeen, renames);
 
@@ -230,4 +257,61 @@ function isRenameCandidate(params: {
         ({ commit }) => commit === undefined || commits.unseen.has(commit.hash)
       ))
   );
+}
+
+/**
+ * List the files renamed with no change from a commit to the working tree,
+ * chaining its diff to `HEAD` with the one from `HEAD` on, or taking that one
+ * alone for `HEAD` itself.
+ */
+function listRenamesSince(params: {
+  /** The commit to diff from, as a full hash. @example "5e6f7a8b…" */
+  commit: string;
+
+  /**
+   * Read, once, `HEAD`'s commit and what changed from it to the working tree.
+   *
+   * @example `() => readWorkingTree(repoRoot)`
+   */
+  readSinceHead: () => Outcome<HeadChanges>;
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): Outcome<ExactRename[]> {
+  const { commit, readSinceHead, repoRoot } = params;
+  const sinceHead = readSinceHead();
+
+  if (!sinceHead.isOk) {
+    return sinceHead;
+  }
+
+  const { changes, head } = sinceHead.value;
+
+  if (commit === head) {
+    return { isOk: true, value: changes.renames };
+  }
+
+  const toHead = listExactChanges({ from: commit, repoRoot, to: head });
+
+  return toHead.isOk
+    ? {
+        isOk: true,
+        value: chainRenames({ sinceHead: changes, toHead: toHead.value }),
+      }
+    : toHead;
+}
+
+/** Read `HEAD`'s commit, and what changed from it to the working tree. */
+function readWorkingTree(repoRoot: string): Outcome<HeadChanges> {
+  const head = readHeadCommit(repoRoot);
+
+  if (!head.isOk) {
+    return head;
+  }
+
+  const changes = listExactChanges({ from: head.value, repoRoot });
+
+  return changes.isOk
+    ? { isOk: true, value: { changes: changes.value, head: head.value } }
+    : changes;
 }
