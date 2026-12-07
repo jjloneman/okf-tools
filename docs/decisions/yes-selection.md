@@ -34,8 +34,9 @@ sources:
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T23:26:39Z }
 verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
+x-okf-restamp-reason: non-interactive.ts's reportOutcome now also prints what --revoke did about git's index; the --yes selection this record covers is unchanged
 ---
 
 # What `--yes` verifies, and how it exits
