@@ -62,10 +62,9 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:26:38Z }
-verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
-x-okf-restamp-reason: src/git.ts's describeGitFailure now names the signal or exit status when git printed nothing; the record still holds
+verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
 ---
 
 # How okf-verify writes and commits records

@@ -69,10 +69,9 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:26:38Z }
-verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
-x-okf-restamp-reason: src/git.ts's describeGitFailure now names the signal or exit status when git printed nothing; the record still holds
+verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
 ---
 
 # How okf check judges whether a sign-off still holds
