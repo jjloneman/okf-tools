@@ -221,17 +221,21 @@ describe("readBaseRef", () => {
 });
 
 describe("readGitFailure", () => {
-  test("reads the string fields an exec error carries", () => {
-    // Given - an error with a code, stderr, and a non-string stdout
+  test("reads the fields an exec error carries with their types", () => {
+    // Given - a code, status and stderr, a null signal, a Buffer stdout
     const error = Object.assign(new Error("failed"), {
       code: "ENOENT",
+      signal: null,
+      status: 128,
       stderr: "fatal",
       stdout: Buffer.from("x"),
     });
 
-    // When/Then - the strings, and undefined for the rest
+    // When/Then - the strings and the status, and undefined for the rest
     expect(readGitFailure(error)).toStrictEqual({
       code: "ENOENT",
+      signal: undefined,
+      status: 128,
       stderr: "fatal",
       stdout: undefined,
     });
@@ -241,6 +245,8 @@ describe("readGitFailure", () => {
     // Given/When/Then - every field undefined
     expect(readGitFailure("failed")).toStrictEqual({
       code: undefined,
+      signal: undefined,
+      status: undefined,
       stderr: undefined,
       stdout: undefined,
     });

@@ -55,7 +55,8 @@ export type CommitResult =
 /**
  * The fields a failed `execFileSync` call attaches to its error.
  *
- * - Each is `undefined` when the error doesn't carry it as a string.
+ * - Each is `undefined` when the error doesn't carry it with its type, such
+ *   as Node's `null` for the signal of a git that exited on its own.
  */
 export type GitFailure = {
   /**
@@ -64,6 +65,20 @@ export type GitFailure = {
    * @example "ENOENT"
    */
   code: string | undefined;
+
+  /**
+   * The signal that stopped git, such as a timeout's.
+   *
+   * @example "SIGTERM"
+   */
+  signal: string | undefined;
+
+  /**
+   * The status git exited with.
+   *
+   * @example 128
+   */
+  status: number | undefined;
 
   /**
    * What git printed to stderr before it failed.
@@ -216,11 +231,28 @@ export function commitFiles(params: {
   };
 }
 
-/** Say why a git call failed: what it printed to stderr, else its error. */
+/**
+ * Say why a git call failed: what it printed to stderr, else the signal that
+ * stopped it or the status it exited with, else its error.
+ *
+ * - Node's own message names only the command, so a git that printed nothing
+ *   is described by its signal or status instead.
+ */
 export function describeGitFailure(error: unknown): string {
-  const stderr = readGitFailure(error).stderr?.trim();
+  const { signal, status, stderr } = readGitFailure(error);
+  const detail = stderr?.trim() ?? "";
 
-  return stderr === undefined || stderr === "" ? describeError(error) : stderr;
+  if (detail !== "") {
+    return detail;
+  }
+
+  if (signal !== undefined) {
+    return `git was stopped by ${signal}`;
+  }
+
+  return status === undefined
+    ? describeError(error)
+    : `git exited with status ${String(status)}`;
 }
 
 /**
@@ -238,16 +270,12 @@ export function findRepoRoot(cwd: string): Outcome<string> {
 
     return { isOk: true, value };
   } catch (error) {
-    const { code, stderr } = readGitFailure(error);
-    const detail = stderr?.trim() ?? "";
-    const cause = detail === "" ? describeSilentFailure(error) : detail;
-
     return {
       isOk: false,
       reason:
-        code === "ENOENT"
+        readGitFailure(error).code === "ENOENT"
           ? "git isn't installed, or isn't on PATH."
-          : `Couldn't find the repo root: ${cause}`,
+          : `Couldn't find the repo root: ${describeGitFailure(error)}`,
     };
   }
 }
@@ -408,15 +436,19 @@ export function readConfigValue(params: {
  *   than typing them on the error, so each is checked rather than cast.
  */
 export function readGitFailure(error: unknown): GitFailure {
+  const readValue = (key: keyof GitFailure): unknown =>
+    error instanceof Error ? Reflect.get(error, key) : undefined;
   const readField = (key: keyof GitFailure): string | undefined => {
-    const value: unknown =
-      error instanceof Error ? Reflect.get(error, key) : undefined;
+    const value = readValue(key);
 
     return typeof value === "string" ? value : undefined;
   };
+  const status = readValue("status");
 
   return {
     code: readField("code"),
+    signal: readField("signal"),
+    status: typeof status === "number" ? status : undefined,
     stderr: readField("stderr"),
     stdout: readField("stdout"),
   };
@@ -540,23 +572,4 @@ export function writeConfigValue(params: {
       reason: `Couldn't set ${key}: ${describeGitFailure(error)}`,
     };
   }
-}
-
-/**
- * Say how git failed when it printed nothing, such as when a signal stopped
- * it, since Node's own message names only the command.
- */
-function describeSilentFailure(error: unknown): string {
-  const signal: unknown =
-    error instanceof Error ? Reflect.get(error, "signal") : undefined;
-  const status: unknown =
-    error instanceof Error ? Reflect.get(error, "status") : undefined;
-
-  if (typeof signal === "string") {
-    return `git was stopped by ${signal}`;
-  }
-
-  return typeof status === "number"
-    ? `git exited with status ${String(status)}`
-    : describeError(error);
 }
