@@ -18,9 +18,10 @@ sources:
   - id: git-paths
     resource: ../../src/git-paths.ts
     title: src/git-paths.ts, the working tree and index reads
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T03:54:15Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:26:38Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:50:12Z }
+x-okf-restamp-reason: src/git.ts's describeGitFailure now names the signal or exit status when git printed nothing; the record still holds
 ---
 
 # What a record counts as changed against

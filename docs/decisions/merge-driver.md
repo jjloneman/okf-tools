@@ -29,9 +29,10 @@ sources:
   - id: merge-driver
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:54:39Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:26:38Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:56:24Z }
+x-okf-restamp-reason: src/git.ts's describeGitFailure now names the signal or exit status when git printed nothing; the record still holds
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps

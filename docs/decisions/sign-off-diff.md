@@ -30,9 +30,10 @@ sources:
   - id: sign-off-diff
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:38:42Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:26:38Z }
 verified: { by: human:jjloneman, at: 2026-12-06T23:30:36Z }
+x-okf-restamp-reason: src/git.ts's describeGitFailure now names the signal or exit status when git printed nothing; the record still holds
 ---
 
 # What a re-verification shows as changed
