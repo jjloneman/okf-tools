@@ -26,9 +26,10 @@ sources:
   - id: options-verify
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
 verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
+x-okf-restamp-reason: okf mv (#214) reuses code this record cites, exporting helpers or adding its command line, with no change to what the record says
 ---
 
 # Who verifies a record

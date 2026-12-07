@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 
 import { A, B, makeRecord, sync } from "#test/index-sync";
 
+import { findLinkedTarget } from "./index-read.ts";
+
 describe("syncIndex", () => {
   describe("record lines", () => {
     test("rewrites each record line from its title and description", () => {
@@ -387,5 +389,31 @@ describe("syncIndex", () => {
       // Then - rewritten, the target as written
       expect(synced).toBe(`- [Mine](${target})\n`);
     });
+  });
+});
+
+describe("findLinkedTarget", () => {
+  test.each([
+    { description: "a bullet", expected: 6, line: "- [A](a.md) - About A." },
+    { description: "a nested bullet", expected: 8, line: "  * [A](a.md)" },
+    { description: "a numbered item", expected: 7, line: "1. [A](a.md)" },
+    {
+      description: "link text with an escaped bracket",
+      expected: 8,
+      line: String.raw`- [A\]](a.md)`,
+    },
+    { description: "an angled target", expected: 6, line: "- [A](<a b.md>)" },
+  ])("finds where the target starts in $description", ({ expected, line }) => {
+    // When/Then - the offset of the target, as written
+    expect(findLinkedTarget(line)).toBe(expected);
+  });
+
+  test.each([
+    { description: "a prose line", line: "See [A](a.md)." },
+    { description: "a list item opening with text", line: "- See [A](a.md)" },
+    { description: "a heading", line: "# [A](a.md)" },
+  ])("finds no target on $description", ({ line }) => {
+    // When/Then - no record line
+    expect(findLinkedTarget(line)).toBeUndefined();
   });
 });

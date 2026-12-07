@@ -41,9 +41,10 @@ sources:
   - id: text-diff
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a preview prints
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
 verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
+x-okf-restamp-reason: okf mv (#214) reuses code this record cites, exporting helpers or adding its command line, with no change to what the record says
 ---
 
 # How okf migrate moves a bundle to OKF v0.3

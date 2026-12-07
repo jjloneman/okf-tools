@@ -42,9 +42,10 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:46:49Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:50:12Z }
+x-okf-restamp-reason: okf mv (#214) reuses code this record cites, exporting helpers or adding its command line, with no change to what the record says
 ---
 
 # How okf index keeps an index.md in step with its records

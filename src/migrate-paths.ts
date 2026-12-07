@@ -26,6 +26,23 @@ import type {
 import { isPlaced } from "./frontmatter/shared.ts";
 import { hasScheme, splitSuffix } from "./markdown.ts";
 
+/** Where a frontmatter path field sits: its keys from the top, and its node. */
+export type PathField = {
+  /**
+   * Its keys and list positions from the top of the frontmatter.
+   *
+   * @example `["sources", 0, "resource"]`
+   */
+  keys: (number | string)[];
+
+  /**
+   * Its node.
+   *
+   * @example `doc.getIn(["sources", 0, "resource"], true)`
+   */
+  node: Placed<Scalar>;
+};
+
 /** How a bare path reads under v0.2's bundle-root rule and v0.3's own. */
 export type Resolution =
   | {
@@ -100,23 +117,6 @@ export type TargetMatch = {
   target: string;
 };
 
-/** Where a frontmatter path field sits: its keys from the top, and its node. */
-type PathField = {
-  /**
-   * Its keys and list positions from the top of the frontmatter.
-   *
-   * @example `["sources", 0, "resource"]`
-   */
-  keys: (number | string)[];
-
-  /**
-   * Its node.
-   *
-   * @example `doc.getIn(["sources", 0, "resource"], true)`
-   */
-  node: Placed<Scalar>;
-};
-
 /** The top-level path fields a concept may hold (v0.3 §6.2). */
 const TOP_PATH_KEYS = ["computation", "resource", "superseded_by"] as const;
 
@@ -138,6 +138,42 @@ const PLAIN_PATH = /^[\w%+./~][\w%+./=@~-]*$/u;
  */
 const REFERENCE_TARGET =
   /(?<=^ {0,3}\[(?!\^)(?:\\.|[^\n\\\]])+\]:[\t ]*)(?:<[^<>\n]*>|\S+)/gmu;
+
+/** List a record's path fields that hold a single text value. */
+export function listPathFields(doc: Document): PathField[] {
+  const fields: PathField[] = [];
+  const add = (keys: (number | string)[]): void => {
+    const node = doc.getIn(keys, true);
+
+    if (isScalar(node) && isPlaced(node) && typeof node.value === "string") {
+      fields.push({ keys, node });
+    }
+  };
+
+  for (const key of TOP_PATH_KEYS) {
+    add([key]);
+  }
+
+  const sources = doc.get("sources", true);
+
+  if (isSeq(sources)) {
+    for (const [index, item] of sources.items.entries()) {
+      if (isMap(item)) {
+        add(["sources", index, "resource"]);
+      }
+    }
+  } else if (isMap(sources)) {
+    add(["sources", "resource"]);
+  }
+
+  for (const holder of RESOURCE_HOLDERS) {
+    if (isMap(doc.get(holder, true))) {
+      add([holder, "resource"]);
+    }
+  }
+
+  return fields;
+}
 
 /** Find every link target in a masked body, inline or a reference. */
 export function listTargets(masked: string): TargetMatch[] {
@@ -335,6 +371,36 @@ export function resolveBare(params: {
   return isFromFile ? { kind: "same" } : { kind: "unresolved" };
 }
 
+/**
+ * Write a path as a YAML scalar in the style it was written in, quoting a
+ * plain one that would no longer read back as plain text.
+ */
+export function writeScalar(params: {
+  /**
+   * How the path was written, which the result keeps.
+   *
+   * @example "QUOTE_DOUBLE"
+   */
+  type: Scalar["type"];
+
+  /** The path to write. @example "../metrics/margin.md" */
+  value: string;
+}): string {
+  const { type, value } = params;
+
+  if (type === "QUOTE_SINGLE") {
+    return `'${value.replaceAll("'", "''")}'`;
+  }
+
+  // A plain path such as `null` or `1.5` reads as something other than text
+  // under YAML's core schema, which most readers use.
+  return type === "QUOTE_DOUBLE" ||
+    !PLAIN_PATH.test(value) ||
+    parse(value) !== value
+    ? JSON.stringify(value)
+    : value;
+}
+
 /** Decode a percent-encoded path, or keep it as written when it can't be. */
 function decodePath(value: string): string {
   try {
@@ -373,70 +439,4 @@ function describeAmbiguity(params: {
   const { label, resolution } = params;
 
   return `${label} names ${resolution.fromRoot} from the bundle root but ${resolution.fromFile} from its own folder; point it at one by hand`;
-}
-
-/** List a record's path fields that hold a single text value. */
-function listPathFields(doc: Document): PathField[] {
-  const fields: PathField[] = [];
-  const add = (keys: (number | string)[]): void => {
-    const node = doc.getIn(keys, true);
-
-    if (isScalar(node) && isPlaced(node) && typeof node.value === "string") {
-      fields.push({ keys, node });
-    }
-  };
-
-  for (const key of TOP_PATH_KEYS) {
-    add([key]);
-  }
-
-  const sources = doc.get("sources", true);
-
-  if (isSeq(sources)) {
-    for (const [index, item] of sources.items.entries()) {
-      if (isMap(item)) {
-        add(["sources", index, "resource"]);
-      }
-    }
-  } else if (isMap(sources)) {
-    add(["sources", "resource"]);
-  }
-
-  for (const holder of RESOURCE_HOLDERS) {
-    if (isMap(doc.get(holder, true))) {
-      add([holder, "resource"]);
-    }
-  }
-
-  return fields;
-}
-
-/**
- * Write a path as a YAML scalar in the style it was written in, quoting a
- * plain one that would no longer read back as plain text.
- */
-function writeScalar(params: {
-  /**
-   * How the path was written, which the result keeps.
-   *
-   * @example "QUOTE_DOUBLE"
-   */
-  type: Scalar["type"];
-
-  /** The path to write. @example "../metrics/margin.md" */
-  value: string;
-}): string {
-  const { type, value } = params;
-
-  if (type === "QUOTE_SINGLE") {
-    return `'${value.replaceAll("'", "''")}'`;
-  }
-
-  // A plain path such as `null` or `1.5` reads as something other than text
-  // under YAML's core schema, which most readers use.
-  return type === "QUOTE_DOUBLE" ||
-    !PLAIN_PATH.test(value) ||
-    parse(value) !== value
-    ? JSON.stringify(value)
-    : value;
 }

@@ -31,8 +31,8 @@ sources:
   - id: text-diff
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
 verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
 ---
 
@@ -99,7 +99,7 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
 
 As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, and [#213]:
 
-- **Every command that writes takes `--dry-run`**: `okf touch`, `okf deprecate`, `okf new`, `okf check --fix` and `okf format`, and `okf verify --yes`, `--revoke` included. It prints each file's edit as a unified diff with no context lines, then what the run would do, such as `Would re-stamp <record> at <time>.`, then `Dry run: nothing was written.`, and writes and commits nothing.
+- **Every command that writes takes `--dry-run`**: `okf touch`, `okf deprecate`, `okf mv`, `okf new`, `okf check --fix` and `okf format`, and `okf verify --yes`, `--revoke` included. It prints each file's edit as a unified diff with no context lines, then what the run would do, such as `Would re-stamp <record> at <time>.`, then `Dry run: nothing was written.`, and writes and commits nothing.
   - A dry run makes every check the real run makes before writing, such as a record changed on disk since it was read, or git refusing a commit during a merge, so it fails, or exits `2` with nothing to verify, where the real run would.
   - **The diffs print through `output.info`**, so each line carries the `[okf]` prefix, as every other output line does; under `okf check --format json` they go to stderr with its other lines, so stdout stays the report, built from the fixed text a real run would leave.
   - **Rejected:** printing the diffs unprefixed, as `okf migrate` prints its plan through `output.data`, which would make a dry run's lines the only unprefixed ones in a log beside the command's own; `okf migrate` keeps its plan as it was.

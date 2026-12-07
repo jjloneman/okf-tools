@@ -9,6 +9,7 @@ import { runHookCommand } from "./cli/hook.ts";
 import { runIndexCommand } from "./cli/index-command.ts";
 import { runMergeDriverCommand } from "./cli/merge-driver.ts";
 import { runMigrateCommand } from "./cli/migrate.ts";
+import { runMvCommand } from "./cli/mv.ts";
 import { runNewCommand } from "./cli/new.ts";
 import { runReviewCommentsCommand } from "./cli/review-comments.ts";
 import { runSignOffCommand } from "./cli/sign-off.ts";
@@ -68,10 +69,10 @@ export type RunParams = {
 /**
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
  * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf hook`,
- * `okf index`, `okf init`, `okf merge-driver`, `okf migrate`, `okf new`,
- * `okf review-comments`, `okf sign-off`, `okf status`, `okf tags`,
- * `okf touch`, or
- * `okf verify`; `okf --version` prints the installed version.
+ * `okf index`, `okf init`, `okf merge-driver`, `okf migrate`, `okf mv`,
+ * `okf new`, `okf review-comments`, `okf sign-off`, `okf status`,
+ * `okf tags`, `okf touch`, or `okf verify`; `okf --version` prints the
+ * installed version.
  *
  * - `okf-verify <args>` runs as `okf verify <args>` does, printing under its
  *   own name.
@@ -159,6 +160,10 @@ export async function run(params: RunParams): Promise<ExitCode> {
 
   if (parsed.kind === "deprecate") {
     return runDeprecateCommand({ args: parsed.args, cwd, output });
+  }
+
+  if (parsed.kind === "mv") {
+    return runMvCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "migrate") {
