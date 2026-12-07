@@ -184,6 +184,17 @@ const ITEM_LINE =
 const LINKED_LINE =
   /^[\t ]*(?:[*+-]|\d{1,9}[.)])[\t ]+\[(?:\\.|[^\\\]])*\]\((?<target><[^<>\n]*>|[^\s()]+)\)/u;
 
+/**
+ * Find where a list line's first link target starts in the line, as a record
+ * line's target is read, or `undefined` for a line that isn't one.
+ */
+export function findLinkedTarget(content: string): number | undefined {
+  return LINKED_TARGET.exec(content)?.indices?.groups?.target?.[0];
+}
+
+/** `LINKED_LINE` with where each group starts and ends. */
+const LINKED_TARGET = new RegExp(LINKED_LINE, "du");
+
 /** A separator at the start of what follows the link, such as ` - `. */
 const SEPARATOR = /^[\t ]+[:–—-][\t ]+|^:[\t ]+/u;
 

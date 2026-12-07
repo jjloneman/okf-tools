@@ -40,6 +40,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - [🔖 Tag index](#-tag-index)
 - [✏️ New and touch](#️-new-and-touch)
 - [🪦 Deprecate](#-deprecate)
+- [🧳 Move](#-move)
 - [🔀 Merge driver](#-merge-driver)
 - [🚚 Migrate](#-migrate)
 - [🩺 Check](#-check)
@@ -134,7 +135,7 @@ Node 22 or later, and git, are required.
 
 ## 🚀 Usage
 
-- `okf --help` lists the commands, and `okf verify --help` prints the flags below; `okf diff --help` prints [its own](#-diff), `okf status --help` prints the ones in [Status](#-status), `okf index --help` the ones in [Index](#️-index), `okf tags --help` the ones in [Listing tags](#-listing-tags), `okf new --help` and `okf touch --help` the ones in [New and touch](#️-new-and-touch), `okf deprecate --help` the ones in [Deprecate](#-deprecate), `okf merge-driver --help` the ones in [Merge driver](#-merge-driver), and `okf migrate --help` the ones in [Migrate](#-migrate).
+- `okf --help` lists the commands, and `okf verify --help` prints the flags below; `okf diff --help` prints [its own](#-diff), `okf status --help` prints the ones in [Status](#-status), `okf index --help` the ones in [Index](#️-index), `okf tags --help` the ones in [Listing tags](#-listing-tags), `okf new --help` and `okf touch --help` the ones in [New and touch](#️-new-and-touch), `okf deprecate --help` the ones in [Deprecate](#-deprecate), `okf mv --help` the ones in [Move](#-move), `okf merge-driver --help` the ones in [Merge driver](#-merge-driver), and `okf migrate --help` the ones in [Migrate](#-migrate).
 - `okf --version` prints the installed version and the OKF version it follows, such as `okf-tools 0.1.0 (OKF v0.3)`.
 - `okf guide` prints the guidance for agents (see [Agents](#-agents)).
 - `okf` with no command, or one it doesn't know, prints the command list and exits `1`.
@@ -471,6 +472,43 @@ OKF v0.3 retires a record by keeping the file with `status: deprecated`, and nam
 | `--dry-run`                | Print each edit as a diff, and write nothing.                          |
 | `--bundle <dir>`           | A bundle the records are in, relative to where you run it; repeatable. |
 | `--help`, `-h`             | Print the usage.                                                       |
+
+## 🧳 Move
+
+```sh
+# Rename a record, or move it to another folder of its bundle
+pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md \
+  --by claude-code/2.1.316 --draft
+```
+
+Renaming a record by hand breaks every relative link to it, its line in its `index.md`, and any `superseded_by` naming it. `okf mv` moves it and fixes all of them in one step.
+
+- **It moves the record with `git mv`** when git tracks it, or a plain rename when it doesn't, within its own bundle.
+  - `<to>` may be a folder, which keeps the record's file name.
+  - The folder must already exist, as for `okf new`.
+- **It rewrites every link to the record** in every Markdown file in the bundles: inline links, images, link reference definitions, and path fields such as `superseded_by` and `sources`.
+  - A link from the bundle root, with a leading `/`, stays one; a relative one stays relative, keeping any `#fragment`.
+  - When the record changes folders, its own relative links and `sources` are rewritten to name the same files from its new folder.
+  - Links in code are left alone.
+- **It syncs the index line**: the index that listed the record drops its line and the one that now lists it adds one, as `okf index` would.
+- **It lists the links to the record from outside the bundles**, such as in a README, by file and line, for you to fix.
+- **It re-stamps `generated` on each record whose text it changes**, as `okf touch` does, the moved record included, since a rewritten link changes the body under a sign-off; `--draft` sets a `stable` one back to draft. A record it only moves keeps its stamp, since a move changes how it's found, not what it says.
+- **It refuses**, writing nothing:
+  - a destination that exists, or that `okf new` wouldn't write, such as `index.md`, an excluded path, or a missing folder;
+  - one outside the record's bundle, or that differs from it only in case;
+  - a bundle declared before OKF v0.3, where a bare link may name a file from the bundle root: run `okf migrate` first;
+  - a file whose rewrite it can't make safely, such as a path field in a block scalar or frontmatter with a YAML anchor.
+- It never adds or changes `verified`, and never commits. When a write fails, it writes the files back and moves the record back.
+- With `--dry-run`, it prints each edit as a diff, and writes nothing.
+- Exit codes: `0` worked, `1` failed.
+
+| Flag              | Does                                                                 |
+| ----------------- | -------------------------------------------------------------------- |
+| `--by <producer>` | Who moved the record, an actor. Required.                            |
+| `--draft`         | Set each `stable` record it rewrites back to `status: draft`.        |
+| `--dry-run`       | Print each edit as a diff, and write nothing.                        |
+| `--bundle <dir>`  | A bundle the record is in, relative to where you run it; repeatable. |
+| `--help`, `-h`    | Print the usage.                                                     |
 
 ## 🔀 Merge driver
 

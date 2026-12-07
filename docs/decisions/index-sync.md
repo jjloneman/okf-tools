@@ -43,8 +43,8 @@ sources:
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
 status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T04:46:49Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:50:12Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
+verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
 ---
 
 # How okf index keeps an index.md in step with its records

@@ -62,6 +62,7 @@ export const OKF_COMMANDS = [
   "init",
   "merge-driver",
   "migrate",
+  "mv",
   "new",
   "review-comments",
   "sign-off",
@@ -100,6 +101,7 @@ commands:
           is its sign-off stamps, setting it back to draft
   migrate move bundles from OKF v0.1 or v0.2 to v0.3, rewriting the paths
           whose meaning changes; a dry run unless --write
+  mv      move a record, rewriting every link to it and its index line
   new     write a new draft record's frontmatter, stamped from the clock,
           and its index line
   review-comments

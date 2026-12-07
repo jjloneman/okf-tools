@@ -100,6 +100,7 @@ const RECORD_BODY = [
   "   - Add a `sources` entry for each repo file or folder the edit rests on, footnoted by its `id` on the claim it supports, and remove one the record no longer rests on, with its footnotes.",
   `3. Run \`okf touch <record>... --by <producer>/<version> --draft\` after every edit, a link-only one included, unless it changed only ${RESTAMP_EXCEPTIONS}. It re-stamps \`generated\` from the clock and sets a \`stable\` record back to \`status: draft\`, keeping its \`verified\` entry, so it shows as changed until it's signed off again.`,
   "4. After a change to a record's title, description, or tags, or a new or removed record, run `okf index` in the same change.",
+  "5. To rename or move a record, run `okf mv <record> <to> --by <producer>/<version> --draft` instead of moving it by hand: it rewrites every link to it in the bundles and its index line, and re-stamps each record whose text it changes. Fix each link it lists from outside the bundles by hand.",
   "",
   "## Tags",
   "",
