@@ -30,10 +30,9 @@ sources:
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T23:58:41Z }
-verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
-x-okf-restamp-reason: T007's re-stamp rule now counts only a changed generated or a gained verified entry (#262)
+verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
 ---
 
 # What okf check --fix fixes, and how it writes
