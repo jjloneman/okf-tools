@@ -17,6 +17,10 @@ const RECORD_PATH = "kb/notes/a.md";
 /** A `generated` at `GENERATED_AT`. */
 const GENERATED = `generated: { by: claude-code/1.0, at: ${GENERATED_AT} }`;
 
+/** A `verified` with two sign-offs. */
+const TWO_SIGN_OFFS =
+  "verified: [{ by: human:a, at: x }, { by: human:b, at: y }]";
+
 /** A commit's hashes, by a letter, for a fabricated history. */
 function commit(letter: string): {
   /**
@@ -337,17 +341,65 @@ describe("readStamp", () => {
     const stamp = readStamp(text);
 
     // Then - neither
-    expect(stamp).toBe("[null,null]");
+    expect(stamp).toStrictEqual({ generated: "null", signOffs: new Set() });
+  });
+
+  test("reads each sign-off as its by and at", () => {
+    // Given - a record signed off twice, beside entries missing a by or an
+    // at
+    const text = record([
+      GENERATED,
+      "verified:",
+      "  - { by: human:a, at: x }",
+      "  - { by: human:b }",
+      "  - { at: y }",
+      "  - { by: '', at: z }",
+      "  - { by: [human:c], at: w }",
+      "  - human:d",
+      "  - { by: human:e, at: v }",
+    ]);
+
+    // When - reading its stamp
+    const stamp = readStamp(text);
+
+    // Then - the two whole sign-offs
+    expect(stamp).toStrictEqual({
+      generated: '{"at":"2026-10-01T15:00:00Z","by":"claude-code/1.0"}',
+      signOffs: new Set(['["human:a","x"]', '["human:e","v"]']),
+    });
+  });
+
+  test.each([
+    {
+      description: "a bare mapping as one sign-off",
+      signOffs: ['["human:a","x"]'],
+      verified: "verified: { by: human:a, at: x }",
+    },
+    {
+      description: "a scalar as none",
+      signOffs: [],
+      verified: "verified: yes",
+    },
+    {
+      description: "an empty value as none",
+      signOffs: [],
+      verified: "verified:",
+    },
+  ])("reads a verified that's $description", ({ signOffs, verified }) => {
+    // Given - a record whose verified is written that way
+    const text = record([GENERATED, verified]);
+
+    // When - reading its stamp
+    const stamp = readStamp(text);
+
+    // Then - its sign-offs
+    expect(stamp?.signOffs).toStrictEqual(new Set(signOffs));
   });
 
   test.each([
     {
       description: "its tags",
-      edited: record([
-        GENERATED,
-        "verified: [{ by: human:a, at: x }]",
-        "tags: [a]",
-      ]),
+      edited: record([GENERATED, TWO_SIGN_OFFS, "tags: [a]"]),
     },
     {
       description: "generated's layout and key order",
@@ -355,18 +407,35 @@ describe("readStamp", () => {
         "generated:",
         "  at: 2026-10-01T15:00:00Z",
         "  by: claude-code/1.0",
-        "verified: [{ at: x, by: human:a }]",
+        TWO_SIGN_OFFS,
+      ]),
+    },
+    {
+      description: "verified's order, layout and key order",
+      edited: record([
+        GENERATED,
+        "verified:",
+        "  - at: y",
+        "    by: human:b",
+        "  - { at: x, by: human:a }",
+      ]),
+    },
+    {
+      description: "a sign-off written twice",
+      edited: record([
+        GENERATED,
+        "verified: [{ by: human:a, at: x }, { by: human:b, at: y }, { by: human:a, at: x }]",
       ]),
     },
   ])("reads a record the same with a change to $description", ({ edited }) => {
     // Given - a record, and the same record edited
-    const text = record([GENERATED, "verified: [{ by: human:a, at: x }]"]);
+    const text = record([GENERATED, TWO_SIGN_OFFS]);
 
     // When - reading both stamps
     const stamps = [readStamp(text), readStamp(edited)];
 
     // Then - the same
-    expect(stamps[1]).toBe(stamps[0]);
+    expect(stamps[1]).toStrictEqual(stamps[0]);
   });
 
   test.each([
@@ -386,7 +455,7 @@ describe("readStamp", () => {
     const stamps = [readStamp(text), readStamp(edited)];
 
     // Then - different
-    expect(stamps[1]).not.toBe(stamps[0]);
+    expect(stamps[1]).not.toStrictEqual(stamps[0]);
   });
 });
 

@@ -31,8 +31,8 @@ sources:
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
-verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T23:58:41Z }
+verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
 ---
 
 # What okf check --fix fixes, and how it writes
@@ -45,8 +45,8 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 
 - **It fixes only what `okf check` reported**, so the house rules `okf.rules` turns on and `okf.exclude` decide what it touches; then it reports what's left, with the same exit code `okf check` gives, so a refused fix counts by the findings it leaves.
   - Under `--changed`, it fixes the files the branch changed, the indexes that list them, and the records reported for citing a changed file.
-  - A record with a `T007` finding, a source changed since it was written, is fixed like any other, and the warning stays: since #144, `T007` counts only a commit that changes `generated` or `verified` as the record having seen its sources, and a fix changes neither (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
-    - It stays before the fix is committed too: `T007` falls back to the clock only while the record's `generated` or `verified` differs from `HEAD`'s, and a fix leaves both as they were, so an uncommitted change to the source still counts (#151).
+  - A record with a `T007` finding, a source changed since it was written, is fixed like any other, and the warning stays: since [#144], `T007` counts only a commit that changes `generated` or adds or renews a `verified` entry as the record having seen its sources, and a fix does neither (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
+    - It stays before the fix is committed too: `T007` falls back to the clock only while the record's `generated` differs from `HEAD`'s or its `verified` holds an entry `HEAD`'s doesn't, and a fix leaves both as they were, so an uncommitted change to the source still counts ([#151]).
   - **Rejected:** leaving such a record unfixed, in any mode, as #130 did, which #149 reversed. Before #144, any commit to a record counted as it having caught up with its source, so a fix's commit could hide a source change; since then the guard only kept house-rule findings unfixed.
   - **Rejected:** fixing every record whatever the rules say. A repo that didn't turn `tags-sorted` on didn't choose sorted tags.
 - **The fixes, as of 2026-11-27:**
@@ -124,6 +124,8 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 
 [^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
 
+[#144]: https://github.com/jjloneman/okf-tools/issues/144
+[#151]: https://github.com/jjloneman/okf-tools/issues/151
 [#211]: https://github.com/jjloneman/okf-tools/issues/211
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
 [#265]: https://github.com/jjloneman/okf-tools/issues/265

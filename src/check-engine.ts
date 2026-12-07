@@ -478,15 +478,15 @@ export type RuleHit = {
 
 /**
  * Which commits to the paths a record cites aren't in the history of any
- * commit that re-stamped or signed off the record: changed its `generated`
- * or its `verified`.
+ * commit that re-stamped or signed off the record: changed its `generated`,
+ * or gained or renewed a `verified` entry.
  */
 export type UnseenCommits = {
   /**
    * Whether the record has an uncommitted re-stamp or sign-off: its stamp in
-   * the working tree, `generated` and `verified` together, can be read and
-   * differs from `HEAD`'s, which can be read too, or no commit has changed
-   * it yet and its own can be read.
+   * the working tree can be read and, against `HEAD`'s, which can be read
+   * too, changes `generated` or gains or renews a `verified` entry, or no
+   * commit has changed it yet and its own can be read.
    *
    * @example true
    */

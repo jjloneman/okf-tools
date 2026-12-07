@@ -61,6 +61,28 @@ export const SOURCE_RULES: readonly CheckRule[] = [
 ];
 
 /**
+ * A record's `generated` and `verified`, as `readStamp` reads them, for
+ * telling which of its commits re-stamped or signed it off.
+ */
+export type RecordStamp = {
+  /**
+   * Its `generated`, by what it means, as JSON with every mapping's keys
+   * sorted, or `null` when it has none.
+   *
+   * @example `'{"at":"2026-10-01T15:00:00Z","by":"claude-code/1.0"}'`
+   */
+  generated: string;
+
+  /**
+   * Each `verified` entry with both a `by` and an `at`, as the JSON of the
+   * pair, `[by, at]`.
+   *
+   * @example `new Set(['["human:a","2026-10-02T15:00:00Z"]'])`
+   */
+  signOffs: ReadonlySet<string>;
+};
+
+/**
  * List each `resource` of a record that git renamed with no change, with
  * the `resource` that names where it is now, for `T008` and its fix; one
  * no `resource` can name is left out.
@@ -89,18 +111,22 @@ export function readSourcePaths(file: CheckedFile): string[] {
 }
 
 /**
- * Read a record's `generated` and `verified` as one value, for telling which
- * of its commits re-stamped or signed it off, or `undefined` when the text
- * has no frontmatter YAML can read.
+ * Read a record's `generated` and `verified`, for telling which of its
+ * commits re-stamped or signed it off, or `undefined` when the text has no
+ * frontmatter YAML can read.
  *
  * - By what they mean, every mapping's keys sorted, so a change of layout,
  *   flow or block, or of key order, isn't a re-stamp.
+ *
+ * - `verified` is read as its entries' `by` and `at` pairs, a bare mapping
+ *   as one entry, as OKF reads it, and an entry missing either as none, so
+ *   a change of its order or form, or a duplicate, reads the same.
  *
  * - An alias that can't be resolved, one that expands past the parser's
  *   limit, or one that loops back on itself reads as `undefined`, since a
  *   past commit's frontmatter is never checked before it's read.
  */
-export function readStamp(text: string | undefined): string | undefined {
+export function readStamp(text: string | undefined): RecordStamp | undefined {
   const block = text === undefined ? undefined : splitFrontmatter(text);
 
   if (block === undefined) {
@@ -119,10 +145,10 @@ export function readStamp(text: string | undefined): string | undefined {
       typeof data === "object" && data !== null ? Object.entries(data) : []
     );
 
-    return JSON.stringify(
-      [fields.get("generated"), fields.get("verified")],
-      sortKeys
-    );
+    return {
+      generated: JSON.stringify(fields.get("generated") ?? null, sortKeys),
+      signOffs: readSignOffPairs(fields.get("verified")),
+    };
   } catch {
     return undefined;
   }
@@ -133,11 +159,12 @@ export function readStamp(text: string | undefined): string | undefined {
  * signed off.
  *
  * - A commit counts when it isn't in the history of a commit that re-stamped
- *   or signed off the record, changing its `generated` or `verified`, so a
- *   rebase, which resets every committer time, doesn't make a commit the
- *   record built on read as new, a merged branch's commit counts whenever it
- *   was made, and an edit that didn't re-stamp, such as to `tags` alone or
- *   an `okf format`, doesn't hide one.
+ *   or signed off the record, changing its `generated` or gaining or
+ *   renewing a `verified` entry, so a rebase, which resets every committer
+ *   time, doesn't make a commit the record built on read as new, a merged
+ *   branch's commit counts whenever it was made, and an edit that didn't
+ *   re-stamp, such as to `tags` alone, an `okf format`, or a revoked
+ *   sign-off, doesn't hide one.
  *
  * - While the record has an uncommitted re-stamp or sign-off, as `okf touch`
  *   makes, judged against `HEAD` as a commit is against its parents, a
@@ -415,6 +442,32 @@ function readRenamedSource(params: {
         renamedTo,
         written: writeSourceResource({ file, path: renamedTo, resource }),
       };
+}
+
+/**
+ * Read a `verified` value's entries as the JSON of each `[by, at]` pair,
+ * where both are text that isn't empty, as the failsafe schema reads every
+ * scalar; a bare mapping is one entry, and any other value none.
+ */
+function readSignOffPairs(verified: unknown): Set<string> {
+  const entries: unknown[] = Array.isArray(verified) ? verified : [verified];
+
+  return new Set(
+    entries.flatMap((entry) => {
+      const fields = new Map(
+        typeof entry === "object" && entry !== null ? Object.entries(entry) : []
+      );
+      const by: unknown = fields.get("by");
+      const at: unknown = fields.get("at");
+
+      return typeof by === "string" &&
+        by !== "" &&
+        typeof at === "string" &&
+        at !== ""
+        ? [JSON.stringify([by, at])]
+        : [];
+    })
+  );
 }
 
 /**
