@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { findRepoRoot } from "./git.ts";
+import { describeGitFailure, findRepoRoot } from "./git.ts";
 
 /** Holds the error the mocked `execFileSync` throws; each test sets it. */
 const { failure } = vi.hoisted(() => {
@@ -74,5 +74,45 @@ describe("findRepoRoot when git can't run", () => {
       isOk: false,
       reason: `Couldn't find the repo root: ${expected}`,
     });
+  });
+});
+
+describe("describeGitFailure", () => {
+  test.each([
+    {
+      description: "stderr over a signal and a status",
+      error: Object.assign(new Error("Command failed: git log"), {
+        signal: "SIGTERM",
+        status: 1,
+        stderr: "fatal: bad revision\n",
+      }),
+      expected: "fatal: bad revision",
+    },
+    {
+      description: "a signal over a status when stderr is blank",
+      error: Object.assign(new Error("Command failed: git log"), {
+        signal: "SIGKILL",
+        status: 1,
+        stderr: "\n",
+      }),
+      expected: "git was stopped by SIGKILL",
+    },
+    {
+      description: "the status when stderr is empty and no signal",
+      error: Object.assign(new Error("Command failed: git log"), {
+        signal: null,
+        status: 3,
+        stderr: "",
+      }),
+      expected: "git exited with status 3",
+    },
+    {
+      description: "the error when git left nothing else",
+      error: new Error("Command failed: git log"),
+      expected: "Command failed: git log",
+    },
+  ])("names $description", ({ error, expected }) => {
+    // Given/When/Then - the most telling cause git left
+    expect(describeGitFailure(error)).toBe(expected);
   });
 });
