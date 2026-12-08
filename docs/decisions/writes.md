@@ -62,9 +62,10 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:26:38Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:48:31Z }
 verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
+x-okf-restamp-reason: "a cited file changed for #274 to follow a record's renames, in nothing this record describes"
 ---
 
 # How okf-verify writes and commits records
