@@ -4,14 +4,13 @@
  * - A name, level or option it doesn't know is refused, so a typo can't
  *   silently turn a rule off.
  */
-import { HOUSE_RULE_NAMES, isHouseRuleName } from "./house-rules.ts";
 import { hasScheme } from "./markdown.ts";
 
 /** How loud a house rule is once turned on. */
 export type HouseLevel = (typeof HOUSE_LEVELS)[number];
 
 /** A house rule's name. */
-export type HouseRuleName = keyof HouseRules;
+export type HouseRuleName = (typeof HOUSE_RULE_NAMES)[number];
 
 /** The house rules a repo turned on, from `okf.rules`. */
 export type HouseRules = {
@@ -195,6 +194,33 @@ export type TagsLayout = (typeof TAGS_LAYOUTS)[number];
 /** The levels a house rule takes once turned on. */
 export const HOUSE_LEVELS = ["error", "warn"] as const;
 
+/**
+ * Every house rule's name, in the order `okf.rules` errors list them.
+ *
+ * - It's the one list of names: `house-rules.ts`'s table is keyed by it, and
+ *   a test checks `HouseRules` has the same keys, so a rule missing from any
+ *   of the three fails the typecheck.
+ *
+ * - It lives here, not beside the table, so reading `okf.rules` never loads
+ *   the rules themselves.
+ */
+export const HOUSE_RULE_NAMES = [
+  "index-entry-missing",
+  "index-entry-order",
+  "index-entry-stale",
+  "issue-links",
+  "key-order",
+  "source-uncited",
+  "sources-sorted",
+  "tags-count",
+  "tags-kebab-case",
+  "tags-layout",
+  "tags-required",
+  "tags-sorted",
+  "tags-vocabulary",
+  "wikilink",
+] as const;
+
 /** The layouts `tags-layout` takes. */
 export const TAGS_LAYOUTS = ["any", "block", "flow"] as const;
 
@@ -257,6 +283,11 @@ export function readHouseRules(value: unknown): HouseRulesResult {
 /** Whether a value is a whole number of at least zero. */
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+/** Whether a name is a house rule's. */
+function isHouseRuleName(name: string): name is HouseRuleName {
+  return HOUSE_RULE_NAMES.some((known) => known === name);
 }
 
 /** Whether a value is a level a house rule takes, `off` included. */

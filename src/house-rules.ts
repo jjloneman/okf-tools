@@ -37,6 +37,7 @@ import { readNodeLine } from "./check-engine.ts";
 import { orderKeyNames } from "./frontmatter/format.ts";
 import { readRecordSummary } from "./frontmatter/read.ts";
 import { readString, readTimestamp } from "./frontmatter/shared.ts";
+import { HOUSE_RULE_NAMES } from "./house-rules-config.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { findIndexDrift } from "./index-sync.ts";
 import { checkIssueLinks } from "./issue-links.ts";
@@ -299,21 +300,11 @@ const HOUSE_RULES: {
   },
 };
 
-/** Every house rule's name, in the order `okf.rules` errors list them. */
-export const HOUSE_RULE_NAMES: readonly HouseRuleName[] = Object.keys(
-  HOUSE_RULES
-).filter((name) => isHouseRuleName(name));
-
 /** Build the house rules a repo turned on, at its levels, in code order. */
 export function buildHouseRules(rules: HouseRules): CheckRule[] {
   return HOUSE_RULE_NAMES.flatMap((name) =>
     buildHouseRule({ name, rules })
   ).sort((left, right) => (left.code < right.code ? -1 : 1));
-}
-
-/** Whether a name is a house rule's. */
-export function isHouseRuleName(name: string): name is HouseRuleName {
-  return Object.hasOwn(HOUSE_RULES, name);
 }
 
 /**
