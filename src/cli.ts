@@ -1,27 +1,11 @@
 import type { HookInput } from "./cli/hook.ts";
 import type { ExitCode } from "./exit-codes.ts";
-import type { Program } from "./output.ts";
+import type { ParsedCommand } from "./options/index.ts";
+import type { Output, Program } from "./output.ts";
 
-import { runCheckCommand } from "./cli/check.ts";
-import { runDeprecateCommand } from "./cli/deprecate.ts";
-import { runDiffCommand } from "./cli/diff.ts";
-import { runHookCommand } from "./cli/hook.ts";
-import { runIndexCommand } from "./cli/index-command.ts";
-import { runMergeDriverCommand } from "./cli/merge-driver.ts";
-import { runMigrateCommand } from "./cli/migrate.ts";
-import { runMvCommand } from "./cli/mv.ts";
-import { runNewCommand } from "./cli/new.ts";
-import { runReviewCommentsCommand } from "./cli/review-comments.ts";
-import { runSignOffCommand } from "./cli/sign-off.ts";
-import { runStatusCommand } from "./cli/status.ts";
-import { runTagsCommand } from "./cli/tags.ts";
-import { runTouchCommand } from "./cli/touch.ts";
-import { runVerify } from "./cli/verify.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
-import { runGuide } from "./guide.ts";
-import { runInit } from "./init.ts";
 import { OKF_USAGE, parseCommand } from "./options/index.ts";
-import { createOutput } from "./output.ts";
+import { createOutput, describeError } from "./output.ts";
 import { formatVersion } from "./version.ts";
 
 /** What a run of the CLI is given by the process that starts it. */
@@ -66,6 +50,23 @@ export type RunParams = {
   program?: Program;
 };
 
+/** What `dispatch` runs a command with: the run's params, resolved. */
+type DispatchParams = {
+  /**
+   * Where the command's lines go, under the program's prefix.
+   *
+   * @example `createOutput("okf")`
+   */
+  output: Output;
+
+  /**
+   * The command the package was run as, `okf-verify` when left out.
+   *
+   * @example "okf"
+   */
+  program: Program;
+} & Omit<RunParams, "program">;
+
 /**
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
  * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf hook`,
@@ -77,19 +78,40 @@ export type RunParams = {
  * - `okf-verify <args>` runs as `okf verify <args>` does, printing under its
  *   own name.
  *
- * - Never throws; an unexpected error prints and ends with exit code `1`.
+ * - Loads only the command that runs, so a run doesn't pay to load every
+ *   other command's code, as `okf merge-driver` would once per conflicted
+ *   record.
+ *
+ * - Never throws; an unexpected error, such as a command's code that fails
+ *   to load, prints and ends with exit code `1`.
  *
  * @returns the exit code.
  */
 export async function run(params: RunParams): Promise<ExitCode> {
-  const { args, cwd, input, isInteractive, program = "okf-verify" } = params;
+  const { program = "okf-verify" } = params;
   const output = createOutput(program);
 
-  if (program === "okf-verify") {
-    return runVerify({ args, cwd, isInteractive, output, program });
-  }
+  try {
+    return await dispatch({ ...params, output, program });
+  } catch (error) {
+    // Every runner returns its failures, so this is a command's code that
+    // failed to load, or a bug; either way the run ends with why.
+    output.error(`Couldn't run the command: ${describeError(error)}`);
 
-  const parsed = parseCommand(args);
+    return EXIT_CODES.failure;
+  }
+}
+
+/**
+ * Read `okf`'s command, or take `okf-verify` as `okf verify`, then load that
+ * command's runner and run it.
+ *
+ * @returns the exit code.
+ */
+async function dispatch(params: DispatchParams): Promise<ExitCode> {
+  const { args, cwd, input, isInteractive, output, program } = params;
+  const parsed: ParsedCommand =
+    program === "okf-verify" ? { args, kind: "verify" } : parseCommand(args);
 
   if (parsed.kind === "help") {
     output.info(OKF_USAGE);
@@ -110,38 +132,57 @@ export async function run(params: RunParams): Promise<ExitCode> {
   }
 
   if (parsed.kind === "guide") {
+    const { runGuide } = await import("./guide.ts");
+
     return runGuide({ args: parsed.args, output });
   }
 
   if (parsed.kind === "init") {
+    const { runInit } = await import("./init.ts");
+
     return runInit({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "diff") {
+    const { runDiffCommand } = await import("./cli/diff.ts");
+
     return runDiffCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "status") {
+    const { runStatusCommand } = await import("./cli/status.ts");
+
     return runStatusCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "index") {
+    const { runIndexCommand } = await import("./cli/index-command.ts");
+
     return runIndexCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "tags") {
+    const { runTagsCommand } = await import("./cli/tags.ts");
+
     return runTagsCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "review-comments") {
+    const { runReviewCommentsCommand } =
+      await import("./cli/review-comments.ts");
+
     return runReviewCommentsCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "sign-off") {
+    const { runSignOffCommand } = await import("./cli/sign-off.ts");
+
     return runSignOffCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "check" || parsed.kind === "format") {
+    const { runCheckCommand } = await import("./cli/check.ts");
+
     return runCheckCommand({
       args: parsed.args,
       cwd,
@@ -151,32 +192,48 @@ export async function run(params: RunParams): Promise<ExitCode> {
   }
 
   if (parsed.kind === "new") {
+    const { runNewCommand } = await import("./cli/new.ts");
+
     return runNewCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "touch") {
+    const { runTouchCommand } = await import("./cli/touch.ts");
+
     return runTouchCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "deprecate") {
+    const { runDeprecateCommand } = await import("./cli/deprecate.ts");
+
     return runDeprecateCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "mv") {
+    const { runMvCommand } = await import("./cli/mv.ts");
+
     return runMvCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "migrate") {
+    const { runMigrateCommand } = await import("./cli/migrate.ts");
+
     return runMigrateCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "hook") {
+    const { runHookCommand } = await import("./cli/hook.ts");
+
     return runHookCommand({ args: parsed.args, input, output });
   }
 
   if (parsed.kind === "merge-driver") {
+    const { runMergeDriverCommand } = await import("./cli/merge-driver.ts");
+
     return runMergeDriverCommand({ args: parsed.args, output });
   }
+
+  const { runVerify } = await import("./cli/verify.ts");
 
   return runVerify({ args: parsed.args, cwd, isInteractive, output, program });
 }

@@ -12,6 +12,7 @@ tags:
   - help
   - okf-verify
   - output
+  - startup
 sources:
   - id: bin
     resource: ../../src/bin.ts
@@ -31,8 +32,8 @@ sources:
   - id: text-diff
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:29:55Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
 ---
 
@@ -66,10 +67,16 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
 - **Each command's runner lives in its own file, `src/cli/<command>.ts`** (as of 2026-12-02, [#222]): its runner, such as `runStatusCommand`, or `runVerify` for `okf verify`, parses the command's arguments, prints its usage for `--help` or a usage error, builds the context it needs, and calls the command; `src/cli.ts` keeps only `run`, which reads the command and dispatches to a runner.
   - The files are named as in `src/options/`: `okf format` shares `check.ts`, and `okf index`'s is `index-command.ts`; `okf guide` and `okf init` have none, since `run` hands them their arguments as they are.
   - `src/cli/context.ts`[^cli-context] holds what the runners share: `CommandParams`, and `buildContext` and `buildBundleContext`, which resolve the repo, config, and bundles, and the signer for a command that needs one.
-  - **Rejected:** keeping the context in `src/cli.ts`, as [#222] first planned, since `src/cli.ts` imports every runner, and each runner would import it back, a cycle.
+  - **Rejected:** keeping the context in `src/cli.ts`, as [#222] first planned, since `src/cli.ts` names every runner, and each runner would import it back, a cycle.
   - `okf review-comments` and `okf sign-off` still load their commands with a dynamic `import()`, now from their runners, so no other command loads Octokit.
   - Their tests sit beside them, sharing their setup through `#test/cli`; `src/cli.test.ts` keeps `run`'s own tests and the tables that run several commands the same way, and the verify command's tests span four files, each under the size below.
   - **Rejected:** a file per command for those tables, which would copy each table's tests into every command's file.
+- **`run` loads only the runner of the command that runs** (as of 2026-12-08, [#249]), each with a dynamic `import()` in its command's branch of `src/cli.ts`, `okf guide`'s and `okf init`'s included, so a run never loads another command's code.
+  - The build splits each runner into chunks of its own, which load only when their command runs, so `dist/okf-bin.js` and `dist/bin.js` load no package but Node's own before `run` picks a command.
+  - It saves most of what a quick command spent loading, and slows no command: measured on Node 26.14 as of 2026-12-08, running the two builds by turns, the median `okf --version` went from about 121 to 72 milliseconds, `okf guide` from 106 to 67, and `okf merge-driver` merging three files from 121 to 100, while `okf check` stayed at about 836.
+  - A command whose code fails to load, such as from a broken install, prints `Couldn't run the command:` and why, and exits `1`, so `run` still never throws.
+  - **Rejected:** leaving every runner imported statically, which loads every command on every run, `okf merge-driver`'s once per conflicted record.
+  - **Rejected:** a separate binary for `okf merge-driver`, which this record already rejects for every tool, and which would leave `okf --version` and every other command loading them all.
 - **Every parser reads its line through `readCommandLine` in `src/options/shared.ts`**[^options-shared] (as of 2026-12-02, [#223]), which runs a strict `parseArgs` over the command's flags, answers `--help` even beside a flag `parseArgs` refuses, and turns any other refusal into a usage error with `parseArgs`' message, so each command's file holds only its own flags and checks.
   - A flag's value is never help: `--reason -h` is a usage error whose message says to pass a value starting with a dash as `--reason=-XYZ`, where before it printed the help and exited `0` ([#237]). The re-read that looks for `--help` beside a refused flag reads the command's own flags, so it knows which flags take a value.
   - **Rejected:** keeping a `parse` function per command and passing its flags beside it, which names each command's flags twice.
@@ -132,6 +139,7 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 - [#223], which moved the checks the parsers repeated into `src/options/shared.ts` and `src/options/status.ts`
 - [#213], which added `--dry-run` to every command that writes
 - [#237], which made a flag's value of `-h` a usage error rather than a request for help
+- [#249], which made `run` load only the runner of the command that runs
 - [Which repo files a decision record cites in sources](record-sources.md)
 - [Who verifies a record](who-verifies.md)
 - [What `--yes` verifies, and how it exits](yes-selection.md)
@@ -163,3 +171,4 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
 [#223]: https://github.com/jjloneman/okf-tools/issues/223
 [#237]: https://github.com/jjloneman/okf-tools/issues/237
+[#249]: https://github.com/jjloneman/okf-tools/issues/249
