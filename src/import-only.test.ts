@@ -386,6 +386,7 @@ describe("markImportOnlyPaths", () => {
           "src/a.ts",
           {
             commits: [{ committedAt: 1790000000, parents: [], ...changed }],
+            isAdded: false,
             isDirty: false,
           },
         ],
@@ -436,7 +437,11 @@ function fabricateUnseen(): {
       {
         hasUncommittedStamp: false,
         importOnlyPaths: new Set(),
-        lastSeen: { hash: "b".repeat(40), shortHash: "bbbbbbb" },
+        lastSeen: {
+          hash: "b".repeat(40),
+          path: "kb/a.md",
+          shortHash: "bbbbbbb",
+        },
         renamedPaths: new Map(),
         restamps: ["b".repeat(40)],
         unseen: new Set([changed.hash]),

@@ -48,6 +48,9 @@ sources:
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
+  - id: record-lineage
+    resource: ../../src/record-lineage.ts
+    title: src/record-lineage.ts, a record's commits followed back across its renames with no change
   - id: renamed-sources
     resource: ../../src/renamed-sources.ts
     title: src/renamed-sources.ts, which cited files git renamed with no change
@@ -70,9 +73,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:09:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T03:12:41Z }
 verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
-x-okf-restamp-reason: a cited source's markdown helpers moved to src/markdown.ts with no change in behavior (#244)
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -133,7 +135,14 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - **Known limitation:** the commit that made the revoked sign-off still counts, as it did when it was made, so a change to a source before it stays seen after the revocation; only a change after it warns. Telling which sign-off commits a later revocation undid would mean reading every later version of the record for each.
       - **Known limitation:** a pair put back, such as by a `git revert` of a revocation, or an `at` rewritten by hand to an older time, counts as a sign-off, since a pair the parent lacks is what's compared, not its time.
     - A commit whose parent held frontmatter that can't be read doesn't count, so repairing a broken frontmatter isn't a re-stamp.[^restamp-commits]
-    - A commit that added the record counts, a `git mv` included, since the history is read without following renames, so a moved record's sources aren't checked against what came before the move.
+    - A commit that added the record counts, unless git renamed it there with no change, as [#274] asked: the record's history is followed back across each such rename to the path it had before, and the rename is judged against the record as it was there, so a move with `git mv` is neither a re-stamp nor a change, and a source change from before the move still warns after it.[^record-lineage]
+      - Any commit in the record's history at a path that renamed it there is followed, not only the oldest, so a record moved away and back keeps the history it had at the other path; the path it came from is read from that commit's parent on, so a later file at the old path is never mixed in.
+      - A rename git's index holds, as an uncommitted `git mv` leaves it, is followed to the path it came from in `HEAD`, through the same diff from `HEAD` to the working tree that the renamed sources use, and the record's uncommitted stamp is judged against `HEAD`'s text there.
+      - The same exact pairing as for a renamed source, `--find-renames=100%`, so a rename with any change, a rename in a merge, or one git wasn't told of with `git mv` or `git add` counts as before: the commit that added the record. An `okf mv` that rewrites the record's own links, as a move to another folder depth does, isn't followed, but it re-stamps the record, which counts anyway; one that leaves the record's text as it was, as a move at the same depth with nothing to rewrite does, is followed like a `git mv`.
+      - The renamed-source test reads the record as its newest re-stamp or sign-off held it, at the path it had then; a record moved into its bundle from outside it since then counts as before, since a path from the bundle root would resolve from another bundle's.
+      - **Known limitation:** git pairs files by content alone, so two records with the same bytes moved in one commit may each take the other's history.
+      - **Rejected:** `git log --follow` on each record, rejected for sources below for the same reasons: one path per call, renames guessed by similarity, and a history simplified differently at a merge.
+      - **Rejected:** git's default similarity for the record's own renames. Judging a commit by its stamp alone would let an edited move through, but a guessed pair could hand one record another's history, such as two written in the same second with the same `generated`.
     - **Rejected:** counting any commit that changed the record, which [#140] chose. It couldn't tell an edit that checked the sources from one that didn't, so a tags-only commit hid a change the clock rule before it had warned about.
     - **Rejected:** `git log -G` on the `generated` and `verified` lines. A line pattern misses a change inside a flow mapping or one entry of a sign-off list, and matches a body line, so each commit's frontmatter is parsed instead, read for every record in one `git cat-file --batch`[^git-blobs][^restamp-commits].
   - Uncommitted changes to the path count, unless the record has an uncommitted re-stamp or sign-off too: its `generated` in the working tree differs from `HEAD`'s, or its `verified` holds an entry `HEAD`'s doesn't, read by what they mean[^source-rules], by the same test as a commit against its parents[^restamp-commits], so a stamp that can't be read on either side isn't one.
@@ -209,6 +218,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - Adding a trust rule is another entry in `buildTrustRules`, or `SOURCE_RULES` for one on `sources`, with the next `T` code.
 - `okf check` reads every cited path's history, and each citing record's, in one `git status` and one `git log`, which name each commit's changed files, with a `git rev-list` to rule out a merge first, and one `git cat-file --batch` that reads each citing record's frontmatter at its commits and their parents: four git calls however many files a bundle cites, and a fifth, a `git rev-list` on a branch with a base, listing the branch's commits for `T001` and `--changed`, as of 2026-11-27.
   - As of 2026-12-03, in a history with no merge, a record that cites a path gone from the working tree, or one with a change that's unseen or uncommitted, adds one `git cat-file --batch`, shared by every such record, that reads each at its newest re-stamp or sign-off with those cited files; a record citing a gone path, or one with no file there then, as a rename's new path has, adds one `git rev-parse` and one `git diff` from `HEAD` to the working tree, shared by every record, and one `git diff` from each such newest re-stamp to `HEAD` but `HEAD` itself, shared by the records it re-stamped, as of 2026-12-06 ([#260]).[^renamed-sources]
+  - As of 2026-12-08, one more `git log --no-walk` lists the renames with no change in the commits of every citing record's history, and each rename found adds one `git log` of the path it came from and one more `git log --no-walk` for that round; a record git's index added reads the diff from `HEAD` to the working tree the renamed sources share, once a check ([#274]).[^record-lineage]
   - As of 2026-12-02, one more `git cat-file --batch` reads each cited JavaScript or TypeScript file an unseen commit changed, at the record's newest re-stamp or sign-off and at `HEAD`, or with a merge at each such commit and its parents, and only when there is one, and another reads the modules a name moved between, only when one did.[^import-only]
   - With no merge, that `git log` lists every commit in the history's own order, so a source's commit is in a record's history when it comes no earlier than the record's newest commit, and placing it needs no more git.[^check-history]
   - In a history with a merge, it reads one `git status` and one `git log` for each path instead, since git simplifies history at a merge by every pathspec at once, and so could follow a parent that the path's own `git log` wouldn't.
@@ -238,11 +248,14 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#214] — `okf mv`, which renames a record and fixes the links to it.
 - [#260] — the rename diffs, measured: the working tree is diffed once, and each re-stamp only against `HEAD`.
 - [#262] — a sign-off only taken out, such as by `okf verify --revoke`, not counting as a sign-off for `T007`.
+- [#274] — following a record's own renames with no change when reading its re-stamps and sign-offs for `T007`.
 - [How okf-check.yml posts drafts as review comments](review-comments.md) — the reusable workflow's opt-in review comments.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
 
 [^import-only]: `src/import-only.ts`, which cited files changed only in where their named imports come from.
+
+[^record-lineage]: `src/record-lineage.ts`, a record's commits followed back across its renames with no change.
 
 [^renamed-sources]: `src/renamed-sources.ts`, which cited files git renamed with no change.
 
@@ -298,3 +311,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
 [#260]: https://github.com/jjloneman/okf-tools/issues/260
 [#262]: https://github.com/jjloneman/okf-tools/issues/262
+[#274]: https://github.com/jjloneman/okf-tools/issues/274

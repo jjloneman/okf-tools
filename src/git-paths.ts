@@ -44,6 +44,14 @@ export type StatusPath = {
   filePath: string;
 
   /**
+   * Whether git's index has it and `HEAD` doesn't: added, or the new path of
+   * a rename or copy, as `git add`, `git add -N` and `git mv` leave it.
+   *
+   * @example false
+   */
+  isAdded: boolean;
+
+  /**
    * Whether `HEAD` doesn't have it: untracked, or added.
    *
    * @example false
@@ -57,6 +65,13 @@ export type StatusPath = {
    */
   originPath: string | undefined;
 };
+
+/**
+ * A `git status --porcelain` entry for a file git's index has and `HEAD`
+ * doesn't: added, renamed or copied in the index column, or added or renamed
+ * with intent to add in the worktree column, as `git add -N` leaves it.
+ */
+const ADDED_TO_INDEX = /^(?:[ACR].|.[AR])/u;
 
 /** A porcelain status entry marked as a rename or copy, in either column. */
 const RENAME_OR_COPY = /^(?:[CR].|.[CR])/u;
@@ -292,6 +307,7 @@ export function readStatusPaths(params: {
 
       const statusPath: StatusPath = {
         filePath: entry.slice(3),
+        isAdded: ADDED_TO_INDEX.test(entry),
         isNew: NEW_FILE.test(entry),
         originPath: undefined,
       };

@@ -18,9 +18,10 @@ sources:
   - id: git-paths
     resource: ../../src/git-paths.ts
     title: src/git-paths.ts, the working tree and index reads
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:26:38Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:48:31Z }
 verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
+x-okf-restamp-reason: "a cited file changed for #274 to follow a record's renames, in nothing this record describes"
 ---
 
 # What a record counts as changed against

@@ -111,7 +111,7 @@ describe("listPathChanges", () => {
     // Then - its two commits, and that it has uncommitted changes
     expect(changes).toStrictEqual({
       isOk: true,
-      value: { commits: log, isDirty: true },
+      value: { commits: log, isAdded: false, isDirty: true },
     });
   });
 
@@ -129,7 +129,7 @@ describe("listPathChanges", () => {
     // Then - none
     expect(changes).toStrictEqual({
       isOk: true,
-      value: { commits: [], isDirty: false },
+      value: { commits: [], isAdded: false, isDirty: false },
     });
   });
 
@@ -284,8 +284,14 @@ describe("listPathChangesTogether", () => {
       value: {
         order: [],
         paths: [
-          { changes: { commits: [], isDirty: true }, filePath: "src/a.ts" },
-          { changes: { commits: [], isDirty: false }, filePath: "b.md" },
+          {
+            changes: { commits: [], isAdded: false, isDirty: true },
+            filePath: "src/a.ts",
+          },
+          {
+            changes: { commits: [], isAdded: false, isDirty: false },
+            filePath: "b.md",
+          },
         ],
       },
     });

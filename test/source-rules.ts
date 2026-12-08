@@ -129,9 +129,11 @@ export function findHits(params: {
     ) === true,
   } = params;
   const own = new Set(history[RECORD_PATH]?.map(({ commit }) => commit?.hash));
-  const lastSeen = history[RECORD_PATH]?.find(
+  const seenCommit = history[RECORD_PATH]?.find(
     ({ commit }) => commit !== undefined
   )?.commit;
+  const lastSeen =
+    seenCommit === undefined ? undefined : { ...seenCommit, path: RECORD_PATH };
   const unseen =
     "unseen" in params
       ? params.unseen

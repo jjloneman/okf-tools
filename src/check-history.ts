@@ -7,18 +7,28 @@
  *   once, with the record's own.
  *
  * - Which of a record's commits re-stamped or signed it off is read by
- *   `restamp-commits.ts`.
+ *   `restamp-commits.ts`, across each rename git made of it with no change,
+ *   which `record-lineage.ts` follows.
  *
  * - Which cited paths the record's unseen commits changed only in where
  *   their named imports come from is read by `import-only.ts`.
  *
  * - Which cited paths git renamed with no change since the record's newest
  *   re-stamp or sign-off is read by `renamed-sources.ts`.
+ *
+ * - The working tree is diffed against `HEAD` at most once, for both, and
+ *   only when one needs it.
  */
 import { DateTime } from "luxon";
 
-import type { CheckedFile, FileChange, UnseenCommits } from "./check-engine.ts";
+import type {
+  CheckedFile,
+  FileChange,
+  StampCommit,
+  UnseenCommits,
+} from "./check-engine.ts";
 import type { PathChanges } from "./git-history.ts";
+import type { HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RecordStamps } from "./restamp-commits.ts";
 
@@ -27,6 +37,7 @@ import {
   listPathChangesTogether,
   listUnreachedCommits,
 } from "./git-history.ts";
+import { readWorkingTree } from "./git-renames.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
@@ -96,7 +107,16 @@ export function readSourceHistory(params: {
     pathChanges,
     repoRoot,
   });
-  const stamped = listRestampCommits({ cited, pathChanges, repoRoot });
+  let sinceHead: Outcome<HeadChanges> | undefined;
+  const readSinceHead = (): Outcome<HeadChanges> =>
+    (sinceHead ??= readWorkingTree(repoRoot));
+  const stamped = listRestampCommits({
+    cited,
+    hasHead,
+    pathChanges,
+    readSinceHead,
+    repoRoot,
+  });
   const unseenFailures = listUnseenCommits({
     cited,
     order,
@@ -116,6 +136,7 @@ export function readSourceHistory(params: {
   const renameFailures = markRenamedPaths({
     cited,
     isLinear: order !== undefined,
+    readSinceHead,
     repoRoot,
     unseen,
   });
@@ -204,7 +225,7 @@ function listUnseenCommits(params: {
         filePath: string;
 
         /** That commit, when there is one. @example undefined */
-        lastSeen: FileChange["commit"];
+        lastSeen: StampCommit | undefined;
       }[];
     }
   >();
@@ -216,12 +237,7 @@ function listUnseenCommits(params: {
       continue;
     }
 
-    const seen = file
-      .readChanges(file.filePath)
-      .flatMap(({ commit }) =>
-        commit !== undefined && stamped.has(commit.hash) ? [commit] : []
-      );
-    const from = seen.map(({ hash }) => hash);
+    const from = stamped.map(({ hash }) => hash);
     const key = from.join(" ");
     const group = groups.get(key) ?? {
       candidates: new Set<string>(),
@@ -237,7 +253,7 @@ function listUnseenCommits(params: {
       }
     }
 
-    group.records.push({ filePath: file.filePath, lastSeen: seen[0] });
+    group.records.push({ filePath: file.filePath, lastSeen: stamped[0] });
     groups.set(key, group);
   }
 
@@ -276,9 +292,11 @@ function listUnseenCommits(params: {
  *
  * - All of them, when it has none.
  *
- * - By their place in `order`, when the history has no merge.
+ * - By their place in `order`, when the history has no merge and the
+ *   newest re-stamp or sign-off is in it.
  *
- * - Else by asking git.
+ * - Else by asking git, as for a record whose newest re-stamp or sign-off
+ *   was at a path it was renamed from, which `order` doesn't list.
  */
 function placeCommits(params: {
   /**
@@ -308,16 +326,16 @@ function placeCommits(params: {
     return { isOk: true, value: candidates };
   }
 
-  if (order === undefined) {
+  const place = order?.indexOf(newest) ?? -1;
+
+  if (order === undefined || place === -1) {
     return listUnreachedCommits({ commits: [...candidates], from, repoRoot });
   }
 
   return {
     isOk: true,
     value: new Set(
-      order
-        .slice(0, order.indexOf(newest))
-        .filter((hash) => candidates.has(hash))
+      order.slice(0, place).filter((hash) => candidates.has(hash))
     ),
   };
 }

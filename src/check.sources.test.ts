@@ -24,6 +24,15 @@ const CITING = record([
 const GENERATED_LINE =
   "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }";
 
+/** A record signed off in 2026 that cites `src/a.ts`. */
+const SIGNED = record([
+  "type: Decision",
+  "status: stable",
+  GENERATED_LINE,
+  `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T13:30:00Z }`,
+  "sources: [{ resource: ../src/a.ts }]",
+]);
+
 /** A record no rule finds anything in. */
 const CONCEPT = record(["type: Decision", 'title: "A"']);
 
@@ -276,6 +285,99 @@ describe("runCheck on cited sources", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
+    ]);
+  });
+
+  test("passes a signed-off record moved with git mv before it's committed", () => {
+    // Given - a signed-off record, committed after its sign-off's time, then
+    // moved with git mv, uncommitted
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", SIGNED);
+    repo.commitAll("add the record");
+    repo.git("mv", "kb/a.md", "kb/b.md");
+
+    // When - checking it under --strict
+    const code = check({ isStrict: true });
+
+    // Then - its sources hold as they did at the old path
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual([
+      "2 files checked: 0 errors, 0 warnings, 0 info.",
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+
+  test("still warns about a source changed before a record's committed move", () => {
+    // Given - a signed-off record, its source changed, then the record
+    // moved with git mv in a commit of its own
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", SIGNED);
+    repo.commitAll("add the record");
+    repo.write("src/a.ts", "a2\n");
+    repo.commitAll("edit a");
+    repo.git("mv", "kb/a.md", "kb/b.md");
+    repo.commitAll("move the record");
+
+    // When - checking it
+    const code = check({});
+
+    // Then - the move hides nothing: the warning names the sign-off's commit
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual([
+      expect.stringMatching(
+        /^kb\/b\.md:6: warning T007 source-changed: source \.\.\/src\/a\.ts changed in [\da-f]+, at .+, which isn't in the history of the record's last re-stamp or sign-off, [\da-f]+;/u
+      ),
+      "2 files checked: 0 errors, 1 warning, 0 info.",
+    ]);
+  });
+
+  test("names a renamed source's new path for a record moved since its sign-off", () => {
+    // Given - a signed-off record moved whole, then its cited file renamed
+    // whole, each in a commit of its own
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", SIGNED);
+    repo.commitAll("add the record");
+    repo.git("mv", "kb/a.md", "kb/b.md");
+    repo.commitAll("move the record");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+    repo.commitAll("move a");
+
+    // When - checking it
+    const code = check({});
+
+    // Then - the source's new path, read from the record where it was
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(infos).toStrictEqual([
+      "kb/b.md:6: error T008 source-gone: source ../src/a.ts was renamed with no change to ../src/lib/a.ts; run okf format to cite it there, which keeps generated and status",
+      "2 files checked: 1 error, 0 warnings, 0 info.",
+    ]);
+  });
+
+  test("names no renamed source for a record moved into its bundle", () => {
+    // Given - a signed-off record moved whole into the bundle from outside
+    // it, then its cited file renamed whole
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/a.ts", "a\n");
+    repo.write("other/a.md", SIGNED);
+    repo.commitAll("add the record outside the bundle");
+    repo.git("mv", "other/a.md", "kb/a.md");
+    repo.commitAll("move the record in");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+    repo.commitAll("move a");
+
+    // When - checking it
+    const code = check({});
+
+    // Then - the source is gone, as before
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(infos).toStrictEqual([
+      "kb/a.md:6: error T008 source-gone: source ../src/a.ts no longer exists, though git history has it; cite where it is now, or remove the source",
+      "2 files checked: 1 error, 0 warnings, 0 info.",
     ]);
   });
 
