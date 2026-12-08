@@ -3,8 +3,10 @@ type: Decision
 title: How okf deprecate, --stale-in and --revoke write a record's lifecycle
 description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`; `okf verify --stale-in` writes `stale_after` as an ISO 8601 duration past the sign-off, in UTC; and `okf verify --revoke` takes the signer's own sign-off out of named records, setting `stable` back to `draft`."
 tags:
+  - commits
   - deprecation
   - frontmatter
+  - git
   - okf-deprecate
   - okf-verify
   - paths
@@ -36,9 +38,12 @@ sources:
   - id: revoke
     resource: ../../src/revoke.ts
     title: src/revoke.ts, the okf verify --revoke run
+  - id: staged-sign-offs
+    resource: ../../src/staged-sign-offs.ts
+    title: src/staged-sign-offs.ts, the sign-offs git's index still holds
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
-verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T23:25:39Z }
+verified: { by: human:jjloneman, at: 2026-12-08T01:26:18Z }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle
@@ -77,6 +82,14 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
   - Whether `HEAD` holds the signer's sign-off is read by meaning, from its frontmatter, not by comparing bytes, so a hook's reformat, line-ending conversion or a body edit can't change the answer; `HEAD`'s copies of the changed records are read in one `git cat-file --batch`.
   - After a rejected commit, a re-run commits a record whose sign-off `HEAD` holds and the disk doesn't, even in a layout the edit refuses, so one taken out by hand is committed too, warning when it has other changes, as a sign-off's re-run does. **Rejected:** only when `HEAD`'s copy revokes to exactly the disk's, which those changes would make it miss.
   - A revocation of a sign-off `HEAD` doesn't hold, since it was never committed, is written but left out of the commit, which git would refuse as empty, or which would commit a new record as a revocation.
+  - A record the run doesn't commit, under `--no-commit` or as above, whose copy in git's index differs from `HEAD`'s and still holds the signer's sign-off, is staged again from the disk when that copy, with the sign-off taken out, reads as the disk's, so staging stages only the revocation; otherwise it's named, with `git add` and `git restore --staged`, as [#264] asks[^staged-sign-offs]. Without this, a plain `git commit` would take the sign-off just revoked.
+    - The index's copy is read at stage 0, with `HEAD`'s, in one `git cat-file --batch`; a copy equal to `HEAD`'s is left alone, so a record no one staged never is, even under `--no-commit`.
+    - A record a re-run skips, since the disk no longer holds the sign-off, counts too, so the same command stages a revocation a failed `git add` left; each record is staged by its own `git add`, after the write, even when the commit failed, and one git won't stage fails the run.
+    - Under `core.autocrlf`, an index copy that differs from the disk's only in line endings is named rather than staged, and so is a record whose file mode changed since it was staged, which `git add` would stage too; when `git diff-files` can't compare the modes, every such record is named.
+    - A path with a line break is left alone, since `git cat-file --batch` can't name it, so a revocation that worked before still does.
+    - **Rejected:** only warning, which leaves the sign-off one plain `git commit` away for the common case of a `git add` right after a `--no-commit` sign-off.
+    - **Rejected:** always staging the disk's copy, which would also stage changes the person never staged.
+    - **Rejected:** `git restore --staged`, which would also drop other staged changes to the record.
   - `revokeRecord` isn't exported from the library. **Rejected:** exporting it beside `signOffRecord`, which adds to the public API before anyone needs it.
 
 ## Why
@@ -91,6 +104,7 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 - [#55] — adding `okf deprecate` and `--stale-in`.
 - [#63] — the ideas seen in other OKF tools, which `--revoke` was split out of.
 - [#212] — adding `okf verify --revoke`.
+- [#264] — staging the revocation of a sign-off git's index still holds.
 - [OKF v0.3 §5.4 and §5.5](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#54-lifecycle-status-and-superseded_by)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [How okf-verify writes and commits records](writes.md)
@@ -109,6 +123,9 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 
 [^frontmatter-revoke]: `src/frontmatter/revoke.ts`, `revokeRecord`'s edits.
 
+[^staged-sign-offs]: `src/staged-sign-offs.ts`, the sign-offs git's index still holds.
+
 [#55]: https://github.com/jjloneman/okf-tools/issues/55
 [#63]: https://github.com/jjloneman/okf-tools/issues/63
 [#212]: https://github.com/jjloneman/okf-tools/issues/212
+[#264]: https://github.com/jjloneman/okf-tools/issues/264

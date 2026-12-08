@@ -72,6 +72,14 @@ export function reportOutcome(params: {
   filePaths: readonly string[];
 
   /**
+   * What the run did, or under `--dry-run` would do, about git's index,
+   * printed unless nothing was written.
+   *
+   * @example ["staged kb/a.md, so git's index no longer holds the sign-off"]
+   */
+  indexLines?: readonly string[] | undefined;
+
+  /**
    * What writing and committing did, or under `--dry-run` would do.
    *
    * @example `{ kind: "written" }`
@@ -92,7 +100,14 @@ export function reportOutcome(params: {
    */
   writtenNote?: string | undefined;
 }): ExitCode {
-  const { filePaths, outcome, output, verb, writtenNote } = params;
+  const {
+    filePaths,
+    indexLines = [],
+    outcome,
+    output,
+    verb,
+    writtenNote,
+  } = params;
 
   const printEdited = (): void => {
     filePaths.forEach((filePath) => {
@@ -100,9 +115,16 @@ export function reportOutcome(params: {
     });
   };
 
+  const printIndexLines = (): void => {
+    indexLines.forEach((line) => {
+      output.info(line);
+    });
+  };
+
   switch (outcome.kind) {
     case "commitFailed": {
       printEdited();
+      printIndexLines();
       output.error(outcome.message);
       output.info(
         "Once the commit can go through, run the same command again to commit it."
@@ -114,6 +136,7 @@ export function reportOutcome(params: {
     case "committed": {
       printEdited();
       output.info(`committed ${outcome.hash}`);
+      printIndexLines();
 
       return EXIT_CODES.ok;
     }
@@ -132,6 +155,7 @@ export function reportOutcome(params: {
         output.info(writtenNote);
       }
 
+      printIndexLines();
       output.info(DRY_RUN_NOTE);
 
       return EXIT_CODES.ok;
@@ -146,6 +170,7 @@ export function reportOutcome(params: {
     case "written": {
       printEdited();
       output.info(writtenNote ?? "Left uncommitted (--no-commit).");
+      printIndexLines();
 
       return EXIT_CODES.ok;
     }

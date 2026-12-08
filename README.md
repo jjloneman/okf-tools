@@ -233,6 +233,7 @@ pnpm okf:verify --yes --revoke docs/decisions/package-promise.md
 - It commits just those files, as a sign-off does, or with `--no-commit` leaves committing to you.
   - After a rejected commit, the same command commits the revocation left on disk.
   - A sign-off that `HEAD` doesn't hold, since it was never committed, is taken out, but left out of the commit.
+  - A record it doesn't commit whose staged copy still holds the sign-off, such as one you signed off with `--no-commit` and then ran `git add` on, is staged again, so the next `git commit` can't take the sign-off. When staging it would also stage other changes, it names the file instead, for you to `git add` or `git restore --staged`.
 - It needs `--yes` and record paths, and doesn't take `--changed` or `--stale-in`; the prompts never revoke.
 
 To see what a `--yes` run would do first, add `--dry-run`:

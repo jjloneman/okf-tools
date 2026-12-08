@@ -12,8 +12,10 @@
  *   edits as diffs and writes nothing.
  */
 import type { ExitCode } from "./exit-codes.ts";
+import type { Outcome } from "./outcome.ts";
 import type { Candidate, RecordEdit } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
+import type { IndexPlan } from "./staged-sign-offs.ts";
 
 import {
   commitEdits,
@@ -23,17 +25,18 @@ import {
 } from "./apply.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { revokeRecord } from "./frontmatter/revoke.ts";
-import {
-  findOwnEntry,
-  parseFrontmatter,
-  splitFrontmatter,
-} from "./frontmatter/shared.ts";
 import { readTextsAt } from "./git-blobs.ts";
 import { listDirtyPaths } from "./git-paths.ts";
 import { reportOutcome } from "./non-interactive.ts";
 import { buildCommitMessage } from "./records.ts";
 import { resolveRecordPaths } from "./repo-paths.ts";
 import { loadCandidate } from "./repo.ts";
+import {
+  describeIndexPlan,
+  holdsSignOff,
+  planIndexRevocations,
+  stageRecords,
+} from "./staged-sign-offs.ts";
 
 /** What revoking each named record would do, before anything is written. */
 type RevokePlan = {
@@ -85,6 +88,10 @@ const NOTHING_TO_COMMIT =
  *
  * - A revocation of a sign-off `HEAD` doesn't hold, since it was never
  *   committed, is written but left out of the commit.
+ *
+ * - A record the run doesn't commit whose copy in git's index still holds
+ *   the sign-off is staged again, or named when that would stage other
+ *   changes too, so a plain `git commit` can't commit the sign-off.
  */
 export function runRevoke(params: {
   /**
@@ -186,7 +193,30 @@ export function runRevoke(params: {
     output.info(note);
   });
 
-  if (plan.edits.length === 0 && plan.selected.length === 0) {
+  const index = planIndex({
+    candidates,
+    plan,
+    repoRoot,
+    shouldCommit,
+    verifiedBy: context.verifiedBy,
+  });
+
+  if (!index.isOk) {
+    output.error(index.reason);
+
+    return EXIT_CODES.failure;
+  }
+
+  const { stuckPaths, toStagePaths } = index.value;
+
+  if (
+    plan.edits.length === 0 &&
+    plan.selected.length === 0 &&
+    toStagePaths.length === 0
+  ) {
+    describeIndexPlan({ isDryRun, plan: index.value }).forEach((line) => {
+      output.info(line);
+    });
     output.info("Nothing to revoke.");
 
     return EXIT_CODES.nothingToVerify;
@@ -200,6 +230,7 @@ export function runRevoke(params: {
   const writtenPaths = new Set([
     ...editedPaths,
     ...plan.selected.map(({ filePath }) => filePath),
+    ...toStagePaths,
   ]);
   const commit = {
     edits: plan.edits,
@@ -223,12 +254,86 @@ export function runRevoke(params: {
           }),
         }));
 
-  return reportOutcome({
+  // A failed commit has still written the revocations, so they're staged.
+  const staged =
+    isDryRun || outcome.kind === "notWritten"
+      ? undefined
+      : stageRecords({ filePaths: toStagePaths, repoRoot });
+  const code = reportOutcome({
     filePaths: editedPaths,
+    indexLines: describeIndexPlan({
+      isDryRun,
+      plan: {
+        stuckPaths,
+        toStagePaths: staged?.stagedPaths ?? toStagePaths,
+      },
+    }),
     outcome,
     output,
     verb: "revoked",
     writtenNote: shouldCommit ? NOTHING_TO_COMMIT : undefined,
+  });
+
+  if (staged === undefined || staged.failures.length === 0) {
+    return code;
+  }
+
+  staged.failures.forEach((failure) => {
+    output.error(failure);
+  });
+
+  return EXIT_CODES.failure;
+}
+
+/**
+ * Find the named records whose copy in git's index still holds the signer's
+ * sign-off, among those the run doesn't commit, each judged by its text once
+ * the run has written it.
+ *
+ * - A record a re-run skips counts too, so a run that left a sign-off staged
+ *   can be run again to stage its revocation.
+ */
+function planIndex(params: {
+  /**
+   * The named records, as loaded.
+   *
+   * @example `[{ filePath: "kb/a.md", summary: { … }, text: "…" }]`
+   */
+  candidates: readonly Candidate[];
+
+  /**
+   * What revoking them would do.
+   *
+   * @example `{ edits: [], selected: [], … }`
+   */
+  plan: RevokePlan;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+
+  /** Whether the run commits. @example true */
+  shouldCommit: boolean;
+
+  /** Whose sign-off comes out. @example "human:jjloneman" */
+  verifiedBy: string;
+}): Outcome<IndexPlan> {
+  const { candidates, plan, repoRoot, shouldCommit, verifiedBy } = params;
+  const committedPaths = new Set(
+    shouldCommit ? plan.selected.map(({ filePath }) => filePath) : []
+  );
+  const revokedTexts = new Map(
+    plan.edits.map(({ filePath, text }) => [filePath, text])
+  );
+
+  return planIndexRevocations({
+    records: candidates
+      .filter(({ filePath }) => !committedPaths.has(filePath))
+      .map((candidate) => ({
+        ...candidate,
+        text: revokedTexts.get(candidate.filePath) ?? candidate.text,
+      })),
+    repoRoot,
+    verifiedBy,
   });
 }
 
@@ -355,14 +460,10 @@ function readHeadSignOff(params: {
 
   // A record `HEAD` doesn't hold reads as text with no frontmatter.
   const headText = params.headText ?? "";
-  const block = splitFrontmatter(headText);
   const revoked = revokeRecord({ text: headText, verifiedBy });
 
   return {
-    hasOwnSignOff:
-      block !== undefined &&
-      findOwnEntry({ doc: parseFrontmatter(block.text), verifiedBy }) !==
-        undefined,
+    hasOwnSignOff: holdsSignOff({ text: headText, verifiedBy }),
     revokedText: revoked.isOk ? revoked.text : undefined,
   };
 }
