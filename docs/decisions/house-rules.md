@@ -53,8 +53,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:04:01Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
 ---
 
@@ -71,6 +71,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - **Rejected:** a key per rule at the top of the `okf` block, such as `okf.tagVocabulary`. The block would grow a key for every rule, and nothing would group them.
   - **Rejected:** an object per rule, `{ "level": "warn", "max": 10 }`. ESLint's pair is the shape users already know, and a level alone stays a string.
 - **A name, level or option `okf check` doesn't know refuses the config**[^house-rules-config], so a typo can't silently leave a rule off.
+  - Since [#245], the rules' names are listed once, as `HOUSE_RULE_NAMES` in `src/house-rules-config.ts`[^house-rules-config], which the rules' table is keyed by, so reading `okf.rules` never loads the rules themselves.
 - **Codes start with `H`**, a range `validate.py` doesn't use, like the trust rules' `T`.
 - **The rules, as of 2026-11-28:**
   - tags: `tags-required`, `tags-sorted`, `tags-kebab-case`, `tags-vocabulary` with its `tags`, `tags-layout` with `block`, `flow` or `any` (the default; see [How a record's tags are laid out](tags-layout.md)), and `tags-count` with `min` and `max`, by default 5 and 10, from #66;
@@ -138,6 +139,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#219] — the split of `src/index-sync.ts` into reading and writing an index.
 - [#220] — the split of `src/spec-rules.ts`, which moved the checks `SPEC_RULES` calls to `src/spec-checks.ts`.
 - [#221] — the split of `src/house-rules.ts`, which moved reading `okf.rules` to `src/house-rules-config.ts`.
+- [#245] — the rules' names listed once, in `src/house-rules-config.ts`, so it imports nothing from `src/house-rules.ts`.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -176,3 +178,4 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#219]: https://github.com/jjloneman/okf-tools/issues/219
 [#220]: https://github.com/jjloneman/okf-tools/issues/220
 [#221]: https://github.com/jjloneman/okf-tools/issues/221
+[#245]: https://github.com/jjloneman/okf-tools/issues/245

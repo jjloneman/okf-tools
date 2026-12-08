@@ -1,6 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, expectTypeOf, test } from "vitest";
 
 import { ISSUES } from "#test/house-rules";
+
+import type { HouseRuleName, HouseRules } from "./house-rules-config.ts";
 
 import { readHouseRules } from "./house-rules-config.ts";
 
@@ -209,5 +211,12 @@ describe("readHouseRules", () => {
   ])("refuses $description", ({ reason, value }) => {
     // When/Then - refused, naming the rule
     expect(readHouseRules(value)).toStrictEqual({ isOk: false, reason });
+  });
+});
+
+describe("HOUSE_RULE_NAMES", () => {
+  test("names every rule HouseRules takes, and no other", () => {
+    // Given/When/Then - the tuple and the type's keys are the same names
+    expectTypeOf<keyof HouseRules>().toEqualTypeOf<HouseRuleName>();
   });
 });
