@@ -5,6 +5,9 @@
  *
  * - Masking keeps every offset, so a position found in the masked text is the
  *   same position in the original.
+ * - A link's or path field's percent escapes decode here too, so the
+ *   commands that resolve one read it as the same file; `okf review-comments`
+ *   keeps its own, which refuses a bad escape in its marker's path.
  */
 import { splitFrontmatter } from "./frontmatter/shared.ts";
 
@@ -25,6 +28,16 @@ export type BodyLine = {
   ending: string;
 };
 
+/** A line of a body, with the same line as its masked text holds it. */
+export type MaskedLine = {
+  /**
+   * The line with its code blanked out, at the same offsets.
+   *
+   * @example "Records      keeps."
+   */
+  masked: string;
+} & BodyLine;
+
 /** A byte order mark, which belongs to the file and not its first line. */
 const BYTE_ORDER_MARK = "﻿";
 
@@ -36,6 +49,18 @@ const BACKTICKS = /`+/gu;
 
 /** A link target with a scheme, such as `https:` or `mailto:`. */
 const SCHEME = /^[a-z][\d+.a-z-]*:/iu;
+
+/**
+ * Decode a link's or path field's percent escapes, or keep it as written
+ * when they're bad.
+ */
+export function decodePath(target: string): string {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    return target;
+  }
+}
 
 /**
  * Find where the body starts: past the frontmatter's closing fence line, or
@@ -100,6 +125,38 @@ export function splitLines(text: string): BodyLine[] {
     const ending = /\r?\n$/u.exec(line)?.[0] ?? "";
 
     return { content: line.slice(0, line.length - ending.length), ending };
+  });
+}
+
+/**
+ * Split a body into lines, each with the same line of its masked text, read
+ * by offset, so the mask must keep the body's length and line breaks, as
+ * `maskCode` and `maskFences` do.
+ */
+export function splitMaskedLines(params: {
+  /** The body as written. @example "Records `okf` keeps." */
+  body: string;
+
+  /**
+   * The same body with its code blanked out.
+   *
+   * @example "Records      keeps."
+   */
+  masked: string;
+}): MaskedLine[] {
+  const { body, masked } = params;
+  let offset = 0;
+
+  return splitLines(body).map(({ content, ending }) => {
+    const start = offset;
+
+    offset += content.length + ending.length;
+
+    return {
+      content,
+      ending,
+      masked: masked.slice(start, start + content.length),
+    };
   });
 }
 

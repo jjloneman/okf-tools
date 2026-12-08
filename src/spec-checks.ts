@@ -19,9 +19,8 @@ import type { ParsedFile } from "./spec-readers.ts";
 
 import { readNodeLine } from "./check-engine.ts";
 import { readTimestamp } from "./frontmatter/shared.ts";
-import { hasScheme, maskFences, splitLines } from "./markdown.ts";
+import { decodePath, hasScheme, maskFences, splitLines } from "./markdown.ts";
 import {
-  decodePath,
   isBlank,
   isDateOnly,
   isValidTimestamp,

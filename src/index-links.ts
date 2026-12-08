@@ -7,7 +7,7 @@
  */
 import path from "node:path";
 
-import { hasScheme } from "./markdown.ts";
+import { decodePath, hasScheme } from "./markdown.ts";
 
 /** The file name of an index, which lists the records in its folder. */
 export const INDEX_FILE = "index.md";
@@ -121,15 +121,9 @@ export function resolveTarget(params: {
     return undefined;
   }
 
-  let decoded: string;
-
-  try {
-    decoded = decodeURIComponent(filePart);
-  } catch {
-    decoded = filePart;
-  }
-
-  const resolved = path.posix.normalize(path.posix.join(indexDir, decoded));
+  const resolved = path.posix.normalize(
+    path.posix.join(indexDir, decodePath(filePart))
+  );
 
   return resolved === ".." || resolved.startsWith("../") ? undefined : resolved;
 }

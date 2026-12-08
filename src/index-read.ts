@@ -16,7 +16,7 @@ import {
   resolveTarget,
 } from "./index-links.ts";
 import { DEFAULT_STYLE, writeTagIndex } from "./index-write.ts";
-import { splitLines } from "./markdown.ts";
+import { splitLines, splitMaskedLines } from "./markdown.ts";
 import { isRecordFileName } from "./repo-paths.ts";
 
 /** A piece of the body: a line kept as is, or a run of record lines. */
@@ -325,7 +325,7 @@ export function readPieces(params: {
   const { body, masked, region } = params;
   const byPath = new Map(params.records.map((record) => [record.path, record]));
   const pieces: BodyPiece[] = [];
-  const queue = splitLines(body);
+  const queue = splitMaskedLines({ body, masked });
   let offset = 0;
 
   for (let line = queue.shift(); line !== undefined; line = queue.shift()) {
@@ -354,9 +354,7 @@ export function readPieces(params: {
 
     // Fenced code is written as is, so no heading in it takes a new list.
     // The fences were found once over every line, a child's included.
-    const masking = masked.slice(lineStart, lineStart + line.content.length);
-
-    if (masking !== line.content) {
+    if (line.masked !== line.content) {
       pieces.push({ kind: "raw", text: `${line.content}${line.ending}` });
       continue;
     }
