@@ -1,12 +1,33 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  decodePath,
   findBodyStart,
   hasScheme,
   maskCode,
   maskFences,
   splitLines,
+  splitMaskedLines,
 } from "./markdown.ts";
+
+describe("decodePath", () => {
+  test.each([
+    {
+      description: "percent escapes",
+      expected: "a b/c.md",
+      target: "a%20b/c.md",
+    },
+    { description: "a plain path", expected: "a/b.md", target: "a/b.md" },
+    {
+      description: "a bad escape, as written",
+      expected: "a%zz.md",
+      target: "a%zz.md",
+    },
+  ])("decodes $description", ({ expected, target }) => {
+    // Given/When/Then - the path decoded, or kept as written
+    expect(decodePath(target)).toBe(expected);
+  });
+});
 
 describe("findBodyStart", () => {
   test.each([
@@ -125,5 +146,43 @@ describe("splitLines", () => {
   ])("splits $description", ({ expected, text }) => {
     // Given/When/Then - each line with its own line break
     expect(splitLines(text)).toStrictEqual(expected);
+  });
+});
+
+describe("splitMaskedLines", () => {
+  test.each([
+    { body: "", description: "an empty body", expected: [] },
+    {
+      body: "See `a`\r\n```\nx\n```\nend",
+      description: "mixed line breaks, a fence and a last line without one",
+      expected: [
+        { content: "See `a`", ending: "\r\n", masked: "See    " },
+        { content: "```", ending: "\n", masked: "   " },
+        { content: "x", ending: "\n", masked: " " },
+        { content: "```", ending: "\n", masked: "   " },
+        { content: "end", ending: "", masked: "end" },
+      ],
+    },
+  ])("splits $description", ({ body, expected }) => {
+    // Given/When/Then - each line beside the same line of its masked text
+    expect(splitMaskedLines({ body, masked: maskCode(body) })).toStrictEqual(
+      expected
+    );
+  });
+
+  test("pairs each line with a mask of fences alone", () => {
+    // Given - a body with inline code and a fence, masked as okf index does
+    const body = "See `a`\n```\nx\n```\n";
+
+    // When - splitting it beside its fence mask
+    const lines = splitMaskedLines({ body, masked: maskFences(body) });
+
+    // Then - the inline span kept, and the fence's lines blank
+    expect(lines.map(({ masked }) => masked)).toStrictEqual([
+      "See `a`",
+      "   ",
+      " ",
+      "   ",
+    ]);
   });
 });

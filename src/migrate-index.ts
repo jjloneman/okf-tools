@@ -5,6 +5,7 @@
  */
 import { isMap, isScalar } from "yaml";
 
+import type { MaskedLine } from "./markdown.ts";
 import type { Edit, FilePlan, IntendedChange } from "./migrate-edits.ts";
 import type { MigrateNote } from "./migrate-plan.ts";
 import type { Outcome } from "./outcome.ts";
@@ -15,7 +16,7 @@ import {
   parseFrontmatter,
   splitFrontmatter,
 } from "./frontmatter/shared.ts";
-import { findBodyStart, maskCode, splitLines } from "./markdown.ts";
+import { findBodyStart, maskCode, splitMaskedLines } from "./markdown.ts";
 import {
   ANCHORS_REFUSAL,
   applyEdits,
@@ -23,23 +24,6 @@ import {
   hasAnchors,
 } from "./migrate-edits.ts";
 import { SUPPORTED_SPEC_VERSION } from "./version.ts";
-
-/** A line of an index's body, as written and with its code masked. */
-type IndexLine = {
-  /**
-   * The line as written, without its line break.
-   *
-   * @example "Records `okf` keeps."
-   */
-  content: string;
-
-  /**
-   * The same line with its code blanked out, at the same offsets.
-   *
-   * @example "Records      keeps."
-   */
-  masked: string;
-};
 
 /** The keys a bundle-root `index.md` declares the bundle with. */
 const BUNDLE_KEYS = {
@@ -128,7 +112,8 @@ export function planIndex(params: {
   }
 
   const bodyStart = findBodyStart(text);
-  const lines = readIndexLines(text.slice(bodyStart));
+  const body = text.slice(bodyStart);
+  const lines = splitMaskedLines({ body, masked: maskCode(body) });
 
   // Code is masked only to find the heading; the values keep it.
   const headingLine = lines.findIndex(({ masked }) => HEADING.test(masked));
@@ -295,9 +280,9 @@ function findDescription(params: {
   /**
    * The index body's lines.
    *
-   * @example `[{ content: "# Decisions", masked: "# Decisions" }]`
+   * @example `[{ content: "# A", ending: "\n", masked: "# A" }]`
    */
-  lines: readonly IndexLine[];
+  lines: readonly MaskedLine[];
 }): string | undefined {
   const { headingLine, lines } = params;
   const paragraph: string[] = [];
@@ -343,27 +328,13 @@ function readBundleValue(params: {
   /**
    * The index body's lines.
    *
-   * @example `[{ content: "# Decisions", masked: "# Decisions" }]`
+   * @example `[{ content: "# A", ending: "\n", masked: "# A" }]`
    */
-  lines: readonly IndexLine[];
+  lines: readonly MaskedLine[];
 }): string | undefined {
   const { heading, headingLine, key, lines } = params;
 
   return key === BUNDLE_KEYS.title
     ? HEADING.exec(heading)?.groups?.text?.trim()
     : findDescription({ headingLine, lines });
-}
-
-/** Split an index body into lines, each as written and with code masked. */
-function readIndexLines(body: string): IndexLine[] {
-  const maskedBody = maskCode(body);
-  let offset = 0;
-
-  return splitLines(body).map(({ content, ending }) => {
-    const masked = maskedBody.slice(offset, offset + content.length);
-
-    offset += content.length + ending.length;
-
-    return { content, masked };
-  });
 }

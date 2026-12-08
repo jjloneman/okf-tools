@@ -16,8 +16,7 @@ import type { CheckedFile } from "./check-engine.ts";
 import type { ParsedFile } from "./spec-readers.ts";
 
 import { readTimestamp } from "./frontmatter/shared.ts";
-import { hasScheme, splitSuffix } from "./markdown.ts";
-import { decodePath } from "./spec-readers.ts";
+import { decodePath, hasScheme, splitSuffix } from "./markdown.ts";
 
 /** How a phrase lists sources: `a`, `a and b`, or `a, b, and c`. */
 const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });

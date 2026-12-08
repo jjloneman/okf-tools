@@ -24,7 +24,7 @@ import type {
 } from "./migrate-plan.ts";
 
 import { isPlaced } from "./frontmatter/shared.ts";
-import { hasScheme, splitSuffix } from "./markdown.ts";
+import { decodePath, hasScheme, splitSuffix } from "./markdown.ts";
 
 /** Where a frontmatter path field sits: its keys from the top, and its node. */
 export type PathField = {
@@ -399,15 +399,6 @@ export function writeScalar(params: {
     parse(value) !== value
     ? JSON.stringify(value)
     : value;
-}
-
-/** Decode a percent-encoded path, or keep it as written when it can't be. */
-function decodePath(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
 }
 
 /** Describe a path that names different files under the two rules. */

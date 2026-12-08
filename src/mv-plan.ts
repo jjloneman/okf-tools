@@ -14,7 +14,13 @@ import type { Edit, IntendedChange } from "./migrate-edits.ts";
 
 import { parseFrontmatter, splitFrontmatter } from "./frontmatter/shared.ts";
 import { findLinkedTarget } from "./index-read.ts";
-import { findBodyStart, hasScheme, maskCode, splitSuffix } from "./markdown.ts";
+import {
+  decodePath,
+  findBodyStart,
+  hasScheme,
+  maskCode,
+  splitSuffix,
+} from "./markdown.ts";
 import {
   ANCHORS_REFUSAL,
   applyEdits,
@@ -22,7 +28,6 @@ import {
   hasAnchors,
 } from "./migrate-edits.ts";
 import { listPathFields, listTargets, writeScalar } from "./migrate-paths.ts";
-import { decodePath } from "./spec-readers.ts";
 
 /** One rewrite in a file's text, with the line it's on. */
 export type MoveEdit = {

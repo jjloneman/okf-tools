@@ -75,18 +75,6 @@ const LINK =
   /(?<!!)\[[^\]]*\]\(\s*<?(?<target>[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/gu;
 
 /**
- * Decode a link's or path field's percent escapes, or keep it as written
- * when they're bad.
- */
-export function decodePath(target: string): string {
-  try {
-    return decodeURIComponent(target);
-  } catch {
-    return target;
-  }
-}
-
-/**
  * Whether a value counts as absent (§11.2): missing, null, an empty string,
  * or an empty list.
  */

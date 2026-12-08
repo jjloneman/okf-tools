@@ -363,7 +363,9 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
   const groups =
     typeof body === "string" ? MARKER.exec(body)?.groups : undefined;
   const path =
-    typeof groups?.path === "string" ? decodePath(groups.path) : undefined;
+    typeof groups?.path === "string"
+      ? decodeMarkerPath(groups.path)
+      : undefined;
 
   if (
     groups === undefined ||
@@ -496,7 +498,7 @@ export function formatOwnText(actor: string): string {
 }
 
 /** Decode a marker's path, or nothing when it isn't valid percent-encoding. */
-function decodePath(encoded: string): string | undefined {
+function decodeMarkerPath(encoded: string): string | undefined {
   try {
     return decodeURIComponent(encoded);
   } catch {
