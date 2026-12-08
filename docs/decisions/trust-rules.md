@@ -73,9 +73,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: okf-tools/0.2.0, at: 2026-12-08T03:04:11Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T03:12:41Z }
 verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -139,7 +138,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - A commit that added the record counts, unless git renamed it there with no change, as [#274] asked: the record's history is followed back across each such rename to the path it had before, and the rename is judged against the record as it was there, so a move with `git mv` is neither a re-stamp nor a change, and a source change from before the move still warns after it.[^record-lineage]
       - Any commit in the record's history at a path that renamed it there is followed, not only the oldest, so a record moved away and back keeps the history it had at the other path; the path it came from is read from that commit's parent on, so a later file at the old path is never mixed in.
       - A rename git's index holds, as an uncommitted `git mv` leaves it, is followed to the path it came from in `HEAD`, through the same diff from `HEAD` to the working tree that the renamed sources use, and the record's uncommitted stamp is judged against `HEAD`'s text there.
-      - The same exact pairing as for a renamed source, `--find-renames=100%`, so a rename with any change, a rename in a merge, or one git wasn't told of with `git mv` or `git add` counts as before: the commit that added the record. An `okf mv` into another folder rewrites the record's own links, so it isn't followed, but it re-stamps the record, which counts anyway.
+      - The same exact pairing as for a renamed source, `--find-renames=100%`, so a rename with any change, a rename in a merge, or one git wasn't told of with `git mv` or `git add` counts as before: the commit that added the record. An `okf mv` that rewrites the record's own links, as a move to another folder depth does, isn't followed, but it re-stamps the record, which counts anyway; one that leaves the record's text as it was, as a move at the same depth with nothing to rewrite does, is followed like a `git mv`.
       - The renamed-source test reads the record as its newest re-stamp or sign-off held it, at the path it had then; a record moved into its bundle from outside it since then counts as before, since a path from the bundle root would resolve from another bundle's.
       - **Known limitation:** git pairs files by content alone, so two records with the same bytes moved in one commit may each take the other's history.
       - **Rejected:** `git log --follow` on each record, rejected for sources below for the same reasons: one path per call, renames guessed by similarity, and a history simplified differently at a merge.
