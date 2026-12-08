@@ -180,6 +180,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `spec` — Which OKF spec text the tool follows.
 - `spec-watch` — How the tool watches the upstream spec for changes.
 - `staleness` — When a record goes stale, from its `stale_after`.
+- `startup` — What a command loads before it runs, and how long that takes.
 - `status` — A record's `status` lifecycle: `draft`, `stable`, `deprecated`.
 - `symlinks` — How the tool treats symbolic links in and out of a bundle.
 - `tags` — How a record's `tags` are written and read.
