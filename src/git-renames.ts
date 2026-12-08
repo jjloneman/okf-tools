@@ -40,6 +40,19 @@ export type ExactRename = {
   to: string;
 };
 
+/** `HEAD`'s commit, and what changed from it to the working tree. */
+export type HeadChanges = {
+  /**
+   * What changed from `HEAD` to the working tree.
+   *
+   * @example `{ renames: [], touched: new Set(["src/a.ts"]) }`
+   */
+  changes: ExactChanges;
+
+  /** `HEAD`'s commit, as a full hash. @example "9a8b7c6d…" */
+  head: string;
+};
+
 /**
  * Chain a diff from a commit to `HEAD` with one from `HEAD` to the working
  * tree, into the files renamed with no change from the commit to the working
@@ -109,6 +122,56 @@ export function chainRenames(params: {
   );
 
   return [...committed, ...uncommitted];
+}
+
+/**
+ * List the files each of some commits renamed with no change from its one
+ * parent, in one `git log --no-walk`.
+ *
+ * - `--find-renames=100%` pairs files as `listExactChanges` says, and
+ *   `--diff-filter=R` leaves out every other change, and every commit that
+ *   renamed nothing.
+ *
+ * - The hashes go in on stdin, so no list of them outgrows a command line.
+ *
+ * - A merge shows no diff, so give only commits with one parent.
+ *
+ * @returns each commit that renamed a file, by full hash, with its renames.
+ */
+export function listCommitRenames(params: {
+  /** The commits' full hashes. @example `["1a2b3c4d…"]` */
+  commits: readonly string[];
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): Outcome<Map<string, ExactRename[]>> {
+  const { commits, repoRoot } = params;
+  let output: string;
+
+  try {
+    output = runGit({
+      args: [
+        "log",
+        "--no-walk=unsorted",
+        "--stdin",
+        "--find-renames=100%",
+        "--diff-filter=R",
+        "--name-status",
+        "--no-show-signature",
+        "-z",
+        "--format=%x00%H",
+      ],
+      input: [...commits, ""].join("\n"),
+      repoRoot,
+    });
+  } catch (error) {
+    return {
+      isOk: false,
+      reason: `Couldn't list the files renamed in a record's history: ${describeGitFailure(error)}`,
+    };
+  }
+
+  return { isOk: true, value: readCommitRenames(output) };
 }
 
 /**
@@ -189,6 +252,53 @@ export function readHeadCommit(repoRoot: string): Outcome<string> {
       reason: `Couldn't read HEAD's commit: ${describeGitFailure(error)}`,
     };
   }
+}
+
+/** Read `HEAD`'s commit, and what changed from it to the working tree. */
+export function readWorkingTree(repoRoot: string): Outcome<HeadChanges> {
+  const head = readHeadCommit(repoRoot);
+
+  if (!head.isOk) {
+    return head;
+  }
+
+  const changes = listExactChanges({ from: head.value, repoRoot });
+
+  return changes.isOk
+    ? { isOk: true, value: { changes: changes.value, head: head.value } }
+    : changes;
+}
+
+/**
+ * Read `git log -z --name-status --format=%x00%H`'s output into each
+ * commit's renames.
+ *
+ * - Each commit's hash follows an empty field, and its first status follows
+ *   a newline.
+ */
+function readCommitRenames(output: string): Map<string, ExactRename[]> {
+  const fields = new Map<string, string[]>();
+  let isCommitLine = false;
+  let current: string[] = [];
+
+  for (const field of output.split("\0")) {
+    if (field === "") {
+      isCommitLine = true;
+    } else if (isCommitLine) {
+      current = [];
+      fields.set(field, current);
+      isCommitLine = false;
+    } else {
+      current.push(current.length === 0 ? field.slice(1) : field);
+    }
+  }
+
+  return new Map(
+    [...fields].map(([hash, entries]) => [
+      hash,
+      readNameStatus([...entries, ""].join("\0")).renames,
+    ])
+  );
 }
 
 /**

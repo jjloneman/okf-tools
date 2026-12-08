@@ -5,9 +5,13 @@ import { describe, expect, test } from "vitest";
 
 import { record, useTestRepo } from "#test/repo";
 
+import type { HeadChanges } from "./git-renames.ts";
+import type { Outcome } from "./outcome.ts";
+
 import { readCheckedFile } from "./check-engine.ts";
 import { revokeRecord } from "./frontmatter/revoke.ts";
 import { listPathChanges } from "./git-history.ts";
+import { readWorkingTree } from "./git-renames.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
 import { readSourcePaths } from "./source-rules.ts";
 
@@ -63,6 +67,13 @@ function listStampsOf(params: {
    */
   hasHead?: boolean;
 
+  /**
+   * What reads the working tree, `readWorkingTree` by default.
+   *
+   * @example `() => ({ isOk: false, reason: "no" })`
+   */
+  readSinceHead?: () => Outcome<HeadChanges>;
+
   /** The records, from the repo root. @example `["kb/a.md"]` */
   records: readonly string[];
 }): {
@@ -88,7 +99,11 @@ function listStampsOf(params: {
    */
   uncommitted: string[];
 } {
-  const { hasHead = true, records } = params;
+  const {
+    hasHead = true,
+    readSinceHead = () => readWorkingTree(repo.root),
+    records,
+  } = params;
   const pathChanges = new Map(
     records.flatMap((filePath) => {
       const changes = listPathChanges({
@@ -111,16 +126,18 @@ function listStampsOf(params: {
 
       return { file, paths: readSourcePaths(file) };
     }),
+    hasHead,
     pathChanges,
+    readSinceHead,
     repoRoot: repo.root,
   });
 
   return {
     failures: listed.failures,
     stamps: new Map(
-      [...listed.stamps.commits].map(([filePath, hashes]) => [
+      [...listed.stamps.commits].map(([filePath, commits]) => [
         filePath,
-        [...hashes].map((hash) => readSubject(hash)).sort(),
+        commits.map(({ hash }) => readSubject(hash)).sort(),
       ])
     ),
     uncommitted: [...listed.stamps.uncommitted].sort(),
@@ -133,6 +150,48 @@ function readSubject(hash: string): string {
 }
 
 describe("listRestampCommits", () => {
+  test("doesn't count a rename with no change, committed or not", () => {
+    // Given - a record, moved whole in a commit, then again with git mv
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", CITING);
+    repo.commitAll("add the record");
+    repo.git("mv", "kb/a.md", "kb/b.md");
+    repo.commitAll("move the record");
+    repo.git("mv", "kb/b.md", "kb/c.md");
+
+    // When - listing its re-stamps
+    const listed = listStampsOf({ records: ["kb/c.md"] });
+
+    // Then - only the commit that added it, at its first path
+    expect(listed).toStrictEqual({
+      failures: [],
+      stamps: new Map([["kb/c.md", ["add the record"]]]),
+      uncommitted: [],
+    });
+  });
+
+  test("skips a record whose renames git couldn't read", () => {
+    // Given - a record git's index added, and a working tree git can't read
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", CITING);
+    repo.git("add", "--all");
+
+    // When - listing its re-stamps
+    const listed = listStampsOf({
+      readSinceHead: () => ({ isOk: false, reason: "no working tree" }),
+      records: ["kb/a.md"],
+    });
+
+    // Then - why, and nothing for the record
+    expect(listed).toStrictEqual({
+      failures: [
+        "Couldn't tell which commits re-stamped or signed off kb/a.md: no working tree",
+      ],
+      stamps: new Map(),
+      uncommitted: [],
+    });
+  });
+
   test.each([
     {
       description: "changed only its tags",

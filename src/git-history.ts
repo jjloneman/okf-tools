@@ -42,6 +42,14 @@ export type PathChanges = {
   commits: PathCommit[];
 
   /**
+   * Whether git's index has the path itself and `HEAD` doesn't, as `git add`,
+   * `git add -N` and `git mv` leave a new path.
+   *
+   * @example false
+   */
+  isAdded: boolean;
+
+  /**
    * Whether it has uncommitted changes, untracked files included.
    *
    * @example true
@@ -130,7 +138,7 @@ export function listBranchCommits(params: {
 
 /**
  * List the commits that changed a file, newest first, under the name it has
- * now, each with its parents.
+ * now, each with its parents, in the history of `HEAD` or of a commit given.
  *
  * - History from before a rename isn't followed, even under `log.follow`.
  *
@@ -140,10 +148,16 @@ export function listBranchCommits(params: {
 export function listFileCommits(params: {
   /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+  /**
+   * The commit whose history to read, as a full hash; `HEAD` when left out.
+   *
+   * @example "5e6f7a8b…"
+   */
+  from?: string;
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<FileCommit[]> {
-  const { filePath, repoRoot } = params;
+  const { filePath, from, repoRoot } = params;
   let output: string;
 
   try {
@@ -153,6 +167,7 @@ export function listFileCommits(params: {
         "--no-follow",
         "--no-show-signature",
         "--format=%H %h %P",
+        ...(from === undefined ? [] : [from]),
         "--",
         filePath,
       ],
@@ -220,6 +235,11 @@ export function listPathChanges(params: {
     isOk: true,
     value: {
       commits: output.split("\n").filter(Boolean).map(readPathCommit),
+      isAdded: status.value.some(
+        (statusPath) =>
+          statusPath.isAdded &&
+          toPathKey(statusPath.filePath) === toPathKey(filePath)
+      ),
       isDirty: status.value.length > 0,
     },
   };
@@ -306,6 +326,11 @@ export function listPathChangesTogether(params: {
   }
 
   const commits = readNamedCommits(output);
+  const addedKeys = new Set(
+    status.value
+      .filter(({ isAdded }) => isAdded)
+      .map(({ filePath }) => toPathKey(filePath))
+  );
   const dirtyKeys = status.value
     .flatMap(({ filePath, originPath }) =>
       originPath === undefined ? [filePath] : [filePath, originPath]
@@ -326,6 +351,7 @@ export function listPathChangesTogether(params: {
             commits: commits
               .filter(({ pathKeys }) => pathKeys.some(isUnder))
               .map(({ commit }) => commit),
+            isAdded: addedKeys.has(key),
             isDirty: dirtyKeys.some(isUnder),
           },
           filePath,

@@ -8,8 +8,10 @@ import type { ExactChanges } from "./git-renames.ts";
 
 import {
   chainRenames,
+  listCommitRenames,
   listExactChanges,
   readHeadCommit,
+  readWorkingTree,
 } from "./git-renames.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -301,6 +303,101 @@ describe("readHeadCommit", () => {
     // Then - git's reason
     expect(head.isOk ? undefined : head.reason).toMatch(
       /^Couldn't read HEAD's commit: \S/u
+    );
+  });
+});
+
+describe("listCommitRenames", () => {
+  test("lists each commit's renames with no change, and no other commit", () => {
+    // Given - a rename with no change, an edit, and a rename with a change
+    repo.write("kb/a.md", "a\n");
+    repo.write("kb/b.md", "b\n");
+    repo.commitAll("add a and b");
+    repo.git("mv", "kb/a.md", "kb/c.md");
+    repo.write("kb/d.md", "d\n");
+    repo.commitAll("move a, add d");
+    const moved = repo.git("rev-parse", "HEAD").trim();
+    repo.write("kb/b.md", "b2\n");
+    repo.commitAll("edit b");
+    const edited = repo.git("rev-parse", "HEAD").trim();
+    repo.git("mv", "kb/b.md", "kb/e.md");
+    repo.write("kb/e.md", "e\n");
+    repo.commitAll("move and change b");
+    const changed = repo.git("rev-parse", "HEAD").trim();
+
+    // When - listing the renames of all three
+    const listed = listCommitRenames({
+      commits: [moved, edited, changed],
+      repoRoot: repo.root,
+    });
+
+    // Then - only the rename with no change, under its commit
+    expect(listed).toStrictEqual({
+      isOk: true,
+      value: new Map([[moved, [{ from: "kb/a.md", to: "kb/c.md" }]]]),
+    });
+  });
+
+  test("says why when git can't read a commit", () => {
+    // Given/When - a commit git doesn't have
+    const listed = listCommitRenames({
+      commits: ["0".repeat(40)],
+      repoRoot: repo.root,
+    });
+
+    // Then - git's reason
+    expect(listed.isOk ? undefined : listed.reason).toMatch(
+      /^Couldn't list the files renamed in a record's history: \S/u
+    );
+  });
+});
+
+describe("readWorkingTree", () => {
+  test("reads HEAD's commit and the renames since it", () => {
+    // Given - a file moved with git mv, uncommitted
+    repo.write("kb/a.md", "a\n");
+    repo.commitAll("add a");
+    repo.git("mv", "kb/a.md", "kb/b.md");
+
+    // When - reading the working tree
+    const read = readWorkingTree(repo.root);
+
+    // Then - HEAD and the rename
+    expect(read).toStrictEqual({
+      isOk: true,
+      value: {
+        changes: {
+          renames: [{ from: "kb/a.md", to: "kb/b.md" }],
+          touched: new Set(["kb/a.md", "kb/b.md"]),
+        },
+        head: repo.git("rev-parse", "HEAD").trim(),
+      },
+    });
+  });
+
+  test("says why when HEAD has no commit", () => {
+    // Given - a branch with no commit yet
+    repo.git("switch", "--quiet", "--orphan", "empty");
+
+    // When - reading the working tree
+    const read = readWorkingTree(repo.root);
+
+    // Then - git's reason
+    expect(read.isOk ? undefined : read.reason).toMatch(
+      /^Couldn't read HEAD's commit: \S/u
+    );
+  });
+
+  test("says why when git can't diff the working tree", () => {
+    // Given - an index that isn't one
+    writeFileSync(path.join(repo.root, ".git/index"), "not an index\n");
+
+    // When - reading the working tree
+    const read = readWorkingTree(repo.root);
+
+    // Then - git's reason
+    expect(read.isOk ? undefined : read.reason).toMatch(
+      /^Couldn't list the files renamed in the working tree since/u
     );
   });
 });

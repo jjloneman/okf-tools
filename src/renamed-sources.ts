@@ -33,31 +33,15 @@
  */
 import type { UnseenCommits } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
-import type { ExactChanges, ExactRename } from "./git-renames.ts";
+import type { ExactRename, HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
 import { readTextsAt } from "./git-blobs.ts";
-import {
-  chainRenames,
-  listExactChanges,
-  readHeadCommit,
-} from "./git-renames.ts";
+import { chainRenames, listExactChanges } from "./git-renames.ts";
 import { toPathKey } from "./git.ts";
+import { isInsideFolder } from "./index-links.ts";
 import { readSourcePaths } from "./source-rules.ts";
-
-/** `HEAD`'s commit, and what changed from it to the working tree. */
-type HeadChanges = {
-  /**
-   * What changed from `HEAD` to the working tree.
-   *
-   * @example `{ renames: [], touched: new Set(["src/a.ts"]) }`
-   */
-  changes: ExactChanges;
-
-  /** `HEAD`'s commit, as a full hash. @example "9a8b7c6d…" */
-  head: string;
-};
 
 /**
  * Mark the cited paths of each record in `unseen` that git renamed with no
@@ -70,8 +54,12 @@ type HeadChanges = {
  *   its cited files', is read in one `git cat-file --batch`.
  *
  * - A record no commit re-stamped or signed off has nothing to compare with,
- *   and one whose path has a line break can't be named to git, so neither
- *   is read.
+ *   and one whose path at that commit has a line break can't be named to
+ *   git, so neither is read.
+ *
+ * - A record moved into its bundle from outside it since then isn't read
+ *   either, since a path from the bundle root would resolve from another
+ *   bundle's.
  *
  * @returns why git couldn't say, one line a record, which then keeps its
  *   findings.
@@ -92,6 +80,14 @@ export function markRenamedPaths(params: {
    */
   isLinear: boolean;
 
+  /**
+   * Read, once for the whole check, `HEAD`'s commit and what changed from it
+   * to the working tree.
+   *
+   * @example `() => readWorkingTree(repoRoot)`
+   */
+  readSinceHead: () => Outcome<HeadChanges>;
+
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
 
@@ -103,7 +99,7 @@ export function markRenamedPaths(params: {
    */
   unseen: Map<string, UnseenCommits>;
 }): string[] {
-  const { cited, isLinear, repoRoot, unseen } = params;
+  const { cited, isLinear, readSinceHead, repoRoot, unseen } = params;
 
   if (!isLinear) {
     return [];
@@ -116,7 +112,8 @@ export function markRenamedPaths(params: {
     if (
       commits === undefined ||
       lastSeen === undefined ||
-      file.filePath.includes("\n")
+      lastSeen.path.includes("\n") ||
+      !isInsideFolder({ folder: file.bundleDir, linkedPath: lastSeen.path })
     ) {
       return [];
     }
@@ -131,6 +128,7 @@ export function markRenamedPaths(params: {
           {
             commits,
             file,
+            heldPath: lastSeen.path,
             isGone: candidates.some((filePath) => !file.doesExist(filePath)),
             lastSeen: lastSeen.hash,
             present: candidates.filter(
@@ -147,10 +145,8 @@ export function markRenamedPaths(params: {
   const texts = readTextsAt({
     names: [
       ...new Set(
-        records.flatMap(({ file, lastSeen, present }) =>
-          [file.filePath, ...present].map(
-            (filePath) => `${lastSeen}:${filePath}`
-          )
+        records.flatMap(({ heldPath, lastSeen, present }) =>
+          [heldPath, ...present].map((filePath) => `${lastSeen}:${filePath}`)
         )
       ),
     ],
@@ -165,11 +161,15 @@ export function markRenamedPaths(params: {
 
   const failures: string[] = [];
   const diffs = new Map<string, Outcome<ExactRename[]>>();
-  let sinceHead: Outcome<HeadChanges> | undefined;
-  const readSinceHead = (): Outcome<HeadChanges> =>
-    (sinceHead ??= readWorkingTree(repoRoot));
 
-  for (const { commits, file, isGone, lastSeen, present } of records) {
+  for (const {
+    commits,
+    file,
+    heldPath,
+    isGone,
+    lastSeen,
+    present,
+  } of records) {
     // A rename's new path had no file at the re-stamp, so a record citing
     // none such, and none that's gone, has no rename to read.
     if (
@@ -195,13 +195,14 @@ export function markRenamedPaths(params: {
       continue;
     }
 
-    // The record as its newest re-stamp or sign-off held it, read as the
-    // working tree's is, so a path resolves by the same rules.
+    // The record as its newest re-stamp or sign-off held it, at the path it
+    // had then, read as the working tree's is, so a path resolves by the
+    // same rules, from where it was written.
     const held = readCheckedFile({
       bundleDir: file.bundleDir,
       doesExist: file.doesExist,
-      filePath: file.filePath,
-      text: texts.value.get(`${lastSeen}:${file.filePath}`) ?? "",
+      filePath: heldPath,
+      text: texts.value.get(`${lastSeen}:${heldPath}`) ?? "",
     });
     const heldKeys = new Set(readSourcePaths(held).map(toPathKey));
 
@@ -299,19 +300,4 @@ function listRenamesSince(params: {
         value: chainRenames({ sinceHead: changes, toHead: toHead.value }),
       }
     : toHead;
-}
-
-/** Read `HEAD`'s commit, and what changed from it to the working tree. */
-function readWorkingTree(repoRoot: string): Outcome<HeadChanges> {
-  const head = readHeadCommit(repoRoot);
-
-  if (!head.isOk) {
-    return head;
-  }
-
-  const changes = listExactChanges({ from: head.value, repoRoot });
-
-  return changes.isOk
-    ? { isOk: true, value: { changes: changes.value, head: head.value } }
-    : changes;
 }

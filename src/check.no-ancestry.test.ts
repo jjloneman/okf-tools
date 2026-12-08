@@ -13,7 +13,7 @@ vi.mock(import("node:child_process"), async (importOriginal) => {
   return {
     ...original,
     execFileSync: ((...args: Parameters<typeof original.execFileSync>) => {
-      if (args[1]?.includes("--stdin") === true) {
+      if (args[1]?.includes("rev-list") === true) {
         throw new Error("rev-list failed");
       }
 

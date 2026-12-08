@@ -6,14 +6,23 @@
  *   entry gained or renewed, from what every parent held, each read by what
  *   it means, by `readStamp`; a sign-off only taken out isn't one.
  *
+ * - A record's commits are followed back across each rename git made of it
+ *   with no change, as `record-lineage.ts` reads them, and a commit is read
+ *   against its parents at the path the record had there, so a rename with
+ *   no change is no re-stamp.
+ *
  * - The frontmatter at every commit is read in one `git cat-file --batch`
  *   for every record.
  */
+import type { StampCommit } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
 import type { PathChanges } from "./git-history.ts";
+import type { HeadChanges } from "./git-renames.ts";
+import type { Outcome } from "./outcome.ts";
 import type { RecordStamp } from "./source-rules.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
+import { readRecordLineages } from "./record-lineage.ts";
 import { readStamp } from "./source-rules.ts";
 
 /**
@@ -22,12 +31,12 @@ import { readStamp } from "./source-rules.ts";
  */
 export type RecordStamps = {
   /**
-   * The full hashes of each record's re-stamps and sign-offs, by its path
-   * from the repo root.
+   * Each record's re-stamps and sign-offs, newest first, each with the
+   * record's path there, by its path now from the repo root.
    *
-   * @example `new Map([["kb/a.md", new Set(["1a2b3c4d…"])]])`
+   * @example `new Map([["kb/a.md", [{ hash: "1a2b3c4d…", path: "kb/a.md", … }]]])`
    */
-  commits: ReadonlyMap<string, ReadonlySet<string>>;
+  commits: ReadonlyMap<string, readonly StampCommit[]>;
 
   /**
    * The records re-stamped or signed off in the working tree, by path from
@@ -44,7 +53,8 @@ export type RecordStamps = {
  * entry, against what every parent held, by `isRestamp`, in one
  * `git cat-file --batch` for them all.
  *
- * - A commit that added the record counts, and one that deleted it doesn't.
+ * - A commit that added the record counts, unless it renamed it there with
+ *   no change, and one that deleted it doesn't.
  *
  * - A commit whose parent held frontmatter that can't be read doesn't count,
  *   since what changed can't be told, so repairing a broken frontmatter
@@ -60,8 +70,9 @@ export type RecordStamps = {
  *
  * - A record with uncommitted changes counts as re-stamped in the working
  *   tree by the same test, against the newest commit that changed it, which
- *   holds it as `HEAD` does: its stamp there can be read and re-stamps or
- *   signs off that commit's, or no commit has changed it yet; a clean one
+ *   holds it as `HEAD` does, at the path git's index renamed it from with no
+ *   change when it did: its stamp there can be read and re-stamps or signs
+ *   off that commit's, or no commit has changed it yet; a clean one
  *   never does, and nor does one whose newest commit has no blob for it, or
  *   one that only takes a sign-off out.
  *
@@ -76,13 +87,24 @@ export function listRestampCommits(params: {
    */
   cited: readonly CitingFile[];
 
+  /** Whether the branch has a commit for `git log` to read. @example true */
+  hasHead: boolean;
+
   /**
    * What git read of each path: its commits, newest first, and whether it
    * has uncommitted changes, by path from the repo root.
    *
-   * @example `new Map([["kb/a.md", { commits: [], isDirty: true }]])`
+   * @example `new Map([["kb/a.md", { commits: [], isAdded: false, isDirty: true }]])`
    */
   pathChanges: ReadonlyMap<string, PathChanges>;
+
+  /**
+   * Read, once for the whole check, `HEAD`'s commit and what changed from it
+   * to the working tree.
+   *
+   * @example `() => readWorkingTree(repoRoot)`
+   */
+  readSinceHead: () => Outcome<HeadChanges>;
 
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
@@ -97,9 +119,9 @@ export function listRestampCommits(params: {
   /** Each record's re-stamps and sign-offs. @example `{ commits, … }` */
   stamps: RecordStamps;
 } {
-  const { cited, pathChanges, repoRoot } = params;
+  const { cited, hasHead, pathChanges, readSinceHead, repoRoot } = params;
   const failures: string[] = [];
-  const records = cited.flatMap(({ file, paths }) => {
+  const candidates = cited.flatMap(({ file, paths }) => {
     const changes = pathChanges.get(file.filePath);
 
     if (paths.length === 0 || changes === undefined) {
@@ -114,26 +136,46 @@ export function listRestampCommits(params: {
       return [];
     }
 
-    return [
-      {
-        filePath: file.filePath,
-        isDirty: changes.isDirty,
-        own: changes.commits,
-        text: file.text,
-      },
-    ];
+    return [{ changes, file }];
   });
-  const names = records.flatMap(({ filePath, own }) =>
-    own.flatMap(({ hash, parents }) =>
-      [hash, ...parents].map((commit) => `${commit}:${filePath}`)
-    )
+  const lineage = readRecordLineages({
+    hasHead,
+    readSinceHead,
+    records: candidates.map(({ changes, file }) => ({
+      changes,
+      filePath: file.filePath,
+    })),
+    repoRoot,
+  });
+
+  failures.push(...lineage.failures);
+
+  const records = candidates.flatMap(({ changes, file }) => {
+    const own = lineage.lineages.get(file.filePath);
+
+    return own === undefined
+      ? []
+      : [
+          {
+            filePath: file.filePath,
+            isDirty: changes.isDirty,
+            own,
+            text: file.text,
+          },
+        ];
+  });
+  const names = records.flatMap(({ own }) =>
+    own.flatMap(({ hash, parentPath, parents, path }) => [
+      `${hash}:${path}`,
+      ...parents.map((parent) => `${parent}:${parentPath}`),
+    ])
   );
   const read =
     names.length === 0
       ? { isOk: true as const, value: new Map<string, string | undefined>() }
       : readTextsAt({ names: [...new Set(names)], repoRoot });
   const uncommittedStamps = new Set<string>();
-  const stamps = new Map<string, ReadonlySet<string>>();
+  const stamps = new Map<string, readonly StampCommit[]>();
 
   if (!read.isOk) {
     return {
@@ -155,7 +197,7 @@ export function listRestampCommits(params: {
     const held =
       newest === undefined
         ? undefined
-        : texts.get(`${newest.hash}:${filePath}`);
+        : texts.get(`${newest.hash}:${newest.path}`);
 
     // The newest commit to change the record holds it as `HEAD` does; one
     // with no blob for it, as when it deleted the record, or git names the
@@ -171,18 +213,16 @@ export function listRestampCommits(params: {
 
     stamps.set(
       filePath,
-      new Set(
-        own
-          .filter(({ hash, parents }) =>
-            isRestamp({
-              parentTexts: parents.map((parent) =>
-                texts.get(`${parent}:${filePath}`)
-              ),
-              stamp: readStamp(texts.get(`${hash}:${filePath}`)),
-            })
-          )
-          .map(({ hash }) => hash)
-      )
+      own
+        .filter(({ hash, parentPath, parents, path }) =>
+          isRestamp({
+            parentTexts: parents.map((parent) =>
+              texts.get(`${parent}:${parentPath}`)
+            ),
+            stamp: readStamp(texts.get(`${hash}:${path}`)),
+          })
+        )
+        .map(({ hash, path, shortHash }) => ({ hash, path, shortHash }))
     );
   }
 

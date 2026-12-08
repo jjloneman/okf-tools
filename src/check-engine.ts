@@ -476,6 +476,27 @@ export type RuleHit = {
   sources?: readonly FindingSource[];
 };
 
+/** A commit that re-stamped or signed off a record, and where it was then. */
+export type StampCommit = {
+  /**
+   * The commit's full hash.
+   *
+   * @example "5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f"
+   */
+  hash: string;
+
+  /**
+   * The record's path at that commit, from the repo root, which differs from
+   * its path now when git renamed it since with no change.
+   *
+   * @example "kb/a.md"
+   */
+  path: string;
+
+  /** The commit's hash as git abbreviates it. @example "5e6f7a8" */
+  shortHash: string;
+};
+
 /**
  * Which commits to the paths a record cites aren't in the history of any
  * commit that re-stamped or signed off the record: changed its `generated`,
@@ -486,7 +507,8 @@ export type UnseenCommits = {
    * Whether the record has an uncommitted re-stamp or sign-off: its stamp in
    * the working tree can be read and, against `HEAD`'s, which can be read
    * too, changes `generated` or gains or renews a `verified` entry, or no
-   * commit has changed it yet and its own can be read.
+   * commit has changed it yet and its own can be read; `HEAD`'s is at the
+   * path git's index renamed it from with no change, when it did.
    *
    * @example true
    */
@@ -503,12 +525,12 @@ export type UnseenCommits = {
   importOnlyPaths: ReadonlySet<string>;
 
   /**
-   * The record's newest commit that re-stamped or signed it off, or
-   * `undefined` when none did.
+   * The record's newest commit that re-stamped or signed it off, with its
+   * path there, or `undefined` when none did.
    *
-   * @example `{ hash: "5e6f7a8b…", shortHash: "5e6f7a8" }`
+   * @example `{ hash: "5e6f7a8b…", path: "kb/a.md", shortHash: "5e6f7a8" }`
    */
-  lastSeen: FileChange["commit"];
+  lastSeen: StampCommit | undefined;
 
   /**
    * The paths, from the repo root, that the record cited at its newest

@@ -8,6 +8,7 @@ import type { FileChange, UnseenCommits } from "./check-engine.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
 import { readSourceHistory } from "./check-history.ts";
+import { readWorkingTree } from "./git-renames.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
 import { readSourcePaths } from "./source-rules.ts";
 
@@ -373,12 +374,13 @@ describe("markRenamedPaths", () => {
       filePath: "kb/a.md",
       text: CITING,
     });
-    const unseen = new Map([["kb/a.md", unseenAt("0".repeat(40))]]);
+    const unseen = new Map([["kb/a.md", unseenAt({ hash: "0".repeat(40) })]]);
 
     // When - marking its renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
       isLinear: true,
+      readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: repo.root,
       unseen,
     });
@@ -407,12 +409,13 @@ describe("markRenamedPaths", () => {
       readChanges: () => GONE_HISTORY,
       text: CITING,
     });
-    const unseen = new Map([["kb/a.md", unseenAt("0".repeat(40))]]);
+    const unseen = new Map([["kb/a.md", unseenAt({ hash: "0".repeat(40) })]]);
 
     // When - marking its renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
       isLinear: true,
+      readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: repo.root,
       unseen,
     });
@@ -453,13 +456,14 @@ describe("markRenamedPaths", () => {
         readChanges: () => GONE_HISTORY,
         text: CITING,
       });
-      const unseen = new Map([["kb/a.md", unseenAt("0".repeat(40))]]);
+      const unseen = new Map([["kb/a.md", unseenAt({ hash: "0".repeat(40) })]]);
       breakRepo();
 
       // When - marking its renamed paths
       const failures = markRenamedPaths({
         cited: [{ file, paths: ["src/a.ts"] }],
         isLinear: true,
+        readSinceHead: () => readWorkingTree(repo.root),
         repoRoot: repo.root,
         unseen,
       });
@@ -485,12 +489,13 @@ describe("markRenamedPaths", () => {
       readChanges: () => GONE_HISTORY,
       text: CITING,
     });
-    const unseen = new Map([["kb/a.md", unseenAt(commit)]]);
+    const unseen = new Map([["kb/a.md", unseenAt({ hash: commit })]]);
 
     // When - marking its renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
       isLinear: true,
+      readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: repo.root,
       unseen,
     });
@@ -509,12 +514,13 @@ describe("markRenamedPaths", () => {
       readChanges: () => GONE_HISTORY,
       text: CITING,
     });
-    const unseen = new Map([["kb/a.md", unseenAt("0".repeat(40))]]);
+    const unseen = new Map([["kb/a.md", unseenAt({ hash: "0".repeat(40) })]]);
 
     // When - marking their renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
       isLinear: true,
+      readSinceHead: () => readWorkingTree(path.join(repo.root, "missing")),
       repoRoot: path.join(repo.root, "missing"),
       unseen,
     });
@@ -536,12 +542,15 @@ describe("markRenamedPaths", () => {
       readChanges: () => GONE_HISTORY,
       text: CITING,
     });
-    const unseen = new Map([["kb/a\nb.md", unseenAt("0".repeat(40))]]);
+    const unseen = new Map([
+      ["kb/a\nb.md", unseenAt({ hash: "0".repeat(40), path: "kb/a\nb.md" })],
+    ]);
 
     // When - marking its renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
       isLinear: true,
+      readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: repo.root,
       unseen,
     });
@@ -553,11 +562,19 @@ describe("markRenamedPaths", () => {
 });
 
 /** A record's unseen commits, re-stamped last at a commit, with none unseen. */
-function unseenAt(hash: string): UnseenCommits {
+function unseenAt(params: {
+  /** The commit's full hash. @example "0000000…" */
+  hash: string;
+
+  /** The record's path there. @example "kb/a.md" */
+  path?: string;
+}): UnseenCommits {
+  const { hash, path: heldPath = "kb/a.md" } = params;
+
   return {
     hasUncommittedStamp: false,
     importOnlyPaths: new Set(),
-    lastSeen: { hash, shortHash: hash.slice(0, 7) },
+    lastSeen: { hash, path: heldPath, shortHash: hash.slice(0, 7) },
     renamedPaths: new Map(),
     restamps: [hash],
     unseen: new Set(),
