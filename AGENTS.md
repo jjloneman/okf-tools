@@ -137,6 +137,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `test/index-sync.ts` — fabricated records and a sync over them, for the tests of `index-sync.ts`, `index-read.ts` and `index-write.ts`, imported as `#test/index-sync`.
 - `test/migrate-plan.ts` — a fabricated bundle and the planners over it, for the tests of `migrate-plan.ts`, `migrate-index.ts`, `migrate-paths.ts` and `migrate-edits.ts`, imported as `#test/migrate-plan`.
 - `test/sign-off.ts` — a fake GitHub that serves the default branch's and the head's files and records each commit, for `okf sign-off`'s tests, imported as `#test/sign-off`.
+- `test/source-rules.ts` — `findHits`, the source rules run over one fabricated record, with `concept`, `commit` and `toSeconds` for the records and history it reads, for the tests of `source-rules.ts`, split by rule, imported as `#test/source-rules`.
 - `test/spec-rules.ts` — `findHits` and `findLines`, the spec rules run over a scratch bundle, with `ROOT_INDEX` for the files they read, for their tests, imported as `#test/spec-rules`.
 - `test/spec-watch.ts` — a fake `fetch` that answers for GitHub and ntfy, and a fabricated upstream, for the spec watch's tests, imported as `#test/spec-watch`.
 - `.changeset/` — pending changesets (see [Versioning & releases](#-versioning--releases)).
