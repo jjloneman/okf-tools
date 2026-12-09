@@ -1,7 +1,7 @@
 /*
  * The GitHub calls `okf review-comments` and `okf sign-off` make, over
  * `@octokit/core`; `github-contents.ts` holds the file reads and the
- * commit.
+ * commit, and `github-comments.ts` the conversation's comment and reaction.
  *
  * - Every call returns an `Outcome`: Octokit throws on an error status or
  *   a GraphQL error, and each throw becomes a reason.
@@ -11,9 +11,11 @@
  */
 import { Octokit } from "@octokit/core";
 
+import type { CommentReaction } from "./github-comments.ts";
 import type { BranchCommit, RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
 
+import { createCommentReaction, createPullComment } from "./github-comments.ts";
 import {
   createBranchCommit,
   readBranchCommit,
@@ -27,6 +29,13 @@ export type Fetch = typeof globalThis.fetch;
 
 /** The calls `okf review-comments` and `okf sign-off` make on one pull request. */
 export type GitHubClient = {
+  /**
+   * React to a comment on the pull request's conversation.
+   *
+   * @example `client.createCommentReaction({ commentId: 7, content: "+1" })`
+   */
+  createCommentReaction: (reaction: CommentReaction) => Promise<Outcome<void>>;
+
   /**
    * Commit whole files to a branch, only while it's at `expectedHeadOid`.
    *
@@ -261,6 +270,8 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
   };
 
   return {
+    createCommentReaction: (reaction) =>
+      attempt(() => createCommentReaction({ reaction, session })),
     createCommit: (commit) =>
       attempt(() => createBranchCommit({ commit, session })),
     createFileComment: (comment) =>
@@ -315,23 +326,6 @@ async function createFileComment(params: {
       repo,
       subject_type: "file",
     }
-  );
-}
-
-/** Post a comment on the pull request's conversation. */
-async function createPullComment(params: {
-  /** The comment's text. @example "Refused: …" */
-  body: string;
-
-  /** The client and pull request. @example `{ octokit, target }` */
-  session: Session;
-}): Promise<void> {
-  const { body, session } = params;
-  const { number, owner, repo } = session.target;
-
-  await session.octokit.request(
-    "POST /repos/{owner}/{repo}/issues/{issue_number}/comments",
-    { body, issue_number: number, owner, repo }
   );
 }
 

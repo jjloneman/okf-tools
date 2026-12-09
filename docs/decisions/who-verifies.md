@@ -26,10 +26,9 @@ sources:
   - id: options-verify
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:10:38Z }
-verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
-x-okf-restamp-reason: "a cited file changed for #265 to keep a renamed source's title in step, in nothing this record describes; then a cited file changed for #246 to share the runners' common steps, in nothing this record describes"
+verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
 # Who verifies a record

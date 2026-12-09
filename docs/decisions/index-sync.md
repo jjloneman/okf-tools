@@ -48,10 +48,9 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:05:46Z }
-verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
-x-okf-restamp-reason: "a cited file changed for #246 to share the runners' common steps, in nothing this record describes"
+verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
 # How okf index keeps an index.md in step with its records

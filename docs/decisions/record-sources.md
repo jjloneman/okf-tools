@@ -16,10 +16,9 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:06:44Z }
-verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
-x-okf-restamp-reason: "a cited file changed for #265 to keep a renamed source's title in step, in nothing this record describes"
+verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
 # Which repo files a decision record cites in sources

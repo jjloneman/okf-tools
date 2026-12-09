@@ -30,10 +30,9 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:15Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:31:34Z }
-x-okf-restamp-reason: "a cited file changed for #256 to find a path's index by one rule, in nothing this record describes"
+verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
 # How a record's tags are laid out

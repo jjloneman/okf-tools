@@ -36,10 +36,9 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:20:44Z }
-verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
-x-okf-restamp-reason: review-plan.ts's private decodePath renamed to decodeMarkerPath, with no change in behavior (#244)
+status: stable
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T20:13:42Z }
+verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
 # How okf-check.yml posts drafts as review comments

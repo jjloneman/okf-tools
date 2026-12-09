@@ -148,6 +148,13 @@ export function planSignOff(params: {
   /** The records asked for. @example "all" */
   requested: RequestedPaths;
 
+  /**
+   * How to ask again, as a clause, by how they asked.
+   *
+   * @example "post the command again"
+   */
+  retry: string;
+
   /** The pull request's review threads okf started. @example [] */
   threads: readonly ReviewThread[];
 
@@ -158,7 +165,7 @@ export function planSignOff(params: {
    */
   unread: ReadonlyMap<string, string>;
 }): SignOffPlan {
-  const { askedAt, files, requested, threads, unread } = params;
+  const { askedAt, files, requested, retry, threads, unread } = params;
   const asked = DateTime.fromISO(askedAt);
   const open = new Map<string, ReviewThread>();
 
@@ -192,8 +199,7 @@ export function planSignOff(params: {
     } else if (!changed.isValid || !asked.isValid || changed >= asked) {
       refused.push({
         path,
-        reason:
-          "has a review comment posted or edited after this run was started, so read it, then start a new run",
+        reason: `has a review comment posted or edited after you asked, so read it, then ${retry}`,
       });
     } else {
       sign.add(path);

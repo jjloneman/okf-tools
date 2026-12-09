@@ -7,7 +7,10 @@ name: ✍️ OKF sign-off
 # - Each way to ask is an input, off by default; the caller lists the
 #   matching trigger too, since GitHub runs a workflow only for the events it
 #   lists. `manual` is a run from the Actions tab, whose `workflow_dispatch`
-#   takes the inputs `pull-request` and `paths`.
+#   takes the inputs `pull-request` and `paths`; `commands` is a new
+#   `/okf verify` comment on a pull request's conversation, from the
+#   caller's `issue_comment`, which runs the default branch's copy of the
+#   caller.
 #
 # - The app's secrets live in the caller's `environment`, which only the
 #   default branch may deploy to, so a run started from another branch, whose
@@ -30,6 +33,13 @@ name: ✍️ OKF sign-off
 on:
   workflow_call:
     inputs:
+      commands:
+        default: false
+        description: >-
+          Sign off from a new `/okf verify all` or `/okf verify <paths>`
+          comment on a pull request, from the caller's `issue_comment`.
+        required: false
+        type: boolean
       environment:
         description: >-
           The environment that holds the app's secrets, OKF_SIGN_OFF_CLIENT_ID
@@ -72,14 +82,21 @@ on:
 jobs:
   sign-off:
     name: ✍️ OKF sign-off
-    if: ${{ inputs.manual && github.event_name == 'workflow_dispatch' }}
+    # A comment starts the job only when it's a new command on a pull request,
+    # so other comments mint no token; `okf sign-off` reads the comment again
+    # and checks the signer itself.
+    if: >-
+      ${{ (inputs.manual && github.event_name == 'workflow_dispatch') ||
+      (inputs.commands && github.event_name == 'issue_comment' &&
+      github.event.action == 'created' && github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/okf verify')) }}
     runs-on: ubuntu-latest
     # It never uses GITHUB_TOKEN, since the app's token does every call.
     permissions: {}
     steps:
       # The app's token reads the pull request, its records and when the run
-      # was created, posts a refusal, and commits; it holds only what those
-      # need.
+      # was created, posts a refusal, reacts to a command, and commits; it
+      # holds only what those need.
       - id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -113,11 +130,14 @@ jobs:
         run: '"$RUNNER_TEMP/okf/node_modules/.bin/okf" sign-off'
         working-directory: ${{ runner.temp }}
 
-    # One sign-off at a time for each pull request, so two never commit over
-    # each other; GitHub keeps only the newest waiting run, and cancels the
-    # one it replaces, which posts nothing.
+    # One sign-off at a time for each person on each pull request; GitHub
+    # keeps only the newest waiting run in a group, and cancels the one it
+    # replaces, which posts nothing, so keying it by the sender keeps anyone
+    # else's command from cancelling a signer's run. Two people's runs may
+    # overlap, but each commits only over the head it read.
     concurrency:
       group: >-
         okf-sign-off-${{ github.repository }}-${{
-        github.event.inputs.pull-request }}
+        github.event.issue.number || github.event.inputs.pull-request }}-${{
+        github.event.sender.id }}
     environment: ${{ inputs.environment }}

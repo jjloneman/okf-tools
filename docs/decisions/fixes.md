@@ -30,10 +30,9 @@ sources:
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:15Z }
-verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
-x-okf-restamp-reason: "a cited file changed for #256 to find a path's index by one rule, in nothing this record describes"
+verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
 # What okf check --fix fixes, and how it writes

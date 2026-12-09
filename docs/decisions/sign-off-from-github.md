@@ -1,9 +1,10 @@
 ---
 type: Decision
 title: How a record is signed off from GitHub
-description: A run of the reusable okf-sign-off.yml workflow signs a pull request's drafts off for the person who asked, through okf sign-off, only when they have write access and a line in okf.signers on the default branch, and only for a record whose open draft review comment names its text at the head; it signs them off in memory with okf verify's refusals and commits through GitHub's API with a GitHub App's token, so CI runs on the commit, with no checkout, and okf-tools comes from npm, never the pull request's code.
+description: A run of the reusable okf-sign-off.yml workflow, from the Actions tab or a /okf verify comment on the pull request, signs a pull request's drafts off for the person who asked, through okf sign-off, only when they have write access and a line in okf.signers on the default branch, and only for a record whose open draft review comment names its text at the head; it signs them off in memory with okf verify's refusals and commits through GitHub's API with a GitHub App's token, so CI runs on the commit, with no checkout, and okf-tools comes from npm, never the pull request's code.
 tags:
   - actors
+  - comments
   - github-actions
   - okf-sign-off
   - pull-requests
@@ -13,6 +14,9 @@ sources:
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads okf.signers
+  - id: github-comments
+    resource: ../../src/github-comments.ts
+    title: src/github-comments.ts, the comment and the reaction on the conversation
   - id: github-contents
     resource: ../../src/github-contents.ts
     title: src/github-contents.ts, the file reads and the commit through GitHub's API
@@ -34,24 +38,29 @@ sources:
   - id: sign-off-records
     resource: ../../src/sign-off-records.ts
     title: src/sign-off-records.ts, the in-memory sign-off and its refusals
+  - id: sign-off-request
+    resource: ../../src/sign-off-request.ts
+    title: src/sign-off-request.ts, what a manual run or a comment asks
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:43:41Z }
-verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T20:13:36Z }
+verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
 # How a record is signed off from GitHub
 
-Signing a record off took a terminal: run `okf verify` and push, or ask an agent to. The owner reviews on a phone, and in the unattended run of 2026-11-28 to 30 every sign-off waited for the owner to type it into each agent's own session. [#210] collects the ideas for signing off from GitHub itself, and [#57] is the first part: the shared core, and a run from the Actions tab.
+Signing a record off took a terminal: run `okf verify` and push, or ask an agent to. The owner reviews on a phone, and in the unattended run of 2026-11-28 to 30 every sign-off waited for the owner to type it into each agent's own session. [#210] collects the ideas for signing off from GitHub itself, and [#57] is the first part: the shared core, and a run from the Actions tab. [#226] is the second: a `/okf verify` comment on the pull request.
 
 ## Decision
 
 As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], `src/sign-off-command.ts`[^sign-off-command], `src/sign-off-checks.ts`[^sign-off-checks] and `src/sign-off-records.ts`[^sign-off-records]:
 
 - **One core, `okf sign-off`, and one reusable workflow, `okf-sign-off.yml`, with an input for each way to ask, all off by default**, as the owner chose on [#210], so a caller turns on only the ways it wants.
-  - Only `manual` exists so far: a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`, `all` or records from the repo root split by commas, so a path may hold a space. Comment commands are [#226]; an approve step, [#207]; checkboxes, [#209]; and a dashboard, [#208].
+  - `manual` is a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`, `all` or records from the repo root split by commas, so a path may hold a space.
+  - `commands` is a new comment on a pull request's conversation from the caller's `issue_comment`, as of 2026-12-09, whose first line is `/okf verify all` or `/okf verify` and records read as `paths` is, each path's wrapping backticks dropped[^sign-off-request]; see **Asking with a comment** below.
+  - An approve step is [#207]; checkboxes, [#209]; a dashboard, [#208]; and a reply in a draft's review thread, [#295].
   - Each way is a workflow input, not an `okf` block setting, since the caller lists the matching trigger in the same file.
   - **Rejected:** one way only. The owner wanted every way, each opt-in.
 - **Who signs is the event's `sender`, whom GitHub names**, never text a request holds[^sign-off-command]:
@@ -68,8 +77,8 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - the head is read once, and the blob, the text and the commit all name that commit, never the branch, so a force-push meanwhile can't pass the check on text the run didn't read;
   - so a record changed after its comment, before the next OKF check edits the comment, is refused, and the run says to try again once the check has run;
   - and the comment must have been posted or last edited before the second the run was created, read from the run's own `created_at`, so a run that waited in the queue can't sign a draft posted after the person started it; GitHub's times stop at the second, so the same second counts as after;
-  - the sign-off is tied to the record's text, not the commit its comment was written for, so a later change to a file the record cites is signed over unseen; [#226] takes this up, since it ties a sign-off to one comment;
-  - this proves the comment was there to read when the person asked, not that they read it; part 2's reply in the thread ties a sign-off to one comment.
+  - the sign-off is tied to the record's text, not the commit its comment was written for, so a later change to a file the record cites is signed over unseen, by a comment command as by a manual run; [#295] takes this up with the reply in a thread, which ties a sign-off to one comment;
+  - this proves the comment was there to read when the person asked, not that they read it.
   - Of several open threads on one record, the one naming its blob at the head counts.
   - **Rejected:** signing any changed record the person names, which could sign text no comment ever showed.
 - **The sign-off is made in memory and committed through GitHub's API, with no checkout**[^sign-off-records][^github-contents], as the owner asked in review on [#57] and [#227] settled on 2026-12-03.
@@ -82,6 +91,20 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - GitHub documents no request size limit for the mutation, as its schema description and the GraphQL limits page say, read on 2026-12-03; the 1-megabyte read limit bounds each record, and a refused request fails the run with GitHub's reason.
   - **Rejected:** cloning the pull request's history, running `okf verify --yes` on each record, and pushing from the workflow, which [#57] built: the clone fetched every branch's history to read one file, put the pull request's files on the runner's disk, checked the head and pushed in two steps, and needed a git identity step.
   - **Rejected:** the Git Database API's blob, tree, commit and ref calls, which take four requests in place of one mutation that both commits and checks the head.
+- **Asking with a comment**[^sign-off-request][^okf-sign-off-yml], as [#226] settled on 2026-12-09:
+  - The comment's first line is the command, `/okf verify` in any case and then a space or tab or the line's end, so `/okf verifyall` is no command; the rest of the comment is the person's. Spaces don't split paths, as in `paths`.
+  - Only a new comment counts, never an edit, since an admin can edit someone else's comment; and its author must be the event's `sender`, by account ID, whom GitHub names.
+  - The person asked when the comment was posted, its `created_at` in the event, so a draft comment posted or edited after it is refused, as after a manual run's start; the refusal says to post the command again.
+  - `issue_comment` runs the default branch's copy of the caller, with `GITHUB_REF` the default branch, as GitHub's events page says, read on 2026-12-09, so the environment lets it deploy and the branch check passes.
+  - The job's `if` starts it only for a new comment on a pull request that starts with `/okf verify`. That's a filter, not the guard: it keeps every other comment from minting the app's token. `okf sign-off` reads the comment again and checks the signer itself.
+  - So anyone's command starts a job, which mints the token, then only prints why when they aren't a signer. Its concurrency group is its sender's own, so it can't replace a signer's waiting run.
+  - **Rejected:** also requiring the comment's `author_association` to be `OWNER`, `MEMBER` or `COLLABORATOR`, which the review of [#226] dropped: GitHub may report another association for a signer with write access, such as a private organization member (assumed, not checked), whose command would then be skipped with no word; keying the concurrency group by sender covers what it guarded there.
+  - A command naming no records, or both records and `all`, is refused on the pull request once the signer is checked, so a signer on a phone hears why; a manual run's bad `paths` still only prints, before the signer check.
+  - The run reacts to the comment once the signer is checked: a thumbs up when every record asked for was signed, a thumbs down otherwise, a partial sign-off included, beside the comment that lists what was refused[^github-comments]. A failed reaction only prints why. A run that ends before the signer check, or that a newer one of the same sender's replaced, reacts nothing.
+  - A comment's run and a manual run on the same pull request by the same person share one concurrency group, by the issue's number or the `pull-request` input and the sender's account ID.
+  - A command deleted while its run waits still runs, since the run reads the event, not the comment.
+  - **Rejected:** a reply `/okf verify` in a draft's review thread, for now. It runs on `pull_request_review_comment`, whose `GITHUB_REF` is `refs/pull/<n>/merge`, and an environment's branch rule is matched against `GITHUB_REF`, as GitHub's deployments page says, read on 2026-12-09, so the `main`-only environment never gives that run the app's secrets. Letting `refs/pull/*/merge` deploy would hand them to the pull request's own copy of the workflow, which this record rejects above. [#295] weighs a bridge, and a top-level `/okf verify <path>` covers one record meanwhile.
+  - **Rejected:** a reply to anyone who isn't a signer, which [#226] first planned; it would let anyone make the app comment, as the next bullet rules out.
 - **Every record it won't sign is listed in one comment on the pull request**, with why, once the signer is checked; a run that fails the branch, re-run or signer checks only prints why, so no one else can make the app comment on any issue or pull request; a sign-off that refuses nothing posts no comment, since the commit and the resolved threads show it; one that refuses any names the commit it made. `all` with no open draft review comment is refused the same way, not passed in silence.
 - **Only an open pull request is signed off**, so a run can't commit to a merged pull request's branch.
 - **A GitHub App's token makes the commit**[^okf-sign-off-yml], minted by `actions/create-github-app-token` with only contents and pull requests write.
@@ -104,8 +127,9 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - `npm audit signatures` then checks each package's registry signature, and its provenance where it has one. It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow, so it guards against a tampered download, not a bad publish.
   - **Rejected:** running the default branch's own okf, as `okf-check.yml` runs the repo's own, since a second checkout's `okf` is found differently in each repo.
 - **Forks are refused**: the app can't commit to a fork's branch, and the run won't write to one.
-- **One run at a time for each pull request**, so two never commit over each other; the commit goes only over the head the run read, by `expectedHeadOid`, so a branch moved on or force-pushed meanwhile fails the run, which says so on the pull request, listing the records it would have refused anyway, rather than being rewound[^sign-off-command].
-  - GitHub keeps only the newest run waiting in the group and cancels the one it replaces, which posts nothing. The README says to start it again.
+- **One run at a time for each person on each pull request**; the commit goes only over the head the run read, by `expectedHeadOid`, so a branch moved on or force-pushed meanwhile fails the run, which says so on the pull request, listing the records it would have refused anyway, rather than being rewound[^sign-off-command].
+  - GitHub keeps only the newest run waiting in a group and cancels the one it replaces, which posts nothing. The README says to start it again.
+  - The group is keyed by the sender too, which the review of [#226] added: with one group for the pull request, anyone's command, which starts a job since the `if` doesn't check the signer, would replace a signer's waiting run. Two people's runs may now overlap; each commits only over the head it read, so one whose branch moved on after its read is refused, asking them to try again.
 - **Merging records as drafts with no one there still works as before**: resolve the review thread, as [How okf-check.yml posts drafts as review comments](review-comments.md) says.
 
 ## Why
@@ -113,6 +137,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - A sign-off is the person's call (see [Who verifies a record](who-verifies.md)); naming the sender from GitHub's own event, gating on write access and the default branch's signer list, and refusing text no comment showed keeps it theirs.
 - Write access already lets someone commit a `verified` entry by hand, so a sign-off from GitHub is as trustworthy as write access, and no more.
 - A manual run is the smallest way to build the core on: no comment to parse, and only people with write access can start one.
+- A comment command is what a phone can do in one step, on the pull request the person is already reading; `issue_comment` runs the reviewed copy of the workflow, so it adds no way past the environment.
 
 ## Consequences
 
@@ -122,7 +147,9 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - The run's independent GitHub reads run together: the signer's access and line, the pull request, the run's start, the review threads, and then the records, beside the head's `package.json`.
 - The job asks `GITHUB_TOKEN` for nothing, with `permissions: {}`, since the app's token makes every call[^okf-sign-off-yml].
 - The run end to end against GitHub itself, rather than a fake, is [#257], which waits for a release.
-- Whether the GitHub mobile app can start a manual run with inputs is unchecked; the comment commands of [#226] cover the phone either way.
+- Whether the GitHub mobile app can start a manual run with inputs is unchecked; the comment command covers the phone either way.
+- Every comment on an issue or pull request starts a run of the caller, whose job is skipped unless it's a command; a command from a known account who isn't a signer starts a job that mints the app's token, then only prints why.
+- Between a caller adding `issue_comment` and running an `okf-version` that has the command, a command does nothing: an older `okf sign-off` exits `0` for any event but `workflow_dispatch`.
 
 ## Links
 
@@ -132,15 +159,18 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#208] — the dashboard issue, a later way to ask.
 - [#209] — comment commands and checkboxes, a later way to ask.
 - [#210] — the plan for signing off from GitHub, and its options.
-- [#226] — comment commands, part 2, which also ties a sign-off to the commit its comment was written for.
+- [#226] — comment commands, part 2, which settled the top-level `/okf verify` comment on 2026-12-09.
 - [#227] — the sign-off commit through GitHub's API, with no clone, which settled the in-memory sign-off and `createCommitOnBranch` on 2026-12-03.
 - [#228] — the pull request that built it, where the owner asked for its actions to be pinned by SHA.
 - [#233] — the first real run's empty client ID, which settled that the caller passes the secrets by name.
 - [#257] — the end-to-end run on a scratch pull request, once a release has the API commit.
+- [#295] — a reply in a draft's review thread, and tying a sign-off to the commit its comment was written for, moved out of [#226].
 - [Reuse workflows] — GitHub's page on passing secrets to a reusable workflow, read on 2026-12-02.
 - [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
 
 [^config]: `src/config.ts`, which reads `okf.signers`.
+
+[^github-comments]: `src/github-comments.ts`, the comment and the reaction on the conversation.
 
 [^github-contents]: `src/github-contents.ts`, the file reads and the commit through GitHub's API.
 
@@ -156,6 +186,8 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 
 [^sign-off-records]: `src/sign-off-records.ts`, the in-memory sign-off and its refusals.
 
+[^sign-off-request]: `src/sign-off-request.ts`, what a manual run or a comment asks.
+
 [^sign-off-yml]: `.github/workflows/sign-off.yml`, this repo's caller.
 
 [#57]: https://github.com/jjloneman/okf-tools/issues/57
@@ -169,5 +201,6 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [#228]: https://github.com/jjloneman/okf-tools/pull/228
 [#233]: https://github.com/jjloneman/okf-tools/issues/233
 [#257]: https://github.com/jjloneman/okf-tools/issues/257
+[#295]: https://github.com/jjloneman/okf-tools/issues/295
 [Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
 [probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716

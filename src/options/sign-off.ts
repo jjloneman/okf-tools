@@ -11,20 +11,25 @@ export type SignOffOptions = Record<string, never>;
 export const SIGN_OFF_USAGE = `usage: okf sign-off
 
 Signs a pull request's draft records off on behalf of the person who
-asked, from a manual run of the reusable okf-sign-off.yml workflow, in
-one commit through GitHub's API, with no checkout.
+asked, from a run of the reusable okf-sign-off.yml workflow, in one
+commit through GitHub's API, with no checkout.
+
+- A person asks with a manual run, or with a new comment on the pull
+  request whose first line is /okf verify all, or /okf verify and
+  records from the repo root split by commas.
 
 - It signs a record only when:
   - the person has write access, and okf.signers on the default
     branch maps their login, whatever its case, to the actor they
     sign as;
   - the run started from the default branch, and is a first attempt,
-    not a re-run;
+    not a re-run, and a comment's sender is its author;
   - the pull request is open, and its branch is in this repo;
   - the record has an open draft review comment from okf-check.yml,
     on the file its marker names and edited by no one but the bot,
     whose marker names the record's text at the head, posted or last
-    edited before the second the run started.
+    edited before the second the run started, or the command's comment
+    was posted.
 
 - It refuses every other record, and says why on the pull request,
   as it does when there's no open draft review comment for all;
@@ -39,7 +44,11 @@ one commit through GitHub's API, with no checkout.
   while the branch is still at the head it read them at, as the
   token's owner, signed by GitHub.
 
-- Any event but workflow_dispatch does nothing.
+- A comment's run reacts to it once the signer is checked: thumbs up
+  when every record asked for was signed, thumbs down otherwise.
+
+- Any other event, or a comment that isn't a new command on a pull
+  request, does nothing.
 
 It runs in GitHub Actions:
 
@@ -48,11 +57,11 @@ It runs in GitHub Actions:
   GITHUB_RUN_ATTEMPT.
 
 - The token needs contents: write to read the records and commit,
-  pull-requests: write to comment, and actions: read to see when the
-  run started. A GitHub App's token, since a commit made with
-  GITHUB_TOKEN starts no workflow.
+  pull-requests: write to comment and react, and actions: read to see
+  when a manual run started. A GitHub App's token, since a commit made
+  with GITHUB_TOKEN starts no workflow.
 
-- The run's inputs are pull-request, its number, and paths, the
+- A manual run's inputs are pull-request, its number, and paths, the
   records from the repo root split by commas, or all in any case.
 
 It exits 0 when it signs any record, or the event asks for none, and 1
