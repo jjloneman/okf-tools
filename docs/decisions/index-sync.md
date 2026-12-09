@@ -21,6 +21,9 @@ sources:
   - id: index-command
     resource: ../../src/index-command.ts
     title: src/index-command.ts, the okf index command
+  - id: index-item
+    resource: ../../src/index-item.ts
+    title: src/index-item.ts, reading one record line and its wrap
   - id: index-links
     resource: ../../src/index-links.ts
     title: src/index-links.ts, where a record line's link points
@@ -46,7 +49,7 @@ sources:
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T07:06:30Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T07:47:32Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
 ---
 
@@ -59,7 +62,16 @@ A bundle's `index.md` repeats each record's title and description on one line, s
 As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since [#200], `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts` (since [#222], `src/cli/index-command.ts`[^cli-index-command] and `src/cli/tags.ts`[^cli-tags]):
 
 - **Only record lines are rewritten:** a top-level list item that opens with a link to a record. Its link text becomes the `title`, escaped, or the file name with none; what follows becomes the `description` on one line, after the separator the line already uses.
-  - The target, anything indented under the line, the frontmatter (such as a root index's `okf_version`), headings, prose, fenced code, and every other line are kept as written.
+  - **A wrapped line is read whole** ([#270]), by `src/index-item.ts`[^index-item]: the lines a formatter such as Prettier wraps it onto, indented under it before any line that ends a paragraph in Markdown (a list item, a heading, a block quote, an HTML comment or fenced code), join it with single spaces, and the separator is read from the joined text, since Prettier can wrap right after it.
+    - Prettier wraps before any other `<`, such as inline HTML or an autolink, and before a `|`, so a line opening with one is a wrap; ending the wrap there would leave its text behind on every rewrite.
+    - A line is current when, joined with its wrap, it's what `okf index` would write; a current one is kept as written, so `okf index --check` and `index-entry-stale` agree on a wrapped index.
+    - A stale one is rewritten on one line, its wrap dropped, leaving the wrapping to the formatter, so the wrap an older `okf index` left under a line it rewrote goes too.
+    - A line of the person's own indented under a record line, with no blank line or list marker before it, is part of the item's paragraph in Markdown, so it's read as the wrap: it makes the line stale, and goes when the line is rewritten, as it does with a gone record's line, unless something else is indented under that.
+    - **Rejected:** counting a line current when its first line alone matches, to keep such a note; that also kept the leftover wrap the issue reports, with no finding.
+    - **Rejected:** writing the line wrapped at the formatter's width, which would mean reading `proseWrap` and print width from each repo's Prettier config; the formatter already rewraps a long line.
+    - **Rejected:** reading only the first line, as before [#270], which flagged every wrapped line as stale and left its wrap behind when rewriting it.
+    - An unindented (lazy) wrap, a tab under an item indented one space, and a wrapped tag meaning in the tag index aren't read whole; Prettier writes none of the first two.
+  - The target, anything else indented under the line, the frontmatter (such as a root index's `okf_version`), headings, prose, fenced code, and every other line are kept as written.
   - **Rejected:** regenerating the whole index, which would overwrite an index's own prose and headings, out of scope by the issue.
 - **Each run of consecutive record lines is sorted by title, ignoring case, then path**, so a grouped index keeps each record under the heading it's already in.
   - Two lines linking the same record rank level, so they stay in the order written, each with its own indented lines ([#243]).
@@ -104,6 +116,7 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 - [#243], which made two lines linking the same record keep their order
 - [#247], which dropped a gone line only where this index would list its record
 - [#256], which made every command find a path's index by one rule, over the indexes the bundle holds
+- [#270], which read a wrapped record line with the lines it wraps onto
 - [How a record's tags are laid out](tags-layout.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 
@@ -112,6 +125,8 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 [^index-nearest]: `src/index-nearest.ts`, the nearest held `index.md` to a path, up to the bundle that owns it.
 
 [^index-read]: `src/index-read.ts`, an index's body read into lines and runs of record lines.
+
+[^index-item]: `src/index-item.ts`, one record line, the lines it wraps onto, and the lines indented under it.
 
 [^index-links]: `src/index-links.ts`, the file a record line's link names.
 
@@ -137,3 +152,4 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 [#243]: https://github.com/jjloneman/okf-tools/issues/243
 [#247]: https://github.com/jjloneman/okf-tools/issues/247
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
+[#270]: https://github.com/jjloneman/okf-tools/issues/270

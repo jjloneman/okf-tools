@@ -368,7 +368,11 @@ An `index.md` line repeats its record's title and description, so the two drift 
 - **A record line is a top-level list item that opens with a link to a record:** `- [Title](file.md) - description`.
   - The link text becomes the record's `title`, escaped, or its file name when it has none.
   - What follows becomes the `description`, on one line, after the separator the line already uses, such as `-` or `—`.
-  - The link's target, and anything indented under the line, are kept.
+  - A line a formatter wrapped, such as Prettier with `proseWrap: "always"`, is read with the lines it wraps onto, each indented under it before any that ends a paragraph, such as a nested list, a heading, a block quote, an HTML comment, or fenced code, joined by single spaces.
+    - A line that already reads as its record does is kept as written, wrapped or not, so `okf index --check` and `index-entry-stale` pass on a wrapped index.
+    - A stale one is rewritten on one line, the lines it wrapped onto dropped, for the formatter to wrap again.
+    - So a note of your own under a record line needs a blank line or a list marker before it; a bare indented line is read as the line's wrap.
+  - The link's target, and anything else indented under the line, are kept.
 - **Each run of record lines is sorted by title, ignoring case**, so a grouped index keeps each record under the heading it's already in.
 - **A record no line lists is added** to the first run, or under the first heading when the index has none.
   - The index that lists a record is the nearest `index.md` the bundle holds in its folder or a folder above it, inside the bundle: one git would track that `okf.exclude` and a dot-folder don't leave out, the same index `okf check`'s index rules judge.
