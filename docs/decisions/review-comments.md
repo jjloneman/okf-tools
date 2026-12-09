@@ -37,7 +37,7 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T19:57:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T20:13:42Z }
 verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
 x-okf-restamp-reason: "a cited file changed for #226 to move the conversation's comment call to src/github-comments.ts, in nothing this record describes"
 ---
