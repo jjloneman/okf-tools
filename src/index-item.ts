@@ -1,0 +1,300 @@
+/*
+ * How `okf index` reads one record line of an index: a top-level list item
+ * that opens with a link to a record, the lines a formatter wrapped it onto,
+ * and the lines indented under it.
+ */
+
+import type { RecordItem } from "./index-read.ts";
+import type { IndexRecord } from "./index-sync.ts";
+import type { BodyLine, MaskedLine } from "./markdown.ts";
+
+import { resolveTarget } from "./index-links.ts";
+import { isRecordFileName } from "./repo-paths.ts";
+
+/** The named groups `ITEM_LINE` captures. */
+type ItemGroups = {
+  /**
+   * The list marker.
+   *
+   * @example "-"
+   */
+  bullet: string;
+
+  /**
+   * The spaces before the list marker.
+   *
+   * @example ""
+   */
+  indent: string;
+
+  /**
+   * The link text, as written.
+   *
+   * @example "What every export promises"
+   */
+  label: string;
+
+  /**
+   * What follows the link.
+   *
+   * @example " - Every export returns a fallback."
+   */
+  rest: string;
+
+  /**
+   * The link's target, as written.
+   *
+   * @example "package-promise.md"
+   */
+  target: string;
+};
+
+/**
+ * The default list marker and separator, for a record line with no
+ * separator, or an index with no record line.
+ */
+export const DEFAULT_STYLE = {
+  bullet: "-",
+  indent: "",
+  separator: " - ",
+} as const;
+
+/**
+ * A top-level list item opening with a link: its indent, marker, link text,
+ * target, and the rest of the line.
+ */
+const ITEM_LINE =
+  /^(?<indent> {0,3})(?<bullet>[*+-]) \[(?<label>(?:\\.|[^\\\]])*)\]\((?<target><[^<>\n]*>|[^\s()]+)\)(?<rest>.*)$/u;
+
+/** A separator at the start of what follows the link, such as ` - `. */
+const SEPARATOR = /^[\t ]+[:–—-][\t ]+|^:[\t ]+/u;
+
+/**
+ * A line that opens a block of its own, so a wrapped record line never
+ * continues onto it: a list item, a heading, a block quote, or an HTML
+ * comment, each of which ends a paragraph in Markdown.
+ *
+ * - Prettier never wraps a line so it opens with a list marker, a heading's
+ *   `#` or a `>`, so none of those is a wrap.
+ *
+ * - It does wrap before any other `<`, such as inline HTML or an autolink,
+ *   and before a `|`, which can't end a paragraph, so those are wraps.
+ */
+const BLOCK_START =
+  /^[\t ]*(?:(?:[*+-]|\d{1,9}[.)])(?:[\t ]|$)|#{1,6}(?:[\t ]|$)|>|<!--)/u;
+
+/**
+ * Join a record line and the lines it wraps onto as one line, each wrap a
+ * single space, so a wrapped line reads as the line it would be unwrapped.
+ */
+export function joinItemLines(params: {
+  /**
+   * The lines it wraps onto.
+   *
+   * @example `[{ content: "  onto a second line.", ending: "\n" }]`
+   */
+  continuation: readonly BodyLine[];
+
+  /** The record line. @example `{ content: "- [A](a.md) - Wraps", … }` */
+  line: BodyLine;
+}): string {
+  return params.continuation.reduce(
+    (text, { content }) => `${text.trimEnd()} ${content.trim()}`,
+    params.line.content
+  );
+}
+
+/**
+ * Read a line as a record line: a top-level list item opening with a link to
+ * a record, or to a gone Markdown file this index would list.
+ *
+ * @returns the item, with no record for a gone one, or `undefined` for any
+ * other line.
+ */
+export function readItem(params: {
+  /**
+   * Every record in the bundles, by its path.
+   *
+   * @example `new Map([["docs/decisions/a.md", { … }]])`
+   */
+  byPath: ReadonlyMap<string, IndexRecord>;
+
+  /**
+   * Whether a path from the repo root exists on disk.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
+  doesExist: (filePath: string) => boolean;
+
+  /**
+   * The index's folder from the repo root, `.` for the root.
+   *
+   * @example "docs/decisions"
+   */
+  indexDir: string;
+
+  /**
+   * Whether this index is the one that lists a path from the repo root.
+   *
+   * @example `(filePath) => findIndex(filePath) === indexPath`
+   */
+  isListedHere: (filePath: string) => boolean;
+
+  /** The line to read. @example `{ content: "- [A](a.md)", ending: "\n" }` */
+  line: BodyLine;
+}):
+  | ({
+      /**
+       * The record the line links to, or `undefined` for one that's gone.
+       *
+       * @example `undefined`
+       */
+      record: IndexRecord | undefined;
+
+      /**
+       * What follows the link on the line.
+       *
+       * @example " - Every export returns a fallback."
+       */
+      rest: string;
+    } & Omit<
+      RecordItem,
+      "children" | "continuation" | "read" | "record" | "separator"
+    >)
+  | undefined {
+  const { byPath, doesExist, indexDir, isListedHere, line } = params;
+  const groups = ITEM_LINE.exec(line.content)?.groups;
+
+  if (groups === undefined) {
+    return undefined;
+  }
+
+  // Every group is in the pattern, so a match has each one.
+  const { bullet, indent, rest, target } = groups as ItemGroups;
+  const linkedPath = resolveTarget({ indexDir, target });
+
+  if (linkedPath === undefined) {
+    return undefined;
+  }
+
+  const record = byPath.get(linkedPath);
+
+  // A record's name ends in `.md` exactly, so a gone `.MD` was never one,
+  // and neither was a gone `index.md` or `log.md`.
+  const isGone =
+    record === undefined &&
+    isRecordFileName(linkedPath) &&
+    !doesExist(linkedPath) &&
+    isListedHere(linkedPath);
+
+  if (record === undefined && !isGone) {
+    return undefined;
+  }
+
+  return { bullet, indent, record, rest, target };
+}
+
+/**
+ * Read a record line's separator from the line as it would be unwrapped,
+ * since a formatter may wrap it right after the separator, or the default.
+ */
+export function readSeparator(params: {
+  /**
+   * The lines it wraps onto.
+   *
+   * @example `[{ content: "  The first.", ending: "\n" }]`
+   */
+  continuation: readonly BodyLine[];
+
+  /** The record line. @example `{ content: "- [A](a.md) —", … }` */
+  line: BodyLine;
+
+  /** What follows the link on the line. @example " —" */
+  rest: string;
+}): string {
+  const { line, rest } = params;
+  const text = joinItemLines(params);
+  const unwrapped = text.slice(line.content.length - rest.length);
+
+  return SEPARATOR.exec(unwrapped)?.[0] ?? DEFAULT_STYLE.separator;
+}
+
+/**
+ * Take the lines indented under a record line, which belong to it and move
+ * with it when the run is sorted: first the lines it wraps onto, then the
+ * rest, from the first that opens a block of its own, such as fenced code.
+ */
+export function takeItemLines(params: {
+  /** The indent of the record line whose lines are taken. @example "" */
+  indent: string;
+
+  /**
+   * The body's lines.
+   *
+   * @example `[{ content: "  - A note.", ending: "\n", … }]`
+   */
+  lines: readonly MaskedLine[];
+
+  /** The index of the line after the record line. @example 1 */
+  start: number;
+}): {
+  /**
+   * The lines under it after the lines it wraps onto.
+   *
+   * @example `[{ content: "  - A note.", ending: "\n", … }]`
+   */
+  children: MaskedLine[];
+
+  /**
+   * The lines it wraps onto.
+   *
+   * @example `[{ content: "  onto a second line.", ending: "\n", … }]`
+   */
+  continuation: MaskedLine[];
+} {
+  const indented = takeChildren(params);
+  const wrapEnd = indented.findIndex(
+    (child) => child.masked !== child.content || BLOCK_START.test(child.content)
+  );
+  const continuation = indented.slice(0, wrapEnd < 0 ? undefined : wrapEnd);
+
+  return { children: indented.slice(continuation.length), continuation };
+}
+
+/** Take every line indented under a record line. */
+function takeChildren(params: {
+  /** The indent of the record line whose children are taken. @example "" */
+  indent: string;
+
+  /**
+   * The body's lines.
+   *
+   * @example `[{ content: "  - A note.", ending: "\n", … }]`
+   */
+  lines: readonly MaskedLine[];
+
+  /** The index of the line after the record line. @example 1 */
+  start: number;
+}): MaskedLine[] {
+  const { indent, lines, start } = params;
+  const children: MaskedLine[] = [];
+
+  for (
+    let next = lines[start];
+    next !== undefined;
+    next = lines[start + children.length]
+  ) {
+    const { content } = next;
+
+    if (
+      content.trim() === "" ||
+      content.length - content.trimStart().length <= indent.length
+    ) {
+      break;
+    }
+
+    children.push(next);
+  }
+
+  return children;
+}

@@ -27,9 +27,9 @@ import { readPieces } from "./index-read.ts";
 import {
   addMissingRecords,
   compareRecords,
+  isItemCurrent,
   TAG_INDEX_END,
   TAG_INDEX_START,
-  writeItemLine,
   writePieces,
 } from "./index-write.ts";
 import { findBodyStart, maskFences } from "./markdown.ts";
@@ -231,14 +231,18 @@ export function findIndexDrift(params: SyncIndexParams):
     return piece.items.flatMap((item): IndexDrift[] => {
       const recordPath = item.record.path;
 
-      if (item.read === undefined) {
+      const { read } = item;
+
+      if (read === undefined) {
         return [{ kind: "missing", line: undefined, recordPath }];
       }
 
-      const line = toLine(item.read.offset);
+      const line = toLine(read.offset);
 
+      // The same test `okf index` keeps a line by, so `--check` and the rule
+      // agree on a wrapped line.
       return [
-        ...(writeItemLine(item) === item.read.line.content
+        ...(isItemCurrent({ ...item, read })
           ? []
           : [{ kind: "stale" as const, line, recordPath }]),
         ...(item === firstOut
