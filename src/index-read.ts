@@ -1,7 +1,7 @@
 /*
  * How `okf index` reads an index's body: into lines kept as written and runs
  * of record lines, each a top-level list item that opens with a link to a
- * record, with the lines indented under it.
+ * record, with the lines indented under it, each read by `index-item.ts`.
  *
  * - The tag index is kept as one piece, its lines as written, which
  *   `index-write.ts` lists afresh, so reading imports nothing from writing.
@@ -14,9 +14,9 @@
 import type { IndexRecord } from "./index-sync.ts";
 import type { BodyLine, MaskedLine } from "./markdown.ts";
 
+import { readItem, readSeparator, takeItemLines } from "./index-item.ts";
 import { resolveTarget } from "./index-links.ts";
 import { splitLines, splitMaskedLines } from "./markdown.ts";
-import { isRecordFileName } from "./repo-paths.ts";
 
 /**
  * A piece of the body: a line kept as is, text kept as is, the tag index, or
@@ -98,7 +98,10 @@ export type BodyPiece =
       kind: "run";
     };
 
-/** One record line, and the lines indented under it. */
+/**
+ * One record line, the lines it wraps onto, and the lines indented under
+ * it.
+ */
 export type RecordItem = {
   /**
    * The list marker.
@@ -108,11 +111,21 @@ export type RecordItem = {
   bullet: string;
 
   /**
-   * The lines indented under it, kept as written.
+   * The lines indented under it after the lines it wraps onto, kept as
+   * written.
    *
    * @example `[{ content: "  - A note.", ending: "\n" }]`
    */
   children: BodyLine[];
+
+  /**
+   * The lines it wraps onto, such as a formatter's, read as part of it: the
+   * lines indented under it before any that opens a block of its own, such
+   * as a nested list, a heading, or fenced code.
+   *
+   * @example `[{ content: "  wraps onto a second line.", ending: "\n" }]`
+   */
+  continuation: BodyLine[];
 
   /**
    * The spaces before the list marker.
@@ -159,61 +172,6 @@ export type RecordItem = {
   target: string;
 };
 
-/** The named groups `ITEM_LINE` captures. */
-type ItemGroups = {
-  /**
-   * The list marker.
-   *
-   * @example "-"
-   */
-  bullet: string;
-
-  /**
-   * The spaces before the list marker.
-   *
-   * @example ""
-   */
-  indent: string;
-
-  /**
-   * The link text, as written.
-   *
-   * @example "What every export promises"
-   */
-  label: string;
-
-  /**
-   * What follows the link.
-   *
-   * @example " - Every export returns a fallback."
-   */
-  rest: string;
-
-  /**
-   * The link's target, as written.
-   *
-   * @example "package-promise.md"
-   */
-  target: string;
-};
-
-/**
- * The default list marker and separator, for a record line with no
- * separator, or an index with no record line.
- */
-export const DEFAULT_STYLE = {
-  bullet: "-",
-  indent: "",
-  separator: " - ",
-} as const;
-
-/**
- * A top-level list item opening with a link: its indent, marker, link text,
- * target, and the rest of the line.
- */
-const ITEM_LINE =
-  /^(?<indent> {0,3})(?<bullet>[*+-]) \[(?<label>(?:\\.|[^\\\]])*)\]\((?<target><[^<>\n]*>|[^\s()]+)\)(?<rest>.*)$/u;
-
 /** Any list item, nested or numbered, opening with a link: its target. */
 const LINKED_LINE =
   /^[\t ]*(?:[*+-]|\d{1,9}[.)])[\t ]+\[(?:\\.|[^\\\]])*\]\((?<target><[^<>\n]*>|[^\s()]+)\)/u;
@@ -228,9 +186,6 @@ export function findLinkedTarget(content: string): number | undefined {
 
 /** `LINKED_LINE` with where each group starts and ends. */
 const LINKED_TARGET = new RegExp(LINKED_LINE, "du");
-
-/** A separator at the start of what follows the link, such as ` - `. */
-const SEPARATOR = /^[\t ]+[:–—-][\t ]+|^:[\t ]+/u;
 
 /**
  * Read the body into pieces: lines kept as written, runs of record lines,
@@ -360,21 +315,27 @@ export function readPieces(params: {
       continue;
     }
 
-    const children = takeChildren({ indent: item.indent, lines, start: next });
+    const { children, continuation } = takeItemLines({
+      indent: item.indent,
+      lines,
+      start: next,
+    });
+    const indented = [...continuation, ...children];
 
-    next += children.length;
+    next += indented.length;
 
-    for (const child of children) {
+    for (const child of indented) {
       addLinkedKey(child);
       offset += child.content.length + child.ending.length;
     }
 
-    // A gone record's line goes, but what's written under it is the
-    // person's own, so a line with any is kept as it is.
+    // A gone record's line goes, with the lines it wraps onto, but what's
+    // written under it is the person's own, so a line with any is kept as
+    // it is.
     if (item.record === undefined && children.length > 0) {
       pieces.push(
         { kind: "line", line },
-        ...children.map((child) => ({ kind: "line" as const, line: child }))
+        ...indented.map((child) => ({ kind: "line" as const, line: child }))
       );
       continue;
     }
@@ -392,14 +353,18 @@ export function readPieces(params: {
       pieces.push(run);
     }
 
-    run.ending = (children.at(-1) ?? line).ending;
+    run.ending = (indented.at(-1) ?? line).ending;
 
     if (item.record !== undefined) {
+      const { rest, ...style } = item;
+
       run.items.push({
-        ...item,
+        ...style,
         children,
+        continuation,
         read: { line, offset: lineStart },
         record: item.record,
+        separator: readSeparator({ continuation, line, rest }),
       });
     }
   }
@@ -411,92 +376,6 @@ export function readPieces(params: {
     pieces: pieces.filter(
       (piece) => piece.kind !== "run" || piece.items.length
     ),
-  };
-}
-
-/**
- * Read a line as a record line: a top-level list item opening with a link to
- * a record, or to a gone Markdown file this index would list.
- *
- * @returns the item, with no record for a gone one, or `undefined` for any
- * other line.
- */
-function readItem(params: {
-  /**
-   * Every record in the bundles, by its path.
-   *
-   * @example `new Map([["docs/decisions/a.md", { … }]])`
-   */
-  byPath: ReadonlyMap<string, IndexRecord>;
-
-  /**
-   * Whether a path from the repo root exists on disk.
-   *
-   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
-   */
-  doesExist: (filePath: string) => boolean;
-
-  /**
-   * The index's folder from the repo root, `.` for the root.
-   *
-   * @example "docs/decisions"
-   */
-  indexDir: string;
-
-  /**
-   * Whether this index is the one that lists a path from the repo root.
-   *
-   * @example `(filePath) => findIndex(filePath) === indexPath`
-   */
-  isListedHere: (filePath: string) => boolean;
-
-  /** The line to read. @example `{ content: "- [A](a.md)", ending: "\n" }` */
-  line: BodyLine;
-}):
-  | ({
-      /**
-       * The record the line links to, or `undefined` for one that's gone.
-       *
-       * @example `undefined`
-       */
-      record: IndexRecord | undefined;
-    } & Omit<RecordItem, "children" | "read" | "record">)
-  | undefined {
-  const { byPath, doesExist, indexDir, isListedHere, line } = params;
-  const groups = ITEM_LINE.exec(line.content)?.groups;
-
-  if (groups === undefined) {
-    return undefined;
-  }
-
-  // Every group is in the pattern, so a match has each one.
-  const { bullet, indent, rest, target } = groups as ItemGroups;
-  const linkedPath = resolveTarget({ indexDir, target });
-
-  if (linkedPath === undefined) {
-    return undefined;
-  }
-
-  const record = byPath.get(linkedPath);
-
-  // A record's name ends in `.md` exactly, so a gone `.MD` was never one,
-  // and neither was a gone `index.md` or `log.md`.
-  const isGone =
-    record === undefined &&
-    isRecordFileName(linkedPath) &&
-    !doesExist(linkedPath) &&
-    isListedHere(linkedPath);
-
-  if (record === undefined && !isGone) {
-    return undefined;
-  }
-
-  return {
-    bullet,
-    indent,
-    record,
-    separator: SEPARATOR.exec(rest)?.[0] ?? DEFAULT_STYLE.separator,
-    target,
   };
 }
 
@@ -544,45 +423,4 @@ function readLinkedKey(params: {
     (byPath.has(linkedPath) || doesExist(linkedPath))
     ? linkedPath.toLowerCase()
     : undefined;
-}
-
-/**
- * Take the lines indented under a record line: they belong to it, and move
- * with it when the run is sorted.
- */
-function takeChildren(params: {
-  /** The indent of the record line whose children are taken. @example "" */
-  indent: string;
-
-  /**
-   * The body's lines.
-   *
-   * @example `[{ content: "  - A note.", ending: "\n", … }]`
-   */
-  lines: readonly MaskedLine[];
-
-  /** The index of the line after the record line. @example 1 */
-  start: number;
-}): MaskedLine[] {
-  const { indent, lines, start } = params;
-  const children: MaskedLine[] = [];
-
-  for (
-    let next = lines[start];
-    next !== undefined;
-    next = lines[start + children.length]
-  ) {
-    const { content } = next;
-
-    if (
-      content.trim() === "" ||
-      content.length - content.trimStart().length <= indent.length
-    ) {
-      break;
-    }
-
-    children.push(next);
-  }
-
-  return children;
 }

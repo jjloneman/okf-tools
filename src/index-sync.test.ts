@@ -325,6 +325,31 @@ describe("findIndexDrift", () => {
     ).toStrictEqual({ drift: [], isOk: true });
   });
 
+  test.each([
+    {
+      description:
+        "finds nothing in a wrapped line that says what its record does",
+      drift: [],
+      text: "# Decisions\n\n- [A](a.md) - The\n  first.\n- [B](b.md) - The second.\n",
+    },
+    {
+      description: "names a stale wrapped line once, at its first line",
+      drift: [{ kind: "stale", line: 3, recordPath: A.path }],
+      text: "# Decisions\n\n- [A](a.md) - The first. And more.\n  And more.\n- [B](b.md) - The second.\n",
+    },
+  ])("$description", ({ drift, text }) => {
+    // When/Then - the drift okf index --check would see
+    expect(
+      findIndexDrift({
+        doesExist: () => false,
+        findIndex: listOnly([A, B]),
+        indexPath: INDEX_PATH,
+        records: [A, B],
+        text,
+      })
+    ).toStrictEqual({ drift, isOk: true });
+  });
+
   test("names the line that sorts before the line above it", () => {
     // Given - a run written as B, C, A
     const text = sync("", {

@@ -9,7 +9,7 @@ import type { BodyPiece, RecordItem } from "./index-read.ts";
 import type { IndexRecord } from "./index-sync.ts";
 import type { BodyLine } from "./markdown.ts";
 
-import { DEFAULT_STYLE } from "./index-read.ts";
+import { DEFAULT_STYLE, joinItemLines } from "./index-item.ts";
 
 /** An ATX heading, which a first list of records is added under. */
 const HEADING_LINE = /^ {0,3}#{1,6}(?:[\t ]|$)/u;
@@ -76,6 +76,7 @@ export function addMissingRecords(params: {
   const items = missing.map((record) => ({
     bullet: style.bullet,
     children: [],
+    continuation: [],
     indent: style.indent,
     read: undefined,
     record,
@@ -146,6 +147,31 @@ export function compareRecords(left: IndexRecord, right: IndexRecord): number {
   return left.path < right.path ? -1 : 1;
 }
 
+/**
+ * Whether a record line, joined with the lines it wraps onto, already says
+ * what `okf index` would write, so it's kept as written, wrap and all, and a
+ * formatter's wrapping, such as Prettier's, never reads as stale.
+ *
+ * - The line alone never counts when it wraps onto more, so a wrap an older
+ *   `okf index` left under a line it rewrote is stale, and goes.
+ */
+export function isItemCurrent(
+  item: {
+    /**
+     * The line as written, and where it starts in the body.
+     *
+     * @example `{ line: { content: "- [A](a.md)", … }, offset: 9 }`
+     */
+    read: NonNullable<RecordItem["read"]>;
+  } & RecordItem
+): boolean {
+  const { continuation, read } = item;
+
+  return (
+    writeItemLine(item) === joinItemLines({ continuation, line: read.line })
+  );
+}
+
 /** Write a record's line from its frontmatter, in the line's own style. */
 export function writeItemLine(item: RecordItem): string {
   const { bullet, indent, record, separator, target } = item;
@@ -198,7 +224,7 @@ export function writePieces(params: {
         items: piece.items,
         toRecord: (item) => item.record,
       }).flatMap((item) => [
-        writeItemLine(item),
+        ...writeItemLines(item),
         ...item.children.map((child) => child.content),
       ]);
 
@@ -368,4 +394,17 @@ function toTarget(params: {
     .replaceAll("?", "%3F");
 
   return /[\s()<>]/u.test(target) ? `<${target}>` : target;
+}
+
+/**
+ * Write a record's lines: as written when they're current, the lines it
+ * wraps onto included, or else rewritten on one line, leaving the wrapping
+ * to the formatter.
+ */
+function writeItemLines(item: RecordItem): string[] {
+  const { continuation, read } = item;
+
+  return read !== undefined && isItemCurrent({ ...item, read })
+    ? [read.line, ...continuation].map((line) => line.content)
+    : [writeItemLine(item)];
 }

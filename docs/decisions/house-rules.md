@@ -57,7 +57,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T07:40:55Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
 ---
 
@@ -104,6 +104,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - **The index rules judge an index against what `okf index` would write**, so running it clears them all.
   - Both find a record's index by the same rule, `src/index-nearest.ts`[^index-nearest]: the nearest `index.md` the bundle holds, so an index git ignores or `okf.exclude` leaves out is never the one a finding asks for ([#256]).
   - "A description that differs" covers the title too, since `okf index` rewrites both.
+  - A line a formatter wrapped is judged with the lines it wraps onto, by the same test `okf index` keeps a line by, so a wrapped line that reads as its record does passes `index-entry-stale` and `okf index --check` alike ([#270], see [How okf index keeps an index.md in step with its records](index-sync.md)).
   - A line whose record is gone is `W115`'s, which already reports a link in an `index.md` to nothing.
   - Each is reported on the record, naming its index line, since a change to the record is what usually puts its line out of date, and `--changed` reports only on what a branch changed.
     - **Rejected:** reporting a stale or misordered line on the index, where the fix goes. A branch that retitles a record leaves the index alone, so `--changed` would drop the finding.
@@ -145,6 +146,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#221] — the split of `src/house-rules.ts`, which moved reading `okf.rules` to `src/house-rules-config.ts`.
 - [#245] — the rules' names listed once, in `src/house-rules-config.ts`, so it imports nothing from `src/house-rules.ts`.
 - [#256] — the index rules find a record's index by the rule `okf index` follows, over the indexes the bundle holds.
+- [#270] — the index rules read a wrapped index line with the lines it wraps onto.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -187,3 +189,4 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#221]: https://github.com/jjloneman/okf-tools/issues/221
 [#245]: https://github.com/jjloneman/okf-tools/issues/245
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
+[#270]: https://github.com/jjloneman/okf-tools/issues/270
