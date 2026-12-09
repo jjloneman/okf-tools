@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { VERIFIED_BY } from "#test/repo";
+import { BODY, record, VERIFIED_BY } from "#test/records";
 
 import { verifyRecord } from "./edit.ts";
 import { findSignOffProblem, signOffRecord } from "./sign-off.ts";
@@ -8,16 +8,8 @@ import { findSignOffProblem, signOffRecord } from "./sign-off.ts";
 /** The time each sign-off writes as `verified.at`. */
 const AT = "2026-11-28T09:00:00Z";
 
-/** A record body that follows the frontmatter. */
-const BODY = "\n# Title\n\nBody text.\n";
-
 /** The `generated` line every record in these tests holds. */
 const GENERATED = "generated: { by: claude-code/x, at: 2026-11-27T09:00:00Z }";
-
-/** Build a fabricated record from its frontmatter lines. */
-function record(frontmatter: readonly string[]): string {
-  return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
-}
 
 describe("signOffRecord", () => {
   test("takes out the reason the last re-stamp gave", () => {

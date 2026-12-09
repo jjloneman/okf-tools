@@ -3,26 +3,14 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useCheck } from "#test/check";
+import { CONCEPT_A, ROOT_INDEX } from "#test/records";
 import { record, VERIFIED_BY } from "#test/repo";
+import { CITING, GENERATED_LINE } from "#test/source-history";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 
 /** The current test's scratch repo and `okf check` runner. */
 const { check, errors, infos, repo } = useCheck();
-
-/** A valid root `index.md`. */
-const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
-
-/** A record generated in 2026 that cites `src/a.ts`. */
-const CITING = record([
-  "type: Decision",
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-  "sources: [{ resource: ../src/a.ts }]",
-]);
-
-/** A `generated` from 2026-10-01. */
-const GENERATED_LINE =
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }";
 
 /** A record signed off in 2026 that cites `src/a.ts`. */
 const SIGNED = record([
@@ -32,9 +20,6 @@ const SIGNED = record([
   `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T13:30:00Z }`,
   "sources: [{ resource: ../src/a.ts }]",
 ]);
-
-/** A record no rule finds anything in. */
-const CONCEPT = record(["type: Decision", 'title: "A"']);
 
 describe("runCheck on cited sources", () => {
   test("names the cited source a branch changed under a re-stamped draft", () => {
@@ -477,7 +462,7 @@ describe("runCheck on cited sources", () => {
         "sources: [{ resource: ../src/b.ts }]",
       ])
     );
-    repo.write("kb/c.md", CONCEPT);
+    repo.write("kb/c.md", CONCEPT_A);
     repo.commitAll("add the records");
     repo.git("switch", "--quiet", "-c", "edit");
     repo.write("src/a.ts", "a2\n");
@@ -525,7 +510,7 @@ describe("runCheck on cited sources", () => {
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
-    repo.write("kb/b.md", CONCEPT);
+    repo.write("kb/b.md", CONCEPT_A);
     repo.git("add", "--", "kb/index.md", "kb/b.md");
 
     // When - checking only what changed
@@ -544,7 +529,7 @@ describe("runCheck on cited sources", () => {
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
-    repo.write("kb/b.md", CONCEPT);
+    repo.write("kb/b.md", CONCEPT_A);
     repo.commitAll("add the record");
     const tree = repo.git("rev-parse", "HEAD^{tree}").trim();
     repo.write("b.md", "b\n");

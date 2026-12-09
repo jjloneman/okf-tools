@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { record, useTestRepo } from "#test/repo";
+import { ROOT_INDEX } from "#test/records";
+import { useTestRepo } from "#test/repo";
+import { CITING } from "#test/source-history";
 
 import { runCheck } from "./check.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -28,16 +30,9 @@ const { repo } = useTestRepo();
 describe("runCheck when git can't read a record's past frontmatter", () => {
   test("says so, and skips the record", () => {
     // Given - a record, then its source changed
-    repo.write("kb/index.md", '---\nokf_version: "0.3"\n---\n# KB\n');
+    repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
-    repo.write(
-      "kb/a.md",
-      record([
-        "type: Decision",
-        "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-        "sources: [{ resource: ../src/a.ts }]",
-      ])
-    );
+    repo.write("kb/a.md", CITING);
     repo.commitAll("add the record");
     repo.write("src/a.ts", "a2\n");
     repo.commitAll("edit a");

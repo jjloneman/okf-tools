@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
 
+import { record } from "#test/records";
+
 import type { FieldWrite } from "./fields.ts";
 
 import { removeField, writeFields } from "./fields.ts";
-
-/** A record body that follows the frontmatter. */
-const BODY = "\n# Title\n\nBody text.\n";
 
 /** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "edit the record by hand";
@@ -26,11 +25,6 @@ const DEPRECATE: readonly FieldWrite[] = [
 const STALE_AFTER: readonly FieldWrite[] = [
   { after: "verified", key: "stale_after", value: STALE },
 ];
-
-/** Build a fabricated record from its frontmatter lines. */
-function record(frontmatter: readonly string[]): string {
-  return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
-}
 
 describe("writeFields", () => {
   test.each([

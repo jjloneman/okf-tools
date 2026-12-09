@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
+import { STAMP_BY } from "#test/records";
 import { draftRecord } from "#test/repo";
 
 import { EXIT_CODES } from "../exit-codes.ts";
@@ -19,7 +20,7 @@ describe("run as okf touch", () => {
         "touch",
         "docs/decisions/a.md",
         "--by",
-        "claude-code/2.2.0",
+        STAMP_BY,
         "--reason",
         "-h",
       ],

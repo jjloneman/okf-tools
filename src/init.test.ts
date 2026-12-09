@@ -14,11 +14,11 @@ import path from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
-import { EMPTY_PACKAGE_JSON } from "#test/repo";
+import { DRIVER, LINES, MERGE_SET } from "#test/init";
+import { EMPTY_PACKAGE_JSON, readGitConfig } from "#test/repo";
 
 import { AGENT_BLOCK, BLOCK_END, BLOCK_START } from "./agent-block.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
-import { MERGE_DRIVER_ARGUMENTS } from "./merge-config.ts";
 import { SKILL_MARKER_PREFIX, skillFilePath, SKILLS } from "./skills.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
@@ -33,29 +33,11 @@ const SKILL_PATHS = SKILLS.map(({ name }) => skillFilePath(name));
 /** The record skill's `SKILL.md`, which the tests change alone. */
 const RECORD_PATH = skillFilePath("okf-record");
 
-/** The driver `okf init` sets in a repo that doesn't hold okf's source. */
-const DRIVER = `if node_modules/.bin/okf --version >/dev/null 2>&1; then node_modules/.bin/okf ${MERGE_DRIVER_ARGUMENTS}; else git merge-file --marker-size=%L -L %X -L %S -L %Y %A %O %B; fi`;
-
-/** The `.gitattributes` `okf init` writes for `docs/decisions` alone. */
-const LINES = [
-  "# okf:start",
-  "# Written by `okf init` from @jjloneman/okf-tools, so git merges the records with `okf merge-driver`. Run it again to refresh these lines.",
-  "docs/decisions/**/*.md merge=okf",
-  "# okf:end",
-  "",
-].join("\n");
-
 /** What `okf init` says of a current `.gitattributes` and git config. */
 const MERGE_CURRENT = [
   "[okf] .gitattributes's okf lines are up to date.",
   "[okf] This clone's merge.okf.driver is up to date.",
   "[okf] This clone's merge.okf.name is up to date.",
-];
-
-/** What `okf init` says when it sets the clone's git config. */
-const MERGE_SET = [
-  "[okf] Set merge.okf.driver in this clone's git config.",
-  "[okf] Set merge.okf.name in this clone's git config.",
 ];
 
 /** A block an older version wrote. */
@@ -69,15 +51,6 @@ beforeEach(() => {
 function installSkills(): void {
   for (const { name, text } of SKILLS) {
     repo.write(skillFilePath(name), text);
-  }
-}
-
-/** Read a git config value from the scratch repo, or `undefined`. */
-function readConfig(key: string): string | undefined {
-  try {
-    return repo.git("config", "--get", key).trim();
-  } catch {
-    return undefined;
   }
 }
 
@@ -147,8 +120,10 @@ describe("okf init", () => {
       expect(repo.read(skillFilePath(name))).toBe(text);
     }
     expect(repo.read(".gitattributes")).toBe(LINES);
-    expect(readConfig("merge.okf.name")).toBe("okf sign-off stamps");
-    expect(readConfig("merge.okf.driver")).toBe(DRIVER);
+    expect(readGitConfig({ key: "merge.okf.name", repo })).toBe(
+      "okf sign-off stamps"
+    );
+    expect(readGitConfig({ key: "merge.okf.driver", repo })).toBe(DRIVER);
   });
 
   test("keeps every other key, the layout, and the file's own rules", async () => {

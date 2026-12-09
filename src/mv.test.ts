@@ -9,10 +9,11 @@ import {
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { record, useTestRepo } from "#test/repo";
+import { useClock, useOutput } from "#test/output";
+import { MOVE_FROM, STAMP_AT, STAMP_BY } from "#test/records";
+import { isRoot, record, useTestRepo } from "#test/repo";
 
 import type { MvOptions } from "./options/mv.ts";
-import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -57,14 +58,10 @@ vi.mock(import("node:fs"), async (importOriginal) => {
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** The time the fake clock is set to, so every `generated.at` reads it. */
-const AT = "2026-11-25T10:00:00Z";
+/** The lines each run prints, emptied before each test, and their output. */
+const { errors, infos, output } = useOutput();
 
-/** The producer each run is given as its `by`, written as `generated.by`. */
-const BY = "claude-code/2.2.0";
-
-/** The record every test moves, unless it says otherwise. */
-const FROM = "docs/decisions/a.md";
+useClock(STAMP_AT);
 
 /** The decisions bundle's root index, declared v0.3. */
 const INDEX =
@@ -111,37 +108,15 @@ const LOG = "# Log\n\n## 2026-11-01\n\n- Added [A](a.md).\n";
 /** A README outside the bundles, linking the moved record on line 3. */
 const README = "# Project\n\nSee [A](docs/decisions/a.md).\n";
 
-/** Root can write a read-only file, so a write can't fail for it. */
-const isRoot = process.getuid?.() === 0;
-
-/** The run's error lines, cleared before each test. */
-let errors: string[];
-
-/** The run's info and data lines, cleared before each test. */
-let infos: string[];
-
 beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.useFakeTimers({ now: new Date(AT), toFake: ["Date"] });
   repo.write("docs/decisions/index.md", INDEX);
   repo.write("docs/references/index.md", '---\nokf_version: "0.3"\n---\n# R\n');
-  repo.write(FROM, A);
+  repo.write(MOVE_FROM, A);
 });
 
 afterEach(() => {
   disk.failRenameFrom = undefined;
-  vi.useRealTimers();
 });
-
-/** An output that collects its lines, with no prefix. */
-function collectOutput(): Output {
-  return {
-    data: (text) => infos.push(text),
-    error: (message) => errors.push(message),
-    info: (message) => infos.push(message),
-  };
-}
 
 /** Whether a path in the repo exists. */
 function exists(filePath: string): boolean {
@@ -167,7 +142,7 @@ function mv(
     bundleDirs: ["docs/decisions", "docs/references"],
     cwd: repo.root,
     excludeGlobs,
-    output: collectOutput(),
+    output,
     repoRoot: repo.root,
   };
 
@@ -175,8 +150,8 @@ function mv(
     context,
     options: {
       bundles: [],
-      by: BY,
-      from: FROM,
+      by: STAMP_BY,
+      from: MOVE_FROM,
       isDryRun: false,
       shouldDraft: false,
       to: "docs/decisions/sub/a.md",
@@ -185,11 +160,11 @@ function mv(
   });
 }
 
-/** Re-stamp a record's `generated` line for `BY` at `AT`. */
+/** Re-stamp a record's `generated` line for `STAMP_BY` at `STAMP_AT`. */
 function restamped(text: string): string {
   return text.replace(
     "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-    `generated: { by: ${BY}, at: ${AT} }`
+    `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`
   );
 }
 
@@ -217,7 +192,7 @@ describe("runMv", () => {
         "Rewrote docs/decisions/index.md.",
         "Rewrote docs/decisions/log.md.",
       ]);
-      expect(exists(FROM)).toBe(false);
+      expect(exists(MOVE_FROM)).toBe(false);
       expect(repo.read("docs/decisions/sub/a.md")).toBe(
         restamped(A)
           .replace("../../src/x.ts", "../../../src/x.ts")
@@ -298,7 +273,7 @@ describe("runMv", () => {
         "README.md:3 links to docs/decisions/a.md from outside the bundles; change it by hand.",
         "Dry run: nothing was written.",
       ]);
-      expect(repo.read(FROM)).toBe(A);
+      expect(repo.read(MOVE_FROM)).toBe(A);
       expect(repo.read("docs/decisions/b.md")).toBe(B);
       expect(exists("docs/decisions/sub/a.md")).toBe(false);
     });
@@ -355,7 +330,7 @@ describe("runMv", () => {
       'title: "A"',
       'description: "About A."',
     ]);
-    repo.write(FROM, lone);
+    repo.write(MOVE_FROM, lone);
 
     // When - renaming it in its folder
     const code = mv({ to: "docs/decisions/c.md" });
@@ -487,7 +462,7 @@ describe("runMv", () => {
       // Then - why, and nothing moved
       expect(code).toBe(EXIT_CODES.failure);
       expect(errors[0]).toBe(reason);
-      expect(repo.read(FROM)).toBe(A);
+      expect(repo.read(MOVE_FROM)).toBe(A);
     });
 
     test.each([
@@ -495,7 +470,7 @@ describe("runMv", () => {
         description: "a source with no frontmatter",
         reason: "docs/decisions/a.md has no frontmatter block.",
         setUp: (): void => {
-          repo.write(FROM, "# A\n");
+          repo.write(MOVE_FROM, "# A\n");
         },
         to: "docs/decisions/c.md",
       },
@@ -503,7 +478,7 @@ describe("runMv", () => {
         description: "a destination that's the source",
         reason: "docs/decisions/a.md is already there.",
         setUp: (): void => undefined,
-        to: FROM,
+        to: MOVE_FROM,
       },
       {
         description: "a destination that differs only in case",
@@ -597,7 +572,7 @@ describe("runMv", () => {
     ])("refuses $description", ({ reason, setUp, to }) => {
       // Given - the bundle so
       setUp();
-      const before = repo.read(FROM);
+      const before = repo.read(MOVE_FROM);
 
       // When - moving the record
       const code = mv({ to });
@@ -606,7 +581,7 @@ describe("runMv", () => {
       expect(code).toBe(EXIT_CODES.failure);
       expect(errors).toStrictEqual([reason, "Nothing was written."]);
       expect(infos).toStrictEqual([]);
-      expect(repo.read(FROM)).toBe(before);
+      expect(repo.read(MOVE_FROM)).toBe(before);
       expect(exists("docs/decisions/c.md")).toBe(false);
     });
 
@@ -623,7 +598,7 @@ describe("runMv", () => {
         expect.stringMatching(/^Couldn't list the files git tracks: /u),
         "Nothing was written.",
       ]);
-      expect(repo.read(FROM)).toBe(A);
+      expect(repo.read(MOVE_FROM)).toBe(A);
     });
   });
 
@@ -647,7 +622,7 @@ describe("runMv", () => {
           /^Couldn't move docs\/decisions\/a\.md to docs\/decisions\/c\.md: [\s\S]*index\.lock[\s\S]*\nNothing was written\.$/u
         ),
       ]);
-      expect(repo.read(FROM)).toBe(A);
+      expect(repo.read(MOVE_FROM)).toBe(A);
       expect(repo.read("docs/decisions/b.md")).toBe(B);
     });
 
@@ -668,7 +643,7 @@ describe("runMv", () => {
             /^Couldn't move docs\/decisions\/a\.md to docs\/decisions\/sub\/a\.md: EACCES[^\n]*\nNothing was written\.$/u
           ),
         ]);
-        expect(repo.read(FROM)).toBe(A);
+        expect(repo.read(MOVE_FROM)).toBe(A);
         expect(repo.read("docs/decisions/b.md")).toBe(B);
       } finally {
         chmodSync(folder, 0o755);
@@ -691,7 +666,7 @@ describe("runMv", () => {
             /^Couldn't write docs\/decisions\/b\.md: EACCES[^\n]*\nNo files changed\.\nThe record is back at docs\/decisions\/a\.md\.$/u
           ),
         ]);
-        expect(repo.read(FROM)).toBe(A);
+        expect(repo.read(MOVE_FROM)).toBe(A);
         expect(exists("docs/decisions/c.md")).toBe(false);
         expect(repo.read("docs/decisions/b.md")).toBe(B);
         expect(repo.read("docs/decisions/index.md")).toBe(INDEX);
@@ -719,7 +694,7 @@ describe("runMv", () => {
               /^Couldn't write docs\/decisions\/b\.md: EACCES[^\n]*\nNo files changed\.\nCouldn't move docs\/decisions\/c\.md to docs\/decisions\/a\.md: EIO: i\/o error, rename; it's left at docs\/decisions\/c\.md\.$/u
             ),
           ]);
-          expect(exists(FROM)).toBe(false);
+          expect(exists(MOVE_FROM)).toBe(false);
           expect(repo.read("docs/decisions/c.md")).toBe(A);
         } finally {
           chmodSync(referrer, 0o644);

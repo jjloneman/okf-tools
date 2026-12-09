@@ -30,8 +30,8 @@ sources:
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:32:53Z }
-verified: { by: human:jjloneman, at: 2026-12-03T04:43:39Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
+verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
 ---
 
 # What the library accepts, and how it refuses

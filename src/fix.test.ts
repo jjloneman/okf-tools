@@ -2,7 +2,9 @@ import { chmodSync, existsSync, rmSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import { record, unwrap, useTestRepo } from "#test/repo";
+import { ISSUES } from "#test/house-rules";
+import { ROOT_INDEX } from "#test/records";
+import { isRoot, record, unwrap, useTestRepo } from "#test/repo";
 
 import type {
   CheckedBundle,
@@ -19,17 +21,8 @@ import { readHeldIndexes } from "./index-command.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** Whether the tests run as root, who can write a read-only file. */
-const isRoot = process.getuid?.() === 0;
-
-/** The issue URL the `issue-links` fixes name. */
-const ISSUES = "https://github.com/o/r/issues/";
-
 /** A concept whose tags are out of order. */
 const UNSORTED = record(["type: Decision", "tags: [b, a]"]);
-
-/** A valid root `index.md`. */
-const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
 
 /** The bundles and output a test fixes in. */
 function buildContext(

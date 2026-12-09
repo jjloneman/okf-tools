@@ -12,9 +12,10 @@
  *   path, which `RUN_OPTIONS` takes to replay it.
  */
 import fc from "fast-check";
-import { DateTime } from "luxon";
 import { describe, expect, test } from "vitest";
 import { parseDocument } from "yaml";
+
+import { AT_ARB, TEXT_ARB } from "#test/arbitraries";
 
 import { touchRecord } from "./touch.ts";
 
@@ -145,20 +146,8 @@ const GENERATED_LAYOUTS: readonly GeneratedLayout[] = [
   "tilde",
 ];
 
-/** Plain text that YAML reads as itself, in flow and block context alike. */
-const TEXT_ARB = fc.stringMatching(/^[A-Za-z][A-Za-z0-9 .]{0,10}[A-Za-z0-9]$/);
-
 /** A producer, as `<producer>/<version>`. */
 const BY_ARB = fc.stringMatching(/^[a-z][a-z-]{0,8}\/[0-9]\.[0-9]{1,2}$/);
-
-/** A whole-second UTC timestamp, as `okf touch` writes them. */
-const AT_ARB = fc
-  .integer({ max: 4_102_444_800_000, min: 946_684_800_000 })
-  .map((millis) =>
-    DateTime.fromMillis(millis, { zone: "utc" }).toFormat(
-      "yyyy-MM-dd'T'HH:mm:ss'Z'"
-    )
-  );
 
 /** A record whose fields, `generated`, comments, indent and breaks vary. */
 const RECORD_ARB: fc.Arbitrary<RecordModel> = fc

@@ -27,6 +27,7 @@ import type { Frontmatter, Placed } from "./shared.ts";
 
 import { applyEdits } from "./edit.ts";
 import { findAmbiguity } from "./meaning.ts";
+import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
   findFenceProblem,
@@ -268,19 +269,24 @@ export function formatRecord(params: FormatRecordParams): RecordVerification {
   // YAML 1.2 ends a line at a lone carriage return, though the parser reads
   // it as text, so the positions could split a line other tools read whole.
   if (/\r(?!\n)/u.test(block.text)) {
-    return refuseLayout(
-      "the frontmatter holds a carriage return that doesn't end a line"
-    );
+    return refuseLayout({
+      hint: HAND_EDIT_HINT,
+      problem:
+        "the frontmatter holds a carriage return that doesn't end a line",
+    });
   }
 
   const ambiguity = findAmbiguity(doc);
 
   if (ambiguity !== undefined) {
-    return refuseLayout(ambiguity);
+    return refuseLayout({ hint: HAND_EDIT_HINT, problem: ambiguity });
   }
 
   if (!isMap(doc.contents) || doc.contents.flow === true) {
-    return refuseLayout("the frontmatter isn't a block mapping");
+    return refuseLayout({
+      hint: HAND_EDIT_HINT,
+      problem: "the frontmatter isn't a block mapping",
+    });
   }
 
   let text = block.text;
@@ -289,7 +295,7 @@ export function formatRecord(params: FormatRecordParams): RecordVerification {
     const tagged = formatTags({ shouldBlockTags, shouldSortTags, text });
 
     if (!tagged.isOk) {
-      return refuseLayout(tagged.reason);
+      return refuseLayout({ hint: HAND_EDIT_HINT, problem: tagged.reason });
     }
 
     text = tagged.value;
@@ -299,7 +305,7 @@ export function formatRecord(params: FormatRecordParams): RecordVerification {
     const sorted = sortSources(text);
 
     if (!sorted.isOk) {
-      return refuseLayout(sorted.reason);
+      return refuseLayout({ hint: HAND_EDIT_HINT, problem: sorted.reason });
     }
 
     text = sorted.value;
@@ -309,7 +315,7 @@ export function formatRecord(params: FormatRecordParams): RecordVerification {
     const ordered = orderKeys({ keyOrder, text });
 
     if (!ordered.isOk) {
-      return refuseLayout(ordered.reason);
+      return refuseLayout({ hint: HAND_EDIT_HINT, problem: ordered.reason });
     }
 
     text = ordered.value;
@@ -324,7 +330,7 @@ export function formatRecord(params: FormatRecordParams): RecordVerification {
   });
 
   if (meaningProblem !== undefined) {
-    return refuseLayout(meaningProblem);
+    return refuseLayout({ hint: HAND_EDIT_HINT, problem: meaningProblem });
   }
 
   return {
@@ -826,15 +832,6 @@ function readWrittenTags(params: {
   return gaps.includes("#")
     ? { isOk: false, reason: "a comment sits inside `tags`" }
     : { isOk: true, value: tags };
-}
-
-/** Refuse a layout that needs a hand edit, saying so. */
-function refuseLayout(problem: string): RecordVerification {
-  return {
-    isOk: false,
-    kind: REFUSAL_KINDS.unsupportedLayout,
-    reason: `${problem}; ${HAND_EDIT_HINT}`,
-  };
 }
 
 /**

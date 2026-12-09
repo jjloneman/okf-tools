@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { checkFiles, findLines, listIndexes } from "#test/house-rules";
+import { ROOT_INDEX } from "#test/records";
 import { concept } from "#test/repo";
 
 import type { HouseRules } from "./house-rules-config.ts";
@@ -45,8 +46,7 @@ describe("H007, H008 and H009 index entries", () => {
       "kb/b.md": described("Beta", "The second."),
       "kb/c.md": described("Gamma", "The third."),
       "kb/d.md": described("Delta", "The fourth."),
-      "kb/index.md":
-        '---\nokf_version: "0.3"\n---\n# KB\n\n- [Beta](b.md) - Old.\n- [Alpha](a.md) - The first.\n- [Gamma](c.md) - The third.\n',
+      "kb/index.md": `${ROOT_INDEX}\n- [Beta](b.md) - Old.\n- [Alpha](a.md) - The first.\n- [Gamma](c.md) - The third.\n`,
     };
 
     // When/Then - one of each, on the records, the order on the line that

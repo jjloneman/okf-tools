@@ -27,6 +27,7 @@ import type {
 
 import { applyEdits, writeScalar } from "./edit.ts";
 import { findAmbiguity } from "./meaning.ts";
+import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
   findFenceProblem,
@@ -42,9 +43,6 @@ import {
   splitFrontmatter,
 } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";
-
-/** What a refusal of an unsupported layout tells the person to do instead. */
-const HAND_EDIT_HINT = "edit the record by hand";
 
 /** The edits that write the fields, or why they can't be made. */
 export type FieldsPlan =
@@ -207,25 +205,17 @@ export function parseRecord(recordText: string): ParsedRecord {
   // YAML 1.2 ends a line at a lone carriage return, though the parser reads
   // it as text, so other tools could read the edited record differently.
   if (/\r(?!\n)/u.test(block.text)) {
-    return refuseLayout(
-      "the frontmatter holds a carriage return that doesn't end a line"
-    );
+    return refuseLayout({
+      problem:
+        "the frontmatter holds a carriage return that doesn't end a line",
+    });
   }
 
   const ambiguity = findAmbiguity(doc);
 
   return ambiguity === undefined
     ? { block, doc, isOk: true }
-    : refuseLayout(ambiguity);
-}
-
-/** Refuse a layout that needs a hand edit, saying so. */
-export function refuseLayout(problem: string): Refusal {
-  return {
-    isOk: false,
-    kind: REFUSAL_KINDS.unsupportedLayout,
-    reason: `${problem}; ${HAND_EDIT_HINT}`,
-  };
+    : refuseLayout({ problem: ambiguity });
 }
 
 /**
@@ -255,14 +245,14 @@ export function removeField(params: RemoveFieldParams): RecordVerification {
   }
 
   if (!isPlaced(map) || map.flow === true) {
-    return refuseLayout("the frontmatter isn't a block mapping");
+    return refuseLayout({ problem: "the frontmatter isn't a block mapping" });
   }
 
   const start = pair.key.range[0];
 
   // An anchor or a tag before the key would be left behind on its own.
   if (text.slice(readLineStart({ index: start, text }), start).trim() !== "") {
-    return refuseLayout(`\`${key}\` doesn't start its line`);
+    return refuseLayout({ problem: `\`${key}\` doesn't start its line` });
   }
 
   const edit = removeLines({
@@ -285,7 +275,9 @@ export function removeField(params: RemoveFieldParams): RecordVerification {
     findAmbiguity(editedDoc) !== undefined ||
     !isDeepStrictEqual(editedDoc.toJS(), expected)
   ) {
-    return refuseLayout(`removing \`${key}\` would change what else it means`);
+    return refuseLayout({
+      problem: `removing \`${key}\` would change what else it means`,
+    });
   }
 
   return {
@@ -348,20 +340,20 @@ export function writeFields(params: WriteFieldsParams): RecordVerification {
   const map = doc.contents;
 
   if (!isMap(map) || !isPlaced(map) || map.flow === true) {
-    return refuseLayout("the frontmatter isn't a block mapping");
+    return refuseLayout({ problem: "the frontmatter isn't a block mapping" });
   }
 
   const plan = planFields({ fields, map, text });
 
   if (!plan.isOk) {
-    return refuseLayout(plan.reason);
+    return refuseLayout({ problem: plan.reason });
   }
 
   const edited = applyEdits({ edits: plan.edits, text });
   const meaningProblem = checkFields({ doc, edited, fields });
 
   if (meaningProblem !== undefined) {
-    return refuseLayout(meaningProblem);
+    return refuseLayout({ problem: meaningProblem });
   }
 
   return {

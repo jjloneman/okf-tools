@@ -33,6 +33,7 @@ import type { HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RecordStamps } from "./restamp-commits.ts";
 
+import { toSeconds } from "./frontmatter/shared.ts";
 import {
   listPathChanges,
   listPathChangesTogether,
@@ -392,7 +393,7 @@ function readHistory(params: {
 } {
   const { filePaths, hasHead, history, pathChanges, repoRoot } = params;
   const failures = new Map<string, string>();
-  const now = Math.floor(DateTime.utc().toSeconds());
+  const now = toSeconds(DateTime.utc());
   const uniquePaths = [...new Set(filePaths)];
 
   if (uniquePaths.length === 0) {

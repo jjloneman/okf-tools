@@ -2,6 +2,7 @@ import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { HEAD_LINES } from "#test/records";
 import { record, unwrap, useTestRepo, VERIFIED_BY } from "#test/repo";
 
 import type { Candidate } from "./records.ts";
@@ -15,13 +16,6 @@ import {
 
 /** The current test's scratch repo. */
 const { repo } = useTestRepo();
-
-/** The frontmatter lines every record here starts with. */
-const HEAD_LINES = [
-  "type: Decision",
-  'title: "B"',
-  "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-] as const;
 
 /** The record as `HEAD` holds it: a draft no one signed off. */
 const DRAFT = record([...HEAD_LINES, "status: draft"]);

@@ -1,11 +1,12 @@
 import { chmodSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
+import { INDEX } from "#test/migrate-plan";
+import { useOutput } from "#test/output";
 import { record, useTestRepo, VERIFIED_BY } from "#test/repo";
 
 import type { MigrateMode } from "./migrate.ts";
-import type { Output } from "./output.ts";
 import type { RunContext } from "./run-context.ts";
 import type { StatusReport } from "./status.ts";
 
@@ -16,42 +17,11 @@ import { runStatus } from "./status.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** A v0.2 root index.md that already has a title and a description. */
-const INDEX = `---
-okf_version: "0.2"
-title: Knowledge
-description: What we know.
----
-
-# Knowledge
-`;
+/** The lines each run prints, emptied before each test, and their output. */
+const { data, errors, infos, output } = useOutput();
 
 /** A record below the bundle root, linking to a file from the root. */
 const NESTED = record(["type: Decision", "resource: a.md"]);
-
-/** The run's data lines, printed as they are, cleared before each test. */
-let data: string[];
-
-/** The run's error lines, cleared before each test. */
-let errors: string[];
-
-/** The run's info lines, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  data = [];
-  errors = [];
-  infos = [];
-});
-
-/** An output that collects its lines, with no prefix. */
-function collectOutput(): Output {
-  return {
-    data: (text) => data.push(text),
-    error: (message) => errors.push(message),
-    info: (message) => infos.push(message),
-  };
-}
 
 /** Run `okf migrate` over the given bundles, from the repo root. */
 function migrate(params: {
@@ -83,7 +53,7 @@ function migrate(params: {
       bundleDirs,
       cwd: repo.root,
       excludeGlobs,
-      output: collectOutput(),
+      output,
       repoRoot: repo.root,
     },
     mode,

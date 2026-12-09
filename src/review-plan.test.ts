@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { record } from "#test/repo";
+import { BLOB, DRAFT, reviewThreadNode } from "#test/review";
 
 import type { CheckFinding } from "./check-engine.ts";
 import type { DraftFacts } from "./draft-facts.ts";
@@ -13,9 +14,6 @@ import {
   wordComment,
 } from "./review-plan.ts";
 import { buildTrustRules } from "./trust-rules.ts";
-
-/** A blob the fabricated record holds at the head. */
-const BLOB = "aaaa1111";
 
 /** The head commit the fabricated run checked. */
 const HEAD = "e8da3644c0b1";
@@ -32,18 +30,6 @@ const FACTS: DraftFacts = {
   changedAt: "2026-10-03T09:05:00Z",
   signedOffAt: "2026-10-02T15:00:00Z",
   signedOffBy: "human:a",
-};
-
-/** A draft finding on the fabricated record. */
-const DRAFT: CheckFinding = {
-  code: "T001",
-  draft: FACTS,
-  line: 3,
-  message:
-    "the record was marked as changed at 2026-10-03T09:05:00Z, after human:a's sign-off at 2026-10-02T15:00:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft; okf verify signs it off again",
-  path: "kb/a.md",
-  rule: "draft",
-  severity: "info",
 };
 
 /** The heading of a comment on a draft signed off before, in its alert. */
@@ -89,38 +75,6 @@ function thread(params: Partial<ReviewThread>): ReviewThread {
     path: "kb/a.md",
     threadPath: undefined,
     ...params,
-  };
-}
-
-/** A review thread node, as GitHub's GraphQL API answers with it. */
-function threadNode(params: {
-  /** The blob its marker names. @example "aaaa1111" */
-  blob?: string;
-
-  /** Its first comment's text, when not the draft's. @example "x" */
-  body?: string;
-
-  /** Its node ID. @example "T2" */
-  id?: string;
-
-  /** Whether it's resolved. @example true */
-  isResolved?: boolean;
-
-  /** Who made its first comment. @example "github-actions" */
-  login?: string;
-}): unknown {
-  const {
-    blob = BLOB,
-    body = wordComment({ blob, finding: DRAFT }),
-    id = "T1",
-    isResolved = false,
-    login = "github-actions",
-  } = params;
-
-  return {
-    comments: { nodes: [{ author: { login }, body, databaseId: 7 }] },
-    id,
-    isResolved,
   };
 }
 
@@ -483,24 +437,29 @@ describe("readReviewThread", () => {
     { description: "a REST bot login", login: "github-actions[bot]" },
   ])("reads a comment made with $description", ({ login }) => {
     // When/Then - the thread, its path decoded
-    expect(readReviewThread(threadNode({ login }))).toStrictEqual(thread({}));
+    expect(readReviewThread(reviewThreadNode({ login }))).toStrictEqual(
+      thread({})
+    );
   });
 
   test.each([
-    { description: "someone else's comment", node: threadNode({ login: "x" }) },
+    {
+      description: "someone else's comment",
+      node: reviewThreadNode({ login: "x" }),
+    },
     {
       description: "a comment with no marker",
-      node: threadNode({ body: "x" }),
+      node: reviewThreadNode({ body: "x" }),
     },
     { description: "a node with no comments", node: { id: "T1" } },
     {
       description: "a node with no resolved state",
-      node: { ...(threadNode({}) as object), isResolved: "no" },
+      node: { ...(reviewThreadNode({}) as object), isResolved: "no" },
     },
     { description: "a value that isn't a node", node: [] },
     {
       description: "a marker whose path isn't valid percent-encoding",
-      node: threadNode({ body: "x\n<!-- okf-check: %E0 T001 abc -->" }),
+      node: reviewThreadNode({ body: "x\n<!-- okf-check: %E0 T001 abc -->" }),
     },
   ])("skips $description", ({ node }) => {
     // When/Then - nothing

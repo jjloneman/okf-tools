@@ -1,15 +1,17 @@
 import { describe, expect, test } from "vitest";
 
+import { STAMP_BY } from "#test/records";
+
 import { parseTouchArgs } from "./touch.ts";
 
 describe("parseTouchArgs", () => {
   test.each([
     {
-      args: ["a.md", "--by", "claude-code/2.2.0"],
+      args: ["a.md", "--by", STAMP_BY],
       description: "one record",
       options: {
         bundles: [],
-        by: "claude-code/2.2.0",
+        by: STAMP_BY,
         isDryRun: false,
         reason: undefined,
         recordPaths: ["a.md"],
@@ -21,7 +23,7 @@ describe("parseTouchArgs", () => {
         "a.md",
         "b.md",
         "--by",
-        "claude-code/2.2.0",
+        STAMP_BY,
         "--draft",
         "--bundle",
         "docs",
@@ -32,7 +34,7 @@ describe("parseTouchArgs", () => {
       description: "two records, --draft, a bundle, a reason, and --dry-run",
       options: {
         bundles: ["docs"],
-        by: "claude-code/2.2.0",
+        by: STAMP_BY,
         isDryRun: true,
         reason: "the spec moved",
         recordPaths: ["a.md", "b.md"],
@@ -58,7 +60,7 @@ describe("parseTouchArgs", () => {
 
   test.each([
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--yes"],
+      args: ["a.md", "--by", STAMP_BY, "--yes"],
       description: "a flag it doesn't take",
       message: expect.stringContaining("--yes") as unknown,
     },
@@ -68,7 +70,7 @@ describe("parseTouchArgs", () => {
       message: expect.stringContaining("--by") as unknown,
     },
     {
-      args: ["--by", "claude-code/2.2.0"],
+      args: ["--by", STAMP_BY],
       description: "no record",
       message: "Name at least one record.",
     },
@@ -78,17 +80,17 @@ describe("parseTouchArgs", () => {
       message: "okf touch needs --by.",
     },
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--bundle", ""],
+      args: ["a.md", "--by", STAMP_BY, "--bundle", ""],
       description: "an empty --bundle",
       message: "--bundle needs a directory, not an empty string.",
     },
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--reason", " "],
+      args: ["a.md", "--by", STAMP_BY, "--reason", " "],
       description: "an empty --reason",
       message: "--reason needs a value, not an empty string.",
     },
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--reason", "a\nb"],
+      args: ["a.md", "--by", STAMP_BY, "--reason", "a\nb"],
       description: "a --reason over two lines",
       message: "--reason must be one line.",
     },

@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 
+import { STAMP_BY } from "#test/records";
+
 import { parseNewArgs } from "./new.ts";
 
 describe("parseNewArgs", () => {
   /** The flags every `okf new` run needs. */
-  const REQUIRED = ["--type", "Decision", "--by", "claude-code/2.2.0"];
+  const REQUIRED = ["--type", "Decision", "--by", STAMP_BY];
 
   test.each([
     {
@@ -12,7 +14,7 @@ describe("parseNewArgs", () => {
       description: "only the record and the required flags",
       options: {
         bundles: [],
-        by: "claude-code/2.2.0",
+        by: STAMP_BY,
         description: undefined,
         isDryRun: false,
         recordPath: "docs/decisions/a.md",
@@ -42,7 +44,7 @@ describe("parseNewArgs", () => {
       description: "every flag, with tags sorted and each once",
       options: {
         bundles: ["docs/decisions"],
-        by: "claude-code/2.2.0",
+        by: STAMP_BY,
         description: "One sentence.",
         isDryRun: true,
         recordPath: "docs/decisions/a.md",
@@ -90,7 +92,7 @@ describe("parseNewArgs", () => {
       message: "Name exactly one record to write.",
     },
     {
-      args: ["a.md", "--by", "claude-code/2.2.0"],
+      args: ["a.md", "--by", STAMP_BY],
       description: "no --type",
       message: "okf new needs --type and --by.",
     },
@@ -105,7 +107,7 @@ describe("parseNewArgs", () => {
       message: "--bundle needs a directory, not an empty string.",
     },
     {
-      args: ["a.md", "--type", " ", "--by", "claude-code/2.2.0"],
+      args: ["a.md", "--type", " ", "--by", STAMP_BY],
       description: "a blank --type",
       message: "--type needs a value, not an empty string.",
     },

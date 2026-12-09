@@ -28,6 +28,7 @@ import type { Timestamp } from "./types.ts";
 import { applyEdits, writeScalar } from "./edit.ts";
 import { removeField, writeFields } from "./fields.ts";
 import { createEntry, findAmbiguity } from "./meaning.ts";
+import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
   ENTRY_KEYS,
@@ -46,9 +47,6 @@ import {
   splitFrontmatter,
 } from "./shared.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS } from "./types.ts";
-
-/** What a refusal of an unsupported layout tells the person to do instead. */
-const HAND_EDIT_HINT = "edit the record by hand";
 
 /** What `touchRecord` needs: the record, who edited it, when, and why. */
 export type TouchRecordParams = {
@@ -204,21 +202,22 @@ export function touchRecord(params: TouchRecordParams): RecordVerification {
   // YAML 1.2 ends a line at a lone carriage return, though the parser reads
   // it as text, so other tools could read the edited record differently.
   if (/\r(?!\n)/u.test(text)) {
-    return refuseLayout(
-      "the frontmatter holds a carriage return that doesn't end a line"
-    );
+    return refuseLayout({
+      problem:
+        "the frontmatter holds a carriage return that doesn't end a line",
+    });
   }
 
   const ambiguity = findAmbiguity(doc);
 
   if (ambiguity !== undefined) {
-    return refuseLayout(ambiguity);
+    return refuseLayout({ problem: ambiguity });
   }
 
   const plan = planTouch({ at, by, doc, lineBreak, shouldDraft, text });
 
   if (!plan.isOk) {
-    return refuseLayout(plan.reason);
+    return refuseLayout({ problem: plan.reason });
   }
 
   const edited = applyEdits({ edits: plan.edits, text });
@@ -231,7 +230,7 @@ export function touchRecord(params: TouchRecordParams): RecordVerification {
   });
 
   if (meaningProblem !== undefined) {
-    return refuseLayout(meaningProblem);
+    return refuseLayout({ problem: meaningProblem });
   }
 
   const restamped = [
@@ -553,13 +552,4 @@ function planTouch(params: {
   return fields.isOk
     ? { edits: [...statusEdits, ...fields.edits], isDrafted, isOk: true }
     : fields;
-}
-
-/** Refuse a layout that needs a hand edit, saying so. */
-function refuseLayout(problem: string): RecordVerification {
-  return {
-    isOk: false,
-    kind: REFUSAL_KINDS.unsupportedLayout,
-    reason: `${problem}; ${HAND_EDIT_HINT}`,
-  };
 }

@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { DateTime } from "luxon";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { BODY, DRAFT_LINES, record, SIGNED_AT } from "#test/records";
 import { NEAR_MISSES, VERIFIED_BY } from "#test/repo";
 
 import {
@@ -15,27 +16,8 @@ import {
   readStatusText,
 } from "./read.ts";
 
-/** The time of the sign-offs the records hold. */
-const AT = "2026-10-02T13:30:00Z";
-
-/** A record body that follows the frontmatter. */
-const BODY = "\n# Title\n\nBody text.\n";
-
 /** The time the clock-reading functions are asked to judge at. */
 const NOW = "2026-11-20T12:00:00.400Z";
-
-/** Build a record from its frontmatter lines and the shared body. */
-function record(frontmatter: string[]): string {
-  return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
-}
-
-/** A draft record's frontmatter lines, never signed off. */
-const DRAFT_LINES = [
-  "type: Decision",
-  'title: "What every export promises"',
-  "status: draft",
-  "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
-];
 
 describe("findFrontmatterProblem", () => {
   test.each([
@@ -421,19 +403,31 @@ describe("readRecordSummary", () => {
   test.each([
     {
       description: "the signer's by",
-      lines: [`me: &m ${VERIFIED_BY}`, `verified: { by: *m, at: ${AT} }`],
+      lines: [
+        `me: &m ${VERIFIED_BY}`,
+        `verified: { by: *m, at: ${SIGNED_AT} }`,
+      ],
     },
     {
       description: "the signer's at",
-      lines: [`when: &t ${AT}`, `verified: { by: ${VERIFIED_BY}, at: *t }`],
+      lines: [
+        `when: &t ${SIGNED_AT}`,
+        `verified: { by: ${VERIFIED_BY}, at: *t }`,
+      ],
     },
     {
       description: "the signer's entry",
-      lines: [`mine: &e { by: ${VERIFIED_BY}, at: ${AT} }`, "verified: [*e]"],
+      lines: [
+        `mine: &e { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        "verified: [*e]",
+      ],
     },
     {
       description: "the verified field",
-      lines: [`mine: &v { by: ${VERIFIED_BY}, at: ${AT} }`, "verified: *v"],
+      lines: [
+        `mine: &v { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        "verified: *v",
+      ],
     },
   ])("reads the sign-off through an alias for $description", ({ lines }) => {
     // Given - the owner's sign-off reached through an alias
@@ -443,7 +437,7 @@ describe("readRecordSummary", () => {
     const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
 
     // Then - the sign-off found, as the YAML means it
-    expect(summary?.verifiedAt).toBe(AT);
+    expect(summary?.verifiedAt).toBe(SIGNED_AT);
   });
 
   test("reads generated, status, title, and type through aliases", () => {
@@ -864,7 +858,7 @@ describe("getTrustTier", () => {
       description: "a human sign-off after the generation",
       expected: "human-reviewed",
       generatedAt: "2026-10-01T15:00:00Z",
-      verifications: [{ at: AT, by: "human:someone" }],
+      verifications: [{ at: SIGNED_AT, by: "human:someone" }],
     },
     {
       description: "a human sign-off in the second it was generated",
@@ -876,20 +870,20 @@ describe("getTrustTier", () => {
       description: "a human sign-off older than the generation",
       expected: "unverified",
       generatedAt: "2026-10-05T09:00:00Z",
-      verifications: [{ at: AT, by: "human:someone" }],
+      verifications: [{ at: SIGNED_AT, by: "human:someone" }],
     },
     {
       description: "a team sign-off after the generation",
       expected: "machine-confirmed",
       generatedAt: "2026-10-01T15:00:00Z",
-      verifications: [{ at: AT, by: "team:finance" }],
+      verifications: [{ at: SIGNED_AT, by: "team:finance" }],
     },
     {
       description: "a process check, and an older human sign-off",
       expected: "machine-confirmed",
       generatedAt: "2026-10-05T09:00:00Z",
       verifications: [
-        { at: AT, by: "human:someone" },
+        { at: SIGNED_AT, by: "human:someone" },
         { at: "2026-10-06T02:00:00Z", by: "process:nightly" },
       ],
     },
@@ -898,15 +892,15 @@ describe("getTrustTier", () => {
       expected: "human-reviewed",
       generatedAt: "2026-10-01T15:00:00Z",
       verifications: [
-        { at: AT, by: "okf-tools/0.1.0" },
-        { at: AT, by: "human:someone" },
+        { at: SIGNED_AT, by: "okf-tools/0.1.0" },
+        { at: SIGNED_AT, by: "human:someone" },
       ],
     },
     {
       description: "a human scheme with no id",
       expected: "machine-confirmed",
       generatedAt: "2026-10-01T15:00:00Z",
-      verifications: [{ at: AT, by: "human:" }],
+      verifications: [{ at: SIGNED_AT, by: "human:" }],
     },
     {
       description: "a human sign-off at an unreadable time",
@@ -932,7 +926,7 @@ describe("getTrustTier", () => {
       expected: "unverified",
       generatedAt: "2026-10-01T15:00:00Z",
       verifications: [
-        { at: AT, by: "human:someone" },
+        { at: SIGNED_AT, by: "human:someone" },
         { at: "2027-01-01T00:00:00Z", by: "human:someone" },
       ],
     },
@@ -943,20 +937,20 @@ describe("getTrustTier", () => {
       generatedAt: "2026-10-05T09:00:00Z",
       verifications: [
         { at: "2026-10-06T09:00:00Z", by: "human:someone" },
-        { at: AT, by: "human:someone" },
+        { at: SIGNED_AT, by: "human:someone" },
       ],
     },
     {
       description: "a human sign-off with no generation time",
       expected: "human-reviewed",
       generatedAt: undefined,
-      verifications: [{ at: AT, by: "human:someone" }],
+      verifications: [{ at: SIGNED_AT, by: "human:someone" }],
     },
     {
       description: "a human sign-off with an unreadable generation time",
       expected: "human-reviewed",
       generatedAt: "yesterday",
-      verifications: [{ at: AT, by: "human:someone" }],
+      verifications: [{ at: SIGNED_AT, by: "human:someone" }],
     },
   ])("is $expected for $description", ({ expected, ...summary }) => {
     // Given - the clock on a fixed day
@@ -1165,39 +1159,39 @@ describe("readRecordSummary's verifications", () => {
     {
       description: "a list of events, in order",
       expected: [
-        { at: AT, by: "human:someone" },
+        { at: SIGNED_AT, by: "human:someone" },
         { at: "2026-10-03T02:00:00Z", by: "process:nightly" },
       ],
       lines: [
         "verified:",
-        `  - { by: human:someone, at: ${AT} }`,
+        `  - { by: human:someone, at: ${SIGNED_AT} }`,
         "  - by: process:nightly",
         "    at: 2026-10-03T02:00:00Z",
       ],
     },
     {
       description: "a bare mapping, as one event",
-      expected: [{ at: AT, by: "team:finance" }],
-      lines: [`verified: { by: team:finance, at: ${AT} }`],
+      expected: [{ at: SIGNED_AT, by: "team:finance" }],
+      lines: [`verified: { by: team:finance, at: ${SIGNED_AT} }`],
     },
     {
       description: "an event through an alias",
-      expected: [{ at: AT, by: "human:someone" }],
+      expected: [{ at: SIGNED_AT, by: "human:someone" }],
       lines: [
-        `checked: &check { by: human:someone, at: ${AT} }`,
+        `checked: &check { by: human:someone, at: ${SIGNED_AT} }`,
         "verified:",
         "  - *check",
       ],
     },
     {
       description: "events missing a by or an at, left out",
-      expected: [{ at: AT, by: "human:someone" }],
+      expected: [{ at: SIGNED_AT, by: "human:someone" }],
       lines: [
         "verified:",
-        `  - { at: ${AT} }`,
+        `  - { at: ${SIGNED_AT} }`,
         "  - { by: human:nobody, at: ~ }",
         "  - not an event",
-        `  - { by: human:someone, at: ${AT} }`,
+        `  - { by: human:someone, at: ${SIGNED_AT} }`,
       ],
     },
     {

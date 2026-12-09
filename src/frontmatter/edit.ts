@@ -27,6 +27,7 @@ import type {
 
 import { readEditableLayout, readEntries } from "./layout.ts";
 import { checkMeaning, createEntry, findAmbiguity } from "./meaning.ts";
+import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
   ENTRY_KEYS,
@@ -51,9 +52,6 @@ import {
   splitFrontmatter,
 } from "./shared.ts";
 import { ENTRY_STYLES, RECORD_STATUSES, REFUSAL_KINDS } from "./types.ts";
-
-/** What a refusal of an unsupported layout tells the person to do instead. */
-const HAND_EDIT_HINT = "edit the record by hand";
 
 /** How far a list written under `verified` is indented past its key. */
 const LIST_INDENT = "  ";
@@ -527,21 +525,22 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
   // YAML 1.2 ends a line at a lone carriage return, though the parser reads
   // it as text, so other tools could read the edited record differently.
   if (/\r(?!\n)/u.test(text)) {
-    return refuseLayout(
-      "the frontmatter holds a carriage return that doesn't end a line"
-    );
+    return refuseLayout({
+      problem:
+        "the frontmatter holds a carriage return that doesn't end a line",
+    });
   }
 
   const ambiguity = findAmbiguity(doc);
 
   if (ambiguity !== undefined) {
-    return refuseLayout(ambiguity);
+    return refuseLayout({ problem: ambiguity });
   }
 
   const layout = readEditableLayout({ doc, text, verifiedBy });
 
   if (!layout.isOk) {
-    return refuseLayout(layout.reason);
+    return refuseLayout({ problem: layout.reason });
   }
 
   const form = readEntryForm({ layout: layout.layout, style });
@@ -555,7 +554,7 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
   });
 
   if (!verifiedEdit.isOk) {
-    return refuseLayout(verifiedEdit.reason);
+    return refuseLayout({ problem: verifiedEdit.reason });
   }
 
   const edits = [...verifiedEdit.edits];
@@ -579,7 +578,7 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
   });
 
   if (meaningProblem !== undefined) {
-    return refuseLayout(meaningProblem);
+    return refuseLayout({ problem: meaningProblem });
   }
 
   return {
@@ -921,15 +920,6 @@ function readEntryForm(params: ReadEntryFormParams): EntryForm {
         ? timestamp.type
         : Scalar.PLAIN,
     isBlock: isBlockAsked && !isInlineList,
-  };
-}
-
-/** Refuse a layout that needs a hand edit, saying so. */
-function refuseLayout(problem: string): RecordVerification {
-  return {
-    isOk: false,
-    kind: REFUSAL_KINDS.unsupportedLayout,
-    reason: `${problem}; ${HAND_EDIT_HINT}`,
   };
 }
 

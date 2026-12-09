@@ -1,10 +1,10 @@
 import { chmodSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import { record, useTestRepo } from "#test/repo";
+import { useOutput } from "#test/output";
+import { isRoot, record, useTestRepo } from "#test/repo";
 
-import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -14,25 +14,8 @@ import { TAG_INDEX_START } from "./index-write.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** The run's error lines, cleared before each test. */
-let errors: string[];
-
-/** The run's info and data lines, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  errors = [];
-  infos = [];
-});
-
-/** An output that collects its lines, with no prefix. */
-function collectOutput(): Output {
-  return {
-    data: (text) => infos.push(text),
-    error: (message) => errors.push(message),
-    info: (message) => infos.push(message),
-  };
-}
+/** The lines each run prints, emptied before each test, and their output. */
+const { errors, infos, output } = useOutput();
 
 /** A fabricated record with a title, a description, and tags. */
 function indexedRecord(params: {
@@ -95,7 +78,7 @@ function syncBundles(params: {
     bundleDirs,
     cwd: repo.root,
     excludeGlobs,
-    output: collectOutput(),
+    output,
     repoRoot: repo.root,
   };
 
@@ -156,7 +139,7 @@ describe("runIndex", () => {
     // Given - an index already synced
     writeBundle();
     syncBundles({ bundleDirs: ["docs/decisions"] });
-    infos = [];
+    infos.length = 0;
 
     // When - running again
     const code = syncBundles({ bundleDirs: ["docs/decisions"], isCheck });
@@ -470,30 +453,27 @@ describe("runIndex", () => {
   });
 
   // Root can write a read-only file, so the write can't fail for it.
-  test.skipIf(process.getuid?.() === 0)(
-    "refuses an index it can't write",
-    () => {
-      // Given - an out-of-date index no one can write
-      writeBundle();
-      const indexPath = path.join(repo.root, "docs/decisions/index.md");
-      chmodSync(indexPath, 0o444);
+  test.skipIf(isRoot)("refuses an index it can't write", () => {
+    // Given - an out-of-date index no one can write
+    writeBundle();
+    const indexPath = path.join(repo.root, "docs/decisions/index.md");
+    chmodSync(indexPath, 0o444);
 
-      try {
-        // When - syncing
-        const code = syncBundles({ bundleDirs: ["docs/decisions"] });
+    try {
+      // When - syncing
+      const code = syncBundles({ bundleDirs: ["docs/decisions"] });
 
-        // Then - refused, saying why
-        expect(code).toBe(EXIT_CODES.failure);
-        expect(errors).toStrictEqual([
-          expect.stringMatching(
-            /^docs\/decisions\/index\.md can't be synced: EACCES/u
-          ),
-        ]);
-      } finally {
-        chmodSync(indexPath, 0o644);
-      }
+      // Then - refused, saying why
+      expect(code).toBe(EXIT_CODES.failure);
+      expect(errors).toStrictEqual([
+        expect.stringMatching(
+          /^docs\/decisions\/index\.md can't be synced: EACCES/u
+        ),
+      ]);
+    } finally {
+      chmodSync(indexPath, 0o644);
     }
-  );
+  });
 });
 
 describe("runIndex's nearest index", () => {

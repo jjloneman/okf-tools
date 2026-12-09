@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
-import type { CheckFinding } from "./check-engine.ts";
+import { useOutput } from "#test/output";
+import { BLOB, DRAFT, reviewThreadNode } from "#test/review";
+
 import type { Fetch } from "./github-client.ts";
-import type { Output } from "./output.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runReviewComments } from "./review-comments.ts";
@@ -37,48 +38,20 @@ type FakeRequest = {
 /** GitHub's REST API root. */
 const API = "https://api.github.com";
 
-/** A blob the fabricated record holds at the head. */
-const BLOB = "aaaa1111";
-
-/** A draft finding on the fabricated record. */
-const DRAFT: CheckFinding = {
-  code: "T001",
-  draft: {
-    changedAt: "2026-10-03T09:05:00Z",
-    signedOffAt: "2026-10-02T15:00:00Z",
-    signedOffBy: "human:a",
-  },
-  line: 3,
-  message:
-    "the record was marked as changed at 2026-10-03T09:05:00Z, after human:a's sign-off at 2026-10-02T15:00:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft; okf verify signs it off again",
-  path: "kb/a.md",
-  rule: "draft",
-  severity: "info",
-};
-
 /** The pull request's answer, its head where the event says. */
 const HEAD: FakeAnswer = { body: { head: { sha: "head1" } } };
 
 /** The REST path of the fabricated pull request's comments and files. */
 const PULLS = `${API}/repos/acme/kb/pulls`;
 
-/** The run's data lines, printed as they are, cleared before each test. */
-let data: string[];
-
-/** The run's error lines, cleared before each test. */
-let errors: string[];
+/** The lines each run prints, emptied before each test, and their output. */
+const { data, errors, infos, output } = useOutput();
 
 /** A scratch folder for the drafts and event files, made before each test. */
 let folder: string;
 
-/** The run's info lines, cleared before each test. */
-let infos: string[];
-
 beforeEach(() => {
-  data = [];
-  errors = [];
   folder = mkdtempSync(path.join(tmpdir(), "okf-review-"));
-  infos = [];
 });
 
 afterEach(() => {
@@ -147,11 +120,6 @@ async function runAgainst(params: {
       )
     );
   };
-  const output: Output = {
-    data: (text) => data.push(text),
-    error: (message) => errors.push(message),
-    info: (message) => infos.push(message),
-  };
   const code = await runReviewComments({
     draftsFile,
     env: {
@@ -167,44 +135,12 @@ async function runAgainst(params: {
   return { code, requests };
 }
 
-/** A review thread node, as GitHub's GraphQL API answers with it. */
-function threadNode(params: {
-  /** The blob its marker names. @example "aaaa1111" */
-  blob?: string;
-
-  /** Its first comment's text, when not the draft's. @example "x" */
-  body?: string;
-
-  /** Its node ID. @example "T2" */
-  id?: string;
-
-  /** Whether it's resolved. @example true */
-  isResolved?: boolean;
-
-  /** Who made its first comment. @example "github-actions" */
-  login?: string;
-}): unknown {
-  const {
-    blob = BLOB,
-    body = wordComment({ blob, finding: DRAFT }),
-    id = "T1",
-    isResolved = false,
-    login = "github-actions",
-  } = params;
-
-  return {
-    comments: { nodes: [{ author: { login }, body, databaseId: 7 }] },
-    id,
-    isResolved,
-  };
-}
-
 /** A GraphQL answer holding one page of review threads. */
 function threadsPage(params: {
   /** The next page's cursor, when there is one. @example "c1" */
   cursor?: string;
 
-  /** The page's thread nodes. @example `[threadNode({})]` */
+  /** The page's thread nodes. @example `[reviewThreadNode({})]` */
   nodes: unknown[];
 }): FakeAnswer {
   return {
@@ -231,11 +167,14 @@ describe("runReviewComments", () => {
     // Given - two pages of threads: an old one to edit, then a gone one
     const answers: FakeAnswer[] = [
       HEAD,
-      threadsPage({ cursor: "c1", nodes: [threadNode({ blob: "bbbb" })] }),
+      threadsPage({
+        cursor: "c1",
+        nodes: [reviewThreadNode({ blob: "bbbb" })],
+      }),
       threadsPage({
         nodes: [
-          threadNode({ id: "T2" }),
-          threadNode({ id: "T3", login: "someone" }),
+          reviewThreadNode({ id: "T2" }),
+          reviewThreadNode({ id: "T3", login: "someone" }),
         ],
       }),
       {
@@ -413,7 +352,7 @@ describe("runReviewComments", () => {
     // Given - an open thread for an older blob, whose edit fails
     const answers: FakeAnswer[] = [
       HEAD,
-      threadsPage({ nodes: [threadNode({ blob: "bbbb" })] }),
+      threadsPage({ nodes: [reviewThreadNode({ blob: "bbbb" })] }),
       { body: [{ filename: "kb/a.md", sha: BLOB }] },
       { status: 404 },
     ];
@@ -446,7 +385,7 @@ describe("runReviewComments", () => {
     {
       answers: [
         HEAD,
-        threadsPage({ nodes: [threadNode({})] }),
+        threadsPage({ nodes: [reviewThreadNode({})] }),
         { body: [] },
         { status: 500 },
       ],
@@ -456,7 +395,7 @@ describe("runReviewComments", () => {
     {
       answers: [
         HEAD,
-        threadsPage({ nodes: [threadNode({})] }),
+        threadsPage({ nodes: [reviewThreadNode({})] }),
         { body: [] },
         {},
         { body: { errors: [{ message: "Resource not accessible" }] } },
@@ -590,11 +529,7 @@ describe("runReviewComments", () => {
       draftsFile: path.join(folder, "missing.json"),
       env: {},
       fetch: () => Promise.reject(new Error("unused")),
-      output: {
-        data: (text) => data.push(text),
-        error: (message) => errors.push(message),
-        info: (message) => infos.push(message),
-      },
+      output,
     });
 
     // Then - a failure saying why

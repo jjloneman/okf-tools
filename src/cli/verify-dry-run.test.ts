@@ -1,6 +1,6 @@
 import { mkdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import {
   commitYesRecords,
@@ -8,6 +8,8 @@ import {
   INVOCATIONS,
   useCli,
 } from "#test/cli";
+import { useClock } from "#test/output";
+import { STAMP_AT } from "#test/records";
 import { draftRecord, verifiedRecord } from "#test/repo";
 
 import { formatLines } from "../output.ts";
@@ -16,16 +18,7 @@ import { formatDiff } from "../text-diff.ts";
 /** The current test's scratch repo, and the lines each run prints. */
 const { errors, infos, repo } = useCli();
 
-/** The time the fake clock is set to, so every sign-off reads it. */
-const AT = "2026-11-25T10:00:00Z";
-
-beforeEach(() => {
-  vi.useFakeTimers({ now: new Date(AT), toFake: ["Date"] });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+useClock(STAMP_AT);
 
 describe.each(INVOCATIONS)("as $command", (invocation) => {
   const { runIn } = forInvocation({ invocation, repo });

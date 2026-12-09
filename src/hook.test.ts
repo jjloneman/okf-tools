@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { ROOT_INDEX } from "#test/records";
 import { DISK_SPELLING, draftRecord, record, useTestRepo } from "#test/repo";
 
 import type { Outcome } from "./outcome.ts";
@@ -14,9 +15,6 @@ import { createOutput } from "./output.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo('{ "okf": { "bundles": ["kb"] } }\n');
-
-/** A valid root `index.md`. */
-const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
 
 /** A run's answer, parsed, or why it failed. */
 type Answer = Outcome<unknown>;

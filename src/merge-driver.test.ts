@@ -1,13 +1,12 @@
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { useTestRepo } from "#test/repo";
+import { useClock, useOutput } from "#test/output";
+import { isRoot, OKF_BIN, useTestRepo } from "#test/repo";
 
 import type * as Git from "./git.ts";
 import type { MergeDriverOptions } from "./options/merge-driver.ts";
-import type { Output } from "./output.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
@@ -38,11 +37,10 @@ const AT = "2026-11-28T12:00:00Z";
 /** The `generated.by` a merge stamps. */
 const BY = `okf-tools/${readPackageVersion()}`;
 
-/** The `okf` entry, which git runs as the driver in the git tests. */
-const OKF_BIN = fileURLToPath(new URL("okf-bin.ts", import.meta.url));
+/** The lines each run prints, emptied before each test, and their output. */
+const { errors, output } = useOutput();
 
-/** Root can write a read-only file, so the write can't fail for it. */
-const isRoot = process.getuid?.() === 0;
+useClock(AT);
 
 /** The body every fabricated record here starts with. */
 const BODY = ["# Title", "", "First paragraph.", "", "Last paragraph.", ""];
@@ -50,35 +48,13 @@ const BODY = ["# Title", "", "First paragraph.", "", "Last paragraph.", ""];
 /** A fabricated draft, never signed off, the common ancestor in most tests. */
 const BASE = draft(BODY);
 
-/** The run's error lines, cleared before each test. */
-let errors: string[];
-
-/** The run's info and data lines, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.useFakeTimers({ now: new Date(AT), toFake: ["Date"] });
-});
-
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllEnvs();
 
   // A once-implementation a test didn't use must not reach the next test.
   vi.mocked(mergeFile).mockReset();
   vi.mocked(touchRecord).mockReset();
 });
-
-/** An output that collects its lines, with no prefix. */
-function collectOutput(): Output {
-  return {
-    data: (text) => infos.push(text),
-    error: (message) => errors.push(message),
-    info: (message) => infos.push(message),
-  };
-}
 
 /** A fabricated draft record with the given body lines. */
 function draft(body: readonly string[]): string {
@@ -135,7 +111,7 @@ function merge(params: {
       theirsPath: "theirs",
       ...options,
     },
-    output: collectOutput(),
+    output,
   });
 
   return { code, merged: repo.read("ours") };
@@ -797,7 +773,7 @@ describe("runMergeDriver", () => {
         recordPath: "docs/decisions/a.md",
         theirsPath: "theirs",
       },
-      output: collectOutput(),
+      output,
     });
 
     // Then - a failure, which git reads as a conflict, and why
@@ -864,7 +840,7 @@ describe("runMergeDriver", () => {
         recordPath: "docs/decisions/a.md",
         theirsPath: "theirs",
       },
-      output: collectOutput(),
+      output,
     });
 
     // Then - a failure, our file as it was, and why

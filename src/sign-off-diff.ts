@@ -2,15 +2,13 @@
  * What changed in a record since the signer last signed it off, for the
  * person to review before signing it again.
  */
-import type { DateTime } from "luxon";
-
 import type { RecordSummary } from "./frontmatter/read.ts";
 import type { Timestamp } from "./frontmatter/types.ts";
 import type { Outcome } from "./outcome.ts";
 import type { LineageCommit } from "./record-lineage.ts";
 
 import { getRecordState, readRecordSummary } from "./frontmatter/read.ts";
-import { readTime } from "./frontmatter/shared.ts";
+import { readTime, toSeconds } from "./frontmatter/shared.ts";
 import { diffSince, readTextAt } from "./git-blobs.ts";
 import { listPathChanges } from "./git-history.ts";
 import { readWorkingTree } from "./git-renames.ts";
@@ -521,11 +519,6 @@ function readLineage(params: {
   return lineage === undefined
     ? { isOk: false, reason: failures.join("\n") }
     : { isOk: true, value: lineage };
-}
-
-/** Read a time as whole seconds since the epoch, dropping any fraction. */
-function toSeconds(time: DateTime): number {
-  return Math.floor(time.toSeconds());
 }
 
 /** Word a record's `SignOffDiff` before its control characters are escaped. */

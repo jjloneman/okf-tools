@@ -1,20 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { parseDocument } from "yaml";
 
+import { STAMP_AT, STAMP_BY } from "#test/records";
+
 import { scaffoldRecord } from "./scaffold.ts";
-
-/** The time a scaffolded record's `generated.at` is set to. */
-const AT = "2026-11-25T10:00:00Z";
-
-/** The producer a scaffolded record's `generated.by` is set to. */
-const BY = "claude-code/2.2.0";
 
 describe("scaffoldRecord", () => {
   test("writes only the type, the status, and generated when nothing else is given", () => {
     // When - scaffolding a record with no optional fields
     const text = scaffoldRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       description: undefined,
       tags: [],
       title: undefined,
@@ -27,7 +23,7 @@ describe("scaffoldRecord", () => {
         "---",
         "type: Decision",
         "status: draft",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
         "---",
         "",
       ].join("\n")
@@ -37,8 +33,8 @@ describe("scaffoldRecord", () => {
   test("writes the title, description, and tags in order before the status", () => {
     // When - scaffolding a record with every field
     const text = scaffoldRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       description: "Every export returns a fallback.",
       tags: ["cli", "api"],
       title: "What every export promises",
@@ -56,7 +52,7 @@ describe("scaffoldRecord", () => {
         "  - cli",
         "  - api",
         "status: draft",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
         "---",
         "",
       ].join("\n")
@@ -73,7 +69,7 @@ describe("scaffoldRecord", () => {
     };
 
     // When - scaffolding the record
-    const text = scaffoldRecord({ at: AT, by: BY, ...values });
+    const text = scaffoldRecord({ at: STAMP_AT, by: STAMP_BY, ...values });
 
     // Then - each reads back as the text given, with no verified entry
     const frontmatter = text.slice("---\n".length, -"---\n".length);
@@ -81,7 +77,7 @@ describe("scaffoldRecord", () => {
       parseDocument(frontmatter, { schema: "failsafe" }).toJS()
     ).toStrictEqual({
       ...values,
-      generated: { at: AT, by: BY },
+      generated: { at: STAMP_AT, by: STAMP_BY },
       status: "draft",
     });
   });
@@ -93,8 +89,8 @@ describe("scaffoldRecord", () => {
   ])("double-quotes $description", ({ value }) => {
     // When - scaffolding a record titled with it
     const text = scaffoldRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       description: undefined,
       tags: [],
       title: value,

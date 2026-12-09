@@ -2,7 +2,8 @@ import { chmodSync, mkdirSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import { record, unwrap, useTestRepo } from "#test/repo";
+import { MOVE_FROM } from "#test/records";
+import { isRoot, record, unwrap, useTestRepo } from "#test/repo";
 
 import type { IndexLister } from "./index-nearest.ts";
 import type { MoveIndexes } from "./mv-index.ts";
@@ -14,17 +15,11 @@ import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** The record every test moves. */
-const FROM = "docs/decisions/a.md";
-
 /** The bundle's root index. */
 const ROOT_INDEX = "docs/decisions/index.md";
 
 /** The index of the subfolder some tests move the record into. */
 const SUB_INDEX = "docs/decisions/sub/index.md";
-
-/** Root can list a folder no one may read, so listing can't fail for it. */
-const isRoot = process.getuid?.() === 0;
 
 /** Find the index that lists a path, from the indexes the bundle holds now. */
 function findIndexHeld(): IndexLister {
@@ -47,7 +42,7 @@ function makeContext(): BundleContext {
 }
 
 /**
- * Find the indexes for a move from `FROM` to `to`, then sync them over the
+ * Find the indexes for a move from `MOVE_FROM` to `to`, then sync them over the
  * texts given, and each other index's text on disk.
  */
 function planFor(params: {
@@ -64,7 +59,7 @@ function planFor(params: {
   const { texts = new Map<string, string>(), to } = params;
   const context = makeContext();
   const findIndex = findIndexHeld();
-  const indexes = findMoveIndexes({ findIndex, from: FROM, to });
+  const indexes = findMoveIndexes({ findIndex, from: MOVE_FROM, to });
   const allTexts = new Map(
     [indexes.before, indexes.after]
       .filter((indexPath) => indexPath !== undefined)
@@ -80,7 +75,7 @@ function planFor(params: {
     planned: planMoveIndexes({
       context,
       findIndex,
-      from: FROM,
+      from: MOVE_FROM,
       indexes,
       texts: allTexts,
       to,
@@ -128,12 +123,12 @@ describe("findMoveIndexes", () => {
     },
   ])("finds $description", ({ expected, setUp, to }) => {
     // Given - the record, and the bundle's indexes
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     setUp();
 
     // When/Then - the index on each side of the move
     expect(
-      findMoveIndexes({ findIndex: findIndexHeld(), from: FROM, to })
+      findMoveIndexes({ findIndex: findIndexHeld(), from: MOVE_FROM, to })
     ).toStrictEqual(expected);
   });
 });
@@ -141,7 +136,7 @@ describe("findMoveIndexes", () => {
 describe("planMoveIndexes", () => {
   test("keeps a renamed record listed where it was", () => {
     // Given - an index listing the record, its line already rewritten
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write("docs/decisions/b.md", titled("B"));
     repo.write(
       ROOT_INDEX,
@@ -171,7 +166,7 @@ describe("planMoveIndexes", () => {
 
   test("drops the line from the old index and adds it to the new one", () => {
     // Given - a root index listing the record, and a subfolder index
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write("docs/decisions/b.md", titled("B"));
     repo.write(
       ROOT_INDEX,
@@ -196,7 +191,7 @@ describe("planMoveIndexes", () => {
   test("keeps a line in the old index that already names the new path", () => {
     // Given - a root index whose line was rewritten to the subfolder, which
     // has an index of its own
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write(ROOT_INDEX, "# Decisions\n\n- [A](a.md) - About A.\n");
     repo.write(SUB_INDEX, "# Sub\n");
     const texts = new Map([
@@ -219,7 +214,7 @@ describe("planMoveIndexes", () => {
 
   test("drops a line naming a record gone from disk, as okf index does", () => {
     // Given - an index listing the record, and one that's gone
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write(
       ROOT_INDEX,
       "# Decisions\n\n- [A](a.md) - About A.\n- [Gone](gone.md) - Gone.\n"
@@ -243,7 +238,7 @@ describe("planMoveIndexes", () => {
 
   test("syncs nothing in a bundle with no index", () => {
     // Given - the record, and no index anywhere
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
 
     // When - planning a rename
     const { planned } = planFor({ to: "docs/decisions/c.md" });
@@ -254,7 +249,7 @@ describe("planMoveIndexes", () => {
 
   test("syncs no index the plan has no text for", () => {
     // Given - an index listing the record
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write(ROOT_INDEX, "# Decisions\n\n- [A](a.md) - About A.\n");
     const findIndex = findIndexHeld();
     const to = "docs/decisions/c.md";
@@ -263,8 +258,8 @@ describe("planMoveIndexes", () => {
     const planned = planMoveIndexes({
       context: makeContext(),
       findIndex,
-      from: FROM,
-      indexes: findMoveIndexes({ findIndex, from: FROM, to }),
+      from: MOVE_FROM,
+      indexes: findMoveIndexes({ findIndex, from: MOVE_FROM, to }),
       texts: new Map(),
       to,
     });
@@ -275,7 +270,7 @@ describe("planMoveIndexes", () => {
 
   test("refuses an index that's a symlink", () => {
     // Given - the bundle's index, a symlink to a file inside it
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write("docs/decisions/elsewhere.md", "# Elsewhere\n");
     symlinkSync("elsewhere.md", path.join(repo.root, ROOT_INDEX));
 
@@ -291,7 +286,7 @@ describe("planMoveIndexes", () => {
 
   test("refuses an index listing a record that can't be read", () => {
     // Given - an index, and a record beside it with invalid YAML
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write("docs/decisions/bad.md", "---\ntitle: [unclosed\n---\n");
     repo.write(ROOT_INDEX, "# Decisions\n\n- [A](a.md) - About A.\n");
 
@@ -309,7 +304,7 @@ describe("planMoveIndexes", () => {
 
   test("refuses an index whose tag index markers are malformed", () => {
     // Given - an index with two tag index start markers
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write(
       ROOT_INDEX,
       "# Decisions\n\n<!-- tag-index:start -->\n<!-- tag-index:start -->\n<!-- tag-index:end -->\n"
@@ -329,7 +324,7 @@ describe("planMoveIndexes", () => {
 
   test.skipIf(isRoot)("says why when the bundle can't be listed", () => {
     // Given - a folder in the bundle no one may read
-    repo.write(FROM, titled("A"));
+    repo.write(MOVE_FROM, titled("A"));
     repo.write(ROOT_INDEX, "# Decisions\n");
     const locked = path.join(repo.root, "docs/decisions/locked");
     mkdirSync(locked);

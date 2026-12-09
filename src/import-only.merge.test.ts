@@ -1,13 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import {
-  addCited,
-  CITING,
-  commitAt,
-  MODULE,
-  readImportOnly,
-} from "#test/import-only";
+import { addCited, commitAt, MODULE, readImportOnly } from "#test/import-only";
 import { useTestRepo } from "#test/repo";
+import { CITING } from "#test/source-history";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();

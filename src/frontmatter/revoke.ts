@@ -21,10 +21,11 @@ import type { Entry } from "./layout.ts";
 import type { Frontmatter, Placed, TextParams } from "./shared.ts";
 
 import { applyEdits, writeScalar } from "./edit.ts";
-import { parseRecord, refuseLayout, removeLines } from "./fields.ts";
+import { parseRecord, removeLines } from "./fields.ts";
 import { readEditableLayout, readEntries } from "./layout.ts";
 import { compareMeaning, findAmbiguity } from "./meaning.ts";
 import { isHeldSignOff, readLatestByActor, readTrustTimes } from "./read.ts";
+import { refuseLayout } from "./refuse.ts";
 import {
   findLineEnd,
   FRONTMATTER_KEYS,
@@ -137,7 +138,7 @@ export function revokeRecord(params: RevokeRecordParams): RecordRevocation {
   const layout = readEditableLayout({ doc, text, verifiedBy });
 
   if (!layout.isOk) {
-    return refuseLayout(layout.reason);
+    return refuseLayout({ problem: layout.reason });
   }
 
   const { verified } = layout.layout;
@@ -180,7 +181,7 @@ export function revokeRecord(params: RevokeRecordParams): RecordRevocation {
     : planItemRemoval({ entries, ownIndexes, sequence: verified.node, text });
 
   if (!verifiedPlan.isOk) {
-    return refuseLayout(verifiedPlan.reason);
+    return refuseLayout({ problem: verifiedPlan.reason });
   }
 
   const statusPlan = isSignedOffByOthers({ doc, verifiedBy })
@@ -188,7 +189,7 @@ export function revokeRecord(params: RevokeRecordParams): RecordRevocation {
     : planStatusEdit({ doc, text });
 
   if (!statusPlan.isOk) {
-    return refuseLayout(statusPlan.reason);
+    return refuseLayout({ problem: statusPlan.reason });
   }
 
   const edited = applyEdits({
@@ -214,7 +215,7 @@ export function revokeRecord(params: RevokeRecordParams): RecordRevocation {
       : `taking the sign-off out would break an alias: ${ambiguity}`;
 
   if (problem !== undefined) {
-    return refuseLayout(problem);
+    return refuseLayout({ problem });
   }
 
   return {

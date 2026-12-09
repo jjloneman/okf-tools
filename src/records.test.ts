@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { SIGNED_AT } from "#test/records";
 import { VERIFIED_BY } from "#test/repo";
 
 import type { Candidate } from "./records.ts";
@@ -11,9 +12,6 @@ import {
   needsSignOff,
   prepareEdits,
 } from "./records.ts";
-
-/** The time of the sign-off each test makes. */
-const AT = "2026-10-02T13:30:00Z";
 
 /** The bundles every commit-message test's records sit in. */
 const BUNDLE_DIRS = [
@@ -240,7 +238,7 @@ describe("prepareEdits", () => {
 
     // When - preparing its edit
     const result = prepareEdits({
-      at: AT,
+      at: SIGNED_AT,
       candidates,
       staleIn: undefined,
       style: "match",
@@ -253,7 +251,7 @@ describe("prepareEdits", () => {
         {
           filePath: "docs/decisions/a.md",
           originalText: "---\nstatus: draft\n---\n",
-          text: `---\nstatus: stable\nverified: { by: ${VERIFIED_BY}, at: ${AT} }\n---\n`,
+          text: `---\nstatus: stable\nverified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\n---\n`,
         },
       ],
       failures: [],
@@ -272,7 +270,7 @@ describe("prepareEdits", () => {
 
     // When - preparing their edits
     const result = prepareEdits({
-      at: AT,
+      at: SIGNED_AT,
       candidates,
       staleIn: undefined,
       style: "match",
@@ -327,7 +325,7 @@ describe("prepareEdits", () => {
 
     // When - preparing its edit with --stale-in
     const result = prepareEdits({
-      at: AT,
+      at: SIGNED_AT,
       candidates,
       staleIn: "P90D",
       style: "match",

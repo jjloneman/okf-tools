@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { record, useTestRepo } from "#test/repo";
+import { ROOT_INDEX } from "#test/records";
+import { useTestRepo } from "#test/repo";
+import { CITING } from "#test/source-history";
 
 import { runCheck } from "./check.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -84,19 +86,12 @@ function check(): {
   return { code, errors, infos };
 }
 
-/** A record generated in 2026 that cites `src/a.ts`. */
-const CITING = record([
-  "type: Decision",
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-  "sources: [{ resource: ../src/a.ts }]",
-]);
-
 describe("runCheck when git can't read what the import-only check needs", () => {
   test("says so when it can't read a moved name's module, and keeps the warning", () => {
     // Given - a record, then its cited module's helper moved to a new module
     const module = 'import { helper } from "./helper.ts";\nhelper();\n';
 
-    repo.write("kb/index.md", '---\nokf_version: "0.3"\n---\n# KB\n');
+    repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", module);
     repo.write("src/helper.ts", "export const helper = () => 1;\n");
     repo.write("kb/a.md", CITING);
@@ -123,7 +118,7 @@ describe("runCheck when git can't read what the import-only check needs", () => 
   test("says so when it can't list a module's commits past a merge", () => {
     // Given - a record, then a branch that moved its cited module's import,
     // merged
-    repo.write("kb/index.md", '---\nokf_version: "0.3"\n---\n# KB\n');
+    repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", 'import { b } from "./b.ts";\nb();\n');
     repo.write("kb/a.md", CITING);
     repo.commitAll("add the record");

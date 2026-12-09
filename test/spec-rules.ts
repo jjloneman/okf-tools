@@ -5,6 +5,8 @@
 import { buildCheckReport, readCheckedFile } from "../src/check-engine.ts";
 import { SPEC_RULES } from "../src/spec-rules.ts";
 
+export { ROOT_INDEX } from "./records.ts";
+
 /** A finding, as these tests compare it. */
 export type Hit = {
   /**
@@ -28,9 +30,6 @@ export type Hit = {
    */
   path: string;
 };
-
-/** A valid root `index.md` for the bundle `kb`. */
-export const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
 
 /**
  * Run the spec rules over files in one bundle, and keep the findings of one

@@ -16,6 +16,8 @@ import { DateTime } from "luxon";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { parseDocument } from "yaml";
 
+import { BODY, SIGNED_AT } from "#test/records";
+
 import type { EntryStyle } from "./types.ts";
 
 import { currentTimestamp } from "../records.ts";
@@ -378,19 +380,13 @@ type VerifiedModel =
       spelling: string;
     };
 
-/** The time each sign-off writes as `verified.at`. */
-const AT = "2026-10-02T13:30:00Z";
-
-/** A record body that follows the frontmatter. */
-const BODY = "\n# Title\n\nBody text.\n";
-
 /** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "; edit the record by hand";
 
 /** The anchor a key may carry, numbered in each record so none repeats. */
 const KEY_ANCHOR = "&key";
 
-/** A sign-off time after `AT`, for a second sign-off by the same signer. */
+/** A sign-off time after `SIGNED_AT`, for a second sign-off by the same signer. */
 const LATER_AT = "2026-10-03T08:15:00Z";
 
 /** Old times a generated `verified` or `generated` entry may hold. */
@@ -735,7 +731,7 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
     meaning.status = value === "draft" ? "stable" : value;
   }
 
-  const newEntry = { at: AT, by: model.verifiedBy };
+  const newEntry = { at: SIGNED_AT, by: model.verifiedBy };
   const { layout } = model.verified;
 
   const entries = readModelEntries(layout);
@@ -747,7 +743,7 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
   });
 
   if (ownIndex !== -1) {
-    objects[ownIndex] = { ...objects[ownIndex], at: AT };
+    objects[ownIndex] = { ...objects[ownIndex], at: SIGNED_AT };
   }
 
   switch (layout.kind) {
@@ -1203,7 +1199,7 @@ describe("verifyRecord over generated layouts", () => {
 
         // When - verifying it
         const result = verifyRecord({
-          at: AT,
+          at: SIGNED_AT,
           style: model.style,
           text,
           verifiedBy: model.verifiedBy,
@@ -1218,7 +1214,7 @@ describe("verifyRecord over generated layouts", () => {
         expect(
           readRecordSummary({ text: edited, verifiedBy: model.verifiedBy })
             ?.verifiedAt
-        ).toBe(AT);
+        ).toBe(SIGNED_AT);
 
         // Then - every line no edit had reason to touch kept, break included
         const untouched = lines.filter((_line, index) => !touchable.has(index));
@@ -1241,7 +1237,7 @@ describe("verifyRecord over generated layouts", () => {
 
         expect(
           !isAddedBelowComment ||
-            edited.indexOf(TRAILING_COMMENT) < edited.indexOf(AT)
+            edited.indexOf(TRAILING_COMMENT) < edited.indexOf(SIGNED_AT)
         ).toBe(true);
 
         // Then - a new entry quoted and laid out as the record and style say
@@ -1252,14 +1248,14 @@ describe("verifyRecord over generated layouts", () => {
           }) === -1;
 
         const atLine =
-          splitLines(edited).find((line) => line.includes(AT)) ?? "";
+          splitLines(edited).find((line) => line.includes(SIGNED_AT)) ?? "";
         const quote = expectQuote(model);
 
         expect(
           !isNew ||
-            (atLine.includes(`${quote}${AT}`) &&
+            (atLine.includes(`${quote}${SIGNED_AT}`) &&
               !/["']$/u.test(
-                atLine.slice(0, atLine.indexOf(AT) - quote.length)
+                atLine.slice(0, atLine.indexOf(SIGNED_AT) - quote.length)
               ) &&
               atLine.includes("{") !== isBlockExpected(model))
         ).toBe(true);
@@ -1274,7 +1270,7 @@ describe("verifyRecord over generated layouts", () => {
         // Given - a record already verified once
         const text = `${render(model).lines.join("")}${BODY}`;
         const first = verifyRecord({
-          at: AT,
+          at: SIGNED_AT,
           style: model.style,
           text,
           verifiedBy: model.verifiedBy,
@@ -1283,7 +1279,7 @@ describe("verifyRecord over generated layouts", () => {
 
         // When - verifying it again, at the same time and later
         const same = verifyRecord({
-          at: AT,
+          at: SIGNED_AT,
           style: model.style,
           text: verified,
           verifiedBy: model.verifiedBy,
@@ -1296,11 +1292,11 @@ describe("verifyRecord over generated layouts", () => {
         });
 
         // Then - no change, then only the timestamp, which appears once
-        expect(verified.split(AT)).toHaveLength(2);
+        expect(verified.split(SIGNED_AT)).toHaveLength(2);
         expect(same).toStrictEqual({ isOk: true, text: verified });
         expect(later).toStrictEqual({
           isOk: true,
-          text: verified.replace(AT, LATER_AT),
+          text: verified.replace(SIGNED_AT, LATER_AT),
         });
       }),
       RUN_OPTIONS
@@ -1331,7 +1327,7 @@ describe("verifyRecord over generated layouts", () => {
 
           // When - verifying it
           const result = verifyRecord({
-            at: AT,
+            at: SIGNED_AT,
             text,
             verifiedBy: "human:jjloneman",
           });
@@ -1364,7 +1360,7 @@ describe("verifyRecord over generated layouts", () => {
         const read = (): unknown =>
           readRecordSummary({ text, verifiedBy: "human:jjloneman" });
         const verify = (): unknown =>
-          verifyRecord({ at: AT, text, verifiedBy: "human:jjloneman" });
+          verifyRecord({ at: SIGNED_AT, text, verifiedBy: "human:jjloneman" });
 
         // Then - a result or a refusal, never an exception
         expect(read).not.toThrow();
@@ -1385,7 +1381,7 @@ describe("verifyRecord over generated layouts", () => {
           const verifiedBy = `${before}${lineBreak}${after}`;
 
           // When - verifying it
-          const result = verifyRecord({ at: AT, text, verifiedBy });
+          const result = verifyRecord({ at: SIGNED_AT, text, verifiedBy });
 
           // Then - refused before any edit is planned
           expect(result).toStrictEqual({
@@ -1464,7 +1460,7 @@ describe("revokeRecord over generated layouts", () => {
         // Given - a record the signer has just signed off
         const text = `${render(model).lines.join("")}${BODY}`;
         const signed = verifyRecord({
-          at: AT,
+          at: SIGNED_AT,
           style: model.style,
           text,
           verifiedBy: model.verifiedBy,

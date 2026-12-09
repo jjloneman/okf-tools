@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { MOVE_FROM } from "#test/records";
+
 import type { PlanMoveParams } from "./mv-plan.ts";
 
 import { maskCode } from "./markdown.ts";
@@ -7,9 +9,6 @@ import { applyEdits } from "./migrate-edits.ts";
 import { listTargets } from "./migrate-paths.ts";
 import { planMoveEdits } from "./mv-plan.ts";
 import { readLinkTargets } from "./spec-readers.ts";
-
-/** The record every test moves, unless it says otherwise. */
-const FROM = "docs/decisions/a.md";
 
 /** Where it moves to, unless a test says otherwise. */
 const TO = "docs/decisions/sub/a.md";
@@ -24,7 +23,7 @@ function plan(
   return planMoveEdits({
     bundleDir: "docs/decisions",
     filePath: REFERRER,
-    from: FROM,
+    from: MOVE_FROM,
     shouldKeepRecordLine: false,
     to: TO,
     ...params,
@@ -232,7 +231,7 @@ describe("planMoveEdits", () => {
       ].join("\n");
 
       // When - moving it into sub/
-      const rewritten = rewrite({ filePath: FROM, text });
+      const rewritten = rewrite({ filePath: MOVE_FROM, text });
 
       // Then - each relative link climbs a folder, the rest as written
       expect(rewritten).toBe(
@@ -269,7 +268,7 @@ describe("planMoveEdits", () => {
     ])("writes a self-link $description", ({ expected, text, to }) => {
       // When/Then - the self-link names the record where it will be
       expect(
-        rewrite({ filePath: FROM, text: text ?? "[here](a.md#why)\n", to })
+        rewrite({ filePath: MOVE_FROM, text: text ?? "[here](a.md#why)\n", to })
       ).toBe(expected);
     });
 
@@ -280,7 +279,7 @@ describe("planMoveEdits", () => {
 
       // When - renaming it in its folder
       const planned = plan({
-        filePath: FROM,
+        filePath: MOVE_FROM,
         text,
         to: "docs/decisions/c2.md",
       });
@@ -302,7 +301,7 @@ describe("planMoveEdits", () => {
       ].join("\n");
 
       // When - moving it into sub/
-      const rewritten = rewrite({ filePath: FROM, text });
+      const rewritten = rewrite({ filePath: MOVE_FROM, text });
 
       // Then - the source climbs one more folder
       expect(rewritten).toBe(text.replace("../../src", "../../../src"));

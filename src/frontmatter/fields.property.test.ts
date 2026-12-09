@@ -13,9 +13,10 @@
  *   path, which `RUN_OPTIONS` takes to replay it.
  */
 import fc from "fast-check";
-import { DateTime } from "luxon";
 import { describe, expect, test } from "vitest";
 import { parseDocument } from "yaml";
+
+import { AT_ARB, TEXT_ARB } from "#test/arbitraries";
 
 import type { FieldWrite } from "./fields.ts";
 
@@ -119,22 +120,10 @@ const VALUE_LAYOUTS: readonly ValueLayout[] = [
   "tilde",
 ];
 
-/** Plain text that YAML reads as itself. */
-const TEXT_ARB = fc.stringMatching(/^[A-Za-z][A-Za-z0-9 .]{0,10}[A-Za-z0-9]$/);
-
 /** A path from the bundle root, as `okf deprecate` writes them. */
 const PATH_ARB = fc
   .stringMatching(/^[a-z][a-z0-9-]{0,8}(?:\/[a-z][a-z0-9-]{0,8})?$/)
   .map((name) => `/${name}.md`);
-
-/** A whole-second UTC timestamp, as `okf verify --stale-in` writes them. */
-const AT_ARB = fc
-  .integer({ max: 4_102_444_800_000, min: 946_684_800_000 })
-  .map((millis) =>
-    DateTime.fromMillis(millis, { zone: "utc" }).toFormat(
-      "yyyy-MM-dd'T'HH:mm:ss'Z'"
-    )
-  );
 
 /** A record whose other fields, field layouts, indent and line breaks vary. */
 const RECORD_ARB: fc.Arbitrary<RecordModel> = fc

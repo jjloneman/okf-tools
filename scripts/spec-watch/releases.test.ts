@@ -2,16 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import type { FakeRoute } from "#test/spec-watch";
 
-import { API, createFakeFetch } from "#test/spec-watch";
+import { API, createFakeFetch, RELEASES_URL, TAGS_URL } from "#test/spec-watch";
 
 import { createGitHubClient } from "./github.ts";
 import { readReleases } from "./releases.ts";
-
-/** The URL of the first page of releases. */
-const RELEASES_URL = `${API}/repos/acme/spec/releases?per_page=100&page=1`;
-
-/** The URL of the first page of tags. */
-const TAGS_URL = `${API}/repos/acme/spec/tags?per_page=100&page=1`;
 
 /** Read the fabricated repo's releases through a fake `fetch`. */
 function read(routes: FakeRoute[]): ReturnType<typeof readReleases> {
