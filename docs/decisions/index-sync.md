@@ -43,9 +43,9 @@ sources:
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:06:10Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:59:36Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
-x-okf-restamp-reason: a cited source's markdown helpers moved to src/markdown.ts with no change in behavior (#244); then a cited source reads an index's lines once, in linear time (#248)
+x-okf-restamp-reason: a cited source's markdown helpers moved to src/markdown.ts with no change in behavior (#244); then a cited source reads an index's lines once, in linear time (#248); then cited sources write the tag index from src/index-write.ts, with no change in behavior (#250)
 ---
 
 # How okf index keeps an index.md in step with its records

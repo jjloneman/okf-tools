@@ -276,7 +276,7 @@ export function syncIndex(params: SyncIndexParams): IndexSync {
   const { bodyStart, lineBreak, pieces } = read;
   const { text } = params;
   const head = text.slice(0, bodyStart);
-  const written = writePieces({ lineBreak, pieces });
+  const written = writePieces({ ...params, lineBreak, pieces });
 
   // A closing fence that ends the file needs a line break before a line.
   const joint = written !== "" && head.endsWith("---") ? lineBreak : "";
@@ -348,7 +348,6 @@ function readIndex(params: SyncIndexParams):
     body,
     doesExist,
     indexDir,
-    lineBreak,
     masked,
     region: tagIndex,
   });

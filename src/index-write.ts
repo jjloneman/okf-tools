@@ -9,12 +9,7 @@ import type { BodyPiece, RecordItem } from "./index-read.ts";
 import type { IndexRecord } from "./index-sync.ts";
 import type { BodyLine } from "./markdown.ts";
 
-/** The default list marker and separator, for an index with no record line. */
-export const DEFAULT_STYLE = {
-  bullet: "-",
-  indent: "",
-  separator: " - ",
-} as const;
+import { DEFAULT_STYLE } from "./index-read.ts";
 
 /** An ATX heading, which a first list of records is added under. */
 const HEADING_LINE = /^ {0,3}#{1,6}(?:[\t ]|$)/u;
@@ -163,14 +158,23 @@ export function writeItemLine(item: RecordItem): string {
 }
 
 /**
- * Write the body back: each run sorted and rewritten, every other piece as
- * it was.
+ * Write the body back: each run sorted and rewritten, the tag index listed
+ * afresh, and every other piece as it was.
  */
 export function writePieces(params: {
+  /** The index's path from the repo root. @example "docs/decisions/index.md" */
+  indexPath: string;
   /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
   /** The body's pieces, in order. @example `[]` */
   pieces: readonly BodyPiece[];
+
+  /**
+   * The records this index lists, which the tag index links to.
+   *
+   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
+   */
+  scoped: readonly IndexRecord[];
 }): string {
   const { lineBreak, pieces } = params;
 
@@ -182,6 +186,12 @@ export function writePieces(params: {
 
       if (piece.kind === "raw") {
         return piece.text;
+      }
+
+      if (piece.kind === "tag-index") {
+        const { ending, regionLines } = piece;
+
+        return writeTagIndex({ ...params, ending, regionLines });
       }
 
       const lines = sortRecords({
@@ -302,8 +312,9 @@ function endWithLineBreak(params: {
 }): void {
   const { lineBreak, piece } = params;
 
-  // Only a line can end the body here: a run, had there been one, took the
-  // new records instead.
+  // Only a line's ending is added here: a run, had there been one, took the
+  // new records instead, and other text, the tag index included, is kept as
+  // written.
   if (piece?.kind === "line" && piece.line.ending === "") {
     piece.line.ending = lineBreak;
   }
