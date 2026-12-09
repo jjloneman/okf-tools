@@ -33,10 +33,9 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:15Z }
-verified: { by: human:jjloneman, at: 2026-12-08T01:26:18Z }
-x-okf-restamp-reason: "a cited file changed for #256 to find a path's index by one rule, in nothing this record describes"
+verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
 # What `--yes` verifies, and how it exits
