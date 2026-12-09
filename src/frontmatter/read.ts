@@ -31,6 +31,7 @@ import {
   readTimestamp,
   resolveAlias,
   splitFrontmatter,
+  toSeconds,
 } from "./shared.ts";
 import { TRUST_TIERS } from "./types.ts";
 
@@ -587,9 +588,4 @@ function readVerifications(doc: Frontmatter): Verification[] {
 
     return by === undefined || at === undefined ? [] : [{ at, by }];
   });
-}
-
-/** Read a time as whole seconds since the epoch, dropping any fraction. */
-function toSeconds(time: DateTime): number {
-  return Math.floor(time.toSeconds());
 }

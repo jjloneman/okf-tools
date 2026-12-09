@@ -733,6 +733,11 @@ export function splitFrontmatter(text: string): FrontmatterBlock | undefined {
   return undefined;
 }
 
+/** Read a time as whole seconds since the epoch, dropping any fraction. */
+export function toSeconds(time: DateTime): number {
+  return Math.floor(time.toSeconds());
+}
+
 /** Find how far a position sits from the start of its line. */
 function readColumn(params: PositionParams): number {
   return params.index - readLineStart(params);
