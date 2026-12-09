@@ -403,6 +403,12 @@ describe("readWorkingTree", () => {
   });
 });
 
+/**
+ * A path's length no OS runs a command with: past Linux's 128 KiB for one
+ * argument and macOS's 1 MiB for them all.
+ */
+const TOO_LONG = 2 * 1024 * 1024;
+
 describe("listSimilarRenames", () => {
   /**
    * Commit a module and a Markdown file, then move each a folder over with
@@ -457,14 +463,7 @@ describe("listSimilarRenames", () => {
         { from: "docs/x.md", to: "notes/x.md" },
         { from: "src/a.ts", to: "src/lib/a.ts" },
       ],
-      paths: [
-        "src/a.ts",
-        "src/lib/a.ts",
-        ...Array.from(
-          { length: 40_000 },
-          (_, index) => `src/${"m".repeat(60)}${String(index)}.ts`
-        ),
-      ],
+      paths: ["src/a.ts", "src/lib/a.ts", `src/${"m".repeat(TOO_LONG)}.ts`],
     },
   ])("$description", ({ expected, paths }) => {
     // Given - a module and a Markdown file, each moved with one line changed
