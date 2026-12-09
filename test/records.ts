@@ -4,9 +4,9 @@
  * - Pure strings and builders with no side effects, so a test of pure text
  *   loads no git or disk helper; `test/repo.ts` re-exports the builders.
  *
- * - An exported text built from other names is a `String.raw` template, so
- *   it keeps the `string` annotation `isolatedDeclarations` needs, which lint
- *   drops from a plain template.
+ * - An exported text built from other names is joined with `+`, so it keeps
+ *   the `string` annotation `isolatedDeclarations` needs, which lint drops
+ *   from a template.
  */
 import type { VerifyRecordParams } from "../src/frontmatter/types.ts";
 
@@ -57,14 +57,18 @@ export const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
 /** The time a fixture's sign-off holds, or a test's sign-off writes. */
 export const SIGNED_AT = "2026-10-02T13:30:00Z";
 
-/** The time the fake clock is set to, so every `generated.at` reads it. */
+/**
+ * The time the fake clock is set to, which a re-stamp writes as
+ * `generated.at` and a sign-off as `verified.at`.
+ */
 export const STAMP_AT = "2026-11-25T10:00:00Z";
 
 /** The producer each re-stamp is given as its `by`, as `generated.by`. */
 export const STAMP_BY = "claude-code/2.2.0";
 
 /** The `generated` mapping a re-stamp writes, from `STAMP_BY` and `STAMP_AT`. */
-export const NEW_STAMP: string = String.raw`{ by: ${STAMP_BY}, at: ${STAMP_AT} }`;
+export const NEW_STAMP: string =
+  "{ by: " + STAMP_BY + ", at: " + STAMP_AT + " }";
 
 /** Who signs records off in the tests. */
 export const VERIFIED_BY = "human:jjloneman";

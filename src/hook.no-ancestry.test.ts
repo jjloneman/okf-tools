@@ -2,7 +2,8 @@ import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
 
 import { ROOT_INDEX } from "#test/records";
-import { record, useTestRepo } from "#test/repo";
+import { useTestRepo } from "#test/repo";
+import { CITING } from "#test/source-history";
 
 import { runHook } from "./hook.ts";
 import { createOutput } from "./output.ts";
@@ -33,14 +34,7 @@ describe("runHook when git can't place a source's commits", () => {
     // with a merge commit
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
-    repo.write(
-      "kb/a.md",
-      record([
-        "type: Decision",
-        "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-        "sources: [{ resource: ../src/a.ts }]",
-      ])
-    );
+    repo.write("kb/a.md", CITING);
     repo.commitAll("add the record");
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("src/a.ts", "a2\n");
