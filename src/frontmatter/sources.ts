@@ -23,8 +23,8 @@ import type { RecordVerification, TextEdit } from "./edit.ts";
 import { applyEdits, writeScalar } from "./edit.ts";
 import { parseRecord } from "./fields.ts";
 import { findAmbiguity, TOO_MANY_ALIASES } from "./meaning.ts";
+import { refuseLayout } from "./refuse.ts";
 import { isPlaced, parseFrontmatter, readString } from "./shared.ts";
-import { REFUSAL_KINDS } from "./types.ts";
 
 /** Where a cited file was renamed to, for one `resource`. */
 export type SourceRename = {
@@ -145,9 +145,10 @@ export function citeRenamedSources(params: {
       (isSeq(sources) && sources.anchor !== undefined) ||
       !WRITABLE_STYLES.has(node.type)
     ) {
-      return refuseLayout(
-        `the \`resource\` ${value} carries an anchor or isn't on one line`
-      );
+      return refuseLayout({
+        hint: HAND_EDIT_HINT,
+        problem: `the \`resource\` ${value} carries an anchor or isn't on one line`,
+      });
     }
 
     found.add(value);
@@ -170,9 +171,10 @@ export function citeRenamedSources(params: {
   const missing = [...renames.keys()].find((resource) => !found.has(resource));
 
   if (missing !== undefined) {
-    return refuseLayout(
-      `the \`resource\` ${missing} isn't a value written in a \`sources\` entry`
-    );
+    return refuseLayout({
+      hint: HAND_EDIT_HINT,
+      problem: `the \`resource\` ${missing} isn't a value written in a \`sources\` entry`,
+    });
   }
 
   const problem = checkRenamed({
@@ -183,7 +185,7 @@ export function citeRenamedSources(params: {
   });
 
   if (problem !== undefined) {
-    return refuseLayout(problem);
+    return refuseLayout({ hint: HAND_EDIT_HINT, problem });
   }
 
   // Each title is kept only while it reads as intended after its edits, so
@@ -371,15 +373,6 @@ function planTitle(params: {
       text: match.to,
     })
   );
-}
-
-/** Refuse a record whose layout can't be edited here. */
-function refuseLayout(problem: string): RecordVerification {
-  return {
-    isOk: false,
-    kind: REFUSAL_KINDS.unsupportedLayout,
-    reason: `${problem}; ${HAND_EDIT_HINT}`,
-  };
 }
 
 /**
