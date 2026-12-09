@@ -16,9 +16,10 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T23:54:06Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:19:11Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
+x-okf-restamp-reason: "a cited file changed for #263 to follow a module moved with only its imports changed, in nothing this record describes"
 ---
 
 # Which repo files a decision record cites in sources

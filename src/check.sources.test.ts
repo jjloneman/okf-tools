@@ -264,6 +264,60 @@ describe("runCheck on cited sources", () => {
     expect(errors).toStrictEqual([]);
   });
 
+  test("follows a module moved with its imports rewritten, keeping the sign-off", () => {
+    // Given - a signed-off record, then its cited module moved a folder
+    // deeper, its import rewritten to name the same file
+    const signed = record([
+      "type: Decision",
+      "status: stable",
+      GENERATED_LINE,
+      `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T13:30:00Z }`,
+      "sources: [{ resource: ../src/a.ts }]",
+    ]);
+
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("src/x.ts", "export const x = 1;\n");
+    repo.write(
+      "src/a.ts",
+      'import { x } from "./x.ts";\n\nexport const a = x;\n'
+    );
+    repo.write("kb/a.md", signed);
+    repo.commitAll("add the record");
+    mkdirSync(path.join(repo.root, "src/lib"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+    repo.write(
+      "src/lib/a.ts",
+      'import { x } from "../x.ts";\n\nexport const a = x;\n'
+    );
+    repo.commitAll("move a");
+
+    // When - checking it, fixing it, then checking it once committed
+    const before = check({});
+    const reported = [...infos];
+    infos.length = 0;
+    const fixed = check({ isFix: true });
+    infos.length = 0;
+    repo.commitAll("cite a where it is now");
+    const after = check({ isStrict: true });
+
+    // Then - the error names the new path, the fix points the source there
+    // and nothing else, and the record passes, still signed off
+    expect(before).toBe(EXIT_CODES.failure);
+    expect(reported).toStrictEqual([
+      "kb/a.md:6: error T008 source-gone: source ../src/a.ts was moved to ../src/lib/a.ts, with no change but where its imports come from; run okf format to cite it there, which keeps generated and status",
+      "2 files checked: 1 error, 0 warnings, 0 info.",
+    ]);
+    expect(fixed).toBe(EXIT_CODES.ok);
+    expect(repo.read("kb/a.md")).toBe(
+      signed.replace("../src/a.ts", "../src/lib/a.ts")
+    );
+    expect(after).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual([
+      "2 files checked: 0 errors, 0 warnings, 0 info.",
+    ]);
+    expect(errors).toStrictEqual([]);
+  });
+
   test("follows a source moved with git mv before it's committed", () => {
     // Given - a record, then its cited file moved with git mv, uncommitted
     repo.write("kb/index.md", ROOT_INDEX);

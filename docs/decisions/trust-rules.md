@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf check judges whether a sign-off still holds
-description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite warns when a commit outside the history of the record's re-stamps and sign-offs changed it beyond where its named imports come from or a rename with no change, and fails when it's gone, naming where git renamed it; `--changed` reports only on what the branch changed."
+description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite warns when a commit outside the history of the record's re-stamps and sign-offs changed it beyond where its named imports come from or a rename with no change but where a module's imports come from, and fails when it's gone, naming where git renamed it; `--changed` reports only on what the branch changed."
 tags:
   - change-detection
   - ci
@@ -45,6 +45,9 @@ sources:
   - id: moved-code
     resource: ../../src/moved-code.ts
     title: src/moved-code.ts, whether a moved name's new module is its old module moved whole
+  - id: moved-sources
+    resource: ../../src/moved-sources.ts
+    title: src/moved-sources.ts, which cited modules git moved with only their imports changed
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -73,9 +76,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:16:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:45:48Z }
 verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
-x-okf-restamp-reason: "cited files changed for #283 so okf diff follows a record's renames, in nothing this record describes"
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -191,8 +193,22 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Known limitation:** a rename that changes only a name's case, on a file system that ignores case, as macOS does by default, leaves the old path still found, so it counts as before.
     - Each old path is matched by `toPathKey`, as git on macOS composes the names it prints while a record may spell one decomposed.
     - **Rejected:** only a new phrase in the re-stamp exceptions, so a person could point `sources` at the new path without a re-stamp. `T007` would then warn about the new path, since the commit that added it isn't in the record's history, so the exception alone would leave the record warning until its next sign-off.
-    - **Rejected:** following renames with `git log --follow`. It follows one path at a time, so it can't read every cited path in the one `git log` the rules share, and it guesses at renames by similarity, where only an exact rename can't change a claim.
+    - **Rejected:** following renames with `git log --follow`. It follows one path at a time, so it can't read every cited path in the one `git log` the rules share, and it guesses at every rename by similarity, where only an exact rename, or a module's move judged whole as below, can't change a claim.
     - **Rejected:** following a folder cited whole. A folder renamed is one rename per file, which git pairs file by file, so a folder whose files went to several places has no one new path; a folder that's gone still fails `T008` as it always did.
+  - A JavaScript or TypeScript module git renamed with no change but where its imports come from, as a move to another folder leaves it with its relative imports rewritten, doesn't count either, as [#263] asked, so a module's move sends no record citing it back for sign-off, as the import-only skip spares its callers.[^moved-sources]
+    - Only a record the exact diffs leave with a cited module unexplained, gone or with no file at its newest re-stamp or sign-off, while a path it cited then is gone, reads it, and only when a commit lies between that re-stamp and `HEAD`: one more `git diff --find-renames=1% --diff-filter=R` from the re-stamp to `HEAD`, shared by the records it re-stamped.[^git-renames]
+    - git only proposes the pairs. Each one from a path the record cited then, module to module, is kept only when `isMovedModule` holds between the module at the re-stamp and at `HEAD`, the test the import-only skip uses for a moved name's module: the same text with named imports taken out, the same names bound, and every import naming the same file, each resolved from its own path.[^moved-code]
+    - The kept pairs are chained with the diff from `HEAD` to the working tree as an exact rename is, so a later `git mv` of the new path is followed, and any other uncommitted change to either path counts as before; a move made only in the working tree counts as before too.
+    - `T008` says the module was moved, with no change but where its imports come from, and `okf format` cites it there as it does an exact rename, keeping `generated` and `status`.
+    - Any other file keeps the exact rule, since only a module's imports can change without changing what it says.
+    - A probe on 2026-12-09 scored a module of two imports and one line of code 33% once moved a folder deeper, and one of eight imports 9%, so the diff pairs at 1%.
+      - **Rejected:** git's default similarity of 50%, which misses those modules.
+      - **Rejected:** pairing each deleted module with every added one by their text with imports taken out. It needs no threshold, but reads every added module in the diff, where git proposes one pair for each deleted file in the same diff.
+    - The diff names each module path the exact diff from the re-stamp to `HEAD` touched, as a literal pathspec, so git scores no other file, however many the branch moved; with no module touched, it doesn't run, and when the paths don't fit on git's command line, it diffs every file instead.
+      - **Rejected:** a glob pathspec such as `*.ts`. okf-tools runs git with `--literal-pathspecs`, so a glob matches nothing.
+    - **Known limitation:** `isMovedModule` reads static imports only, so a `require()`, a `vi.mock()` path or `__dirname` left as it was in a moved module names another file unseen; an exact rename carries the same risk.
+    - **Known limitation:** past `diff.renameLimit`, git pairs nothing by similarity and warns on stderr, so the module counts as before.
+    - **Known limitation:** a module moved while the modules it imports moved too names other files, so it counts as before, as does one moved with a shim left at its old path, which git reads as a change and an addition.
   - It's a warning, not an error: it works at file level, so a change that leaves the record true still warns, and judging the prose is the review skill's audit mode.
   - A `generated.at` or sign-off later than now doesn't count, as `T003` and `T004` warn, so it can't hide a source change until the clock passes it.
   - **Rejected:** comparing `sources[].last_modified`. It's the source's own recency signal, written by hand, and goes stale the same way.
@@ -219,6 +235,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - Adding a trust rule is another entry in `buildTrustRules`, or `SOURCE_RULES` for one on `sources`, with the next `T` code.
 - `okf check` reads every cited path's history, and each citing record's, in one `git status` and one `git log`, which name each commit's changed files, with a `git rev-list` to rule out a merge first, and one `git cat-file --batch` that reads each citing record's frontmatter at its commits and their parents: four git calls however many files a bundle cites, and a fifth, a `git rev-list` on a branch with a base, listing the branch's commits for `T001` and `--changed`, as of 2026-11-27.
   - As of 2026-12-03, in a history with no merge, a record that cites a path gone from the working tree, or one with a change that's unseen or uncommitted, adds one `git cat-file --batch`, shared by every such record, that reads each at its newest re-stamp or sign-off with those cited files; a record citing a gone path, or one with no file there then, as a rename's new path has, adds one `git rev-parse` and one `git diff` from `HEAD` to the working tree, shared by every record, and one `git diff` from each such newest re-stamp to `HEAD` but `HEAD` itself, shared by the records it re-stamped, as of 2026-12-06 ([#260]).[^renamed-sources]
+  - As of 2026-12-09, a record left with a cited module unexplained by the exact diffs adds one `git diff` by similarity from its newest re-stamp to `HEAD`, shared by the records it re-stamped, and every such record one `git cat-file --batch` of the modules paired, only when there's a pair ([#263]).[^moved-sources]
   - As of 2026-12-08, one more `git log --no-walk` lists the renames with no change in the commits of every citing record's history, and each rename found adds one `git log` of the path it came from and one more `git log --no-walk` for that round; a record git's index added reads the diff from `HEAD` to the working tree the renamed sources share, once a check ([#274]).[^record-lineage]
   - As of 2026-12-02, one more `git cat-file --batch` reads each cited JavaScript or TypeScript file an unseen commit changed, at the record's newest re-stamp or sign-off and at `HEAD`, or with a merge at each such commit and its parents, and only when there is one, and another reads the modules a name moved between, only when one did.[^import-only]
   - With no merge, that `git log` lists every commit in the history's own order, so a source's commit is in a record's history when it comes no earlier than the record's newest commit, and placing it needs no more git.[^check-history]
@@ -250,6 +267,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#260] — the rename diffs, measured: the working tree is diffed once, and each re-stamp only against `HEAD`.
 - [#262] — a sign-off only taken out, such as by `okf verify --revoke`, not counting as a sign-off for `T007`.
 - [#274] — following a record's own renames with no change when reading its re-stamps and sign-offs for `T007`.
+- [#263] — following a cited module moved with only its imports changed.
 - [How okf-check.yml posts drafts as review comments](review-comments.md) — the reusable workflow's opt-in review comments.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
@@ -290,6 +308,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 [^git-renames]: `src/git-renames.ts`, the files renamed with no change, and the chain of two diffs.
 
+[^moved-sources]: `src/moved-sources.ts`, which cited modules git moved with only their imports changed.
+
 [#44]: https://github.com/jjloneman/okf-tools/issues/44
 [#45]: https://github.com/jjloneman/okf-tools/issues/45
 [#52]: https://github.com/jjloneman/okf-tools/issues/52
@@ -312,4 +332,5 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
 [#260]: https://github.com/jjloneman/okf-tools/issues/260
 [#262]: https://github.com/jjloneman/okf-tools/issues/262
+[#263]: https://github.com/jjloneman/okf-tools/issues/263
 [#274]: https://github.com/jjloneman/okf-tools/issues/274

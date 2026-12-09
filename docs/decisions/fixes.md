@@ -31,7 +31,7 @@ sources:
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:04:01Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:30:01Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
 ---
 
@@ -55,10 +55,10 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
   - `sources-sorted`, `H013`, sorts `sources` by `id`, by code unit as `tags-sorted` compares tags, moving each entry's text as written, comments inside it included, and keeping two entries with the same `id` in their order (#150);
   - `key-order`, a new house rule, `H012`, puts the top-level keys its `order` lists first, in that order, and the rest after them in their own order;
   - `index-entry-missing`, `index-entry-stale` and `index-entry-order` write the index the rule judged, whole, as `okf index` would, its other stale lines and its tag index included;
-  - `source-gone`, `T008`, when it names where git renamed the cited file with no change, points the `resource` there, as of 2026-12-03, from `src/frontmatter/sources.ts`[^frontmatter-sources], overwriting the value by position and keeping its quotes; it's the one trust-rule finding with a fix, since a rename with no change can't make a claim wrong (see [How okf check judges whether a sign-off still holds](trust-rules.md), [#242]).
+  - `source-gone`, `T008`, when it names where git renamed the cited file with no change, points the `resource` there, as of 2026-12-03, from `src/frontmatter/sources.ts`[^frontmatter-sources], overwriting the value by position and keeping its quotes; it's the one trust-rule finding with a fix, since a rename with no change can't make a claim wrong (see [How okf check judges whether a sign-off still holds](trust-rules.md), [#242]). As of 2026-12-09, it does the same for a JavaScript or TypeScript module moved with no change but where its imports come from, which can't make one wrong either ([#263]).
     - **Known limitation:** it rewrites only `resource`, so a `title` or other text in the entry that names the old path keeps it, under a sign-off that still counts; [#265] asks how to catch it.
     - It runs before the house rules' frontmatter fixes, which read its result, and refuses a `resource` an alias names, one that carries an anchor or sits in an entry or a list that does, and a block scalar, so no other value changes with it.
-    - It keeps `generated` and `status`, as the re-stamp exceptions allow a path that follows its file's rename (see [How okf new and okf touch stamp generated](new-and-touch.md)), and `T007` then skips the new path, so a signed-off record stays signed off.
+    - It keeps `generated` and `status`, as the re-stamp exceptions allow a path that follows its file's rename, a module's with only its imports changed included (see [How okf new and okf touch stamp generated](new-and-touch.md)), and `T007` then skips the new path, so a signed-off record stays signed off.
   - `issue-links` links each issue the rule reported reference-style, as of 2026-12-02, from `src/issue-links.ts`[^issue-links]: every bare `#N` of it in the body, outside code and links, becomes `[#N]`, and `[#N]: <url>N` is defined once at the end of the record, after any footnotes (#211).
 - **An unlinked issue is linked reference-style, as this repo's `AGENTS.md` asks of every issue number in Markdown**, since `[#N]` needs no words only the author can write.
   - Every bare mention of the issue is wrapped, not only the first, so the record reads the same way throughout; a `#N` already in brackets, `[#N]`, gets only its definition.
@@ -111,6 +111,7 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 - [#151](https://github.com/jjloneman/okf-tools/issues/151) — judging an uncommitted edit by whether it re-stamps the record.
 - [#211] — linking an unlinked issue reference-style.
 - [#242] — pointing a source at the file git renamed it to with no change.
+- [#263] — the same for a module moved with only its imports changed.
 - [#265] — keeping a source's `title` in step with its rename.
 - [Which house rules okf check runs, and how a repo turns them on](house-rules.md) — the rules these fix.
 
@@ -128,4 +129,5 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 [#151]: https://github.com/jjloneman/okf-tools/issues/151
 [#211]: https://github.com/jjloneman/okf-tools/issues/211
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
+[#263]: https://github.com/jjloneman/okf-tools/issues/263
 [#265]: https://github.com/jjloneman/okf-tools/issues/265

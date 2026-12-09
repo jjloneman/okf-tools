@@ -198,6 +198,7 @@ describe("applyFixes", () => {
           : {
               hasUncommittedStamp: false,
               importOnlyPaths: new Set(),
+              importOnlyRenames: new Set(),
               lastSeen: undefined,
               renamedPaths: new Map(Object.entries(renamedPaths)),
               restamps: [],

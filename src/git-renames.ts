@@ -1,6 +1,7 @@
 /*
- * The git calls that find files renamed with no change, and the pure chain
- * that joins two such diffs into one, always relative to the repo root.
+ * The git calls that find files renamed with no change, or paired with a
+ * change by similarity, and the pure chain that joins two diffs into one,
+ * always relative to the repo root.
  *
  * - A diff against the working tree reads every tracked file's state, so it
  *   costs about as much as the repo is large, while a diff between two
@@ -12,6 +13,19 @@
 import type { Outcome } from "./outcome.ts";
 
 import { describeGitFailure, runGit } from "./git.ts";
+
+/**
+ * The status `git diff --name-status` gives a rename whose content is the
+ * same, `R` and git's similarity score.
+ */
+const EXACT_RENAME = "R100";
+
+/**
+ * The lowest similarity `listSimilarRenames` lets git pair at: a probe on
+ * 2026-12-09 scored a module of two imports and one line of code 33% once
+ * moved a folder deeper, and one of eight imports 9%.
+ */
+const MIN_SIMILARITY = "1%";
 
 /** What one `git diff` with exact rename detection says changed. */
 export type ExactChanges = {
@@ -234,6 +248,109 @@ export function listExactChanges(params: {
 }
 
 /**
+ * List the files renamed with a change from a commit to another, as git
+ * pairs them by similarity, in one `git diff`.
+ *
+ * - `--find-renames=1%` pairs a deleted file with its most similar added
+ *   one, however little they share, since a small module whose lines are
+ *   mostly imports scores well under git's default of 50% once those
+ *   imports move, so the caller must judge each pair itself.
+ *
+ * - Only the paths given are diffed, so git scores no file the caller
+ *   can't use, such as a moved asset, however many the diff touches; with
+ *   none given, nothing is.
+ *
+ * - When the paths don't fit on git's command line, every file is diffed
+ *   instead, so a branch that touches that many still has its moves found.
+ *
+ * - git's `diff.renameLimit` still applies: past it, git pairs nothing by
+ *   similarity and warns on stderr, so the files read as deleted and added.
+ *
+ * @returns each pair git scored under 100%, as git lists them.
+ */
+export function listSimilarRenames(params: {
+  /** The commit to diff from, as a full hash. @example "5e6f7a8b…" */
+  from: string;
+
+  /**
+   * The paths to diff, either side of a rename, from the repo root.
+   *
+   * @example `["src/a.ts", "src/lib/a.ts"]`
+   */
+  paths: readonly string[];
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+
+  /** The commit to diff to, as a full hash. @example "9a8b7c6d…" */
+  to: string;
+}): Outcome<ExactRename[]> {
+  const { from, paths, repoRoot, to } = params;
+
+  if (paths.length === 0) {
+    return { isOk: true, value: [] };
+  }
+
+  const diff = (pathspec: readonly string[]): string =>
+    runGit({
+      args: [
+        "diff",
+        `--find-renames=${MIN_SIMILARITY}`,
+        "--diff-filter=R",
+        "--name-status",
+        "--no-ext-diff",
+        "-z",
+        from,
+        to,
+        "--",
+        ...pathspec,
+      ],
+      repoRoot,
+    });
+  let output: string;
+
+  try {
+    try {
+      output = diff(paths);
+    } catch (error) {
+      if (!isTooLong(error)) {
+        throw error;
+      }
+
+      output = diff([]);
+    }
+  } catch (error) {
+    return {
+      isOk: false,
+      reason: `Couldn't list the files moved since ${from}: ${describeGitFailure(error)}`,
+    };
+  }
+
+  const renames: ExactRename[] = [];
+  let status: string | undefined;
+  let firstPath: string | undefined;
+
+  // Each entry is its status, such as `R091`, then the two paths, every
+  // field ended by a NUL, so the last field is empty.
+  for (const field of output.split("\0").slice(0, -1)) {
+    if (status === undefined) {
+      status = field;
+    } else if (firstPath === undefined) {
+      firstPath = field;
+    } else {
+      if (status !== EXACT_RENAME) {
+        renames.push({ from: firstPath, to: field });
+      }
+
+      status = undefined;
+      firstPath = undefined;
+    }
+  }
+
+  return { isOk: true, value: renames };
+}
+
+/**
  * Read `HEAD`'s commit as a full hash, so every diff in one check names the
  * same commit, even when `HEAD` moves partway.
  */
@@ -267,6 +384,11 @@ export function readWorkingTree(repoRoot: string): Outcome<HeadChanges> {
   return changes.isOk
     ? { isOk: true, value: { changes: changes.value, head: head.value } }
     : changes;
+}
+
+/** Say whether a command failed for arguments longer than the OS takes. */
+function isTooLong(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "E2BIG";
 }
 
 /**

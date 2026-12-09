@@ -65,6 +65,15 @@ const SUFFIXES: readonly string[] = [".ts", ".js", "/index.ts", "/index.js"];
 const TRAILING_SLASHES = /\/+$/u;
 
 /**
+ * Say whether a path names a JavaScript or TypeScript module.
+ *
+ * @param filePath - The path, from the repo root.
+ */
+export function isModulePath(filePath: string): boolean {
+  return MODULE_EXTENSIONS.some((extension) => filePath.endsWith(extension));
+}
+
+/**
  * Say whether a moved name's new module is its old module moved whole: the
  * same text apart from where its named imports come from, the same names
  * bound, and every import naming the same file in the same order, or say

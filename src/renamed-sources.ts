@@ -30,10 +30,16 @@
  *
  * - Paths are keyed by `toPathKey`, since git on macOS composes the names
  *   it prints, and a record may spell a path decomposed.
+ *
+ * - A cited module the exact diffs leave unexplained, gone or with no file
+ *   at the re-stamp, may have moved with its imports changed, as
+ *   `moved-sources.ts` says, which is read only for those records, once a
+ *   commit lies between the re-stamp and `HEAD`.
  */
 import type { UnseenCommits } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
-import type { ExactRename, HeadChanges } from "./git-renames.ts";
+import type { ExactChanges, ExactRename, HeadChanges } from "./git-renames.ts";
+import type { MoveCandidate } from "./moved-sources.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
@@ -41,7 +47,37 @@ import { readTextsAt } from "./git-blobs.ts";
 import { chainRenames, listExactChanges } from "./git-renames.ts";
 import { toPathKey } from "./git.ts";
 import { isInsideFolder } from "./index-links.ts";
+import { isModulePath } from "./moved-code.ts";
+import { markMovedModules } from "./moved-sources.ts";
 import { readSourcePaths } from "./source-rules.ts";
+
+/** What the exact diffs from one re-stamp say. */
+type ExactDiff = {
+  /** `HEAD`'s commit, as a full hash. @example "9a8b7c6d…" */
+  head: string;
+
+  /**
+   * Each file renamed with no change from the re-stamp to the working tree.
+   *
+   * @example `[{ from: "src/a.ts", to: "src/lib/a.ts" }]`
+   */
+  renames: ExactRename[];
+
+  /**
+   * What changed from `HEAD` to the working tree.
+   *
+   * @example `{ renames: [], touched: new Set() }`
+   */
+  sinceHead: ExactChanges;
+
+  /**
+   * What changed from the re-stamp to `HEAD`, or `undefined` when the
+   * re-stamp is `HEAD`.
+   *
+   * @example `{ renames: [], touched: new Set(["src/a.ts"]) }`
+   */
+  toHead: ExactChanges | undefined;
+};
 
 /**
  * Mark the cited paths of each record in `unseen` that git renamed with no
@@ -126,6 +162,7 @@ export function markRenamedPaths(params: {
       ? []
       : [
           {
+            candidates,
             commits,
             file,
             heldPath: lastSeen.path,
@@ -160,9 +197,11 @@ export function markRenamedPaths(params: {
   }
 
   const failures: string[] = [];
-  const diffs = new Map<string, Outcome<ExactRename[]>>();
+  const diffs = new Map<string, Outcome<ExactDiff>>();
+  const moves: MoveCandidate[] = [];
 
   for (const {
+    candidates,
     commits,
     file,
     heldPath,
@@ -204,19 +243,58 @@ export function markRenamedPaths(params: {
       filePath: heldPath,
       text: texts.value.get(`${lastSeen}:${heldPath}`) ?? "",
     });
-    const heldKeys = new Set(readSourcePaths(held).map(toPathKey));
+    const heldPaths = readSourcePaths(held);
+    const heldKeys = new Set(heldPaths.map(toPathKey));
+    const { head, renames: exact, sinceHead, toHead } = renames.value;
+    const renamedPaths = new Map(
+      exact.flatMap(({ from, to }) =>
+        heldKeys.has(toPathKey(from)) ? [[toPathKey(from), to] as const] : []
+      )
+    );
+    const marked = { ...commits, renamedPaths };
 
-    unseen.set(file.filePath, {
-      ...commits,
-      renamedPaths: new Map(
-        renames.value.flatMap(({ from, to }) =>
-          heldKeys.has(toPathKey(from)) ? [[toPathKey(from), to] as const] : []
-        )
-      ),
-    });
+    unseen.set(file.filePath, marked);
+
+    // A cited module that's gone, or that had no file at the re-stamp, with
+    // no exact rename to say why, may have moved with its imports changed,
+    // but only from a path the record cited then that's gone now.
+    const explained = new Set([
+      ...renamedPaths.keys(),
+      ...[...renamedPaths.values()].map(toPathKey),
+    ]);
+    const hasUnexplained = candidates.some(
+      (filePath) =>
+        isModulePath(filePath) &&
+        !explained.has(toPathKey(filePath)) &&
+        texts.value.get(`${lastSeen}:${filePath}`) === undefined
+    );
+
+    if (
+      toHead !== undefined &&
+      hasUnexplained &&
+      heldPaths.some((filePath) => !file.doesExist(filePath))
+    ) {
+      moves.push({
+        commits: marked,
+        head,
+        heldKeys,
+        lastSeen,
+        recordPath: file.filePath,
+        sinceHead,
+        toHead,
+      });
+    }
   }
 
-  return failures;
+  return [
+    ...failures,
+    ...markMovedModules({
+      candidates: moves,
+      readTexts: (names) => readTextsAt({ names, repoRoot }),
+      repoRoot,
+      unseen,
+    }),
+  ];
 }
 
 /** Say why git couldn't tell which of a record's sources were renamed. */
@@ -278,7 +356,7 @@ function listRenamesSince(params: {
 
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
-}): Outcome<ExactRename[]> {
+}): Outcome<ExactDiff> {
   const { commit, readSinceHead, repoRoot } = params;
   const sinceHead = readSinceHead();
 
@@ -289,7 +367,15 @@ function listRenamesSince(params: {
   const { changes, head } = sinceHead.value;
 
   if (commit === head) {
-    return { isOk: true, value: changes.renames };
+    return {
+      isOk: true,
+      value: {
+        head,
+        renames: changes.renames,
+        sinceHead: changes,
+        toHead: undefined,
+      },
+    };
   }
 
   const toHead = listExactChanges({ from: commit, repoRoot, to: head });
@@ -297,7 +383,12 @@ function listRenamesSince(params: {
   return toHead.isOk
     ? {
         isOk: true,
-        value: chainRenames({ sinceHead: changes, toHead: toHead.value }),
+        value: {
+          head,
+          renames: chainRenames({ sinceHead: changes, toHead: toHead.value }),
+          sinceHead: changes,
+          toHead: toHead.value,
+        },
       }
     : toHead;
 }

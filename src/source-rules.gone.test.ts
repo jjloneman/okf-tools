@@ -36,34 +36,48 @@ describe("T008 source-gone", () => {
       description: "as okf format writes it",
       expected:
         "4: error source ../../src/gone.ts#run was renamed with no change to ../../src/lib/new.ts#run; run okf format to cite it there, which keeps generated and status",
+      importOnlyRenames: [],
       renamedTo: "src/lib/new.ts",
     },
     {
       description: "from the repo root when no resource can name it",
       expected:
         "4: error source ../../src/gone.ts#run was renamed with no change to src/new file.ts, from the repo root; cite it there by hand",
+      importOnlyRenames: [],
       renamedTo: "src/new file.ts",
     },
-  ])("names a source's new path $description", ({ expected, renamedTo }) => {
-    // Given - a record citing a file git renamed with no change
-    const text = concept(["sources: [{ resource: ../../src/gone.ts#run }]"]);
+    {
+      description: "for a module moved with its imports changed",
+      expected:
+        "4: error source ../../src/gone.ts#run was moved to ../../src/lib/new.ts#run, with no change but where its imports come from; run okf format to cite it there, which keeps generated and status",
+      importOnlyRenames: ["src/gone.ts"],
+      renamedTo: "src/lib/new.ts",
+    },
+  ])(
+    "names a source's new path $description",
+    ({ expected, importOnlyRenames, renamedTo }) => {
+      // Given - a record citing a file git renamed with no change, or none
+      // but where its imports come from
+      const text = concept(["sources: [{ resource: ../../src/gone.ts#run }]"]);
 
-    // When - checking it
-    const hits = findHits({
-      code: "T008",
-      history: {
-        "src/gone.ts": [
-          { at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("a") },
-        ],
-      },
-      paths: [renamedTo],
-      renamedPaths: { "src/gone.ts": renamedTo },
-      text,
-    });
+      // When - checking it
+      const hits = findHits({
+        code: "T008",
+        history: {
+          "src/gone.ts": [
+            { at: toSeconds("2026-10-05T08:30:00Z"), commit: commit("a") },
+          ],
+        },
+        importOnlyRenames,
+        paths: [renamedTo],
+        renamedPaths: { "src/gone.ts": renamedTo },
+        text,
+      });
 
-    // Then - an error that says where it went
-    expect(hits).toStrictEqual([expected]);
-  });
+      // Then - an error that says where it went
+      expect(hits).toStrictEqual([expected]);
+    }
+  );
 
   test("says to cite renamed sources by hand when okf format can't", () => {
     // Given - a record citing two files git renamed, one resource anchored,

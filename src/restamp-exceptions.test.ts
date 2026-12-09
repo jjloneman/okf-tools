@@ -18,8 +18,8 @@ describe("restamp exceptions", () => {
       description: "names the parts bare",
       expected: [
         "`tags`, the order of `sources`, the order of top-level keys, a",
-        "`sources` path that follows its file's rename with no change, or",
-        "several of these",
+        "`sources` path that follows its file's rename with no change but",
+        "where a module's imports come from, or several of these",
       ].join(" "),
       phrase: RESTAMP_EXCEPTIONS,
     },
@@ -28,7 +28,7 @@ describe("restamp exceptions", () => {
       expected: [
         "its `tags`, the order of its `sources`, the order of its top-level",
         "keys, a path in its `sources` that follows its file's rename with no",
-        "change, or several of these",
+        "change but where a module's imports come from, or several of these",
       ].join(" "),
       phrase: OWNED_RESTAMP_EXCEPTIONS,
     },
@@ -36,7 +36,8 @@ describe("restamp exceptions", () => {
       description: "names the edits other than to `tags`",
       expected: [
         "a reorder of `sources` or of the top-level keys, or a `sources` path",
-        "that follows its file's rename with no change",
+        "that follows its file's rename with no change but where a module's",
+        "imports come from",
       ].join(" "),
       phrase: RESTAMP_OTHER_EDITS,
     },

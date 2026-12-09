@@ -1,16 +1,15 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { readRenamed as readHistory } from "#test/renamed-sources";
 import { record, useTestRepo } from "#test/repo";
 
 import type { FileChange, UnseenCommits } from "./check-engine.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
-import { readSourceHistory } from "./check-history.ts";
 import { readWorkingTree } from "./git-renames.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
-import { readSourcePaths } from "./source-rules.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -59,36 +58,9 @@ function readRenamed(records: readonly string[]): {
    */
   renamed: Map<string, string[]>;
 } {
-  const history = new Map<string, readonly FileChange[]>();
-  const unseen = new Map<string, UnseenCommits>();
-  const cited = records.map((filePath) => {
-    const file = readCheckedFile({
-      bundleDir: "kb",
-      doesExist: (target) => existsSync(path.join(repo.root, target)),
-      filePath,
-      readChanges: (target) => history.get(target) ?? [],
-      text: repo.read(filePath),
-    });
+  const { failures, renamed } = readHistory({ records, repo });
 
-    return { file, paths: readSourcePaths(file) };
-  });
-  const failures = readSourceHistory({
-    cited,
-    hasHead: true,
-    history,
-    repoRoot: repo.root,
-    unseen,
-  });
-
-  return {
-    failures,
-    renamed: new Map(
-      [...unseen].map(([filePath, { renamedPaths }]) => [
-        filePath,
-        [...renamedPaths].map(([from, to]) => `${from} -> ${to}`).sort(),
-      ])
-    ),
-  };
+  return { failures, renamed };
 }
 
 describe("markRenamedPaths", () => {
@@ -574,6 +546,7 @@ function unseenAt(params: {
   return {
     hasUncommittedStamp: false,
     importOnlyPaths: new Set(),
+    importOnlyRenames: new Set(),
     lastSeen: { hash, path: heldPath, shortHash: hash.slice(0, 7) },
     renamedPaths: new Map(),
     restamps: [hash],

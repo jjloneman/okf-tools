@@ -525,6 +525,15 @@ export type UnseenCommits = {
   importOnlyPaths: ReadonlySet<string>;
 
   /**
+   * The old paths in `renamedPaths`, keyed the same way, whose module git
+   * renamed with a change only in where its imports come from, so `T008`
+   * says so rather than "with no change".
+   *
+   * @example `new Set(["src/a.ts"])`
+   */
+  importOnlyRenames: ReadonlySet<string>;
+
+  /**
    * The record's newest commit that re-stamped or signed it off, with its
    * path there, or `undefined` when none did.
    *
@@ -534,8 +543,9 @@ export type UnseenCommits = {
 
   /**
    * The paths, from the repo root, that the record cited at its newest
-   * re-stamp or sign-off and that git renamed since with no change, each to
-   * the path it has in the working tree, so `T008` names where it went and
+   * re-stamp or sign-off and that git renamed since with no change, or, for
+   * a module, with none but where its imports come from, each to the path
+   * it has in the working tree, so `T008` names where it went and
    * `T007` doesn't warn about the new path; each old path is keyed by
    * `toPathKey`, and each new path is as git spells it.
    *

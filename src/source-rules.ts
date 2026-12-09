@@ -182,7 +182,8 @@ export function readStamp(text: string | undefined): RecordStamp | undefined {
  *   where its named imports come from doesn't count, as
  *   `UnseenCommits.importOnlyPaths` says.
  *
- * - A file renamed with no change from a path the record cited at its
+ * - A file renamed with no change, or a module with none but where its
+ *   imports come from, from a path the record cited at its
  *   newest re-stamp or sign-off doesn't count, as
  *   `UnseenCommits.renamedPaths` says.
  *
@@ -348,8 +349,9 @@ function describeGone(params: {
   isFixable: boolean;
 
   /**
-   * Where git renamed the path with no change, as `readRenamedSource` reads
-   * it, or `undefined` when it didn't.
+   * Where git renamed the path with no change, or a module with none but
+   * where its imports come from, as `readRenamedSource` reads it, or
+   * `undefined` when it didn't.
    *
    * @example `{ renamedTo: "src/lib/a.ts", written: "../../src/lib/a.ts" }`
    */
@@ -364,12 +366,15 @@ function describeGone(params: {
     return `source ${resource} no longer exists, though git history has it; cite where it is now, or remove the source`;
   }
 
-  const { renamedTo, written } = renamed;
+  const { isImportOnly, renamedTo, written } = renamed;
   const where = written ?? `${renamedTo}, from the repo root`;
+  const moved = isImportOnly
+    ? `source ${resource} was moved to ${where}, with no change but where its imports come from`
+    : `source ${resource} was renamed with no change to ${where}`;
 
   return isFixable && written !== undefined
-    ? `source ${resource} was renamed with no change to ${where}; run okf format to cite it there, which keeps generated and status`
-    : `source ${resource} was renamed with no change to ${where}; cite it there by hand`;
+    ? `${moved}; run okf format to cite it there, which keeps generated and status`
+    : `${moved}; cite it there by hand`;
 }
 
 /** Write whole seconds since the epoch as a UTC date-time. */
@@ -424,6 +429,14 @@ function readRenamedSource(params: {
   resource: string;
 }):
   | {
+      /**
+       * Whether the module changed in where its imports come from, rather
+       * than not at all.
+       *
+       * @example false
+       */
+      isImportOnly: boolean;
+
       /** The new path, from the repo root. @example "src/lib/a.ts" */
       renamedTo: string;
 
@@ -432,13 +445,14 @@ function readRenamedSource(params: {
     }
   | undefined {
   const { file, path, resource } = params;
-  const renamedTo = file
-    .readUnseenCommits(file.filePath)
-    ?.renamedPaths.get(toPathKey(path));
+  const seen = file.readUnseenCommits(file.filePath);
+  const key = toPathKey(path);
+  const renamedTo = seen?.renamedPaths.get(key);
 
-  return renamedTo === undefined || file.doesExist(path)
+  return seen === undefined || renamedTo === undefined || file.doesExist(path)
     ? undefined
     : {
+        isImportOnly: seen.importOnlyRenames.has(key),
         renamedTo,
         written: writeSourceResource({ file, path: renamedTo, resource }),
       };

@@ -83,6 +83,14 @@ export function findHits(params: {
   importOnlyPaths?: readonly string[];
 
   /**
+   * The old paths in `renamedPaths` whose module changed only where its
+   * imports come from.
+   *
+   * @example `["src/a.ts"]`
+   */
+  importOnlyRenames?: readonly string[];
+
+  /**
    * The paths that exist, from the repo root.
    *
    * @example `["src/a.ts"]`
@@ -90,7 +98,8 @@ export function findHits(params: {
   paths?: readonly string[];
 
   /**
-   * The cited paths renamed with no change, each to its new path.
+   * The cited paths renamed with no change, or none but where a module's
+   * imports come from, each to its new path.
    *
    * @example `{ "src/a.ts": "src/b.ts" }`
    */
@@ -115,6 +124,7 @@ export function findHits(params: {
   const {
     code,
     importOnlyPaths = [],
+    importOnlyRenames = [],
     paths = [],
     renamedPaths = {},
     text,
@@ -160,6 +170,7 @@ export function findHits(params: {
                       ? {
                           hasUncommittedStamp,
                           importOnlyPaths: new Set(importOnlyPaths),
+                          importOnlyRenames: new Set(importOnlyRenames),
                           lastSeen,
                           renamedPaths: new Map(Object.entries(renamedPaths)),
                           restamps: [],

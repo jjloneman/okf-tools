@@ -25,9 +25,10 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:19:11Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
+x-okf-restamp-reason: the rename exception now covers a module moved with only its imports changed (#263)
 ---
 
 # Which skills okf-tools ships, and how okf init installs them
@@ -39,7 +40,7 @@ A CLI can't write a record's prose; an agent can, but it needs to be told how, a
 As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guide.ts`[^guide], and the README:
 
 - **Three skills ship, one constant each in `src/skills.ts`:**
-  - **`okf-record`** is the trust workflow around a record: start it with `okf new`, move it with `okf mv`, re-stamp it with `okf touch --draft` after every edit apart from a change to `tags` alone, to the order of `sources` alone, to the order of the top-level keys alone, or to a `sources` path that follows its file's rename with no change, keep it `status: draft`, write `tags` by the shared rules in `src/tag-rules.ts`[^tag-rules], which `okf guide` prints too, and leave sign-off to `okf verify`.
+  - **`okf-record`** is the trust workflow around a record: start it with `okf new`, move it with `okf mv`, re-stamp it with `okf touch --draft` after every edit apart from a change to `tags` alone, to the order of `sources` alone, to the order of the top-level keys alone, or to a `sources` path that follows its file's rename with no change but where a module's imports come from, keep it `status: draft`, write `tags` by the shared rules in `src/tag-rules.ts`[^tag-rules], which `okf guide` prints too, and leave sign-off to `okf verify`.
     - Its tag audit finds records with too few or too many tags, proposes every new list in one table, and writes only the lists the person approves, without re-stamping them (see [How okf new and okf touch stamp generated](new-and-touch.md)).
   - **`okf-review`** reads `okf status --format json` and `okf diff`, and summarizes for the person what changed in meaning in each record since their last sign-off, and what to check; it writes nothing.
   - **`okf-architecture`** creates, updates, or audits a `type: Architecture` record written from the code it lists in `sources`, from a fixed outline, with every claim footnoted to a source. Each version of the record names the commit it was written from, and an update rewrites only the sections whose cited sources changed since that commit; an audit reports one verdict per claim and edits nothing.
