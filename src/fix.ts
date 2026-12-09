@@ -14,8 +14,9 @@
  *   `linkIssues`, before the frontmatter fixes, which read its result.
  *
  * - A `sources` path gone since git renamed it with no change, which `T008`
- *   reports, is pointed at the new path by `citeRenamedSources`, before the
- *   house rules' frontmatter fixes; it edits neither `generated` nor
+ *   reports, is pointed at the new path by `citeRenamedSources`, in its
+ *   `resource` and wherever its `title` names the old path whole, before
+ *   the house rules' frontmatter fixes; it edits neither `generated` nor
  *   `status`, as the re-stamp exceptions allow.
  *
  * - An index's fix writes the index the finding judged whole, as `okf index`

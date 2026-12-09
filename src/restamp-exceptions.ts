@@ -70,12 +70,13 @@ const REORDERS: NonEmptyList<RestampReorder> = [
 
 /**
  * A `sources` path that follows its file to where git renamed it, with no
- * change, or a module with none but where its imports come from.
+ * change, or a module with none but where its imports come from, with the
+ * same path in that entry's `title`.
  */
 const RENAME_EXCEPTION: RestampException = {
-  bare: "a `sources` path that follows its file's rename with no change but where a module's imports come from",
+  bare: "a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but where a module's imports come from",
   owned:
-    "a path in its `sources` that follows its file's rename with no change but where a module's imports come from",
+    "a path in one of its `sources` entries, in the `resource` and `title`, that follows its file's rename with no change but where a module's imports come from",
 };
 
 /**
