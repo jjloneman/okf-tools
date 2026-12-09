@@ -5,10 +5,14 @@
  *
  * - The tag index is rewritten as it's read, with `index-write.ts`'s
  *   `writeTagIndex`, and kept as one piece written as is.
+ *
+ * - The paths every list line links to are listed in the same pass, so each
+ *   line is read once, and the lines are walked by index, never shifted off
+ *   an array, so reading stays linear in the line count.
  */
 
 import type { IndexRecord } from "./index-sync.ts";
-import type { BodyLine } from "./markdown.ts";
+import type { BodyLine, MaskedLine } from "./markdown.ts";
 
 import {
   isInsideFolder,
@@ -199,78 +203,9 @@ const LINKED_TARGET = new RegExp(LINKED_LINE, "du");
 const SEPARATOR = /^[\t ]+[:–—-][\t ]+|^:[\t ]+/u;
 
 /**
- * List every path a list line links to, folded to lower case, outside fenced
- * code and the tag index: top-level or nested, bulleted or numbered.
- */
-export function listLinkedKeys(params: {
-  /**
-   * Whether a path from the repo root exists on disk.
-   *
-   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
-   */
-  doesExist: (filePath: string) => boolean;
-
-  /**
-   * The index's folder from the repo root, `.` for the root.
-   *
-   * @example "docs/decisions"
-   */
-  indexDir: string;
-
-  /**
-   * The body with its fenced code blanked out, so nothing in it counts.
-   *
-   * @example "- [A](a.md)"
-   */
-  masked: string;
-
-  /**
-   * Every record in the bundles.
-   *
-   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
-   */
-  records: readonly IndexRecord[];
-
-  /** The tag index's place, when the body has one. @example `undefined` */
-  region:
-    | {
-        /** The index in the body just past the tag index. @example 120 */
-        end: number;
-
-        /** The index in the body where the tag index starts. @example 80 */
-        start: number;
-      }
-    | undefined;
-}): Set<string> {
-  const { doesExist, indexDir, masked, region } = params;
-  const recordPaths = new Set(params.records.map((record) => record.path));
-  const outside =
-    region === undefined
-      ? masked
-      : `${masked.slice(0, region.start)}${masked.slice(region.end)}`;
-  const keys = new Set<string>();
-
-  for (const { content } of splitLines(outside)) {
-    const target = LINKED_LINE.exec(content)?.groups?.target;
-    const linkedPath =
-      target === undefined ? undefined : resolveTarget({ indexDir, target });
-
-    // A link to nothing on disk, in any case, lists no record, whether its
-    // line is dropped as gone or kept for a nearer index.
-    if (
-      linkedPath !== undefined &&
-      (recordPaths.has(linkedPath) || doesExist(linkedPath))
-    ) {
-      keys.add(linkedPath.toLowerCase());
-    }
-  }
-
-  return keys;
-}
-
-/**
  * Read the body into pieces: lines kept as written, runs of record lines,
- * and the tag index rewritten.
+ * and the tag index rewritten, and list every path a list line links to, in
+ * the same pass over its lines.
  */
 export function readPieces(params: {
   /** The index's body, after its frontmatter. @example `"# Decisions\n"` */
@@ -321,24 +256,58 @@ export function readPieces(params: {
    * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
    */
   scoped: readonly IndexRecord[];
-}): BodyPiece[] {
+}): {
+  /**
+   * Every path a list line links to, folded to lower case, outside fenced
+   * code and the tag index: top-level or nested, bulleted or numbered.
+   *
+   * @example `new Set(["docs/decisions/a.md"])`
+   */
+  linked: Set<string>;
+
+  /** The body's pieces, in order. @example `[]` */
+  pieces: BodyPiece[];
+} {
   const { body, masked, region } = params;
   const byPath = new Map(params.records.map((record) => [record.path, record]));
+  const linked = new Set<string>();
+  const lines = splitMaskedLines({ body, masked });
   const pieces: BodyPiece[] = [];
-  const queue = splitMaskedLines({ body, masked });
+  let next = 0;
   let offset = 0;
 
-  for (let line = queue.shift(); line !== undefined; line = queue.shift()) {
+  /** Add the path a line links to, when it links to one. */
+  function addLinkedKey(line: MaskedLine): void {
+    const key = readLinkedKey({ ...params, byPath, masked: line.masked });
+
+    if (key !== undefined) {
+      linked.add(key);
+    }
+  }
+
+  for (let line = lines[next]; line !== undefined; line = lines[next]) {
     const lineStart = offset;
 
+    next += 1;
     offset += line.content.length + line.ending.length;
 
-    if (lineStart === region?.start) {
+    // The tag index opens on this line, after a byte order mark when one
+    // opens the body, since the marker is found past it.
+    if (
+      region !== undefined &&
+      region.start >= lineStart &&
+      region.start < offset
+    ) {
       const regionText = body.slice(region.start, region.end);
       const regionLines = splitLines(regionText);
 
-      // This line opens the tag index; the rest of it is next in the queue.
-      queue.splice(0, regionLines.length - 1);
+      if (region.start > lineStart) {
+        pieces.push({ kind: "raw", text: body.slice(lineStart, region.start) });
+      }
+
+      // The rest of the tag index's lines come next, and its links are its
+      // own, so none of them is read.
+      next += regionLines.length - 1;
       offset = region.end;
       pieces.push({
         kind: "raw",
@@ -351,6 +320,8 @@ export function readPieces(params: {
       });
       continue;
     }
+
+    addLinkedKey(line);
 
     // Fenced code is written as is, so no heading in it takes a new list.
     // The fences were found once over every line, a child's included.
@@ -366,9 +337,12 @@ export function readPieces(params: {
       continue;
     }
 
-    const children = takeChildren({ indent: item.indent, queue });
+    const children = takeChildren({ indent: item.indent, lines, start: next });
+
+    next += children.length;
 
     for (const child of children) {
+      addLinkedKey(child);
       offset += child.content.length + child.ending.length;
     }
 
@@ -407,8 +381,14 @@ export function readPieces(params: {
     }
   }
 
-  // A run whose every line was dropped writes nothing, and keeps no ending.
-  return pieces.filter((piece) => piece.kind !== "run" || piece.items.length);
+  return {
+    linked,
+
+    // A run whose every line was dropped writes nothing, and keeps no ending.
+    pieces: pieces.filter(
+      (piece) => piece.kind !== "run" || piece.items.length
+    ),
+  };
 }
 
 /**
@@ -492,24 +472,77 @@ function readItem(params: {
 }
 
 /**
- * Take the lines indented under a record line off the queue: they belong to
- * it, and move with it when the run is sorted.
+ * Read the path a list line links to, folded to lower case, or `undefined`
+ * for a line that links to nothing in the bundles or on disk.
+ */
+function readLinkedKey(params: {
+  /**
+   * Every record in the bundles, by its path.
+   *
+   * @example `new Map([["docs/decisions/a.md", { … }]])`
+   */
+  byPath: ReadonlyMap<string, IndexRecord>;
+
+  /**
+   * Whether a path from the repo root exists on disk.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
+  doesExist: (filePath: string) => boolean;
+
+  /**
+   * The index's folder from the repo root, `.` for the root.
+   *
+   * @example "docs/decisions"
+   */
+  indexDir: string;
+
+  /**
+   * The line with its fenced code blanked out, so nothing in it counts.
+   *
+   * @example "- [A](a.md)"
+   */
+  masked: string;
+}): string | undefined {
+  const { byPath, doesExist, indexDir, masked } = params;
+  const target = LINKED_LINE.exec(masked)?.groups?.target;
+  const linkedPath =
+    target === undefined ? undefined : resolveTarget({ indexDir, target });
+
+  // A link to nothing on disk, in any case, lists no record, whether its
+  // line is dropped as gone or kept for a nearer index.
+  return linkedPath !== undefined &&
+    (byPath.has(linkedPath) || doesExist(linkedPath))
+    ? linkedPath.toLowerCase()
+    : undefined;
+}
+
+/**
+ * Take the lines indented under a record line: they belong to it, and move
+ * with it when the run is sorted.
  */
 function takeChildren(params: {
   /** The indent of the record line whose children are taken. @example "" */
   indent: string;
 
   /**
-   * The body's remaining lines, which the children are taken from the front of.
+   * The body's lines.
    *
-   * @example `[{ content: "  - A note.", ending: "\n" }]`
+   * @example `[{ content: "  - A note.", ending: "\n", … }]`
    */
-  queue: BodyLine[];
-}): BodyLine[] {
-  const { indent, queue } = params;
-  const children: BodyLine[] = [];
+  lines: readonly MaskedLine[];
 
-  for (let next = queue[0]; next !== undefined; next = queue[0]) {
+  /** The index of the line after the record line. @example 1 */
+  start: number;
+}): MaskedLine[] {
+  const { indent, lines, start } = params;
+  const children: MaskedLine[] = [];
+
+  for (
+    let next = lines[start];
+    next !== undefined;
+    next = lines[start + children.length]
+  ) {
     const { content } = next;
 
     if (
@@ -520,7 +553,6 @@ function takeChildren(params: {
     }
 
     children.push(next);
-    queue.shift();
   }
 
   return children;

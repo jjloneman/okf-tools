@@ -22,7 +22,7 @@ import type { BodyPiece, RecordItem } from "./index-read.ts";
 
 import { findMarkedBlock } from "./agent-block.ts";
 import { rememberProbes } from "./index-links.ts";
-import { listLinkedKeys, readPieces } from "./index-read.ts";
+import { readPieces } from "./index-read.ts";
 import {
   addMissingRecords,
   compareRecords,
@@ -343,7 +343,7 @@ function readIndex(params: SyncIndexParams):
   const indexDir = path.posix.dirname(indexPath);
   const doesExist = rememberProbes(params.doesExist);
   const tagIndex = region.kind === "found" ? region : undefined;
-  const pieces = readPieces({
+  const { linked, pieces } = readPieces({
     ...params,
     body,
     doesExist,
@@ -353,18 +353,7 @@ function readIndex(params: SyncIndexParams):
     region: tagIndex,
   });
 
-  addMissingRecords({
-    ...params,
-    lineBreak,
-    linked: listLinkedKeys({
-      ...params,
-      doesExist,
-      indexDir,
-      masked,
-      region: tagIndex,
-    }),
-    pieces,
-  });
+  addMissingRecords({ ...params, lineBreak, linked, pieces });
 
   return { bodyStart, isOk: true, lineBreak, pieces };
 }
