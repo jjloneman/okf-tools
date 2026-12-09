@@ -437,6 +437,7 @@ function fabricateUnseen(): {
       {
         hasUncommittedStamp: false,
         importOnlyPaths: new Set(),
+        importOnlyRenames: new Set(),
         lastSeen: {
           hash: "b".repeat(40),
           path: "kb/a.md",

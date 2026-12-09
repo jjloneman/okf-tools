@@ -10,6 +10,7 @@ import {
   chainRenames,
   listCommitRenames,
   listExactChanges,
+  listSimilarRenames,
   readHeadCommit,
   readWorkingTree,
 } from "./git-renames.ts";
@@ -399,5 +400,80 @@ describe("readWorkingTree", () => {
     expect(read.isOk ? undefined : read.reason).toMatch(
       /^Couldn't list the files renamed in the working tree since/u
     );
+  });
+});
+
+describe("listSimilarRenames", () => {
+  /**
+   * Commit a module and a Markdown file, then move each a folder over with
+   * one line changed, and commit that.
+   *
+   * @returns the two commits, as full hashes.
+   */
+  function commitMoves(): {
+    /** The commit before the moves. @example "5e6f7a8b…" */
+    from: string;
+
+    /** The commit that moved them. @example "9a8b7c6d…" */
+    to: string;
+  } {
+    repo.write(
+      "src/a.ts",
+      'import { x } from "./x.ts";\n\nexport const a = x;\n'
+    );
+    repo.write("docs/x.md", "# X\n\none\ntwo\nthree\n");
+    repo.commitAll("add them");
+    const from = repo.git("rev-parse", "HEAD").trim();
+
+    mkdirSync(path.join(repo.root, "src/lib"));
+    mkdirSync(path.join(repo.root, "notes"));
+    repo.git("mv", "src/a.ts", "src/lib/a.ts");
+    repo.git("mv", "docs/x.md", "notes/x.md");
+    repo.write(
+      "src/lib/a.ts",
+      'import { x } from "../x.ts";\n\nexport const a = x;\n'
+    );
+    repo.write("notes/x.md", "# X\n\none\ntwo\nfour\n");
+    repo.commitAll("move them");
+
+    return { from, to: repo.git("rev-parse", "HEAD").trim() };
+  }
+
+  test.each([
+    {
+      description: "pairs only the paths given",
+      expected: [{ from: "src/a.ts", to: "src/lib/a.ts" }],
+      paths: ["src/a.ts", "src/lib/a.ts"],
+    },
+    {
+      description: "pairs nothing when given no path",
+      expected: [],
+      paths: [],
+    },
+    {
+      description:
+        "pairs every file when the paths don't fit on git's command line",
+      expected: [
+        { from: "docs/x.md", to: "notes/x.md" },
+        { from: "src/a.ts", to: "src/lib/a.ts" },
+      ],
+      paths: [
+        "src/a.ts",
+        "src/lib/a.ts",
+        ...Array.from(
+          { length: 40_000 },
+          (_, index) => `src/${"m".repeat(60)}${String(index)}.ts`
+        ),
+      ],
+    },
+  ])("$description", ({ expected, paths }) => {
+    // Given - a module and a Markdown file, each moved with one line changed
+    const { from, to } = commitMoves();
+
+    // When - listing the files moved between the two commits
+    const listed = listSimilarRenames({ from, paths, repoRoot: repo.root, to });
+
+    // Then - the pairs git found among those paths
+    expect(listed).toStrictEqual({ isOk: true, value: expected });
   });
 });

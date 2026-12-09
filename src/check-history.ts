@@ -13,7 +13,8 @@
  * - Which cited paths the record's unseen commits changed only in where
  *   their named imports come from is read by `import-only.ts`.
  *
- * - Which cited paths git renamed with no change since the record's newest
+ * - Which cited paths git renamed with no change, or a module with none but
+ *   where its imports come from, since the record's newest
  *   re-stamp or sign-off is read by `renamed-sources.ts`.
  *
  * - The working tree is diffed against `HEAD` at most once, for both, and
@@ -275,6 +276,7 @@ function listUnseenCommits(params: {
       unseen.set(filePath, {
         hasUncommittedStamp: stamps.uncommitted.has(filePath),
         importOnlyPaths: new Set(),
+        importOnlyRenames: new Set(),
         lastSeen,
         renamedPaths: new Map(),
         restamps: from,
