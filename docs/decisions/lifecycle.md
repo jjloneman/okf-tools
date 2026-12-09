@@ -41,9 +41,10 @@ sources:
   - id: staged-sign-offs
     resource: ../../src/staged-sign-offs.ts
     title: src/staged-sign-offs.ts, the sign-offs git's index still holds
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T23:25:39Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
 verified: { by: human:jjloneman, at: 2026-12-08T01:26:18Z }
+x-okf-restamp-reason: "a helper it cites moved to a shared module in #205, with no change in behavior"
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle
