@@ -30,10 +30,9 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
-verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
-x-okf-restamp-reason: "a helper it cites moved to a shared module in #205, with no change in behavior"
+verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
 ---
 
 # How a record's tags are laid out

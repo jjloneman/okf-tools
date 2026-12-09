@@ -56,10 +56,9 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
-verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
-x-okf-restamp-reason: "a helper it cites moved to a shared module in #205, with no change in behavior"
+verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on

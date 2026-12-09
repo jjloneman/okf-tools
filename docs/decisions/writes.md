@@ -62,10 +62,9 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
-verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
-x-okf-restamp-reason: "a helper it cites moved to a shared module in #205, with no change in behavior"
+verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
 ---
 
 # How okf-verify writes and commits records
