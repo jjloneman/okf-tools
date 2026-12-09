@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
+
+import { useConsole } from "#test/cli";
 
 import { AGENT_BLOCK } from "./agent-block.ts";
 import { run } from "./cli.ts";
@@ -17,26 +19,8 @@ import { TAG_RULES } from "./tag-rules.ts";
 /** A directory that doesn't exist, since the guide reads nothing. */
 const NOWHERE = "/nonexistent/okf-guide";
 
-/** The lines the run wrote to `console.error`, cleared before each test. */
-let errors: string[];
-
-/** The lines the run wrote to `console.log`, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.spyOn(console, "error").mockImplementation((line: string) =>
-    errors.push(line)
-  );
-  vi.spyOn(console, "log").mockImplementation((line: string) =>
-    infos.push(line)
-  );
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+/** The lines each run prints, kept outside any repo. */
+const { errors, infos } = useConsole();
 
 /** Run `okf guide` with the given arguments. */
 function runGuide(args: readonly string[]): Promise<number> {

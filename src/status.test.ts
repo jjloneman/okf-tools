@@ -1,11 +1,9 @@
 import { chmodSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import type { TestRepo } from "#test/repo";
-
+import { useCli } from "#test/cli";
 import {
-  createTestRepo,
   draftRecord,
   record,
   refusedRecord,
@@ -13,7 +11,6 @@ import {
   verifiedRecord,
 } from "#test/repo";
 
-import { run } from "./cli.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { STATUS_USAGE } from "./options/status.ts";
 import { groupRecord } from "./status.ts";
@@ -29,39 +26,14 @@ const SIGNED = "2026-10-02T13:30:00Z";
 /** When the fabricated records were generated. */
 const GENERATED = "2026-10-01T15:00:00Z";
 
-/** The current test's scratch repo, made with `CONFIG` before each test. */
-let repo: TestRepo;
-
-/** The lines the run wrote to `console.error`, cleared before each test. */
-let errors: string[];
-
-/** The lines the run wrote to `console.log`, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  repo = createTestRepo(CONFIG);
-  errors = [];
-  infos = [];
-  vi.spyOn(console, "error").mockImplementation((line: string) =>
-    errors.push(line)
-  );
-  vi.spyOn(console, "log").mockImplementation((line: string) =>
-    infos.push(line)
-  );
-});
-
-afterEach(() => {
-  repo.remove();
-  vi.restoreAllMocks();
-});
+/** The current test's scratch repo, made with `CONFIG`, and its lines. */
+const { errors, infos, repo, runOkf } = useCli(CONFIG);
 
 /** Run `okf status` from the repo root, or a directory in it. */
 function runStatus(args: string[], directory = "."): Promise<number> {
-  return run({
+  return runOkf({
     args: ["status", ...args],
     cwd: path.join(repo.root, directory),
-    isInteractive: false,
-    program: "okf",
   });
 }
 

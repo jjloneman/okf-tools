@@ -2,11 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { useCli } from "#test/cli";
 
-import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 describe("run as okf review-comments", () => {
   beforeEach(() => {
@@ -19,12 +18,7 @@ describe("run as okf review-comments", () => {
 
   /** Run `okf review-comments` from the repo root. */
   function runReviewComments(args: string[]): Promise<number> {
-    return run({
-      args: ["review-comments", ...args],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
-    });
+    return runOkf({ args: ["review-comments", ...args] });
   }
 
   test("prints its usage for --help", async () => {

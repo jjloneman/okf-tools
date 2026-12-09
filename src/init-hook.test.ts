@@ -1,11 +1,11 @@
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { unwrap, useTestRepo } from "#test/repo";
+import { useCli } from "#test/cli";
+import { unwrap } from "#test/repo";
 
-import { run } from "./cli.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import {
   checkClaudeHook,
@@ -15,8 +15,10 @@ import {
   readHookTarget,
 } from "./init-hook.ts";
 
-/** The current test's scratch repo, fresh for each test. */
-const { repo } = useTestRepo('{ "okf": { "bundles": ["docs/decisions"] } }\n');
+/** The current test's scratch repo, and the lines each run prints. */
+const { errors, infos, repo, runOkf } = useCli(
+  '{ "okf": { "bundles": ["docs/decisions"] } }\n'
+);
 
 /** An `okf` entry outside the repo, so the hook runs the package's bin. */
 const PACKAGE_ENTRY = "/elsewhere/node_modules/okf/dist/okf-bin.js";
@@ -30,27 +32,6 @@ const ENTRY = {
   matcher: "Edit|Write",
 };
 
-/** The lines the run wrote to `console.error`, cleared before each test. */
-let errors: string[];
-
-/** The lines the run wrote to `console.log`, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.spyOn(console, "error").mockImplementation((line: string) =>
-    errors.push(line)
-  );
-  vi.spyOn(console, "log").mockImplementation((line: string) =>
-    infos.push(line)
-  );
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 /** Plan the settings in the scratch repo for the package's bin. */
 function plan(): ReturnType<typeof planClaudeHook> {
   return planClaudeHook({ command: COMMAND, repoRoot: repo.root });
@@ -58,11 +39,8 @@ function plan(): ReturnType<typeof planClaudeHook> {
 
 /** Run `okf init` from the repo root with the package's bin as its entry. */
 function runInit(args: readonly string[]): Promise<number> {
-  return run({
+  return runOkf({
     args: ["init", "--no-git-config", ...args],
-    cwd: repo.root,
-    isInteractive: false,
-    program: "okf",
   });
 }
 

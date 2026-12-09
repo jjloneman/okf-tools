@@ -7,18 +7,18 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
-import { draftRecord, useTestRepo, verifiedRecord } from "#test/repo";
+import { useCli } from "#test/cli";
+import { draftRecord, EMPTY_PACKAGE_JSON, verifiedRecord } from "#test/repo";
 
-import { run } from "./cli.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runInit as runInitWith } from "./init.ts";
 import { MERGE_DRIVER_ARGUMENTS, OKF_BIN_PATH } from "./merge-config.ts";
 import { createOutput } from "./output.ts";
 
-/** The current test's scratch repo, fresh for each test. */
-const { repo } = useTestRepo();
+/** The current test's scratch repo, and the lines each run prints. */
+const { errors, infos, repo, runOkf } = useCli(EMPTY_PACKAGE_JSON);
 
 /** The `okf` entry in this checkout, which a scratch repo's shim runs. */
 const OKF_BIN = fileURLToPath(new URL("okf-bin.ts", import.meta.url));
@@ -51,26 +51,8 @@ const SETTINGS_CURRENT = [
   "[okf] This clone's merge.okf.name is up to date.",
 ];
 
-/** The lines the run wrote to `console.error`, cleared before each test. */
-let errors: string[];
-
-/** The lines the run wrote to `console.log`, cleared before each test. */
-let infos: string[];
-
 beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.spyOn(console, "error").mockImplementation((line: string) =>
-    errors.push(line)
-  );
-  vi.spyOn(console, "log").mockImplementation((line: string) =>
-    infos.push(line)
-  );
   repo.write("docs/decisions/index.md", "# Decisions\n");
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 /** Read a git config value from the scratch repo, or `undefined`. */
@@ -84,11 +66,8 @@ function readConfig(key: string): string | undefined {
 
 /** Run `okf init` from the repo root. */
 function runInit(args: readonly string[]): Promise<number> {
-  return run({
+  return runOkf({
     args: ["init", ...args],
-    cwd: repo.root,
-    isInteractive: false,
-    program: "okf",
   });
 }
 
@@ -339,8 +318,8 @@ describe("okf init's merge driver", () => {
   test("sets only the git config under --git-config-only", async () => {
     // When - setting it twice, in a repo with no okf config
     const first = await runInit(["--git-config-only"]);
-    const firstInfos = infos;
-    infos = [];
+    const firstInfos = [...infos];
+    infos.length = 0;
     const second = await runInit(["--git-config-only"]);
 
     // Then - set, then current, and no file written
@@ -414,7 +393,7 @@ describe("okf init --check's merge driver", () => {
   test("passes when the lines and the git config are current", async () => {
     // Given - an initialized repo
     await runInit(["--bundle", "docs/decisions"]);
-    infos = [];
+    infos.length = 0;
 
     // When - checking
     const code = await runInit(["--check"]);

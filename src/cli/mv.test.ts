@@ -5,23 +5,17 @@ import { describe, expect, test } from "vitest";
 import { useCli } from "#test/cli";
 import { draftRecord } from "#test/repo";
 
-import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 /** A move `okf mv` makes in both bundles' repo. */
 const MOVE = ["docs/decisions/a.md", "docs/decisions/c.md"];
 
 /** Run `okf mv` from the repo root. */
 function runMv(args: string[]): Promise<number> {
-  return run({
-    args: ["mv", ...args],
-    cwd: repo.root,
-    isInteractive: false,
-    program: "okf",
-  });
+  return runOkf({ args: ["mv", ...args] });
 }
 
 describe("run as okf mv", () => {

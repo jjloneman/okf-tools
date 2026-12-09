@@ -3,11 +3,10 @@ import { describe, expect, test } from "vitest";
 import { useCli } from "#test/cli";
 import { draftRecord } from "#test/repo";
 
-import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 describe("run as okf touch", () => {
   test("refuses -h where --reason's value should be", async () => {
@@ -15,7 +14,7 @@ describe("run as okf touch", () => {
     repo.write("docs/decisions/a.md", draftRecord("A"));
 
     // When - passing -h where --reason's value should be
-    const code = await run({
+    const code = await runOkf({
       args: [
         "touch",
         "docs/decisions/a.md",
@@ -24,9 +23,6 @@ describe("run as okf touch", () => {
         "--reason",
         "-h",
       ],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
     });
 
     // Then - a usage error saying how to pass it, and the record as it was

@@ -3,21 +3,15 @@ import { describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
 
-import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 describe("run as okf merge-driver", () => {
   /** Run `okf merge-driver` from the repo root. */
   function runMergeDriver(args: string[]): Promise<number> {
-    return run({
-      args: ["merge-driver", ...args],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
-    });
+    return runOkf({ args: ["merge-driver", ...args] });
   }
 
   test("prints its usage for --help", async () => {

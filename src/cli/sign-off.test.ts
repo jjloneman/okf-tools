@@ -22,13 +22,12 @@ import {
   threadsAnswer,
 } from "#test/sign-off";
 
-import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
 import { toGitBlobId } from "../github-contents.ts";
 import { readPath } from "../json.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 describe("run as okf sign-off", () => {
   afterEach(() => {
@@ -38,12 +37,7 @@ describe("run as okf sign-off", () => {
 
   /** Run `okf sign-off` from the repo root. */
   function runSignOff(args: string[]): Promise<number> {
-    return run({
-      args: ["sign-off", ...args],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
-    });
+    return runOkf({ args: ["sign-off", ...args] });
   }
 
   test("prints its usage for --help", async () => {

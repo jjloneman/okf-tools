@@ -7,11 +7,10 @@ import { record } from "#test/repo";
 
 import type { HookInput } from "./hook.ts";
 
-import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 /** Run `okf hook` from the repo root, with stdin given as a stream. */
 function runHook(params: {
@@ -23,13 +22,7 @@ function runHook(params: {
 }): Promise<number> {
   const { args = [], input } = params;
 
-  return run({
-    args: ["hook", ...args],
-    cwd: repo.root,
-    input,
-    isInteractive: false,
-    program: "okf",
-  });
+  return runOkf({ args: ["hook", ...args], input });
 }
 
 describe("run as okf hook", () => {

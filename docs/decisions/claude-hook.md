@@ -31,8 +31,9 @@ sources:
     resource: ../../src/options/hook.ts
     title: src/options/hook.ts, okf hook's usage
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:05:46Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:53:44Z }
+x-okf-restamp-reason: "a cited file changed for #246 to share the runners' common steps, in nothing this record describes"
 ---
 
 # How okf hook checks a record after Claude Code edits it

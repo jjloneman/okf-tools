@@ -11,7 +11,7 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { formatVersion } from "./version.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 describe("run with no program named", () => {
   test("runs as okf-verify", async () => {
@@ -36,11 +36,8 @@ describe("run as okf, before a command runs", () => {
     { args: ["-h", "verify"], description: "-h before a command" },
   ])("prints okf's usage for $description", async ({ args }) => {
     // When - asking okf for help
-    const code = await run({
+    const code = await runOkf({
       args,
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
     });
 
     // Then - the command list on stdout, under okf's prefix
@@ -65,11 +62,8 @@ describe("run as okf, before a command runs", () => {
     },
   ])("fails with okf's usage on $description", async ({ args, expected }) => {
     // When - running okf so
-    const code = await run({
+    const code = await runOkf({
       args,
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
     });
 
     // Then - why, then the command list, on stderr
@@ -81,11 +75,8 @@ describe("run as okf, before a command runs", () => {
 
   test("okf verify --help prints the verify command's usage", async () => {
     // When - asking the verify command for help
-    const code = await run({
+    const code = await runOkf({
       args: ["verify", "--help"],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
     });
 
     // Then - its own usage, not okf's
@@ -109,12 +100,7 @@ describe.each([
 ])("run as okf $command", ({ command, expected, usage }) => {
   /** Run the command from the repo root, or another directory. */
   function runCommand(args: string[], cwd = repo.root): Promise<number> {
-    return run({
-      args: [command, ...args],
-      cwd,
-      isInteractive: false,
-      program: "okf",
-    });
+    return runOkf({ args: [command, ...args], cwd });
   }
 
   test("prints its usage for --help", async () => {
@@ -242,11 +228,9 @@ describe.each([
 describe("run as okf --version", () => {
   test("prints the installed version, unprefixed, outside any repo", async () => {
     // When - asking for the version from a folder that doesn't exist
-    const code = await run({
+    const code = await runOkf({
       args: ["--version"],
       cwd: "/nonexistent/okf-version",
-      isInteractive: false,
-      program: "okf",
     });
 
     // Then - the version line alone
@@ -293,11 +277,8 @@ describe.each([
 ])("run as okf $command", ({ args, command, expected, setUp, usage }) => {
   /** Run the command from the repo root. */
   function runCommand(commandArgs: string[]): Promise<number> {
-    return run({
+    return runOkf({
       args: [command, ...commandArgs],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
     });
   }
 

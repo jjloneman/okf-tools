@@ -5,21 +5,15 @@ import { describe, expect, test } from "vitest";
 import { useCli } from "#test/cli";
 import { record } from "#test/repo";
 
-import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 describe("run as okf migrate", () => {
   /** Run `okf migrate` from the repo root, or another directory. */
   function runMigrate(args: string[], cwd = repo.root): Promise<number> {
-    return run({
-      args: ["migrate", ...args],
-      cwd,
-      isInteractive: false,
-      program: "okf",
-    });
+    return runOkf({ args: ["migrate", ...args], cwd });
   }
 
   test("prints its usage for --help", async () => {

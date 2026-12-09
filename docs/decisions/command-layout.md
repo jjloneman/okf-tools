@@ -20,6 +20,9 @@ sources:
   - id: cli-context
     resource: ../../src/cli/context.ts
     title: src/cli/context.ts, the context the runners build
+  - id: cli-run-command
+    resource: ../../src/cli/run-command.ts
+    title: src/cli/run-command.ts, the steps the runners share
   - id: okf-bin
     resource: ../../src/okf-bin.ts
     title: src/okf-bin.ts, the okf entry
@@ -33,7 +36,7 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:29:55Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:18:13Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
 ---
 
@@ -69,7 +72,15 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
   - `src/cli/context.ts`[^cli-context] holds what the runners share: `CommandParams`, and `buildContext` and `buildBundleContext`, which resolve the repo, config, and bundles, and the signer for a command that needs one.
   - **Rejected:** keeping the context in `src/cli.ts`, as [#222] first planned, since `src/cli.ts` names every runner, and each runner would import it back, a cycle.
   - `okf review-comments` and `okf sign-off` still load their commands with a dynamic `import()`, now from their runners, so no other command loads Octokit.
-  - Their tests sit beside them, sharing their setup through `#test/cli`; `src/cli.test.ts` keeps `run`'s own tests and the tables that run several commands the same way, and the verify command's tests span four files, each under the size below.
+  - **The steps every runner repeated live in `src/cli/run-command.ts`**[^cli-run-command] (as of 2026-12-09, [#246]), so a change to how a usage error reads, or to how a failure prints, is made once:
+    - `answerRefusal` prints the usage for `--help`, or the problem and the usage for a usage error, for every runner;
+    - `runParsedCommand` is the whole of each runner that builds a context: it parses, answers a refusal, builds the context, and runs the command, printing why when the context can't be built or anything throws.
+    - `okf hook`, `okf merge-driver`, `okf review-comments` and `okf sign-off` build no context, so they call `answerRefusal` alone and keep their own steps after it: `okf hook` refuses a terminal before its `try`, and the other three have no `try`, so a throw still reaches `run`'s `Couldn't run the command:`.
+    - A read-only command, such as `okf diff` or `okf status`, leaves `buildContext`'s `shouldCommit` and `staleIn` out, which default to `false` and `undefined`, so it needn't know a sign-off's fields.
+    - **Rejected:** the two in `src/cli/context.ts`, as [#246] first planned: the four runners with no context import only its types, and a value import would load the config and git code [#249] kept out of `okf merge-driver`.
+    - **Rejected:** one `runParsedCommand` with an optional context for every runner, which would put the four in a `try` and change what a throw prints.
+    - Unlike the callback form rejected for the parsers below, `run` holds only the command's call and, for `okf verify`, the choice between its modes, `--revoke`, `--yes` and the prompts, with the check that a terminal is attached for the prompts; a command's own checks stay in its parser and its command.
+  - Their tests sit beside them, sharing their setup and `runOkf`, which runs `okf` in the test's repo, through `#test/cli`; `src/cli.test.ts` keeps `run`'s own tests and the tables that run several commands the same way, and the verify command's tests span seven files, each under the size below.
   - **Rejected:** a file per command for those tables, which would copy each table's tests into every command's file.
 - **`run` loads only the runner of the command that runs** (as of 2026-12-08, [#249]), each with a dynamic `import()` in its command's branch of `src/cli.ts`, `okf guide`'s and `okf init`'s included, so a run never loads another command's code.
   - The build splits each runner into chunks of its own, which load only when their command runs, so `dist/okf-bin.js` and `dist/bin.js` load no package but Node's own before `run` picks a command.
@@ -139,6 +150,7 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 - [#223], which moved the checks the parsers repeated into `src/options/shared.ts` and `src/options/status.ts`
 - [#213], which added `--dry-run` to every command that writes
 - [#237], which made a flag's value of `-h` a usage error rather than a request for help
+- [#246], which moved the steps every runner repeated into `src/cli/run-command.ts`
 - [#249], which made `run` load only the runner of the command that runs
 - [Which repo files a decision record cites in sources](record-sources.md)
 - [Who verifies a record](who-verifies.md)
@@ -153,6 +165,8 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 [^options-shared]: `src/options/shared.ts`, `readCommandLine` and the checks several parsers share.
 
 [^cli-context]: `src/cli/context.ts`, the context the runners build.
+
+[^cli-run-command]: `src/cli/run-command.ts`, `answerRefusal` and `runParsedCommand`, the steps the runners share.
 
 [^text-diff]: `src/text-diff.ts`, `formatDiff` and `printPreviews`, the diffs a dry run prints.
 
@@ -171,4 +185,5 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
 [#223]: https://github.com/jjloneman/okf-tools/issues/223
 [#237]: https://github.com/jjloneman/okf-tools/issues/237
+[#246]: https://github.com/jjloneman/okf-tools/issues/246
 [#249]: https://github.com/jjloneman/okf-tools/issues/249

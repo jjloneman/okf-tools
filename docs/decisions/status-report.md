@@ -38,9 +38,9 @@ sources:
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:10:38Z }
 verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
-x-okf-restamp-reason: "a cited file changed for #256 to find a path's index by one rule, in nothing this record describes"
+x-okf-restamp-reason: "a cited file changed for #256 to find a path's index by one rule, in nothing this record describes; then a cited file changed for #246 to share the runners' common steps, in nothing this record describes"
 ---
 
 # How okf status reports a bundle's trust state
