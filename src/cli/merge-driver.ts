@@ -1,12 +1,12 @@
 import type { ExitCode } from "../exit-codes.ts";
 import type { CommandParams } from "./context.ts";
 
-import { EXIT_CODES } from "../exit-codes.ts";
 import { runMergeDriver } from "../merge-driver.ts";
 import {
   MERGE_DRIVER_USAGE,
   parseMergeDriverArgs,
 } from "../options/merge-driver.ts";
+import { answerRefusal } from "./run-command.ts";
 
 /**
  * Run `okf merge-driver`: read the files git passed, then merge them over
@@ -21,16 +21,12 @@ export function runMergeDriverCommand(
   const { args, output } = params;
   const parsed = parseMergeDriverArgs(args);
 
-  if (parsed.kind === "help") {
-    output.info(MERGE_DRIVER_USAGE);
-
-    return EXIT_CODES.ok;
-  }
-
-  if (parsed.kind === "invalid") {
-    output.error(`${parsed.message}\n\n${MERGE_DRIVER_USAGE}`);
-
-    return EXIT_CODES.failure;
+  if (parsed.kind !== "options") {
+    return answerRefusal({
+      output,
+      refusal: parsed,
+      usage: MERGE_DRIVER_USAGE,
+    });
   }
 
   // Git's paths are from where it ran the driver, the repo root, not from

@@ -3,11 +3,11 @@ import path from "node:path";
 import type { ExitCode } from "../exit-codes.ts";
 import type { CommandParams } from "./context.ts";
 
-import { EXIT_CODES } from "../exit-codes.ts";
 import {
   parseReviewCommentsArgs,
   REVIEW_COMMENTS_USAGE,
 } from "../options/review-comments.ts";
+import { answerRefusal } from "./run-command.ts";
 
 /**
  * Run `okf review-comments`: read its argument, then post the drafts with
@@ -19,16 +19,12 @@ export async function runReviewCommentsCommand(
   const { args, cwd, output } = params;
   const parsed = parseReviewCommentsArgs(args);
 
-  if (parsed.kind === "help") {
-    output.info(REVIEW_COMMENTS_USAGE);
-
-    return EXIT_CODES.ok;
-  }
-
-  if (parsed.kind === "invalid") {
-    output.error(`${parsed.message}\n\n${REVIEW_COMMENTS_USAGE}`);
-
-    return EXIT_CODES.failure;
+  if (parsed.kind !== "options") {
+    return answerRefusal({
+      output,
+      refusal: parsed,
+      usage: REVIEW_COMMENTS_USAGE,
+    });
   }
 
   // Loaded only for this command, so no other command loads Octokit; it

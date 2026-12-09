@@ -1,8 +1,8 @@
 import type { ExitCode } from "../exit-codes.ts";
 import type { CommandParams } from "./context.ts";
 
-import { EXIT_CODES } from "../exit-codes.ts";
 import { parseSignOffArgs, SIGN_OFF_USAGE } from "../options/sign-off.ts";
+import { answerRefusal } from "./run-command.ts";
 
 /**
  * Run `okf sign-off`: read its arguments, then sign off what the run's event
@@ -14,16 +14,8 @@ export async function runSignOffCommand(
   const { args, output } = params;
   const parsed = parseSignOffArgs(args);
 
-  if (parsed.kind === "help") {
-    output.info(SIGN_OFF_USAGE);
-
-    return EXIT_CODES.ok;
-  }
-
-  if (parsed.kind === "invalid") {
-    output.error(`${parsed.message}\n\n${SIGN_OFF_USAGE}`);
-
-    return EXIT_CODES.failure;
+  if (parsed.kind !== "options") {
+    return answerRefusal({ output, refusal: parsed, usage: SIGN_OFF_USAGE });
   }
 
   // Loaded only for this command, so no other command loads Octokit; it

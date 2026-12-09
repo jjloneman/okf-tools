@@ -70,17 +70,25 @@ export function buildBundleContext(params: {
     : repo;
 }
 
-/** Resolve the repo, config, bundles, and actor a run works with. */
+/**
+ * Resolve the repo, config, bundles, and actor a run works with.
+ *
+ * - A read-only command, such as `okf diff` or `okf status`, leaves out
+ *   `shouldCommit` and `staleIn`, which only a sign-off reads: they default
+ *   to `false` and `undefined`.
+ */
 export function buildContext(params: {
   /** The directory the command was run from. @example "/repo" */
   cwd: string;
 
   /**
-   * The flags that decide the bundles and the actor.
+   * The flags that decide the bundles and the actor, and, for a sign-off,
+   * whether to commit and when the records go stale.
    *
    * @example `{ bundles: [] }`
    */
-  options: Pick<CliOptions, "bundles" | "by" | "shouldCommit" | "staleIn">;
+  options: Partial<Pick<CliOptions, "shouldCommit" | "staleIn">> &
+    Pick<CliOptions, "bundles" | "by">;
 
   /** Where the command prints. @example `createOutput("okf")` */
   output: Output;
@@ -120,7 +128,7 @@ export function buildContext(params: {
       excludeGlobs,
       output,
       repoRoot,
-      shouldCommit: options.shouldCommit,
+      shouldCommit: options.shouldCommit ?? false,
       staleIn: options.staleIn,
       style,
       verifiedBy,

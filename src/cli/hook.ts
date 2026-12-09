@@ -5,6 +5,7 @@ import { EXIT_CODES } from "../exit-codes.ts";
 import { runHook } from "../hook.ts";
 import { HOOK_USAGE, parseHookArgs } from "../options/hook.ts";
 import { describeError, toTerminalLine } from "../output.ts";
+import { answerRefusal } from "./run-command.ts";
 
 /** The process's stdin as a stream of bytes, or a test's stand-in for it. */
 export type HookInput = {
@@ -45,16 +46,8 @@ export async function runHookCommand(params: {
   const { args, input, output } = params;
   const parsed = parseHookArgs(args);
 
-  if (parsed.kind === "help") {
-    output.info(HOOK_USAGE);
-
-    return EXIT_CODES.ok;
-  }
-
-  if (parsed.kind === "invalid") {
-    output.error(`${parsed.message}\n\n${HOOK_USAGE}`);
-
-    return EXIT_CODES.failure;
+  if (parsed.kind !== "hook") {
+    return answerRefusal({ output, refusal: parsed, usage: HOOK_USAGE });
   }
 
   if (input?.isTTY === true) {
