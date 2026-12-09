@@ -3,8 +3,8 @@
  * of record lines, each a top-level list item that opens with a link to a
  * record, with the lines indented under it.
  *
- * - The tag index is rewritten as it's read, with `index-write.ts`'s
- *   `writeTagIndex`, and kept as one piece written as is.
+ * - The tag index is kept as one piece, its lines as written, which
+ *   `index-write.ts` lists afresh, so reading imports nothing from writing.
  *
  * - The paths every list line links to are listed in the same pass, so each
  *   line is read once, and the lines are walked by index, never shifted off
@@ -19,11 +19,13 @@ import {
   isNearestIndex,
   resolveTarget,
 } from "./index-links.ts";
-import { DEFAULT_STYLE, writeTagIndex } from "./index-write.ts";
 import { splitLines, splitMaskedLines } from "./markdown.ts";
 import { isRecordFileName } from "./repo-paths.ts";
 
-/** A piece of the body: a line kept as is, or a run of record lines. */
+/**
+ * A piece of the body: a line kept as is, text kept as is, the tag index, or
+ * a run of record lines.
+ */
 export type BodyPiece =
   | {
       /**
@@ -42,7 +44,7 @@ export type BodyPiece =
     }
   | {
       /**
-       * Text written as is, such as the rewritten tag index.
+       * Text written as is, such as a line of fenced code.
        *
        * @example "raw"
        */
@@ -51,9 +53,31 @@ export type BodyPiece =
       /**
        * The text.
        *
-       * @example `"<!-- tag-index:start -->\n<!-- tag-index:end -->\n"`
+       * @example "~~~"
        */
       text: string;
+    }
+  | {
+      /**
+       * The line break after the end marker, or none when it ends the file.
+       *
+       * @example `"\n"`
+       */
+      ending: string;
+
+      /**
+       * The tag index, listed afresh when the body is written.
+       *
+       * @example "tag-index"
+       */
+      kind: "tag-index";
+
+      /**
+       * The tag index's lines as written, which hold each tag's meaning.
+       *
+       * @example `[{ content: "<!-- tag-index:start -->", ending: "\n" }, …]`
+       */
+      regionLines: BodyLine[];
     }
   | {
       /**
@@ -178,6 +202,16 @@ type ItemGroups = {
 };
 
 /**
+ * The default list marker and separator, for a record line with no
+ * separator, or an index with no record line.
+ */
+export const DEFAULT_STYLE = {
+  bullet: "-",
+  indent: "",
+  separator: " - ",
+} as const;
+
+/**
  * A top-level list item opening with a link: its indent, marker, link text,
  * target, and the rest of the line.
  */
@@ -204,7 +238,7 @@ const SEPARATOR = /^[\t ]+[:–—-][\t ]+|^:[\t ]+/u;
 
 /**
  * Read the body into pieces: lines kept as written, runs of record lines,
- * and the tag index rewritten, and list every path a list line links to, in
+ * and the tag index's lines, and list every path a list line links to, in
  * the same pass over its lines.
  */
 export function readPieces(params: {
@@ -225,10 +259,6 @@ export function readPieces(params: {
    */
   indexDir: string;
 
-  /** The index's path from the repo root. @example "docs/decisions/index.md" */
-  indexPath: string;
-  /** The line break the index uses, so a line added matches. @example `"\n"` */
-  lineBreak: string;
   /** The body with its fenced code blanked out. @example "- [A](a.md)" */
   masked: string;
 
@@ -249,13 +279,6 @@ export function readPieces(params: {
         start: number;
       }
     | undefined;
-
-  /**
-   * The records this index lists.
-   *
-   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
-   */
-  scoped: readonly IndexRecord[];
 }): {
   /**
    * Every path a list line links to, folded to lower case, outside fenced
@@ -310,13 +333,9 @@ export function readPieces(params: {
       next += regionLines.length - 1;
       offset = region.end;
       pieces.push({
-        kind: "raw",
-        text: writeTagIndex({
-          ...params,
-          // The end marker's line break, or none when it ends the file.
-          ending: /\r?\n$/u.exec(regionText)?.[0] ?? "",
-          regionLines,
-        }),
+        ending: /\r?\n$/u.exec(regionText)?.[0] ?? "",
+        kind: "tag-index",
+        regionLines,
       });
       continue;
     }
