@@ -14,11 +14,7 @@
 import type { IndexRecord } from "./index-sync.ts";
 import type { BodyLine, MaskedLine } from "./markdown.ts";
 
-import {
-  isInsideFolder,
-  isNearestIndex,
-  resolveTarget,
-} from "./index-links.ts";
+import { resolveTarget } from "./index-links.ts";
 import { splitLines, splitMaskedLines } from "./markdown.ts";
 import { isRecordFileName } from "./repo-paths.ts";
 
@@ -259,6 +255,14 @@ export function readPieces(params: {
    */
   indexDir: string;
 
+  /**
+   * Whether this index is the one that lists a path from the repo root, so
+   * a line linking to a gone one is dropped.
+   *
+   * @example `(filePath) => findIndex(filePath) === indexPath`
+   */
+  isListedHere: (filePath: string) => boolean;
+
   /** The body with its fenced code blanked out. @example "- [A](a.md)" */
   masked: string;
 
@@ -439,6 +443,13 @@ function readItem(params: {
    */
   indexDir: string;
 
+  /**
+   * Whether this index is the one that lists a path from the repo root.
+   *
+   * @example `(filePath) => findIndex(filePath) === indexPath`
+   */
+  isListedHere: (filePath: string) => boolean;
+
   /** The line to read. @example `{ content: "- [A](a.md)", ending: "\n" }` */
   line: BodyLine;
 }):
@@ -451,7 +462,7 @@ function readItem(params: {
       record: IndexRecord | undefined;
     } & Omit<RecordItem, "children" | "read" | "record">)
   | undefined {
-  const { byPath, doesExist, indexDir, line } = params;
+  const { byPath, doesExist, indexDir, isListedHere, line } = params;
   const groups = ITEM_LINE.exec(line.content)?.groups;
 
   if (groups === undefined) {
@@ -473,9 +484,8 @@ function readItem(params: {
   const isGone =
     record === undefined &&
     isRecordFileName(linkedPath) &&
-    isInsideFolder({ folder: indexDir, linkedPath }) &&
     !doesExist(linkedPath) &&
-    isNearestIndex({ doesExist, indexDir, linkedPath });
+    isListedHere(linkedPath);
 
   if (record === undefined && !isGone) {
     return undefined;

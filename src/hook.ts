@@ -282,7 +282,12 @@ function checkFile(params: {
   // The draft rule is left out, since an agent writes every record as a
   // draft and only the person can sign one off.
   const key = toPathKey(filePath);
-  const checkRules = listCheckRules({ drafts: "allow", houseRules: rules });
+  const { findIndex } = read.value;
+  const checkRules = listCheckRules({
+    drafts: "allow",
+    findIndex,
+    houseRules: rules,
+  });
   const report = buildCheckReport({
     bundles: read.value.bundles,
     isInScope: (checkedPath) => toPathKey(checkedPath) === key,
@@ -292,29 +297,16 @@ function checkFile(params: {
     ),
   });
 
-  // An index's drift is reported on the record it gets wrong, so an edit to
-  // an index shows the index rules' findings on the records it's the
-  // nearest index of, running those rules alone.
-  const indexKeys = new Set(
-    read.value.bundles.flatMap(({ files }) =>
-      files
-        .map((file) => file.filePath)
-        .filter(
-          (checkedPath) => path.posix.basename(checkedPath) === INDEX_FILE
-        )
-        .map(toPathKey)
-    )
-  );
+  // Drift is reported on the records an index gets wrong, so an edit to a
+  // held index runs the index rules alone on the records it lists.
+  const editedIndex = findIndex(filePath);
   const indexReport =
-    path.posix.basename(filePath) === INDEX_FILE
+    path.posix.basename(filePath) === INDEX_FILE &&
+    editedIndex !== undefined &&
+    toPathKey(editedIndex) === key
       ? buildCheckReport({
           bundles: read.value.bundles,
-          isInScope: (checkedPath) =>
-            findNearestIndex({
-              bundleDirs: read.value.bundles.map(({ bundleDir }) => bundleDir),
-              filePath: checkedPath,
-              indexKeys,
-            }) === key,
+          isInScope: (checkedPath) => findIndex(checkedPath) === editedIndex,
           rules: checkRules.filter(({ name }) => INDEX_RULES.has(name)),
           skipped: [],
         })
@@ -361,44 +353,6 @@ function describeFindings(checked: CheckedLines): string {
         ]),
     "This hook reports and never blocks.",
   ].join("\n");
-}
-
-/**
- * Find the index `okf index` lists a record in: the nearest `index.md` above
- * it in the bundle that owns it.
- *
- * @returns the index's `toPathKey`, or `undefined` when there's none.
- */
-function findNearestIndex(params: {
-  /** The bundles' folders, from the repo root. @example ["docs"] */
-  bundleDirs: readonly string[];
-
-  /** The record, from the repo root. @example "docs/sub/a.md" */
-  filePath: string;
-
-  /**
-   * Every index read, as its `toPathKey`.
-   *
-   * @example `new Set(["docs/index.md"])`
-   */
-  indexKeys: ReadonlySet<string>;
-}): string | undefined {
-  const { bundleDirs, filePath, indexKeys } = params;
-  const owner = findOwningBundle({ bundleDirs, filePath });
-
-  for (
-    let folder = path.posix.dirname(filePath);
-    owner !== undefined && isAtOrInside({ filePath: folder, folder: owner });
-    folder = path.posix.dirname(folder)
-  ) {
-    const indexKey = toPathKey(path.posix.join(folder, INDEX_FILE));
-
-    if (indexKeys.has(indexKey)) {
-      return indexKey;
-    }
-  }
-
-  return undefined;
 }
 
 /** Whether a path from the repo root is a folder, or inside it. */

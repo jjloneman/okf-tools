@@ -2,6 +2,7 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -194,7 +195,7 @@ describe("runNew", () => {
     // Then - written, and said so
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual([
-      `Wrote ${RECORD_PATH} as a draft. No index.md in its folder or above lists it.`,
+      `Wrote ${RECORD_PATH} as a draft. No index.md its bundle holds, in its folder or above, lists it.`,
     ]);
     expect(repo.read(RECORD_PATH)).toBe(NEW_RECORD);
   });
@@ -242,7 +243,7 @@ describe("runNew", () => {
     {
       description: "no index",
       expected: [
-        `Would write ${RECORD_PATH} as a draft. No index.md in its folder or above lists it.`,
+        `Would write ${RECORD_PATH} as a draft. No index.md its bundle holds, in its folder or above, lists it.`,
       ],
       index: undefined,
     },
@@ -324,6 +325,20 @@ describe("runNew", () => {
     } finally {
       chmodSync(locked, 0o755);
     }
+  });
+
+  test("writes nothing when git can't list the indexes", () => {
+    // Given - a bundle in a folder git left
+    writeBundle();
+    rmSync(path.join(repo.root, ".git"), { force: true, recursive: true });
+
+    // When - writing a new record
+    const code = runNewRecord({});
+
+    // Then - refused, nothing written
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(errors).toStrictEqual([expect.stringMatching(/git/u)]);
+    expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
   });
 
   test.skipIf(isRoot)("says so when the record can't be written", () => {

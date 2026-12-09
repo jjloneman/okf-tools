@@ -30,8 +30,8 @@ sources:
   - id: options-hook
     resource: ../../src/options/hook.ts
     title: src/options/hook.ts, okf hook's usage
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T04:49:58Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:07Z }
 verified: { by: human:jjloneman, at: 2026-12-03T04:53:44Z }
 ---
 
@@ -65,7 +65,7 @@ As of 2026-12-03, from `src/hook.ts`[^hook], `src/init-hook.ts`[^init-hook], `sr
 - **It shows the agent each error and warning, but `T001`, the draft notice**, since an agent writes every record as a draft and only the person signs one off; it runs the rules as `okf.drafts: allow` does, so the draft rule isn't run at all. An `info` finding, such as a stale reference, isn't shown either.
   - A file it can't read is shown too, with why.
   - A cited path whose history git can't read, which leaves the source rules without it, is shown apart from the problems, as something to tell the person about, since the agent often can't fix it.
-  - The index rules report drift on the record an index gets wrong, so an edit to an `index.md` runs them alone again and shows their findings on the records it's the nearest index of, as `okf index` lists them.
+  - The index rules report drift on the record an index gets wrong, so an edit to an `index.md` runs them alone again and shows their findings on the records it's the nearest held index of, by the rule `okf index` and `okf check` share ([#256]).
 - **It reports and never blocks.** The findings go on stdout as `hookSpecificOutput.additionalContext`, with exit code `0`, which Claude Code adds beside the tool's result; the probe's agent quoted them back word for word.[^claude-code-hooks]
   - It exits `1`, with the reason on stderr, only when its input isn't JSON, the edited file is in a configured bundle and a bundle isn't a folder, or git can't list the bundles, which Claude Code shows the person as a non-blocking hook error, since every record would go unchecked until it's fixed.
   - An `okf` config it can't read prints nothing, and is left to `okf check`: the hook can't tell which files such a config names, so it would fail after every edit to any Markdown file.
@@ -84,6 +84,7 @@ As of 2026-12-03, from `src/hook.ts`[^hook], `src/init-hook.ts`[^init-hook], `sr
 ## Links
 
 - [Issue #215][#215], which asked for the hook and to decide its default
+- [Issue #256][#256], which made the hook find an edited index's records by the rule `okf index` follows
 - [Issue #63][#63], which it was split out of
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf check numbers, ranks and reports its rules](check-rules.md)
@@ -104,3 +105,4 @@ As of 2026-12-03, from `src/hook.ts`[^hook], `src/init-hook.ts`[^init-hook], `sr
 
 [#63]: https://github.com/jjloneman/okf-tools/issues/63
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
+[#256]: https://github.com/jjloneman/okf-tools/issues/256

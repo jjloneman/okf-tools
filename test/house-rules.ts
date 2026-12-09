@@ -2,11 +2,15 @@
  * The house rules run over a scratch bundle, for their tests, imported as
  * `#test/house-rules`.
  */
+import path from "node:path";
+
 import type { CheckReport } from "../src/check-engine.ts";
 import type { HouseRules } from "../src/house-rules-config.ts";
+import type { IndexLister } from "../src/index-nearest.ts";
 
 import { buildCheckReport, readCheckedFile } from "../src/check-engine.ts";
 import { buildHouseRules } from "../src/house-rules.ts";
+import { buildIndexLister } from "../src/index-nearest.ts";
 import { concept } from "./repo.ts";
 
 /** The issue URL the `issue-links` tests name. */
@@ -40,7 +44,7 @@ export function checkFiles(params: {
         ),
       },
     ],
-    rules: buildHouseRules(rules),
+    rules: buildHouseRules({ findIndex: listIndexes(files), rules }),
     skipped: [],
   });
 }
@@ -53,6 +57,19 @@ export function findLines(params: Parameters<typeof checkFiles>[0]): string[] {
   return checkFiles(params).findings.map(
     ({ code, line, path }) => `${path}:${String(line)} ${code}`
   );
+}
+
+/** The lister for the bundle `kb`, holding each `index.md` among the files. */
+export function listIndexes(
+  files: Readonly<Record<string, string>>
+): IndexLister {
+  return buildIndexLister({
+    bundleDirs: ["kb"],
+    excludeGlobs: [],
+    indexPaths: Object.keys(files).filter(
+      (filePath) => path.posix.basename(filePath) === "index.md"
+    ),
+  });
 }
 
 /** A concept with these tags, one per block-list line. */

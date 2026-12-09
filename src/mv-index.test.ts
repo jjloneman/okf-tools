@@ -2,11 +2,13 @@ import { chmodSync, mkdirSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import { record, useTestRepo } from "#test/repo";
+import { record, unwrap, useTestRepo } from "#test/repo";
 
+import type { IndexLister } from "./index-nearest.ts";
 import type { MoveIndexes } from "./mv-index.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { readHeldIndexes } from "./index-command.ts";
 import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -23,6 +25,11 @@ const SUB_INDEX = "docs/decisions/sub/index.md";
 
 /** Root can list a folder no one may read, so listing can't fail for it. */
 const isRoot = process.getuid?.() === 0;
+
+/** Find the index that lists a path, from the indexes the bundle holds now. */
+function findIndexHeld(): IndexLister {
+  return unwrap(readHeldIndexes(makeContext())).findIndex;
+}
 
 /** The context each run reads: one bundle, nothing excluded. */
 function makeContext(): BundleContext {
@@ -56,7 +63,8 @@ function planFor(params: {
 } {
   const { texts = new Map<string, string>(), to } = params;
   const context = makeContext();
-  const indexes = findMoveIndexes({ context, from: FROM, to });
+  const findIndex = findIndexHeld();
+  const indexes = findMoveIndexes({ findIndex, from: FROM, to });
   const allTexts = new Map(
     [indexes.before, indexes.after]
       .filter((indexPath) => indexPath !== undefined)
@@ -71,6 +79,7 @@ function planFor(params: {
     indexes,
     planned: planMoveIndexes({
       context,
+      findIndex,
       from: FROM,
       indexes,
       texts: allTexts,
@@ -124,7 +133,7 @@ describe("findMoveIndexes", () => {
 
     // When/Then - the index on each side of the move
     expect(
-      findMoveIndexes({ context: makeContext(), from: FROM, to })
+      findMoveIndexes({ findIndex: findIndexHeld(), from: FROM, to })
     ).toStrictEqual(expected);
   });
 });
@@ -247,14 +256,15 @@ describe("planMoveIndexes", () => {
     // Given - an index listing the record
     repo.write(FROM, titled("A"));
     repo.write(ROOT_INDEX, "# Decisions\n\n- [A](a.md) - About A.\n");
-    const context = makeContext();
+    const findIndex = findIndexHeld();
     const to = "docs/decisions/c.md";
 
     // When - planning a rename with no planned texts
     const planned = planMoveIndexes({
-      context,
+      context: makeContext(),
+      findIndex,
       from: FROM,
-      indexes: findMoveIndexes({ context, from: FROM, to }),
+      indexes: findMoveIndexes({ findIndex, from: FROM, to }),
       texts: new Map(),
       to,
     });
@@ -264,10 +274,10 @@ describe("planMoveIndexes", () => {
   });
 
   test("refuses an index that's a symlink", () => {
-    // Given - the bundle's index, a symlink to a file outside it
+    // Given - the bundle's index, a symlink to a file inside it
     repo.write(FROM, titled("A"));
-    repo.write("elsewhere.md", "# Elsewhere\n");
-    symlinkSync("../../elsewhere.md", path.join(repo.root, ROOT_INDEX));
+    repo.write("docs/decisions/elsewhere.md", "# Elsewhere\n");
+    symlinkSync("elsewhere.md", path.join(repo.root, ROOT_INDEX));
 
     // When - planning a rename
     const { planned } = planFor({ to: "docs/decisions/c.md" });

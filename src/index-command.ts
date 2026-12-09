@@ -10,6 +10,7 @@ import { existsSync, lstatSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { ExitCode } from "./exit-codes.ts";
+import type { IndexLister } from "./index-nearest.ts";
 import type { IndexRecord } from "./index-sync.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Candidate, RecordEdit } from "./records.ts";
@@ -17,11 +18,10 @@ import type { SkippedRecord } from "./repo.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { listIndexPaths } from "./git-paths.ts";
-import { INDEX_FILE } from "./index-links.ts";
+import { readWorkingPaths } from "./git-paths.ts";
+import { buildIndexLister, listHeldIndexes } from "./index-nearest.ts";
 import { syncIndex } from "./index-sync.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import { matchExcluded } from "./repo-paths.ts";
 import { loadCandidates, readRecordText } from "./repo.ts";
 
 /**
@@ -30,21 +30,21 @@ import { loadCandidates, readRecordText } from "./repo.ts";
  */
 export const NO_SIGNER = "okf:none";
 
-/** The records one index lists, and the ones it can't read. */
-type IndexScope = {
+/** The indexes the bundles hold, and which one lists a path. */
+export type HeldIndexes = {
   /**
-   * The records whose nearest index it is.
+   * Find the index that lists a path, by `index-nearest.ts`'s rule.
    *
-   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
+   * @example `(filePath) => "docs/decisions/index.md"`
    */
-  records: IndexRecord[];
+  findIndex: IndexLister;
 
   /**
-   * The files in its scope that couldn't be read as records.
+   * The indexes the bundles hold, from the repo root, in path order.
    *
-   * @example `[{ filePath: "docs/decisions/b.md", reason: "…" }]`
+   * @example ["docs/decisions/index.md"]
    */
-  skipped: SkippedRecord[];
+  indexPaths: string[];
 };
 
 /** One index's synced text, worked out but not written, or why it can't be. */
@@ -78,6 +78,31 @@ type PlannedSync =
         kind: "refused";
       }
     >;
+
+/** What syncing one index reads. */
+type SyncParams = {
+  /**
+   * Find the index that lists a path, by `index-nearest.ts`'s rule.
+   *
+   * @example `(filePath) => "docs/decisions/index.md"`
+   */
+  findIndex: IndexLister;
+
+  /** The index's path from the repo root. @example "docs/decisions/index.md" */
+  indexPath: string;
+  /** Every record in the bundles. @example [] */
+  records: readonly IndexRecord[];
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+
+  /**
+   * Every file in the bundles that couldn't be read as a record; one this
+   * index lists refuses it.
+   *
+   * @example `[{ filePath: "docs/decisions/b.md", reason: "…" }]`
+   */
+  skipped: readonly SkippedRecord[];
+};
 
 /** What syncing one index came to. */
 type SyncResult =
@@ -114,43 +139,37 @@ type SyncResult =
     };
 
 /**
- * Find the index that lists a record: the nearest `index.md` in its folder or
- * a folder above it, still inside a bundle.
- *
- * @returns its path from the repo root, or `undefined` when no folder up to
- * the bundle has one.
+ * Find the indexes the bundles hold, from the paths git would track, and
+ * build the rule for which one lists a path.
  */
-export function findNearestIndex(params: {
+export function findHeldIndexes(params: {
   /**
-   * The bundle folders, relative to the repo root.
+   * The repo, config and bundles this run reads.
    *
-   * @example ["docs/decisions"]
+   * @example `{ bundleDirs: ["docs/decisions"], … }`
    */
-  bundleDirs: readonly string[];
+  context: BundleContext;
 
-  /** The record's path from the repo root. @example "docs/decisions/a.md" */
-  filePath: string;
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): string | undefined {
-  const { bundleDirs, filePath, repoRoot } = params;
-  let folder = path.posix.dirname(filePath);
+  /**
+   * The paths git would track, from `readWorkingPaths`.
+   *
+   * @example ["docs/decisions/index.md", "docs/decisions/a.md"]
+   */
+  listed: readonly string[];
+}): HeldIndexes {
+  const { context, listed } = params;
+  const { bundleDirs, excludeGlobs, repoRoot } = context;
+  const indexPaths = listHeldIndexes({
+    bundleDirs,
+    excludeGlobs,
+    listed,
+    repoRoot,
+  }).sort();
 
-  while (isInsideBundle({ bundleDirs, folder })) {
-    const indexPath = path.posix.join(folder, INDEX_FILE);
-
-    if (existsSync(path.join(repoRoot, indexPath))) {
-      return indexPath;
-    }
-
-    if (folder === ".") {
-      return undefined;
-    }
-
-    folder = path.posix.dirname(folder);
-  }
-
-  return undefined;
+  return {
+    findIndex: buildIndexLister({ bundleDirs, excludeGlobs, indexPaths }),
+    indexPaths,
+  };
 }
 
 /**
@@ -186,50 +205,29 @@ export function planIndexSyncs(params: {
   refusals: string[];
 }> {
   const { context, indexPaths } = params;
-  const { bundleDirs, excludeGlobs, repoRoot } = context;
-
-  const loaded = loadCandidates({
-    bundleDirs,
-    excludeGlobs,
-    isReadOnly: true,
-    repoRoot,
-    verifiedBy: NO_SIGNER,
-  });
+  const loaded = loadIndexInputs(context);
 
   if (!loaded.isOk) {
     return loaded;
   }
 
-  const records = loaded.value.candidates.map((candidate) =>
-    toIndexRecord(candidate)
-  );
-  const scopes = groupByIndex({
-    bundleDirs,
-    excludeGlobs,
-    records,
-    repoRoot,
-    skipped: loaded.value.skipped,
-  });
+  const { findIndex, records, skipped } = loaded.value;
   const edits: RecordEdit[] = [];
   const refusals: string[] = [];
 
   for (const indexPath of indexPaths) {
     const planned = planSync({
+      findIndex,
       indexPath,
       records,
-      repoRoot,
-      scope: scopes.get(indexPath) ?? { records: [], skipped: [] },
+      repoRoot: context.repoRoot,
+      skipped,
     });
 
     if (planned.kind === "refused") {
       refusals.push(`${indexPath} can't be synced: ${planned.reason}`);
-    } else if (planned.text === planned.originalText) {
-      // The rule and `okf index` disagree on which index lists a record,
-      // such as one `okf.exclude` leaves out, so say why nothing changed.
-      refusals.push(
-        `${indexPath} is as okf index would write it, which lists the record in another index, such as one okf.exclude leaves out`
-      );
     } else {
+      // The rule judged it by the index `okf index` writes, so it differs.
       edits.push({
         filePath: indexPath,
         originalText: planned.originalText,
@@ -264,42 +262,33 @@ export function planIndexWithRecord(params: {
   record: IndexRecord;
 }): Outcome<RecordEdit | undefined> {
   const { context, record } = params;
-  const { bundleDirs, excludeGlobs, repoRoot } = context;
-  const indexPath = findNearestIndex({
-    bundleDirs,
-    filePath: record.path,
-    repoRoot,
-  });
+  const held = readHeldIndexes(context);
+
+  if (!held.isOk) {
+    return held;
+  }
+
+  const { findIndex } = held.value;
+  const indexPath = findIndex(record.path);
 
   if (indexPath === undefined) {
     return { isOk: true, value: undefined };
   }
 
-  const loaded = loadCandidates({
-    bundleDirs,
-    excludeGlobs,
-    isReadOnly: true,
-    repoRoot,
-    verifiedBy: NO_SIGNER,
-  });
+  const loaded = loadIndexRecords(context);
 
   if (!loaded.isOk) {
     return loaded;
   }
 
-  const records = [
-    ...loaded.value.candidates.map((candidate) => toIndexRecord(candidate)),
-    record,
-  ];
-  const isListedHere = (filePath: string): boolean =>
-    findNearestIndex({ bundleDirs, filePath, repoRoot }) === indexPath;
-  const scope: IndexScope = {
-    records: records.filter((listed) => isListedHere(listed.path)),
-    skipped: loaded.value.skipped.filter((skipped) =>
-      isListedHere(skipped.filePath)
-    ),
-  };
-  const planned = planSync({ indexPath, records, repoRoot, scope });
+  const { skipped } = loaded.value;
+  const planned = planSync({
+    findIndex,
+    indexPath,
+    records: [...loaded.value.records, record],
+    repoRoot: context.repoRoot,
+    skipped,
+  });
 
   return planned.kind === "refused"
     ? {
@@ -314,6 +303,15 @@ export function planIndexWithRecord(params: {
           text: planned.text,
         },
       };
+}
+
+/** Read the paths git would track, then find the indexes the bundles hold. */
+export function readHeldIndexes(context: BundleContext): Outcome<HeldIndexes> {
+  const listed = readWorkingPaths(context.repoRoot);
+
+  return listed.isOk
+    ? { isOk: true, value: findHeldIndexes({ context, listed: listed.value }) }
+    : listed;
 }
 
 /**
@@ -340,15 +338,8 @@ export function runIndex(params: {
   isCheck: boolean;
 }): ExitCode {
   const { context, isCheck } = params;
-  const { bundleDirs, excludeGlobs, output, repoRoot } = context;
-
-  const loaded = loadCandidates({
-    bundleDirs,
-    excludeGlobs,
-    isReadOnly: true,
-    repoRoot,
-    verifiedBy: NO_SIGNER,
-  });
+  const { output, repoRoot } = context;
+  const loaded = loadIndexInputs(context);
 
   if (!loaded.isOk) {
     output.error(loaded.reason);
@@ -356,18 +347,9 @@ export function runIndex(params: {
     return EXIT_CODES.failure;
   }
 
-  const records = loaded.value.candidates.map((candidate) =>
-    toIndexRecord(candidate)
-  );
-  const scopes = groupByIndex({
-    bundleDirs,
-    excludeGlobs,
-    records,
-    repoRoot,
-    skipped: loaded.value.skipped,
-  });
+  const { findIndex, indexPaths, records, skipped } = loaded.value;
 
-  if (scopes.size === 0) {
+  if (indexPaths.length === 0) {
     output.info("No index.md in the bundles to sync.");
 
     return EXIT_CODES.ok;
@@ -376,15 +358,14 @@ export function runIndex(params: {
   let isFailed = false;
   let didReport = false;
 
-  for (const [indexPath, scope] of [...scopes].sort(([left], [right]) =>
-    left < right ? -1 : 1
-  )) {
+  for (const indexPath of indexPaths) {
     const result = syncOne({
+      findIndex,
       indexPath,
       isCheck,
       records,
       repoRoot,
-      scope,
+      skipped,
     });
 
     if (result.kind === "current") {
@@ -428,103 +409,55 @@ export function toIndexRecord(candidate: Candidate): IndexRecord {
   };
 }
 
-/**
- * Group the records by the index that lists them, with every bundle's own
- * `index.md` and every one git tracks in a bundle too, so one whose records
- * were all removed still loses their lines.
- */
-function groupByIndex(params: {
-  /**
-   * The bundle folders, relative to the repo root.
-   *
-   * @example ["docs/decisions"]
-   */
-  bundleDirs: readonly string[];
+/** What every index sync reads: the held indexes, and the records. */
+function loadIndexInputs(context: BundleContext): Outcome<
+  {
+    /** Every record in the bundles. @example [] */
+    records: IndexRecord[];
+    /** The files that couldn't be read as records. @example [] */
+    skipped: SkippedRecord[];
+  } & HeldIndexes
+> {
+  const held = readHeldIndexes(context);
 
-  /** Globs for files left out of the bundles. @example ["notes/draft.md"] */
-  excludeGlobs: readonly string[];
-  /** Every record in the bundles. @example [] */
-  records: readonly IndexRecord[];
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-  /** The files that couldn't be read as records. @example [] */
-  skipped: readonly SkippedRecord[];
-}): Map<string, IndexScope> {
-  const { bundleDirs, excludeGlobs, records, repoRoot, skipped } = params;
-  const isExcluded = matchExcluded(excludeGlobs);
-  const scopes = new Map<string, IndexScope>();
-
-  const scopeOf = (indexPath: string): IndexScope => {
-    const scope = scopes.get(indexPath) ?? { records: [], skipped: [] };
-
-    scopes.set(indexPath, scope);
-
-    return scope;
-  };
-
-  const tracked = listIndexPaths(repoRoot).filter(
-    (filePath) =>
-      path.posix.basename(filePath) === INDEX_FILE &&
-      !isExcluded(filePath) &&
-      isInsideBundle({ bundleDirs, folder: path.posix.dirname(filePath) })
-  );
-
-  for (const indexPath of [
-    ...bundleDirs.map((bundleDir) => path.posix.join(bundleDir, INDEX_FILE)),
-    ...tracked,
-  ]) {
-    if (existsSync(path.join(repoRoot, indexPath))) {
-      scopeOf(indexPath);
-    }
+  if (!held.isOk) {
+    return held;
   }
 
-  for (const record of records) {
-    const indexPath = findNearestIndex({
-      bundleDirs,
-      filePath: record.path,
-      repoRoot,
-    });
+  const loaded = loadIndexRecords(context);
 
-    if (indexPath !== undefined) {
-      scopeOf(indexPath).records.push(record);
-    }
-  }
-
-  for (const record of skipped) {
-    const indexPath = findNearestIndex({
-      bundleDirs,
-      filePath: record.filePath,
-      repoRoot,
-    });
-
-    if (indexPath !== undefined) {
-      scopeOf(indexPath).skipped.push(record);
-    }
-  }
-
-  return scopes;
+  return loaded.isOk
+    ? { isOk: true, value: { ...held.value, ...loaded.value } }
+    : loaded;
 }
 
-/** Whether a folder, from the repo root, is a bundle or inside one. */
-function isInsideBundle(params: {
-  /**
-   * The bundle folders, relative to the repo root.
-   *
-   * @example ["docs/decisions"]
-   */
-  bundleDirs: readonly string[];
+/** Load every record in the bundles, read-only, as an index lists it. */
+function loadIndexRecords(context: BundleContext): Outcome<{
+  /** Every record in the bundles. @example [] */
+  records: IndexRecord[];
+  /** The files that couldn't be read as records. @example [] */
+  skipped: SkippedRecord[];
+}> {
+  const { bundleDirs, excludeGlobs, repoRoot } = context;
+  const loaded = loadCandidates({
+    bundleDirs,
+    excludeGlobs,
+    isReadOnly: true,
+    repoRoot,
+    verifiedBy: NO_SIGNER,
+  });
 
-  /** The folder, from the repo root. @example "docs/decisions" */
-  folder: string;
-}): boolean {
-  const { bundleDirs, folder } = params;
-
-  return bundleDirs.some(
-    (bundleDir) =>
-      bundleDir === "." ||
-      folder === bundleDir ||
-      folder.startsWith(`${bundleDir}/`)
-  );
+  return loaded.isOk
+    ? {
+        isOk: true,
+        value: {
+          records: loaded.value.candidates.map((candidate) =>
+            toIndexRecord(candidate)
+          ),
+          skipped: loaded.value.skipped,
+        },
+      }
+    : loaded;
 }
 
 /**
@@ -534,24 +467,12 @@ function isInsideBundle(params: {
  * - A symlink is refused, as records are, since git commits the link, not the
  *   file it points to.
  */
-function planSync(params: {
-  /** The index's path from the repo root. @example "docs/decisions/index.md" */
-  indexPath: string;
-  /** Every record in the bundles. @example [] */
-  records: readonly IndexRecord[];
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-
-  /**
-   * The records the index lists, and the ones it can't read.
-   *
-   * @example `{ records: [], skipped: [] }`
-   */
-  scope: IndexScope;
-}): PlannedSync {
-  const { indexPath, records, repoRoot, scope } = params;
+function planSync(params: SyncParams): PlannedSync {
+  const { findIndex, indexPath, records, repoRoot, skipped } = params;
   const absolutePath = path.join(repoRoot, indexPath);
-  const [unreadable] = scope.skipped;
+  const unreadable = skipped.find(
+    ({ filePath }) => findIndex(filePath) === indexPath
+  );
 
   if (unreadable !== undefined) {
     return {
@@ -577,9 +498,9 @@ function planSync(params: {
 
   const synced = syncIndex({
     doesExist: (filePath) => existsSync(path.join(repoRoot, filePath)),
+    findIndex,
     indexPath,
     records,
-    scoped: scope.records,
     text,
   });
 
@@ -589,23 +510,12 @@ function planSync(params: {
 }
 
 /** Sync one index, and write it back when it changed, unless `isCheck`. */
-function syncOne(params: {
-  /** The index's path from the repo root. @example "docs/decisions/index.md" */
-  indexPath: string;
-  /** Whether to only report, writing nothing. @example false */
-  isCheck: boolean;
-  /** Every record in the bundles. @example [] */
-  records: readonly IndexRecord[];
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-
-  /**
-   * The records the index lists, and the ones it can't read.
-   *
-   * @example `{ records: [], skipped: [] }`
-   */
-  scope: IndexScope;
-}): SyncResult {
+function syncOne(
+  params: {
+    /** Whether to only report, writing nothing. @example false */
+    isCheck: boolean;
+  } & SyncParams
+): SyncResult {
   const { indexPath, isCheck, repoRoot } = params;
   const planned = planSync(params);
 

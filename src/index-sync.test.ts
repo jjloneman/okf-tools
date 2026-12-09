@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { A, B, C, INDEX_PATH, makeRecord, sync } from "#test/index-sync";
+import {
+  A,
+  B,
+  C,
+  INDEX_PATH,
+  listOnly,
+  makeRecord,
+  sync,
+} from "#test/index-sync";
 
 import { findIndexDrift } from "./index-sync.ts";
 import { TAG_INDEX_END, TAG_INDEX_START } from "./index-write.ts";
@@ -38,7 +46,10 @@ describe("syncIndex", () => {
         "- [A](a.md)\n  ```md\n\n  - [B](b.md) - old\n  ```\n\n- [C](c.md)\n";
 
       // When - syncing it
-      const synced = sync(text, { records: [A, B, C], scoped: [A, C] });
+      const synced = sync(text, {
+        findIndex: listOnly([A, C]),
+        records: [A, B, C],
+      });
 
       // Then - the code as written, the lines outside it synced
       expect(synced).toBe(
@@ -286,9 +297,9 @@ describe("findIndexDrift", () => {
     expect(
       findIndexDrift({
         doesExist: () => false,
+        findIndex: listOnly([A]),
         indexPath: INDEX_PATH,
         records: [A],
-        scoped: [A],
         text,
       })
     ).toStrictEqual({
@@ -306,9 +317,9 @@ describe("findIndexDrift", () => {
     expect(
       findIndexDrift({
         doesExist: () => false,
+        findIndex: listOnly([B, C]),
         indexPath: INDEX_PATH,
         records: [B, C],
-        scoped: [B, C],
         text,
       })
     ).toStrictEqual({ drift: [], isOk: true });
@@ -316,18 +327,18 @@ describe("findIndexDrift", () => {
 
   test("names the line that sorts before the line above it", () => {
     // Given - a run written as B, C, A
-    const text = sync("", { records: [B, C], scoped: [B, C] }).replace(
-      /$/u,
-      "- [A](a.md) - The first.\n"
-    );
+    const text = sync("", {
+      findIndex: listOnly([B, C]),
+      records: [B, C],
+    }).replace(/$/u, "- [A](a.md) - The first.\n");
 
     // When/Then - A, on line 3, not B, which is in order with C
     expect(
       findIndexDrift({
         doesExist: () => false,
+        findIndex: listOnly([A, B, C]),
         indexPath: INDEX_PATH,
         records: [A, B, C],
-        scoped: [A, B, C],
         text,
       })
     ).toStrictEqual({
@@ -339,14 +350,14 @@ describe("findIndexDrift", () => {
   test("reports a missing record that sorts first, and no line out of order", () => {
     // Given - a root index listing B then C, with A, which sorts first, missing
     const records = [A, B, C];
-    const text = `---\nokf_version: "0.3"\n---\n${sync("", { records: [B, C], scoped: [B, C] })}`;
+    const text = `---\nokf_version: "0.3"\n---\n${sync("", { findIndex: listOnly([B, C]), records: [B, C] })}`;
 
     // When - finding the drift with every record in scope
     const drift = findIndexDrift({
       doesExist: () => false,
+      findIndex: listOnly(records),
       indexPath: INDEX_PATH,
       records,
-      scoped: records,
       text,
     });
 

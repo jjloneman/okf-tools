@@ -316,22 +316,19 @@ describe("runMv", () => {
     });
   });
 
-  test("rewrites the line of an index git ignores in place", () => {
+  test("leaves an index git ignores alone, as okf check does", () => {
     // Given - the bundle's index, which git ignores
     repo.write(".gitignore", "docs/decisions/index.md\n");
 
     // When - renaming the record
     const code = mv({ to: "docs/decisions/c.md" });
 
-    // Then - the index planned all the same, its line rewritten where it was
+    // Then - moved, and the index, which the bundle doesn't hold, untouched
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual([
       "Moved docs/decisions/a.md to docs/decisions/c.md.",
-      "Rewrote docs/decisions/index.md.",
     ]);
-    expect(repo.read("docs/decisions/index.md")).toBe(
-      INDEX.replace("(a.md)", "(c.md)")
-    );
+    expect(repo.read("docs/decisions/index.md")).toBe(INDEX);
   });
 
   test("rewrites the links of a record git ignores", () => {

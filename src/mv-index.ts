@@ -6,10 +6,11 @@
 import { existsSync, lstatSync } from "node:fs";
 import path from "node:path";
 
+import type { IndexLister } from "./index-nearest.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { findNearestIndex, NO_SIGNER, toIndexRecord } from "./index-command.ts";
+import { NO_SIGNER, toIndexRecord } from "./index-command.ts";
 import { syncIndex } from "./index-sync.ts";
 import { loadCandidates } from "./repo.ts";
 
@@ -37,11 +38,12 @@ export type MoveIndexes = {
 /** Find the index that lists the record before the move, and after it. */
 export function findMoveIndexes(params: {
   /**
-   * The repo, config and bundles this run reads.
+   * Find the index that lists a path, from `findHeldIndexes`; the indexes
+   * the bundles hold don't move with the record.
    *
-   * @example `{ bundleDirs: ["docs/decisions"], … }`
+   * @example `(filePath) => "docs/decisions/index.md"`
    */
-  context: BundleContext;
+  findIndex: IndexLister;
 
   /** The record's path before the move. @example "docs/decisions/a.md" */
   from: string;
@@ -49,13 +51,9 @@ export function findMoveIndexes(params: {
   /** Its path after the move. @example "docs/decisions/sub/a.md" */
   to: string;
 }): MoveIndexes {
-  const { context, from, to } = params;
-  const { bundleDirs, repoRoot } = context;
+  const { findIndex, from, to } = params;
 
-  return {
-    after: findNearestIndex({ bundleDirs, filePath: to, repoRoot }),
-    before: findNearestIndex({ bundleDirs, filePath: from, repoRoot }),
-  };
+  return { after: findIndex(to), before: findIndex(from) };
 }
 
 /**
@@ -72,6 +70,13 @@ export function planMoveIndexes(params: {
    * @example `{ bundleDirs: ["docs/decisions"], … }`
    */
   context: BundleContext;
+
+  /**
+   * Find the index that lists a path, as `findMoveIndexes` did.
+   *
+   * @example `(filePath) => "docs/decisions/index.md"`
+   */
+  findIndex: IndexLister;
 
   /** The record's path before the move. @example "docs/decisions/a.md" */
   from: string;
@@ -94,7 +99,7 @@ export function planMoveIndexes(params: {
   /** Its path after the move. @example "docs/decisions/sub/a.md" */
   to: string;
 }): Outcome<Map<string, string>> {
-  const { context, from, indexes, texts, to } = params;
+  const { context, findIndex, from, indexes, texts, to } = params;
   const { bundleDirs, excludeGlobs, repoRoot } = context;
   const indexTexts = [...texts].filter(
     ([filePath]) => filePath === indexes.before || filePath === indexes.after
@@ -122,8 +127,6 @@ export function planMoveIndexes(params: {
 
     return record.path === from ? { ...record, path: to } : record;
   });
-  const listerOf = (filePath: string): string | undefined =>
-    findNearestIndex({ bundleDirs, filePath, repoRoot });
   const doesExist = (filePath: string): boolean =>
     filePath === to ||
     (filePath !== from && existsSync(path.join(repoRoot, filePath)));
@@ -133,7 +136,7 @@ export function planMoveIndexes(params: {
       indexPath,
       repoRoot,
       unreadable: loaded.value.skipped.find(
-        (skipped) => listerOf(skipped.filePath) === indexPath
+        (skipped) => findIndex(skipped.filePath) === indexPath
       )?.reason,
     });
 
@@ -143,9 +146,9 @@ export function planMoveIndexes(params: {
 
     const result = syncIndex({
       doesExist,
+      findIndex,
       indexPath,
       records,
-      scoped: records.filter((record) => listerOf(record.path) === indexPath),
       text,
     });
 
@@ -185,7 +188,7 @@ function findSyncProblem(params: {
     return `a record it lists can't be read. ${unreadable}`;
   }
 
-  // `findNearestIndex` found it on disk, so it's there to look at.
+  // The bundle holds it, so it's on disk to look at.
   return lstatSync(path.join(repoRoot, indexPath)).isSymbolicLink()
     ? "it's a symlink; an index is synced only at its own path"
     : undefined;

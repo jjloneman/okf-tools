@@ -18,6 +18,7 @@
  */
 import path from "node:path";
 
+import type { IndexLister } from "./index-nearest.ts";
 import type { BodyPiece, RecordItem } from "./index-read.ts";
 
 import { findMarkedBlock } from "./agent-block.ts";
@@ -135,6 +136,16 @@ export type SyncIndexParams = {
   doesExist: (filePath: string) => boolean;
 
   /**
+   * Find the index that lists a path, by the one rule in
+   * `index-nearest.ts`: this index lists the records it finds this index
+   * for, adds one no line links to yet, lists only those in its tag index,
+   * and drops a gone line only for a path it lists.
+   *
+   * @example `buildIndexLister({ bundleDirs, excludeGlobs, indexPaths })`
+   */
+  findIndex: IndexLister;
+
+  /**
    * The index's path from the repo root, with `/` separators.
    *
    * @example "docs/decisions/index.md"
@@ -148,14 +159,6 @@ export type SyncIndexParams = {
    * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
    */
   records: readonly IndexRecord[];
-
-  /**
-   * The records this index lists: those whose nearest `index.md` it is. One
-   * no line links to yet is added, and the tag index lists only these.
-   *
-   * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
-   */
-  scoped: readonly IndexRecord[];
 
   /**
    * The index's text.
@@ -256,8 +259,8 @@ export function findIndexDrift(params: SyncIndexParams):
  *   description on one line.
  *
  * - A line linking to a gone Markdown file that this index would list is
- *   dropped, since its record was removed: one in the index's folder, or in
- *   a folder below with no `index.md` between.
+ *   dropped, since its record was removed: one `findIndex` finds this index
+ *   for.
  *
  * - A scoped record no line links to joins the first run of record lines, or
  *   a new list under the first heading, or at the end with none.
@@ -273,10 +276,10 @@ export function syncIndex(params: SyncIndexParams): IndexSync {
     return read;
   }
 
-  const { bodyStart, lineBreak, pieces } = read;
+  const { bodyStart, lineBreak, pieces, scoped } = read;
   const { text } = params;
   const head = text.slice(0, bodyStart);
-  const written = writePieces({ ...params, lineBreak, pieces });
+  const written = writePieces({ ...params, lineBreak, pieces, scoped });
 
   // A closing fence that ends the file needs a line break before a line.
   const joint = written !== "" && head.endsWith("---") ? lineBreak : "";
@@ -309,6 +312,13 @@ function readIndex(params: SyncIndexParams):
 
       /** The body's pieces, in order. @example `[]` */
       pieces: BodyPiece[];
+
+      /**
+       * The records this index lists, those `findIndex` finds it for.
+       *
+       * @example `[{ path: "docs/decisions/a.md", title: "A", … }]`
+       */
+      scoped: IndexRecord[];
     }
   | {
       /** Whether the index could be read; `false` here. @example false */
@@ -340,19 +350,21 @@ function readIndex(params: SyncIndexParams):
     return { isOk: false, problem: region.problem };
   }
 
-  const indexDir = path.posix.dirname(indexPath);
-  const doesExist = rememberProbes(params.doesExist);
+  const isListedHere = (filePath: string): boolean =>
+    params.findIndex(filePath) === indexPath;
+  const scoped = params.records.filter((record) => isListedHere(record.path));
   const tagIndex = region.kind === "found" ? region : undefined;
   const { linked, pieces } = readPieces({
     ...params,
     body,
-    doesExist,
-    indexDir,
+    doesExist: rememberProbes(params.doesExist),
+    indexDir: path.posix.dirname(indexPath),
+    isListedHere,
     masked,
     region: tagIndex,
   });
 
-  addMissingRecords({ ...params, lineBreak, linked, pieces });
+  addMissingRecords({ ...params, lineBreak, linked, pieces, scoped });
 
-  return { bodyStart, isOk: true, lineBreak, pieces };
+  return { bodyStart, isOk: true, lineBreak, pieces, scoped };
 }

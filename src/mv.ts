@@ -19,7 +19,7 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { listIndexPaths, readWorkingPaths } from "./git-paths.ts";
 import { describeGitFailure, runGit } from "./git.ts";
-import { NO_SIGNER } from "./index-command.ts";
+import { findHeldIndexes, NO_SIGNER } from "./index-command.ts";
 import { applyEdits } from "./migrate-edits.ts";
 import { compareVersions, readDeclaredVersion } from "./migrate-index.ts";
 import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
@@ -328,10 +328,11 @@ function planMove(params: {
   );
   const bundleOf = (filePath: string): string | undefined =>
     findOwningBundle({ bundleDirs, filePath });
-  const indexes = findMoveIndexes({ context, from, to });
+  const { findIndex } = findHeldIndexes({ context, listed: listed.value });
+  const indexes = findMoveIndexes({ findIndex, from, to });
 
-  // The record and the indexes a move syncs are planned even when git
-  // ignores them, so the record's own links and its index lines follow it.
+  // The record is planned even when git ignores it, so its links follow it,
+  // and a symlinked index too, so the sync refuses it as `okf index` does.
   const inside = [
     ...new Set([
       ...markdown.filter(
@@ -375,6 +376,7 @@ function planMove(params: {
 
   const synced = planMoveIndexes({
     context,
+    findIndex,
     from,
     indexes,
     texts: new Map([...files].map(([filePath, { text }]) => [filePath, text])),

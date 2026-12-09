@@ -1,9 +1,8 @@
 /*
  * Where a record line in an index points: the file its link names, and
- * whether this index is the one that would list a record there.
+ * whether a path is in a folder.
  *
- * - `okf index` drops a gone line only where it's this index's, so a line
- *   another index lists, or the person wrote, is kept.
+ * - Which index lists a path is `index-nearest.ts`'s one rule.
  */
 import path from "node:path";
 
@@ -25,53 +24,8 @@ export function isInsideFolder(params: {
 }
 
 /**
- * Whether this index is the nearest `index.md` to a linked path in its
- * folder or one below, the one that would list a record there: no folder
- * between has an `index.md`.
- *
- * - Check the path with `isInsideFolder` first: the walk up stops only at
- *   the index's folder.
- */
-export function isNearestIndex(params: {
-  /**
-   * Whether a path from the repo root exists on disk.
-   *
-   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
-   */
-  doesExist: (filePath: string) => boolean;
-
-  /**
-   * The index's folder from the repo root, `.` for the root.
-   *
-   * @example "docs/decisions"
-   */
-  indexDir: string;
-
-  /**
-   * The linked path from the repo root, in the index's folder or below.
-   *
-   * @example "docs/decisions/a.md"
-   */
-  linkedPath: string;
-}): boolean {
-  const { doesExist, indexDir, linkedPath } = params;
-
-  for (
-    let folder = path.posix.dirname(linkedPath);
-    folder !== indexDir;
-    folder = path.posix.dirname(folder)
-  ) {
-    if (doesExist(path.posix.join(folder, INDEX_FILE))) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-/**
- * Wrap a probe of the disk so each path is probed once: each gone line
- * probes the folders above it, which its neighbors share.
+ * Wrap a probe of the disk so each path is probed once, since a path can be
+ * linked from several lines.
  */
 export function rememberProbes(
   doesExist: (filePath: string) => boolean

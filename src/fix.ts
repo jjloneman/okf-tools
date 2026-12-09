@@ -27,6 +27,7 @@
  */
 import type { CheckedBundle, CheckFinding } from "./check-engine.ts";
 import type { HouseRules } from "./house-rules-config.ts";
+import type { IndexLister } from "./index-nearest.ts";
 import type { IndexDrift } from "./index-sync.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RecordEdit } from "./records.ts";
@@ -112,6 +113,13 @@ export function applyFixes(params: {
   context: BundleContext;
 
   /**
+   * Find the index that lists a path, as `okf check` read the bundles.
+   *
+   * @example `readBundles(…).value.findIndex`
+   */
+  findIndex: IndexLister;
+
+  /**
    * What `okf check` found, in its scope.
    *
    * @example `report.findings`
@@ -132,14 +140,15 @@ export function applyFixes(params: {
    */
   isDryRun: boolean;
 }): Outcome<FixResult> {
-  const { bundles, context, findings, houseRules, isDryRun } = params;
+  const { bundles, context, findIndex, findings, houseRules, isDryRun } =
+    params;
   const { repoRoot } = context;
   const refusals: string[] = [];
   const records = planRecordFixes({ bundles, findings, houseRules });
 
   refusals.push(...records.refusals);
 
-  const indexPaths = findJudgedIndexes({ bundles, findings });
+  const indexPaths = findJudgedIndexes({ bundles, findIndex, findings });
   const indexes =
     indexPaths.length === 0
       ? { isOk: true as const, value: { edits: [], refusals: [] } }
@@ -194,10 +203,17 @@ function findJudgedIndexes(params: {
   /** The checked bundles, whose indexes the rules judged. @example [] */
   bundles: readonly CheckedBundle[];
 
+  /**
+   * Find the index that lists a path, as the rules did.
+   *
+   * @example `(filePath) => "docs/decisions/index.md"`
+   */
+  findIndex: IndexLister;
+
   /** The findings to fix, as `okf check` reported them. @example [] */
   findings: readonly CheckFinding[];
 }): string[] {
-  const { bundles, findings } = params;
+  const { bundles, findIndex, findings } = params;
   const reported = new Set(
     findings.map(({ path: filePath, rule }) => `${rule}\0${filePath}`)
   );
@@ -210,7 +226,7 @@ function findJudgedIndexes(params: {
   }
 
   return bundles.flatMap((bundle) =>
-    judgeIndexes(bundle)
+    judgeIndexes({ bundle, findIndex })
       .filter(({ found, indexPath }) =>
         found.isOk
           ? found.drift.some(({ kind, recordPath }) =>

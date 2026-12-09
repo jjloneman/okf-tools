@@ -23,6 +23,9 @@ sources:
   - id: house-rules-config
     resource: ../../src/house-rules-config.ts
     title: src/house-rules-config.ts, which reads okf.rules
+  - id: index-nearest
+    resource: ../../src/index-nearest.ts
+    title: src/index-nearest.ts, the one rule for which index lists a path
   - id: index-read
     resource: ../../src/index-read.ts
     title: src/index-read.ts, reading an index's body into lines and runs
@@ -54,9 +57,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:59:37Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:07Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text; then a cited source reads an index's lines once, in linear time (#248); then cited sources write the tag index from src/index-write.ts, with no change in behavior (#250)
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
@@ -100,6 +102,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - **The vocabulary is `tags-vocabulary`'s own option**, a list in `package.json`.
   - **Rejected:** reading it from the tag index in `index.md`. `okf index` adds every tag a record carries there, so it would never refuse one.
 - **The index rules judge an index against what `okf index` would write**, so running it clears them all.
+  - Both find a record's index by the same rule, `src/index-nearest.ts`[^index-nearest]: the nearest `index.md` the bundle holds, so an index git ignores or `okf.exclude` leaves out is never the one a finding asks for ([#256]).
   - "A description that differs" covers the title too, since `okf index` rewrites both.
   - A line whose record is gone is `W115`'s, which already reports a link in an `index.md` to nothing.
   - Each is reported on the record, naming its index line, since a change to the record is what usually puts its line out of date, and `--changed` reports only on what a branch changed.
@@ -141,6 +144,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#220] — the split of `src/spec-rules.ts`, which moved the checks `SPEC_RULES` calls to `src/spec-checks.ts`.
 - [#221] — the split of `src/house-rules.ts`, which moved reading `okf.rules` to `src/house-rules-config.ts`.
 - [#245] — the rules' names listed once, in `src/house-rules-config.ts`, so it imports nothing from `src/house-rules.ts`.
+- [#256] — the index rules find a record's index by the rule `okf index` follows, over the indexes the bundle holds.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -157,6 +161,8 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [^spec-readers]: `src/spec-readers.ts`, the readers `okf check`'s rules share.
 
 [^index-sync]: `src/index-sync.ts`, the rewrite of one `index.md`.
+
+[^index-nearest]: `src/index-nearest.ts`, the nearest held `index.md` to a path, up to the bundle that owns it.
 
 [^index-read]: `src/index-read.ts`, which lines of an index are record lines.
 
@@ -180,3 +186,4 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#220]: https://github.com/jjloneman/okf-tools/issues/220
 [#221]: https://github.com/jjloneman/okf-tools/issues/221
 [#245]: https://github.com/jjloneman/okf-tools/issues/245
+[#256]: https://github.com/jjloneman/okf-tools/issues/256

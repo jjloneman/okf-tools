@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import { A, B, makeRecord, sync } from "#test/index-sync";
+import { A, B, INDEX_PATH, listOnly, makeRecord, sync } from "#test/index-sync";
 
+import { buildIndexLister } from "./index-nearest.ts";
 import { findLinkedTarget } from "./index-read.ts";
 
 describe("syncIndex", () => {
@@ -154,7 +155,7 @@ describe("syncIndex", () => {
       const text = "# Decisions\n\n- [Old](b.md)\n";
 
       // When - syncing it with only b in scope
-      const synced = sync(text, { records: [A, B], scoped: [B] });
+      const synced = sync(text, { findIndex: listOnly([B]), records: [A, B] });
 
       // Then - b's line rewritten, a not added
       expect(synced).toBe("# Decisions\n\n- [B](b.md) - The second.\n");
@@ -291,24 +292,25 @@ describe("syncIndex", () => {
     test.each([
       {
         description: "a subfolder with its own index.md",
-        doesExist: (filePath: string) =>
-          filePath === "docs/decisions/archive/index.md",
         line: "- [Old](archive/old.md) - x",
       },
       {
         description: "a folder under one with its own index.md",
-        doesExist: (filePath: string) =>
-          filePath === "docs/decisions/archive/index.md",
         line: "- [Old](archive/2025/old.md) - x",
       },
     ])(
       "keeps a gone link in $description, which that index lists",
-      ({ doesExist, line }) => {
-        // Given - the gone line, and a record line after it
+      ({ line }) => {
+        // Given - the gone line, a record line after it, and both indexes
         const text = `${line}\n\n- [Old](a.md)\n`;
+        const findIndex = buildIndexLister({
+          bundleDirs: ["docs/decisions"],
+          excludeGlobs: [],
+          indexPaths: [INDEX_PATH, "docs/decisions/archive/index.md"],
+        });
 
         // When - syncing it
-        const synced = sync(text, { doesExist, records: [A] });
+        const synced = sync(text, { findIndex, records: [A] });
 
         // Then - the gone line kept as written
         expect(synced).toBe(`${line}\n\n- [A](a.md) - The first.\n`);
@@ -326,9 +328,9 @@ describe("syncIndex", () => {
       expect(synced).toBe("- [A](a.md) - The first.\n");
     });
 
-    test("probes each folder once for gone lines that share it", () => {
-      // Given - two gone lines in the same subfolder, and a counting probe
-      const text = "- [X](archive/x.md)\n- [Y](archive/y.md)\n- [A](a.md)\n";
+    test("probes each gone path once", () => {
+      // Given - two lines linking the same gone file, and a counting probe
+      const text = "- [X](archive/x.md)\n- [X](archive/x.md)\n- [A](a.md)\n";
       const probed: string[] = [];
 
       // When - syncing it
@@ -341,12 +343,12 @@ describe("syncIndex", () => {
         records: [A],
       });
 
-      // Then - both dropped, and the subfolder's index.md probed once
+      // Then - both dropped, and the gone file probed once
       expect({
-        probed: probed.filter((p) => p.endsWith("archive/index.md")),
+        probed: probed.filter((p) => p.endsWith("archive/x.md")),
         synced,
       }).toStrictEqual({
-        probed: ["docs/decisions/archive/index.md"],
+        probed: ["docs/decisions/archive/x.md"],
         synced: "- [A](a.md) - The first.\n",
       });
     });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { checkFiles, findLines } from "#test/house-rules";
+import { checkFiles, findLines, listIndexes } from "#test/house-rules";
 import { concept } from "#test/repo";
 
 import type { HouseRules } from "./house-rules-config.ts";
@@ -109,9 +109,12 @@ describe("H007, H008 and H009 index entries", () => {
         },
       ],
       rules: buildHouseRules({
-        "index-entry-missing": "warn",
-        "index-entry-order": "warn",
-        "index-entry-stale": "warn",
+        findIndex: listIndexes(files),
+        rules: {
+          "index-entry-missing": "warn",
+          "index-entry-order": "warn",
+          "index-entry-stale": "warn",
+        },
       }),
       skipped: [],
     });

@@ -371,11 +371,12 @@ An `index.md` line repeats its record's title and description, so the two drift 
   - The link's target, and anything indented under the line, are kept.
 - **Each run of record lines is sorted by title, ignoring case**, so a grouped index keeps each record under the heading it's already in.
 - **A record no line lists is added** to the first run, or under the first heading when the index has none.
-  - The index that lists a record is the nearest `index.md` in its folder or a folder above it, inside the bundle.
+  - The index that lists a record is the nearest `index.md` the bundle holds in its folder or a folder above it, inside the bundle: one git would track that `okf.exclude` and a dot-folder don't leave out, the same index `okf check`'s index rules judge.
+  - A record in a dot-folder, or one `okf.exclude` leaves out, has no index.
   - A record another list line already links to, nested, numbered, or in another case, isn't added again.
-- **A line linking to a gone Markdown file that the index would list is dropped**, since its record was removed: one in the index's folder, or in a folder below it with no `index.md` between, even from a committed index that no longer lists any record; one with lines indented under it is kept, since those are yours.
+- **A line linking to a gone Markdown file that the index would list is dropped**, by the same rule, since its record was removed: one in the index's folder, or in a folder below it with no held `index.md` between, even from a committed index that no longer lists any record; one with lines indented under it is kept, since those are yours.
 - **Everything else is kept as written:** the frontmatter, such as a root index's `okf_version`, headings, prose, fenced code, and list lines that link to anything but a record.
-- **It edits only `index.md` files that exist**, and never writes an index's own prose or headings.
+- **It edits only the `index.md` files the bundles hold**, and never writes an index's own prose or headings.
 - **An index listing a record it can't read is refused**, with why, since its line can't be written; so is a symlinked index.
 - **`--check` writes nothing**, and exits `1` when an index is out of date, for CI.
 

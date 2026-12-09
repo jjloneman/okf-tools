@@ -2,8 +2,12 @@
  * Fabricated records and a sync over them, for the tests of `okf index`'s
  * rewrite of one index, imported as `#test/index-sync`.
  */
+import path from "node:path";
+
+import type { IndexLister } from "../src/index-nearest.ts";
 import type { IndexRecord, SyncIndexParams } from "../src/index-sync.ts";
 
+import { buildIndexLister } from "../src/index-nearest.ts";
 import { syncIndex } from "../src/index-sync.ts";
 
 /** The index every test syncs, unless it names another. */
@@ -63,6 +67,25 @@ export type RecordFields = {
   title?: string;
 };
 
+/**
+ * Find the index for a path as a bundle at the index's folder would, holding
+ * only that index, so it lists every record in its folder or below.
+ */
+export function listIn(indexPath: string): IndexLister {
+  return buildIndexLister({
+    bundleDirs: [path.posix.dirname(indexPath)],
+    excludeGlobs: [],
+    indexPaths: [indexPath],
+  });
+}
+
+/** Find `INDEX_PATH` for these records' paths alone, and no index otherwise. */
+export function listOnly(records: readonly IndexRecord[]): IndexLister {
+  const paths = new Set(records.map((record) => record.path));
+
+  return (filePath) => (paths.has(filePath) ? INDEX_PATH : undefined);
+}
+
 /** Build a fabricated record, with no description, tags, or title unless given. */
 export function makeRecord(fields: RecordFields): IndexRecord {
   return {
@@ -83,12 +106,12 @@ export function sync(
   text: string,
   params: Partial<Omit<SyncIndexParams, "text">> = {}
 ): string {
-  const records = params.records ?? [A, B, C];
+  const indexPath = params.indexPath ?? INDEX_PATH;
   const result = syncIndex({
     doesExist: params.doesExist ?? (() => false),
-    indexPath: params.indexPath ?? INDEX_PATH,
-    records,
-    scoped: params.scoped ?? records,
+    findIndex: params.findIndex ?? listIn(indexPath),
+    indexPath,
+    records: params.records ?? [A, B, C],
     text,
   });
 

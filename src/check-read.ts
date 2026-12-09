@@ -6,7 +6,7 @@
  * - The histories are the slow part, so a run that reports on one file,
  *   such as `okf hook`'s, reads only that file's.
  */
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 
 import type {
@@ -17,6 +17,7 @@ import type {
   UnseenCommits,
 } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
+import type { IndexLister } from "./index-nearest.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
@@ -26,8 +27,9 @@ import { readTextAt } from "./git-blobs.ts";
 import { listBranchCommits } from "./git-history.ts";
 import { readWorkingPaths } from "./git-paths.ts";
 import { readMergeBase, toPathKey } from "./git.ts";
+import { buildIndexLister, listHeldIndexes } from "./index-nearest.ts";
 import { describeError } from "./output.ts";
-import { findOwningBundle, matchExcluded } from "./repo-paths.ts";
+import { findOwningBundle, isHeldFile, matchExcluded } from "./repo-paths.ts";
 import { listBundleChanges, readRecordText } from "./repo.ts";
 import { readSourcePaths } from "./source-rules.ts";
 
@@ -54,6 +56,13 @@ export type ReadBundles = {
    * @example `new Set(["docs/b.md"])`
    */
   citingKeys: ReadonlySet<string>;
+
+  /**
+   * Find the index that lists a path, by the rule `okf index` uses.
+   *
+   * @example `(filePath) => "docs/index.md"`
+   */
+  findIndex: IndexLister;
 
   /** Whether there is a base branch to diff against. @example true */
   hasBase: boolean;
@@ -151,13 +160,7 @@ export function readBundles(params: {
     if (
       bundleDir === undefined ||
       !filePath.endsWith(".md") ||
-      path.posix
-        .relative(bundleDir, filePath)
-        .split("/")
-        .some((part) => part.startsWith(".")) ||
-      isExcluded(filePath) ||
-      !doesExist(filePath) ||
-      !isInsideOnDisk({ bundleDir, filePath, repoRoot })
+      !isHeldFile({ bundleDir, filePath, isExcluded, repoRoot })
     ) {
       continue;
     }
@@ -219,31 +222,24 @@ export function readBundles(params: {
       })),
       changedKeys,
       citingKeys: listCitingKeys(cited),
+
+      // From what git lists, as `okf index` finds them, so an index that
+      // couldn't be read still lists its records.
+      findIndex: buildIndexLister({
+        bundleDirs,
+        excludeGlobs,
+        indexPaths: listHeldIndexes({
+          bundleDirs,
+          excludeGlobs,
+          listed: listed.value,
+          repoRoot,
+        }),
+      }),
       hasBase: base?.isBranchBase === true,
       historyFailures,
       skipped,
     },
   };
-}
-
-/**
- * Whether a file a path names lies inside its bundle once symlinks are
- * followed, since OKF never follows one out of the bundle (§3.2).
- */
-function isInsideOnDisk(params: {
-  /** The bundle's folder from the repo root. @example "docs/decisions" */
-  bundleDir: string;
-  /** The file's path from the repo root. @example "docs/decisions/a.md" */
-  filePath: string;
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): boolean {
-  const { bundleDir, filePath, repoRoot } = params;
-  const root = realpathSync(path.join(repoRoot, bundleDir));
-  const target = realpathSync(path.join(repoRoot, filePath));
-  const relative = path.relative(root, target);
-
-  return relative !== ".." && !relative.startsWith(`..${path.sep}`);
 }
 
 /**

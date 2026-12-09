@@ -2,46 +2,9 @@ import { describe, expect, test } from "vitest";
 
 import {
   isInsideFolder,
-  isNearestIndex,
   rememberProbes,
   resolveTarget,
 } from "./index-links.ts";
-
-describe("isNearestIndex", () => {
-  test.each([
-    {
-      description: "a path in the index's own folder",
-      indexDir: "docs/d",
-      isExpected: true,
-      linkedPath: "docs/d/a.md",
-    },
-    {
-      description: "a path below, with no index.md between",
-      indexDir: "docs/d",
-      isExpected: true,
-      linkedPath: "docs/d/archive/2025/a.md",
-    },
-    {
-      description: "a path below a folder with its own index.md",
-      indexDir: "docs/d",
-      isExpected: false,
-      linkedPath: "docs/d/sub/2025/a.md",
-    },
-    {
-      description: "any path below a root index",
-      indexDir: ".",
-      isExpected: true,
-      linkedPath: "docs/a.md",
-    },
-  ])("says $isExpected for $description", ({ isExpected, ...params }) => {
-    // Given - only docs/d/sub has an index.md of its own
-    const doesExist = (filePath: string): boolean =>
-      filePath === "docs/d/sub/index.md";
-
-    // When/Then - whether this index would list a record there
-    expect(isNearestIndex({ doesExist, ...params })).toBe(isExpected);
-  });
-});
 
 describe("isInsideFolder", () => {
   test.each([

@@ -37,9 +37,10 @@ sources:
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
-status: stable
-generated: { by: okf-tools/0.2.0, at: 2026-12-03T05:01:25Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:15Z }
 verified: { by: human:jjloneman, at: 2026-12-03T05:01:47Z }
+x-okf-restamp-reason: "a cited file changed for #256 to find a path's index by one rule, in nothing this record describes"
 ---
 
 # How okf status reports a bundle's trust state
