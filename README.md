@@ -639,7 +639,7 @@ pnpm okf format
   - An edit to the record that does neither, such as to `tags` alone, an `okf format`, or a sign-off taken out with `okf verify --revoke`, doesn't count as having seen the file, and neither does a merge that only took one side's re-stamp. A commit that added the record counts, unless git renamed it there with no change: a record moved whole with `git mv`, committed or not, is read across the move, so the move is neither a re-stamp nor a change, and a source change from before it still warns. A move with any change counts as the commit that added the record.
   - While the record's own `generated` differs from `HEAD`'s, or its `verified` holds an entry `HEAD`'s doesn't, both readable, as an uncommitted re-stamp from `okf touch` leaves it, uncommitted changes to the file don't count, and a commit counts only when it's also later than both `generated.at` and the latest sign-off; a record no commit re-stamped or signed off, such as one not committed yet, is judged by that time alone. An uncommitted edit that does neither, such as an `okf format` fix, is judged as its commit will be.
   - A JavaScript or TypeScript file (`.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`) that those commits changed only in where its named imports come from doesn't count, so moving or renaming a module doesn't warn. A name added, removed, bound to another name, or changed between a type and a value still counts, and so do imports that run in another order, a name moved to a module that isn't the old one moved whole, as a split of a module makes, an import moved into the code, a side-effect import, an `export … from` re-export, a dynamic `import()`, uncommitted changes, and a file that can't be parsed.
-  - A file git renamed with no change, from a path the record cited at its newest re-stamp or sign-off, doesn't count either. `T008` on the old path names the new one, and `okf format` cites it there, keeping `generated` and `status`, so a signed-off record stays signed off.
+  - A file git renamed with no change, from a path the record cited at its newest re-stamp or sign-off, doesn't count either. `T008` on the old path names the new one, and `okf format` cites it there, in the entry's `resource` and wherever its `title` names the old path, keeping `generated` and `status`, so a signed-off record stays signed off.
   - A JavaScript or TypeScript module moved and committed with no change but where its imports come from, such as one moved a folder deeper with its relative imports rewritten to name the same files, is followed the same way, and `T008` says it was moved. git pairs it with the old path by similarity, and it must be the old module with its named imports taken out, every import naming the same file, and no uncommitted changes to either path but a `git mv` of the new one.
   - A rename with any other change still counts, and so does a move git hasn't been told of with `git mv` or `git add`, whose new path is untracked, and any rename in a history with a merge, where the newest re-stamp isn't the only one the record was written against. So does a rename that uncommitted changes touch after a commit touched it, even where the content ends up the same, such as a rename committed and then only its new path's mode changed, since okf check reads the working tree once, against `HEAD`, rather than once for each re-stamp.
   - It works at file level, so it stays a warning: whether the prose still holds is the reviewer's call.
@@ -890,17 +890,17 @@ pnpm okf format --changed
 [okf] 12 files checked: 0 errors, 0 warnings, 0 info.
 ```
 
-| Rule                  | Fix                                                                                           |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| `tags-sorted`         | Sorts `tags` in place, flow or block, keeping each tag's quotes.                              |
-| `tags-layout`         | With `block`, rewrites a flow list as a block list; a comment after it moves to `tags:`.      |
-| `sources-sorted`      | Sorts `sources` by `id`, moving each entry as written, comments inside it included.           |
-| `key-order`           | Moves each top-level key, with its lines, into the order `order` lists.                       |
-| `index-entry-missing` | Writes the record's nearest `index.md` as `okf index` would.                                  |
-| `index-entry-stale`   | The same.                                                                                     |
-| `index-entry-order`   | The same.                                                                                     |
-| `issue-links`         | Writes each bare `#N` as `[#N]`, and defines `[#N]: <url>N` once at the end of the record.    |
-| `source-gone`         | Points the `resource` at the path git renamed the file to with no change, keeping its quotes. |
+| Rule                  | Fix                                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tags-sorted`         | Sorts `tags` in place, flow or block, keeping each tag's quotes.                                                                                               |
+| `tags-layout`         | With `block`, rewrites a flow list as a block list; a comment after it moves to `tags:`.                                                                       |
+| `sources-sorted`      | Sorts `sources` by `id`, moving each entry as written, comments inside it included.                                                                            |
+| `key-order`           | Moves each top-level key, with its lines, into the order `order` lists.                                                                                        |
+| `index-entry-missing` | Writes the record's nearest `index.md` as `okf index` would.                                                                                                   |
+| `index-entry-stale`   | The same.                                                                                                                                                      |
+| `index-entry-order`   | The same.                                                                                                                                                      |
+| `issue-links`         | Writes each bare `#N` as `[#N]`, and defines `[#N]: <url>N` once at the end of the record.                                                                     |
+| `source-gone`         | Points the `resource` at the path git renamed the file to with no change, keeping its quotes, and rewrites the old path wherever the entry's `title` names it. |
 
 - **It fixes only what `okf check` reported**, so `okf.rules` and `okf.exclude` decide what it touches.
   - Under `--changed`, it fixes the files the branch changed, the indexes that list them, and the records reported for citing a changed file.
@@ -944,10 +944,10 @@ The Markdown files in the bundles that `okf.bundles` lists in `package.json` are
 - **Start a new record with `okf new <record> --type <type> --by <producer>/<version>`**, such as `--by claude-code/2.1.316`, which writes it as `status: draft` with `generated` stamped from the clock, and lists it in its index; then write its body.
 - **List in `sources` each repo file or folder a record was written from**, with `resource` relative to the record's folder, such as `../../src/git.ts`, and footnote each claim it rests on with a footnote whose label is the source's `id`, such as `[^git]`, so `okf check` warns when a cited file changes after the record was written or signed off.
   - Cite files, or a folder only when the record covers all of it, and leave out a file nearly every change touches, such as `package.json`, which would warn on every release.
-- **When you edit a record, other than an edit that changes only its `tags`, the order of its `sources`, the order of its top-level keys, a path in its `sources` that follows its file's rename with no change but where a module's imports come from, or several of these, re-stamp it with `okf touch <record>... --by <producer>/<version> --draft`**, which sets `generated` from the clock and a `stable` one back to `status: draft`, keeping its `verified` entry, so it shows as changed until it's signed off again.
+- **When you edit a record, other than an edit that changes only its `tags`, the order of its `sources`, the order of its top-level keys, a path in one of its `sources` entries, in the `resource` and `title`, that follows its file's rename with no change but where a module's imports come from, or several of these, re-stamp it with `okf touch <record>... --by <producer>/<version> --draft`**, which sets `generated` from the clock and a `stable` one back to `status: draft`, keeping its `verified` entry, so it shows as changed until it's signed off again.
   - A reorder of `sources` keeps `generated` and `status`, since a footnote cites its source by `id`, so the order changes no claim. Adding, removing, or editing an entry is re-stamped as usual.
   - A reorder of the top-level keys, such as `okf format` makes under the `key-order` house rule, keeps them too, since a key means the same wherever it sits.
-  - A path in `sources` that follows its file's rename with no change keeps them too, since the file says what it said, and so does one that follows a JavaScript or TypeScript module moved with no change but where its imports come from; `okf format` writes it when `okf check` reports `T008` with the new path, and when `T008` says to cite it by hand, change only that path. A rename with any other change is re-stamped as usual.
+  - A path in `sources` that follows its file's rename with no change keeps them too, since the file says what it said, and so does one that follows a JavaScript or TypeScript module moved with no change but where its imports come from; `okf format` writes it when `okf check` reports `T008` with the new path, in the entry's `resource` and wherever its `title` names the old path whole, and when `T008` says to cite it by hand, change only that path, in both. A rename with any other change is re-stamped as usual.
   - Never type `generated.at` by hand; a wrong time makes a record look changed, or not.
 - **Never add or change a `verified` entry yourself.** Signing a record off is the person's call.
 - **Verify only when the person asks you to**, with `okf verify --yes <record>...`, naming the files they approved.
@@ -963,7 +963,7 @@ The Markdown files in the bundles that `okf.bundles` lists in `package.json` are
   - Never add a near-duplicate of a tag the bundle has, such as its plural or another spelling.
 - **Write `tags` as a block list**, one `- tag` per line, sorted, in kebab-case, even where upstream's examples show a one-line `[a, b]` list, which okf-tools reads as the same tags.
 - **A change to `tags` alone keeps `generated` and `status`**, so a signed-off record stays signed off: don't run `okf touch` for it.
-  - Any other change in the same edit, to the body or another field, `title` and `description` included, is re-stamped as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path that follows its file's rename with no change but where a module's imports come from.
+  - Any other change in the same edit, to the body or another field, `title` and `description` included, is re-stamped as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but where a module's imports come from.
   - Run `okf index` after it, which syncs each tag index.
 - **Where `okf.rules` in `package.json` turns on a tag rule, it wins over these:**
   - `tags-count`'s `min` and `max` replace 5 to 10;
@@ -1055,7 +1055,7 @@ The full reasoning is in [How a record's tags are laid out](docs/decisions/tags-
   - The agent block, `okf guide`, and the `okf-record` skill all print the same tag rules.
 - **A change to `tags` alone keeps `generated` and `status`**, so retagging a signed-off record leaves it signed off.
   - Tags help a reader find a record; they don't change what it says.
-  - Any other change in the same edit, `title` and `description` included, is re-stamped with `okf touch` as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path that follows its file's rename with no change but where a module's imports come from.
+  - Any other change in the same edit, `title` and `description` included, is re-stamped with `okf touch` as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but where a module's imports come from.
 - **`okf-record` audits a bundle's tags** when asked:
   - it finds records outside 5 to 10 tags, from the [`tags-count`](#-house-rules) house rule when it's on;
   - it proposes each fuller list in one table, and writes only the ones the person approves;

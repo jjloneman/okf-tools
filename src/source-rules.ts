@@ -24,6 +24,7 @@ import type {
   FileChange,
   RuleHit,
 } from "./check-engine.ts";
+import type { SourceRename } from "./frontmatter/sources.ts";
 import type { ParsedFile } from "./spec-readers.ts";
 
 import { readNodeLine } from "./check-engine.ts";
@@ -84,10 +85,12 @@ export type RecordStamp = {
 
 /**
  * List each `resource` of a record that git renamed with no change, with
- * the `resource` that names where it is now, for `T008` and its fix; one
- * no `resource` can name is left out.
+ * the old and new paths and the `resource` that names where it is now,
+ * for `T008` and its fix; one no `resource` can name is left out.
  */
-export function listRenamedSources(file: CheckedFile): Map<string, string> {
+export function listRenamedSources(
+  file: CheckedFile
+): Map<string, SourceRename> {
   const parsed = readParsed(file);
 
   return mapRenames(
@@ -385,11 +388,15 @@ function formatSeconds(seconds: number): string {
 }
 
 /**
- * Map each renamed `resource` to the `resource` that names where it is now,
- * leaving out one no `resource` can name.
+ * Map each renamed `resource` to where its file went: the old and new
+ * paths, and the `resource` that names the new one, leaving out one no
+ * `resource` can name.
  */
 function mapRenames(
   sources: readonly {
+    /** The cited path, from the repo root. @example "src/a.ts" */
+    path: string;
+
     /**
      * Where git renamed it, or `undefined` when it didn't.
      *
@@ -400,12 +407,17 @@ function mapRenames(
     /** The `resource` as written. @example "../src/a.ts" */
     resource: string;
   }[]
-): Map<string, string> {
+): Map<string, SourceRename> {
   return new Map(
-    sources.flatMap(({ renamed, resource }) =>
+    sources.flatMap(({ path, renamed, resource }) =>
       renamed?.written === undefined
         ? []
-        : [[resource, renamed.written] as const]
+        : [
+            [
+              resource,
+              { path, renamedTo: renamed.renamedTo, resource: renamed.written },
+            ] as const,
+          ]
     )
   );
 }

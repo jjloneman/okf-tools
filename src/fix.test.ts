@@ -157,6 +157,18 @@ describe("applyFixes", () => {
       sources: "[{ resource: ../src/gone.ts }, { resource: ../src/b.ts }]",
     },
     {
+      description: "points a renamed source's title at its new path too",
+      expected: {
+        refusals: [],
+        text: record([
+          "type: Decision",
+          "sources: [{ resource: ../src/lib/b.ts, title: src/lib/b.ts for b }]",
+        ]),
+      },
+      renamedPaths: { "src/b.ts": "src/lib/b.ts" },
+      sources: "[{ resource: ../src/b.ts, title: src/b.ts for b }]",
+    },
+    {
       description: "leaves a source alone when git couldn't place its commits",
       expected: undefined,
       renamedPaths: undefined,
