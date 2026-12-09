@@ -22,10 +22,9 @@ sources:
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
-verified: { by: human:jjloneman, at: 2026-11-29T07:38:48Z }
-x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
+verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
 ---
 
 # How the repo's own checks catch problems before CI
