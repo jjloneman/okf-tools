@@ -1,6 +1,6 @@
 /*
- * The commits that changed each record that cites a path, followed back
- * across the renames git made with no change, for `restamp-commits.ts`.
+ * The commits that changed each record, followed back across the renames
+ * git made with no change, for `restamp-commits.ts` and `sign-off-diff.ts`.
  *
  * - A record's history at its path is followed through each commit that
  *   renamed it there with no change, on to the path it had in that commit's

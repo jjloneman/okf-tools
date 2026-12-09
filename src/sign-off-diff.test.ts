@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
@@ -20,12 +20,25 @@ const { repo } = useTestRepo();
 /** Where every record in these tests lives. */
 const FILE_PATH = "docs/decisions/a.md";
 
+/** Where a moved record ends up. */
+const MOVED_PATH = "docs/decisions/c.md";
+
 /** Read the diff for the record on disk. */
 function readDiff(): ReturnType<typeof readSignOffDiff> {
   return readSignOffDiff({
     filePath: FILE_PATH,
     repoRoot: repo.root,
     text: repo.read(FILE_PATH),
+    verifiedBy: VERIFIED_BY,
+  });
+}
+
+/** Read the diff for the record moved to `MOVED_PATH`. */
+function readMovedDiff(): ReturnType<typeof readSignOffDiff> {
+  return readSignOffDiff({
+    filePath: MOVED_PATH,
+    repoRoot: repo.root,
+    text: repo.read(MOVED_PATH),
     verifiedBy: VERIFIED_BY,
   });
 }
@@ -173,27 +186,144 @@ describe("readSignOffDiff", () => {
     });
   });
 
-  test("shows the whole record regenerated, then renamed, under log.follow", () => {
+  test("follows a rename back past a regeneration, under log.follow", () => {
     // Given - a signed record, regenerated, then renamed, with git following
-    // renames, which would list the commits from before the rename
+    // renames, which `git log` must not do on its own
     writeAndCommit(draftRecord("A"));
-    writeAndCommit(signedAt(SIGNED_AT));
+    const signOff = writeAndCommit(signedAt(SIGNED_AT));
     writeAndCommit(regenerated(SIGNED_AT));
     repo.git("config", "log.follow", "true");
-    repo.git("mv", FILE_PATH, "docs/decisions/b.md");
+    repo.git("mv", FILE_PATH, MOVED_PATH);
     repo.commitAll("rename");
 
     // When - reading the diff under the new name
-    const result = readSignOffDiff({
-      filePath: "docs/decisions/b.md",
-      repoRoot: repo.root,
-      text: repo.read("docs/decisions/b.md"),
-      verifiedBy: VERIFIED_BY,
-    });
+    const result = readMovedDiff();
 
-    // Then - the whole record, since no commit under that name shows what
-    // was signed
-    expect(result).toMatchObject({ isOk: true, value: { kind: "noCommit" } });
+    // Then - from the sign-off at the old path, showing the regeneration
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: {
+        kind: "diff",
+        movedFrom: FILE_PATH,
+        shortHash: signOff,
+        text: expect.stringContaining(
+          "-generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }\n+generated: { by: claude-code/model, at: 2026-10-05T15:00:00Z }"
+        ) as unknown,
+      },
+    });
+  });
+
+  test("diffs a moved record from its sign-off, showing edits before the move", () => {
+    // Given - signed, edited, moved with git mv, then edited again on disk
+    writeAndCommit(draftRecord("A"));
+    const signOff = writeAndCommit(signedAt(SIGNED_AT));
+    writeAndCommit(signedAt(SIGNED_AT).replace("Body", "Edited"));
+    repo.git("mv", FILE_PATH, MOVED_PATH);
+    repo.commitAll("move");
+    repo.write(
+      MOVED_PATH,
+      repo.read(MOVED_PATH).replace("Edited text.", "Edited text.\n\nMore.")
+    );
+
+    // When - reading the diff under the new name
+    const result = readMovedDiff();
+
+    // Then - from the sign-off at the old path, as one rename with both
+    // edits
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: {
+        kind: "diff",
+        movedFrom: FILE_PATH,
+        shortHash: signOff,
+        text: expect.stringMatching(
+          /rename from docs\/decisions\/a\.md\nrename to docs\/decisions\/c\.md\n[\s\S]*-Body text\.\n\+Edited text\.\n\+\n\+More\./u
+        ) as unknown,
+      },
+    });
+  });
+
+  test.each([
+    {
+      description: "moved and committed",
+      move: (): void => {
+        repo.git("mv", FILE_PATH, MOVED_PATH);
+        repo.commitAll("move");
+      },
+    },
+    {
+      description: "moved twice",
+      move: (): void => {
+        repo.git("mv", FILE_PATH, "docs/decisions/b.md");
+        repo.commitAll("move once");
+        repo.git("mv", "docs/decisions/b.md", MOVED_PATH);
+        repo.commitAll("move twice");
+      },
+    },
+    {
+      description: "moved with git mv, not committed",
+      move: (): void => {
+        repo.git("mv", FILE_PATH, MOVED_PATH);
+      },
+    },
+  ])("reports a record $description as unchanged", ({ move }) => {
+    // Given - a signed record, then moved with no change
+    writeAndCommit(draftRecord("A"));
+    const signOff = writeAndCommit(signedAt(SIGNED_AT));
+    move();
+
+    // When - reading the diff under the new name
+    const result = readMovedDiff();
+
+    // Then - an empty diff from the sign-off at the first path
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: {
+        kind: "diff",
+        movedFrom: FILE_PATH,
+        shortHash: signOff,
+        text: "",
+      },
+    });
+  });
+
+  test.each([
+    {
+      after: (): void => {
+        repo.write(FILE_PATH, "Another file.\n");
+        repo.commitAll("add another file");
+      },
+      description: "git tracks another file at its old path",
+    },
+    {
+      after: (): void => {
+        repo.git("rm", "--quiet", "--cached", MOVED_PATH);
+      },
+      description: "its new path is out of git's index",
+    },
+  ])("shows a moved, edited record whole when $description", ({ after }) => {
+    // Given - signed, moved, edited, then the case that stops git
+    // pairing the two paths
+    writeAndCommit(draftRecord("A"));
+    const signOff = writeAndCommit(signedAt(SIGNED_AT));
+    repo.git("mv", FILE_PATH, MOVED_PATH);
+    repo.commitAll("move");
+    repo.write(MOVED_PATH, repo.read(MOVED_PATH).replace("Body", "Edited"));
+    after();
+
+    // When - reading the diff under the new name
+    const result = readMovedDiff();
+
+    // Then - the whole record, naming the sign-off and its path
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: {
+        kind: "unpaired",
+        movedFrom: FILE_PATH,
+        shortHash: signOff,
+        text: repo.read(MOVED_PATH),
+      },
+    });
   });
 
   test("skips a sign-off restored after a regeneration, to the one before", () => {
@@ -234,6 +364,10 @@ describe("readSignOffDiff", () => {
     {
       description: "a record deleted, then added back signed",
       history: [draftRecord("A"), "", signedAt(SIGNED_AT)],
+    },
+    {
+      description: "a file with no frontmatter, then signed",
+      history: ["Notes.\n", signedAt(SIGNED_AT)],
     },
   ])("diffs from $description", ({ history }) => {
     // Given - the record's history, an empty entry deleting it
@@ -346,10 +480,29 @@ describe("readSignOffDiff", () => {
     }
   });
 
+  test("shows the whole record moved with git mv and edited, not committed", () => {
+    // Given - a signed record, moved with git mv and edited, neither
+    // committed, which git can't read as a rename with no change
+    writeAndCommit(draftRecord("A"));
+    writeAndCommit(signedAt(SIGNED_AT));
+    repo.git("mv", FILE_PATH, MOVED_PATH);
+    repo.write(MOVED_PATH, repo.read(MOVED_PATH).replace("Body", "Edited"));
+
+    // When - reading the diff under the new name
+    const result = readMovedDiff();
+
+    // Then - the whole record, since no commit at the new path shows what
+    // was signed
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: { kind: "noCommit", text: repo.read(MOVED_PATH) },
+    });
+  });
+
   test("fails on a branch with no commits", () => {
     // Given - a signed record on a branch with no commits yet
     repo.git("checkout", "--quiet", "--orphan", "empty");
-    repo.write(FILE_PATH, signedAt("2026-10-02T13:30:00Z"));
+    repo.write(FILE_PATH, signedAt(SIGNED_AT));
 
     // When - reading the diff
     const result = readDiff();
@@ -359,6 +512,98 @@ describe("readSignOffDiff", () => {
       isOk: false,
       reason: expect.stringMatching(
         /^Couldn't read the history of docs\/decisions\/a\.md: /u
+      ) as unknown,
+    });
+  });
+
+  test("reports a moved record checked out with CRLF line endings as unchanged", () => {
+    // Given - a signed record moved with no change, then checked out again
+    // under core.autocrlf, so the disk's bytes differ from the commit's
+    writeAndCommit(draftRecord("A"));
+    const signOff = writeAndCommit(signedAt(SIGNED_AT));
+    repo.git("mv", FILE_PATH, MOVED_PATH);
+    repo.commitAll("move");
+    repo.git("config", "core.autocrlf", "true");
+    rmSync(path.join(repo.root, MOVED_PATH));
+    repo.git("checkout", "--", MOVED_PATH);
+
+    // When - reading the diff under the new name
+    const result = readMovedDiff();
+
+    // Then - an empty diff, not git's rename lines alone
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: {
+        kind: "diff",
+        movedFrom: FILE_PATH,
+        shortHash: signOff,
+        text: "",
+      },
+    });
+  });
+
+  test("shows a record whole when a carriage return in it precedes rename from", () => {
+    // Given - a signed record whose body holds a lone carriage return before
+    // "rename from", moved, edited, and out of git's index, so git can't pair
+    // the two paths
+    writeAndCommit(draftRecord("A"));
+    const signOff = writeAndCommit(
+      signedAt(SIGNED_AT).replace("Body text.", "x\rrename from y")
+    );
+    repo.git("mv", FILE_PATH, MOVED_PATH);
+    repo.commitAll("move");
+    repo.write(MOVED_PATH, `${repo.read(MOVED_PATH)}\nMore.\n`);
+    repo.git("rm", "--quiet", "--cached", MOVED_PATH);
+
+    // When - reading the diff under the new name
+    const result = readMovedDiff();
+
+    // Then - the whole record, since the deleted line isn't git's own
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: {
+        kind: "unpaired",
+        movedFrom: FILE_PATH,
+        shortHash: signOff,
+        text: repo.read(MOVED_PATH),
+      },
+    });
+  });
+
+  test("fails when git can't read the record's status", () => {
+    // Given - a signed record, with git's index corrupt
+    writeAndCommit(signedAt(SIGNED_AT));
+    writeFileSync(path.join(repo.root, ".git", "index"), "not an index");
+
+    // When - reading the diff
+    const result = readDiff();
+
+    // Then - why
+    expect(result).toStrictEqual({
+      isOk: false,
+      reason: expect.stringMatching(
+        /^Couldn't read git status for docs\/decisions\/a\.md: /u
+      ) as unknown,
+    });
+  });
+
+  test("fails when the record's earlier path can't be read", () => {
+    // Given - a signed record moved with no change from a path with a line
+    // break, which `git cat-file --batch` can't name
+    const earlier = "docs/decisions/a\nb.md";
+    repo.write(earlier, signedAt(SIGNED_AT));
+    repo.commitAll("add");
+    repo.git("mv", earlier, FILE_PATH);
+    repo.commitAll("move");
+
+    // When - reading the diff
+    const result = readDiff();
+
+    // Then - why
+    expect(result).toStrictEqual({
+      isOk: false,
+      reason: expect.stringContaining(
+        "git cat-file can't read its earlier path"
       ) as unknown,
     });
   });
@@ -436,6 +681,38 @@ describe("readSignOffDiff", () => {
       chmodSync(absolutePath, 0o644);
     }
   });
+
+  test("fails when git can't read a moved record on disk", () => {
+    // Given - a signed record, moved, then edited where git can't open it
+    writeAndCommit(draftRecord("A"));
+    writeAndCommit(signedAt(SIGNED_AT));
+    repo.git("mv", FILE_PATH, MOVED_PATH);
+    repo.commitAll("move");
+    const text = signedAt(SIGNED_AT).replace("Body", "Edited");
+    repo.write(MOVED_PATH, text);
+    const absolutePath = path.join(repo.root, MOVED_PATH);
+    chmodSync(absolutePath, 0o000);
+
+    try {
+      // When - reading the diff under the new name
+      const result = readSignOffDiff({
+        filePath: MOVED_PATH,
+        repoRoot: repo.root,
+        text,
+        verifiedBy: VERIFIED_BY,
+      });
+
+      // Then - why
+      expect(result).toStrictEqual({
+        isOk: false,
+        reason: expect.stringMatching(
+          /^Couldn't diff docs\/decisions\/c\.md since [0-9a-f]{40}: /u
+        ) as unknown,
+      });
+    } finally {
+      chmodSync(absolutePath, 0o644);
+    }
+  });
 });
 
 describe("describeSignOffDiff", () => {
@@ -454,6 +731,45 @@ describe("describeSignOffDiff", () => {
       expected: {
         body: "",
         heading: `${FILE_PATH}: unchanged since ${VERIFIED_BY}'s sign-off in 1a2b3c4`,
+      },
+    },
+    {
+      description: "a diff from a record's old path",
+      diff: {
+        kind: "diff",
+        movedFrom: "docs/old/a.md",
+        shortHash: "1a2b3c4",
+        text: "-a\n+b\n",
+      },
+      expected: {
+        body: "-a\n+b\n",
+        heading: `${FILE_PATH}: changes since ${VERIFIED_BY}'s sign-off in 1a2b3c4, at docs/old/a.md`,
+      },
+    },
+    {
+      description: "an empty diff from a record's old path",
+      diff: {
+        kind: "diff",
+        movedFrom: "docs/old/a.md",
+        shortHash: "1a2b3c4",
+        text: "",
+      },
+      expected: {
+        body: "",
+        heading: `${FILE_PATH}: unchanged since ${VERIFIED_BY}'s sign-off in 1a2b3c4, at docs/old/a.md`,
+      },
+    },
+    {
+      description: "a move git can't pair",
+      diff: {
+        kind: "unpaired",
+        movedFrom: "docs/old/a.md",
+        shortHash: "1a2b3c4",
+        text: "record\n",
+      },
+      expected: {
+        body: "record\n",
+        heading: `${FILE_PATH}: git can't show what changed since ${VERIFIED_BY}'s sign-off in 1a2b3c4, at docs/old/a.md, so here is the whole record`,
       },
     },
     {

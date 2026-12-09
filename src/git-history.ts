@@ -138,7 +138,7 @@ export function listBranchCommits(params: {
 
 /**
  * List the commits that changed a file, newest first, under the name it has
- * now, each with its parents, in the history of `HEAD` or of a commit given.
+ * now, each with its parents, in the history of a commit.
  *
  * - History from before a rename isn't followed, even under `log.follow`.
  *
@@ -149,11 +149,12 @@ export function listFileCommits(params: {
   /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
   /**
-   * The commit whose history to read, as a full hash; `HEAD` when left out.
+   * The commit whose history to read, as a full hash or a revision such as
+   * `HEAD`.
    *
    * @example "5e6f7a8b…"
    */
-  from?: string;
+  from: string;
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<FileCommit[]> {
@@ -167,7 +168,7 @@ export function listFileCommits(params: {
         "--no-follow",
         "--no-show-signature",
         "--format=%H %h %P",
-        ...(from === undefined ? [] : [from]),
+        from,
         "--",
         filePath,
       ],

@@ -206,12 +206,12 @@ describe("okf diff", () => {
   });
 
   test("fails when git can't read the record's history", async () => {
-    // Given - a signed record on a branch with no commits
-    repo.git("checkout", "--quiet", "--orphan", "empty");
+    // Given - a signed record, with git's index corrupt
     repo.write(
       "docs/decisions/a.md",
       verifiedRecord({ by: VERIFIED_BY, title: "A" })
     );
+    writeFileSync(path.join(repo.root, ".git", "index"), "not an index");
 
     // When - diffing it
     const code = await runDiffIn(["docs/decisions/a.md"]);
@@ -219,7 +219,7 @@ describe("okf diff", () => {
     // Then - why
     expect(code).toBe(1);
     expect(errors[0]).toMatch(
-      /^\[okf\] Couldn't read the history of docs\/decisions\/a\.md: /u
+      /^\[okf\] Couldn't read git status for docs\/decisions\/a\.md: /u
     );
   });
 

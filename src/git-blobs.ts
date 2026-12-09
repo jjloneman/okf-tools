@@ -9,19 +9,40 @@ import type { Outcome } from "./outcome.ts";
 import { describeGitFailure, runGit } from "./git.ts";
 
 /**
+ * The similarity git needs to pair a file's old path with its new one, as
+ * `--find-renames` takes it: one percent, so git pairs the two whenever they
+ * share anything, since the diff names no other path to pair them with.
+ */
+const RENAME_SIMILARITY = "1%";
+
+/**
  * Diff a file from a commit to the working tree, as plain text: no color, no
  * external diff driver, no text conversion, and never a "binary files differ"
  * line, whatever the config and `.gitattributes` say.
+ *
+ * - From another path the commit held the file at, git pairs the two paths
+ *   as one rename, under `rename from` and `rename to` lines, when it finds
+ *   them alike; otherwise it prints the old path deleted, and the new one
+ *   only when git's index holds it.
  */
 export function diffSince(params: {
   /** The commit to diff from, as a hash. @example "1a2b3c4d" */
   commit: string;
   /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+
+  /**
+   * The file's path at the commit, when it was another, relative to the
+   * repo root.
+   *
+   * @example "kb/old/a.md"
+   */
+  fromPath?: string | undefined;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string> {
-  const { commit, filePath, repoRoot } = params;
+  const { commit, filePath, fromPath, repoRoot } = params;
 
   try {
     return {
@@ -33,8 +54,12 @@ export function diffSince(params: {
           "--no-ext-diff",
           "--no-textconv",
           "--text",
+          ...(fromPath === undefined
+            ? []
+            : [`--find-renames=${RENAME_SIMILARITY}`]),
           commit,
           "--",
+          ...(fromPath === undefined ? [] : [fromPath]),
           filePath,
         ],
         repoRoot,
