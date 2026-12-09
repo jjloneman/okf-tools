@@ -20,9 +20,10 @@ sources:
   - id: main-ruleset
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, the ruleset that protects main
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # Why every PR adds a changeset
@@ -55,12 +56,16 @@ As of 2026-11-11, from `.github/workflows/ci.yml`[^ci-workflow] and `.github/rul
 
 ## Links
 
-- [#2](https://github.com/jjloneman/okf-tools/pull/2) — the PR whose review thread asked for a changeset on every PR.
-- [#3](https://github.com/jjloneman/okf-tools/issues/3) — the issue that thread was filed as.
-- [#9](https://github.com/jjloneman/okf-tools/pull/9) — the PR whose review made every job required.
+- [#2] — the PR whose review thread asked for a changeset on every PR.
+- [#3] — the issue that thread was filed as.
+- [#9] — the PR whose review made every job required.
 
 [^changesets-empty]: `changeset --empty` adds a changeset that bumps no package.
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
 [^main-ruleset]: `.github/rulesets/main.json`, the ruleset that protects `main`.
+
+[#2]: https://github.com/jjloneman/okf-tools/pull/2
+[#3]: https://github.com/jjloneman/okf-tools/issues/3
+[#9]: https://github.com/jjloneman/okf-tools/pull/9

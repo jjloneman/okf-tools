@@ -29,9 +29,10 @@ sources:
   - id: index
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # What the library accepts, and how it refuses
@@ -65,11 +66,11 @@ The types promised what the functions couldn't keep, and the fix had to be addit
 
 ## Links
 
-- [#172](https://github.com/jjloneman/okf-tools/issues/172) — export the sign-off that takes out a re-stamp's reason.
-- [#161](https://github.com/jjloneman/okf-tools/issues/161) — `okf touch --reason`, and the sign-off that takes the reason out.
-- [#36](https://github.com/jjloneman/okf-tools/issues/36) — validate the timestamp and export the frontmatter checks.
-- [#25](https://github.com/jjloneman/okf-tools/issues/25) — the code audit that found it.
-- [#48](https://github.com/jjloneman/okf-tools/issues/48) — `verifyRecord`'s optional `style` for a new entry.
+- [#172] — export the sign-off that takes out a re-stamp's reason.
+- [#161] — `okf touch --reason`, and the sign-off that takes the reason out.
+- [#36] — validate the timestamp and export the frontmatter checks.
+- [#25] — the code audit that found it.
+- [#48] — `verifyRecord`'s optional `style` for a new entry.
 
 [^frontmatter-edit]: `src/frontmatter/edit.ts`, `verifyRecord` and `findEditProblem`.
 
@@ -82,3 +83,9 @@ The types promised what the functions couldn't keep, and the fix had to be addit
 [^frontmatter-types]: `src/frontmatter/types.ts`, the public types and constants.
 
 [^index]: `src/index.ts`, the library's exports.
+
+[#25]: https://github.com/jjloneman/okf-tools/issues/25
+[#36]: https://github.com/jjloneman/okf-tools/issues/36
+[#48]: https://github.com/jjloneman/okf-tools/issues/48
+[#161]: https://github.com/jjloneman/okf-tools/issues/161
+[#172]: https://github.com/jjloneman/okf-tools/issues/172

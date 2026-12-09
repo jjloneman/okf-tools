@@ -36,9 +36,10 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T20:13:42Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # How okf-check.yml posts drafts as review comments
@@ -168,15 +169,15 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 
 ## Links
 
-- [#146](https://github.com/jjloneman/okf-tools/issues/146) — review comments the owner can resolve.
-- [PR #147](https://github.com/jjloneman/okf-tools/pull/147) — where the owner asked for the layout, and for the logic to leave the workflow's YAML.
-- [PR #162](https://github.com/jjloneman/okf-tools/pull/162) — where the owner asked for the sources to link to their diffs.
-- [#171](https://github.com/jjloneman/okf-tools/issues/171) — a re-stamp reason holding `; ` kept in one bullet, before #203 took the reason from its own field.
-- [#178](https://github.com/jjloneman/okf-tools/issues/178) — the reason's lead shared between `T001` and the comment, until #203.
-- [#179](https://github.com/jjloneman/okf-tools/issues/179) — a line break in a clause kept inside the alert.
-- [PR #201](https://github.com/jjloneman/okf-tools/pull/201) — where the owner said a draft's comment was hard to read.
-- [#203](https://github.com/jjloneman/okf-tools/issues/203) — the five versions tried, and the layout chosen.
-- [PR #206](https://github.com/jjloneman/okf-tools/pull/206) — where the reply line was reworded, and the mobile app's cut-off line seen.
+- [#146] — review comments the owner can resolve.
+- [PR #147][#147] — where the owner asked for the layout, and for the logic to leave the workflow's YAML.
+- [PR #162][#162] — where the owner asked for the sources to link to their diffs.
+- [#171] — a re-stamp reason holding `; ` kept in one bullet, before #203 took the reason from its own field.
+- [#178] — the reason's lead shared between `T001` and the comment, until #203.
+- [#179] — a line break in a clause kept inside the alert.
+- [PR #201][#201] — where the owner said a draft's comment was hard to read.
+- [#203] — the five versions tried, and the layout chosen.
+- [PR #206][#206] — where the reply line was reworded, and the mobile app's cut-off line seen.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
@@ -195,3 +196,13 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 [^ci-yml]: `.github/workflows/ci.yml`, which calls it on this repo's records.
 
 [^ruleset]: `.github/rulesets/main.json`, which protects `main`.
+
+[#146]: https://github.com/jjloneman/okf-tools/issues/146
+[#147]: https://github.com/jjloneman/okf-tools/pull/147
+[#162]: https://github.com/jjloneman/okf-tools/pull/162
+[#171]: https://github.com/jjloneman/okf-tools/issues/171
+[#178]: https://github.com/jjloneman/okf-tools/issues/178
+[#179]: https://github.com/jjloneman/okf-tools/issues/179
+[#201]: https://github.com/jjloneman/okf-tools/pull/201
+[#203]: https://github.com/jjloneman/okf-tools/issues/203
+[#206]: https://github.com/jjloneman/okf-tools/pull/206

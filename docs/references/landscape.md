@@ -27,10 +27,11 @@ sources:
   - id: upstream
     resource: https://github.com/open-knowledge-format/open-knowledge-format
     title: open-knowledge-format/open-knowledge-format
-status: stable
+status: draft
 stale_after: 2027-01-26T20:51:28Z
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:05:24Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-11-28T23:15:01Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # Other OKF tools, and what okf-tools does differently
@@ -168,8 +169,8 @@ From the above:
 
 ## Links
 
-- [#40](https://github.com/jjloneman/okf-tools/issues/40) — the trial of okfit, okf-lint and okf-kit.
-- [#116](https://github.com/jjloneman/okf-tools/issues/116) — listing okf-tools in okf.md's directory.
+- [#40] — the trial of okfit, okf-lint and okf-kit.
+- [#116] — listing okf-tools in okf.md's directory.
 
 [^okf-md]: A community directory of OKF projects, with each one's runtime, license and links.
 
@@ -180,3 +181,6 @@ From the above:
 [^npm-downloads]: npm's count of a package's downloads over the last week, read at `https://api.npmjs.org/downloads/point/last-week/<package>` for each npm package in the table.
 
 [^pypistats]: pypistats' count of a PyPI package's downloads over the last day, week and month, read at `https://pypistats.org/api/packages/<package>/recent` for okflint and okf-schema.
+
+[#40]: https://github.com/jjloneman/okf-tools/issues/40
+[#116]: https://github.com/jjloneman/okf-tools/issues/116

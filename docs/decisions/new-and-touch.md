@@ -35,9 +35,10 @@ sources:
   - id: touch
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # How okf new and okf touch stamp generated
@@ -95,11 +96,11 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 
 ## Links
 
-- [Issue #54](https://github.com/jjloneman/okf-tools/issues/54)
-- [Issue #66](https://github.com/jjloneman/okf-tools/issues/66), where the tags exception was decided
-- [Issue #150](https://github.com/jjloneman/okf-tools/issues/150), where the `sources` sort was decided, and [issue #155](https://github.com/jjloneman/okf-tools/issues/155), which named its exception in the guidance
-- [Issue #157](https://github.com/jjloneman/okf-tools/issues/157), which named the key-order exception
-- [Issue #161](https://github.com/jjloneman/okf-tools/issues/161), where `okf touch --reason` and its `x-` key were decided
+- [Issue #54][#54]
+- [Issue #66][#66], where the tags exception was decided
+- [Issue #150][#150], where the `sources` sort was decided, and [issue #155][#155], which named its exception in the guidance
+- [Issue #157][#157], which named the key-order exception
+- [Issue #161][#161], where `okf touch --reason` and its `x-` key were decided
 - [#242], which named the exception for a `sources` path that follows its file's rename
 - [#263], which widened it to a module moved with only its imports changed
 - [#265], which widened it to the same path in the entry's `title`
@@ -124,6 +125,12 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 
 [^frontmatter-fields]: `src/frontmatter/fields.ts`, which writes and takes out top-level fields.
 
+[#54]: https://github.com/jjloneman/okf-tools/issues/54
+[#66]: https://github.com/jjloneman/okf-tools/issues/66
+[#150]: https://github.com/jjloneman/okf-tools/issues/150
+[#155]: https://github.com/jjloneman/okf-tools/issues/155
+[#157]: https://github.com/jjloneman/okf-tools/issues/157
+[#161]: https://github.com/jjloneman/okf-tools/issues/161
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
 [#263]: https://github.com/jjloneman/okf-tools/issues/263
 [#265]: https://github.com/jjloneman/okf-tools/issues/265

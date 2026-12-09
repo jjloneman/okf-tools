@@ -41,9 +41,10 @@ sources:
   - id: text-diff
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a preview prints
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:09:58Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # How okf migrate moves a bundle to OKF v0.3
@@ -84,9 +85,9 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 
 ## Links
 
-- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
-- [#59](https://github.com/jjloneman/okf-tools/issues/59) — the migration, and the v0.3 pin.
-- [#132](https://github.com/jjloneman/okf-tools/issues/132) — migrating this repo's own `docs/decisions`.
+- [Issue #200][#200], which split `src/options.ts` by command
+- [#59] — the migration, and the v0.3 pin.
+- [#132] — migrating this repo's own `docs/decisions`.
 - [#218] — the split of `src/migrate-plan.ts` into the root `index.md`'s plan, the path rewrites, and the edits.
 - [Which OKF spec okf-tools follows](spec-pin.md) — the pin this follows.
 
@@ -109,5 +110,6 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 [^text-diff]: `src/text-diff.ts`, `formatDiff`, the unified diff with no context lines that the plan prints.
 
 [#59]: https://github.com/jjloneman/okf-tools/issues/59
+[#132]: https://github.com/jjloneman/okf-tools/issues/132
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#218]: https://github.com/jjloneman/okf-tools/issues/218

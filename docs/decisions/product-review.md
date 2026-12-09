@@ -18,9 +18,10 @@ sources:
   - id: product-review-skill
     resource: ../../.claude/skills/product-review/SKILL.md
     title: .claude/skills/product-review/SKILL.md, the product review skill
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:13:02Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-11-26T22:59:21Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # How product ideas are found and decided
@@ -45,7 +46,7 @@ As of 2026-11-25, from `.claude/skills/product-review/SKILL.md`[^product-review-
 
 ## Why
 
-- The issue asked for a review the owner triggers on a reminder, rather than one that runs unattended or one nobody remembers ([#61](https://github.com/jjloneman/okf-tools/issues/61)).
+- The issue asked for a review the owner triggers on a reminder, rather than one that runs unattended or one nobody remembers ([#61]).
 - Recording each rejection with a reason gives the next run something to read, so the same idea isn't offered every four weeks.
 - Cron can't count weeks, and a monthly schedule would drift from four weeks, so the job counts the weeks itself.
 - Reusing the spec watch's ntfy topic needs no new secret, and the topic stays out of every URL and log line.
@@ -54,13 +55,17 @@ As of 2026-11-25, from `.claude/skills/product-review/SKILL.md`[^product-review-
 
 - The cadence is a guess: revisit it after three reviews.
 - GitHub disables the reminder after 60 days without repo activity, like the spec watch.
-- The landscape record, [docs/references/landscape.md](../references/landscape.md) ([#62](https://github.com/jjloneman/okf-tools/issues/62)), carries a `stale_after`; a review that finds it missing or past that date says so rather than researching other tools itself.
+- The landscape record, [docs/references/landscape.md](../references/landscape.md) ([#62]), carries a `stale_after`; a review that finds it missing or past that date says so rather than researching other tools itself.
 
 ## Links
 
-- [#61](https://github.com/jjloneman/okf-tools/issues/61) — the issue that asked for the review.
-- [#64](https://github.com/jjloneman/okf-tools/issues/64) — the roadmap it was planned in.
+- [#61] — the issue that asked for the review.
+- [#64] — the roadmap it was planned in.
 
 [^product-review-skill]: `.claude/skills/product-review/SKILL.md`, the product review skill.
 
 [^product-review-reminder]: `.github/workflows/product-review-reminder.yml`, the review reminder.
+
+[#61]: https://github.com/jjloneman/okf-tools/issues/61
+[#62]: https://github.com/jjloneman/okf-tools/issues/62
+[#64]: https://github.com/jjloneman/okf-tools/issues/64

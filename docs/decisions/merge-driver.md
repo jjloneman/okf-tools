@@ -29,9 +29,10 @@ sources:
   - id: merge-driver
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps
@@ -92,8 +93,8 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 
 ## Links
 
-- [Issue #163](https://github.com/jjloneman/okf-tools/issues/163), where the driver and the draft were decided
-- [Issue #198](https://github.com/jjloneman/okf-tools/issues/198), setting the driver up from `okf init`
+- [Issue #163][#163], where the driver and the draft were decided
+- [Issue #198][#198], setting the driver up from `okf init`
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
@@ -110,3 +111,6 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [^merge-config]: `src/merge-config.ts`, the git config that turns the driver on, and the command it runs.
 
 [^merge-driver]: `src/merge-driver.ts`, the `okf merge-driver` command.
+
+[#163]: https://github.com/jjloneman/okf-tools/issues/163
+[#198]: https://github.com/jjloneman/okf-tools/issues/198

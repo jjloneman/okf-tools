@@ -22,9 +22,10 @@ sources:
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T06:40:13Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-11-29T07:38:48Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # How the repo's own checks catch problems before CI
@@ -74,17 +75,17 @@ As of 2026-11-28:
 
 ## Links
 
-- [Issue #132](https://github.com/jjloneman/okf-tools/issues/132), the first of the sessions reviewed
-- [Issue #135](https://github.com/jjloneman/okf-tools/issues/135), which met a `T007` first in CI
-- [Issue #136](https://github.com/jjloneman/okf-tools/issues/136), which caught one only in its second review pass
-- [Issue #140](https://github.com/jjloneman/okf-tools/issues/140), whose review found 9 missing property docs
-- [Issue #146](https://github.com/jjloneman/okf-tools/issues/146), whose review found about 14
-- [Issue #150](https://github.com/jjloneman/okf-tools/issues/150), the last of them
-- [Issue #156](https://github.com/jjloneman/okf-tools/issues/156), which collected these gaps
-- [Issue #169](https://github.com/jjloneman/okf-tools/issues/169), whose session met a property-test timeout under coverage
-- [Issue #172](https://github.com/jjloneman/okf-tools/issues/172), whose session met one too
-- [Issue #177](https://github.com/jjloneman/okf-tools/issues/177), whose session met one too, and whose review found an undocumented object parameter
-- [Issue #191](https://github.com/jjloneman/okf-tools/issues/191), which added a doc comment on every top-level `const` and `let`
+- [Issue #132][#132], the first of the sessions reviewed
+- [Issue #135][#135], which met a `T007` first in CI
+- [Issue #136][#136], which caught one only in its second review pass
+- [Issue #140][#140], whose review found 9 missing property docs
+- [Issue #146][#146], whose review found about 14
+- [Issue #150][#150], the last of them
+- [Issue #156][#156], which collected these gaps
+- [Issue #169][#169], whose session met a property-test timeout under coverage
+- [Issue #172][#172], whose session met one too
+- [Issue #177][#177], whose session met one too, and whose review found an undocumented object parameter
+- [Issue #191][#191], which added a doc comment on every top-level `const` and `let`
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
@@ -93,3 +94,15 @@ As of 2026-11-28:
 [^eslint-plugin-jsdoc]: eslint-plugin-jsdoc's `require-jsdoc` rule.
 
 [^vitest-config]: `vitest.config.ts`, the test runner's config.
+
+[#132]: https://github.com/jjloneman/okf-tools/issues/132
+[#135]: https://github.com/jjloneman/okf-tools/issues/135
+[#136]: https://github.com/jjloneman/okf-tools/issues/136
+[#140]: https://github.com/jjloneman/okf-tools/issues/140
+[#146]: https://github.com/jjloneman/okf-tools/issues/146
+[#150]: https://github.com/jjloneman/okf-tools/issues/150
+[#156]: https://github.com/jjloneman/okf-tools/issues/156
+[#169]: https://github.com/jjloneman/okf-tools/issues/169
+[#172]: https://github.com/jjloneman/okf-tools/issues/172
+[#177]: https://github.com/jjloneman/okf-tools/issues/177
+[#191]: https://github.com/jjloneman/okf-tools/issues/191

@@ -24,9 +24,10 @@ sources:
   - id: node-type-stripping
     resource: https://nodejs.org/api/typescript.html
     title: Node.js, modules and TypeScript
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T06:01:28Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
 verified: { by: human:jjloneman, at: 2026-11-29T07:38:48Z }
+x-okf-restamp-reason: issue links rewritten reference-style; no wording changed
 ---
 
 # How changelog lines are built
@@ -65,8 +66,8 @@ As of 2026-11-11, from `scripts/changelog.ts`[^changelog] and `.changeset/config
 
 ## Links
 
-- [#2](https://github.com/jjloneman/okf-tools/pull/2) — the PR whose review thread asked for changelog lines like the commit history.
-- [#3](https://github.com/jjloneman/okf-tools/issues/3) — the issue that thread was filed as.
+- [#2] — the PR whose review thread asked for changelog lines like the commit history.
+- [#3] — the issue that thread was filed as.
 
 [^changesets-changelog]: changesets lets `changelog` name a module exporting `getReleaseLine` and `getDependencyReleaseLine`.
 
@@ -75,3 +76,6 @@ As of 2026-11-11, from `scripts/changelog.ts`[^changelog] and `.changeset/config
 [^changelog]: `scripts/changelog.ts`, the changesets changelog formatter.
 
 [^changeset-config]: `.changeset/config.json`, which names the changelog formatter.
+
+[#2]: https://github.com/jjloneman/okf-tools/pull/2
+[#3]: https://github.com/jjloneman/okf-tools/issues/3
