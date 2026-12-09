@@ -54,9 +54,9 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:06:10Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:59:37Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text; then a cited source reads an index's lines once, in linear time (#248)
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text; then a cited source reads an index's lines once, in linear time (#248); then cited sources write the tag index from src/index-write.ts, with no change in behavior (#250)
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
