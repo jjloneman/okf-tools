@@ -13,6 +13,7 @@ import { revokeRecord } from "./frontmatter/revoke.ts";
 import { listPathChanges } from "./git-history.ts";
 import { readWorkingTree } from "./git-renames.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
+import { readSignOffDiff } from "./sign-off-diff.ts";
 import { readSourcePaths } from "./source-rules.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -266,6 +267,43 @@ describe("listRestampCommits", () => {
     expect(listed.stamps).toStrictEqual(
       new Map([["kb/a.md", ["add the record", "sign the record off"]]])
     );
+  });
+
+  test("agrees with okf diff on a moved record's sign-off", () => {
+    // Given - a record signed off, edited, then moved with no change
+    repo.write("src/a.ts", "a\n");
+    repo.write("kb/a.md", CITING);
+    repo.commitAll("add the record");
+    const signed = CITING.replace(
+      "sources:",
+      "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
+    );
+    repo.write("kb/a.md", signed);
+    repo.commitAll("sign the record off");
+    repo.write("kb/a.md", `${signed}\nAn edit.\n`);
+    repo.commitAll("edit the record");
+    repo.git("mv", "kb/a.md", "kb/b.md");
+    repo.commitAll("move the record");
+
+    // When - listing its re-stamps, and reading okf diff's sign-off
+    const listed = listStampsOf({ records: ["kb/b.md"] });
+    const diff = readSignOffDiff({
+      filePath: "kb/b.md",
+      repoRoot: repo.root,
+      text: repo.read("kb/b.md"),
+      verifiedBy: "human:a",
+    });
+
+    // Then - okf diff's sign-off is the one okf check counts, not the move
+    expect(diff).toMatchObject({ isOk: true, value: { kind: "diff" } });
+    expect(listed.stamps).toStrictEqual(
+      new Map([["kb/b.md", ["add the record", "sign the record off"]]])
+    );
+    expect(
+      diff.isOk && diff.value.kind === "diff"
+        ? readSubject(diff.value.shortHash)
+        : undefined
+    ).toBe("sign the record off");
   });
 
   test("doesn't count okf verify --revoke taking a sign-off out", () => {

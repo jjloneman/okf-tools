@@ -269,6 +269,10 @@ pnpm exec okf diff docs/decisions/package-promise.md
 - Prints what changed in each record you name since the signer last signed it off: the diff from the commit that set their `verified.at`, in a record not generated again after it, to the file on disk, uncommitted changes included.
   - That commit may be the one that added the record, as when `okf verify` commits a new record or a branch with a signed record is squash-merged.
   - A merge, or a branch's commits interleaved with it by date, don't hide it, and neither does git's `log.follow` or `log.showSignature`.
+- A record moved with no change, with `git mv` or with `okf mv` when the move changes none of its text, is followed back to its sign-off at its old path, as `okf check` follows it, and the diff runs from that path, so an edit made before the move still shows.
+  - A move with a change, or one in a merge, isn't followed, so the commit that moved it counts as the sign-off, and the diff starts there.
+  - Nor is an uncommitted `git mv` with an edit on top, so it prints the whole record.
+  - When git can't pair the old path with the new one, such as when it tracks another file at the old path, it says so and prints the whole record.
 - When no commit shows what was signed, it says so and prints the whole record: a sign-off made by hand and not committed, or one committed in a record generated again after it, such as a sign-off restored by hand after a regeneration. A shallow clone that cuts off the sign-off's history counts too.
 - Control characters in a record print as escapes, such as `\x1b`, so a record can't redraw the lines you're reviewing.
 - A record the signer never signed off is printed whole, too.
