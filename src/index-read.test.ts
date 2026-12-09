@@ -389,6 +389,25 @@ describe("syncIndex", () => {
       // Then - rewritten, the target as written
       expect(synced).toBe(`- [Mine](${target})\n`);
     });
+
+    test("reads a tag index that a byte order mark opens", () => {
+      // Given - a byte order mark after the frontmatter, before the tag index
+      const frontmatter = '---\nokf_version: "0.3"\n---\n';
+      const tagIndex = "<!-- tag-index:start -->\n<!-- tag-index:end -->\n";
+      const body = `${tagIndex}- [A](a.md) - The first.\n`;
+      const text = `${frontmatter}\uFEFF${body}`;
+
+      // When - syncing it, then syncing the result again
+      const synced = sync(text, { records: [A] });
+      const resynced = sync(synced, { records: [A] });
+
+      // Then - as without the mark, which is kept, and the record listed once
+      const plain = sync(`${frontmatter}${body}`, { records: [A] });
+
+      expect(synced).toBe(plain.replace(frontmatter, `${frontmatter}\uFEFF`));
+      expect(resynced).toBe(synced);
+      expect(synced.match(/\[A\]\(a\.md\) - The first\./gu)).toHaveLength(1);
+    });
   });
 });
 
