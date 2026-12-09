@@ -33,11 +33,7 @@ import type { ModuleText } from "./moved-code.ts";
 import { readTextsAt } from "./git-blobs.ts";
 import { listUnseenFileCommits } from "./git-history.ts";
 import { splitImports } from "./import-split.ts";
-import {
-  isMovedModule,
-  listModulePaths,
-  MODULE_EXTENSIONS,
-} from "./moved-code.ts";
+import { isModulePath, isMovedModule, listModulePaths } from "./moved-code.ts";
 
 /** Two commits a cited module is compared at. */
 type Comparison = {
@@ -268,15 +264,6 @@ function describeFailure(params: {
   const { filePath, reason } = params;
 
   return `Couldn't tell which sources of ${filePath} changed only in their imports: ${reason}; T007 warns about them as before.`;
-}
-
-/**
- * Say whether a path names a JavaScript or TypeScript module.
- *
- * @param filePath - The path, from the repo root.
- */
-function isModulePath(filePath: string): boolean {
-  return MODULE_EXTENSIONS.some((extension) => filePath.endsWith(extension));
 }
 
 /**
