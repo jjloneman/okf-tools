@@ -8,6 +8,7 @@ import type { Outcome } from "./outcome.ts";
 import { ENTRY_STYLE_NAMES, isEntryStyle } from "./frontmatter/shared.ts";
 import { ENTRY_STYLES } from "./frontmatter/types.ts";
 import { readHouseRules } from "./house-rules-config.ts";
+import { isPlainObject } from "./json.ts";
 import { describeError } from "./output.ts";
 
 /**
@@ -245,13 +246,6 @@ export function findSigner(params: {
 /** Whether a value is an actor a `verified` entry can name (see `ACTOR`). */
 export function isActor(value: string): boolean {
   return ACTOR.test(value);
-}
-
-/** Whether a parsed JSON value is an object, not an array or `null`. */
-export function isPlainObject(
-  value: unknown
-): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

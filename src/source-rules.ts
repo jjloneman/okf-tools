@@ -34,9 +34,11 @@ import {
   parseFrontmatter,
   readTimestamp,
   splitFrontmatter,
+  toSeconds,
 } from "./frontmatter/shared.ts";
 import { citeRenamedSources } from "./frontmatter/sources.ts";
 import { toPathKey } from "./git.ts";
+import { isPlainObject } from "./json.ts";
 import {
   isValidTimestamp,
   readEvents,
@@ -518,7 +520,7 @@ function readWrittenAt(parsed: ParsedFile): number | undefined {
     ...signedAt,
   ].flatMap((value) =>
     value !== undefined && isValidTimestamp(value)
-      ? [Math.floor(DateTime.fromISO(value, { zone: "utc" }).toSeconds())]
+      ? [toSeconds(DateTime.fromISO(value, { zone: "utc" }))]
       : []
   );
 
@@ -530,7 +532,7 @@ function readWrittenAt(parsed: ParsedFile): number | undefined {
  * mappings that mean the same are written the same.
  */
 function sortKeys(_key: string, value: unknown): unknown {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isPlainObject(value)
     ? Object.fromEntries(
         Object.entries(value).sort(([left], [right]) =>
           left.localeCompare(right)

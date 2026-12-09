@@ -6,6 +6,13 @@
  *   missing instead of slipping through.
  */
 
+/** Whether a parsed JSON value is an object, not an array or `null`. */
+export function isPlainObject(
+  value: unknown
+): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** Read a value as a list, or an empty one when it isn't. */
 export function readArray(value: unknown): unknown[] {
   if (!Array.isArray(value)) {
@@ -27,9 +34,7 @@ export function readPath(params: {
 }): unknown {
   return params.keys.reduce<unknown>(
     (value, key): unknown =>
-      typeof value === "object" && value !== null && !Array.isArray(value)
-        ? Reflect.get(value, key)
-        : undefined,
+      isPlainObject(value) ? Reflect.get(value, key) : undefined,
     params.value
   );
 }

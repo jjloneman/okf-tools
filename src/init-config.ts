@@ -12,11 +12,11 @@ import {
   describeBadActor,
   describeNoBundles,
   isActor,
-  isPlainObject,
   readOkfConfig,
   selectBundleDirs,
 } from "./config.ts";
 import { writeJsonMember } from "./json-member.ts";
+import { isPlainObject } from "./json.ts";
 import { readRepoFile } from "./repo-file.ts";
 import { resolveBundleDirs } from "./repo-paths.ts";
 

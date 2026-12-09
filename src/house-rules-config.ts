@@ -4,6 +4,7 @@
  * - A name, level or option it doesn't know is refused, so a typo can't
  *   silently turn a rule off.
  */
+import { isPlainObject } from "./json.ts";
 import { hasScheme } from "./markdown.ts";
 
 /** How loud a house rule is once turned on. */
@@ -252,7 +253,7 @@ export function readHouseRules(value: unknown): HouseRulesResult {
     return { isOk: true, rules: {} };
   }
 
-  if (!isObject(value)) {
+  if (!isPlainObject(value)) {
     return {
       isOk: false,
       reason: "`okf.rules` in package.json must be an object of rule levels.",
@@ -295,11 +296,6 @@ function isLevel(value: unknown): value is "off" | HouseLevel {
   return value === "off" || HOUSE_LEVELS.some((level) => level === value);
 }
 
-/** Whether a parsed JSON value is an object, not an array or `null`. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Read one rule's setting, or `undefined` for `off`, or why it's refused. */
 function readHouseRule(params: {
   /** The rule's name, as written in the config. @example "tags-sorted" */
@@ -338,7 +334,7 @@ function readHouseRule(params: {
     ? (setting as unknown[])
     : [setting];
 
-  if (!isLevel(level) || extra.length > 0 || !isObject(options)) {
+  if (!isLevel(level) || extra.length > 0 || !isPlainObject(options)) {
     return {
       isOk: false,
       reason: `"${name}" must be "off", "warn", "error", or [level, { options }].`,
