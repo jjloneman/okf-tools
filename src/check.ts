@@ -35,6 +35,7 @@ import type { ReadBundles } from "./check-read.ts";
 import type { DraftPolicy } from "./config.ts";
 import type { ExitCode } from "./exit-codes.ts";
 import type { HouseRules } from "./house-rules-config.ts";
+import type { IndexLister } from "./index-nearest.ts";
 import type { CheckFormat } from "./options/check.ts";
 import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
@@ -99,19 +100,27 @@ export function listCheckRules(params: {
   drafts: DraftPolicy | undefined;
 
   /**
+   * Find the index that lists a path, as `okf index` does, from
+   * `readBundles`.
+   *
+   * @example `(filePath) => "docs/index.md"`
+   */
+  findIndex: IndexLister;
+
+  /**
    * The house rules the repo turned on, from `okf.rules`.
    *
    * @example `{ "tags-sorted": "error" }`
    */
   houseRules: HouseRules;
 }): CheckRule[] {
-  const { drafts, houseRules } = params;
+  const { drafts, findIndex, houseRules } = params;
 
   return [
     ...SPEC_RULES,
     ...buildTrustRules(drafts),
     ...SOURCE_RULES,
-    ...buildHouseRules(houseRules),
+    ...buildHouseRules({ findIndex, rules: houseRules }),
   ];
 }
 
@@ -220,7 +229,7 @@ export function runCheck(params: {
     return EXIT_CODES.failure;
   }
 
-  const { bundles, hasBase, historyFailures } = read.value;
+  const { bundles, findIndex, hasBase, historyFailures } = read.value;
 
   // A history git can't read, such as a path in a submodule, only leaves
   // the source rules without it, so it's said but doesn't fail the run.
@@ -236,7 +245,7 @@ export function runCheck(params: {
     );
   }
 
-  const rules = listCheckRules({ drafts, houseRules });
+  const rules = listCheckRules({ drafts, findIndex, houseRules });
   const buildReport = (checked: ReadBundles): CheckReport =>
     buildCheckReport({
       bundles: checked.bundles,
@@ -264,6 +273,7 @@ export function runCheck(params: {
     const fixed = applyFixes({
       bundles,
       context,
+      findIndex,
       findings: report.findings,
       houseRules,
       isDryRun,

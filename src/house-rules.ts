@@ -14,7 +14,6 @@
  * - The index rules judge an index against what `okf index` would write, so
  *   running it clears every one.
  */
-import path from "node:path";
 import { isSeq } from "yaml";
 
 import type {
@@ -30,6 +29,7 @@ import type {
   HouseRuleName,
   HouseRules,
 } from "./house-rules-config.ts";
+import type { IndexLister } from "./index-nearest.ts";
 import type { IndexDrift, IndexRecord } from "./index-sync.ts";
 import type { ParsedFile } from "./spec-readers.ts";
 
@@ -83,45 +83,57 @@ const WIKILINK = /\[\[[^\n\]]+\]\]/gu;
 const HOUSE_RULES: {
   readonly [Name in HouseRuleName]: {
     /**
-     * Builds the rule's checks from the repo's setting for it.
+     * Builds the rule's checks from the repo's setting for it, and the rule
+     * for which index lists a path, which the index rules judge by.
      *
-     * @example `(setting) => ({ checkFile: … })`
+     * @example `({ setting }) => ({ checkFile: … })`
      */
-    build: (
-      setting: NonNullable<HouseRules[Name]>
-    ) => Pick<CheckRule, "checkBundle" | "checkFile">;
+    build: (params: {
+      /**
+       * Find the index that lists a path, as `okf index` does.
+       *
+       * @example `(filePath) => "docs/index.md"`
+       */
+      findIndex: IndexLister;
+
+      /** The repo's setting for the rule. @example "warn" */
+      setting: NonNullable<HouseRules[Name]>;
+    }) => Pick<CheckRule, "checkBundle" | "checkFile">;
 
     /** The code `okf check` reports its findings under. @example "H002" */
     code: string;
   };
 } = {
   "index-entry-missing": {
-    build: () => ({
-      checkBundle: (bundle) => checkIndexes({ bundle, kind: "missing" }),
+    build: ({ findIndex }) => ({
+      checkBundle: (bundle) =>
+        checkIndexes({ bundle, findIndex, kind: "missing" }),
     }),
     code: "H007",
   },
   "index-entry-order": {
-    build: () => ({
-      checkBundle: (bundle) => checkIndexes({ bundle, kind: "order" }),
+    build: ({ findIndex }) => ({
+      checkBundle: (bundle) =>
+        checkIndexes({ bundle, findIndex, kind: "order" }),
     }),
     code: "H009",
   },
   "index-entry-stale": {
-    build: () => ({
-      checkBundle: (bundle) => checkIndexes({ bundle, kind: "stale" }),
+    build: ({ findIndex }) => ({
+      checkBundle: (bundle) =>
+        checkIndexes({ bundle, findIndex, kind: "stale" }),
     }),
     code: "H008",
   },
   "issue-links": {
-    build: ({ url }) => ({
+    build: ({ setting: { url } }) => ({
       checkFile: (file) =>
         isConceptFile(file) ? checkIssueLinks({ file, url }) : [],
     }),
     code: "H014",
   },
   "key-order": {
-    build: ({ order }) => ({
+    build: ({ setting: { order } }) => ({
       checkFile: (file) =>
         withConcept(file, (parsed) => checkKeyOrder({ order, parsed })),
     }),
@@ -168,7 +180,7 @@ const HOUSE_RULES: {
     code: "H013",
   },
   "tags-count": {
-    build: ({ max, min }) => {
+    build: ({ setting: { max, min } }) => {
       return {
         checkFile: (file) =>
           withConcept(file, (parsed) => {
@@ -208,7 +220,7 @@ const HOUSE_RULES: {
     code: "H003",
   },
   "tags-layout": {
-    build: ({ layout }) => {
+    build: ({ setting: { layout } }) => {
       return {
         checkFile: (file) =>
           withConcept(file, (parsed) => {
@@ -263,7 +275,7 @@ const HOUSE_RULES: {
     code: "H002",
   },
   "tags-vocabulary": {
-    build: (setting) => {
+    build: ({ setting }) => {
       const vocabulary = new Set(setting.tags);
 
       return {
@@ -301,9 +313,20 @@ const HOUSE_RULES: {
 };
 
 /** Build the house rules a repo turned on, at its levels, in code order. */
-export function buildHouseRules(rules: HouseRules): CheckRule[] {
+export function buildHouseRules(params: {
+  /**
+   * Find the index that lists a path, as `okf index` does, for the index
+   * rules.
+   *
+   * @example `readBundles(…).value.findIndex`
+   */
+  findIndex: IndexLister;
+
+  /** The house rules the repo turned on. @example `{ "tags-sorted": "warn" }` */
+  rules: HouseRules;
+}): CheckRule[] {
   return HOUSE_RULE_NAMES.flatMap((name) =>
-    buildHouseRule({ name, rules })
+    buildHouseRule({ ...params, name })
   ).sort((left, right) => (left.code < right.code ? -1 : 1));
 }
 
@@ -314,7 +337,21 @@ export function buildHouseRules(rules: HouseRules): CheckRule[] {
  * - `okf check --fix` reads it too, so it syncs the very index a finding
  *   judged.
  */
-export function judgeIndexes(bundle: CheckedBundle): {
+export function judgeIndexes(params: {
+  /**
+   * The bundle whose indexes are judged.
+   *
+   * @example `{ bundleDir: "docs/decisions", files: […] }`
+   */
+  bundle: CheckedBundle;
+
+  /**
+   * Find the index that lists a path, as `okf index` does.
+   *
+   * @example `(filePath) => "docs/decisions/index.md"`
+   */
+  findIndex: IndexLister;
+}): {
   /**
    * Where the index differs from what `okf index` would write, or why it
    * can't be judged.
@@ -326,34 +363,32 @@ export function judgeIndexes(bundle: CheckedBundle): {
   /** The index's path from the repo root. @example "kb/index.md" */
   indexPath: string;
 }[] {
-  const indexes = new Map(
-    bundle.files
-      .filter((file) => file.kind === "index")
-      .map((file) => [file.filePath, file])
-  );
+  const { bundle, findIndex } = params;
   const records = bundle.files.flatMap((file) => readIndexRecord(file));
 
-  return [...indexes.values()].map((index) => ({
-    found: findIndexDrift({
-      doesExist: index.doesExist,
+  return bundle.files
+    .filter((file) => file.kind === "index")
+    .map((index) => ({
+      found: findIndexDrift({
+        doesExist: index.doesExist,
+        findIndex,
+        indexPath: index.filePath,
+        records,
+        text: index.text,
+      }),
       indexPath: index.filePath,
-      records,
-      scoped: records.filter(
-        (record) =>
-          findNearestIndex({
-            bundle,
-            folder: path.posix.dirname(record.path),
-            indexes,
-          }) === index.filePath
-      ),
-      text: index.text,
-    }),
-    indexPath: index.filePath,
-  }));
+    }));
 }
 
 /** Build one house rule when the repo turned it on. */
 function buildHouseRule<Name extends HouseRuleName>(params: {
+  /**
+   * Find the index that lists a path, for the index rules.
+   *
+   * @example `(filePath) => "docs/index.md"`
+   */
+  findIndex: IndexLister;
+
   /** The rule's name. @example "tags-sorted" */
   name: Name;
 
@@ -364,7 +399,7 @@ function buildHouseRule<Name extends HouseRuleName>(params: {
    */
   rules: Pick<HouseRules, Name>;
 }): CheckRule[] {
-  const { name, rules } = params;
+  const { findIndex, name, rules } = params;
   const setting: HouseRules[Name] = rules[name];
 
   if (setting === undefined) {
@@ -374,7 +409,14 @@ function buildHouseRule<Name extends HouseRuleName>(params: {
   const { build, code } = HOUSE_RULES[name];
   const level = typeof setting === "string" ? setting : setting.level;
 
-  return [{ ...build(setting), code, name, severity: LEVEL_SEVERITIES[level] }];
+  return [
+    {
+      ...build({ findIndex, setting }),
+      code,
+      name,
+      severity: LEVEL_SEVERITIES[level],
+    },
+  ];
 }
 
 /**
@@ -388,12 +430,20 @@ function checkIndexes(params: {
    * @example `{ bundleDir: "docs/decisions", files: […] }`
    */
   bundle: CheckedBundle;
+
+  /**
+   * Find the index that lists a path, as `okf index` does.
+   *
+   * @example `(filePath) => "docs/decisions/index.md"`
+   */
+  findIndex: IndexLister;
+
   /** The kind of drift this rule reports. @example "missing" */
   kind: IndexDrift["kind"];
 }): BundleHit[] {
-  const { bundle, kind } = params;
+  const { kind } = params;
 
-  return judgeIndexes(bundle).flatMap(({ found, indexPath }) => {
+  return judgeIndexes(params).flatMap(({ found, indexPath }) => {
     // Every index rule says so, since each alone would otherwise pass it.
     if (!found.isOk) {
       return [
@@ -473,34 +523,6 @@ function describeDrift(params: {
   };
 
   return { line: 1, message: messages[drift.kind], path: drift.recordPath };
-}
-
-/**
- * Find the index that lists a record, as `okf index` does: the nearest
- * `index.md` in its folder or one above it, up to the bundle's own.
- */
-function findNearestIndex(params: {
-  /**
-   * The bundle the record is in.
-   *
-   * @example `{ bundleDir: "docs/decisions", files: […] }`
-   */
-  bundle: CheckedBundle;
-  /** The record's folder, from the repo root. @example "kb/notes" */
-  folder: string;
-  /** The bundle's index files, by path. @example new Map() */
-  indexes: ReadonlyMap<string, CheckedFile>;
-}): string | undefined {
-  const { bundle, folder, indexes } = params;
-  const indexPath = path.posix.join(folder, "index.md");
-
-  if (indexes.has(indexPath)) {
-    return indexPath;
-  }
-
-  return folder === bundle.bundleDir
-    ? undefined
-    : findNearestIndex({ ...params, folder: path.posix.dirname(folder) });
 }
 
 /**

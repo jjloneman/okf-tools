@@ -1,18 +1,20 @@
-import { chmodSync, existsSync, symlinkSync } from "node:fs";
+import { chmodSync, existsSync, rmSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import { record, useTestRepo } from "#test/repo";
+import { record, unwrap, useTestRepo } from "#test/repo";
 
 import type {
   CheckedBundle,
   CheckedFile,
   CheckFinding,
 } from "./check-engine.ts";
+import type { IndexLister } from "./index-nearest.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
 import { applyFixes } from "./fix.ts";
+import { readHeldIndexes } from "./index-command.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -80,6 +82,17 @@ function finding(params: {
   };
 }
 
+/** A context, with the lister for the indexes its bundles hold now. */
+function inContext(context: BundleContext): {
+  /** The context the fixes run in. @example `buildContext()` */
+  context: BundleContext;
+
+  /** Each path's index. @example `() => "kb/index.md"` */
+  findIndex: IndexLister;
+} {
+  return { context, findIndex: unwrap(readHeldIndexes(context)).findIndex };
+}
+
 /** Read files in the bundle `kb` from the scratch repo, as `okf check` does. */
 function readBundle(filePaths: readonly string[]): CheckedBundle {
   return {
@@ -118,7 +131,7 @@ describe("applyFixes", () => {
     // When - fixing its tags, beside its source-changed finding
     const fixed = applyFixes({
       bundles: [readBundle(["kb/a.md"])],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [
         finding({ path: "kb/a.md", rule: "source-changed" }),
         finding({ path: "kb/a.md", rule: "tags-sorted" }),
@@ -224,7 +237,7 @@ describe("applyFixes", () => {
     // When - fixing its source-gone finding
     const fixed = applyFixes({
       bundles: [{ bundleDir: "kb", files: [file] }],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [finding({ path: "kb/a.md", rule: "source-gone" })],
       houseRules: {},
       isDryRun: false,
@@ -256,7 +269,7 @@ describe("applyFixes", () => {
     // When - fixing it
     const fixed = applyFixes({
       bundles: [readBundle(["kb/a.md"])],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [finding({ path: "kb/a.md", rule: "source-gone" })],
       houseRules: {},
       isDryRun: false,
@@ -278,7 +291,7 @@ describe("applyFixes", () => {
     // When - fixing both findings
     const fixed = applyFixes({
       bundles: [readBundle(["kb/a.md"])],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [
         finding({ path: "kb/a.md", rule: "issue-links" }),
         finding({ path: "kb/a.md", rule: "tags-sorted" }),
@@ -312,7 +325,7 @@ describe("applyFixes", () => {
     // When - fixing both findings
     const fixed = applyFixes({
       bundles: [readBundle(["kb/a.md"])],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [
         finding({ path: "kb/a.md", rule: "issue-links" }),
         finding({ path: "kb/a.md", rule: "tags-sorted" }),
@@ -351,7 +364,7 @@ describe("applyFixes", () => {
     // When - fixing both findings
     const fixed = applyFixes({
       bundles: [readBundle(["kb/a.md"])],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [
         finding({ path: "kb/a.md", rule: "issue-links" }),
         finding({ path: "kb/a.md", rule: "tags-sorted" }),
@@ -396,7 +409,7 @@ describe("applyFixes", () => {
     // When - fixing its sources-sorted finding
     const fixed = applyFixes({
       bundles: [readBundle(["kb/a.md"])],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [finding({ path: "kb/a.md", rule: "sources-sorted" })],
       houseRules: { "sources-sorted": "warn" },
       isDryRun: false,
@@ -458,7 +471,7 @@ describe("applyFixes", () => {
           files: [readFile({ filePath: "kb/link.md", text: UNSORTED })],
         },
       ],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [finding({ path: "kb/link.md", rule: "tags-sorted" })],
       houseRules: { "tags-sorted": "warn" },
       isDryRun: false,
@@ -484,7 +497,7 @@ describe("applyFixes", () => {
     try {
       fixed = applyFixes({
         bundles: [readBundle(["kb/a.md", "kb/b.md", "kb/index.md"])],
-        context: buildContext(),
+        ...inContext(buildContext()),
         findings: [
           finding({ path: "kb/a.md", rule: "index-entry-missing" }),
           finding({ path: "kb/b.md", rule: "tags-sorted" }),
@@ -514,6 +527,7 @@ describe("applyFixes", () => {
     const fixed = applyFixes({
       bundles: [readBundle(["kb/a.md", "kb/index.md"])],
       context: buildContext({ bundleDirs: ["kb", "missing"] }),
+      findIndex: () => "kb/index.md",
       findings: [finding({ path: "kb/a.md", rule: "index-entry-missing" })],
       houseRules: { "index-entry-missing": "warn" },
       isDryRun: false,
@@ -523,6 +537,30 @@ describe("applyFixes", () => {
     expect(fixed).toStrictEqual({
       isOk: false,
       reason: expect.stringMatching(/^missing can't be listed: /u) as string,
+    });
+  });
+
+  test("fails when git can't list the indexes the bundles hold", () => {
+    // Given - a record missing from its index, in a folder git left
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("kb/a.md", record(["type: Decision", "title: A"]));
+    const bundles = [readBundle(["kb/a.md", "kb/index.md"])];
+    rmSync(path.join(repo.root, ".git"), { force: true, recursive: true });
+
+    // When - fixing it
+    const fixed = applyFixes({
+      bundles,
+      context: buildContext(),
+      findIndex: () => "kb/index.md",
+      findings: [finding({ path: "kb/a.md", rule: "index-entry-missing" })],
+      houseRules: { "index-entry-missing": "warn" },
+      isDryRun: false,
+    });
+
+    // Then - not fixed, with git's failure
+    expect(fixed).toStrictEqual({
+      isOk: false,
+      reason: expect.stringMatching(/git/u) as string,
     });
   });
 
@@ -538,7 +576,7 @@ describe("applyFixes", () => {
     // When - fixing the stale line
     const fixed = applyFixes({
       bundles: [readBundle(["kb/index.md", "kb/sub/index.md", "kb/sub/x.md"])],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [finding({ path: "kb/sub/x.md", rule: "index-entry-stale" })],
       houseRules: { "index-entry-stale": "warn" },
       isDryRun: false,
@@ -561,8 +599,8 @@ describe("applyFixes", () => {
     expect(repo.read("kb/index.md")).toContain("[New](sub/x.md)");
   });
 
-  test("writes nothing when okf index would leave the judged index alone", () => {
-    // Given - a record whose nearest index okf.exclude leaves out
+  test("lists a record in the index above one okf.exclude leaves out", () => {
+    // Given - a record whose folder's index okf.exclude leaves out
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("kb/sub/index.md", "# Sub\n");
     repo.write("kb/sub/a.md", record(["type: Decision", "title: A"]));
@@ -570,22 +608,27 @@ describe("applyFixes", () => {
     // When - fixing the root index the rule judged
     const fixed = applyFixes({
       bundles: [readBundle(["kb/index.md", "kb/sub/a.md"])],
-      context: buildContext({ excludeGlobs: ["kb/sub/index.md"] }),
+      ...inContext(buildContext({ excludeGlobs: ["kb/sub/index.md"] })),
       findings: [finding({ path: "kb/sub/a.md", rule: "index-entry-missing" })],
       houseRules: { "index-entry-missing": "warn" },
       isDryRun: false,
     });
 
-    // Then - neither index written, the excluded one least of all, and why
+    // Then - the root index written, the excluded one left alone
     expect(fixed).toStrictEqual({
       isOk: true,
       value: {
-        refusals: [
-          "kb/index.md is as okf index would write it, which lists the record in another index, such as one okf.exclude leaves out",
+        refusals: [],
+        written: [
+          {
+            filePath: "kb/index.md",
+            originalText: ROOT_INDEX,
+            text: `${ROOT_INDEX}\n- [A](sub/a.md)\n`,
+          },
         ],
-        written: [],
       },
     });
+    expect(repo.read("kb/sub/index.md")).toBe("# Sub\n");
   });
 
   test("names an index okf index can't read, which lists no record", () => {
@@ -596,7 +639,7 @@ describe("applyFixes", () => {
     // When - fixing it
     const fixed = applyFixes({
       bundles: [readBundle(["kb/index.md", "kb/sub/index.md"])],
-      context: buildContext(),
+      ...inContext(buildContext()),
       findings: [
         finding({ path: "kb/sub/index.md", rule: "index-entry-order" }),
       ],

@@ -8,17 +8,25 @@ import type { HouseRules } from "./house-rules-config.ts";
 import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
 import { buildHouseRules } from "./house-rules.ts";
 
+/** A lister for a bundle that holds no index. */
+const NO_INDEX = (): undefined => undefined;
+
 describe("buildHouseRules", () => {
   test("runs nothing when no rule is turned on", () => {
     // When/Then - no rules
-    expect(buildHouseRules({})).toStrictEqual([]);
+    expect(buildHouseRules({ findIndex: NO_INDEX, rules: {} })).toStrictEqual(
+      []
+    );
   });
 
   test("names each rule turned on, at its level, in code order", () => {
     // When - turning two on
     const rules = buildHouseRules({
-      "tags-count": { level: "error", max: 10, min: 5 },
-      "tags-required": "warn",
+      findIndex: NO_INDEX,
+      rules: {
+        "tags-count": { level: "error", max: 10, min: 5 },
+        "tags-required": "warn",
+      },
     });
 
     // Then - their codes, names and severities
@@ -374,7 +382,10 @@ describe("H013 sources-sorted", () => {
           ],
         },
       ],
-      rules: buildHouseRules({ "sources-sorted": "error" }),
+      rules: buildHouseRules({
+        findIndex: NO_INDEX,
+        rules: { "sources-sorted": "error" },
+      }),
       skipped: [],
     });
 
@@ -424,7 +435,8 @@ describe("H014 issue-links", () => {
         },
       ],
       rules: buildHouseRules({
-        "issue-links": { level: "error", url: ISSUES },
+        findIndex: NO_INDEX,
+        rules: { "issue-links": { level: "error", url: ISSUES } },
       }),
       skipped: [],
     });

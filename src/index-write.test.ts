@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { A, B, C, INDEX_PATH, makeRecord, sync } from "#test/index-sync";
+import {
+  A,
+  B,
+  C,
+  INDEX_PATH,
+  listOnly,
+  makeRecord,
+  sync,
+} from "#test/index-sync";
 
 import { syncIndex } from "./index-sync.ts";
 import {
@@ -192,7 +200,10 @@ describe("syncIndex", () => {
       const text = `${TAG_INDEX_START}\n${TAG_INDEX_END}\n`;
 
       // When - syncing it with b out of scope
-      const synced = sync(text, { records: [B, scoped], scoped: [scoped] });
+      const synced = sync(text, {
+        findIndex: listOnly([scoped]),
+        records: [B, scoped],
+      });
 
       // Then - only the scoped one, its title escaped, its target bracketed
       expect(synced).toBe(
@@ -251,9 +262,9 @@ describe("syncIndex", () => {
       // When - syncing an index with malformed markers
       const result = syncIndex({
         doesExist: () => false,
+        findIndex: listOnly([A]),
         indexPath: INDEX_PATH,
         records: [A],
-        scoped: [A],
         text,
       });
 

@@ -113,7 +113,7 @@ export function runNew(params: {
 
   if (edit === undefined) {
     output.info(
-      `Wrote ${filePath} as a draft. No index.md in its folder or above lists it.`
+      `Wrote ${filePath} as a draft. No index.md its bundle holds, in its folder or above, lists it.`
     );
 
     return EXIT_CODES.ok;
@@ -182,7 +182,7 @@ function previewNew(params: {
 
   if (edit === undefined) {
     output.info(
-      `Would write ${filePath} as a draft. No index.md in its folder or above lists it.`
+      `Would write ${filePath} as a draft. No index.md its bundle holds, in its folder or above, lists it.`
     );
   } else if (isListed) {
     output.info(

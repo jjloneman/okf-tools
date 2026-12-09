@@ -100,9 +100,59 @@ export function isDirectory(directory: string): boolean {
   return existsSync(directory) && statSync(directory).isDirectory();
 }
 
+/**
+ * Whether a path from the repo root is under a dot-path below its bundle,
+ * such as `.drafts/a.md`, which OKF leaves out of the bundle (§3.2).
+ */
+export function isDotPath(params: {
+  /** The bundle's folder from the repo root. @example "docs/decisions" */
+  bundleDir: string;
+  /** The path from the repo root. @example "docs/decisions/.drafts/a.md" */
+  filePath: string;
+}): boolean {
+  const { bundleDir, filePath } = params;
+
+  return path.posix
+    .relative(bundleDir, filePath)
+    .split("/")
+    .some((part) => part.startsWith("."));
+}
+
 /** Whether a path exists and is a file. */
 export function isFile(filePath: string): boolean {
   return existsSync(filePath) && statSync(filePath).isFile();
+}
+
+/**
+ * Whether a bundle holds a file git would track, as `okf check` reads the
+ * bundle: not under a dot-path, not excluded, on disk, and not a symlink
+ * that leads out of the bundle (§3.2).
+ */
+export function isHeldFile(params: {
+  /** The bundle's folder from the repo root. @example "docs/decisions" */
+  bundleDir: string;
+  /** The file's path from the repo root. @example "docs/decisions/a.md" */
+  filePath: string;
+
+  /**
+   * Whether a path from the repo root is left out by `okf.exclude`.
+   *
+   * @example `(filePath) => filePath.endsWith("draft.md")`
+   */
+  isExcluded: (filePath: string) => boolean;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): boolean {
+  const { filePath, isExcluded, repoRoot } = params;
+
+  // Existence first, since following a dangling link throws.
+  return (
+    !isDotPath(params) &&
+    !isExcluded(filePath) &&
+    existsSync(path.join(repoRoot, filePath)) &&
+    isInsideOnDisk(params)
+  );
 }
 
 /**
@@ -449,6 +499,26 @@ function isInsideBundle(params: {
   const { bundleDir, key } = params;
 
   return bundleDir === "." || key.startsWith(`${toPathKey(bundleDir)}/`);
+}
+
+/**
+ * Whether a file a path names lies inside its bundle once symlinks are
+ * followed, since OKF never follows one out of the bundle (§3.2).
+ */
+function isInsideOnDisk(params: {
+  /** The bundle's folder from the repo root. @example "docs/decisions" */
+  bundleDir: string;
+  /** The file's path from the repo root. @example "docs/decisions/a.md" */
+  filePath: string;
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): boolean {
+  const { bundleDir, filePath, repoRoot } = params;
+  const root = realpathSync(path.join(repoRoot, bundleDir));
+  const target = realpathSync(path.join(repoRoot, filePath));
+  const relative = path.relative(root, target);
+
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`);
 }
 
 /**

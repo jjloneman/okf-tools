@@ -8,7 +8,7 @@ import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { findNearestIndex, runIndex, toIndexRecord } from "./index-command.ts";
+import { runIndex, toIndexRecord } from "./index-command.ts";
 import { TAG_INDEX_START } from "./index-write.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -376,12 +376,12 @@ describe("runIndex", () => {
   });
 
   test("refuses an index that's a symlink", () => {
-    // Given - a bundle whose index is linked to a file elsewhere
+    // Given - a bundle whose index is linked to another file in it
     writeBundle();
-    repo.write("elsewhere.md", "# Decisions\n");
+    repo.write("docs/decisions/elsewhere.md", "# Decisions\n");
     const indexPath = path.join(repo.root, "docs/decisions/index.md");
     rmSync(indexPath);
-    symlinkSync("../../elsewhere.md", indexPath);
+    symlinkSync("elsewhere.md", indexPath);
 
     // When - syncing
     const code = syncBundles({ bundleDirs: ["docs/decisions"] });
@@ -391,6 +391,23 @@ describe("runIndex", () => {
     expect(errors).toStrictEqual([
       "docs/decisions/index.md can't be synced: it's a symlink; an index is synced only at its own path",
     ]);
+    expect(repo.read("docs/decisions/elsewhere.md")).toBe("# Decisions\n");
+  });
+
+  test("leaves an index linked out of the bundle alone, as okf check does", () => {
+    // Given - a bundle whose index is linked to a file outside it
+    writeBundle();
+    repo.write("elsewhere.md", "# Decisions\n");
+    const indexPath = path.join(repo.root, "docs/decisions/index.md");
+    rmSync(indexPath);
+    symlinkSync("../../elsewhere.md", indexPath);
+
+    // When - syncing
+    const code = syncBundles({ bundleDirs: ["docs/decisions"] });
+
+    // Then - nothing to sync, the linked file untouched
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(errors).toStrictEqual([]);
     expect(repo.read("elsewhere.md")).toBe("# Decisions\n");
   });
 
@@ -479,38 +496,79 @@ describe("runIndex", () => {
   );
 });
 
-describe("findNearestIndex", () => {
+describe("runIndex's nearest index", () => {
   test.each([
-    {
-      description: "the record's own folder",
-      expected: "docs/decisions/sub/index.md",
-      indexes: ["docs/decisions/index.md", "docs/decisions/sub/index.md"],
-    },
-    {
-      description: "a folder above it, in the bundle",
-      expected: "docs/decisions/index.md",
-      indexes: ["docs/decisions/index.md"],
-    },
-    {
-      description: "no folder up to the bundle, though one above has an index",
-      expected: undefined,
-      indexes: ["docs/index.md"],
-    },
-  ])("finds $description", ({ expected, indexes }) => {
-    // Given - the indexes on disk
-    for (const indexPath of indexes) {
-      repo.write(indexPath, "# Index\n");
-    }
+    { description: "git ignores", gitignore: "docs/decisions/sub/index.md\n" },
+    { description: "okf.exclude matches", excludeGlobs: ["**/sub/index.md"] },
+  ])(
+    "lists a record below an index $description in the index above",
+    ({ excludeGlobs = [], gitignore = "" }) => {
+      // Given - a record under sub/, whose index.md the bundle doesn't hold
+      repo.write(".gitignore", gitignore);
+      repo.write("docs/decisions/index.md", "# Decisions\n");
+      repo.write("docs/decisions/sub/index.md", "# Sub\n");
+      repo.write(
+        "docs/decisions/sub/a.md",
+        indexedRecord({ description: "The first.", title: "A" })
+      );
 
-    // When - finding the index for a record in a subfolder
-    const indexPath = findNearestIndex({
+      // When - syncing
+      const code = syncBundles({
+        bundleDirs: ["docs/decisions"],
+        excludeGlobs,
+      });
+
+      // Then - the index above lists it, and sub/index.md is untouched
+      expect({
+        code,
+        root: repo.read("docs/decisions/index.md"),
+        sub: repo.read("docs/decisions/sub/index.md"),
+      }).toStrictEqual({
+        code: EXIT_CODES.ok,
+        root: "# Decisions\n\n- [A](sub/a.md) - The first.\n",
+        sub: "# Sub\n",
+      });
+    }
+  );
+
+  test.each([
+    { description: "okf.exclude matches", target: "drafts/x.md" },
+    { description: "a dot-folder holds", target: ".hidden/x.md" },
+  ])("keeps a gone link to a path $description", ({ target }) => {
+    // Given - an index linking to a gone file the bundle doesn't hold
+    const text = `# Decisions\n\n- [X](${target}) - Kept.\n`;
+
+    repo.write("docs/decisions/index.md", text);
+
+    // When - syncing, with docs/decisions/drafts excluded
+    const code = syncBundles({
       bundleDirs: ["docs/decisions"],
-      filePath: "docs/decisions/sub/a.md",
-      repoRoot: repo.root,
+      excludeGlobs: ["docs/decisions/drafts"],
     });
 
-    // Then - the nearest one inside the bundle
-    expect(indexPath).toBe(expected);
+    // Then - the line is kept
+    expect({ code, text: repo.read("docs/decisions/index.md") }).toStrictEqual({
+      code: EXIT_CODES.ok,
+      text,
+    });
+  });
+
+  test("never lists a nested bundle's record in the outer index", () => {
+    // Given - a record in a nested bundle with no index of its own
+    repo.write("docs/index.md", "# Docs\n");
+    repo.write(
+      "docs/inner/a.md",
+      indexedRecord({ description: "The first.", title: "A" })
+    );
+
+    // When - syncing both bundles
+    const code = syncBundles({ bundleDirs: ["docs", "docs/inner"] });
+
+    // Then - the outer index stays as it is
+    expect({ code, text: repo.read("docs/index.md") }).toStrictEqual({
+      code: EXIT_CODES.ok,
+      text: "# Docs\n",
+    });
   });
 });
 
