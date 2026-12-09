@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
+import { STAMP_BY } from "#test/records";
 import { draftRecord, record } from "#test/repo";
 
 import { run } from "./cli.ts";
@@ -242,13 +243,7 @@ describe("run as okf --version", () => {
 
 describe.each([
   {
-    args: [
-      "docs/decisions/a.md",
-      "--type",
-      "Decision",
-      "--by",
-      "claude-code/2.2.0",
-    ],
+    args: ["docs/decisions/a.md", "--type", "Decision", "--by", STAMP_BY],
     command: "new",
     expected: /^\[okf\] Wrote docs\/decisions\/a\.md as a draft\. /u,
     setUp: (): void => {
@@ -257,7 +252,7 @@ describe.each([
     usage: "[okf] usage: okf new <record> --type <type> --by <producer>",
   },
   {
-    args: ["docs/decisions/a.md", "--by", "claude-code/2.2.0"],
+    args: ["docs/decisions/a.md", "--by", STAMP_BY],
     command: "deprecate",
     expected: /^\[okf\] Deprecated docs\/decisions\/a\.md\.$/u,
     setUp: (): void => {
@@ -266,7 +261,7 @@ describe.each([
     usage: "[okf] usage: okf deprecate <record>... --by <producer>",
   },
   {
-    args: ["docs/decisions/a.md", "--by", "claude-code/2.2.0"],
+    args: ["docs/decisions/a.md", "--by", STAMP_BY],
     command: "touch",
     expected: /^\[okf\] Re-stamped docs\/decisions\/a\.md at /u,
     setUp: (): void => {

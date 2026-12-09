@@ -9,6 +9,9 @@ import {
   HEAD_SHA,
   PIN,
   PIN_SHA,
+  RELEASES_URL,
+  SIBLINGS_URL,
+  TAGS_URL,
 } from "#test/spec-watch";
 
 import type { SpecPin } from "./pin.ts";
@@ -24,15 +27,6 @@ const SPEC_URL = `${API}/repos/acme/spec/contents/okf/SPEC.md`;
 
 /** The URL of the README in the spec's folder, before any `ref`. */
 const FOLDER_README_URL = `${API}/repos/acme/spec/readme/okf`;
-
-/** The URL of the first page of releases. */
-const RELEASES_URL = `${API}/repos/acme/spec/releases?per_page=100&page=1`;
-
-/** The URL of the owner's newest repos. */
-const SIBLINGS_URL = `${API}/users/acme/repos?sort=created&direction=desc&per_page=100`;
-
-/** The URL of the first page of tags. */
-const TAGS_URL = `${API}/repos/acme/spec/tags?per_page=100&page=1`;
 
 /** The URL of the first page of open pull requests. */
 const PULLS_URL = `${API}/repos/acme/spec/pulls?state=open&per_page=100&page=1`;

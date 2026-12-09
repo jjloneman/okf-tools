@@ -3,17 +3,11 @@ import path from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { forInvocation, INVOCATIONS, useCli } from "#test/cli";
+import { HEAD_LINES } from "#test/records";
 import { draftRecord, record, verifiedRecord } from "#test/repo";
 
 /** The current test's scratch repo, and the lines each run prints. */
 const { errors, infos, repo } = useCli();
-
-/** The frontmatter lines every record here starts with. */
-const HEAD_LINES = [
-  "type: Decision",
-  'title: "B"',
-  "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-] as const;
 
 /** A record signed off by the configured signer and by someone else. */
 const SHARED = record([

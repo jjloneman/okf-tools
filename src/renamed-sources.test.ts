@@ -3,7 +3,8 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { readRenamed as readHistory } from "#test/renamed-sources";
-import { record, useTestRepo } from "#test/repo";
+import { useTestRepo } from "#test/repo";
+import { CITING, CITING_NEW } from "#test/source-history";
 
 import type { FileChange, UnseenCommits } from "./check-engine.ts";
 
@@ -13,16 +14,6 @@ import { markRenamedPaths } from "./renamed-sources.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
-
-/** A record generated in 2026 that cites `src/a.ts`. */
-const CITING = record([
-  "type: Decision",
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-  "sources: [{ resource: ../src/a.ts }]",
-]);
-
-/** The same record, citing `src/lib/a.ts` with the same stamp. */
-const CITING_NEW = CITING.replace("../src/a.ts", "../src/lib/a.ts");
 
 /** A cited path's history once git removed it, uncommitted. */
 const GONE_HISTORY: readonly FileChange[] = [{ at: 0, commit: undefined }];

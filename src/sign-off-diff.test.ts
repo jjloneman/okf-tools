@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { SIGNED_AT } from "#test/records";
 import {
   draftRecord,
   record,
@@ -23,6 +24,20 @@ const FILE_PATH = "docs/decisions/a.md";
 /** Where a moved record ends up. */
 const MOVED_PATH = "docs/decisions/c.md";
 
+/**
+ * Commit each text of a record in turn; an empty one deletes it.
+ */
+function commitHistory(history: readonly string[]): void {
+  history.forEach((text) => {
+    if (text === "") {
+      repo.git("rm", "--quiet", FILE_PATH);
+      repo.commitAll("delete");
+    } else {
+      writeAndCommit(text);
+    }
+  });
+}
+
 /** Read the diff for the record on disk. */
 function readDiff(): ReturnType<typeof readSignOffDiff> {
   return readSignOffDiff({
@@ -40,23 +55,6 @@ function readMovedDiff(): ReturnType<typeof readSignOffDiff> {
     repoRoot: repo.root,
     text: repo.read(MOVED_PATH),
     verifiedBy: VERIFIED_BY,
-  });
-}
-
-/** The sign-off time most tests use. */
-const SIGNED_AT = "2026-10-02T13:30:00Z";
-
-/**
- * Commit each text of a record in turn; an empty one deletes it.
- */
-function commitHistory(history: readonly string[]): void {
-  history.forEach((text) => {
-    if (text === "") {
-      repo.git("rm", "--quiet", FILE_PATH);
-      repo.commitAll("delete");
-    } else {
-      writeAndCommit(text);
-    }
   });
 }
 

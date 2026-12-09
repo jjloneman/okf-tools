@@ -3,12 +3,12 @@ import { describe, expect, test } from "vitest";
 
 import {
   changeCited,
-  CITING,
   MODULE,
   readImportOnly,
   writeHelpers,
 } from "#test/import-only";
 import { record, useTestRepo } from "#test/repo";
+import { CITING } from "#test/source-history";
 
 import type { FileChange, UnseenCommits } from "./check-engine.ts";
 

@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
+import { ROOT_INDEX } from "#test/records";
 import { record, useTestRepo } from "#test/repo";
 
 import { runCheck } from "./check.ts";
@@ -28,7 +29,7 @@ const { repo } = useTestRepo();
 describe("runCheck when git can't read a record's past frontmatter", () => {
   test("says so, and skips the record", () => {
     // Given - a record, then its source changed
-    repo.write("kb/index.md", '---\nokf_version: "0.3"\n---\n# KB\n');
+    repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
     repo.write(
       "kb/a.md",

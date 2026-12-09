@@ -1,11 +1,12 @@
 import { chmodSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import { record, useTestRepo, verifiedRecord } from "#test/repo";
+import { useClock, useOutput } from "#test/output";
+import { DRAFT_RECORD, STAMP_AT, STAMP_BY } from "#test/records";
+import { isRoot, record, useTestRepo, verifiedRecord } from "#test/repo";
 
 import type { DeprecateOptions } from "./options/deprecate.ts";
-import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { runDeprecate } from "./deprecate.ts";
@@ -14,56 +15,20 @@ import { EXIT_CODES } from "./exit-codes.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** The time the fake clock is set to, so every `generated.at` reads it. */
-const AT = "2026-11-25T10:00:00Z";
+/** The lines each run prints, emptied before each test, and their output. */
+const { errors, infos, output } = useOutput();
 
-/** The producer each run is given as its `by`, written as `generated.by`. */
-const BY = "claude-code/2.2.0";
+useClock(STAMP_AT);
 
-/** A fabricated draft. */
-const DRAFT = record([
-  "type: Decision",
-  "status: draft",
-  "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-]);
-
-/** The draft, deprecated now by `BY`. */
+/** The draft, deprecated now by `STAMP_BY`. */
 const DEPRECATED = record([
   "type: Decision",
   "status: deprecated",
-  `generated: { by: ${BY}, at: ${AT} }`,
+  `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
 ]);
 
 /** A fabricated record whose `status` is a list, which deprecate refuses. */
 const REFUSED = record(["type: Decision", "status: [stable]"]);
-
-/** Root can write a read-only file, so the write can't fail for it. */
-const isRoot = process.getuid?.() === 0;
-
-/** The run's error lines, cleared before each test. */
-let errors: string[];
-
-/** The run's info and data lines, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.useFakeTimers({ now: new Date(AT), toFake: ["Date"] });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-/** An output that collects its lines, with no prefix. */
-function collectOutput(): Output {
-  return {
-    data: (text) => infos.push(text),
-    error: (message) => errors.push(message),
-    info: (message) => infos.push(message),
-  };
-}
 
 /** Run `okf deprecate` over two bundles, from `cwd` (the repo root). */
 function deprecate(
@@ -79,7 +44,7 @@ function deprecate(
     bundleDirs: ["docs/decisions", "docs/references"],
     cwd,
     excludeGlobs: [],
-    output: collectOutput(),
+    output,
     repoRoot: repo.root,
   };
 
@@ -87,7 +52,7 @@ function deprecate(
     context,
     options: {
       bundles: [],
-      by: BY,
+      by: STAMP_BY,
       isDryRun: false,
       recordPaths: ["docs/decisions/a.md"],
       supersededBy: undefined,
@@ -99,7 +64,7 @@ function deprecate(
 describe("runDeprecate", () => {
   test("deprecates each record, and says so", () => {
     // Given - a draft and a signed-off record
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
     repo.write(
       "docs/decisions/b.md",
       verifiedRecord({ by: "human:jjloneman", title: "B" })
@@ -123,7 +88,7 @@ describe("runDeprecate", () => {
         "type: Decision",
         'title: "B"',
         "status: deprecated",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
         "verified: { by: human:jjloneman, at: 2026-10-02T13:30:00Z }",
       ])
     );
@@ -131,8 +96,8 @@ describe("runDeprecate", () => {
 
   test("names the replacement from the bundle root", () => {
     // Given - a draft, and the record that replaces it in a subfolder
-    repo.write("docs/decisions/a.md", DRAFT);
-    repo.write("docs/decisions/new/b.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
+    repo.write("docs/decisions/new/b.md", DRAFT_RECORD);
 
     // When - deprecating it from the bundle, naming the replacement
     const code = deprecate({
@@ -151,7 +116,7 @@ describe("runDeprecate", () => {
         "type: Decision",
         "status: deprecated",
         "superseded_by: /new/b.md",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
       ])
     );
   });
@@ -182,8 +147,8 @@ describe("runDeprecate", () => {
     },
   ])("refuses $description", ({ reason, supersededBy }) => {
     // Given - a draft in each bundle
-    repo.write("docs/decisions/a.md", DRAFT);
-    repo.write("docs/references/c.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
+    repo.write("docs/references/c.md", DRAFT_RECORD);
     repo.write("docs/decisions/notes.md", "# Notes\n");
 
     // When - deprecating it with the replacement
@@ -192,12 +157,12 @@ describe("runDeprecate", () => {
     // Then - refused, nothing written
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual([reason]);
-    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
   });
 
   test("writes nothing when any record refuses", () => {
     // Given - a draft, and a record deprecate refuses
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
     repo.write("docs/decisions/b.md", REFUSED);
 
     // When - deprecating both
@@ -212,7 +177,7 @@ describe("runDeprecate", () => {
       "Nothing was written.",
     ]);
     expect(infos).toStrictEqual([]);
-    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
     expect(repo.read("docs/decisions/b.md")).toBe(REFUSED);
   });
 
@@ -244,7 +209,7 @@ describe("runDeprecate", () => {
 
   test("refuses a --by that isn't an actor", () => {
     // Given - a draft
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
 
     // When - deprecating it by a name with a space
     const code = deprecate({ by: "claude code" });
@@ -254,12 +219,12 @@ describe("runDeprecate", () => {
     expect(errors).toStrictEqual([
       '"claude code" isn\'t an actor a record can hold, such as human:jjloneman.',
     ]);
-    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
   });
 
   test.skipIf(isRoot)("says so when a record can't be written", () => {
     // Given - a draft no one can write
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
     const filePath = path.join(repo.root, "docs/decisions/a.md");
     chmodSync(filePath, 0o444);
 
@@ -274,7 +239,7 @@ describe("runDeprecate", () => {
           /^Couldn't write docs\/decisions\/a\.md: EACCES[^\n]*\nNo files changed\.$/u
         ),
       ]);
-      expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+      expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
     } finally {
       chmodSync(filePath, 0o644);
     }
@@ -282,8 +247,8 @@ describe("runDeprecate", () => {
 
   test("--dry-run prints the edit a real run makes, and writes nothing", () => {
     // Given - a draft and the record that replaces it
-    repo.write("docs/decisions/a.md", DRAFT);
-    repo.write("docs/decisions/b.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
+    repo.write("docs/decisions/b.md", DRAFT_RECORD);
 
     // When - deprecating it as a dry run
     const code = deprecate({
@@ -303,11 +268,11 @@ describe("runDeprecate", () => {
         "-generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
         "+status: deprecated",
         "+superseded_by: /b.md",
-        `+generated: { by: ${BY}, at: ${AT} }`,
+        `+generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
       ].join("\n"),
       "Would deprecate docs/decisions/a.md, superseded by /b.md.",
       "Dry run: nothing was written.",
     ]);
-    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
   });
 });

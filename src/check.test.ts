@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useCheck } from "#test/check";
+import { CONCEPT_A, ROOT_INDEX } from "#test/records";
 import { record, VERIFIED_BY, verifiedRecord } from "#test/repo";
 
 import type { CheckFinding, CheckReport } from "./check-engine.ts";
@@ -13,12 +14,6 @@ import { EXIT_CODES } from "./exit-codes.ts";
 
 /** The current test's scratch repo and `okf check` runner. */
 const { check, data, errors, infos, repo } = useCheck();
-
-/** A valid root `index.md`. */
-const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
-
-/** A record no rule finds anything in. */
-const CONCEPT = record(["type: Decision", 'title: "A"']);
 
 /** What `--changed` says when there's no base branch to diff against. */
 const NO_BASE =
@@ -132,7 +127,7 @@ describe("runCheck", () => {
   test("checks each Markdown file git would track, by its own bundle", () => {
     // Given - a bundle with a nested bundle, and files it must pass over
     repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("kb/a.md", CONCEPT);
+    repo.write("kb/a.md", CONCEPT_A);
     repo.write("kb/log.md", "# Log\n\n## May 1\n");
     repo.write("kb/notes.txt", "not Markdown\n");
     repo.write("kb/drafts/x.md", "# Excluded\n");
@@ -169,7 +164,7 @@ describe("runCheck", () => {
 
   test("prints the report as JSON data", () => {
     // Given - a bundle with no root index.md
-    repo.write("kb/a.md", CONCEPT);
+    repo.write("kb/a.md", CONCEPT_A);
 
     // When - checking it as JSON
     const code = check({ format: "json" });
@@ -293,7 +288,7 @@ describe("runCheck", () => {
   test("passes a clean bundle under --strict", () => {
     // Given - a bundle no rule finds anything in
     repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("kb/a.md", CONCEPT);
+    repo.write("kb/a.md", CONCEPT_A);
 
     // When - checking it strictly
     const code = check({ isStrict: true });
@@ -328,7 +323,7 @@ describe("runCheck", () => {
     // Given - a signed-off record on main, and a branch that edits its body
     // without re-stamping it, beside a draft and a file it leaves alone
     repo.write("kb/a.md", SIGNED);
-    repo.write("kb/b.md", CONCEPT);
+    repo.write("kb/b.md", CONCEPT_A);
     repo.commitAll("add the records");
     repo.git("switch", "--quiet", "-c", "edit");
     repo.write("kb/a.md", `${SIGNED}\nA new paragraph.\n`);
@@ -388,7 +383,7 @@ describe("runCheck", () => {
     // Given - a record staged in a repo whose branch has no commit yet
     repo.git("update-ref", "-d", "HEAD");
     repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("kb/a.md", CONCEPT);
+    repo.write("kb/a.md", CONCEPT_A);
     repo.git("add", "--all");
 
     // When - checking it
@@ -404,10 +399,10 @@ describe("runCheck", () => {
   test("skips and fails on a changed record the base can't be read for", () => {
     // Given - a record changed since main, whose base copy git has lost
     repo.write("kb/index.md", ROOT_INDEX);
-    repo.write("kb/a.md", CONCEPT);
+    repo.write("kb/a.md", CONCEPT_A);
     repo.commitAll("add a");
     const blob = repo.git("rev-parse", "main:kb/a.md").trim();
-    repo.write("kb/a.md", `${CONCEPT}\nMore.\n`);
+    repo.write("kb/a.md", `${CONCEPT_A}\nMore.\n`);
     rmSync(
       path.join(repo.root, ".git/objects", blob.slice(0, 2), blob.slice(2))
     );

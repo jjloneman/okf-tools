@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { FakeRoute } from "#test/spec-watch";
 
-import { API, createFakeFetch, PIN } from "#test/spec-watch";
+import { API, createFakeFetch, PIN, SIBLINGS_URL } from "#test/spec-watch";
 
 import type { GitHubClient } from "./github.ts";
 import type { Notice } from "./notices.ts";
@@ -13,9 +13,6 @@ import {
   readPublicCandidates,
   readSiblingHomes,
 } from "./homes.ts";
-
-/** The URL of the owner's newest repos. */
-const SIBLINGS_URL = `${API}/users/acme/repos?sort=created&direction=desc&per_page=100`;
 
 /** When the fabricated pin's commit landed. */
 const SINCE = Date.parse("2026-08-21T10:00:00Z");

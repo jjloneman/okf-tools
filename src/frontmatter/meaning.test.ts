@@ -1,25 +1,19 @@
 import { describe, expect, test } from "vitest";
 import { parseDocument } from "yaml";
 
-import { VERIFIED_BY } from "#test/repo";
+import { SIGNED_AT, VERIFIED_BY, VERIFY_OPTIONS } from "#test/records";
 
 import { checkMeaning } from "./meaning.ts";
-
-/** The time the sign-off writes as `verified.at`. */
-const AT = "2026-10-02T13:30:00Z";
-
-/** The sign-off each test checks the meaning of: `VERIFIED_BY` at `AT`. */
-const VERIFY_OPTIONS = { at: AT, verifiedBy: VERIFIED_BY };
 
 describe("checkMeaning", () => {
   test.each([
     {
       description: "the draft left as it was",
-      edited: `status: draft\nverified: { by: ${VERIFIED_BY}, at: ${AT} }\ntitle: T`,
+      edited: `status: draft\nverified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\ntitle: T`,
     },
     {
       description: "another field changed",
-      edited: `status: stable\nverified: { by: ${VERIFIED_BY}, at: ${AT} }\ntitle: U`,
+      edited: `status: stable\nverified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\ntitle: U`,
     },
   ])("names a result with $description", ({ edited }) => {
     // Given - a draft, and an edited version that means something else
@@ -47,7 +41,7 @@ describe("checkMeaning", () => {
     // Given - a null, and an edit that made it the empty string
     const doc = parseDocument("a:\nstatus: stable", { schema: "failsafe" });
     const editedDoc = parseDocument(
-      `a: ''\nstatus: stable\nverified: { by: ${VERIFIED_BY}, at: ${AT} }`,
+      `a: ''\nstatus: stable\nverified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
       { schema: "failsafe" }
     );
 

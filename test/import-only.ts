@@ -12,14 +12,7 @@ import type { TestRepo } from "./repo.ts";
 import { readCheckedFile } from "../src/check-engine.ts";
 import { readSourceHistory } from "../src/check-history.ts";
 import { readSourcePaths } from "../src/source-rules.ts";
-import { record } from "./repo.ts";
-
-/** A record generated in 2026 that cites `src/a.ts`. */
-export const CITING: string = record([
-  "type: Decision",
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-  "sources: [{ resource: ../src/a.ts }]",
-]);
+import { CITING } from "./source-history.ts";
 
 /** When the first dated commit is made, in seconds since the epoch. */
 const FIRST_COMMIT_AT = 1_790_000_000;

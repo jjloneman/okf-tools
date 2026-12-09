@@ -1,29 +1,17 @@
 import { describe, expect, test } from "vitest";
 
+import {
+  NEW_STAMP,
+  OLD_STAMP,
+  record,
+  STAMP_AT,
+  STAMP_BY,
+} from "#test/records";
+
 import { deprecateRecord } from "./deprecate.ts";
-
-/** The time each deprecation re-stamps `generated.at` to. */
-const AT = "2026-11-25T10:00:00Z";
-
-/** The producer each deprecation re-stamps `generated.by` to. */
-const BY = "claude-code/2.2.0";
-
-/** The `generated` mapping a deprecation writes, from `BY` and `AT`. */
-const NEW = `{ by: ${BY}, at: ${AT} }`;
-
-/** The `generated` mapping a record holds before it's deprecated. */
-const OLD = "{ by: claude-code/2.1.0, at: 2026-10-01T15:00:00Z }";
 
 /** The `verified` line of a record signed off before it's deprecated. */
 const SIGNED = "verified: { by: human:a, at: 2026-10-02T13:30:00Z }";
-
-/** A record body that follows the frontmatter. */
-const BODY = "\n# Title\n\nBody text.\n";
-
-/** Build a fabricated record from its frontmatter lines. */
-function record(frontmatter: readonly string[]): string {
-  return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
-}
 
 describe("deprecateRecord", () => {
   test.each([
@@ -31,10 +19,15 @@ describe("deprecateRecord", () => {
       after: [
         "type: Decision",
         "status: deprecated",
-        `generated: ${NEW}`,
+        `generated: ${NEW_STAMP}`,
         SIGNED,
       ],
-      before: ["type: Decision", "status: stable", `generated: ${OLD}`, SIGNED],
+      before: [
+        "type: Decision",
+        "status: stable",
+        `generated: ${OLD_STAMP}`,
+        SIGNED,
+      ],
       description: "a signed-off record, keeping its sign-off",
       supersededBy: undefined,
     },
@@ -43,16 +36,16 @@ describe("deprecateRecord", () => {
         "type: Decision",
         "status: deprecated",
         "superseded_by: /b.md",
-        `generated: ${NEW}`,
+        `generated: ${NEW_STAMP}`,
       ],
-      before: ["type: Decision", "status: draft", `generated: ${OLD}`],
+      before: ["type: Decision", "status: draft", `generated: ${OLD_STAMP}`],
       description: "a draft with a replacement, after its status",
       supersededBy: "/b.md",
     },
     {
       after: [
         "type: Decision",
-        `generated: ${NEW}`,
+        `generated: ${NEW_STAMP}`,
         "status: deprecated",
         "superseded_by: /b.md",
       ],
@@ -64,12 +57,12 @@ describe("deprecateRecord", () => {
       after: [
         "status: deprecated",
         "superseded_by: /c.md",
-        `generated: ${NEW}`,
+        `generated: ${NEW_STAMP}`,
       ],
       before: [
         "status: deprecated",
         "superseded_by: /b.md",
-        `generated: ${OLD}`,
+        `generated: ${OLD_STAMP}`,
       ],
       description: "a deprecated record, renaming its replacement",
       supersededBy: "/c.md",
@@ -79,7 +72,12 @@ describe("deprecateRecord", () => {
     const text = record(before);
 
     // When - deprecating it
-    const result = deprecateRecord({ at: AT, by: BY, supersededBy, text });
+    const result = deprecateRecord({
+      at: STAMP_AT,
+      by: STAMP_BY,
+      supersededBy,
+      text,
+    });
 
     // Then - deprecated and re-stamped, nothing else changed
     expect(result).toStrictEqual({ isOk: true, text: record(after) });
@@ -91,8 +89,8 @@ describe("deprecateRecord", () => {
 
     // When - deprecating it
     const result = deprecateRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       supersededBy: undefined,
       text,
     });
@@ -107,12 +105,12 @@ describe("deprecateRecord", () => {
 
   test("refuses what writeFields refuses", () => {
     // Given - a record whose status is a list
-    const text = record(["status: [stable]", `generated: ${OLD}`]);
+    const text = record(["status: [stable]", `generated: ${OLD_STAMP}`]);
 
     // When - deprecating it
     const result = deprecateRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       supersededBy: undefined,
       text,
     });

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { MAIN_REF } from "#test/sign-off";
+
 import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
@@ -14,9 +16,6 @@ const OPEN: PullHead = {
   repo: "acme/kb",
   sha: "4c2a",
 };
-
-/** The commit the signer list is read at. */
-const SHA = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c";
 
 /** A client whose default branch holds the file, and whose access is set. */
 function clientWith(params: {
@@ -33,7 +32,7 @@ function clientWith(params: {
   const refs: string[] = [];
 
   return {
-    readBranchCommit: () => Promise.resolve({ isOk: true, value: SHA }),
+    readBranchCommit: () => Promise.resolve({ isOk: true, value: MAIN_REF }),
     readFile: ({ ref }) => {
       refs.push(ref);
 
@@ -109,7 +108,7 @@ describe("checkSigner", () => {
 
     // Then - their actor, read at the commit
     expect(signer).toStrictEqual({ isOk: true, value: "human:jj" });
-    expect(client.refs).toStrictEqual([SHA]);
+    expect(client.refs).toStrictEqual([MAIN_REF]);
   });
 
   test.each([

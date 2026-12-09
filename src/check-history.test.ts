@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { record, useTestRepo } from "#test/repo";
+import { CITING, commitAtTime, readSubject } from "#test/source-history";
 
 import type { FileChange, UnseenCommits } from "./check-engine.ts";
 
@@ -14,13 +15,6 @@ import { readSourcePaths } from "./source-rules.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
-
-/** A record generated in 2026 that cites `src/a.ts`. */
-const CITING = record([
-  "type: Decision",
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-  "sources: [{ resource: ../src/a.ts }]",
-]);
 
 /** A record's unseen commits, each commit named by its subject. */
 type NamedUnseen = {
@@ -42,35 +36,19 @@ type NamedUnseen = {
   unseen: string[];
 };
 
-/**
- * Commit everything in the scratch repo, authored and committed at a time,
- * as a rebase or a back-dated commit leaves it.
- */
-function commitAt(params: {
-  /** When it was authored and committed. @example "2026-10-05T15:00:00Z" */
-  at: string;
-
-  /** The commit message. @example "edit a" */
-  message: string;
-}): void {
-  const { at, message } = params;
-
-  repo.git("add", "--all");
-  execFileSync("git", ["commit", "--quiet", "-m", message], {
-    cwd: repo.root,
-    env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-}
-
 /** Name each of a record's unseen commits by its subject. */
 function nameUnseen(unseen: UnseenCommits): NamedUnseen {
   const { hasUncommittedStamp, lastSeen } = unseen;
 
   return {
     hasUncommittedStamp,
-    lastSeen: lastSeen === undefined ? undefined : readSubject(lastSeen.hash),
-    unseen: [...unseen.unseen].map((hash) => readSubject(hash)).sort(),
+    lastSeen:
+      lastSeen === undefined
+        ? undefined
+        : readSubject({ hash: lastSeen.hash, repo }),
+    unseen: [...unseen.unseen]
+      .map((hash) => readSubject({ hash, repo }))
+      .sort(),
   };
 }
 
@@ -136,11 +114,6 @@ function readHistoryOf(params: {
       [...unseen].map(([filePath, commits]) => [filePath, nameUnseen(commits)])
     ),
   };
-}
-
-/** Read a commit's subject. */
-function readSubject(hash: string): string {
-  return repo.git("log", "-1", "--format=%s", hash).trim();
 }
 
 describe("readSourceHistory", () => {
@@ -241,9 +214,13 @@ describe("readSourceHistory", () => {
     repo.write("kb/a.md", CITING);
     repo.commitAll("add the record");
     repo.write("src/a.ts", "a2\n");
-    commitAt({ at: "2026-10-05T15:00:00Z", message: "edit a" });
+    commitAtTime({ at: "2026-10-05T15:00:00Z", message: "edit a", repo });
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-05T15:00:01Z", message: "re-stamp the record" });
+    commitAtTime({
+      at: "2026-10-05T15:00:01Z",
+      message: "re-stamp the record",
+      repo,
+    });
 
     // When - reading its history
     const read = readHistoryOf({ records: ["kb/a.md"] });
@@ -261,13 +238,21 @@ describe("readSourceHistory", () => {
     // on main, then merged with a merge commit
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-09-01T15:00:00Z", message: "add the record" });
+    commitAtTime({
+      at: "2026-09-01T15:00:00Z",
+      message: "add the record",
+      repo,
+    });
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("src/a.ts", "a2\n");
-    commitAt({ at: "2026-09-02T15:00:00Z", message: "edit a" });
+    commitAtTime({ at: "2026-09-02T15:00:00Z", message: "edit a", repo });
     repo.git("switch", "--quiet", "main");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-03T15:00:00Z", message: "re-stamp the record" });
+    commitAtTime({
+      at: "2026-10-03T15:00:00Z",
+      message: "re-stamp the record",
+      repo,
+    });
     repo.git("merge", "--quiet", "--no-ff", "--no-edit", "side");
 
     // When - reading its history
@@ -302,15 +287,23 @@ describe("readSourceHistory", () => {
       repo.write("src/a.ts", "a\n");
       repo.write("notes.txt", "one\n");
       repo.write("kb/a.md", CITING);
-      commitAt({ at: "2026-10-01T16:00:00Z", message: "add the record" });
+      commitAtTime({
+        at: "2026-10-01T16:00:00Z",
+        message: "add the record",
+        repo,
+      });
       repo.git("switch", "--quiet", "-c", "side");
       repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
       repo.write("notes.txt", "side\n");
-      commitAt({ at: "2026-10-03T16:00:00Z", message: "re-stamp the record" });
+      commitAtTime({
+        at: "2026-10-03T16:00:00Z",
+        message: "re-stamp the record",
+        repo,
+      });
       repo.git("switch", "--quiet", "main");
       repo.write("src/a.ts", "a2\n");
       repo.write("notes.txt", "main\n");
-      commitAt({ at: "2026-10-02T15:00:00Z", message: "edit a" });
+      commitAtTime({ at: "2026-10-02T15:00:00Z", message: "edit a", repo });
       expect(() => repo.git(...start)).toThrow(/conflict/iu);
 
       // When - reading its history while it's stopped, then once it's
@@ -346,13 +339,21 @@ describe("readSourceHistory", () => {
     // source, merged into main with only the side's edit to the record
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-10-01T16:00:00Z", message: "add the record" });
+    commitAtTime({
+      at: "2026-10-01T16:00:00Z",
+      message: "add the record",
+      repo,
+    });
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-03T16:00:00Z", message: "re-stamp the record" });
+    commitAtTime({
+      at: "2026-10-03T16:00:00Z",
+      message: "re-stamp the record",
+      repo,
+    });
     repo.git("switch", "--quiet", "main");
     repo.write("src/a.ts", "a2\n");
-    commitAt({ at: "2026-10-02T15:00:00Z", message: "edit a" });
+    commitAtTime({ at: "2026-10-02T15:00:00Z", message: "edit a", repo });
     repo.git("merge", "--quiet", "--no-ff", "--no-edit", "side");
 
     // When - reading its history

@@ -1,13 +1,12 @@
 import { describe, expect, test } from "vitest";
 
+import { record } from "#test/records";
+
 import type { FormatRecordParams } from "./format.ts";
 
 import { checkFormatted, formatRecord, orderKeyNames } from "./format.ts";
 import { parseFrontmatter } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";
-
-/** A record body that follows the frontmatter. */
-const BODY = "\n# Title\n\nBody text.\n";
 
 /** How a refusal's reason ends when it asks for a hand fix. */
 const HAND_EDIT_HINT = "fix the record by hand";
@@ -21,11 +20,6 @@ const NO_FIXES: Omit<FormatRecordParams, "text"> = {
 
 /** The order the tests put keys in. */
 const ORDER = ["type", "title", "tags"] as const;
-
-/** Build a fabricated record from its frontmatter lines. */
-function record(frontmatter: readonly string[]): string {
-  return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
-}
 
 describe("formatRecord", () => {
   test.each([

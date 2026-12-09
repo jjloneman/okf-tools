@@ -5,6 +5,10 @@
  *   so a test can never reach the real network.
  *
  * - Every repo, SHA, and title here is made up.
+ *
+ * - An exported text built from other names is a `String.raw` template, so
+ *   it keeps the `string` annotation `isolatedDeclarations` needs, which lint
+ *   drops from a plain template.
  */
 import type { SpecPin } from "../scripts/spec-watch/pin.ts";
 
@@ -111,6 +115,18 @@ export const PIN: SpecPin = {
   sha: PIN_SHA,
   version: "0.2",
 };
+
+/** The URL of the first page of the fabricated spec's releases. */
+export const RELEASES_URL: string = String.raw`${API}/repos/acme/spec/releases?per_page=100&page=1`;
+
+/** The URL of the fabricated spec's owner's newest repos. */
+export const SIBLINGS_URL: string = String.raw`${API}/users/acme/repos?sort=created&direction=desc&per_page=100`;
+
+/** The URL of the first page of the fabricated spec's tags. */
+export const TAGS_URL: string = String.raw`${API}/repos/acme/spec/tags?per_page=100&page=1`;
+
+/** A fabricated secret ntfy topic. */
+export const TOPIC = "fake-topic-0123";
 
 /** Build a fake `fetch` that answers only the given routes. */
 export function createFakeFetch(routes: FakeRoute[]): FakeFetch {

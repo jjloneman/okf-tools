@@ -4,6 +4,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { useCli } from "#test/cli";
+import { COMMAND, PACKAGE_ENTRY } from "#test/init";
 import { unwrap } from "#test/repo";
 
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -19,12 +20,6 @@ import {
 const { errors, infos, repo, runOkf } = useCli(
   '{ "okf": { "bundles": ["docs/decisions"] } }\n'
 );
-
-/** An `okf` entry outside the repo, so the hook runs the package's bin. */
-const PACKAGE_ENTRY = "/elsewhere/node_modules/okf/dist/okf-bin.js";
-
-/** The command `okf init` writes for the package's bin. */
-const COMMAND = `if [ -x "$CLAUDE_PROJECT_DIR"/node_modules/.bin/okf ]; then "$CLAUDE_PROJECT_DIR"/node_modules/.bin/okf hook; fi ${HOOK_MARKER}`;
 
 /** The entry `okf init` writes to a settings file that has no okf hook. */
 const ENTRY = {

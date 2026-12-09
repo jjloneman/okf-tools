@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
+import { ROOT_INDEX } from "#test/records";
 import { record, useTestRepo } from "#test/repo";
 
 import { runCheck } from "./check.ts";
@@ -29,7 +30,7 @@ describe("runCheck when git can't place a source's commits", () => {
   test("says so, and skips the record", () => {
     // Given - a record, then its source changed on a branch merged back with
     // a merge commit, and uncommitted changes to a second source
-    repo.write("kb/index.md", '---\nokf_version: "0.3"\n---\n# KB\n');
+    repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
     repo.write("src/b.ts", "b\n");
     repo.write(

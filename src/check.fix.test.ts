@@ -3,7 +3,8 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useCheck } from "#test/check";
-import { record } from "#test/repo";
+import { ROOT_INDEX } from "#test/records";
+import { isRoot, record } from "#test/repo";
 
 import type { CheckReport } from "./check-engine.ts";
 import type { HouseRules } from "./house-rules-config.ts";
@@ -12,9 +13,6 @@ import { EXIT_CODES } from "./exit-codes.ts";
 
 /** The current test's scratch repo and `okf check` runner. */
 const { check, data, errors, infos, repo } = useCheck();
-
-/** A valid root `index.md`. */
-const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
 
 describe("runCheck --fix", () => {
   /** Every fixable house rule, turned on. */
@@ -355,34 +353,31 @@ describe("runCheck --fix", () => {
     expect(infos).toStrictEqual(expected);
   });
 
-  test.skipIf(process.getuid?.() === 0)(
-    "fails, writing nothing, when a write fails",
-    () => {
-      // Given - two records to fix, the second read-only
-      repo.write("kb/index.md", ROOT_INDEX);
-      repo.write("kb/a.md", record(["type: Decision", "tags: [b, a]"]));
-      repo.write("kb/b.md", record(["type: Decision", "tags: [d, c]"]));
-      chmodSync(path.join(repo.root, "kb/b.md"), 0o444);
+  test.skipIf(isRoot)("fails, writing nothing, when a write fails", () => {
+    // Given - two records to fix, the second read-only
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("kb/a.md", record(["type: Decision", "tags: [b, a]"]));
+    repo.write("kb/b.md", record(["type: Decision", "tags: [d, c]"]));
+    chmodSync(path.join(repo.root, "kb/b.md"), 0o444);
 
-      // When - checking with --fix
-      let code: number;
+    // When - checking with --fix
+    let code: number;
 
-      try {
-        code = check({ houseRules: { "tags-sorted": "error" }, isFix: true });
-      } finally {
-        chmodSync(path.join(repo.root, "kb/b.md"), 0o644);
-      }
-
-      // Then - a failure naming the file, the first restored
-      expect(code).toBe(EXIT_CODES.failure);
-      expect(errors).toStrictEqual([
-        expect.stringMatching(
-          /^Couldn't write kb\/b\.md: .*\nNo files changed\.$/su
-        ),
-      ]);
-      expect(repo.read("kb/a.md")).toBe(
-        record(["type: Decision", "tags: [b, a]"])
-      );
+    try {
+      code = check({ houseRules: { "tags-sorted": "error" }, isFix: true });
+    } finally {
+      chmodSync(path.join(repo.root, "kb/b.md"), 0o644);
     }
-  );
+
+    // Then - a failure naming the file, the first restored
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(errors).toStrictEqual([
+      expect.stringMatching(
+        /^Couldn't write kb\/b\.md: .*\nNo files changed\.$/su
+      ),
+    ]);
+    expect(repo.read("kb/a.md")).toBe(
+      record(["type: Decision", "tags: [b, a]"])
+    );
+  });
 });

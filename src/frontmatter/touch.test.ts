@@ -1,39 +1,33 @@
 import { describe, expect, test } from "vitest";
 
+import {
+  BODY,
+  NEW_STAMP,
+  OLD_STAMP,
+  record,
+  STAMP_AT,
+  STAMP_BY,
+} from "#test/records";
+
 import { touchRecord } from "./touch.ts";
-
-/** The time each re-stamp writes as `generated.at`. */
-const AT = "2026-11-25T10:00:00Z";
-
-/** The producer each re-stamp writes as `generated.by`. */
-const BY = "claude-code/2.2.0";
-
-/** The `generated` mapping a record holds before it's re-stamped. */
-const OLD = "{ by: claude-code/2.1.0, at: 2026-10-01T15:00:00Z }";
-
-/** The `generated` mapping a re-stamp writes, from `BY` and `AT`. */
-const NEW = `{ by: ${BY}, at: ${AT} }`;
-
-/** A record body that follows the frontmatter. */
-const BODY = "\n# Title\n\nBody text.\n";
 
 /** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "edit the record by hand";
 
-/** Build a fabricated record from its frontmatter lines. */
-function record(frontmatter: readonly string[]): string {
-  return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
-}
-
 describe("touchRecord", () => {
   test.each([
     {
-      after: ["type: Decision", "status: draft", `generated: ${NEW}`],
-      before: ["type: Decision", "status: draft", `generated: ${OLD}`],
+      after: ["type: Decision", "status: draft", `generated: ${NEW_STAMP}`],
+      before: ["type: Decision", "status: draft", `generated: ${OLD_STAMP}`],
       description: "an inline generated",
     },
     {
-      after: ["generated:", `  by: ${BY}`, `  at: ${AT}`, "type: Decision"],
+      after: [
+        "generated:",
+        `  by: ${STAMP_BY}`,
+        `  at: ${STAMP_AT}`,
+        "type: Decision",
+      ],
       before: [
         "generated:",
         "  by: claude-code/2.1.0",
@@ -43,17 +37,17 @@ describe("touchRecord", () => {
       description: "a block generated",
     },
     {
-      after: [`generated: { by: "${BY}", at: '${AT}' } # kept`],
+      after: [`generated: { by: "${STAMP_BY}", at: '${STAMP_AT}' } # kept`],
       before: ["generated: { by: \"a/1\", at: '2026-10-01T15:00:00Z' } # kept"],
       description: "quoted values, keeping their quotes and the comment",
     },
     {
-      after: ["type: Decision", `generated: ${NEW}`, "status: draft"],
+      after: ["type: Decision", `generated: ${NEW_STAMP}`, "status: draft"],
       before: ["type: Decision", "generated:", "status: draft"],
       description: "an empty generated",
     },
     {
-      after: ["type: Decision", `generated: ${NEW}`],
+      after: ["type: Decision", `generated: ${NEW_STAMP}`],
       before: ["type: Decision", "generated: ~"],
       description: "a null generated",
     },
@@ -61,49 +55,54 @@ describe("touchRecord", () => {
       after: [
         "type: Decision",
         "status: draft # why",
-        `generated: ${NEW}`,
+        `generated: ${NEW_STAMP}`,
         "title: A",
       ],
       before: ["type: Decision", "status: draft # why", "title: A"],
       description: "no generated, adding it after the status",
     },
     {
-      after: ["type: Decision", "title: A", `generated: ${NEW}`],
+      after: ["type: Decision", "title: A", `generated: ${NEW_STAMP}`],
       before: ["type: Decision", "title: A"],
       description: "no generated or status, adding it at the end",
     },
     {
-      after: ["  type: Decision", `  generated: ${NEW}`],
+      after: ["  type: Decision", `  generated: ${NEW_STAMP}`],
       before: ["  type: Decision"],
       description: "indented keys, indenting the new field to match",
     },
     {
-      after: [`generated: { at: ${AT}, by: ${BY} }`],
+      after: [`generated: { at: ${STAMP_AT}, by: ${STAMP_BY} }`],
       before: ["generated: { at: 2026-10-01T15:00:00Z }"],
       description: "an inline generated with no by",
     },
     {
-      after: [`generated: { by: ${BY}, at: ${AT} }`],
+      after: [`generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`],
       before: ["generated: { by: a/1 }"],
       description: "an inline generated with no at",
     },
     {
-      after: ["generated:", `  by: ${BY}`, `  at: ${AT}`, "type: Decision"],
+      after: [
+        "generated:",
+        `  by: ${STAMP_BY}`,
+        `  at: ${STAMP_AT}`,
+        "type: Decision",
+      ],
       before: ["generated:", "  by: a/1", "type: Decision"],
       description: "a block generated with no at",
     },
     {
-      after: [`generated: {by: ${BY}, at: ${AT}}`],
+      after: [`generated: {by: ${STAMP_BY}, at: ${STAMP_AT}}`],
       before: ["generated: {}"],
       description: "an empty inline generated",
     },
     {
-      after: [`generated: { by: ${BY}, at: ${AT} }`],
+      after: [`generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`],
       before: ["generated: { }"],
       description: "an empty inline generated with spaces inside",
     },
     {
-      after: ["# only a comment", `generated: ${NEW}`],
+      after: ["# only a comment", `generated: ${NEW_STAMP}`],
       before: ["# only a comment"],
       description: "a frontmatter of only a comment",
     },
@@ -113,8 +112,8 @@ describe("touchRecord", () => {
 
     // When - re-stamping it
     const result = touchRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft: false,
       text,
@@ -130,8 +129,8 @@ describe("touchRecord", () => {
 
     // When - re-stamping it
     const result = touchRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft: false,
       text,
@@ -140,7 +139,7 @@ describe("touchRecord", () => {
     // Then - generated is its only line
     expect(result).toStrictEqual({
       isOk: true,
-      text: `---\ngenerated: ${NEW}\n---\n${BODY}`,
+      text: `---\ngenerated: ${NEW_STAMP}\n---\n${BODY}`,
     });
   });
 
@@ -148,23 +147,23 @@ describe("touchRecord", () => {
     {
       description: "a record",
       text: `---\r\ntype: Decision\r\nstatus: stable\r\n---\r\n\r\n# T\r\n`,
-      touched: `---\r\ntype: Decision\r\nstatus: draft\r\ngenerated: ${NEW}\r\n---\r\n\r\n# T\r\n`,
+      touched: `---\r\ntype: Decision\r\nstatus: draft\r\ngenerated: ${NEW_STAMP}\r\n---\r\n\r\n# T\r\n`,
     },
     {
       description: "a frontmatter of only a comment",
       text: "---\r\n# only a comment\r\n---\r\n",
-      touched: `---\r\n# only a comment\r\ngenerated: ${NEW}\r\n---\r\n`,
+      touched: `---\r\n# only a comment\r\ngenerated: ${NEW_STAMP}\r\n---\r\n`,
     },
     {
       description: "an empty frontmatter",
       text: "---\r\n---\r\n",
-      touched: `---\r\ngenerated: ${NEW}\r\n---\r\n`,
+      touched: `---\r\ngenerated: ${NEW_STAMP}\r\n---\r\n`,
     },
   ])("keeps the CRLF line breaks of $description", ({ text, touched }) => {
     // When - re-stamping it, drafting it
     const result = touchRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft: true,
       text,
@@ -206,14 +205,14 @@ describe("touchRecord", () => {
     const text = record([
       "type: Decision",
       `status: ${status}`,
-      `generated: ${OLD}`,
+      `generated: ${OLD_STAMP}`,
       verified,
     ]);
 
     // When - re-stamping it
     const result = touchRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft,
       text,
@@ -225,7 +224,7 @@ describe("touchRecord", () => {
       text: record([
         "type: Decision",
         `status: ${touchedStatus}`,
-        `generated: ${NEW}`,
+        `generated: ${NEW_STAMP}`,
         verified,
       ]),
     });
@@ -245,11 +244,11 @@ describe("touchRecord", () => {
   ])("refuses $description", ({ by, reason }) => {
     // When - re-stamping a record with it
     const result = touchRecord({
-      at: AT,
+      at: STAMP_AT,
       by,
       reason: undefined,
       shouldDraft: false,
-      text: record([`generated: ${OLD}`]),
+      text: record([`generated: ${OLD_STAMP}`]),
     });
 
     // Then - refused as invalid parameters
@@ -264,10 +263,10 @@ describe("touchRecord", () => {
     // When - re-stamping with a date and no time
     const result = touchRecord({
       at: "2026-11-25",
-      by: BY,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft: false,
-      text: record([`generated: ${OLD}`]),
+      text: record([`generated: ${OLD_STAMP}`]),
     });
 
     // Then - refused as invalid parameters
@@ -293,8 +292,8 @@ describe("touchRecord", () => {
   ])("refuses a record with $description", ({ reason, text }) => {
     // When - re-stamping it
     const result = touchRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft: false,
       text,
@@ -311,8 +310,8 @@ describe("touchRecord", () => {
   test("refuses frontmatter that isn't valid YAML", () => {
     // When - re-stamping a record with an unclosed list
     const result = touchRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft: false,
       text: record(["tags: [a"]),
@@ -378,8 +377,8 @@ describe("touchRecord", () => {
   ])("refuses $description", ({ lines, problem }) => {
     // When - re-stamping it
     const result = touchRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft: false,
       text: record(lines),
@@ -412,11 +411,11 @@ describe("touchRecord", () => {
   ])("refuses $description", ({ by, problem }) => {
     // When - re-stamping a record with it
     const result = touchRecord({
-      at: AT,
+      at: STAMP_AT,
       by,
       reason: undefined,
       shouldDraft: false,
-      text: record([`generated: ${OLD}`]),
+      text: record([`generated: ${OLD_STAMP}`]),
     });
 
     // Then - refused, rather than written to mean more
@@ -430,12 +429,12 @@ describe("touchRecord", () => {
   test("keeps everything outside the frontmatter byte for byte", () => {
     // Given - a body that looks like frontmatter
     const body = "\n---\ngenerated: { by: x/1 }\n---\n trailing  \n";
-    const text = `---\ngenerated: ${OLD}\n---\n${body}`;
+    const text = `---\ngenerated: ${OLD_STAMP}\n---\n${body}`;
 
     // When - re-stamping it
     const result = touchRecord({
-      at: AT,
-      by: BY,
+      at: STAMP_AT,
+      by: STAMP_BY,
       reason: undefined,
       shouldDraft: false,
       text,
@@ -444,7 +443,7 @@ describe("touchRecord", () => {
     // Then - the body as it was
     expect(result).toStrictEqual({
       isOk: true,
-      text: `---\ngenerated: ${NEW}\n---\n${body}`,
+      text: `---\ngenerated: ${NEW_STAMP}\n---\n${body}`,
     });
   });
 
@@ -453,18 +452,18 @@ describe("touchRecord", () => {
       {
         after: [
           "type: Decision",
-          `generated: ${NEW}`,
+          `generated: ${NEW_STAMP}`,
           "status: draft",
           "x-okf-restamp-reason: the spec moved",
         ],
-        before: ["type: Decision", `generated: ${OLD}`, "status: draft"],
+        before: ["type: Decision", `generated: ${OLD_STAMP}`, "status: draft"],
         description: "none yet, adding it at the end",
       },
       {
         after: [
           "generated:",
-          `  by: ${BY}`,
-          `  at: ${AT}`,
+          `  by: ${STAMP_BY}`,
+          `  at: ${STAMP_AT}`,
           "x-okf-restamp-reason: the spec moved",
         ],
         before: [
@@ -475,15 +474,21 @@ describe("touchRecord", () => {
         description: "a block generated last, adding it after the block",
       },
       {
-        after: [`generated: ${NEW}`, "x-okf-restamp-reason: the spec moved"],
-        before: ['x-okf-restamp-reason: "an old reason"', `generated: ${OLD}`],
+        after: [
+          `generated: ${NEW_STAMP}`,
+          "x-okf-restamp-reason: the spec moved",
+        ],
+        before: [
+          'x-okf-restamp-reason: "an old reason"',
+          `generated: ${OLD_STAMP}`,
+        ],
         description: "an old one, replacing its line, quotes and all",
       },
     ])("writes it, given $description", ({ after, before }) => {
       // When - re-stamping with a reason
       const result = touchRecord({
-        at: AT,
-        by: BY,
+        at: STAMP_AT,
+        by: STAMP_BY,
         reason: "the spec moved",
         shouldDraft: false,
         text: record(before),
@@ -496,15 +501,15 @@ describe("touchRecord", () => {
     test("takes out an old one when re-stamped without one", () => {
       // Given - a reason an earlier re-stamp wrote
       const text = record([
-        `generated: ${OLD}`,
+        `generated: ${OLD_STAMP}`,
         "x-okf-restamp-reason: an old reason",
         "status: draft",
       ]);
 
       // When - re-stamping with none
       const result = touchRecord({
-        at: AT,
-        by: BY,
+        at: STAMP_AT,
+        by: STAMP_BY,
         reason: undefined,
         shouldDraft: false,
         text,
@@ -513,7 +518,7 @@ describe("touchRecord", () => {
       // Then - the old reason gone
       expect(result).toStrictEqual({
         isOk: true,
-        text: record([`generated: ${NEW}`, "status: draft"]),
+        text: record([`generated: ${NEW_STAMP}`, "status: draft"]),
       });
     });
 
@@ -523,11 +528,11 @@ describe("touchRecord", () => {
     ])("refuses $description", ({ reason }) => {
       // When - re-stamping with it
       const result = touchRecord({
-        at: AT,
-        by: BY,
+        at: STAMP_AT,
+        by: STAMP_BY,
         reason,
         shouldDraft: false,
-        text: record([`generated: ${OLD}`]),
+        text: record([`generated: ${OLD_STAMP}`]),
       });
 
       // Then - refused before any edit
@@ -541,18 +546,21 @@ describe("touchRecord", () => {
     test("replaces a quoted reason with one holding its quote", () => {
       // When - re-stamping a double-quoted reason with a reason holding "
       const result = touchRecord({
-        at: AT,
-        by: BY,
+        at: STAMP_AT,
+        by: STAMP_BY,
         reason: 'the "v2" API: moved',
         shouldDraft: false,
-        text: record([`generated: ${OLD}`, 'x-okf-restamp-reason: "a: b"']),
+        text: record([
+          `generated: ${OLD_STAMP}`,
+          'x-okf-restamp-reason: "a: b"',
+        ]),
       });
 
       // Then - written fresh, quoted as YAML needs
       expect(result).toStrictEqual({
         isOk: true,
         text: record([
-          `generated: ${NEW}`,
+          `generated: ${NEW_STAMP}`,
           "x-okf-restamp-reason: 'the \"v2\" API: moved'",
         ]),
       });
@@ -561,11 +569,11 @@ describe("touchRecord", () => {
     test("refuses a flow mapping, which it can't add a field to", () => {
       // When - re-stamping a flow frontmatter with a reason
       const result = touchRecord({
-        at: AT,
-        by: BY,
+        at: STAMP_AT,
+        by: STAMP_BY,
         reason: "the spec moved",
         shouldDraft: false,
-        text: record([`{ generated: ${OLD} }`]),
+        text: record([`{ generated: ${OLD_STAMP} }`]),
       });
 
       // Then - refused, as writeFields refuses it

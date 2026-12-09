@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { COMMAND, PACKAGE_ENTRY } from "#test/init";
 import { useTestRepo } from "#test/repo";
 
 import {
@@ -20,12 +21,6 @@ import {
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo('{ "okf": { "bundles": ["docs/decisions"] } }\n');
-
-/** An `okf` entry outside the repo, so the hook runs the package's bin. */
-const PACKAGE_ENTRY = "/elsewhere/node_modules/okf/dist/okf-bin.js";
-
-/** The command `okf init` writes for the package's bin. */
-const COMMAND = `if [ -x "$CLAUDE_PROJECT_DIR"/node_modules/.bin/okf ]; then "$CLAUDE_PROJECT_DIR"/node_modules/.bin/okf hook; fi ${HOOK_MARKER}`;
 
 /** Run a hook command through `sh -c`, as Claude Code does, in a project. */
 function runCommand(params: {

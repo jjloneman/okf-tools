@@ -7,12 +7,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import { DISK_SPELLING, record, useTestRepo } from "#test/repo";
+import { useClock, useOutput } from "#test/output";
+import { NEW_RECORD_PATH, STAMP_AT, STAMP_BY } from "#test/records";
+import { DISK_SPELLING, isRoot, record, useTestRepo } from "#test/repo";
 
 import type { NewOptions } from "./options/new.ts";
-import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -23,14 +24,10 @@ import { formatDiff } from "./text-diff.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** The time the fake clock is set to, so every `generated.at` reads it. */
-const AT = "2026-11-25T10:00:00Z";
+/** The lines each run prints, emptied before each test, and their output. */
+const { errors, infos, output } = useOutput();
 
-/** The producer each run is given as its `by`, written as `generated.by`. */
-const BY = "claude-code/2.2.0";
-
-/** The record every test writes, unless it names another. */
-const RECORD_PATH = "docs/decisions/new.md";
+useClock(STAMP_AT);
 
 /** The text `okf new` writes for `NEW_OPTIONS`. */
 const NEW_RECORD = [
@@ -41,7 +38,7 @@ const NEW_RECORD = [
   "tags:",
   "  - cli",
   "status: draft",
-  `generated: { by: ${BY}, at: ${AT} }`,
+  `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
   "---",
   "",
 ].join("\n");
@@ -49,42 +46,14 @@ const NEW_RECORD = [
 /** The options of an `okf new` run that names every field. */
 const NEW_OPTIONS: NewOptions = {
   bundles: [],
-  by: BY,
+  by: STAMP_BY,
   description: "The new one.",
   isDryRun: false,
-  recordPath: RECORD_PATH,
+  recordPath: NEW_RECORD_PATH,
   tags: ["cli"],
   title: "New",
   type: "Decision",
 };
-
-/** Root can write to a read-only file or folder, so no write fails for it. */
-const isRoot = process.getuid?.() === 0;
-
-/** The run's error lines, cleared before each test. */
-let errors: string[];
-
-/** The run's info and data lines, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.useFakeTimers({ now: new Date(AT), toFake: ["Date"] });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-/** An output that collects its lines, with no prefix. */
-function collectOutput(): Output {
-  return {
-    data: (text) => infos.push(text),
-    error: (message) => errors.push(message),
-    info: (message) => infos.push(message),
-  };
-}
 
 /** Run `okf new` over `docs/decisions`, from the repo root or a folder. */
 function runNewRecord(params: {
@@ -114,7 +83,7 @@ function runNewRecord(params: {
     bundleDirs: ["docs/decisions"],
     cwd: path.join(repo.root, directory),
     excludeGlobs,
-    output: collectOutput(),
+    output,
     repoRoot: repo.root,
   };
 
@@ -145,9 +114,9 @@ describe("runNew", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
     expect(infos).toStrictEqual([
-      `Wrote ${RECORD_PATH} as a draft, and listed it in docs/decisions/index.md.`,
+      `Wrote ${NEW_RECORD_PATH} as a draft, and listed it in docs/decisions/index.md.`,
     ]);
-    expect(repo.read(RECORD_PATH)).toBe(NEW_RECORD);
+    expect(repo.read(NEW_RECORD_PATH)).toBe(NEW_RECORD);
     expect(repo.read("docs/decisions/index.md")).toBe(
       "# Decisions\n\n- [A](a.md) - The first.\n- [New](new.md) - The new one.\n"
     );
@@ -165,7 +134,7 @@ describe("runNew", () => {
 
     // Then - written where it was named
     expect(code).toBe(EXIT_CODES.ok);
-    expect(repo.read(RECORD_PATH)).toBe(NEW_RECORD);
+    expect(repo.read(NEW_RECORD_PATH)).toBe(NEW_RECORD);
   });
 
   test("lists the record in the nearest index above its folder", () => {
@@ -195,9 +164,9 @@ describe("runNew", () => {
     // Then - written, and said so
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual([
-      `Wrote ${RECORD_PATH} as a draft. No index.md its bundle holds, in its folder or above, lists it.`,
+      `Wrote ${NEW_RECORD_PATH} as a draft. No index.md its bundle holds, in its folder or above, lists it.`,
     ]);
-    expect(repo.read(RECORD_PATH)).toBe(NEW_RECORD);
+    expect(repo.read(NEW_RECORD_PATH)).toBe(NEW_RECORD);
   });
 
   test("leaves an index that already lists the record as it is", () => {
@@ -213,7 +182,7 @@ describe("runNew", () => {
     // Then - written, the index untouched
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual([
-      `Wrote ${RECORD_PATH} as a draft. docs/decisions/index.md already lists it.`,
+      `Wrote ${NEW_RECORD_PATH} as a draft. docs/decisions/index.md already lists it.`,
     ]);
     expect(repo.read("docs/decisions/index.md")).toBe(index);
   });
@@ -228,14 +197,14 @@ describe("runNew", () => {
           "@@ -3,0 +4 @@",
           "+- [New](new.md) - The new one.",
         ].join("\n"),
-        `Would write ${RECORD_PATH} as a draft, and list it in docs/decisions/index.md.`,
+        `Would write ${NEW_RECORD_PATH} as a draft, and list it in docs/decisions/index.md.`,
       ],
       index: "# Decisions\n\n- [A](a.md) - The first.\n",
     },
     {
       description: "an index that already lists it",
       expected: [
-        `Would write ${RECORD_PATH} as a draft. docs/decisions/index.md already lists it.`,
+        `Would write ${NEW_RECORD_PATH} as a draft. docs/decisions/index.md already lists it.`,
       ],
       index:
         "# Decisions\n\n- [A](a.md) - The first.\n- [New](new.md) - The new one.\n",
@@ -243,7 +212,7 @@ describe("runNew", () => {
     {
       description: "no index",
       expected: [
-        `Would write ${RECORD_PATH} as a draft. No index.md its bundle holds, in its folder or above, lists it.`,
+        `Would write ${NEW_RECORD_PATH} as a draft. No index.md its bundle holds, in its folder or above, lists it.`,
       ],
       index: undefined,
     },
@@ -270,13 +239,13 @@ describe("runNew", () => {
         formatDiff({
           after: NEW_RECORD,
           before: "",
-          filePath: RECORD_PATH,
+          filePath: NEW_RECORD_PATH,
           isNew: true,
         }),
         ...expected,
         "Dry run: nothing was written.",
       ]);
-      expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
+      expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
 
       if (index !== undefined) {
         expect(repo.read("docs/decisions/index.md")).toBe(index);
@@ -300,7 +269,7 @@ describe("runNew", () => {
       ),
     ]);
     expect(errors[0]).not.toContain("\u001b");
-    expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
+    expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
   });
 
   test("writes nothing when a folder in the bundle can't be listed", () => {
@@ -321,7 +290,7 @@ describe("runNew", () => {
           /^docs\/decisions can't be listed: .* Nothing was written\.$/u
         ),
       ]);
-      expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
+      expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
     } finally {
       chmodSync(locked, 0o755);
     }
@@ -338,7 +307,7 @@ describe("runNew", () => {
     // Then - refused, nothing written
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual([expect.stringMatching(/git/u)]);
-    expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
+    expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
   });
 
   test.skipIf(isRoot)("says so when the record can't be written", () => {
@@ -385,7 +354,7 @@ describe("runNew", () => {
             /^Couldn't write docs\/decisions\/index\.md: EACCES[^\n]*\nNo files changed\.\ndocs\/decisions\/new\.md was removed again\.$/u
           ),
         ]);
-        expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
+        expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
       } finally {
         chmodSync(indexPath, 0o644);
       }
@@ -404,7 +373,7 @@ describe("runNew", () => {
     expect(errors).toStrictEqual([
       '"claude code" isn\'t an actor a record can hold, such as human:jjloneman.',
     ]);
-    expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
+    expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
   });
 
   test.each([
@@ -487,14 +456,14 @@ describe("runNew", () => {
   test("never writes through a broken symlink", () => {
     // Given - a symlink at the path to a file that doesn't exist
     writeBundle();
-    symlinkSync("../../elsewhere.md", path.join(repo.root, RECORD_PATH));
+    symlinkSync("../../elsewhere.md", path.join(repo.root, NEW_RECORD_PATH));
 
     // When - writing a new record there
     const code = runNewRecord({});
 
     // Then - refused, nothing written where it points
     expect(code).toBe(EXIT_CODES.failure);
-    expect(errors).toStrictEqual([`${RECORD_PATH} already exists.`]);
+    expect(errors).toStrictEqual([`${NEW_RECORD_PATH} already exists.`]);
     expect(existsSync(path.join(repo.root, "elsewhere.md"))).toBe(false);
   });
 

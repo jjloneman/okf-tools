@@ -1,15 +1,17 @@
 import { describe, expect, test } from "vitest";
 
+import { STAMP_BY } from "#test/records";
+
 import { parseDeprecateArgs } from "./deprecate.ts";
 
 describe("parseDeprecateArgs", () => {
   test.each([
     {
-      args: ["a.md", "--by", "claude-code/2.2.0"],
+      args: ["a.md", "--by", STAMP_BY],
       description: "one record",
       options: {
         bundles: [],
-        by: "claude-code/2.2.0",
+        by: STAMP_BY,
         isDryRun: false,
         recordPaths: ["a.md"],
         supersededBy: undefined,
@@ -20,7 +22,7 @@ describe("parseDeprecateArgs", () => {
         "a.md",
         "b.md",
         "--by",
-        "claude-code/2.2.0",
+        STAMP_BY,
         "--superseded-by",
         "c.md",
         "--bundle",
@@ -30,7 +32,7 @@ describe("parseDeprecateArgs", () => {
       description: "two records, a replacement, a bundle, and --dry-run",
       options: {
         bundles: ["docs"],
-        by: "claude-code/2.2.0",
+        by: STAMP_BY,
         isDryRun: true,
         recordPaths: ["a.md", "b.md"],
         supersededBy: "c.md",
@@ -58,17 +60,17 @@ describe("parseDeprecateArgs", () => {
 
   test.each([
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--yes"],
+      args: ["a.md", "--by", STAMP_BY, "--yes"],
       description: "a flag it doesn't take",
       message: expect.stringContaining("--yes") as unknown,
     },
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--superseded-by"],
+      args: ["a.md", "--by", STAMP_BY, "--superseded-by"],
       description: "--superseded-by with no value",
       message: expect.stringContaining("--superseded-by") as unknown,
     },
     {
-      args: ["--by", "claude-code/2.2.0"],
+      args: ["--by", STAMP_BY],
       description: "no record",
       message: "Name at least one record.",
     },
@@ -78,17 +80,17 @@ describe("parseDeprecateArgs", () => {
       message: "okf deprecate needs --by.",
     },
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--bundle", ""],
+      args: ["a.md", "--by", STAMP_BY, "--bundle", ""],
       description: "an empty --bundle",
       message: "--bundle needs a directory, not an empty string.",
     },
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--superseded-by", ""],
+      args: ["a.md", "--by", STAMP_BY, "--superseded-by", ""],
       description: "an empty --superseded-by",
       message: "--superseded-by needs a value, not an empty string.",
     },
     {
-      args: ["a.md", "--by", "claude-code/2.2.0", "--superseded-by", "c\nd.md"],
+      args: ["a.md", "--by", STAMP_BY, "--superseded-by", "c\nd.md"],
       description: "a --superseded-by on two lines",
       message: "--superseded-by must be one line.",
     },

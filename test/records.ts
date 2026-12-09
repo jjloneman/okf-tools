@@ -1,0 +1,128 @@
+/*
+ * Fabricated records and the stamps they hold, shared across the tests.
+ *
+ * - Pure strings and builders with no side effects, so a test of pure text
+ *   loads no git or disk helper; `test/repo.ts` re-exports the builders.
+ *
+ * - An exported text built from other names is a `String.raw` template, so
+ *   it keeps the `string` annotation `isolatedDeclarations` needs, which lint
+ *   drops from a plain template.
+ */
+import type { VerifyRecordParams } from "../src/frontmatter/types.ts";
+
+/** The body every fabricated record shares. */
+export const BODY = "\n# Title\n\nBody text.\n";
+
+/** A record no rule finds anything in. */
+export const CONCEPT_A: string = record(["type: Decision", 'title: "A"']);
+
+/** A draft record's frontmatter lines, never signed off. */
+export const DRAFT_LINES: readonly string[] = [
+  "type: Decision",
+  'title: "What every export promises"',
+  "status: draft",
+  "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
+];
+
+/** A fabricated draft whose `generated` an edit has made stale. */
+export const DRAFT_RECORD: string = record([
+  "type: Decision",
+  "status: draft",
+  "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+]);
+
+/** The frontmatter lines every record of a sign-off test starts with. */
+export const HEAD_LINES = [
+  "type: Decision",
+  'title: "B"',
+  "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+] as const;
+
+/** The record every move test moves, unless it says otherwise. */
+export const MOVE_FROM = "docs/decisions/a.md";
+
+/** The record every `okf new` test writes, unless it names another. */
+export const NEW_RECORD_PATH = "docs/decisions/new.md";
+
+/** The `generated` mapping a record holds before it's re-stamped. */
+export const OLD_STAMP = "{ by: claude-code/2.1.0, at: 2026-10-01T15:00:00Z }";
+
+/** Why the edits refuse `refusedRecord()`, after its path. */
+export const REFUSAL_REASON =
+  "`verified` is a nested mapping, not a list; edit the record by hand";
+
+/** A valid root `index.md`, declared v0.3. */
+export const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
+
+/** The time a fixture's sign-off holds, or a test's sign-off writes. */
+export const SIGNED_AT = "2026-10-02T13:30:00Z";
+
+/** The time the fake clock is set to, so every `generated.at` reads it. */
+export const STAMP_AT = "2026-11-25T10:00:00Z";
+
+/** The producer each re-stamp is given as its `by`, as `generated.by`. */
+export const STAMP_BY = "claude-code/2.2.0";
+
+/** The `generated` mapping a re-stamp writes, from `STAMP_BY` and `STAMP_AT`. */
+export const NEW_STAMP: string = String.raw`{ by: ${STAMP_BY}, at: ${STAMP_AT} }`;
+
+/** Who signs records off in the tests. */
+export const VERIFIED_BY = "human:jjloneman";
+
+/** The sign-off most tests make: `VERIFIED_BY` at `SIGNED_AT`. */
+export const VERIFY_OPTIONS: Pick<VerifyRecordParams, "at" | "verifiedBy"> = {
+  at: SIGNED_AT,
+  verifiedBy: VERIFIED_BY,
+};
+
+/** A record of the type `Decision`, with more frontmatter lines. */
+export function concept(lines: readonly string[]): string {
+  return record(["type: Decision", ...lines]);
+}
+
+/** A fabricated draft record with the given title. */
+export function draftRecord(title: string): string {
+  return record([
+    "type: Decision",
+    `title: "${title}"`,
+    "status: draft",
+    "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+  ]);
+}
+
+/** Build a fabricated record from its frontmatter lines. */
+export function record(frontmatter: readonly string[]): string {
+  return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
+}
+
+/**
+ * A fabricated draft of the given type whose `verified` is a nested mapping,
+ * which the edits refuse.
+ */
+export function refusedRecord(type: string): string {
+  return record([
+    `type: ${type}`,
+    "status: draft",
+    "verified:",
+    "  by: human:someone",
+  ]);
+}
+
+/** A fabricated record signed off by `by` after it was generated. */
+export function verifiedRecord(params: {
+  /** Who signed the record off. @example "human:jjloneman" */
+  by: string;
+
+  /** The record's `title`. @example "What every export promises" */
+  title: string;
+}): string {
+  const { by, title } = params;
+
+  return record([
+    "type: Decision",
+    `title: "${title}"`,
+    "status: stable",
+    "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+    `verified: { by: ${by}, at: ${SIGNED_AT} }`,
+  ]);
+}

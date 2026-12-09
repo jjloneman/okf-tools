@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
+import { SIGNED_AT } from "#test/records";
 import {
   draftRecord,
   record,
@@ -19,9 +20,6 @@ import { groupRecord } from "./status.ts";
 const CONFIG = JSON.stringify({
   okf: { bundles: ["docs/decisions"], verifiedBy: VERIFIED_BY },
 });
-
-/** A sign-off, after `GENERATED`. */
-const SIGNED = "2026-10-02T13:30:00Z";
 
 /** When the fabricated records were generated. */
 const GENERATED = "2026-10-01T15:00:00Z";
@@ -43,7 +41,7 @@ function signedRecord(extra: readonly string[] = []): string {
     "type: Decision",
     "status: stable",
     `generated: { by: claude-code/model, at: ${GENERATED} }`,
-    `verified: { by: ${VERIFIED_BY}, at: ${SIGNED} }`,
+    `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
     ...extra,
   ]);
 }
@@ -57,7 +55,7 @@ function writeEveryState(): void {
       "type: Decision",
       "status: draft",
       "generated: { by: claude-code/model, at: 2026-10-05T09:00:00Z }",
-      `verified: { by: ${VERIFIED_BY}, at: ${SIGNED} }`,
+      `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
     ])
   );
   repo.write("docs/decisions/draft.md", draftRecord("A draft"));
@@ -83,7 +81,7 @@ function writeEveryState(): void {
     record([
       "type: Decision",
       "status: deprecated",
-      `verified: { by: ${VERIFIED_BY}, at: ${SIGNED} }`,
+      `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
     ])
   );
   repo.write("docs/decisions/broken.md", "---\nstatus: [draft\n---\n");
@@ -103,7 +101,7 @@ describe("okf status", () => {
     expect(errors).toStrictEqual([]);
     expect(infos.join("\n").split("\n")).toStrictEqual([
       "[okf] Changed since sign-off (1)",
-      `[okf]   docs/decisions/changed.md: status draft, signed off ${SIGNED}, generated 2026-10-05T09:00:00Z`,
+      `[okf]   docs/decisions/changed.md: status draft, signed off ${SIGNED_AT}, generated 2026-10-05T09:00:00Z`,
       "[okf]",
       "[okf] Draft (2)",
       `[okf]   docs/decisions/draft.md: status draft, never signed off, generated ${GENERATED}`,
@@ -114,11 +112,11 @@ describe("okf status", () => {
       `[okf]   docs/decisions/other-signer.md: status stable, never signed off, generated ${GENERATED}`,
       "[okf]",
       "[okf] Stale (1)",
-      `[okf]   docs/decisions/stale.md: status stable, signed off ${SIGNED}, generated ${GENERATED}, stale since 2026-10-10T00:00:00Z`,
+      `[okf]   docs/decisions/stale.md: status stable, signed off ${SIGNED_AT}, generated ${GENERATED}, stale since 2026-10-10T00:00:00Z`,
       "[okf]",
       "[okf] Settled (2)",
-      `[okf]   docs/decisions/deprecated.md: status deprecated, signed off ${SIGNED}`,
-      `[okf]   docs/decisions/fresh.md: status stable, signed off ${SIGNED}, generated ${GENERATED}`,
+      `[okf]   docs/decisions/deprecated.md: status deprecated, signed off ${SIGNED_AT}`,
+      `[okf]   docs/decisions/fresh.md: status stable, signed off ${SIGNED_AT}, generated ${GENERATED}`,
       "[okf]",
       "[okf] Skipped (1)",
       expect.stringMatching(/^\[okf\] {3}docs\/decisions\/broken\.md: /u),
@@ -138,7 +136,7 @@ describe("okf status", () => {
         'title: "A changed record"',
         "status: draft",
         "generated: { by: claude-code/model, at: 2026-10-05T09:00:00Z }",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED} }`,
+        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
       ])
     );
     repo.write(
@@ -206,7 +204,7 @@ describe("okf status", () => {
       record([
         "type: Decision",
         `generated: { by: claude-code/model, at: ${GENERATED} }`,
-        `verified: { by: team:finance, at: ${SIGNED} }`,
+        `verified: { by: team:finance, at: ${SIGNED_AT} }`,
       ])
     );
     repo.write(
@@ -215,7 +213,7 @@ describe("okf status", () => {
         "type: Decision",
         "generated: { by: claude-code/model, at: 2026-10-05T09:00:00Z }",
         "verified:",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED} }`,
+        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
         "  - { by: process:nightly, at: 2026-10-06T02:00:00Z }",
       ])
     );
@@ -378,7 +376,7 @@ describe("okf status", () => {
       "[okf]   docs/decisions/never.md: no status, never signed off",
       "[okf]",
       "[okf] Stale (1)",
-      `[okf]   docs/decisions/stale.md: status stable, signed off ${SIGNED}, generated ${GENERATED}, stale since 2026-10-10T00:00:00Z`,
+      `[okf]   docs/decisions/stale.md: status stable, signed off ${SIGNED_AT}, generated ${GENERATED}, stale since 2026-10-10T00:00:00Z`,
       "[okf]",
       "[okf] Skipped (1)",
       "[okf]   docs/decisions/plain.md has no frontmatter block.",
@@ -482,7 +480,7 @@ describe("okf status", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos.join("\n").split("\n")).toStrictEqual([
       "[okf] Settled (1)",
-      `[okf]   docs/decisions/other-signer.md: status stable, signed off ${SIGNED}, generated ${GENERATED}`,
+      `[okf]   docs/decisions/other-signer.md: status stable, signed off ${SIGNED_AT}, generated ${GENERATED}`,
     ]);
   });
 

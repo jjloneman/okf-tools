@@ -1,14 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { createFakeFetch } from "#test/spec-watch";
+import { createFakeFetch, TOPIC } from "#test/spec-watch";
 
 import { sendPush } from "./ntfy.ts";
 
 /** The ntfy server's root, which every push is posted to. */
 const NTFY_URL = "https://ntfy.sh/";
-
-/** A fabricated secret topic. */
-const TOPIC = "fake-topic-0123";
 
 /** The push every test sends, given its `fetch`. */
 function push(fetch: typeof globalThis.fetch): ReturnType<typeof sendPush> {

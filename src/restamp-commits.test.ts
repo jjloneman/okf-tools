@@ -1,9 +1,14 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { record, useTestRepo } from "#test/repo";
+import {
+  CITING,
+  commitAtTime,
+  GENERATED_LINE,
+  readSubject,
+} from "#test/source-history";
 
 import type { HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
@@ -26,38 +31,6 @@ const ALIAS_BOMB = [
   `c: &c [${"*b, ".repeat(10)}*b]`,
   `d: [${"*c, ".repeat(10)}*c]`,
 ];
-
-/** A record generated in 2026 that cites `src/a.ts`. */
-const CITING = record([
-  "type: Decision",
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
-  "sources: [{ resource: ../src/a.ts }]",
-]);
-
-/** A `generated` from 2026-10-01. */
-const GENERATED_LINE =
-  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }";
-
-/**
- * Commit everything in the scratch repo, authored and committed at a time,
- * as a rebase or a back-dated commit leaves it.
- */
-function commitAt(params: {
-  /** When it was authored and committed. @example "2026-10-05T15:00:00Z" */
-  at: string;
-
-  /** The commit message. @example "edit a" */
-  message: string;
-}): void {
-  const { at, message } = params;
-
-  repo.git("add", "--all");
-  execFileSync("git", ["commit", "--quiet", "-m", message], {
-    cwd: repo.root,
-    env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-}
 
 /** List the re-stamps and sign-offs of records in the scratch repo. */
 function listStampsOf(params: {
@@ -138,16 +111,11 @@ function listStampsOf(params: {
     stamps: new Map(
       [...listed.stamps.commits].map(([filePath, commits]) => [
         filePath,
-        commits.map(({ hash }) => readSubject(hash)).sort(),
+        commits.map(({ hash }) => readSubject({ hash, repo })).sort(),
       ])
     ),
     uncommitted: [...listed.stamps.uncommitted].sort(),
   };
-}
-
-/** Read a commit's subject. */
-function readSubject(hash: string): string {
-  return repo.git("log", "-1", "--format=%s", hash).trim();
 }
 
 describe("listRestampCommits", () => {
@@ -301,7 +269,7 @@ describe("listRestampCommits", () => {
     );
     expect(
       diff.isOk && diff.value.kind === "diff"
-        ? readSubject(diff.value.shortHash)
+        ? readSubject({ hash: diff.value.shortHash, repo })
         : undefined
     ).toBe("sign the record off");
   });
@@ -494,13 +462,21 @@ describe("listRestampCommits", () => {
     // only the side's edit to the record
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-10-01T16:00:00Z", message: "add the record" });
+    commitAtTime({
+      at: "2026-10-01T16:00:00Z",
+      message: "add the record",
+      repo,
+    });
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-03T16:00:00Z", message: "re-stamp the record" });
+    commitAtTime({
+      at: "2026-10-03T16:00:00Z",
+      message: "re-stamp the record",
+      repo,
+    });
     repo.git("switch", "--quiet", "main");
     repo.write("notes.txt", "main\n");
-    commitAt({ at: "2026-10-02T15:00:00Z", message: "edit main" });
+    commitAtTime({ at: "2026-10-02T15:00:00Z", message: "edit main", repo });
     repo.git("merge", "--quiet", "--no-ff", "--no-edit", "side");
 
     // When - listing its re-stamps
@@ -517,13 +493,21 @@ describe("listRestampCommits", () => {
     // uncommitted and re-stamped again
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-10-01T16:00:00Z", message: "add the record" });
+    commitAtTime({
+      at: "2026-10-01T16:00:00Z",
+      message: "add the record",
+      repo,
+    });
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
-    commitAt({ at: "2026-10-03T16:00:00Z", message: "re-stamp the record" });
+    commitAtTime({
+      at: "2026-10-03T16:00:00Z",
+      message: "re-stamp the record",
+      repo,
+    });
     repo.git("switch", "--quiet", "main");
     repo.write("notes.txt", "main\n");
-    commitAt({ at: "2026-10-02T15:00:00Z", message: "edit main" });
+    commitAtTime({ at: "2026-10-02T15:00:00Z", message: "edit main", repo });
     repo.git("merge", "--quiet", "--no-ff", "--no-commit", "side");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-04"));
 
@@ -627,7 +611,11 @@ describe("listRestampCommits", () => {
           ...committed,
         ])
       );
-      commitAt({ at: "2026-10-02T15:00:00Z", message: "add the record" });
+      commitAtTime({
+        at: "2026-10-02T15:00:00Z",
+        message: "add the record",
+        repo,
+      });
       repo.write(
         "kb/a.md",
         record([
@@ -655,9 +643,17 @@ describe("listRestampCommits", () => {
     // again with a later generated, left uncommitted
     repo.write("src/a.ts", "export {};\n");
     repo.write("kb/a.md", CITING);
-    commitAt({ at: "2026-10-02T15:00:00Z", message: "add the record" });
+    commitAtTime({
+      at: "2026-10-02T15:00:00Z",
+      message: "add the record",
+      repo,
+    });
     repo.git("rm", "--quiet", "--", "kb/a.md");
-    commitAt({ at: "2026-10-02T16:00:00Z", message: "remove the record" });
+    commitAtTime({
+      at: "2026-10-02T16:00:00Z",
+      message: "remove the record",
+      repo,
+    });
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
 
     // When - listing its re-stamps

@@ -1,7 +1,8 @@
 import { chmodSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
+import { useOutput } from "#test/output";
 import { record, useTestRepo } from "#test/repo";
 
 import type { RecordSummary } from "./frontmatter/read.ts";
@@ -20,20 +21,8 @@ import {
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** The run's data lines, printed as they are, cleared before each test. */
-let data: string[];
-
-/** The run's error lines, cleared before each test. */
-let errors: string[];
-
-/** The run's info lines, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  data = [];
-  errors = [];
-  infos = [];
-});
+/** The lines each run prints, emptied before each test, and their output. */
+const { data, errors, infos, output } = useOutput();
 
 /** A loaded record at a path, whose summary has the given tags. */
 function candidate(params: {
@@ -76,11 +65,7 @@ function listTags(format: "json" | "text"): number {
     bundleDirs: ["docs/decisions"],
     cwd: repo.root,
     excludeGlobs: [],
-    output: {
-      data: (text) => data.push(text),
-      error: (message) => errors.push(message),
-      info: (message) => infos.push(message),
-    },
+    output,
     repoRoot: repo.root,
   };
 

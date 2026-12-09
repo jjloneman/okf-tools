@@ -1,11 +1,12 @@
 import { chmodSync, rmSync, symlinkSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import { record, useTestRepo, verifiedRecord } from "#test/repo";
+import { useClock, useOutput } from "#test/output";
+import { DRAFT_RECORD, STAMP_AT, STAMP_BY } from "#test/records";
+import { isRoot, record, useTestRepo, verifiedRecord } from "#test/repo";
 
 import type { TouchOptions } from "./options/touch.ts";
-import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -14,49 +15,13 @@ import { runTouch } from "./touch.ts";
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** The time the fake clock is set to, so every `generated.at` reads it. */
-const AT = "2026-11-25T10:00:00Z";
+/** The lines each run prints, emptied before each test, and their output. */
+const { errors, infos, output } = useOutput();
 
-/** The producer each run is given as its `by`, written as `generated.by`. */
-const BY = "claude-code/2.2.0";
-
-/** A fabricated draft whose `generated` an edit has made stale. */
-const DRAFT = record([
-  "type: Decision",
-  "status: draft",
-  "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-]);
+useClock(STAMP_AT);
 
 /** A fabricated record whose `generated` is a list, which touch refuses. */
 const REFUSED = record(["type: Decision", "generated: [claude-code/2.1.316]"]);
-
-/** Root can write a read-only file, so the write can't fail for it. */
-const isRoot = process.getuid?.() === 0;
-
-/** The run's error lines, cleared before each test. */
-let errors: string[];
-
-/** The run's info and data lines, cleared before each test. */
-let infos: string[];
-
-beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.useFakeTimers({ now: new Date(AT), toFake: ["Date"] });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-/** An output that collects its lines, with no prefix. */
-function collectOutput(): Output {
-  return {
-    data: (text) => infos.push(text),
-    error: (message) => errors.push(message),
-    info: (message) => infos.push(message),
-  };
-}
 
 /** Run `okf touch` over `docs/decisions`, from the repo root. */
 function touch(options: Partial<TouchOptions> = {}): number {
@@ -64,7 +29,7 @@ function touch(options: Partial<TouchOptions> = {}): number {
     bundleDirs: ["docs/decisions"],
     cwd: repo.root,
     excludeGlobs: [],
-    output: collectOutput(),
+    output,
     repoRoot: repo.root,
   };
 
@@ -72,7 +37,7 @@ function touch(options: Partial<TouchOptions> = {}): number {
     context,
     options: {
       bundles: [],
-      by: BY,
+      by: STAMP_BY,
       isDryRun: false,
       reason: undefined,
       recordPaths: ["docs/decisions/a.md"],
@@ -85,7 +50,7 @@ function touch(options: Partial<TouchOptions> = {}): number {
 describe("runTouch", () => {
   test("re-stamps each record's generated, and says so", () => {
     // Given - a draft and a signed-off record
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
     repo.write(
       "docs/decisions/b.md",
       verifiedRecord({ by: "human:jjloneman", title: "B" })
@@ -100,25 +65,25 @@ describe("runTouch", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
     expect(infos).toStrictEqual([
-      `Re-stamped docs/decisions/a.md at ${AT}.`,
-      `Re-stamped docs/decisions/b.md at ${AT}.`,
+      `Re-stamped docs/decisions/a.md at ${STAMP_AT}.`,
+      `Re-stamped docs/decisions/b.md at ${STAMP_AT}.`,
     ]);
     expect(repo.read("docs/decisions/a.md")).toBe(
       record([
         "type: Decision",
         "status: draft",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
       ])
     );
     expect(repo.read("docs/decisions/b.md")).toContain("status: stable");
     expect(repo.read("docs/decisions/b.md")).toContain(
-      `generated: { by: ${BY}, at: ${AT} }`
+      `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`
     );
   });
 
   test("writes --reason at the end, and a later touch takes it out", () => {
     // Given - a draft
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
 
     // When - touching it with a reason, then again without one
     const withReason = touch({ reason: "re-checked: the spec moved" });
@@ -134,7 +99,7 @@ describe("runTouch", () => {
       record([
         "type: Decision",
         "status: draft",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
         'x-okf-restamp-reason: "re-checked: the spec moved"',
       ])
     );
@@ -142,7 +107,7 @@ describe("runTouch", () => {
       record([
         "type: Decision",
         "status: draft",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
       ])
     );
   });
@@ -164,7 +129,7 @@ describe("runTouch", () => {
         "type: Decision",
         'title: "A"',
         "status: draft",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
         "verified: { by: human:jjloneman, at: 2026-10-02T13:30:00Z }",
       ])
     );
@@ -172,7 +137,7 @@ describe("runTouch", () => {
 
   test("writes nothing when any record refuses", () => {
     // Given - a draft, and a record touch refuses
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
     repo.write("docs/decisions/b.md", REFUSED);
 
     // When - touching both
@@ -187,7 +152,7 @@ describe("runTouch", () => {
       "Nothing was written.",
     ]);
     expect(infos).toStrictEqual([]);
-    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
     expect(repo.read("docs/decisions/b.md")).toBe(REFUSED);
   });
 
@@ -220,7 +185,7 @@ describe("runTouch", () => {
     },
   ])("refuses $description", ({ reason, recordPath }) => {
     // Given - a bundle with a record
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
 
     // When - touching the path
     const code = touch({ recordPaths: [recordPath] });
@@ -248,8 +213,8 @@ describe("runTouch", () => {
 
   test("refuses a record that's a symlink", () => {
     // Given - a record linked to a file outside the bundle
-    repo.write("elsewhere.md", DRAFT);
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("elsewhere.md", DRAFT_RECORD);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
     rmSync(path.join(repo.root, "docs/decisions/a.md"));
     symlinkSync(
       "../../elsewhere.md",
@@ -264,12 +229,12 @@ describe("runTouch", () => {
     expect(errors[0]).toMatch(
       /^docs\/decisions\/a\.md is a symlink, or inside one, to /u
     );
-    expect(repo.read("elsewhere.md")).toBe(DRAFT);
+    expect(repo.read("elsewhere.md")).toBe(DRAFT_RECORD);
   });
 
   test("refuses a --by that isn't an actor", () => {
     // Given - a draft
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
 
     // When - touching it by a name with a space
     const code = touch({ by: "claude code" });
@@ -279,12 +244,12 @@ describe("runTouch", () => {
     expect(errors).toStrictEqual([
       '"claude code" isn\'t an actor a record can hold, such as human:jjloneman.',
     ]);
-    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
   });
 
   test.skipIf(isRoot)("says so when a record can't be written", () => {
     // Given - a draft no one can write
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
     const filePath = path.join(repo.root, "docs/decisions/a.md");
     chmodSync(filePath, 0o444);
 
@@ -300,7 +265,7 @@ describe("runTouch", () => {
         ),
       ]);
       expect(infos).toStrictEqual([]);
-      expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+      expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
     } finally {
       chmodSync(filePath, 0o644);
     }
@@ -308,7 +273,7 @@ describe("runTouch", () => {
 
   test("--dry-run prints the edit a real run makes, and writes nothing", () => {
     // Given - a draft
-    repo.write("docs/decisions/a.md", DRAFT);
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
 
     // When - touching it as a dry run
     const code = touch({ isDryRun: true });
@@ -322,12 +287,12 @@ describe("runTouch", () => {
         "+++ b/docs/decisions/a.md",
         "@@ -4 +4 @@",
         "-generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-        `+generated: { by: ${BY}, at: ${AT} }`,
+        `+generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
       ].join("\n"),
-      `Would re-stamp docs/decisions/a.md at ${AT}.`,
+      `Would re-stamp docs/decisions/a.md at ${STAMP_AT}.`,
       "Dry run: nothing was written.",
     ]);
-    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT);
+    expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
 
     // When - touching it for real
     touch();
@@ -337,7 +302,7 @@ describe("runTouch", () => {
       record([
         "type: Decision",
         "status: draft",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
       ])
     );
   });

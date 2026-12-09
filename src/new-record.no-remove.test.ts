@@ -2,7 +2,8 @@ import { chmodSync, existsSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { record, useTestRepo } from "#test/repo";
+import { NEW_RECORD_PATH, STAMP_BY } from "#test/records";
+import { isRoot, record, useTestRepo } from "#test/repo";
 
 import type { Output } from "./output.ts";
 
@@ -50,12 +51,6 @@ vi.mock(import("node:fs"), async (importOriginal) => {
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
 
-/** The record every test writes. */
-const RECORD_PATH = "docs/decisions/new.md";
-
-/** Root can write a read-only file, so the index write can't fail for it. */
-const isRoot = process.getuid?.() === 0;
-
 /** The run's error lines, cleared before each test. */
 let errors: string[];
 
@@ -70,7 +65,7 @@ afterEach(() => {
   disk.shouldFailWrite = false;
 });
 
-/** Run `okf new` for `RECORD_PATH` over `docs/decisions`. */
+/** Run `okf new` for `NEW_RECORD_PATH` over `docs/decisions`. */
 function runNewRecord(): number {
   const output: Output = {
     data: () => undefined,
@@ -88,10 +83,10 @@ function runNewRecord(): number {
     },
     options: {
       bundles: [],
-      by: "claude-code/2.2.0",
+      by: STAMP_BY,
       description: undefined,
       isDryRun: false,
-      recordPath: RECORD_PATH,
+      recordPath: NEW_RECORD_PATH,
       tags: [],
       title: undefined,
       type: "Decision",
@@ -110,9 +105,9 @@ describe("runNew when the record can't be filled after it's created", () => {
     // Then - why, and nothing left behind
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual([
-      `Couldn't write ${RECORD_PATH}: ENOSPC: no space left on device\nNo files changed.`,
+      `Couldn't write ${NEW_RECORD_PATH}: ENOSPC: no space left on device\nNo files changed.`,
     ]);
-    expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(false);
+    expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
     expect(repo.read("docs/decisions/index.md")).toBe("# Decisions\n");
   });
 
@@ -127,9 +122,9 @@ describe("runNew when the record can't be filled after it's created", () => {
     // Then - both failures, and the empty record named
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual([
-      `Couldn't write ${RECORD_PATH}: ENOSPC: no space left on device\nIt's left behind, since removing it failed: EPERM: operation not permitted`,
+      `Couldn't write ${NEW_RECORD_PATH}: ENOSPC: no space left on device\nIt's left behind, since removing it failed: EPERM: operation not permitted`,
     ]);
-    expect(repo.read(RECORD_PATH)).toBe("");
+    expect(repo.read(NEW_RECORD_PATH)).toBe("");
     expect(repo.read("docs/decisions/index.md")).toBe("# Decisions\n");
   });
 });
@@ -152,7 +147,7 @@ describe("runNew when the record can't be removed again", () => {
           /^Couldn't write docs\/decisions\/index\.md: EACCES[^\n]*\nNo files changed\.\ndocs\/decisions\/new\.md is left behind, since removing it failed: EPERM: operation not permitted$/u
         ),
       ]);
-      expect(existsSync(path.join(repo.root, RECORD_PATH))).toBe(true);
+      expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(true);
     } finally {
       chmodSync(indexPath, 0o644);
     }

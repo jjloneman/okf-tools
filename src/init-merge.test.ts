@@ -6,11 +6,17 @@ import {
   rmSync,
 } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
-import { draftRecord, EMPTY_PACKAGE_JSON, verifiedRecord } from "#test/repo";
+import { DRIVER, LINES, MERGE_SET } from "#test/init";
+import {
+  draftRecord,
+  EMPTY_PACKAGE_JSON,
+  OKF_BIN,
+  readGitConfig,
+  verifiedRecord,
+} from "#test/repo";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runInit as runInitWith } from "./init.ts";
@@ -20,30 +26,9 @@ import { createOutput } from "./output.ts";
 /** The current test's scratch repo, and the lines each run prints. */
 const { errors, infos, repo, runOkf } = useCli(EMPTY_PACKAGE_JSON);
 
-/** The `okf` entry in this checkout, which a scratch repo's shim runs. */
-const OKF_BIN = fileURLToPath(new URL("okf-bin.ts", import.meta.url));
-
-/** The driver `okf init` sets in a repo that doesn't hold okf's source. */
-const DRIVER = toDriver("node_modules/.bin/okf");
-
 /** The comment that opens the okf lines in `.gitattributes`. */
 const INTRO =
   "# Written by `okf init` from @jjloneman/okf-tools, so git merges the records with `okf merge-driver`. Run it again to refresh these lines.";
-
-/** The `.gitattributes` `okf init` writes for `docs/decisions` alone. */
-const LINES = [
-  "# okf:start",
-  INTRO,
-  "docs/decisions/**/*.md merge=okf",
-  "# okf:end",
-  "",
-].join("\n");
-
-/** What `okf init` says when it sets the clone's git config. */
-const MERGE_SET = [
-  "[okf] Set merge.okf.driver in this clone's git config.",
-  "[okf] Set merge.okf.name in this clone's git config.",
-];
 
 /** What `okf init` says of the clone's current git config. */
 const SETTINGS_CURRENT = [
@@ -54,15 +39,6 @@ const SETTINGS_CURRENT = [
 beforeEach(() => {
   repo.write("docs/decisions/index.md", "# Decisions\n");
 });
-
-/** Read a git config value from the scratch repo, or `undefined`. */
-function readConfig(key: string): string | undefined {
-  try {
-    return repo.git("config", "--get", key).trim();
-  } catch {
-    return undefined;
-  }
-}
 
 /** Run `okf init` from the repo root. */
 function runInit(args: readonly string[]): Promise<number> {
@@ -192,7 +168,7 @@ describe("okf init's merge driver", () => {
       `[okf] .gitattributes sets merge for ${pattern} on line 3, outside the okf lines; take that line out, so git merges the records with okf merge-driver, then run okf init again. Nothing was written.`,
     ]);
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
-    expect(readConfig("merge.okf.driver")).toBeUndefined();
+    expect(readGitConfig({ key: "merge.okf.driver", repo })).toBeUndefined();
   });
 
   test("ignores merge lines for other patterns and inside the okf lines", async () => {
@@ -297,7 +273,7 @@ describe("okf init's merge driver", () => {
       "[okf] Set merge.okf.driver in this clone's git config.",
       "[okf] This clone's merge.okf.name is up to date.",
     ]);
-    expect(readConfig("merge.okf.driver")).toBe(DRIVER);
+    expect(readGitConfig({ key: "merge.okf.driver", repo })).toBe(DRIVER);
   });
 
   test("leaves the git config alone under --no-git-config", async () => {
@@ -311,7 +287,7 @@ describe("okf init's merge driver", () => {
     // Then - the lines are written, and the git config isn't
     expect(code).toBe(EXIT_CODES.ok);
     expect(repo.read(".gitattributes")).toBe(LINES);
-    expect(readConfig("merge.okf.name")).toBeUndefined();
+    expect(readGitConfig({ key: "merge.okf.name", repo })).toBeUndefined();
     expect(infos.at(-1)).toBe("[okf] Created .gitattributes.");
   });
 
@@ -342,7 +318,7 @@ describe("okf init's merge driver", () => {
     expect(errors).toStrictEqual([
       expect.stringMatching(/^\[okf\] Couldn't set merge\.okf\.driver: \S/u),
     ]);
-    expect(readConfig("merge.okf.name")).toBeUndefined();
+    expect(readGitConfig({ key: "merge.okf.name", repo })).toBeUndefined();
   });
 
   test.each([
@@ -380,7 +356,7 @@ describe("okf init's merge driver", () => {
 
     // Then - the driver runs okf through it
     expect(code).toBe(EXIT_CODES.ok);
-    expect(readConfig("merge.okf.driver")).toBe(driver);
+    expect(readGitConfig({ key: "merge.okf.driver", repo })).toBe(driver);
   });
 
   test("names this module's sibling entry by default", () => {

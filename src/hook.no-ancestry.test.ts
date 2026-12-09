@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
 
+import { ROOT_INDEX } from "#test/records";
 import { record, useTestRepo } from "#test/repo";
 
 import { runHook } from "./hook.ts";
@@ -30,7 +31,7 @@ describe("runHook when git can't place a source's commits", () => {
   test("tells the agent, apart from the problems to fix", () => {
     // Given - a record, then its source changed on a branch merged back
     // with a merge commit
-    repo.write("kb/index.md", '---\nokf_version: "0.3"\n---\n# KB\n');
+    repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
     repo.write(
       "kb/a.md",

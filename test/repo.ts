@@ -20,9 +20,20 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach } from "vitest";
 
 import type { Outcome } from "../src/outcome.ts";
+
+export {
+  concept,
+  draftRecord,
+  record,
+  REFUSAL_REASON,
+  refusedRecord,
+  VERIFIED_BY,
+  verifiedRecord,
+} from "./records.ts";
 
 /** Which other spellings of a name a disk resolves to the same file. */
 export type DiskSpelling = {
@@ -188,26 +199,22 @@ export const NEAR_MISSES: readonly NearMiss[] = [
   },
 ];
 
-/** Why the edits refuse `refusedRecord()`, after its path. */
-export const REFUSAL_REASON =
-  "`verified` is a nested mapping, not a list; edit the record by hand";
+/**
+ * Whether the tests run as root, who can write a read-only file and list a
+ * folder no one may read, so a test of such a failure skips for it.
+ */
+export const isRoot: boolean = process.getuid?.() === 0;
 
-/** Who signs records off in the tests. */
-export const VERIFIED_BY = "human:jjloneman";
-
-/** The body every fabricated record shares. */
-const BODY = "\n# Title\n\nBody text.\n";
+/** The `okf` entry, which git runs as the merge driver in the git tests. */
+export const OKF_BIN: string = fileURLToPath(
+  new URL("../src/okf-bin.ts", import.meta.url)
+);
 
 /**
  * Which other spellings of a name the scratch disk resolves to the same file,
  * probed once, so a test of one can skip on a disk that doesn't.
  */
 export const DISK_SPELLING: DiskSpelling = probeDiskSpelling();
-
-/** A record of the type `Decision`, with more frontmatter lines. */
-export function concept(lines: readonly string[]): string {
-  return record(["type: Decision", ...lines]);
-}
 
 /**
  * Create a repo on `main` with one commit holding a `package.json`.
@@ -265,32 +272,21 @@ export function createTestRepo(
   };
 }
 
-/** A fabricated draft record with the given title. */
-export function draftRecord(title: string): string {
-  return record([
-    "type: Decision",
-    `title: "${title}"`,
-    "status: draft",
-    "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-  ]);
-}
+/** A git config value in the repo, or `undefined` when it isn't set. */
+export function readGitConfig(params: {
+  /** The config key. @example "merge.okf.driver" */
+  key: string;
 
-/** Build a fabricated record from its frontmatter lines. */
-export function record(frontmatter: readonly string[]): string {
-  return `---\n${frontmatter.join("\n")}\n---\n${BODY}`;
-}
+  /** The repo to read it in. @example `useTestRepo().repo` */
+  repo: TestRepo;
+}): string | undefined {
+  const { key, repo } = params;
 
-/**
- * A fabricated draft of the given type whose `verified` is a nested mapping,
- * which the edits refuse.
- */
-export function refusedRecord(type: string): string {
-  return record([
-    `type: ${type}`,
-    "status: draft",
-    "verified:",
-    "  by: human:someone",
-  ]);
+  try {
+    return repo.git("config", "--get", key).trim();
+  } catch {
+    return undefined;
+  }
 }
 
 /** The value of an outcome a test expects to succeed. */
@@ -358,25 +354,6 @@ export function useTestRepo(packageJson?: string): {
   };
 
   return { repo };
-}
-
-/** A fabricated record signed off by `by` after it was generated. */
-export function verifiedRecord(params: {
-  /** Who signed the record off. @example "human:jjloneman" */
-  by: string;
-
-  /** The record's `title`. @example "What every export promises" */
-  title: string;
-}): string {
-  const { by, title } = params;
-
-  return record([
-    "type: Decision",
-    `title: "${title}"`,
-    "status: stable",
-    "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-    `verified: { by: ${by}, at: 2026-10-02T13:30:00Z }`,
-  ]);
 }
 
 /** Probe a scratch folder for the spellings its disk resolves to one file. */

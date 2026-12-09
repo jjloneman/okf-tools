@@ -1,9 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import { revokeRecord } from "./revoke.ts";
+import { VERIFIED_BY } from "#test/records";
 
-/** The signer whose sign-offs are revoked. */
-const SIGNER = "human:jjloneman";
+import { revokeRecord } from "./revoke.ts";
 
 /** What every refusal of a layout tells the person to do. */
 const HAND_EDIT_HINT = "; edit the record by hand";
@@ -21,7 +20,7 @@ describe("revokeRecord", () => {
       lines: [
         "title: A",
         "status: stable",
-        `verified: { by: ${SIGNER}, at: 2026-10-02T13:30:00Z }`,
+        `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T13:30:00Z }`,
       ],
     },
     {
@@ -30,7 +29,7 @@ describe("revokeRecord", () => {
       lines: [
         "status: stable",
         "verified:",
-        `  by: ${SIGNER}`,
+        `  by: ${VERIFIED_BY}`,
         "  at: 2026-10-02T13:30:00Z",
         "  # signed after review",
         "title: A",
@@ -42,8 +41,8 @@ describe("revokeRecord", () => {
       lines: [
         "status: stable",
         "verified:",
-        `  - { by: ${SIGNER}, at: 2026-10-01T00:00:00Z }`,
-        `  - by: ${SIGNER}`,
+        `  - { by: ${VERIFIED_BY}, at: 2026-10-01T00:00:00Z }`,
+        `  - by: ${VERIFIED_BY}`,
         "    at: 2026-10-02T00:00:00Z",
       ],
     },
@@ -55,7 +54,7 @@ describe("revokeRecord", () => {
       ],
       lines: [
         "status: stable",
-        `verified: [ { by: ${SIGNER} }, { by: human:a }, { by: ${SIGNER} }, { by: human:b } ]`,
+        `verified: [ { by: ${VERIFIED_BY} }, { by: human:a }, { by: ${VERIFIED_BY} }, { by: human:b } ]`,
       ],
     },
     {
@@ -73,7 +72,7 @@ describe("revokeRecord", () => {
         "verified:",
         "  # the reviewers",
         "  - { by: human:a, at: 2026-10-01T00:00:00Z }",
-        `  - !!str by: ${SIGNER}`,
+        `  - !!str by: ${VERIFIED_BY}`,
         "    at: 2026-10-02T00:00:00Z",
         "stale_after: 2027-01-01T00:00:00Z",
       ],
@@ -92,7 +91,7 @@ describe("revokeRecord", () => {
         "generated: { by: claude-code/model, at: 2026-10-01T12:00:00Z }",
         "verified:",
         "  - { by: human:a, at: 2026-10-01T00:00:00Z }",
-        `  - { by: ${SIGNER}, at: 2026-10-02T00:00:00Z }`,
+        `  - { by: ${VERIFIED_BY}, at: 2026-10-02T00:00:00Z }`,
       ],
     },
     {
@@ -104,7 +103,7 @@ describe("revokeRecord", () => {
       ],
       lines: [
         "status: stable",
-        `verified: [{ by: human:a, at: 2999-01-01T00:00:00Z }, { by: ${SIGNER} }]`,
+        `verified: [{ by: human:a, at: 2999-01-01T00:00:00Z }, { by: ${VERIFIED_BY} }]`,
       ],
     },
     {
@@ -113,7 +112,7 @@ describe("revokeRecord", () => {
       lines: [
         "status: stable",
         "verified:",
-        `  by: ${SIGNER}`,
+        `  by: ${VERIFIED_BY}`,
         "  at:",
         "  # signed after review",
         "",
@@ -124,23 +123,23 @@ describe("revokeRecord", () => {
     {
       description: "a quoted stable status, keeping its quotes",
       expected: ['status: "draft"'],
-      lines: ['status: "stable"', `verified: { by: ${SIGNER} }`],
+      lines: ['status: "stable"', `verified: { by: ${VERIFIED_BY} }`],
     },
     {
       description: "a status other than stable, which stays",
       expected: ["status: deprecated"],
-      lines: ["status: deprecated", `verified: { by: ${SIGNER} }`],
+      lines: ["status: deprecated", `verified: { by: ${VERIFIED_BY} }`],
     },
     {
       description: "a record with no status, which gets none",
       expected: ["type: Decision"],
-      lines: ["type: Decision", `verified: [{ by: ${SIGNER} }]`],
+      lines: ["type: Decision", `verified: [{ by: ${VERIFIED_BY} }]`],
     },
   ])("takes out $description", ({ expected, lines }) => {
     // When - revoking the signer's sign-off
     const result = revokeRecord({
       text: withFences(lines),
-      verifiedBy: SIGNER,
+      verifiedBy: VERIFIED_BY,
     });
 
     // Then - the entries gone, and everything else kept
@@ -149,10 +148,10 @@ describe("revokeRecord", () => {
 
   test("leaves empty frontmatter when the sign-off was all it held", () => {
     // Given - frontmatter of only the signer's entry, with CRLF breaks
-    const text = `---\r\nverified: { by: ${SIGNER} }\r\n---\r\nBody\r\n`;
+    const text = `---\r\nverified: { by: ${VERIFIED_BY} }\r\n---\r\nBody\r\n`;
 
     // When - revoking it
-    const result = revokeRecord({ text, verifiedBy: SIGNER });
+    const result = revokeRecord({ text, verifiedBy: VERIFIED_BY });
 
     // Then - the field's line gone, the fences and body kept
     expect(result).toStrictEqual({
@@ -182,14 +181,14 @@ describe("revokeRecord", () => {
       // When - revoking the signer's sign-off
       const result = revokeRecord({
         text: withFences(lines),
-        verifiedBy: SIGNER,
+        verifiedBy: VERIFIED_BY,
       });
 
       // Then - refused as having none, with nothing edited
       expect(result).toStrictEqual({
         isOk: false,
         kind: "noSignOff",
-        reason: `no sign-off by ${SIGNER}`,
+        reason: `no sign-off by ${VERIFIED_BY}`,
       });
     }
   );
@@ -201,14 +200,14 @@ describe("revokeRecord", () => {
         kind: "invalidParams",
         reason: "the signer's name holds a line break",
       },
-      lines: [`verified: { by: ${SIGNER} }`],
+      lines: [`verified: { by: ${VERIFIED_BY} }`],
       verifiedBy: "human:\njj",
     },
     {
       description: "frontmatter that isn't valid YAML",
       expected: { kind: "invalidYaml" },
       lines: ["verified: [", "title: : :"],
-      verifiedBy: SIGNER,
+      verifiedBy: VERIFIED_BY,
     },
     {
       description: "a verified list spread over several lines",
@@ -216,8 +215,8 @@ describe("revokeRecord", () => {
         kind: "unsupportedLayout",
         reason: `\`verified\` spans several lines${HAND_EDIT_HINT}`,
       },
-      lines: [`verified: [ { by: ${SIGNER} },`, "  { by: human:a } ]"],
-      verifiedBy: SIGNER,
+      lines: [`verified: [ { by: ${VERIFIED_BY} },`, "  { by: human:a } ]"],
+      verifiedBy: VERIFIED_BY,
     },
     {
       description: "the signer's item starting on the line after its -",
@@ -225,8 +224,13 @@ describe("revokeRecord", () => {
         kind: "unsupportedLayout",
         reason: `a \`verified\` item doesn't start on its \`-\` line${HAND_EDIT_HINT}`,
       },
-      lines: ["verified:", "  -", `    by: ${SIGNER}`, "  - { by: human:a }"],
-      verifiedBy: SIGNER,
+      lines: [
+        "verified:",
+        "  -",
+        `    by: ${VERIFIED_BY}`,
+        "  - { by: human:a }",
+      ],
+      verifiedBy: VERIFIED_BY,
     },
     {
       description: "a stable status with an anchor",
@@ -236,10 +240,10 @@ describe("revokeRecord", () => {
       },
       lines: [
         "status: &s stable",
-        `verified: { by: ${SIGNER} }`,
+        `verified: { by: ${VERIFIED_BY} }`,
         "previous: *s",
       ],
-      verifiedBy: SIGNER,
+      verifiedBy: VERIFIED_BY,
     },
     {
       description: "a status that's an alias of stable",
@@ -250,9 +254,9 @@ describe("revokeRecord", () => {
       lines: [
         "previous: &s stable",
         "status: *s",
-        `verified: { by: ${SIGNER} }`,
+        `verified: { by: ${VERIFIED_BY} }`,
       ],
-      verifiedBy: SIGNER,
+      verifiedBy: VERIFIED_BY,
     },
     {
       description: "a stable status with a tag",
@@ -260,8 +264,8 @@ describe("revokeRecord", () => {
         kind: "unsupportedLayout",
         reason: `\`status\` has an anchor, an alias or a tag${HAND_EDIT_HINT}`,
       },
-      lines: ["status: !!str stable", `verified: { by: ${SIGNER} }`],
-      verifiedBy: SIGNER,
+      lines: ["status: !!str stable", `verified: { by: ${VERIFIED_BY} }`],
+      verifiedBy: VERIFIED_BY,
     },
     {
       description: "an entry holding an anchor another field uses",
@@ -269,8 +273,8 @@ describe("revokeRecord", () => {
         kind: "unsupportedLayout",
         reason: `taking the sign-off out would break an alias: the alias \`*n\` names no anchor set before it${HAND_EDIT_HINT}`,
       },
-      lines: [`verified: [{ by: ${SIGNER}, note: &n hi }]`, "title: *n"],
-      verifiedBy: SIGNER,
+      lines: [`verified: [{ by: ${VERIFIED_BY}, note: &n hi }]`, "title: *n"],
+      verifiedBy: VERIFIED_BY,
     },
   ])("refuses $description", ({ expected, lines, verifiedBy }) => {
     // When - revoking the sign-off
@@ -282,7 +286,7 @@ describe("revokeRecord", () => {
 
   test("refuses a record with no frontmatter", () => {
     // When - revoking a sign-off from a file with none
-    const result = revokeRecord({ text: "# Title\n", verifiedBy: SIGNER });
+    const result = revokeRecord({ text: "# Title\n", verifiedBy: VERIFIED_BY });
 
     // Then - refused as having no frontmatter
     expect(result).toMatchObject({ isOk: false, kind: "noFrontmatter" });

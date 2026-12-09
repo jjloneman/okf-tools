@@ -12,6 +12,7 @@ import {
   HEAD_SHA,
   PIN,
   PIN_SHA,
+  TOPIC,
 } from "#test/spec-watch";
 
 import { runSpecWatch } from "./watch.ts";
@@ -54,9 +55,6 @@ const NTFY_URL = "https://ntfy.sh/";
 
 /** A SHA that overrides the pin's. */
 const OVERRIDE_SHA = "4444444444444444444444444444444444444444";
-
-/** A fabricated secret topic. */
-const TOPIC = "fake-topic-0123";
 
 /** The upstream routes of a spec with one new commit since the pin. */
 const CHANGED_ROUTES: FakeRoute[] = createUpstreamRoutes({
