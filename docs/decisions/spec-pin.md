@@ -27,8 +27,8 @@ sources:
     resource: ../../src/version.ts
     title: src/version.ts, the spec version okf-tools supports
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T04:40:09Z }
-verified: { by: human:jjloneman, at: 2026-11-28T04:45:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
 ---
 
 # Which OKF spec okf-tools follows
@@ -67,9 +67,9 @@ As of 2026-11-25, from `spec/upstream.json`[^upstream-pin] and issues #89 and #5
 
 ## Links
 
-- [#89](https://github.com/jjloneman/okf-tools/issues/89) — the first spec-watch run, which found the move.
-- [#91](https://github.com/jjloneman/okf-tools/issues/91) — the moves the spec watch didn't report.
-- [#59](https://github.com/jjloneman/okf-tools/issues/59) — adopting v0.3, with `okf migrate`.
+- [#89] — the first spec-watch run, which found the move.
+- [#91] — the moves the spec watch didn't report.
+- [#59] — adopting v0.3, with `okf migrate`.
 
 [^okf-spec]: The v0.3 text at the spec's home.
 
@@ -80,3 +80,7 @@ As of 2026-11-25, from `spec/upstream.json`[^upstream-pin] and issues #89 and #5
 [^upstream-pin]: `spec/upstream.json`, the pin of the spec okf-tools follows.
 
 [^version]: `src/version.ts`, the spec version okf-tools supports.
+
+[#59]: https://github.com/jjloneman/okf-tools/issues/59
+[#89]: https://github.com/jjloneman/okf-tools/issues/89
+[#91]: https://github.com/jjloneman/okf-tools/issues/91

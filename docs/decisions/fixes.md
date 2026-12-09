@@ -31,8 +31,8 @@ sources:
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
 ---
 
 # What okf check --fix fixes, and how it writes
@@ -109,13 +109,13 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 
 ## Links
 
-- [#47](https://github.com/jjloneman/okf-tools/issues/47) — `okf check --fix` and `okf format`, with the comment that aligned it with v0.3.
-- [#65](https://github.com/jjloneman/okf-tools/issues/65) — the block `tags` fix.
-- [#130](https://github.com/jjloneman/okf-tools/pull/130) — the first `okf check --fix`, which left a record with a `T007` finding unfixed.
-- [#144](https://github.com/jjloneman/okf-tools/issues/144) — counting only a record's re-stamps and sign-offs as having seen its sources.
-- [#149](https://github.com/jjloneman/okf-tools/issues/149) — fixing records with a `T007` finding, once #144 made a fix unable to hide a source change.
-- [#150](https://github.com/jjloneman/okf-tools/issues/150) — the `sources` sort.
-- [#151](https://github.com/jjloneman/okf-tools/issues/151) — judging an uncommitted edit by whether it re-stamps the record.
+- [#47] — `okf check --fix` and `okf format`, with the comment that aligned it with v0.3.
+- [#65] — the block `tags` fix.
+- [#130] — the first `okf check --fix`, which left a record with a `T007` finding unfixed.
+- [#144] — counting only a record's re-stamps and sign-offs as having seen its sources.
+- [#149] — fixing records with a `T007` finding, once #144 made a fix unable to hide a source change.
+- [#150] — the `sources` sort.
+- [#151] — judging an uncommitted edit by whether it re-stamps the record.
 - [#211] — linking an unlinked issue reference-style.
 - [#242] — pointing a source at the file git renamed it to with no change.
 - [#263] — the same for a module moved with only its imports changed.
@@ -132,7 +132,12 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 
 [^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
 
+[#47]: https://github.com/jjloneman/okf-tools/issues/47
+[#65]: https://github.com/jjloneman/okf-tools/issues/65
+[#130]: https://github.com/jjloneman/okf-tools/pull/130
 [#144]: https://github.com/jjloneman/okf-tools/issues/144
+[#149]: https://github.com/jjloneman/okf-tools/issues/149
+[#150]: https://github.com/jjloneman/okf-tools/issues/150
 [#151]: https://github.com/jjloneman/okf-tools/issues/151
 [#211]: https://github.com/jjloneman/okf-tools/issues/211
 [#242]: https://github.com/jjloneman/okf-tools/issues/242

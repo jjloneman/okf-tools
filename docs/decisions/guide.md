@@ -25,8 +25,8 @@ sources:
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:06:44Z }
-verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
 ---
 
 # What `okf guide` prints, and where the agent rules are written
@@ -65,11 +65,11 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 
 ## Links
 
-- [Issue #50](https://github.com/jjloneman/okf-tools/issues/50)
-- [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), which added the skills the guide lists
-- [Issue #166](https://github.com/jjloneman/okf-tools/issues/166)
-- [Issue #183](https://github.com/jjloneman/okf-tools/issues/183)
-- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
+- [Issue #50][#50]
+- [Issue #51][#51], which added the skills the guide lists
+- [Issue #166][#166]
+- [Issue #183][#183]
+- [Issue #200][#200], which split `src/options.ts` by command
 - [Issue #215][#215], which added `okf hook`, Claude Code's to run
 - [How okf hook checks a record after Claude Code edits it](claude-hook.md)
 - [#242], which added the rename to the re-stamp exceptions
@@ -85,5 +85,10 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 
 [^options-guide]: `src/options/guide.ts`, okf guide's flags and usage.
 
+[#50]: https://github.com/jjloneman/okf-tools/issues/50
+[#51]: https://github.com/jjloneman/okf-tools/issues/51
+[#166]: https://github.com/jjloneman/okf-tools/issues/166
+[#183]: https://github.com/jjloneman/okf-tools/issues/183
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
 [#242]: https://github.com/jjloneman/okf-tools/issues/242

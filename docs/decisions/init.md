@@ -49,8 +49,8 @@ sources:
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
@@ -123,14 +123,14 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 
 ## Links
 
-- [Issue #49](https://github.com/jjloneman/okf-tools/issues/49)
-- [Issue #50](https://github.com/jjloneman/okf-tools/issues/50), which added `okf guide`
-- [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), which added the skills
-- [Issue #53](https://github.com/jjloneman/okf-tools/issues/53), which added `okf tags`
-- [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which added the tags rules to the block's plan
-- [Issue #66](https://github.com/jjloneman/okf-tools/issues/66), which added the tag rules the block ends with
-- [Issue #198](https://github.com/jjloneman/okf-tools/issues/198), where `okf init` came to set the merge driver up
-- [Issue #200](https://github.com/jjloneman/okf-tools/issues/200), which split `src/options.ts` by command
+- [Issue #49][#49]
+- [Issue #50][#50], which added `okf guide`
+- [Issue #51][#51], which added the skills
+- [Issue #53][#53], which added `okf tags`
+- [Issue #65][#65], which added the tags rules to the block's plan
+- [Issue #66][#66], which added the tag rules the block ends with
+- [Issue #198][#198], where `okf init` came to set the merge driver up
+- [Issue #200][#200], which split `src/options.ts` by command
 - [Issue #215][#215], where `okf init` came to add the Claude Code hook under `--claude-hook`
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
@@ -160,4 +160,12 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 
 [^init-hook]: `src/init-hook.ts`, which plans or checks the hook in `.claude/settings.json`.
 
+[#49]: https://github.com/jjloneman/okf-tools/issues/49
+[#50]: https://github.com/jjloneman/okf-tools/issues/50
+[#51]: https://github.com/jjloneman/okf-tools/issues/51
+[#53]: https://github.com/jjloneman/okf-tools/issues/53
+[#65]: https://github.com/jjloneman/okf-tools/issues/65
+[#66]: https://github.com/jjloneman/okf-tools/issues/66
+[#198]: https://github.com/jjloneman/okf-tools/issues/198
+[#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#215]: https://github.com/jjloneman/okf-tools/issues/215

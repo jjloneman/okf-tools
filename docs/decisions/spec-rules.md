@@ -26,8 +26,8 @@ sources:
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T00:05:42Z }
-verified: { by: human:jjloneman, at: 2026-12-03T01:28:29Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
 ---
 
 # Who owns the spec rules `okf check` runs
@@ -76,8 +76,8 @@ As of 2026-11-25, on one fabricated git repo with two bundles, every file hashed
 
 ## Links
 
-- [#40](https://github.com/jjloneman/okf-tools/issues/40) — the trial, with its findings table.
-- [#44](https://github.com/jjloneman/okf-tools/issues/44) — the engine and the spec rules.
+- [#40] — the trial, with its findings table.
+- [#44] — the engine and the spec rules.
 
 [^okfit]: The okfit command line, the version tried; MIT, one maintainer, 57 releases from 2026-09-04 to 2026-11-25.
 
@@ -86,3 +86,6 @@ As of 2026-11-25, on one fabricated git repo with two bundles, every file hashed
 [^okf-kit]: A command that checks OKF v0.1 and v0.2 bundles, part of a larger project, the version tried; MIT.
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
+
+[#40]: https://github.com/jjloneman/okf-tools/issues/40
+[#44]: https://github.com/jjloneman/okf-tools/issues/44

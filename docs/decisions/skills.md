@@ -26,8 +26,8 @@ sources:
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:15:08Z }
-verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
 ---
 
 # Which skills okf-tools ships, and how okf init installs them
@@ -66,11 +66,11 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 
 ## Links
 
-- [Issue #51](https://github.com/jjloneman/okf-tools/issues/51), and its comment of 2026-11-25 comparing it with OKF v0.3
-- [Issue #65](https://github.com/jjloneman/okf-tools/issues/65), which added the block-list tags to its plan
-- [Issue #66](https://github.com/jjloneman/okf-tools/issues/66), which added the tag rules and the tag audit
-- [Issue #133](https://github.com/jjloneman/okf-tools/issues/133), which added citing a record's repo files in `sources`
-- [Issue #135](https://github.com/jjloneman/okf-tools/issues/135), which put the same rule in `okf guide`'s record rules
+- [Issue #51][#51], and its comment of 2026-11-25 comparing it with OKF v0.3
+- [Issue #65][#65], which added the block-list tags to its plan
+- [Issue #66][#66], which added the tag rules and the tag audit
+- [Issue #133][#133], which added citing a record's repo files in `sources`
+- [Issue #135][#135], which put the same rule in `okf guide`'s record rules
 - [Upstream's okf-generate skill](https://github.com/open-knowledge-format/open-knowledge-format/tree/527e81aff55992be21507e97004286789126f88c/skills/okf-generate)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [What `okf guide` prints, and where the agent rules are written](guide.md)
@@ -83,3 +83,9 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 [^guide]: `src/guide.ts`, the `okf guide` text and record rules.
 
 [^tag-rules]: `src/tag-rules.ts`, how an agent chooses a record's tags.
+
+[#51]: https://github.com/jjloneman/okf-tools/issues/51
+[#65]: https://github.com/jjloneman/okf-tools/issues/65
+[#66]: https://github.com/jjloneman/okf-tools/issues/66
+[#133]: https://github.com/jjloneman/okf-tools/issues/133
+[#135]: https://github.com/jjloneman/okf-tools/issues/135
