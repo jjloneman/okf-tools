@@ -31,7 +31,7 @@ sources:
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:30:01Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:16:28Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
 ---
 
@@ -56,7 +56,14 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
   - `key-order`, a new house rule, `H012`, puts the top-level keys its `order` lists first, in that order, and the rest after them in their own order;
   - `index-entry-missing`, `index-entry-stale` and `index-entry-order` write the index the rule judged, whole, as `okf index` would, its other stale lines and its tag index included;
   - `source-gone`, `T008`, when it names where git renamed the cited file with no change, points the `resource` there, as of 2026-12-03, from `src/frontmatter/sources.ts`[^frontmatter-sources], overwriting the value by position and keeping its quotes; it's the one trust-rule finding with a fix, since a rename with no change can't make a claim wrong (see [How okf check judges whether a sign-off still holds](trust-rules.md), [#242]). As of 2026-12-09, it does the same for a JavaScript or TypeScript module moved with no change but where its imports come from, which can't make one wrong either ([#263]).
-    - **Known limitation:** it rewrites only `resource`, so a `title` or other text in the entry that names the old path keeps it, under a sign-off that still counts; [#265] asks how to catch it.
+    - **It rewrites the old path in the entry's `title` too**, as of 2026-12-09, from `src/frontmatter/sources.ts`[^frontmatter-sources], wherever the title names it whole, as the path from the repo root or as the `resource` was written, without its `#fragment` or `?query`, so a title such as `src/a.ts, which …` stays in step under the same exception ([#265]).
+      - "Whole" means no path character, a letter or digit in any script, `_`, `.`, `/` or `-`, and no `:`, right before it, and none of those, and no `@`, right after it but a `.` that ends a sentence, so `src/a.tsx`, `lib/src/a.ts`, `HEAD~1:src/a.ts` and `src/a.ts@1.0` keep theirs; only a spelling with a `/` is matched, so a root file such as `LICENSE` never rewrites a word of prose.
+      - Each match is replaced by position inside the title's own text, so its quotes, escapes and layout stay as written, and the result must mean the original with only those paths changed.
+      - A title it can't rewrite that way, such as an alias, one that carries an anchor, or one that writes the path with an escape, is left as it is, and the `resource` is still rewritten, so a title never costs the fix it had before.
+      - **Known limitation:** a title naming the path another way, such as `./src/a.ts` or `/src/a.ts` from a `resource` written from the repo root, keeps it, and so does a title whose `resource` was already rewritten, by hand or before this, since no `T008` reports it.
+      - **Rejected:** leaving the title, and having `T008`'s message or the fix's output say it still names the old path. A person must still edit it by hand, and the stale title stays under the sign-off until they do.
+      - **Rejected:** a house rule that warns when a `title` names another path than its `resource`. It'd be off until a repo turns it on, like every house rule, and a title may name another path on purpose, such as the file a source replaced.
+      - **Rejected:** rewriting the whole title with the `resource`'s scalar writer, which wraps the new value in the old quotes, so a double-quoted title with an escape would be written wrong.
     - It runs before the house rules' frontmatter fixes, which read its result, and refuses a `resource` an alias names, one that carries an anchor or sits in an entry or a list that does, and a block scalar, so no other value changes with it.
     - It keeps `generated` and `status`, as the re-stamp exceptions allow a path that follows its file's rename, a module's with only its imports changed included (see [How okf new and okf touch stamp generated](new-and-touch.md)), and `T007` then skips the new path, so a signed-off record stays signed off.
   - `issue-links` links each issue the rule reported reference-style, as of 2026-12-02, from `src/issue-links.ts`[^issue-links]: every bare `#N` of it in the body, outside code and links, becomes `[#N]`, and `[#N]: <url>N` is defined once at the end of the record, after any footnotes (#211).
