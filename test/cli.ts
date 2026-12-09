@@ -2,9 +2,13 @@
  * The setup the tests of `run` and each command it dispatches to share,
  * imported as `#test/cli`.
  *
- * - Each test gets a scratch repo with both bundles and one signer, and the
- *   lines a run prints are kept in arrays emptied before each test, so a test
- *   file reads them from one `useCli()` at its top.
+ * - Each test gets a scratch repo, with both bundles and one signer unless
+ *   the file gives its own `package.json`, and the lines a run prints are kept
+ *   in arrays emptied before each test, so a test file reads them from one
+ *   `useCli()` at its top, and runs `okf` with its `runOkf`.
+ *
+ * - A file whose tests need no repo, such as `okf guide`'s, keeps the lines
+ *   with `useConsole()` alone.
  *
  * - The verify command's tests run under both of its names, from
  *   `INVOCATIONS`, through the runners `forInvocation` gives each.
@@ -51,6 +55,16 @@ export const INVOCATIONS = [
 
 /** A name the verify command runs under, one of `INVOCATIONS`. */
 type Invocation = (typeof INVOCATIONS)[number];
+
+/** What `runOkf` takes: `run`'s parameters, with `cwd` left optional. */
+type OkfRunParams = {
+  /**
+   * The directory to run from, the repo root when left out.
+   *
+   * @example "/repo/docs"
+   */
+  cwd?: string;
+} & Omit<RunParams, "cwd" | "isInteractive" | "program">;
 
 /**
  * Commit the records the `run --yes` tests start from, a draft and a
@@ -128,10 +142,13 @@ export function forInvocation(params: {
 }
 
 /**
- * Give each test in the calling file a fresh scratch repo made with both
- * bundles and one signer, keeping the lines each run prints.
+ * Give each test in the calling file a fresh scratch repo, keeping the lines
+ * each run prints, and a runner that runs `okf` in it.
+ *
+ * @param packageJson - The repo's `package.json`, both bundles and one
+ *   signer when left out.
  */
-export function useCli(): {
+export function useCli(packageJson: string = CONFIG): {
   /** The lines the run wrote to `console.error`. @example [] */
   errors: string[];
 
@@ -140,8 +157,40 @@ export function useCli(): {
 
   /** The current test's scratch repo. @example `createTestRepo()` */
   repo: TestRepo;
+
+  /**
+   * Run `okf` non-interactively, from the repo root unless `cwd` names
+   * another directory, with `input` as its stdin for `okf hook`.
+   *
+   * @example `runOkf({ args: ["status", "--format", "json"] })`
+   */
+  runOkf: (params: OkfRunParams) => Promise<number>;
 } {
-  const { repo } = useTestRepo(CONFIG);
+  const { repo } = useTestRepo(packageJson);
+  const { errors, infos } = useConsole();
+
+  const runOkf = (params: OkfRunParams): Promise<number> =>
+    run({
+      ...params,
+      cwd: params.cwd ?? repo.root,
+      isInteractive: false,
+      program: "okf",
+    });
+
+  return { errors, infos, repo, runOkf };
+}
+
+/**
+ * Keep the lines each test in the calling file prints, in arrays emptied
+ * before each test.
+ */
+export function useConsole(): {
+  /** The lines the run wrote to `console.error`. @example [] */
+  errors: string[];
+
+  /** The lines the run wrote to `console.log`. @example [] */
+  infos: string[];
+} {
   const errors: string[] = [];
   const infos: string[] = [];
 
@@ -160,5 +209,5 @@ export function useCli(): {
     vi.restoreAllMocks();
   });
 
-  return { errors, infos, repo };
+  return { errors, infos };
 }

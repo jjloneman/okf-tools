@@ -112,6 +112,9 @@ export type TestRepo = {
   write: (filePath: string, text: string) => void;
 };
 
+/** The `package.json` a test repo holds when none is given: no `okf` block. */
+export const EMPTY_PACKAGE_JSON = "{}\n";
+
 /** Why a block whose lines end in lone carriage returns can't be read. */
 const LONE_CR_PROBLEM =
   "a line in the frontmatter or its fences ends in a lone carriage return; only LF and CRLF line breaks are read";
@@ -211,7 +214,9 @@ export function concept(lines: readonly string[]): string {
  *
  * - `packageJson` is written as given, so a test can pass invalid JSON.
  */
-export function createTestRepo(packageJson = "{}\n"): TestRepo {
+export function createTestRepo(
+  packageJson: string = EMPTY_PACKAGE_JSON
+): TestRepo {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "okf-tools-")));
 
   const git = (...args: string[]): string =>

@@ -5,11 +5,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { useCli } from "#test/cli";
 import { record } from "#test/repo";
 
-import { run } from "../cli.ts";
 import { EXIT_CODES } from "../exit-codes.ts";
 
 /** The current test's scratch repo, and the lines each run prints. */
-const { errors, infos, repo } = useCli();
+const { errors, infos, repo, runOkf } = useCli();
 
 describe("run as okf check", () => {
   /** A valid root `index.md`. */
@@ -25,12 +24,7 @@ describe("run as okf check", () => {
 
   /** Run `okf check` from the repo root. */
   function runCheck(args: string[]): Promise<number> {
-    return run({
-      args: ["check", ...args],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
-    });
+    return runOkf({ args: ["check", ...args] });
   }
 
   test("prints its usage for --help", async () => {
@@ -125,12 +119,7 @@ describe("run as okf check", () => {
     repo.write("kb/a.md", record(["type: Decision", "tags: [b, a]"]));
 
     // When - fixing
-    const code = await run({
-      args,
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
-    });
+    const code = await runOkf({ args });
 
     // Then - fixed, and nothing left
     expect(code).toBe(EXIT_CODES.ok);
@@ -149,12 +138,7 @@ describe("run as okf check", () => {
     { args: ["kb/a.md"], channel: "error", code: EXIT_CODES.failure },
   ])("prints okf format's usage for $args", async ({ args, channel, code }) => {
     // When - asking okf format for help, or passing a verify flag
-    const exitCode = await run({
-      args: ["format", ...args],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
-    });
+    const exitCode = await runOkf({ args: ["format", ...args] });
 
     // Then - its own usage
     expect(exitCode).toBe(code);

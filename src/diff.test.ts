@@ -1,35 +1,19 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
+import { useCli } from "#test/cli";
 import {
   draftRecord,
-  useTestRepo,
+  EMPTY_PACKAGE_JSON,
   VERIFIED_BY,
   verifiedRecord,
 } from "#test/repo";
 
-import { run } from "./cli.ts";
-
-/** The current test's scratch repo, fresh for each test. */
-const { repo } = useTestRepo();
-
-/** The lines the run wrote to `console.error`, cleared before each test. */
-let errors: string[];
-
-/** The lines the run wrote to `console.log`, cleared before each test. */
-let infos: string[];
+/** The current test's scratch repo, and the lines each run prints. */
+const { errors, infos, repo, runOkf } = useCli(EMPTY_PACKAGE_JSON);
 
 beforeEach(() => {
-  errors = [];
-  infos = [];
-  vi.spyOn(console, "error").mockImplementation((line: string) =>
-    errors.push(line)
-  );
-  vi.spyOn(console, "log").mockImplementation((line: string) =>
-    infos.push(line)
-  );
-
   repo.write(
     "package.json",
     JSON.stringify({
@@ -42,11 +26,9 @@ beforeEach(() => {
 
 /** Run `okf diff` from the repo root, or a directory in it. */
 function runDiffIn(args: string[], directory = "."): Promise<number> {
-  return run({
+  return runOkf({
     args: ["diff", ...args],
     cwd: path.join(repo.root, directory),
-    isInteractive: false,
-    program: "okf",
   });
 }
 
@@ -130,11 +112,8 @@ describe("okf diff", () => {
 
   test("lists diff among okf's commands", async () => {
     // When - asking okf for help
-    await run({
+    await runOkf({
       args: ["--help"],
-      cwd: repo.root,
-      isInteractive: false,
-      program: "okf",
     });
 
     // Then - the command listed
