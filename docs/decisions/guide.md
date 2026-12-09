@@ -24,9 +24,10 @@ sources:
   - id: restamp-exceptions
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T00:12:42Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:19:11Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
+x-okf-restamp-reason: "a cited file changed for #263 to follow a module moved with only its imports changed, in nothing this record describes"
 ---
 
 # What `okf guide` prints, and where the agent rules are written

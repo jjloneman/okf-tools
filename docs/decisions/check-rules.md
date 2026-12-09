@@ -35,9 +35,9 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: okf-tools/0.2.0, at: 2026-12-08T03:04:11Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:19:11Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:07:22Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+x-okf-restamp-reason: "a cited file changed for #263 to follow a module moved with only its imports changed, in nothing this record describes"
 ---
 
 # How okf check numbers, ranks and reports its rules

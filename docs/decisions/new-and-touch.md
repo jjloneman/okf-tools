@@ -35,8 +35,8 @@ sources:
   - id: touch
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T22:45:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:18:10Z }
 verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
 ---
 
@@ -80,7 +80,8 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
   - As of 2026-11-28, `okf check` and `okf status` already kept a signed-off record signed off after a key reorder alone; only the rules were silent on it.
   - **Rejected:** saying that any change `okf format` alone makes keeps `generated`. It would cover a later fix too, but an agent can't tell a format-only change from a hand edit in a diff, while each exception named here can be checked from it.
 - **A path in `sources` that follows its file's rename with no change isn't re-stamped either** ([#242]): the agent rules and the `okf-record` skill name it beside the reorders, since the file at the new path holds what the record last saw at the old one. `okf format` writes it when `okf check` reports `T008` with the new path, per [What okf check --fix fixes, and how it writes](fixes.md), and `T007` skips the new path, per [How okf check judges whether a sign-off still holds](trust-rules.md).
-  - A rename with any change is re-stamped as before, since the file no longer says what the record was checked against.
+  - A path that follows a JavaScript or TypeScript module moved with no change but where its imports come from isn't re-stamped either, as of 2026-12-09 ([#263]): `okf check` follows it only when the module, with its named imports taken out, is the old one, every import naming the same file, so it says what it said, per [How okf check judges whether a sign-off still holds](trust-rules.md).
+  - A rename with any other change is re-stamped as before, since the file no longer says what the record was checked against.
 
 ## Why
 
@@ -100,6 +101,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [Issue #157](https://github.com/jjloneman/okf-tools/issues/157), which named the key-order exception
 - [Issue #161](https://github.com/jjloneman/okf-tools/issues/161), where `okf touch --reason` and its `x-` key were decided
 - [#242], which named the exception for a `sources` path that follows its file's rename
+- [#263], which widened it to a module moved with only its imports changed
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How a record's tags are laid out](tags-layout.md)
 - [What the library accepts, and how it refuses](library.md)
@@ -122,3 +124,4 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [^frontmatter-fields]: `src/frontmatter/fields.ts`, which writes and takes out top-level fields.
 
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
+[#263]: https://github.com/jjloneman/okf-tools/issues/263
