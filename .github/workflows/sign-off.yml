@@ -1,7 +1,12 @@
 name: ✍️ Sign off
 
 # Sign a pull request's draft records off from the Actions tab, as whoever
-# runs it, with the reusable okf-sign-off.yml from this commit.
+# runs it, or from a `/okf verify` comment on the pull request, as whoever
+# posts it, with the reusable okf-sign-off.yml from this commit.
+#
+# - A comment runs `main`'s copy of this file, as `issue_comment` always
+#   runs the default branch's; every comment on an issue or pull request
+#   starts a run, whose job is skipped unless it's a command.
 #
 # - Only someone in `okf.signers` on `main`, with write access, can sign.
 #
@@ -12,6 +17,8 @@ name: ✍️ Sign off
 # - It runs okf-tools from npm, so it signs off only with a released version
 #   that has `okf sign-off`.
 on:
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       paths:
@@ -39,6 +46,7 @@ jobs:
       OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
     uses: ./.github/workflows/okf-sign-off.yml
     with:
+      commands: true
       environment: okf-sign-off
       manual: true
       okf-version: latest

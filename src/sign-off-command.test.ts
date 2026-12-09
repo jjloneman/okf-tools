@@ -155,7 +155,7 @@ describe("runSignOff", () => {
     expect(code).toBe(EXIT_CODES.failure);
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/a.md` has a review comment posted or edited after this run was started"
+        "- `kb/a.md` has a review comment posted or edited after you asked"
       ) as unknown,
     ]);
   });

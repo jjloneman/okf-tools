@@ -12,7 +12,7 @@
  *   drafts.
  *
  * - It records each `createCommitOnBranch` input, and answers it with
- *   `COMMIT_OID`.
+ *   `COMMIT_OID`, and each reaction to the comment `COMMENT_ID`.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,7 +44,12 @@ export type RunOptions = {
   /** The job's environment, over a dispatch run's. @example `{}` */
   env?: Record<string, string | undefined>;
 
-  /** The event, over a dispatch for all of pull request 5. @example `{}` */
+  /**
+   * The event, over a dispatch for all of pull request 5; a comment's event
+   * also needs `GITHUB_EVENT_NAME` in `env`.
+   *
+   * @example `commentEvent("/okf verify all")`
+   */
   event?: unknown;
 
   /**
@@ -86,6 +91,9 @@ export type SignOffHarness = {
   /** The run's info lines. @example ["1 signed off as human:jj, 1 refused."] */
   infos: string[];
 
+  /** The reactions the fake GitHub received. @example ["+1"] */
+  reactions: string[];
+
   /**
    * Each request's route, in the order the run made them.
    *
@@ -96,6 +104,12 @@ export type SignOffHarness = {
   /** Run `okf sign-off` against the fake GitHub. @example `run({})` */
   run: (options?: RunOptions) => Promise<ExitCode>;
 };
+
+/** The comment a `/okf verify` event names. */
+export const COMMENT_ID = 9;
+
+/** The route of a reaction to the comment `COMMENT_ID`. */
+export const REACTION = "POST /repos/acme/kb/issues/comments/9/reactions";
 
 /** The route of the comment a refusal posts. */
 export const COMMENTS = "POST /repos/acme/kb/issues/5/comments";
@@ -149,8 +163,36 @@ const MAIN_FILES: Readonly<Record<string, string>> = {
 /** What a fake GitHub records of the requests it answers. */
 export type FakeCalls = Pick<
   SignOffHarness,
-  "comments" | "commits" | "requests"
+  "comments" | "commits" | "reactions" | "requests"
 >;
+
+/**
+ * An `issue_comment` event for a new comment on pull request 5 by the
+ * signer `jj`, posted when the fake run was created, over the given fields.
+ */
+export function commentEvent(params: {
+  /** The comment's text. @example "/okf verify all" */
+  body: string;
+
+  /** Top-level fields over the event's. @example `{ action: "edited" }` */
+  overrides?: Record<string, unknown>;
+}): unknown {
+  const { body, overrides = {} } = params;
+
+  return {
+    action: "created",
+    comment: {
+      body,
+      created_at: "2026-11-30T12:00:00Z",
+      id: COMMENT_ID,
+      user: { id: 42, login: "jj" },
+    },
+    issue: { number: 5, pull_request: { url: "https://pulls/5" } },
+    repository: { default_branch: "main" },
+    sender: { id: 42, login: "jj" },
+    ...overrides,
+  };
+}
 
 /** The route the contents API reads a file at a ref by, as Octokit sends it. */
 export function contentsRoute(params: {
@@ -276,6 +318,7 @@ export function useSignOff(): SignOffHarness {
     errors: [],
     folder: "",
     infos: [],
+    reactions: [],
     requests: [],
     run: (options = {}) => runAgainst({ harness, options }),
   };
@@ -286,6 +329,7 @@ export function useSignOff(): SignOffHarness {
     harness.errors = [];
     harness.folder = mkdtempSync(path.join(tmpdir(), "okf-sign-off-"));
     harness.infos = [];
+    harness.reactions = [];
     harness.requests = [];
   });
 
@@ -320,6 +364,12 @@ function answer(params: {
 
   if (route === COMMENTS) {
     harness.comments.push(String(readPath({ keys: ["body"], value: parsed })));
+  }
+
+  if (route === REACTION) {
+    harness.reactions.push(
+      String(readPath({ keys: ["content"], value: parsed }))
+    );
   }
 
   if (
@@ -415,6 +465,7 @@ async function runAgainst(params: {
         state: "open",
       },
     },
+    [REACTION]: { status: 201 },
     [RUN]: { body: { created_at: "2026-11-30T12:00:00Z" } },
     ...options.routes,
   };

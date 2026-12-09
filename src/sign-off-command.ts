@@ -13,27 +13,31 @@
  *   does; one `createCommitOnBranch` commits them, only while the branch is
  *   still at that head.
  *
- * - Only a `workflow_dispatch` run asks for a sign-off; any other event does
- *   nothing, and exits `0`. A re-run is refused, since it keeps the first
- *   run's sender whoever re-runs it.
+ * - A person asks with a `workflow_dispatch` run, or a `/okf verify` comment
+ *   on the pull request's conversation, read by `sign-off-request.ts`; any
+ *   other event or comment does nothing, and exits `0`. A re-run is
+ *   refused, since it keeps the first run's sender whoever re-runs it.
  *
- * - A record is signed only from a comment the person could have read
- *   before they started the run, so a queued run can't sign one posted
- *   while it waited.
+ * - A record is signed only from a review comment the person could have
+ *   read before they asked, so a queued run can't sign one posted while it
+ *   waited.
+ *
+ * - A comment's run reacts to it once the signer is checked: thumbs up when
+ *   every record asked for was signed, thumbs down otherwise.
  */
 import type { ExitCode } from "./exit-codes.ts";
-import type { Fetch, GitHubClient } from "./github-client.ts";
+import type { Fetch, GitHubClient, PullHead } from "./github-client.ts";
 import type { RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 import type { CheckedHead } from "./sign-off-checks.ts";
-import type { RequestedPaths } from "./sign-off-plan.ts";
+import type { SignOffPlan } from "./sign-off-plan.ts";
 import type { SignedRecords, SignOffConfig } from "./sign-off-records.ts";
+import type { AskedBy, SignOffRequest } from "./sign-off-request.ts";
 
-import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
+import { readActionsRepo } from "./actions-env.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { createGitHubClient } from "./github-client.ts";
-import { readPath } from "./json.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
 import { formatOwnText, readReviewThread } from "./review-plan.ts";
@@ -41,7 +45,6 @@ import { checkHead, checkSigner } from "./sign-off-checks.ts";
 import {
   listCandidates,
   planSignOff,
-  readRequestedPaths,
   wordSignOffComment,
 } from "./sign-off-plan.ts";
 import {
@@ -49,23 +52,21 @@ import {
   readSignOffConfig,
   signRecords,
 } from "./sign-off-records.ts";
+import { readSignOffAsk } from "./sign-off-request.ts";
 
-/** What a run was asked, read from its event. */
-type SignOffRequest = {
-  /** The repo's default branch, which holds `okf.signers`. @example "main" */
-  defaultBranch: string;
+/** How a checked run ended: its exit code, and whether it signed it all. */
+type CheckedEnd = {
+  /** The run's exit code. @example 0 */
+  code: ExitCode;
 
-  /** Who asked, by login. @example "jjloneman" */
-  login: string;
+  /** Whether every record asked for was signed. @example true */
+  isAllSigned: boolean;
+};
 
-  /** The pull request's number. @example 147 */
-  number: number;
-
-  /** The records asked for. @example "all" */
-  requested: RequestedPaths;
-
-  /** The run's ID, whose creation is when the person asked. @example 7 */
-  runId: number;
+/** How to ask again, as a clause, by how the person asked. */
+const RETRY: Readonly<Record<AskedBy["kind"], string>> = {
+  comment: "post the command again",
+  manual: "start a new run",
 };
 
 /** Sign off the records a person asked for, by the job's environment. */
@@ -89,44 +90,33 @@ export async function runSignOff(params: {
 
     return EXIT_CODES.failure;
   };
+  const ask = readSignOffAsk(env);
 
-  if (env.GITHUB_EVENT_NAME !== "workflow_dispatch") {
-    output.info(
-      `Nothing to sign off for a ${env.GITHUB_EVENT_NAME ?? "missing"} event.`
-    );
+  if (!ask.isOk) {
+    return fail(ask.reason);
+  }
+
+  if (ask.value.kind === "ignore") {
+    output.info(ask.value.reason);
 
     return EXIT_CODES.ok;
   }
 
-  const request = readRequest(env);
-
-  if (!request.isOk) {
-    return fail(request.reason);
-  }
-
+  const { request } = ask.value;
   const actionsRepo = readActionsRepo(env);
 
   if (!actionsRepo.isOk) {
     return fail(`${actionsRepo.reason}.`);
   }
 
-  const { defaultBranch, login, number, requested, runId } = request.value;
-  const { owner, repo } = actionsRepo.value;
+  const { askedBy, defaultBranch, login, number } = request;
+  const retry = RETRY[askedBy.kind];
   const client = createGitHubClient({
     ...actionsRepo.value,
     commitId: "",
     fetch,
     number,
   });
-  const refuse = async (reason: string): Promise<ExitCode> => {
-    await postComment({
-      body: wordSignOffComment({ login, outcome: reason }),
-      client,
-      output,
-    });
-
-    return fail(reason);
-  };
 
   // Nothing is posted until the signer is checked, so no one else can make
   // the app comment on an issue or pull request.
@@ -138,7 +128,7 @@ export async function runSignOff(params: {
 
   if (env.GITHUB_RUN_ATTEMPT !== "1") {
     return fail(
-      "This is a re-run, which keeps the first run's sender whoever re-runs it, so start a new run instead."
+      `This is a re-run, which keeps the first run's sender whoever re-runs it, so ${retry} instead.`
     );
   }
 
@@ -146,7 +136,12 @@ export async function runSignOff(params: {
   const [signer, pull, askedAt, nodes] = await Promise.all([
     checkSigner({ client, defaultBranch, login }),
     client.readPullHead(),
-    client.readRunCreatedAt(runId),
+    askedBy.kind === "manual"
+      ? client.readRunCreatedAt(askedBy.runId)
+      : Promise.resolve<Outcome<string>>({
+          isOk: true,
+          value: askedBy.askedAt,
+        }),
     client.readReviewThreads(),
   ]);
 
@@ -154,111 +149,31 @@ export async function runSignOff(params: {
     return fail(signer.reason);
   }
 
-  const head = checkHead({ fullName: `${owner}/${repo}`, head: pull });
-
-  if (!head.isOk) {
-    return refuse(head.reason);
-  }
-
-  if (!askedAt.isOk) {
-    return refuse(`Couldn't read when this run started: ${askedAt.reason}`);
-  }
-
-  if (!nodes.isOk) {
-    return refuse(`Couldn't read the review threads: ${nodes.reason}`);
-  }
-
-  const threads = nodes.value.flatMap((node) => readReviewThread(node) ?? []);
-
-  const candidates = listCandidates({ requested, threads });
-
-  /*
-   * Only what a sign-off could need is read, at the same head.
-   *
-   * - Only the records the plan could sign, so a pull request with many
-   *   threads costs no more reads than the records asked for.
-   *
-   * - The config only when there's a record to read, alongside them; it's
-   *   awaited only when there's one to sign.
-   */
-  const config: Promise<Outcome<SignOffConfig>> =
-    candidates.length === 0
-      ? Promise.resolve({ isOk: false, reason: "There's nothing to sign." })
-      : readSignOffConfig({ client, ref: head.value.sha });
-  const { failed, files } = await readRecordFiles({
-    client,
-    paths: candidates,
-    ref: head.value.sha,
-  });
-  const plan = planSignOff({
-    askedAt: askedAt.value,
-    files: new Map([...files].map(([filePath, file]) => [filePath, file.sha])),
-    requested,
-    threads,
-    unread: new Map(failed.map(({ path, reason }) => [path, reason])),
-  });
-
-  if (plan.sign.length === 0 && plan.refused.length === 0) {
-    return refuse(
-      "The pull request has no open draft review comment, so there's nothing to sign off."
-    );
-  }
-
-  const signed = await signPlanned({
+  const end = await signChecked({
     actor: signer.value,
+    askedAt,
     client,
-    config,
-    files,
-    head: head.value,
-    paths: plan.sign,
+    fullName: `${actionsRepo.value.owner}/${actionsRepo.value.repo}`,
+    nodes,
+    output,
+    pull,
+    request,
   });
 
-  // The records refused already are listed too, so a run that fails at the
-  // commit still says what else needs doing.
-  if (!signed.isOk) {
-    if (plan.refused.length === 0) {
-      return refuse(signed.reason);
+  if (askedBy.kind === "comment") {
+    const reacted = await client.createCommentReaction({
+      commentId: askedBy.commentId,
+      content: end.isAllSigned ? "+1" : "-1",
+    });
+
+    if (!reacted.isOk) {
+      output.error(
+        toTerminalLine(`Couldn't react to the comment: ${reacted.reason}`)
+      );
     }
-
-    await postComment({
-      body: wordSignOffComment({
-        login,
-        outcome: {
-          failure: signed.reason,
-          refused: plan.refused,
-          signed: undefined,
-        },
-      }),
-      client,
-      output,
-    });
-
-    return fail(signed.reason);
   }
 
-  const { commit, records } = signed.value;
-  const sign = records.files.map((file) => file.path);
-  const refused = [...plan.refused, ...records.refused];
-
-  output.info(
-    `${String(sign.length)} signed off as ${signer.value}${commit === undefined ? "" : ` in ${commit}`}, ${String(refused.length)} refused.`
-  );
-
-  if (refused.length > 0) {
-    await postComment({
-      body: wordSignOffComment({
-        login,
-        outcome: {
-          refused,
-          signed: commit === undefined ? undefined : { commit, paths: sign },
-        },
-      }),
-      client,
-      output,
-    });
-  }
-
-  return sign.length > 0 ? EXIT_CODES.ok : EXIT_CODES.failure;
+  return end.code;
 }
 
 /** Post a comment on the pull request, printing why when GitHub refuses. */
@@ -282,57 +197,167 @@ async function postComment(params: {
   }
 }
 
-/** Read what a `workflow_dispatch` run was asked from its event and job. */
-function readRequest(
-  env: Readonly<Record<string, string | undefined>>
-): Outcome<SignOffRequest> {
-  const event = readActionsEvent(env);
+/**
+ * Sign off what a checked signer asked for, saying on the pull request what
+ * was refused.
+ *
+ * @returns the run's exit code, and whether every record asked was signed.
+ */
+async function signChecked(params: {
+  /** Who signs, as `okf.signers` maps them. @example "human:jjloneman" */
+  actor: string;
 
-  if (!event.isOk) {
-    return event;
+  /** When they asked, once read. @example `{ isOk: true, value: "…" }` */
+  askedAt: Outcome<string>;
+
+  /** The pull request's client. @example `createGitHubClient(target)` */
+  client: GitHubClient;
+
+  /** The repo the run is in, as `owner/name`. @example "jjloneman/okf-tools" */
+  fullName: string;
+
+  /** The review threads, unread. @example `{ isOk: true, value: [] }` */
+  nodes: Outcome<unknown[]>;
+
+  /** Where the run prints. @example `createOutput("okf")` */
+  output: Output;
+
+  /** The pull request's head, once read. @example `{ isOk: true, … }` */
+  pull: Outcome<PullHead>;
+
+  /** What the run was asked. @example `{ askedBy: { kind: "manual" }, … }` */
+  request: SignOffRequest;
+}): Promise<CheckedEnd> {
+  const { actor, askedAt, client, fullName, nodes, output, pull, request } =
+    params;
+  const { askedBy, login, requested } = request;
+  const retry = RETRY[askedBy.kind];
+  const failed: CheckedEnd = { code: EXIT_CODES.failure, isAllSigned: false };
+  const refuse = async (reason: string): Promise<CheckedEnd> => {
+    await postComment({
+      body: wordSignOffComment({ login, outcome: reason }),
+      client,
+      output,
+    });
+    output.error(toTerminalLine(reason));
+
+    return failed;
+  };
+
+  if (!requested.isOk) {
+    return refuse(requested.reason);
   }
 
-  const defaultBranch = readPath({
-    keys: ["repository", "default_branch"],
-    value: event.value,
+  const head = checkHead({ fullName, head: pull });
+
+  if (!head.isOk) {
+    return refuse(head.reason);
+  }
+
+  if (!askedAt.isOk) {
+    return refuse(`Couldn't read when this run started: ${askedAt.reason}`);
+  }
+
+  if (!nodes.isOk) {
+    return refuse(`Couldn't read the review threads: ${nodes.reason}`);
+  }
+
+  const threads = nodes.value.flatMap((node) => readReviewThread(node) ?? []);
+  const candidates = listCandidates({ requested: requested.value, threads });
+
+  /*
+   * Only what a sign-off could need is read, at the same head.
+   *
+   * - Only the records the plan could sign, so a pull request with many
+   *   threads costs no more reads than the records asked for.
+   *
+   * - The config only when there's a record to read, alongside them; it's
+   *   awaited only when there's one to sign.
+   */
+  const config: Promise<Outcome<SignOffConfig>> =
+    candidates.length === 0
+      ? Promise.resolve({ isOk: false, reason: "There's nothing to sign." })
+      : readSignOffConfig({ client, ref: head.value.sha });
+  const { failed: unread, files } = await readRecordFiles({
+    client,
+    paths: candidates,
+    ref: head.value.sha,
   });
-  const login = readPath({ keys: ["sender", "login"], value: event.value });
-  const number = Number(
-    readPath({ keys: ["inputs", "pull-request"], value: event.value })
-  );
-  const paths = readPath({ keys: ["inputs", "paths"], value: event.value });
-  const runId = Number(env.GITHUB_RUN_ID);
+  const plan: SignOffPlan = planSignOff({
+    askedAt: askedAt.value,
+    files: new Map([...files].map(([filePath, file]) => [filePath, file.sha])),
+    requested: requested.value,
+    retry,
+    threads,
+    unread: new Map(unread.map(({ path, reason }) => [path, reason])),
+  });
 
-  if (
-    typeof defaultBranch !== "string" ||
-    typeof login !== "string" ||
-    typeof paths !== "string" ||
-    !Number.isSafeInteger(number) ||
-    number < 1 ||
-    !Number.isSafeInteger(runId) ||
-    runId < 1
-  ) {
-    return {
-      isOk: false,
-      reason:
-        "The run needs a pull-request number, the paths to sign off or all, and GITHUB_RUN_ID.",
-    };
+  if (plan.sign.length === 0 && plan.refused.length === 0) {
+    return refuse(
+      "The pull request has no open draft review comment, so there's nothing to sign off."
+    );
   }
 
-  const requested = readRequestedPaths(paths);
+  const signed = await signPlanned({
+    actor,
+    client,
+    config,
+    files,
+    head: head.value,
+    paths: plan.sign,
+    retry,
+  });
 
-  return requested.isOk
-    ? {
-        isOk: true,
-        value: {
-          defaultBranch,
-          login,
-          number,
-          requested: requested.value,
-          runId,
+  // The records refused already are listed too, so a run that fails at the
+  // commit still says what else needs doing.
+  if (!signed.isOk) {
+    if (plan.refused.length === 0) {
+      return refuse(signed.reason);
+    }
+
+    await postComment({
+      body: wordSignOffComment({
+        login,
+        outcome: {
+          failure: signed.reason,
+          refused: plan.refused,
+          signed: undefined,
         },
-      }
-    : requested;
+      }),
+      client,
+      output,
+    });
+    output.error(toTerminalLine(signed.reason));
+
+    return failed;
+  }
+
+  const { commit, records } = signed.value;
+  const sign = records.files.map((file) => file.path);
+  const refused = [...plan.refused, ...records.refused];
+
+  output.info(
+    `${String(sign.length)} signed off as ${actor}${commit === undefined ? "" : ` in ${commit}`}, ${String(refused.length)} refused.`
+  );
+
+  if (refused.length > 0) {
+    await postComment({
+      body: wordSignOffComment({
+        login,
+        outcome: {
+          refused,
+          signed: commit === undefined ? undefined : { commit, paths: sign },
+        },
+      }),
+      client,
+      output,
+    });
+  }
+
+  return {
+    code: sign.length > 0 ? EXIT_CODES.ok : EXIT_CODES.failure,
+    isAllSigned: sign.length > 0 && refused.length === 0,
+  };
 }
 
 /**
@@ -364,6 +389,9 @@ async function signPlanned(params: {
 
   /** The records to sign, from the repo root. @example ["kb/a.md"] */
   paths: readonly string[];
+
+  /** How to ask again, as a clause. @example "start a new run" */
+  retry: string;
 }): Promise<
   Outcome<{
     /** The new commit, or `undefined` with nothing signed. @example "9f3c" */
@@ -373,7 +401,7 @@ async function signPlanned(params: {
     records: SignedRecords;
   }>
 > {
-  const { actor, client, config, files, head, paths } = params;
+  const { actor, client, config, files, head, paths, retry } = params;
 
   if (paths.length === 0) {
     return {
@@ -425,6 +453,6 @@ async function signPlanned(params: {
     ? { isOk: true, value: { commit: commit.value, records } }
     : {
         isOk: false,
-        reason: `Couldn't commit the sign-off to ${formatOwnText(head.branch)} over ${head.sha}: ${formatOwnText(commit.reason)}. If the branch moved on, start a new run once the OKF check on its latest commit has run.`,
+        reason: `Couldn't commit the sign-off to ${formatOwnText(head.branch)} over ${head.sha}: ${formatOwnText(commit.reason)}. If the branch moved on, ${retry} once the OKF check on its latest commit has run.`,
       };
 }

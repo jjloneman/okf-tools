@@ -712,10 +712,12 @@ jobs:
 
 ### ✍️ Signing off from GitHub
 
-A second reusable workflow signs a pull request's drafts off for the person who asks, from a run on the Actions tab, so signing off needs no terminal:
+A second reusable workflow signs a pull request's drafts off for the person who asks, from a comment on the pull request or a run on the Actions tab, so signing off needs no terminal:
 
 ```yaml
 on:
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       paths:
@@ -737,18 +739,27 @@ jobs:
       OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
     uses: jjloneman/okf-tools/.github/workflows/okf-sign-off.yml@<commit SHA> # <release tag>
     with:
+      commands: true
       environment: okf-sign-off
       manual: true
       okf-version: <version>
 ```
 
-- **Run it from the Actions tab, from the default branch,** with the pull request's number, and the records to sign off, split by commas, or `all` in any case.
+- **Comment on the pull request's conversation**, with a first line of `/okf verify all`, or `/okf verify` and the records to sign off from the repo root, split by commas, such as `/okf verify docs/a.md, docs/b.md`.
+  - The command takes any case, and a path set as code; spaces don't split paths, and the rest of the comment is yours.
+  - Only a new comment counts, never an edit, and only on a pull request; any other comment does nothing.
+  - Anyone's command starts the job, which checks the signer and only prints why for anyone else; any other comment starts no job.
+  - Once the signer is checked, the run reacts to the comment: a thumbs up when every record asked for was signed, a thumbs down otherwise, beside a comment that says why. No reaction means it stopped before then, or a newer command of yours replaced it: look at the Actions tab.
+  - Deleting the command while its run waits doesn't stop it.
+  - A reply in a draft's review thread doesn't sign it off yet (see [#295]): GitHub runs it from the pull request's merge ref, which the environment below refuses.
+- **Or run it from the Actions tab, from the default branch,** with the pull request's number, and the records to sign off, split by commas, or `all` in any case.
 - **It signs a record off only when:**
   - whoever ran it has write access, and `okf.signers` on the default branch maps their login to the actor they sign as, whatever the login's case, so a pull request can't add its own author;
-  - the run started from the default branch, whose copy of the workflow is the reviewed one, and is a first attempt, since a re-run keeps the first run's sender whoever re-runs it;
+  - the run started from the default branch, whose copy of the workflow is the reviewed one, as a comment's always does, and is a first attempt, since a re-run keeps the first run's sender whoever re-runs it;
+  - a comment's sender is its author, whom GitHub names;
   - the pull request is open, and its branch is in the same repo;
   - the record has an open draft review comment from `review-comments: true` (see [In GitHub Actions](#-in-github-actions)), on the file its marker names and edited by no one but the bot, whose marker names the record's text at the pull request's head, so nothing is signed off that changed after the comment;
-  - and that comment was posted or last edited before the second the run started, so a run that waited in the queue signs nothing its starter couldn't have read.
+  - and that comment was posted or last edited before the second the run started, or the command's comment was posted, so a run that waited in the queue signs nothing its starter couldn't have read.
 - **It refuses every other record**, and says why in a comment on the pull request, as it does for `all` when there's no open draft review comment. A run that fails the branch, re-run or signer checks only prints why on the Actions tab, so no one else can make the app comment.
 - **It never checks the pull request out.** It reads each record at the head through GitHub's contents API, and signs it off in memory as `okf verify --yes --by <actor>` would, refusing each record `okf verify` would refuse or skip, such as one already signed off or a symlink, so one doesn't stop the rest.
   - It commits the rest in one commit through GitHub's API, only while the branch is still at the head it read them at, so a branch that moved on meanwhile refuses the commit; the pull request's checks run on it, and the next OKF check resolves the signed-off threads.
@@ -756,7 +767,7 @@ jobs:
   - It reads `okf.signers` at the default branch's commit when the job runs, found by the branch's exact ref, so no branch or tag named like the default branch can stand in for it, and someone taken out of it while the run waited no longer signs.
 - **The job needs no `GITHUB_TOKEN` permissions,** since the app's token makes every call, so the calling job can grant none, as the example does.
 - **It commits with a GitHub App's token**, since a commit made with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit.
-  - Create an app with read and write access to contents and pull requests, and read access to actions, for when the run started, and install it on the repo.
+  - Create an app with read and write access to contents and pull requests, and read access to actions, for when a manual run started, and install it on the repo.
   - Create an environment, such as `okf-sign-off`, that only the default branch may deploy to, and store the app's client ID and private key in it as `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY`. A run started from another branch, whose copy of the workflow anyone with write access can change, never gets them. A private repo needs a plan that has environments.
     - Store them in the environment only, never as repository or organization secrets, which a run from any branch can read, and which a secret missing from the environment falls back to.
   - Pass both secrets by name, as the example does, since GitHub gives a reusable workflow only the secrets its caller passes, environment secrets too.
@@ -765,11 +776,14 @@ jobs:
   - Pin a release newer than 0.2.0. 0.2.0's `okf-sign-off.yml` declares no secrets, so GitHub refuses the `secrets` block, and without it the token step reads an empty client ID.
   - The commit is the app's bot user's, and GitHub signs it, so it shows as verified; the record's `verified` entry names the person.
 - **It runs okf-tools from npm at `okf-version`**, and never the pull request's own code, then checks it with `npm audit signatures`, which fails on a package whose registry signature, or provenance where it has one, doesn't verify. It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow. `okf-version` is required, and should be the release the workflow's commit is tagged with, since the workflow and `okf sign-off` change together.
-- **Only a run of `workflow_dispatch` signs anything**; every input is off by default.
-- **One run at a time signs each pull request.** GitHub keeps only the newest run waiting behind it, and cancels the one it replaces, which posts nothing. Start it again.
+- **Only a run of `workflow_dispatch` or `issue_comment` signs anything**; every input is off by default.
+  - `issue_comment` always runs the default branch's copy of the caller, so the comment command works only once that copy lists the trigger and its `okf-version` has the command.
+  - Every comment on an issue or pull request starts a run of the caller, whose job is skipped unless it's a command.
+- **One run at a time signs each pull request for each person,** whether a comment or a manual run started it. GitHub keeps only the newest of their runs waiting behind it, and cancels the one it replaces, which posts nothing: ask again. Someone else's command never cancels yours; when two people's runs overlap, each commits only over the head it read, so a run whose branch moved on after it read it is refused, and says to ask again.
 
 | Input          | Does                                                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `commands`     | Sign off from a new `/okf verify` comment on a pull request, from the caller's `issue_comment`. `false` by default.      |
 | `environment`  | The environment that holds the app's secrets, which only the default branch may deploy to. Required.                     |
 | `manual`       | Sign off from a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`. `false` by default. |
 | `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                        |
@@ -1150,3 +1164,5 @@ See [AGENTS.md](AGENTS.md) for the conventions.
 ## 📄 License
 
 [MIT](LICENSE)
+
+[#295]: https://github.com/jjloneman/okf-tools/issues/295

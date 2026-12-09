@@ -91,11 +91,13 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
     - `draft-facts.ts` — `DraftFacts`, why a draft signed off before needs signing off again, each fact on its own on `T001`'s finding, and `readDraftFacts`, which narrows them from a drafts file.
     - `json.ts` — `readPath` and `readArray`, which narrow parsed JSON that arrives as `unknown`, for both.
     - `cli/review-comments.ts` loads it with a dynamic `import()`, so no other command loads Octokit.
-  - `sign-off-command.ts` — `okf sign-off`: reads a `workflow_dispatch` run's event, refuses a run started off the default branch and a re-run, runs the checks, plans, signs the records off in memory, and commits them through GitHub's API with `createCommitOnBranch`, over the head it read them at, with no checkout. `cli/sign-off.ts` loads it with a dynamic `import()`, as `cli/review-comments.ts` does `review-comments.ts`.
+  - `sign-off-command.ts` — `okf sign-off`: reads what the run asks, refuses a run started off the default branch and a re-run, runs the checks, plans, signs the records off in memory, and commits them through GitHub's API with `createCommitOnBranch`, over the head it read them at, with no checkout, then reacts to a command's comment. `cli/sign-off.ts` loads it with a dynamic `import()`, as `cli/review-comments.ts` does `review-comments.ts`.
+    - `sign-off-request.ts` — `readSignOffAsk`, what the event asks: a `workflow_dispatch` run's inputs, or a new `/okf verify` comment on a pull request, its sender its author, and when it asked; or nothing.
     - `sign-off-checks.ts` — the checks on the person and the pull request: the sender's write access and their line in `okf.signers` in `package.json` at the default branch's commit, which `github-contents.ts`'s `readBranchCommit` finds by its exact ref, read by `config.ts`'s `findSigner`; and the pull request open, its branch in this repo.
     - `sign-off-records.ts` — the records read at the head through the contents API, the config from the head's `package.json`, and `signRecords`, the in-memory sign-off with `okf verify`'s refusals, each record checked against the blob GitHub names for it, so a symlink is refused.
-    - `sign-off-plan.ts` — the pure plan: which records to sign, each only while an open draft review thread's marker names its blob at the head and its comment was last changed before the run was created, and the comment that says what was refused.
+    - `sign-off-plan.ts` — the pure plan: which records to sign, each only while an open draft review thread's marker names its blob at the head and its comment was last changed before the person asked, and the comment that says what was refused.
   - `github-client.ts` — the GitHub calls `okf review-comments` and `okf sign-off` make, over `@octokit/core` with an injected `fetch`, each returning an `Outcome`; REST answers are typed by Octokit, and GraphQL answers are narrowed field by field.
+    - `github-comments.ts` — the calls on the pull request's conversation: a comment, and a reaction to one.
     - `github-contents.ts` — `readBranchCommit`, a branch's commit by its exact ref, `readRepoText`, a file's text with the symlink and size refusals, the file read through the contents API, the commit through `createCommitOnBranch`, and `toGitBlobId`, the blob ID git gives a file's bytes.
   - `actions-env.ts` — the repo, token, API root and event both commands read from a GitHub Actions job.
   - `tags.ts` — `okf tags`: counts each tag across the records, read-only, and prints the text or the JSON report, whose `TagsReport` type `index.ts` exports. A change to the JSON's shape bumps `TAGS_SCHEMA_VERSION` and is a breaking change.
@@ -141,7 +143,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `test/import-only.ts` — a record citing a module, the helpers it imports, and dated commits, for `markImportOnlyPaths`'s tests, imported as `#test/import-only`.
 - `test/index-sync.ts` — fabricated records and a sync over them, for the tests of `index-sync.ts`, `index-read.ts` and `index-write.ts`, imported as `#test/index-sync`.
 - `test/migrate-plan.ts` — a fabricated bundle and the planners over it, for the tests of `migrate-plan.ts`, `migrate-index.ts`, `migrate-paths.ts` and `migrate-edits.ts`, imported as `#test/migrate-plan`.
-- `test/sign-off.ts` — a fake GitHub that serves the default branch's and the head's files and records each commit, for `okf sign-off`'s tests, imported as `#test/sign-off`.
+- `test/sign-off.ts` — a fake GitHub that serves the default branch's and the head's files and records each commit, comment and reaction, with a comment command's event, for `okf sign-off`'s tests, imported as `#test/sign-off`.
 - `test/renamed-sources.ts` — `readRenamed`, a scratch repo's records' source history read as `okf check` reads it, with each record's renamed and moved paths, for the tests of `renamed-sources.ts` and `moved-sources.ts`, imported as `#test/renamed-sources`.
 - `test/source-rules.ts` — `findHits`, the source rules run over one fabricated record, with `concept`, `commit` and `toSeconds` for the records and history it reads, for the tests of `source-rules.ts`, split by rule, imported as `#test/source-rules`.
 - `test/spec-rules.ts` — `findHits` and `findLines`, the spec rules run over a scratch bundle, with `ROOT_INDEX` for the files they read, for their tests, imported as `#test/spec-rules`.
@@ -227,10 +229,10 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
   - Its job's name is part of every caller's status check, `<caller's job> / 🩺 OKF check`, so renaming it breaks their required checks: treat it as a breaking change.
   - Its `💬 OKF review comments` job, for `review-comments: true`, is the one job that declares no `permissions`, so it takes the calling job's `contents: write` and `pull-requests: write`, which resolving a thread needs; asking for it would fail every caller that doesn't grant it (see [How okf-check.yml posts drafts as review comments](docs/decisions/review-comments.md)).
 - **`okf-sign-off.yml` is a reusable workflow** that signs a pull request's drafts off for the person who asked, with `okf sign-off`, which commits through GitHub's API with a GitHub App's token, since a `GITHUB_TOKEN` commit starts no workflow (see the README's "Signing off from GitHub").
-  - Each way to ask is an input, off by default; only `manual`, a `workflow_dispatch` run, exists so far.
+  - Each way to ask is an input, off by default: `manual`, a `workflow_dispatch` run, and `commands`, a new `/okf verify` comment on a pull request's conversation, from `issue_comment`, which runs the default branch's copy of the caller. A reply in a review thread can't ask, since its run's ref isn't the default branch, so the environment refuses it (see [#295]).
   - It never checks the pull request out, and runs okf-tools from npm at a required `okf-version`, checked with `npm audit signatures`, so it never runs the branch's code, scripts or `.npmrc`; the workflow and `okf sign-off` change together, so a change to either that the other's released version can't run with is a breaking change.
   - The app's client ID and key are the `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY` secrets of an environment that only the default branch may deploy to, named by the required `environment` input, so a run started from another branch, whose copy of the workflow anyone with write access can change, never gets them. The caller passes both by name, as required `secrets` (see the README's "Signing off from GitHub").
-  - `sign-off.yml` is this repo's caller, run from the Actions tab on `main`, with the `okf-sign-off` environment; it isn't a required check, since it never runs on a PR.
+  - `sign-off.yml` is this repo's caller, run from the Actions tab on `main` or by a `/okf verify` comment, with the `okf-sign-off` environment; it isn't a required check, since it never runs as a pull request's check.
 - `release.yml` runs on every push to `main` (see below).
 - `spec-watch.yml` runs daily and on demand, never on a PR (see [Spec watch](#-spec-watch)).
 - `product-review-reminder.yml` runs weekly and on demand, never on a PR (see [Product review](#-product-review)).
@@ -238,7 +240,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
   - No inline `actions/github-script` or long `run` blocks: code in YAML isn't linted, typechecked, or tested, and a reviewer reads it without the tests beside it.
   - A reusable workflow such as `okf-check.yml` can't load a file from this repo, since it runs in the caller's checkout, so its logic ships in the package as an `okf` command, such as `okf review-comments`; `spec-watch.yml` runs `scripts/spec-watch/bin.ts`.
 - Every action is pinned to an exact `vX.Y.Z`, or, in `okf-sign-off.yml`, whose job holds the app's private key and a token that can commit, to the commit SHA of one, the tag in a comment (`@<sha> # vX.Y.Z`), since a tag can be moved; and every job declares its own `permissions`, but `okf-check.yml`'s review comments job.
-- **Every `ci.yml` job is a required check** in [.github/rulesets/main.json](.github/rulesets/main.json), by its display name; `spec-watch.yml` never runs on a PR, and neither do `product-review-reminder.yml` and `sign-off.yml`, so none is one. Renaming a job or changing the test matrix means updating `required_status_checks` there and reapplying the ruleset, or every PR waits on a check that never reports.
+- **Every `ci.yml` job is a required check** in [.github/rulesets/main.json](.github/rulesets/main.json), by its display name; `spec-watch.yml` never runs as a PR's check, and neither do `product-review-reminder.yml` and `sign-off.yml`, so none is one. Renaming a job or changing the test matrix means updating `required_status_checks` there and reapplying the ruleset, or every PR waits on a check that never reports.
 
 ## 🔭 Spec watch
 
@@ -336,3 +338,4 @@ Why the package works the way it does is recorded in [docs/decisions/](docs/deci
 - Confirm with the owner before deleting anything the current task didn't create: files, branches, issues, remote state.
 
 [#147]: https://github.com/jjloneman/okf-tools/pull/147
+[#295]: https://github.com/jjloneman/okf-tools/issues/295

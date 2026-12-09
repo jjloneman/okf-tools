@@ -17,8 +17,8 @@ const FILES: ReadonlyMap<string, string> = new Map([
   ["kb/d.md", "dddd"],
 ]);
 
-/** When the run started: after every thread's comment by default. */
-const TIMES = { askedAt: "2026-11-30T12:00:00Z" };
+/** When the run started, after every thread's comment by default, and how to ask again. */
+const TIMES = { askedAt: "2026-11-30T12:00:00Z", retry: "start a new run" };
 
 /** A draft's open review thread on a record, at the given blob. */
 function thread(params: {
@@ -167,7 +167,7 @@ describe("planSignOff's thread choice and times", () => {
         {
           path: "kb/a.md",
           reason:
-            "has a review comment posted or edited after this run was started, so read it, then start a new run",
+            "has a review comment posted or edited after you asked, so read it, then start a new run",
         },
       ],
       sign: [],

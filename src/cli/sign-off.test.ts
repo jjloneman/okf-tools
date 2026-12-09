@@ -63,7 +63,12 @@ describe("run as okf sign-off", () => {
     const folder = mkdtempSync(path.join(tmpdir(), "okf-cli-sign-off-"));
     const eventFile = path.join(folder, "event.json");
     const draft = Buffer.from(draftRecord("A"));
-    const calls: FakeCalls = { comments: [], commits: [], requests: [] };
+    const calls: FakeCalls = {
+      comments: [],
+      commits: [],
+      reactions: [],
+      requests: [],
+    };
     const answers: Record<string, FakeAnswer> = {
       [COMMIT]: {
         body: { data: { createCommitOnBranch: { commit: { oid: "c0ff" } } } },
