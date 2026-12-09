@@ -23,7 +23,10 @@ sources:
     title: src/index-command.ts, the okf index command
   - id: index-links
     resource: ../../src/index-links.ts
-    title: src/index-links.ts, where a record line's link points, and whose it is
+    title: src/index-links.ts, where a record line's link points
+  - id: index-nearest
+    resource: ../../src/index-nearest.ts
+    title: src/index-nearest.ts, the one rule for which index lists a path
   - id: index-read
     resource: ../../src/index-read.ts
     title: src/index-read.ts, reading an index's body into lines and runs
@@ -43,9 +46,8 @@ sources:
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:59:36Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T07:06:30Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
-x-okf-restamp-reason: a cited source's markdown helpers moved to src/markdown.ts with no change in behavior (#244); then a cited source reads an index's lines once, in linear time (#248); then cited sources write the tag index from src/index-write.ts, with no change in behavior (#250)
 ---
 
 # How okf index keeps an index.md in step with its records
@@ -61,12 +63,16 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
   - **Rejected:** regenerating the whole index, which would overwrite an index's own prose and headings, out of scope by the issue.
 - **Each run of consecutive record lines is sorted by title, ignoring case, then path**, so a grouped index keeps each record under the heading it's already in.
   - Two lines linking the same record rank level, so they stay in the order written, each with its own indented lines ([#243]).
-- **A record no line lists joins the first run**, or a new list under the first heading, or at the end with none; the index that lists it is the nearest `index.md` in its folder or above, inside the bundle.
+- **A record no line lists joins the first run**, or a new list under the first heading, or at the end with none; the index that lists it is the nearest `index.md` the bundle holds in its folder or above, inside the bundle, by `src/index-nearest.ts`[^index-nearest] ([#256]).
+  - The bundle holds an `index.md` as `okf check` reads the bundle: git would track it, and neither a dot-folder below the bundle nor `okf.exclude` leaves it out, and it's on disk, not a symlink out of the bundle. A record in a dot-folder, or one `okf.exclude` leaves out, has no index.
+  - `okf index`, `okf new`, `okf mv`, `okf check`'s index rules and `--fix`, and `okf hook` all ask this one rule, so the index a command writes is the one the rules judge, and `okf format` clears what `okf check` reports.
+  - **Rejected:** each command finding the nearest index its own way, as four copies did before [#256]: `okf index` counted an ignored or excluded index the rules never read, so it wrote one index while the rules asked for another, and nothing could clear the finding.
+  - **Rejected:** counting every `index.md` on disk, as `okf index` did; an index git ignores or `okf.exclude` leaves out isn't part of the bundle `okf check` judges.
   - A line linking to any record is rewritten wherever it is, so a record listed in two indexes stays in both.
   - A record any list line already links to, nested, numbered, or spelled in another case, isn't added again.
-- **Every `index.md` in a bundle that exists is synced:** each bundle's own, each one a record lists under, and each one git tracks, so an index whose records were all removed still loses their lines.
-- **A line linking to a gone Markdown file that this index would list is dropped**, by `src/index-links.ts`[^index-links], since its record was removed: one in the index's folder, or in a folder below with no `index.md` between, the same nearest-index rule that adds a record ([#247]).
-  - A link outside that folder, or below a folder with an `index.md` of its own, is kept, since another index lists it, and so is a link to anything but Markdown, and a gone line with lines indented under it, which are the person's own.
+- **Every `index.md` the bundles hold is synced**, so an index whose records were all removed still loses their lines.
+- **A line linking to a gone Markdown file**, its target resolved by `src/index-links.ts`[^index-links], **that this index would list is dropped**, by `src/index-nearest.ts`[^index-nearest], since its record was removed: one in the index's folder, or in a folder below with no held `index.md` between, the same nearest-index rule that adds a record ([#247], [#256]).
+  - A link outside that folder, or below a folder with an `index.md` of its own, is kept, since another index lists it; so is a link into a dot-folder or a path `okf.exclude` leaves out, since the bundle holds no file there for any index to list; and so is a link to anything but Markdown, and a gone line with lines indented under it, which are the person's own.
   - So a record listed in both a parent index and a nearer one, once removed, loses only the nearer one's line; the parent's is kept, since `okf index` can't tell it from a line the person wrote.
   - Markdown here means a name ending in `.md` exactly, as a record's does, so a gone `old.MD` is kept, and so is a gone `index.md` or `log.md`, which is never a record.
   - **Rejected:** dropping a gone line only in the index's own folder, as this record first read; a bundle with one root index over records in subfolders would then keep every removed record's line.
@@ -97,14 +103,17 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 - [#222], which split `src/cli.ts` by command
 - [#243], which made two lines linking the same record keep their order
 - [#247], which dropped a gone line only where this index would list its record
+- [#256], which made every command find a path's index by one rule, over the indexes the bundle holds
 - [How a record's tags are laid out](tags-layout.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 
 [^index-sync]: `src/index-sync.ts`, the rewrite of one `index.md`.
 
+[^index-nearest]: `src/index-nearest.ts`, the nearest held `index.md` to a path, up to the bundle that owns it.
+
 [^index-read]: `src/index-read.ts`, an index's body read into lines and runs of record lines.
 
-[^index-links]: `src/index-links.ts`, the file a record line's link names, and whether this index would list a record there.
+[^index-links]: `src/index-links.ts`, the file a record line's link names.
 
 [^index-write]: `src/index-write.ts`, each run sorted and rewritten, missing records added, and the tag index.
 
@@ -127,3 +136,4 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
 [#243]: https://github.com/jjloneman/okf-tools/issues/243
 [#247]: https://github.com/jjloneman/okf-tools/issues/247
+[#256]: https://github.com/jjloneman/okf-tools/issues/256

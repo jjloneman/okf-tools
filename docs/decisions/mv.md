@@ -24,9 +24,8 @@ sources:
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T02:09:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T07:01:21Z }
 verified: { by: human:jjloneman, at: 2026-12-07T00:53:40Z }
-x-okf-restamp-reason: a cited source's markdown helpers moved to src/markdown.ts with no change in behavior (#244)
 ---
 
 # How okf mv moves a record and fixes the links to it
@@ -51,6 +50,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - When the record's nearest `index.md` stays the same, its line is rewritten like any other link, keeping its place.
   - When it changes, the old index's line is left out of the rewrite, and both indexes are synced seeing the old path as gone, so the old one drops the line and the new one adds it, rather than listing the record twice.
   - An index it can't sync, a symlink or one listing a record that can't be read, refuses the move, as it refuses `okf index`.
+  - It syncs only the indexes the bundle holds, by the rule `okf index` and `okf check` share, so an `index.md` git ignores or `okf.exclude` leaves out keeps its line to the old path ([#256]).
   - **Rejected:** leaving the index to a second `okf index` run, which leaves the index wrong between the two.
 - **It re-stamps each record whose text it changes**, the moved record included, with `okf touch`'s edit, from the clock and `--by`; `--draft` sets a `stable` one back to `draft`, as `okf touch --draft` does. A record it only moves, whose text doesn't change, keeps `generated` and `status`.[^mv]
   - As of 2026-11-25, upstream's okf-generate keeps `generated.at` for a move, which changes how a record is found but not what it says (see [How okf new and okf touch stamp generated](new-and-touch.md)), so a rename alone stays signed off.
@@ -73,6 +73,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 
 - [#214], which asked for `okf mv` and left the re-stamp open.
 - [#63], the borrowings from other OKF tools it was split out of.
+- [#256], which made it sync only the indexes the bundle holds, by the rule `okf index` follows.
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [How okf index keeps an index.md in step with its records](index-sync.md)
@@ -89,3 +90,4 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 
 [#63]: https://github.com/jjloneman/okf-tools/issues/63
 [#214]: https://github.com/jjloneman/okf-tools/issues/214
+[#256]: https://github.com/jjloneman/okf-tools/issues/256

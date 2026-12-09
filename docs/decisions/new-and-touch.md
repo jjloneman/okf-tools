@@ -36,8 +36,9 @@ sources:
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:15:08Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:15Z }
 verified: { by: human:jjloneman, at: 2026-12-06T23:42:11Z }
+x-okf-restamp-reason: "a cited file changed for #256 to find a path's index by one rule, in nothing this record describes"
 ---
 
 # How okf new and okf touch stamp generated

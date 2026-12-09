@@ -63,9 +63,9 @@ sources:
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:15:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:46:15Z }
 verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
-x-okf-restamp-reason: "a cited file changed for #283 to diff from a record's old path, in nothing this record describes"
+x-okf-restamp-reason: "a cited file changed for #283 to diff from a record's old path, in nothing this record describes; then a cited file changed for #256 to find a path's index by one rule, in nothing this record describes"
 ---
 
 # How okf-verify writes and commits records
