@@ -37,7 +37,7 @@ sources:
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:40:21Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:46:19Z }
 verified: { by: human:jjloneman, at: 2026-12-07T17:31:49Z }
 x-okf-restamp-reason: "a cited file changed for #263 to follow a module moved with only its imports changed, in nothing this record describes"
 ---

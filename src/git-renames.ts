@@ -1,6 +1,7 @@
 /*
- * The git calls that find files renamed with no change, and the pure chain
- * that joins two such diffs into one, always relative to the repo root.
+ * The git calls that find files renamed with no change, or paired with a
+ * change by similarity, and the pure chain that joins two diffs into one,
+ * always relative to the repo root.
  *
  * - A diff against the working tree reads every tracked file's state, so it
  *   costs about as much as the repo is large, while a diff between two
