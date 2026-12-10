@@ -22,10 +22,9 @@ sources:
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:56:33Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
-x-okf-restamp-reason: ci.yml turned on okf-check.yml's sign-off-comment input; nothing this record says changed
+verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
 ---
 
 # How the repo's own checks catch problems before CI

@@ -16,10 +16,9 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:56:33Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
-x-okf-restamp-reason: ci.yml turned on okf-check.yml's sign-off-comment input; nothing this record says changed
+verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
 ---
 
 # Which repo files a decision record cites in sources
