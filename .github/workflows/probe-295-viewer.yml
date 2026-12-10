@@ -1,0 +1,21 @@
+name: probe-295-viewer
+on:
+  pull_request_review_comment:
+    types: [created]
+permissions:
+  pull-requests: write
+jobs:
+  viewer:
+    if: ${{ startsWith(github.event.comment.body, 'viewer') }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ github.event.comment.id }}
+          NODE: ${{ github.event.comment.node_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$REPO/pulls/comments/$ID/reactions" -f content=+1 --jq '{user: .user.login, type: .user.type, content}'
+          sleep 3
+          gh api graphql -f query='query($id: ID!) { node(id: $id) { ... on PullRequestReviewComment { databaseId reactionGroups { content viewerHasReacted } } } }' -f id="$NODE" || true
+          gh api graphql -f query='{ viewer { login } }' || true
