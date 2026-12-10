@@ -1,57 +1,9 @@
 import { describe, expect, test } from "vitest";
 
-import { BLOB, DRAFT, PULL_URL, reviewThread } from "#test/review";
+import { BLOB, COMMAND, DRAFT, PULL_URL, reviewThread } from "#test/review";
 
-import { planReviewComments, wordComment } from "./review-plan.ts";
-
-/** The line a comment gives to sign the fabricated record off. */
-const COMMAND = "/okf verify kb/a.md";
-
-/** The sign-off step a comment gives with the `/okf verify` line. */
-const STEP =
-  "post the line below as a new comment on the pull request's conversation, not as a reply here, with nothing before it; or run `okf verify` and push. The next CI run resolves this thread.";
-describe("wordComment, with a /okf verify line", () => {
-  test("gives the line in a code block under the sign-off step", () => {
-    // When - wording a draft with the line
-    const lines = wordComment({
-      blob: BLOB,
-      command: COMMAND,
-      finding: DRAFT,
-    }).split("\n");
-    const step = lines.indexOf(`- **To sign off again,** ${STEP}`);
-
-    // Then - the block, indented into the step's bullet, before the draft step
-    expect(step).toBeGreaterThan(0);
-    expect(lines.slice(step + 1, step + 6)).toStrictEqual([
-      "",
-      "  ```text",
-      `  ${COMMAND}`,
-      "  ```",
-      expect.stringMatching(/^- \*\*To leave the record as a draft,\*\* /u),
-    ]);
-  });
-
-  test("gives the line after the one step of a draft a repo blocks", () => {
-    // When - wording a draft at error
-    const lines = wordComment({
-      blob: BLOB,
-      command: COMMAND,
-      finding: { ...DRAFT, severity: "error" },
-    }).split("\n");
-    const step = lines.findIndex((line) =>
-      line.startsWith(`**What to do next:** ${STEP} This repo blocks drafts`)
-    );
-
-    // Then - the block, not indented
-    expect(step).toBeGreaterThan(0);
-    expect(lines.slice(step + 1, step + 5)).toStrictEqual([
-      "",
-      "```text",
-      COMMAND,
-      "```",
-    ]);
-  });
-});
+import { planReviewComments } from "./review-plan.ts";
+import { wordComment } from "./review-wording.ts";
 
 describe("planReviewComments, with a /okf verify line", () => {
   test("edits a thread for the same blob into the new wording", () => {

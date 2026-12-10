@@ -3,21 +3,28 @@
  * of `okf review-comments` and its plan.
  */
 import type { CheckFinding } from "../src/check-engine.ts";
+import type { DraftFacts } from "../src/draft-facts.ts";
 import type { ReviewThread } from "../src/review-plan.ts";
 
-import { wordComment } from "../src/review-plan.ts";
+import { wordComment } from "../src/review-wording.ts";
 
 /** A blob the fabricated record holds at the head. */
 export const BLOB = "aaaa1111";
 
+/** The `/okf verify` line a comment gives for the fabricated record. */
+export const COMMAND = "/okf verify kb/a.md";
+
+/** The facts of the fabricated record's outdated sign-off. */
+export const FACTS: DraftFacts = {
+  changedAt: "2026-10-03T09:05:00Z",
+  signedOffAt: "2026-10-02T15:00:00Z",
+  signedOffBy: "human:a",
+};
+
 /** A draft finding on the fabricated record. */
 export const DRAFT: CheckFinding = {
   code: "T001",
-  draft: {
-    changedAt: "2026-10-03T09:05:00Z",
-    signedOffAt: "2026-10-02T15:00:00Z",
-    signedOffBy: "human:a",
-  },
+  draft: FACTS,
   line: 3,
   message:
     "the record was marked as changed at 2026-10-03T09:05:00Z, after human:a's sign-off at 2026-10-02T15:00:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft; okf verify signs it off again",

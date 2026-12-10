@@ -8,7 +8,7 @@ import { API, HEAD, PULLS, threadsPage, useReviewRun } from "#test/review-run";
 import { fileAnswer } from "#test/sign-off";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { wordComment } from "./review-plan.ts";
+import { wordComment } from "./review-wording.ts";
 
 /** The lines each run prints, emptied before each test, and their output. */
 const { errors, infos, output } = useOutput();

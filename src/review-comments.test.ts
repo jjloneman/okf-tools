@@ -16,7 +16,7 @@ import {
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runReviewComments } from "./review-comments.ts";
-import { wordComment } from "./review-plan.ts";
+import { wordComment } from "./review-wording.ts";
 
 /** The lines each run prints, emptied before each test, and their output. */
 const { data, errors, infos, output } = useOutput();

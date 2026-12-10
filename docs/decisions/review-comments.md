@@ -30,6 +30,9 @@ sources:
   - id: review-plan
     resource: ../../src/review-plan.ts
     title: src/review-plan.ts, what a run posts, edits, or resolves
+  - id: review-wording
+    resource: ../../src/review-wording.ts
+    title: src/review-wording.ts, each review comment's text
   - id: ruleset
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, which protects main
@@ -37,8 +40,8 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:56:33Z }
-verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:31:54Z }
+verified: { by: human:jjloneman, at: 2026-12-10T06:01:45Z }
 ---
 
 # How okf-check.yml posts drafts as review comments
@@ -63,7 +66,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
   - when every thread for the record is resolved, a changed record gets a new comment, so a resolved thread stays resolved until the record changes again;
   - every other open thread, as when the record was signed off, is resolved, with its marker's blob set to `0`, so if the record comes back as it was, a resolution the owner never made can't stand for theirs;
   - only a marker on a comment by `github-actions` counts, so no one else's comment can stand in for one.
-- **A comment is laid out to be scanned, and worded for a person**, as the owner asked in review on PR #147 and again on PR #201, where a draft's comment read as hard to follow. #203 tried five versions and chose this one on 2026-11-29[^review-plan]:
+- **A comment is laid out to be scanned, and worded for a person**, as the owner asked in review on PR #147 and again on PR #201, where a draft's comment read as hard to follow. #203 tried five versions and chose this one on 2026-11-29[^review-wording]:
   - **A GitHub alert holds only the heading and why the record is a draft**, picked by the finding's severity, so the alert alone shows it: `NOTE` for a draft at `info`, `WARNING` for a warning, and `CAUTION` for an error.
     - This reverses the choice made on PR #147, `IMPORTANT` for a draft at `info`, since its thread blocks the merge. The owner found `IMPORTANT` unclear beside info, warning and error, and `NOTE` reads as information, not a failure.
     - **Rejected:** `WARNING` for a draft at `info` and `CAUTION` for both others, which leaves a `warn` draft and a `block` draft looking the same; and an emoji in the heading, which the alert's own icon makes redundant.
@@ -92,7 +95,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
     - So `CHECK_SCHEMA_VERSION` moves to 3, a breaking change to the JSON report (see [How okf check numbers, ranks and reports its rules](check-rules.md)).
     - The comment no longer splits the message at `; `, so the reason's lead that #171 and #178 shared between `T001` and the comment is gone, and a reason holding a `; ` needs no special case.
     - A finding with no `draft` facts is worded as a draft and no more, whatever its code; only `T001` reaches the comments.
-  - **A record's own text can't break the layout**[^review-plan]:
+  - **A record's own text can't break the layout**[^review-wording]:
     - an actor, such as the signer's `by`, and a cited file's path are set as code on one line, the fence longer than any backtick in it, with control characters and bidi marks taken out, as `toTerminalLine` does for the terminal;
     - the reason can't mention anyone or open an HTML comment, so it can't ping someone or forge a marker;
     - each later line of a reason is indented two spaces, so a line break or a blank line keeps the rest in the same bullet, as the owner chose on #179 for a hand-written `x-okf-restamp-reason`, which `okf touch --reason` would refuse;
@@ -100,7 +103,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
     - a reason's white space at either end is dropped, so a block scalar's last line break doesn't put the closing quote on a line of its own;
     - a line ending is any of LF, CRLF or a lone CR, as Markdown reads them, and the reason otherwise reads as the record wrote it, so its inline markup renders.
   - **Each cited file the branch changed is named by its path from the repo root**, such as `src/check.ts`, not as the record wrote it, `../../src/check.ts`, which the owner found made the reader work backwards.
-    - It links to its file on the Files changed tab, as the owner asked on PR #162[^review-plan]: `<pull request>/files#diff-<SHA-256 of its path>`, the anchor GitHub gives each file of a pull request's diff, as tried on PR #162 on 2026-11-27.
+    - It links to its file on the Files changed tab, as the owner asked on PR #162[^review-plan][^review-wording]: `<pull request>/files#diff-<SHA-256 of its path>`, the anchor GitHub gives each file of a pull request's diff, as tried on PR #162 on 2026-11-27.
     - A file the pull request doesn't change is set as code with no link, since its anchor isn't on the page; so is one the pull request renamed, still cited by its old path.
     - The pull request's page is built from `GITHUB_SERVER_URL`, a trailing slash dropped, so a GitHub Enterprise host links to itself.
     - **Rejected:** linking in the annotations too, which print as plain text.
@@ -148,7 +151,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
     - The cost: as of 2026-11-27, installing it adds about 6.3 MB to every repo that installs okf-tools, 5.1 MB of it `@octokit/openapi-types`, which holds only types and never loads, for one command that runs only in CI. The owner judged that worth it in review on PR #147.
     - **Rejected:** a hand-written client over `fetch`, which the first move out of the workflow used, with no new dependency; the owner asked in review on PR #147 whether a GitHub package could replace it, since it made the file long.
     - **Rejected:** the `gh` CLI, which GitHub's runners have; okf would depend on it being installed, its tests would fake a binary, and its answers would be untyped all the same.
-  - The command is three files: the pure plan[^review-plan], the client, and the command that reads its inputs and runs them.
+  - The command keeps its parts in separate files: the pure plan[^review-plan], its wording[^review-wording], the client, and the command that reads its inputs and runs them.
   - A run whose pull request's head has moved on since its push annotates its drafts instead, since its blob would be read from a commit its check never saw; the newer push's run posts them.
   - A marker whose path isn't valid percent-encoding is skipped, as no run of its own wrote it, and an answer without the pull request's threads falls back to annotations, rather than reading as none and posting every draft again.
   - **Rejected:** inline `actions/github-script` steps, which the first version used. The owner asked in review on PR #147 for them to be extracted: code in a workflow's YAML isn't linted, typechecked, or tested, so it sits outside the 100% coverage gate every other line of the repo meets, and a reviewer reads it without tests beside it.
@@ -165,7 +168,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 
 - A caller needs a version of okf-tools with `okf check --review-file` and `okf review-comments` before it turns `review-comments` on.
 - This repo's own pull requests run the workflow first, as `ci.yml`'s `okf` job calls it from the same commit.
-- A spec pin moves the spec link in `src/review-plan.ts` with every other spec link.
+- A spec pin moves the spec link in `src/review-wording.ts` with every other spec link.
 
 ## Links
 
@@ -189,6 +192,8 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 [^review-comments]: `src/review-comments.ts`, the `okf review-comments` command.
 
 [^review-plan]: `src/review-plan.ts`, what a run posts, edits, or resolves.
+
+[^review-wording]: `src/review-wording.ts`, each review comment's text.
 
 [^trust-rules]: `src/trust-rules.ts`, the `T` rules, which word `T001`.
 

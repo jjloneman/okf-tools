@@ -26,7 +26,7 @@ import { readRepoText } from "./github-contents.ts";
 import { checkRecordText } from "./record-text.ts";
 import { buildCommitMessage } from "./records.ts";
 import { isRecordName, matchExcluded } from "./repo-paths.ts";
-import { formatOwnText } from "./review-plan.ts";
+import { formatOwnText } from "./review-wording.ts";
 
 /** The records read at a commit, and those that couldn't be. */
 export type RecordFiles = {
