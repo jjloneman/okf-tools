@@ -1,7 +1,7 @@
 /*
  * The calls on a pull request's conversation that `okf review-comments` and
  * `okf sign-off` make, over the client's session: a comment, the list of
- * them, an edit, and a reaction to one.
+ * them, an edit, and a reaction to one, or to a reply in a review thread.
  */
 import type { Session } from "./github-client.ts";
 
@@ -12,6 +12,14 @@ export type CommentReaction = {
 
   /** The reaction: thumbs up or thumbs down. @example "+1" */
   content: "-1" | "+1";
+
+  /**
+   * Where the comment is: the conversation, or a review thread, whose
+   * comments GitHub serves at another route.
+   *
+   * @example "conversation"
+   */
+  where: "conversation" | "thread";
 };
 
 /** A comment on the pull request's conversation, as GitHub lists it. */
@@ -33,9 +41,9 @@ export type PullComment = {
 /** The page size GitHub's lists take at most. */
 const PAGE_SIZE = 100;
 
-/** React to a comment on the pull request's conversation. */
+/** React to a comment on the pull request's conversation or in a thread. */
 export async function createCommentReaction(params: {
-  /** The reaction. @example `{ commentId: 7, content: "+1" }` */
+  /** The reaction. @example `{ commentId: 7, content: "+1", … }` */
   reaction: CommentReaction;
 
   /** The client and pull request. @example `{ octokit, target }` */
@@ -43,11 +51,22 @@ export async function createCommentReaction(params: {
 }): Promise<void> {
   const { reaction, session } = params;
   const { owner, repo } = session.target;
+  const fields = {
+    comment_id: reaction.commentId,
+    content: reaction.content,
+    owner,
+    repo,
+  };
 
-  await session.octokit.request(
-    "POST /repos/{owner}/{repo}/issues/comments/{comment_id}/reactions",
-    { comment_id: reaction.commentId, content: reaction.content, owner, repo }
-  );
+  await (reaction.where === "thread"
+    ? session.octokit.request(
+        "POST /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions",
+        fields
+      )
+    : session.octokit.request(
+        "POST /repos/{owner}/{repo}/issues/comments/{comment_id}/reactions",
+        fields
+      ));
 }
 
 /** Post a comment on the pull request's conversation. */

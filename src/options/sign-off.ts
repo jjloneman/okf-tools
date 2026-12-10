@@ -21,21 +21,31 @@ commit through GitHub's API, with no checkout.
   request whose first line is /okf verify all, or /okf verify and
   records from the repo root split by commas.
 
+- Or with a reply in a draft's review thread whose first line is
+  /okf verify alone, which a relay workflow's run hands on:
+  - it answers each of the person's replies in okf-check.yml's
+    threads, unedited, shown in the ten minutes before the relay's run
+    was created, that it hasn't reacted to yet;
+  - each reply asks for its own thread's record alone, and one that
+    names records is refused.
+
 - It signs a record only when:
   - the person has write access, and okf.signers on the default
     branch maps their login, whatever its case, to the actor they
     sign as;
   - the run started from the default branch, and is a first attempt,
-    not a re-run, and a comment's sender is its author;
+    not a re-run, a comment's sender is its author, and a relay run
+    is a first attempt that its actor started;
   - the pull request is open, and its branch is in this repo;
   - the record has an open draft review comment from okf-check.yml,
     on the file its marker names and edited by no one but the bot,
     whose marker names the record's text at the head, posted or last
     edited before the second the run started, or the command's comment
-    was posted.
+    or reply was posted.
 
-- It refuses every other record, and says why on the pull request,
-  as it does when there's no open draft review comment for all;
+- It refuses every other record, and says why on the pull request, or
+  in a reply's own thread, as it does when there's no open draft
+  review comment for all;
   before the signer is checked, it only prints why, so no one else
   can make it comment.
 
@@ -48,7 +58,8 @@ commit through GitHub's API, with no checkout.
   token's owner, signed by GitHub.
 
 - A comment whose first line is /okf leave-draft, then all or records,
-  leaves records as drafts instead, after the same checks:
+  or a reply of /okf leave-draft alone, leaves records as drafts
+  instead, after the same checks:
   - a record is left when each open draft review comment on it passes
     the checks above, and isn't one okf.drafts: block gave;
   - it replies in each with a note naming the person, then resolves it;
@@ -56,10 +67,11 @@ commit through GitHub's API, with no checkout.
     the head counts as left, and nothing is committed.
 
 - A comment's run reacts to it once the signer is checked: thumbs up
-  when every record asked for was done, thumbs down otherwise.
+  when every record asked for was done, thumbs down otherwise. A relay
+  run reacts to each reply the same way, for its own record.
 
-- Any other event, or a comment that isn't a new command on a pull
-  request, does nothing.
+- Any other event, a comment that isn't a new command on a pull
+  request, or a relay run with no new reply that asks, does nothing.
 
 It runs in GitHub Actions:
 

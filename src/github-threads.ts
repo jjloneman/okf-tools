@@ -53,7 +53,17 @@ const RESOLVE_MUTATION = /* GraphQL */ `
 
 /**
  * The query for a page of a pull request's review threads: each thread's
- * first comment, and its last one's text.
+ * first comment, its last one's text, and its latest replies, which a
+ * reply's sign-off reads its commands from.
+ *
+ * - `publishedAt` is when a reply showed, its review's submit time for one
+ *   added to a pending review, whose `createdAt` is when it was drafted;
+ *   `lastEditedAt` stays `null` through a submit, a reaction, a resolve and
+ *   an outdating push, and only an edit sets it, as probed on 2026-12-10.
+ *
+ * - `viewerHasReacted` reads the token's own reactions, an installation
+ *   token's included, as probed on 2026-12-10, so an app's sign-off sees
+ *   which replies it already answered.
  */
 const THREADS_QUERY = /* GraphQL */ `
   query ($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
@@ -85,6 +95,24 @@ const THREADS_QUERY = /* GraphQL */ `
             last: comments(last: 1) {
               nodes {
                 body
+              }
+            }
+            replies: comments(last: 50) {
+              nodes {
+                author {
+                  login
+                  ... on User {
+                    databaseId
+                  }
+                }
+                body
+                databaseId
+                lastEditedAt
+                publishedAt
+                reactionGroups {
+                  viewerHasReacted
+                }
+                url
               }
             }
           }
