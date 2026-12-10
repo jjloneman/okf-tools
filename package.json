@@ -85,6 +85,9 @@
       "docs/references"
     ],
     "rules": {
+      "index-entry-missing": "error",
+      "index-entry-order": "error",
+      "index-entry-stale": "error",
       "issue-links": [
         "error",
         {
