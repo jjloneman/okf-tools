@@ -44,10 +44,9 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:25:28Z }
-verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
-x-okf-restamp-reason: the cited sign-off files now import formatOwnText from src/review-wording.ts; nothing else in them changed
+verified: { by: human:jjloneman, at: 2026-12-10T06:01:45Z }
 ---
 
 # How a record is signed off from GitHub

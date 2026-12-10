@@ -38,9 +38,9 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, which writes a record's /okf verify line
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:23:46Z }
-verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
+verified: { by: human:jjloneman, at: 2026-12-10T06:01:45Z }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
