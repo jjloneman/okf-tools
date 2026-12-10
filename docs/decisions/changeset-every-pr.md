@@ -20,9 +20,10 @@ sources:
   - id: main-ruleset
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, the ruleset that protects main
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:56:33Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+x-okf-restamp-reason: ci.yml turned on okf-check.yml's sign-off-comment input; nothing this record says changed
 ---
 
 # Why every PR adds a changeset
