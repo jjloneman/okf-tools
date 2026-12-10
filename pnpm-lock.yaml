@@ -210,20 +210,20 @@ importers:
         specifier: 4.0.1
         version: 4.0.1
       '@jjloneman/jj-kit-changesets-changelog':
-        specifier: 0.1.1
-        version: 0.1.1(@changesets/cli@3.0.3)
+        specifier: 0.1.2
+        version: 0.1.2(@changesets/cli@3.0.3)
       '@jjloneman/jj-kit-eslint-config':
-        specifier: 0.1.0
-        version: 0.1.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)
+        specifier: 0.2.0
+        version: 0.2.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)
       '@jjloneman/jj-kit-git-hooks':
-        specifier: 0.1.0
-        version: 0.1.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)
+        specifier: 0.1.1
+        version: 0.1.1(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)
       '@jjloneman/jj-kit-prettier-config':
-        specifier: 0.1.0
-        version: 0.1.0(prettier@3.9.10)
+        specifier: 0.1.1
+        version: 0.1.1(prettier@3.9.10)
       '@jjloneman/jj-kit-tsconfig':
-        specifier: 0.1.0
-        version: 0.1.0(@types/node@22.20.5)(typescript@6.0.3)
+        specifier: 0.1.1
+        version: 0.1.1(@types/node@22.20.5)(typescript@6.0.3)
       '@types/luxon':
         specifier: 3.7.6
         version: 3.7.6
@@ -524,34 +524,37 @@ packages:
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
-  '@jjloneman/jj-kit-changesets-changelog@0.1.1':
-    resolution: {integrity: sha512-+oaCEwtcYPGVN63/Rwuc/aFQJvboxOwSTihhgbnROiUaGwKXKA2+3TzlkB2cE0DrwQIPIBCs3L+9fjGQLFs0Fw==}
+  '@jjloneman/jj-kit-changesets-changelog@0.1.2':
+    resolution: {integrity: sha512-qsaYX7WyVUhVrmV73kNyOkcdCirRNH7+NVzJAz+Vg0wTYfw4ddD2i0aRXfB5flO7b/si8lcfa4TQFAUYmAkvTQ==}
     engines: {node: '>=26'}
     peerDependencies:
       '@changesets/cli': ^3.0.0
 
-  '@jjloneman/jj-kit-eslint-config@0.1.0':
-    resolution: {integrity: sha512-eNYruWVti/E3RZ9PmBJpyopyyNzLNZFKXL3oxIPBB9kEot26cudubdowxz6SmKjeNYCKJx7aqo1UkU9e1p5zDQ==}
+  '@jjloneman/jj-kit-eslint-config@0.2.0':
+    resolution: {integrity: sha512-VULaWE3mrGfL6TVnF3RM42xE8lk8H4Ssfi/6+7pyrm8xjXcSFDk9sjXZE84oWi6w1bfFwMmcZBfABG8GnfAYNg==}
     engines: {node: '>=26'}
     peerDependencies:
       eslint: ^10.4.0
       typescript: '>=6.0.0 <6.1.0'
 
-  '@jjloneman/jj-kit-eslint-plugin@0.1.0':
-    resolution: {integrity: sha512-2ZRutbpyuWsTmRN/EdvjRS+NtTf5PEh+mNzpdRtTL/HRWcpf2KOA+0CCdMDkqt+ULSzMv0jrBpZwWNdO0O6WMw==}
+  '@jjloneman/jj-kit-eslint-plugin@0.2.0':
+    resolution: {integrity: sha512-DDOWUWXPtYvJDYjDF8mPPS+/Ed8SMGcqPIoLLGeDrpvbRGv+ysYh57VOxxuqc43JOwKmahHRxAnKEw4qgY9zug==}
     engines: {node: '>=26'}
     peerDependencies:
+      '@stylistic/eslint-plugin': ^6.0.1
       eslint: ^10.2.0
       eslint-plugin-perfectionist: ^5.14.0
       eslint-plugin-yml: ^3.0.0
     peerDependenciesMeta:
+      '@stylistic/eslint-plugin':
+        optional: true
       eslint-plugin-perfectionist:
         optional: true
       eslint-plugin-yml:
         optional: true
 
-  '@jjloneman/jj-kit-git-hooks@0.1.0':
-    resolution: {integrity: sha512-TGw3PSvJuLTg8H6EzkILJfrGgpdIisIyneou0/dKAtlXYMAe540GVV6irg+/jnR64qZZzxhE893Vhc0ocdG25w==}
+  '@jjloneman/jj-kit-git-hooks@0.1.1':
+    resolution: {integrity: sha512-UBp04tkdcko+04TuPJ1Q1IAkqQiaMt/J1YZDvG/fwkADAyki+kv9BGKo0rQx1G5CgIjpqiaRsbzHlZYcva0fug==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
@@ -561,14 +564,14 @@ packages:
       eslint:
         optional: true
 
-  '@jjloneman/jj-kit-prettier-config@0.1.0':
-    resolution: {integrity: sha512-dqEYHr46G0HP3nZV+bpeiGEQryzrwChVkkDwScUwO90x6jM55tXqi1RyOXOMxsieCvZlajAYI8Y36aXPzoRhjw==}
+  '@jjloneman/jj-kit-prettier-config@0.1.1':
+    resolution: {integrity: sha512-7xjYiQCi6xAhdn6n5citUrwa2RnEmPmUbh9FhS8cK1F+t2KI4QnG9zfF8LVUf2nM4ZhMPCJvXgF01Sbvzih4Gg==}
     engines: {node: '>=26'}
     peerDependencies:
       prettier: ^3.6.0
 
-  '@jjloneman/jj-kit-tsconfig@0.1.0':
-    resolution: {integrity: sha512-VDgG/z2CH5PRi21bkGArhvcCN7g7VFnpEJTgmpEDT+BGHdauKWGyNo06UCdkp9UhA4IJecXdMnC+gyJFtaVsyQ==}
+  '@jjloneman/jj-kit-tsconfig@0.1.1':
+    resolution: {integrity: sha512-9W5y7wiC4mxCSBcS0XxL0BMFel7J0oh5iYQ1BqpdpRXO2XUstvPwdx1TwcFuu9jOnNLkADsQ/S4yHG8JmL0p8g==}
     engines: {node: '>=26'}
     peerDependencies:
       '@types/node': '*'
@@ -1177,6 +1180,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -1625,6 +1629,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
@@ -2521,14 +2526,14 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
-  '@jjloneman/jj-kit-changesets-changelog@0.1.1(@changesets/cli@3.0.3)':
+  '@jjloneman/jj-kit-changesets-changelog@0.1.2(@changesets/cli@3.0.3)':
     dependencies:
       '@changesets/cli': 3.0.3
 
-  '@jjloneman/jj-kit-eslint-config@0.1.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)':
+  '@jjloneman/jj-kit-eslint-config@0.2.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)':
     dependencies:
       '@eslint/js': 10.0.1(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))
-      '@jjloneman/jj-kit-eslint-plugin': 0.1.0(eslint-plugin-perfectionist@5.14.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-yml@3.10.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))
+      '@jjloneman/jj-kit-eslint-plugin': 0.2.0(@stylistic/eslint-plugin@6.0.1(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint-plugin-perfectionist@5.14.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-yml@3.10.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))
       '@stylistic/eslint-plugin': 6.0.1(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))
       '@vitest/eslint-plugin': 1.6.28(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)
       eslint: 10.12.0(jiti@2.7.0)(supports-color@7.2.0)
@@ -2546,27 +2551,28 @@ snapshots:
       - supports-color
       - vitest
 
-  '@jjloneman/jj-kit-eslint-plugin@0.1.0(eslint-plugin-perfectionist@5.14.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-yml@3.10.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))':
+  '@jjloneman/jj-kit-eslint-plugin@0.2.0(@stylistic/eslint-plugin@6.0.1(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint-plugin-perfectionist@5.14.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-yml@3.10.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
       '@eslint-community/regexpp': 4.12.2
       eslint: 10.12.0(jiti@2.7.0)(supports-color@7.2.0)
     optionalDependencies:
+      '@stylistic/eslint-plugin': 6.0.1(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))
       eslint-plugin-perfectionist: 5.14.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       eslint-plugin-yml: 3.10.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))
 
-  '@jjloneman/jj-kit-git-hooks@0.1.0(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)':
+  '@jjloneman/jj-kit-git-hooks@0.1.1(eslint@10.12.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)':
     dependencies:
       prettier: 3.9.10
     optionalDependencies:
       eslint: 10.12.0(jiti@2.7.0)(supports-color@7.2.0)
 
-  '@jjloneman/jj-kit-prettier-config@0.1.0(prettier@3.9.10)':
+  '@jjloneman/jj-kit-prettier-config@0.1.1(prettier@3.9.10)':
     dependencies:
       prettier: 3.9.10
       prettier-plugin-sh: 0.20.2(prettier@3.9.10)
       sh-syntax: 0.7.0
 
-  '@jjloneman/jj-kit-tsconfig@0.1.0(@types/node@22.20.5)(typescript@6.0.3)':
+  '@jjloneman/jj-kit-tsconfig@0.1.1(@types/node@22.20.5)(typescript@6.0.3)':
     dependencies:
       typescript: 6.0.3
     optionalDependencies:
