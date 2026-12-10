@@ -67,7 +67,9 @@ describe("run as okf sign-off", () => {
       comments: [],
       commits: [],
       reactions: [],
+      replies: [],
       requests: [],
+      resolved: [],
     };
     const answers: Record<string, FakeAnswer> = {
       [COMMIT]: {

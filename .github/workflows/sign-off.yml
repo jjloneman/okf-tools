@@ -2,13 +2,15 @@ name: ✍️ Sign off
 
 # Sign a pull request's draft records off from the Actions tab, as whoever
 # runs it, or from a `/okf verify` comment on the pull request, as whoever
-# posts it, with the reusable okf-sign-off.yml from this commit.
+# posts it, with the reusable okf-sign-off.yml from this commit; a
+# `/okf leave-draft` comment leaves records as drafts the same way.
 #
 # - A comment runs `main`'s copy of this file, as `issue_comment` always
 #   runs the default branch's; every comment on an issue or pull request
 #   starts a run, whose job is skipped unless it's a command.
 #
-# - Only someone in `okf.signers` on `main`, with write access, can sign.
+# - Only someone in `okf.signers` on `main`, with write access, can sign or
+#   leave drafts.
 #
 # - The app's secrets are in the `okf-sign-off` environment, which only
 #   `main` may deploy to, so a run started from another branch gets none;

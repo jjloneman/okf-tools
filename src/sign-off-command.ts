@@ -18,12 +18,15 @@
  *   other event or comment does nothing, and exits `0`. A re-run is
  *   refused, since it keeps the first run's sender whoever re-runs it.
  *
+ * - A `/okf leave-draft` comment goes through the same checks, then to
+ *   `leave-draft.ts`, which resolves the records' threads instead.
+ *
  * - A record is signed only from a review comment the person could have
  *   read before they asked, so a queued run can't sign one posted while it
  *   waited.
  *
  * - A comment's run reacts to it once the signer is checked: thumbs up when
- *   every record asked for was signed, thumbs down otherwise.
+ *   every record asked for was done, thumbs down otherwise.
  */
 import type { RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
@@ -36,6 +39,7 @@ import {
   type GitHubClient,
   type PullHead,
 } from "./github-client.ts";
+import { leaveChecked } from "./leave-draft.ts";
 import { describeError, type Output, toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
 import { readReviewThread } from "./review-plan.ts";
@@ -60,13 +64,13 @@ import {
   type SignOffRequest,
 } from "./sign-off-request.ts";
 
-/** How a checked run ended: its exit code, and whether it signed it all. */
-type CheckedEnd = {
+/** How a checked run ended: its exit code, and whether it did it all. */
+export type CheckedEnd = {
   /** The run's exit code. @example 0 */
   code: ExitCode;
 
-  /** Whether every record asked for was signed. @example true */
-  isAllSigned: boolean;
+  /** Whether every record asked for was done. @example true */
+  isAllDone: boolean;
 };
 
 /** How to ask again, as a clause, by how the person asked. */
@@ -155,21 +159,33 @@ export async function runSignOff(params: {
     return fail(signer.reason);
   }
 
-  const end = await signChecked({
-    actor: signer.value,
-    askedAt,
-    client,
-    fullName: `${actionsRepo.value.owner}/${actionsRepo.value.repo}`,
-    nodes,
-    output,
-    pull,
-    request,
-  });
+  const fullName = `${actionsRepo.value.owner}/${actionsRepo.value.repo}`;
+  const end =
+    request.command === "leave-draft"
+      ? await leaveChecked({
+          client,
+          fullName,
+          nodes,
+          output,
+          pull,
+          request,
+          retry,
+        })
+      : await signChecked({
+          actor: signer.value,
+          askedAt,
+          client,
+          fullName,
+          nodes,
+          output,
+          pull,
+          request,
+        });
 
   if (askedBy.kind === "comment") {
     const reacted = await client.createCommentReaction({
       commentId: askedBy.commentId,
-      content: end.isAllSigned ? "+1" : "-1",
+      content: end.isAllDone ? "+1" : "-1",
     });
 
     if (!reacted.isOk) {
@@ -238,7 +254,7 @@ async function signChecked(params: {
     params;
   const { askedBy, login, requested } = request;
   const retry = RETRY[askedBy.kind];
-  const failed: CheckedEnd = { code: EXIT_CODES.failure, isAllSigned: false };
+  const failed: CheckedEnd = { code: EXIT_CODES.failure, isAllDone: false };
   const refuse = async (reason: string): Promise<CheckedEnd> => {
     await postComment({
       body: wordSignOffComment({ login, outcome: reason }),
@@ -364,7 +380,7 @@ async function signChecked(params: {
 
   return {
     code: sign.length > 0 ? EXIT_CODES.ok : EXIT_CODES.failure,
-    isAllSigned: sign.length > 0 && refused.length === 0,
+    isAllDone: sign.length > 0 && refused.length === 0,
   };
 }
 

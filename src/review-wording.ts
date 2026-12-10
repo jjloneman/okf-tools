@@ -12,6 +12,25 @@ import type { ReviewThread } from "./review-plan.ts";
 import { readTime } from "./frontmatter/shared.ts";
 import { toTerminalLine } from "./output.ts";
 
+/** The comment lines a draft's thread gives for its record, to post. */
+export type ThreadCommands = {
+  /** The line that leaves it a draft. @example "/okf leave-draft docs/a.md" */
+  leaveDraft: string;
+
+  /** The line that signs it off. @example "/okf verify docs/a.md" */
+  verify: string;
+};
+
+/**
+ * The line a reply holds to say a record merges as a draft on purpose, by
+ * hand or from `/okf leave-draft`.
+ *
+ * - It's for people to read: a run reads only a thread's first comment,
+ *   and whether its last opens with this and the same person's name, so a
+ *   retry posts it once.
+ */
+export const DRAFT_NOTE = "📝 Leaving this record as a draft on purpose";
+
 /** The pinned spec a section such as §5.3 links to. */
 const SPEC_URL =
   "https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md";
@@ -67,13 +86,6 @@ const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
 /** Why an outdated sign-off makes a record a draft, after what outdated it. */
 const OUTDATED = `That sign-off no longer covers the record ([§5.3](${SPEC_URL})), so its status is back to **draft**.`;
 
-/**
- * The line a reply holds to say a record merges as a draft on purpose.
- *
- * - It's for people to read: a run reads only a thread's first comment.
- */
-const DRAFT_REPLY = "📝 Leaving this record as a draft on purpose.";
-
 /** The same, in the past tense, for a resolved thread's original report. */
 const WAS_OUTDATED = `That sign-off no longer covered the record ([§5.3](${SPEC_URL})), so its status went back to **draft**.`;
 
@@ -110,6 +122,15 @@ const BLOCKED =
  */
 export function formatOwnText(actor: string): string {
   return formatCode(toTerminalLine(actor).replaceAll(/\s+/gu, " "));
+}
+
+/**
+ * Whether a draft's comment is the one-step kind `okf.drafts: block` gives,
+ * by the alert `wordComment` opens it with, so a record the person saw
+ * couldn't merge as a draft isn't left as one.
+ */
+export function isBlockedComment(body: string): boolean {
+  return body.startsWith(`> [!${SEVERITY_ALERTS.error}]\n`);
 }
 
 /**
@@ -154,12 +175,12 @@ export function wordComment(params: {
   blob: string;
 
   /**
-   * The `/okf verify` line the sign-off step gives in a code block, to post
-   * on the conversation, or nothing for `okf verify` alone.
+   * The lines each step gives in a code block, to post on the
+   * conversation, or nothing for `okf verify` and a reply by hand alone.
    *
-   * @example "/okf verify docs/a.md"
+   * @example `{ leaveDraft: "/okf leave-draft docs/a.md", verify: "…" }`
    */
-  command?: string | undefined;
+  commands?: ThreadCommands | undefined;
 
   /**
    * Where a path's file is in the pull request's diff, or nothing when the
@@ -172,7 +193,7 @@ export function wordComment(params: {
   /** The draft's finding. @example `{ code: "T001", path: "docs/a.md", … }` */
   finding: CheckFinding;
 }): string {
-  const { blob, command, diffUrl = () => undefined, finding } = params;
+  const { blob, commands, diffUrl = () => undefined, finding } = params;
   const { draft } = finding;
   const files = (finding.sources ?? []).map(({ path }) => {
     const code = formatOwnText(path);
@@ -192,11 +213,12 @@ export function wordComment(params: {
   const check =
     files.length === 0 ? "" : `check the record against ${named}, then `;
   const how =
-    command === undefined
+    commands === undefined
       ? "run `okf verify` and push."
       : `post the line below as a new comment on the pull request's conversation, not as a reply here, with nothing before it; or run \`okf verify\` and push.`;
   const signOff = `${check}${how} The next CI run resolves this thread.`;
-  const block = command === undefined ? [] : ["", "```text", command, "```"];
+  const block =
+    commands === undefined ? [] : ["", "```text", commands.verify, "```"];
 
   return [
     ...alert.map((line) => (line === "" ? ">" : `> ${line}`)),
@@ -208,6 +230,7 @@ export function wordComment(params: {
           block,
           isNew: draft === undefined,
           isWarning: finding.severity === "warning",
+          leaveDraft: commands?.leaveDraft,
           signOff,
         })),
     "",
@@ -450,22 +473,43 @@ function wordSteps(params: {
   /** Whether the draft is a warning, which `--strict` fails. @example false */
   isWarning: boolean;
 
+  /**
+   * The `/okf leave-draft` line the draft step gives in a code block, or
+   * nothing for a reply by hand alone.
+   *
+   * @example "/okf leave-draft docs/a.md"
+   */
+  leaveDraft: string | undefined;
+
   /** The sign-off step's text. @example "run `okf verify` and push." */
   signOff: string;
 }): string[] {
-  const { block, isNew, isWarning, signOff } = params;
+  const { block, isNew, isWarning, leaveDraft, signOff } = params;
   const strict = isWarning ? ` ${STRICT}` : "";
   const lead = isNew ? "To sign the record off," : "To sign off again,";
+  const stays = `It stays resolved until the record changes again.${strict}`;
+  const draftStep =
+    leaveDraft === undefined
+      ? [
+          `- **To leave the record as a draft,** reply with the line below, adding why if it helps, then resolve this thread. ${stays}`,
+          "",
+          "  ```text",
+          `  ${DRAFT_NOTE}.`,
+          "  ```",
+        ]
+      : [
+          `- **To leave the record as a draft,** post the line below as a new comment on the pull request's conversation, not as a reply here, with why on the lines after it if it helps; to leave several, name them in one comment, split by commas. Or reply \`${DRAFT_NOTE}.\` and resolve this thread. ${stays}`,
+          "",
+          "  ```text",
+          `  ${leaveDraft}`,
+          "  ```",
+        ];
 
   return [
     "**What to do next** (pick one):",
     "",
     `- **${lead}** ${signOff}`,
     ...block.map((line) => (line === "" ? "" : `  ${line}`)),
-    `- **To leave the record as a draft,** reply with the line below, adding why if it helps, then resolve this thread. It stays resolved until the record changes again.${strict}`,
-    "",
-    "  ```text",
-    `  ${DRAFT_REPLY}`,
-    "  ```",
+    ...draftStep,
   ];
 }

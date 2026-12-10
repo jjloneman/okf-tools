@@ -74,7 +74,8 @@ describe("runSignOff's refusals", () => {
       description: "read access",
       env: {},
       isPosted: false,
-      reason: "jj has read access, and signing off needs write.",
+      reason:
+        "jj has read access, and signing off or leaving drafts needs write.",
       routes: () => ({ [PERMISSION]: { body: { permission: "read" } } }),
     },
     {
@@ -89,7 +90,8 @@ describe("runSignOff's refusals", () => {
         "read access, on a closed pull request, before the pull request",
       env: {},
       isPosted: false,
-      reason: "jj has read access, and signing off needs write.",
+      reason:
+        "jj has read access, and signing off or leaving drafts needs write.",
       routes: () => ({
         [PERMISSION]: { body: { permission: "read" } },
         [PULL]: pullAt({ state: "closed" }),
@@ -166,7 +168,7 @@ describe("runSignOff's refusals", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(HARNESS.errors).toStrictEqual([
-      "constructor isn't in `okf.signers` on main, so can't sign off from GitHub.",
+      "constructor isn't in `okf.signers` on main, so can't sign off or leave drafts from GitHub.",
     ]);
   });
 
@@ -259,7 +261,7 @@ describe("runSignOff's refusals", () => {
       expect.stringContaining(
         "Couldn't comment on the pull request:"
       ) as unknown,
-      "The pull request isn't open, so there's no branch to sign off on.",
+      "The pull request isn't open, so there's nothing to do on it.",
     ]);
   });
 
@@ -292,7 +294,7 @@ describe("runSignOff's refusals", () => {
       description: "an event with no paths",
       env: {},
       event: { ...DISPATCH, inputs: { paths: " ", "pull-request": "5" } },
-      reason: "Name the records to sign off, or all.",
+      reason: "Name the records, or all.",
     },
     {
       description: "no token",

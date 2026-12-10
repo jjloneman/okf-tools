@@ -8,9 +8,10 @@ name: ✍️ OKF sign-off
 #   matching trigger too, since GitHub runs a workflow only for the events it
 #   lists. `manual` is a run from the Actions tab, whose `workflow_dispatch`
 #   takes the inputs `pull-request` and `paths`; `commands` is a new
-#   `/okf verify` comment on a pull request's conversation, from the
-#   caller's `issue_comment`, which runs the default branch's copy of the
-#   caller.
+#   `/okf verify` or `/okf leave-draft` comment on a pull request's
+#   conversation, from the caller's `issue_comment`, which runs the default
+#   branch's copy of the caller. `/okf leave-draft` resolves the records'
+#   review threads instead of signing them off.
 #
 # - The app's secrets live in the caller's `environment`, which only the
 #   default branch may deploy to, so a run started from another branch, whose
@@ -37,7 +38,8 @@ on:
         default: false
         description: >-
           Sign off from a new `/okf verify all` or `/okf verify <paths>`
-          comment on a pull request, from the caller's `issue_comment`.
+          comment on a pull request, or leave records as drafts from a
+          `/okf leave-draft` one, from the caller's `issue_comment`.
         required: false
         type: boolean
       environment:
@@ -89,7 +91,8 @@ jobs:
       ${{ (inputs.manual && github.event_name == 'workflow_dispatch') ||
       (inputs.commands && github.event_name == 'issue_comment' &&
       github.event.action == 'created' && github.event.issue.pull_request &&
-      startsWith(github.event.comment.body, '/okf verify')) }}
+      (startsWith(github.event.comment.body, '/okf verify') ||
+      startsWith(github.event.comment.body, '/okf leave-draft'))) }}
     # One sign-off at a time for each person on each pull request; GitHub
     # keeps only the newest waiting run in a group, and cancels the one it
     # replaces, which posts nothing, so keying it by the sender keeps anyone
@@ -106,8 +109,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # The app's token reads the pull request, its records and when the run
-      # was created, posts a refusal, reacts to a command, and commits; it
-      # holds only what those need.
+      # was created, posts a refusal, reacts to a command, commits, and
+      # replies in and resolves review threads, which needs contents write
+      # too; it holds only what those need.
       - id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:

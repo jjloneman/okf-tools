@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
 
 import { record } from "#test/repo";
-import { BLOB, COMMAND, DRAFT, FACTS } from "#test/review";
+import { BLOB, COMMANDS, DRAFT, FACTS } from "#test/review";
 
 import {
   buildCheckReport,
   type CheckFinding,
   readCheckedFile,
 } from "./check-engine.ts";
-import { wordComment } from "./review-wording.ts";
+import { isBlockedComment, wordComment } from "./review-wording.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
 /** The sign-off step a comment gives with the `/okf verify` line. */
@@ -394,12 +394,12 @@ describe("wordComment", () => {
   });
 });
 
-describe("wordComment, with a /okf verify line", () => {
-  test("gives the line in a code block under the sign-off step", () => {
-    // When - wording a draft with the line
+describe("wordComment, with comment lines", () => {
+  test("gives the /okf verify line in a code block under the sign-off step", () => {
+    // When - wording a draft with the lines
     const lines = wordComment({
       blob: BLOB,
-      command: COMMAND,
+      commands: COMMANDS,
       finding: DRAFT,
     }).split("\n");
     const step = lines.indexOf(`- **To sign off again,** ${COMMAND_STEP}`);
@@ -410,33 +410,79 @@ describe("wordComment, with a /okf verify line", () => {
     expect(lines.slice(step + 1, step + 6)).toStrictEqual([
       "",
       "  ```text",
-      `  ${COMMAND}`,
+      `  ${COMMANDS.verify}`,
       "  ```",
       expect.stringMatching(/^- \*\*To leave the record as a draft,\*\* /u),
     ]);
   });
 
-  test("gives the line after the one step of a draft a repo blocks", () => {
-    // When - wording a draft at error
+  test("gives the /okf leave-draft line under the draft step, with the hand route", () => {
+    // When - wording a draft at warning with the lines
     const lines = wordComment({
       blob: BLOB,
-      command: COMMAND,
-      finding: { ...DRAFT, severity: "error" },
+      commands: COMMANDS,
+      finding: { ...DRAFT, severity: "warning" },
     }).split("\n");
+    const step = lines.findIndex((line) =>
+      line.startsWith("- **To leave the record as a draft,** ")
+    );
+
+    // Then - where to post it and the hand route, then the block
+    expect(lines[step]).toBe(
+      "- **To leave the record as a draft,** post the line below as a new comment on the pull request's conversation, not as a reply here, with why on the lines after it if it helps; to leave several, name them in one comment, split by commas. Or reply `📝 Leaving this record as a draft on purpose.` and resolve this thread. It stays resolved until the record changes again. A check run with `--strict` still fails until the record is signed off."
+    );
+
+    expect(lines.slice(step + 1)).toStrictEqual([
+      "",
+      "  ```text",
+      `  ${COMMANDS.leaveDraft}`,
+      "  ```",
+      "",
+      expect.stringMatching(/^<!-- okf-check: /u),
+    ]);
+  });
+
+  test("gives the /okf verify line alone after the one step of a draft a repo blocks", () => {
+    // When - wording a draft at error
+    const body = wordComment({
+      blob: BLOB,
+      commands: COMMANDS,
+      finding: { ...DRAFT, severity: "error" },
+    });
+    const lines = body.split("\n");
     const step = lines.findIndex((line) =>
       line.startsWith(
         `**What to do next:** ${COMMAND_STEP} This repo blocks drafts`
       )
     );
 
-    // Then - the block, not indented
+    // Then - the block, not indented, and no way to leave it a draft
     expect(step).toBeGreaterThan(0);
 
     expect(lines.slice(step + 1, step + 5)).toStrictEqual([
       "",
       "```text",
-      COMMAND,
+      COMMANDS.verify,
       "```",
     ]);
+
+    expect(body).not.toContain("/okf leave-draft");
   });
+});
+
+describe("isBlockedComment", () => {
+  test.each([
+    { description: "a draft at error", expected: true, severity: "error" },
+    { description: "a draft at warning", expected: false, severity: "warning" },
+    { description: "a draft at info", expected: false, severity: "info" },
+  ] as const)(
+    "reads $description as blocked: $expected",
+    ({ expected, severity }) => {
+      // Given - the comment a run words for the draft
+      const body = wordComment({ blob: BLOB, finding: { ...DRAFT, severity } });
+
+      // When/Then - blocked only for the one-step kind
+      expect(isBlockedComment(body)).toBe(expected);
+    }
+  );
 });

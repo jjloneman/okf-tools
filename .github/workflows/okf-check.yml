@@ -53,12 +53,12 @@ on:
         description: >-
           With `review-comments`, keep one comment on the pull request's
           conversation listing its drafts and how to sign them off, and give
-          each review comment the `/okf verify` line when the default
-          branch's `okf.signers` names anyone. While `okf.signers` names
-          anyone, turn it on only with okf-sign-off.yml's `commands: true`,
-          which answers that line; a fork's pull request gets neither, and
-          okf-tools must be a version with `okf review-comments
-          --sign-off-comment`.
+          each review comment the `/okf verify` and `/okf leave-draft` lines
+          when the default branch's `okf.signers` names anyone. While
+          `okf.signers` names anyone, turn it on only with okf-sign-off.yml's
+          `commands: true`, which answers those lines; a fork's pull request
+          gets neither, and okf-tools must be a version with `okf
+          review-comments --sign-off-comment`.
         required: false
         type: boolean
       strict:

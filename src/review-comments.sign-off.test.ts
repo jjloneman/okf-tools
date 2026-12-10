@@ -45,6 +45,9 @@ const MARKER = "<!-- okf-check: sign-off-comment -->";
 /** The line a comment gives to sign the fabricated record off. */
 const COMMAND = "/okf verify kb/a.md";
 
+/** The line a comment gives to leave the fabricated record a draft. */
+const LEAVE_DRAFT = "/okf leave-draft kb/a.md";
+
 /** A `package.json` naming the signers. */
 function packageJson(signers: unknown): FakeAnswer {
   return fileAnswer(JSON.stringify({ okf: { signers } }));
@@ -103,13 +106,16 @@ describe("runReviewComments, with --sign-off-comment", () => {
     ]);
 
     expect(requests[5]?.body).toMatchObject({
-      body: expect.stringContaining(`  ${COMMAND}`) as unknown,
+      body: expect.stringMatching(
+        new RegExp(String.raw`  ${COMMAND}\n[\s\S]*  ${LEAVE_DRAFT}\n`, "u")
+      ) as unknown,
     });
 
     const heading = String.raw`^## 📝 Draft records\n\n`;
     const count = String.raw`\*\*1 draft record\*\*,`;
-    const ready = String.raw` 1 ready to sign off here\.\n`;
-    const whoCan = String.raw`[\s\S]*- \*\*Who can:\*\* `;
+    const ready = " 1 ready to sign off here, as of \\[`head1`\\]";
+    const leaveAll = String.raw`[\s\S]*\/okf leave-draft all`;
+    const whoCan = String.raw`[\s\S]*\*\*Who can:\*\* `;
     const signer = "`jj`";
     const access = String.raw`, with write access`;
     const marker = String.raw`[\s\S]*<!-- okf-check: sign-off-comment -->$`;
@@ -117,7 +123,16 @@ describe("runReviewComments, with --sign-off-comment", () => {
     expect(requests[7]?.body).toStrictEqual({
       body: expect.stringMatching(
         new RegExp(
-          [heading, count, ready, whoCan, signer, access, marker].join(""),
+          [
+            heading,
+            count,
+            ready,
+            leaveAll,
+            whoCan,
+            signer,
+            access,
+            marker,
+          ].join(""),
           "u"
         )
       ) as unknown,
@@ -260,7 +275,11 @@ describe("runReviewComments, with --sign-off-comment", () => {
     async ({ answers, event, reason }) => {
       // Given - a thread for the draft's blob, in another wording
       const thread = reviewThreadNode({
-        body: wordComment({ blob: BLOB, command: COMMAND, finding: DRAFT }),
+        body: wordComment({
+          blob: BLOB,
+          commands: { leaveDraft: LEAVE_DRAFT, verify: COMMAND },
+          finding: DRAFT,
+        }),
         threadPath: "kb/a.md",
       });
 
@@ -279,7 +298,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
 
       // Then - why, no thread edited, and the comment gives okf verify alone
       expect(errors).toStrictEqual([
-        `Couldn't read okf.signers, so each review comment keeps its sign-off step, and the sign-off comment gives okf verify alone: ${reason}`,
+        `Couldn't read okf.signers, so each review comment keeps its steps, and the sign-off comment gives okf verify alone: ${reason}`,
       ]);
 
       expect(routes(requests)).not.toContain(

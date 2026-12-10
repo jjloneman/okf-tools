@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
@@ -17,7 +17,12 @@ import {
 } from "#test/sign-off";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { formatVerifyCommand, readSignOffAsk } from "./sign-off-request.ts";
+import { readPath } from "./json.ts";
+import {
+  formatThreadCommands,
+  OKF_COMMANDS,
+  readSignOffAsk,
+} from "./sign-off-request.ts";
 
 /** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
@@ -27,7 +32,7 @@ const COMMENT_ENV = { GITHUB_EVENT_NAME: "issue_comment" };
 
 /** What a comment's run that ignores it prints. */
 const IGNORED =
-  "Nothing to sign off: this isn't a new /okf verify comment on a pull request.";
+  "Nothing to do: this isn't a new /okf verify or /okf leave-draft comment on a pull request.";
 
 /** The reason a comment's event missing a field fails with. */
 const MISSING_FIELD =
@@ -59,6 +64,14 @@ describe("readSignOffAsk, for a comment", () => {
     {
       description: "a command run into a word",
       event: commentEvent({ body: "/okf verifyall" }),
+    },
+    {
+      description: "a leave-draft command run into a word",
+      event: commentEvent({ body: "/okf leave-draftall" }),
+    },
+    {
+      description: "a command after a space",
+      event: commentEvent({ body: " /okf leave-draft all" }),
     },
     {
       description: "an edited comment",
@@ -121,7 +134,7 @@ describe("readSignOffAsk, for a comment", () => {
         overrides: { sender: { id: 7, login: "jj" } },
       }),
       reason:
-        "The comment's author isn't the event's sender, so it signs off nothing.",
+        "The comment's author isn't the event's sender, so it does nothing.",
     },
   ])("fails, asking GitHub nothing, for $description", async (row) => {
     // When - run for the comment
@@ -210,7 +223,7 @@ describe("runSignOff, for a comment", () => {
     {
       body: "/okf verify",
       description: "no records",
-      reason: "Name the records to sign off, or all.",
+      reason: "Name the records, or all.",
     },
     {
       body: "/okf verify all, kb/a.md",
@@ -328,44 +341,151 @@ describe("runSignOff, for a comment", () => {
   });
 });
 
-describe("formatVerifyCommand", () => {
-  /** Read a comment's line back as a new comment's run reads it. */
-  function readBack(line: string): unknown {
+/** Read a comment's first line as a new comment's run reads it. */
+function readBack(line: string): unknown {
+  const folder = mkdtempSync(path.join(tmpdir(), "okf-ask-"));
+  const eventPath = path.join(folder, "event.json");
+
+  try {
+    writeFileSync(eventPath, JSON.stringify(commentEvent({ body: line })));
+
+    const ask = readSignOffAsk({
+      GITHUB_EVENT_NAME: "issue_comment",
+      GITHUB_EVENT_PATH: eventPath,
+    });
+
+    return ask.isOk && ask.value.kind === "request"
+      ? {
+          command: ask.value.request.command,
+          requested: ask.value.request.requested,
+        }
+      : ask;
+  } finally {
+    rmSync(folder, { force: true, recursive: true });
+  }
+}
+
+describe("readSignOffAsk, for a /okf leave-draft comment", () => {
+  test.each([
+    { body: "/okf leave-draft all", requested: "all" },
+    { body: "/OKF Leave-Draft kb/a.md\nBecause.", requested: ["kb/a.md"] },
+    {
+      body: "/okf leave-draft\tkb/a.md, kb/b.md",
+      requested: ["kb/a.md", "kb/b.md"],
+    },
+  ])("reads $body as leave-draft", ({ body, requested }) => {
+    // When/Then - the command, and the records after it
+    expect(readBack(body)).toStrictEqual({
+      command: "leave-draft",
+      requested: { isOk: true, value: requested },
+    });
+  });
+
+  test("reads the comment's page for the reply to link", async () => {
+    // Given - a command whose event gives its page
     const folder = mkdtempSync(path.join(tmpdir(), "okf-ask-"));
     const eventPath = path.join(folder, "event.json");
+    const url = "https://github.com/acme/kb/pull/5#issuecomment-9";
+    const event = commentEvent({ body: "/okf leave-draft all" });
 
-    try {
-      writeFileSync(eventPath, JSON.stringify(commentEvent({ body: line })));
+    writeFileSync(
+      eventPath,
+      JSON.stringify({
+        ...(event as Record<string, unknown>),
+        comment: {
+          ...(readPath({ keys: ["comment"], value: event }) as object),
+          html_url: url,
+        },
+      })
+    );
 
-      const ask = readSignOffAsk({
-        GITHUB_EVENT_NAME: "issue_comment",
-        GITHUB_EVENT_PATH: eventPath,
-      });
+    // When - reading it
+    const ask = readSignOffAsk({
+      GITHUB_EVENT_NAME: "issue_comment",
+      GITHUB_EVENT_PATH: eventPath,
+    });
 
-      return ask.isOk && ask.value.kind === "sign"
-        ? ask.value.request.requested
-        : ask;
-    } finally {
-      rmSync(folder, { force: true, recursive: true });
-    }
-  }
+    rmSync(folder, { force: true, recursive: true });
 
+    // Then - the page, on how they asked
+    expect(ask).toMatchObject({
+      value: { request: { askedBy: { kind: "comment", url } } },
+    });
+
+    await Promise.resolve();
+  });
+});
+
+describe("okf-sign-off.yml's job if", () => {
+  /** The prefixes the job's `if` starts for, read from the workflow. */
+  const PREFIXES = [
+    ...readFileSync(
+      new URL("../.github/workflows/okf-sign-off.yml", import.meta.url),
+      "utf8"
+    ).matchAll(
+      /startsWith\(github\.event\.comment\.body, '(?<prefix>[^']+)'\)/gu
+    ),
+  ].map((match) => String(match.groups?.prefix));
+
+  test("starts for each command the parser reads, and only those", () => {
+    // Then - one prefix per command, in any order
+    expect([...PREFIXES].sort()).toStrictEqual(
+      OKF_COMMANDS.map((command) => `/okf ${command}`).sort()
+    );
+  });
+
+  test.each([
+    "/okf verify all",
+    "/OKF VERIFY kb/a.md",
+    "/okf leave-draft all",
+    "/Okf Leave-Draft kb/a.md",
+    "/okf leave-draft",
+    "/okf leave-draft\tkb/a.md",
+    "/okf leave-draftall",
+    "/okf verifyall",
+    " /okf verify all",
+    "/okf  verify all",
+    "/okf leave_draft all",
+  ])("never skips a comment the parser reads as a command: %j", (body) => {
+    // Given - whether the job starts, as GitHub's case-blind startsWith reads it
+    const doesStart = PREFIXES.some((prefix) =>
+      body.toLowerCase().startsWith(prefix.toLowerCase())
+    );
+    const read = readBack(body);
+
+    // Then - a command the parser reads always starts the job
+    expect(
+      doesStart ||
+        !(typeof read === "object" && read !== null && "command" in read)
+    ).toBe(true);
+  });
+});
+
+describe("formatThreadCommands", () => {
   test.each([
     "kb/a.md",
     "kb/My Notes.md",
     "kb/@ann.md",
     "kb/ünïcode.md",
     "kb/all.md",
-  ])("writes a line for %j that reads back as it", (record) => {
-    // When - writing the line
-    const line = formatVerifyCommand(record);
+  ])("writes lines for %j that read back as it", (record) => {
+    // When - writing the lines
+    const lines = formatThreadCommands(record);
 
-    // Then - the command, which a comment's run reads as that record alone
-    expect(line).toBe(`/okf verify ${record}`);
+    // Then - each command, which a comment's run reads as that record alone
+    expect(lines).toStrictEqual({
+      leaveDraft: `/okf leave-draft ${record}`,
+      verify: `/okf verify ${record}`,
+    });
 
-    expect(readBack(line ?? "")).toStrictEqual({
-      isOk: true,
-      value: [record],
+    expect(readBack(lines?.verify ?? "")).toStrictEqual({
+      command: "verify",
+      requested: { isOk: true, value: [record] },
+    });
+
+    expect(readBack(lines?.leaveDraft ?? "")).toStrictEqual({
+      command: "leave-draft",
+      requested: { isOk: true, value: [record] },
     });
   });
 
@@ -385,6 +505,6 @@ describe("formatVerifyCommand", () => {
     { description: "nothing", record: "" },
   ])("writes none for a path with $description", ({ record }) => {
     // When/Then - nothing, since it wouldn't read back as the record
-    expect(formatVerifyCommand(record)).toBeUndefined();
+    expect(formatThreadCommands(record)).toBeUndefined();
   });
 });
