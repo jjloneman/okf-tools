@@ -3,9 +3,9 @@
  * names the code it did, judged by the module it comes from now being the
  * module it came from, moved whole.
  *
- * - The two modules must match with their named imports taken out, text
- *   for text, comments and whitespace included, so no line can be dropped,
- *   reordered or recombined unseen.
+ * - The two modules must match with their named imports taken out, token
+ *   for token apart from layout, by `haveSameCode`, comments included, so
+ *   no line can be dropped, reordered or recombined unseen.
  *
  * - Every module either one imports from, named imports, side-effect
  *   imports and re-exports alike, must be the same file, each resolved from
@@ -21,7 +21,7 @@
  */
 import path from "node:path";
 
-import { splitImports } from "./import-split.ts";
+import { haveSameCode, splitImports } from "./import-split.ts";
 
 /** A module's path from the repo root and its text. */
 export type ModuleText = {
@@ -103,8 +103,7 @@ export function isMovedModule(params: {
     is === undefined ||
     !was.isStaticOnly ||
     !is.isStaticOnly ||
-    was.rest !== is.rest ||
-    was.bindings.join("\n") !== is.bindings.join("\n")
+    !haveSameCode({ after: is, before: was })
   ) {
     return false;
   }

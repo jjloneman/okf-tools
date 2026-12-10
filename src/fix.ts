@@ -72,7 +72,7 @@ const INDEX_RULES: Readonly<Record<IndexDrift["kind"], keyof HouseRules>> = {
 /**
  * The rules whose findings a record's own fixes clear: the house rules with
  * a fix, and `T008` for a source renamed with no change, or a module moved
- * with none but where its imports come from.
+ * with none but its layout and where its imports come from.
  */
 const RECORD_RULES: ReadonlySet<string> = new Set<
   "source-gone" | keyof HouseRules

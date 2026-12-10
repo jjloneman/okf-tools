@@ -90,83 +90,92 @@ describe("markImportOnlyPaths in a history with a merge", () => {
     expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
   });
 
-  test("marks a module whose import moved after a re-stamped merge", () => {
-    // Given - a record, then a branch that changed its cited module, merged,
-    // then the record re-stamped, then the module's import moved
-    commitAt({
-      date: 1,
-      message: "add the record",
-      repo,
-      write: () => {
-        addCited(repo);
-      },
-    });
+  test.each([
+    {
+      description: "import moved",
+      now: MODULE.replace("helper();", "helper() + 1;").replace(
+        "./helper.ts",
+        "./lib/helper.ts"
+      ),
+    },
+    {
+      description: "code was reindented, with a blank line added",
+      now: MODULE.replace("  return helper();", "\n    return helper() + 1;"),
+    },
+  ])(
+    "marks a module whose $description after a re-stamped merge",
+    ({ now }) => {
+      // Given - a record, then a branch that changed its cited module, merged,
+      // then the record re-stamped, then the module's layout or import changed
+      commitAt({
+        date: 1,
+        message: "add the record",
+        repo,
+        write: () => {
+          addCited(repo);
+        },
+      });
 
-    repo.git("switch", "--quiet", "-c", "change");
+      repo.git("switch", "--quiet", "-c", "change");
 
-    commitAt({
-      date: 2,
-      message: "change the code",
-      repo,
-      write: () => {
-        repo.write("src/a.ts", MODULE.replace("helper();", "helper() + 1;"));
-      },
-    });
+      commitAt({
+        date: 2,
+        message: "change the code",
+        repo,
+        write: () => {
+          repo.write("src/a.ts", MODULE.replace("helper();", "helper() + 1;"));
+        },
+      });
 
-    repo.git("switch", "--quiet", "main");
+      repo.git("switch", "--quiet", "main");
 
-    commitAt({
-      date: 3,
-      message: "add b",
-      repo,
-      write: () => {
-        repo.write("b.md", "b\n");
-      },
-    });
+      commitAt({
+        date: 3,
+        message: "add b",
+        repo,
+        write: () => {
+          repo.write("b.md", "b\n");
+        },
+      });
 
-    commitAt({
-      date: 4,
-      message: "merge",
-      repo,
-      write: () => {
-        repo.git("merge", "--quiet", "--no-commit", "change");
-      },
-    });
+      commitAt({
+        date: 4,
+        message: "merge",
+        repo,
+        write: () => {
+          repo.git("merge", "--quiet", "--no-commit", "change");
+        },
+      });
 
-    commitAt({
-      date: 5,
-      message: "re-stamp the record",
-      repo,
-      write: () => {
-        repo.write("kb/a.md", CITING.replace("15:00:00Z", "17:00:00Z"));
-      },
-    });
+      commitAt({
+        date: 5,
+        message: "re-stamp the record",
+        repo,
+        write: () => {
+          repo.write("kb/a.md", CITING.replace("15:00:00Z", "17:00:00Z"));
+        },
+      });
 
-    commitAt({
-      date: 6,
-      message: "move the import",
-      repo,
-      write: () => {
-        repo.write(
-          "src/a.ts",
-          MODULE.replace("helper();", "helper() + 1;").replace(
-            "./helper.ts",
-            "./lib/helper.ts"
-          )
-        );
-      },
-    });
+      commitAt({
+        date: 6,
+        message: "change the layout or the import",
+        repo,
+        write: () => {
+          repo.write("src/a.ts", now);
+        },
+      });
 
-    // When - reading its history
-    const { failures, importOnly } = readImportOnly({
-      records: ["kb/a.md"],
-      repo,
-    });
+      // When - reading its history
+      const { failures, importOnly } = readImportOnly({
+        records: ["kb/a.md"],
+        repo,
+      });
 
-    // Then - the one commit since the re-stamp changed only an import
-    expect(failures).toStrictEqual([]);
-    expect(importOnly).toStrictEqual(new Map([["kb/a.md", ["src/a.ts"]]]));
-  });
+      // Then - the one commit since the re-stamp changed only those
+      expect(failures).toStrictEqual([]);
+      expect(importOnly).toStrictEqual(new Map([["kb/a.md", ["src/a.ts"]]]));
+    }
+  );
 
   test("doesn't mark a module put back, after a merge, to what the newest re-stamp saw", () => {
     /*

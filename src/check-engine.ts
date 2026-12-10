@@ -522,10 +522,10 @@ export type UnseenCommits = {
   hasUncommittedStamp: boolean;
 
   /**
-   * The cited paths, from the repo root, whose text at `HEAD` differs from
-   * the record's newest re-stamp or sign-off only in where its named imports
-   * come from, with no uncommitted changes, so `T007` doesn't warn about
-   * them.
+   * The cited paths, from the repo root, whose text at `HEAD` differs from the
+   * record's newest re-stamp or sign-off only in its layout and where its named
+   * imports come from, with no uncommitted changes, so `T007` doesn't warn
+   * about them.
    *
    * @example `new Set(["src/a.ts"])`
    */
@@ -533,8 +533,8 @@ export type UnseenCommits = {
 
   /**
    * The old paths in `renamedPaths`, keyed the same way, whose module git
-   * renamed with a change only in where its imports come from, so `T008`
-   * says so rather than "with no change".
+   * renamed with a change only in its layout and where its imports come from,
+   * so `T008` says so rather than "with no change".
    *
    * @example `new Set(["src/a.ts"])`
    */
@@ -549,12 +549,12 @@ export type UnseenCommits = {
   lastSeen: StampCommit | undefined;
 
   /**
-   * The paths, from the repo root, that the record cited at its newest
-   * re-stamp or sign-off and that git renamed since with no change, or, for
-   * a module, with none but where its imports come from, each to the path
-   * it has in the working tree, so `T008` names where it went and
-   * `T007` doesn't warn about the new path; each old path is keyed by
-   * `toPathKey`, and each new path is as git spells it.
+   * The paths, from the repo root, that the record cited at its newest re-stamp
+   * or sign-off and that git renamed since with no change, or, for a module,
+   * with none but its layout and where its imports come from, each to the path
+   * it has in the working tree, so `T008` names where it went and `T007`
+   * doesn't warn about the new path; each old path is keyed by `toPathKey`, and
+   * each new path is as git spells it.
    *
    * @example `new Map([["src/a.ts", "src/lib/a.ts"]])`
    */

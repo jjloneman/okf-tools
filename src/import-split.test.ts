@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { splitImports } from "./import-split.ts";
+import { haveSameCode, splitImports } from "./import-split.ts";
 
 describe("splitImports", () => {
   test.each([
@@ -32,7 +32,7 @@ describe("splitImports", () => {
         "",
       ].join("\n"),
       want: {
-        bindings: ["type B=B", "type-only A=A", "type-only C=default"],
+        bindings: ["type A=A", "type B=B", "type C=default"],
         rest: "\u0000let a: A | B | C;\n",
       },
     },
@@ -156,11 +156,34 @@ describe("splitImports", () => {
     // When - splitting out its named imports
     const split = splitImports(text);
 
-    // Then - each name has its module, and each module its first place
-    expect(split?.bindings).toStrictEqual(["b=b", "c=c", "type-only A=A"]);
+    // Then - each name has its module, and each module that runs its place
+    expect(split?.bindings).toStrictEqual(["b=b", "c=c", "type A=A"]);
     expect(split?.sources).toStrictEqual(["./b.ts", "./b.ts", "./a.ts"]);
-    expect(split?.order).toStrictEqual(["./b.ts", "./setup.ts", "./a.ts"]);
+    expect(split?.order).toStrictEqual(["./b.ts", "./setup.ts"]);
     expect(split?.isStaticOnly).toBe(true);
+  });
+
+  test.each([
+    {
+      description: "a type-only re-export",
+      text: 'export type { A } from "./a.ts";\n',
+    },
+    {
+      description: "a type-only import-equals",
+      text: 'import type A = require("./a.ts");\n',
+    },
+    {
+      description: "a type-only import with a comment in its names",
+      text: 'import type { A /* a */ } from "./a.ts";\nlet a: A;\n',
+    },
+  ])("keeps $description's module in the order", ({ text }) => {
+    // Given - a type-only line whose module stays in the rest
+
+    // When - splitting out its named imports
+    const split = splitImports(text);
+
+    // Then - its module is still compared, so a change to it counts
+    expect(split?.order).toStrictEqual(["./a.ts"]);
   });
 
   test.each([
@@ -200,5 +223,62 @@ describe("splitImports", () => {
 
     // Then - nothing to compare
     expect(split).toBeUndefined();
+  });
+});
+
+describe("haveSameCode", () => {
+  test.each([
+    {
+      after: 'import { type A, b } from "./a.ts";\n\nrun(b);\n',
+      before:
+        'import type { A } from "./a.ts";\nimport { b } from "./a.ts";\nrun(b);\n',
+      description:
+        "an import type merged into a value import, and a blank line",
+      want: true,
+    },
+    {
+      after: 'import { a } from "./a.ts";\nfunction run() {\n  return a;\n}\n',
+      before:
+        'import { a } from "./a.ts";\nfunction run() {\n    return a;\n}\n',
+      description: "a reindented body",
+      want: true,
+    },
+    {
+      after: 'import { a } from "./a.ts";\nrun(b);\n',
+      before: 'import { a } from "./a.ts";\nrun(a);\n',
+      description: "changed code",
+      want: false,
+    },
+    {
+      after: 'import { a } from "./a.ts";\n/a  b/u.test(a);\n',
+      before: 'import { a } from "./a.ts";\n/a b/u.test(a);\n',
+      description: "a regex after the imports, changed",
+      want: false,
+    },
+    {
+      after: 'import { a } from "./a.ts";\n\n/a b/u.test( a );\n',
+      before: 'import { a } from "./a.ts";\n/a b/u.test(a);\n',
+      description: "a regex after the imports, reformatted",
+      want: true,
+    },
+    {
+      after: 'import { a as b } from "./a.ts";\nrun(b);\n',
+      before: 'import { b } from "./a.ts";\nrun(b);\n',
+      description: "a name bound to another import",
+      want: false,
+    },
+  ])("says $want for $description", ({ after, before, want }) => {
+    // Given - two versions of a module, split
+    const was = splitImports(before);
+    const is = splitImports(after);
+
+    // When - comparing their code
+    const isSame =
+      was !== undefined &&
+      is !== undefined &&
+      haveSameCode({ after: is, before: was });
+
+    // Then - only layout and where imports come from may differ
+    expect(isSame).toBe(want);
   });
 });

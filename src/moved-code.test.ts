@@ -98,6 +98,14 @@ describe("isMovedModule", () => {
       ),
     },
     {
+      description: "the module moved whole and reindented",
+      filePath: "src/lib/sort.ts",
+      isWanted: true,
+      text: BEFORE.replace('"./setup.ts"', '"../setup.ts"')
+        .replace('"./log.ts"', '"../log.ts"')
+        .replace("  log(x);\n", "    log(x);\n\n"),
+    },
+    {
       description: "the module renamed in its folder",
       filePath: "src/order.ts",
       isWanted: true,
@@ -180,6 +188,23 @@ describe("isMovedModule", () => {
 
     // Then - only the same module, importing the same files, passes
     expect(isMoved).toBe(isWanted);
+  });
+
+  test("says a type-only re-export left as it was isn't a move", () => {
+    // Given - a module re-exporting a type, moved a folder deeper with only
+    // its named import pointed back
+    const before =
+      'import { log } from "./log.ts";\nexport type { Entry } from "./types.ts";\nlog();\n';
+    const now = before.replace('"./log.ts"', '"../log.ts"');
+
+    // When - judging the move
+    const isMoved = isMovedModule({
+      before: { filePath: "src/a.ts", text: before },
+      now: { filePath: "src/lib/a.ts", text: now },
+    });
+
+    // Then - the re-export names another file now, so it counts
+    expect(isMoved).toBe(false);
   });
 
   test("says false when the old module isn't there", () => {
