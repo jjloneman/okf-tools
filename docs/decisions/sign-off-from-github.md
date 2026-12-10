@@ -50,8 +50,8 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:47:53Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T21:48:57Z }
 verified: { by: human:jjloneman, at: 2026-12-10T20:52:28Z }
 ---
 
