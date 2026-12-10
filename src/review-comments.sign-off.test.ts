@@ -277,7 +277,11 @@ describe("runReviewComments, with --sign-off-comment", () => {
       const thread = reviewThreadNode({
         body: wordComment({
           blob: BLOB,
-          commands: { leaveDraft: LEAVE_DRAFT, verify: COMMAND },
+          commands: {
+            canReply: false,
+            leaveDraft: LEAVE_DRAFT,
+            verify: COMMAND,
+          },
           finding: DRAFT,
         }),
         threadPath: "kb/a.md",

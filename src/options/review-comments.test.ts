@@ -4,19 +4,38 @@ import { parseReviewCommentsArgs } from "./review-comments.ts";
 
 describe("parseReviewCommentsArgs", () => {
   test.each([
-    { args: ["drafts.json"], description: "alone", isSignOffComment: false },
+    {
+      args: ["drafts.json"],
+      canReplyInThread: false,
+      description: "alone",
+      isSignOffComment: false,
+    },
     {
       args: ["--sign-off-comment", "drafts.json"],
+      canReplyInThread: false,
       description: "with --sign-off-comment",
       isSignOffComment: true,
     },
-  ])("reads the drafts file $description", ({ args, isSignOffComment }) => {
-    // When/Then - the file, and whether to keep the sign-off comment
-    expect(parseReviewCommentsArgs(args)).toStrictEqual({
-      kind: "options",
-      options: { draftsFile: "drafts.json", isSignOffComment },
-    });
-  });
+    {
+      args: ["--sign-off-comment", "--thread-replies", "drafts.json"],
+      canReplyInThread: true,
+      description: "with --thread-replies",
+      isSignOffComment: true,
+    },
+  ])(
+    "reads the drafts file $description",
+    ({ args, canReplyInThread, isSignOffComment }) => {
+      // When/Then - the file, and which lines each thread gives
+      expect(parseReviewCommentsArgs(args)).toStrictEqual({
+        kind: "options",
+        options: {
+          canReplyInThread,
+          draftsFile: "drafts.json",
+          isSignOffComment,
+        },
+      });
+    }
+  );
 
   test.each([
     { args: ["--help"], description: "--help" },
@@ -39,6 +58,12 @@ describe("parseReviewCommentsArgs", () => {
       args: ["a.json", "b.json"],
       description: "two files",
       message: "Name one file, as okf check --review-file wrote.",
+    },
+    {
+      args: ["--thread-replies", "drafts.json"],
+      description: "--thread-replies without --sign-off-comment",
+      message:
+        "Pass --thread-replies with --sign-off-comment, whose lines it offers as replies.",
     },
     {
       args: ["--check"],

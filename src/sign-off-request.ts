@@ -1,17 +1,25 @@
 /*
  * What an `okf sign-off` run was asked, read from the event that started
- * it: a manual run's inputs, or a `/okf verify` or `/okf leave-draft`
- * comment on a pull request.
+ * it: a manual run's inputs, a `/okf verify` or `/okf leave-draft` comment
+ * on a pull request, or a relay run a review comment started.
  *
- * - Who asks is always the event's `sender`, whom GitHub names; a comment's
- *   author must be the same account, by ID, and only a new comment counts,
- *   since someone else, such as an admin, can edit a comment.
+ * - Who asks is always one GitHub names: the event's `sender`, or a relay
+ *   run's `actor`; a comment's author must be the same account, by ID, and
+ *   only a new comment counts, since someone else, such as an admin, can
+ *   edit a comment.
  *
  * - When a manual run asks is when the run was created, which only GitHub's
  *   API says; a comment asks when it was posted, which its event says.
  *
- * - Every comment command is read here, by `OKF_COMMANDS`, so another way
- *   to ask, such as a reply in a review thread, reads them the same way.
+ * - Every comment command is read here, by `OKF_COMMANDS`, so a reply in a
+ *   review thread reads them the same way, with `readReplyCommand`.
+ *
+ * - A reply runs on `pull_request_review_comment` from the pull request's
+ *   own copy of the caller, which never gets the app's secrets, so a relay
+ *   there does nothing, and its `workflow_run` runs the default branch's
+ *   copy. That event names the relay's run, never the reply: only what
+ *   GitHub wrote of the run is read, and `sign-off-reply.ts` finds the
+ *   replies through GitHub's API.
  */
 import type { Outcome } from "./outcome.ts";
 import type { ThreadCommands } from "./review-wording.ts";
@@ -20,8 +28,11 @@ import { readActionsEvent } from "./actions-env.ts";
 import { readPath } from "./json.ts";
 import { readRequestedPaths, type RequestedPaths } from "./sign-off-plan.ts";
 
-/** How a person asked: a manual run, or a comment on the pull request. */
-export type AskedBy = CommentAsk | ManualAsk;
+/**
+ * How a person asked: a manual run, a comment on the pull request, or a
+ * reply in a review thread.
+ */
+export type AskedBy = CommentAsk | ManualAsk | ReplyAsk;
 
 /** A comment command on the pull request's conversation. */
 export type CommentAsk = {
@@ -46,6 +57,16 @@ export type CommentAsk = {
   url: string | undefined;
 };
 
+/** A comment's request, for either command. */
+export type CommentRequest = {
+  /** How they asked. @example `{ kind: "comment", … }` */
+  askedBy: CommentAsk;
+
+  /** What they asked for. @example "leave-draft" */
+  command: OkfCommand;
+} & AskedPaths &
+  RequestFields;
+
 /** A run of the caller's `workflow_dispatch`. */
 export type ManualAsk = {
   /** A manual run. @example "manual" */
@@ -55,11 +76,49 @@ export type ManualAsk = {
   runId: number;
 };
 
+/** A manual run's request, which only signs off. */
+export type ManualRequest = {
+  /** How they asked. @example `{ kind: "manual", runId: 7 }` */
+  askedBy: ManualAsk;
+
+  /** A manual run signs off. @example "verify" */
+  command: "verify";
+} & AskedPaths &
+  RequestFields;
+
 /**
  * What a person asked for: `verify` signs records off, and `leave-draft`
  * leaves them as drafts by resolving their review threads.
  */
 export type OkfCommand = "leave-draft" | "verify";
+
+/**
+ * Replies in a draft's review thread, by the person whose review comment
+ * started the relay run, found once the run can read the threads.
+ */
+export type ReplyAsk = {
+  /** The person's account ID, as GitHub names it. @example 42 */
+  actorId: number;
+
+  /** Replies in review threads. @example "reply" */
+  kind: "reply";
+
+  /**
+   * When the relay run was created, in ISO 8601: no reply after it counts.
+   *
+   * @example "2026-12-10T19:38:14Z"
+   */
+  runCreatedAt: string;
+};
+
+/** A relay run's request, for replies that each name their command. */
+export type ReplyRequest = {
+  /** How they asked. @example `{ kind: "reply", … }` */
+  askedBy: ReplyAsk;
+
+  /** Each reply names its own command. @example "reply" */
+  command: "reply";
+} & RequestFields;
 
 /** What an event asks of a run: a request, or nothing, and why. */
 export type SignOffAsk =
@@ -84,25 +143,21 @@ export type SignOffAsk =
 
 /**
  * What a run was asked, read from its event: a comment asks for either
- * command, and a manual run only signs off.
+ * command, a manual run only signs off, and replies say each their own.
  */
-export type SignOffRequest = (
-  | {
-      /** How they asked. @example `{ kind: "comment", … }` */
-      askedBy: CommentAsk;
+export type SignOffRequest = CommentRequest | ManualRequest | ReplyRequest;
 
-      /** What they asked for. @example "leave-draft" */
-      command: OkfCommand;
-    }
-  | {
-      /** How they asked. @example `{ kind: "manual", runId: 7 }` */
-      askedBy: ManualAsk;
-
-      /** A manual run signs off. @example "verify" */
-      command: "verify";
-    }
-) &
-  RequestFields;
+/** The records a comment or a manual run names. */
+type AskedPaths = {
+  /**
+   * The records asked for, or why the request names none it can read,
+   * which a comment's run says on the pull request once the signer is
+   * checked.
+   *
+   * @example `{ isOk: true, value: "all" }`
+   */
+  requested: Outcome<RequestedPaths>;
+};
 
 /** What every request holds, however the person asked. */
 type RequestFields = {
@@ -114,15 +169,6 @@ type RequestFields = {
 
   /** The pull request's number. @example 147 */
   number: number;
-
-  /**
-   * The records asked for, or why the request names none it can read,
-   * which a comment's run says on the pull request once the signer is
-   * checked.
-   *
-   * @example `{ isOk: true, value: "all" }`
-   */
-  requested: Outcome<RequestedPaths>;
 };
 
 /**
@@ -169,15 +215,46 @@ export function formatCommand(params: {
  * Write the lines a draft's review thread gives for its record, or nothing
  * when a path wouldn't read back, as `formatCommand` says.
  *
- * @example `formatThreadCommands("docs/a.md")`
+ * @example `formatThreadCommands({ canReply: false, path: "docs/a.md" })`
  */
-export function formatThreadCommands(path: string): ThreadCommands | undefined {
+export function formatThreadCommands(params: {
+  /** Whether a reply in the thread runs the command too. @example true */
+  canReply: boolean;
+
+  /** The record, from the repo root. @example "docs/a.md" */
+  path: string;
+}): ThreadCommands | undefined {
+  const { canReply, path } = params;
   const leaveDraft = formatCommand({ command: "leave-draft", path });
   const verify = formatCommand({ command: "verify", path });
 
   return leaveDraft === undefined || verify === undefined
     ? undefined
-    : { leaveDraft, verify };
+    : { canReply, leaveDraft, verify };
+}
+
+/**
+ * Read the command a reply in a review thread opens with, or nothing when
+ * its first line isn't one; a reply names its record by its thread, so a
+ * reply that names any records, `all` included, says so in `hasPaths`.
+ *
+ * @example `readReplyCommand("/okf verify")`
+ */
+export function readReplyCommand(body: string):
+  | {
+      /** The command. @example "verify" */
+      command: OkfCommand;
+
+      /** Whether it names records after the command. @example false */
+      hasPaths: boolean;
+    }
+  | undefined {
+  const [firstLine = ""] = body.split(/\r\n?|\n/u);
+  const found = readCommand(firstLine.trimEnd());
+
+  return found === undefined
+    ? undefined
+    : { command: found.command, hasPaths: found.rest.trim() !== "" };
 }
 
 /** Read what a run's event asks, by the job's environment. */
@@ -186,7 +263,11 @@ export function readSignOffAsk(
 ): Outcome<SignOffAsk> {
   const name = env.GITHUB_EVENT_NAME;
 
-  if (name !== "issue_comment" && name !== "workflow_dispatch") {
+  if (
+    name !== "issue_comment" &&
+    name !== "workflow_dispatch" &&
+    name !== "workflow_run"
+  ) {
     return {
       isOk: true,
       value: {
@@ -200,6 +281,10 @@ export function readSignOffAsk(
 
   if (!event.isOk) {
     return event;
+  }
+
+  if (name === "workflow_run") {
+    return readReplyAsk(event.value);
   }
 
   return name === "workflow_dispatch"
@@ -384,4 +469,105 @@ function readManualAsk(params: {
         },
       }
     : requested;
+}
+
+/**
+ * Read a relay run's `workflow_run` as replies to look for, or nothing when
+ * it isn't a person's review comment's run that ended well.
+ *
+ * - Only what GitHub wrote of the relay's run is read: its event, its actor,
+ *   its attempt and when it was created, and its one pull request; never
+ *   its name or anything its job wrote, which the pull request's own copy
+ *   of the relay sets.
+ *
+ * - A re-run keeps the first run's actor whoever re-runs it, so a relay run
+ *   past its first attempt, or re-run by someone else, is refused.
+ *
+ * - A relay run whose head is in another repo, as a fork's is, or that names
+ *   no pull request or several, does nothing, as a fork gets no sign-off.
+ */
+function readReplyAsk(event: unknown): Outcome<SignOffAsk> {
+  const read = (keys: readonly string[]): unknown =>
+    readPath({ keys, value: event });
+  const relay = (keys: readonly string[]): unknown =>
+    read(["workflow_run", ...keys]);
+  const ignore = (reason: string): Outcome<SignOffAsk> => ({
+    isOk: true,
+    value: { kind: "ignore", reason },
+  });
+  const pulls = relay(["pull_requests"]);
+
+  if (
+    read(["action"]) !== "completed" ||
+    relay(["event"]) !== "pull_request_review_comment" ||
+    relay(["conclusion"]) !== "success"
+  ) {
+    return ignore(
+      "Nothing to do: this isn't a review comment's relay run that succeeded."
+    );
+  }
+
+  if (relay(["actor", "type"]) !== "User") {
+    return ignore("Nothing to do: a bot's review comment asks nothing.");
+  }
+
+  const actorId = relay(["actor", "id"]);
+  const defaultBranch = read(["repository", "default_branch"]);
+  const login = relay(["actor", "login"]);
+  const runCreatedAt = relay(["created_at"]);
+
+  if (
+    typeof actorId !== "number" ||
+    typeof defaultBranch !== "string" ||
+    typeof login !== "string" ||
+    typeof runCreatedAt !== "string"
+  ) {
+    return {
+      isOk: false,
+      reason:
+        "The relay run's event needs its actor, when it was created, and the default branch.",
+    };
+  }
+
+  if (
+    relay(["run_attempt"]) !== 1 ||
+    relay(["triggering_actor", "id"]) !== actorId
+  ) {
+    return {
+      isOk: false,
+      reason:
+        "The relay run was re-run, which keeps the first run's actor whoever re-runs it, so reply in the review thread again instead.",
+    };
+  }
+
+  const number =
+    Array.isArray(pulls) && pulls.length === 1
+      ? readPath({ keys: ["number"], value: pulls[0] })
+      : undefined;
+
+  if (
+    typeof number !== "number" ||
+    !Number.isSafeInteger(number) ||
+    number < 1 ||
+    relay(["head_repository", "full_name"]) !==
+      read(["repository", "full_name"])
+  ) {
+    return ignore(
+      "Nothing to do: the relay run names no one pull request from a branch of this repo."
+    );
+  }
+
+  return {
+    isOk: true,
+    value: {
+      kind: "request",
+      request: {
+        askedBy: { actorId, kind: "reply", runCreatedAt },
+        command: "reply",
+        defaultBranch,
+        login,
+        number,
+      },
+    },
+  };
 }

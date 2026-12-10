@@ -68,6 +68,7 @@ describe("run as okf sign-off", () => {
       commits: [],
       reactions: [],
       replies: [],
+      replyReactions: [],
       requests: [],
       resolved: [],
     };

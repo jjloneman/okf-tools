@@ -46,9 +46,9 @@ export type Fetch = typeof globalThis.fetch;
 /** The calls `okf review-comments` and `okf sign-off` make on one pull request. */
 export type GitHubClient = {
   /**
-   * React to a comment on the pull request's conversation.
+   * React to a comment on the conversation, or to a reply in a thread.
    *
-   * @example `client.createCommentReaction({ commentId: 7, content: "+1" })`
+   * @example `client.createCommentReaction({ commentId: 7, content: "+1", … })`
    */
   createCommentReaction: (reaction: CommentReaction) => Promise<Outcome<void>>;
 

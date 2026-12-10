@@ -1,13 +1,18 @@
 name: ✍️ Sign off
 
 # Sign a pull request's draft records off from the Actions tab, as whoever
-# runs it, or from a `/okf verify` comment on the pull request, as whoever
-# posts it, with the reusable okf-sign-off.yml from this commit; a
-# `/okf leave-draft` comment leaves records as drafts the same way.
+# runs it, or from a `/okf verify` comment on the pull request, or a reply
+# in a draft's review thread, as whoever posts it, with the reusable
+# okf-sign-off.yml from this commit; a `/okf leave-draft` comment or reply
+# leaves records as drafts the same way.
 #
 # - A comment runs `main`'s copy of this file, as `issue_comment` always
 #   runs the default branch's; every comment on an issue or pull request
 #   starts a run, whose job is skipped unless it's a command.
+#
+# - A reply starts sign-off-relay.yml, whose run ending starts this file's
+#   `workflow_run`, which also runs `main`'s copy; a relay run that ended
+#   skipped, as for a review comment that isn't a command, starts no job.
 #
 # - Only someone in `okf.signers` on `main`, with write access, can sign or
 #   leave drafts.
@@ -34,6 +39,9 @@ on:
         description: The pull request's number.
         required: true
         type: number
+  workflow_run:
+    types: [completed]
+    workflows: [🔁 Sign-off relay]
 
 # Nothing by default; the job grants only what it uses.
 permissions: {}
@@ -52,3 +60,4 @@ jobs:
       environment: okf-sign-off
       manual: true
       okf-version: latest
+      thread-replies: true

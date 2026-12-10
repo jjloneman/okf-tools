@@ -29,7 +29,7 @@ describe("run as okf review-comments", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos.join("\n")).toContain(
-      "[okf] usage: okf review-comments [--sign-off-comment] <file>"
+      "[okf] usage: okf review-comments [--sign-off-comment [--thread-replies]] <file>"
     );
   });
 

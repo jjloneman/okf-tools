@@ -33,6 +33,7 @@ export async function runReviewCommentsCommand(
   const { runReviewComments } = await import("../review-comments.ts");
 
   return runReviewComments({
+    canReplyInThread: parsed.options.canReplyInThread,
     draftsFile: path.resolve(cwd, parsed.options.draftsFile),
     env: process.env,
     fetch: globalThis.fetch,

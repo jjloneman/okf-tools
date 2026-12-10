@@ -405,6 +405,7 @@ describe("runReviewComments", () => {
   test("fails on a drafts file it can't read", async () => {
     // When - naming a file that doesn't exist
     const code = await runReviewComments({
+      canReplyInThread: false,
       draftsFile: path.join(folder(), "missing.json"),
       env: {},
       fetch: () => Promise.reject(new Error("unused")),

@@ -18,7 +18,7 @@ import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 import type { CheckedEnd } from "./sign-off-command.ts";
 import type { Refusal } from "./sign-off-plan.ts";
-import type { CommentAsk, SignOffRequest } from "./sign-off-request.ts";
+import type { CommentRequest } from "./sign-off-request.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import {
@@ -61,14 +61,12 @@ export async function leaveChecked(params: {
   pull: Outcome<PullHead>;
 
   /**
-   * What the run was asked, by a comment, since only one asks this.
+   * What the run was asked, by a comment, since only one asks this here; a
+   * reply goes to `answer-replies.ts`.
    *
    * @example `{ askedBy: { kind: "comment", … }, command: "leave-draft", … }`
    */
-  request: {
-    /** The comment that asked. @example `{ kind: "comment", … }` */
-    askedBy: CommentAsk;
-  } & Omit<SignOffRequest, "askedBy">;
+  request: CommentRequest;
 
   /** How to ask again, as a clause. @example "post the command again" */
   retry: string;
@@ -169,7 +167,7 @@ export async function leaveChecked(params: {
  *
  * @returns nothing, or why the record wasn't left, as a clause.
  */
-async function leaveTarget(params: {
+export async function leaveTarget(params: {
   /** The pull request's client. @example `createGitHubClient(target)` */
   client: Pick<GitHubClient, "replyToThread" | "resolveThread">;
 

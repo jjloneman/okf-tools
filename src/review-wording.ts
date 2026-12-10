@@ -14,6 +14,14 @@ import { toTerminalLine } from "./output.ts";
 
 /** The comment lines a draft's thread gives for its record, to post. */
 export type ThreadCommands = {
+  /**
+   * Whether a reply in the thread runs the command too, as the caller's
+   * relay and `thread-replies` make it, so the thread offers that first.
+   *
+   * @example true
+   */
+  canReply: boolean;
+
   /** The line that leaves it a draft. @example "/okf leave-draft docs/a.md" */
   leaveDraft: string;
 
@@ -212,10 +220,15 @@ export function wordComment(params: {
   ];
   const check =
     files.length === 0 ? "" : `check the record against ${named}, then `;
+  const canReply = commands?.canReply === true;
+  const reply = canReply
+    ? "reply `/okf verify` here, alone on its first line; or "
+    : "";
+  const notHere = canReply ? "" : ", not as a reply here";
   const how =
     commands === undefined
       ? "run `okf verify` and push."
-      : `post the line below as a new comment on the pull request's conversation, not as a reply here, with nothing before it; or run \`okf verify\` and push.`;
+      : `${reply}post the line below as a new comment on the pull request's conversation${notHere}, with nothing before it; or run \`okf verify\` and push.`;
   const signOff = `${check}${how} The next CI run resolves this thread.`;
   const block =
     commands === undefined ? [] : ["", "```text", commands.verify, "```"];
@@ -228,6 +241,7 @@ export function wordComment(params: {
       ? [`${ONE_STEP_LEAD}${signOff} ${BLOCKED}`, ...block]
       : wordSteps({
           block,
+          canReply,
           isNew: draft === undefined,
           isWarning: finding.severity === "warning",
           leaveDraft: commands?.leaveDraft,
@@ -467,6 +481,9 @@ function wordSteps(params: {
    */
   block: readonly string[];
 
+  /** Whether a reply in the thread runs the command too. @example true */
+  canReply: boolean;
+
   /** Whether the draft has no outdated sign-off to renew. @example true */
   isNew: boolean;
 
@@ -484,10 +501,13 @@ function wordSteps(params: {
   /** The sign-off step's text. @example "run `okf verify` and push." */
   signOff: string;
 }): string[] {
-  const { block, isNew, isWarning, leaveDraft, signOff } = params;
+  const { block, canReply, isNew, isWarning, leaveDraft, signOff } = params;
   const strict = isWarning ? ` ${STRICT}` : "";
   const lead = isNew ? "To sign the record off," : "To sign off again,";
   const stays = `It stays resolved until the record changes again.${strict}`;
+  const where = canReply
+    ? "reply `/okf leave-draft` here, alone on its first line, or post the line below as a new comment on the pull request's conversation"
+    : "post the line below as a new comment on the pull request's conversation, not as a reply here";
   const draftStep =
     leaveDraft === undefined
       ? [
@@ -498,7 +518,7 @@ function wordSteps(params: {
           "  ```",
         ]
       : [
-          `- **To leave the record as a draft,** post the line below as a new comment on the pull request's conversation, not as a reply here, with why on the lines after it if it helps; to leave several, name them in one comment, split by commas. Or reply \`${DRAFT_NOTE}.\` and resolve this thread. ${stays}`,
+          `- **To leave the record as a draft,** ${where}, with why on the lines after it if it helps; to leave several, name them in one comment, split by commas. Or reply \`${DRAFT_NOTE}.\` and resolve this thread. ${stays}`,
           "",
           "  ```text",
           `  ${leaveDraft}`,

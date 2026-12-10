@@ -12,8 +12,11 @@
  *   drafts.
  *
  * - It records each `createCommitOnBranch` input, and answers it with
- *   `COMMIT_OID`, each reaction to the comment `COMMENT_ID`, and each
- *   thread reply and resolve.
+ *   `COMMIT_OID`, each reaction to the comment `COMMENT_ID` or to a reply
+ *   in a thread, and each thread reply and resolve.
+ *
+ * - `#test/relay` makes a relay run's event, the replies its run reads
+ *   from the threads, and the route of a reaction to one.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +31,7 @@ import type { Output } from "../src/output.ts";
 import { toGitBlobId } from "../src/github-contents.ts";
 import { readPath } from "../src/json.ts";
 import { runSignOff } from "../src/sign-off-command.ts";
+import { readReplyReactionId } from "./relay.ts";
 import { draftRecord } from "./repo.ts";
 
 /** How the fake answers one route: a status and a body, or a throw. */
@@ -102,6 +106,14 @@ export type SignOffHarness = {
    * @example `[{ body: "📝 …", threadId: "T-kb/a.md" }]`
    */
   replies: ThreadReply[];
+
+  /**
+   * The reactions to replies in threads the fake GitHub received, each as
+   * `<comment ID> <content>`.
+   *
+   * @example ["101 +1"]
+   */
+  replyReactions: string[];
 
   /**
    * Each request's route, in the order the run made them.
@@ -184,7 +196,13 @@ const MAIN_FILES: Readonly<Record<string, string>> = {
 /** What a fake GitHub records of the requests it answers. */
 export type FakeCalls = Pick<
   SignOffHarness,
-  "comments" | "commits" | "reactions" | "replies" | "requests" | "resolved"
+  | "comments"
+  | "commits"
+  | "reactions"
+  | "replies"
+  | "replyReactions"
+  | "requests"
+  | "resolved"
 >;
 
 /**
@@ -291,6 +309,9 @@ export function threadNode(params: {
   /** The record its marker names. @example "kb/a.md" */
   path: string;
 
+  /** Its replies, newest last. @example `[replyNode({ body: "/okf verify" })]` */
+  replies?: readonly unknown[];
+
   /** The file GitHub has the thread on, when not the record. @example "kb/x.md" */
   threadPath?: string;
 }): unknown {
@@ -301,6 +322,7 @@ export function threadNode(params: {
     isResolved = false,
     lastBody,
     lastEditedAt = null,
+    replies = [],
     threadPath = params.path,
   } = params;
   const first = `Draft.\n\n<!-- okf-check: ${encodeURIComponent(params.path)} T001 ${blob} -->`;
@@ -322,6 +344,7 @@ export function threadNode(params: {
     isResolved,
     last: { nodes: [{ body: lastBody ?? first }] },
     path: threadPath,
+    replies: { nodes: replies },
   };
 }
 
@@ -352,6 +375,7 @@ export function useSignOff(): SignOffHarness {
     infos: [],
     reactions: [],
     replies: [],
+    replyReactions: [],
     requests: [],
     resolved: [],
     run: (options = {}) => runAgainst({ harness, options }),
@@ -365,6 +389,7 @@ export function useSignOff(): SignOffHarness {
     harness.infos = [];
     harness.reactions = [];
     harness.replies = [];
+    harness.replyReactions = [];
     harness.requests = [];
     harness.resolved = [];
   });
@@ -394,7 +419,9 @@ function answer(params: {
   const parsed: unknown =
     typeof requestBody === "string" ? JSON.parse(requestBody) : undefined;
   const query = readPath({ keys: ["query"], value: parsed });
+  const content = String(readPath({ keys: ["content"], value: parsed }));
   let { route } = params;
+  const replyId = readReplyReactionId(route);
 
   harness.requests.push(route);
 
@@ -403,16 +430,19 @@ function answer(params: {
   }
 
   if (route === REACTION) {
-    harness.reactions.push(
-      String(readPath({ keys: ["content"], value: parsed }))
-    );
+    harness.reactions.push(content);
+  }
+
+  if (replyId !== undefined) {
+    harness.replyReactions.push(`${replyId} ${content}`);
   }
 
   if (route === GRAPHQL && typeof query === "string") {
     route = readMutation({ harness, parsed, query });
   }
 
-  const found = routes[route] ?? { status: 404 };
+  // A reply's reaction succeeds unless a test says otherwise.
+  const found = routes[route] ?? { status: replyId === undefined ? 404 : 201 };
 
   if (found instanceof Error) {
     return Promise.reject(found);

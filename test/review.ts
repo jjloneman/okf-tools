@@ -13,6 +13,7 @@ export const BLOB = "aaaa1111";
 
 /** The lines a comment gives for the fabricated record. */
 export const COMMANDS: ThreadCommands = {
+  canReply: false,
   leaveDraft: "/okf leave-draft kb/a.md",
   verify: "/okf verify kb/a.md",
 };

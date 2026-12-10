@@ -15,6 +15,7 @@ import path from "node:path";
 import type { GitHubClient } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RunContext } from "./run-context.ts";
+import type { CheckedHead } from "./sign-off-checks.ts";
 import type { Refusal } from "./sign-off-plan.ts";
 
 import { readOkfConfig } from "./config.ts";
@@ -25,8 +26,13 @@ import {
   readRepoText,
   type RepoFile,
 } from "./github-contents.ts";
+import { describeError } from "./output.ts";
 import { checkRecordText } from "./record-text.ts";
-import { buildCommitMessage, type Candidate } from "./records.ts";
+import {
+  buildCommitMessage,
+  type Candidate,
+  currentTimestamp,
+} from "./records.ts";
 import { isRecordName, matchExcluded } from "./repo-paths.ts";
 import { formatOwnText } from "./review-wording.ts";
 
@@ -208,6 +214,103 @@ export async function readSignOffConfig(params: {
       style,
     },
   };
+}
+
+/**
+ * Sign the planned records off in memory, then commit them in one commit
+ * on the pull request's branch, only while it's still at the head the run
+ * read them at.
+ *
+ * @returns the records signed and refused, and the commit, if any.
+ */
+export async function signPlanned(params: {
+  /** Who signs. @example "human:jjloneman" */
+  actor: string;
+
+  /** The pull request's client. @example `createGitHubClient(target)` */
+  client: Pick<GitHubClient, "createCommit">;
+
+  /** The config as the head holds it, once read. @example `readConfig()` */
+  config: Promise<Outcome<SignOffConfig>>;
+
+  /**
+   * The records as the head holds them.
+   *
+   * @example `new Map([["kb/a.md", { bytes, sha: "78981922", type: "file" }]])`
+   */
+  files: ReadonlyMap<string, RepoFile>;
+
+  /** The head the records were read at. @example `{ branch: "topic", sha }` */
+  head: CheckedHead;
+
+  /** The records to sign, from the repo root. @example ["kb/a.md"] */
+  paths: readonly string[];
+
+  /** How to ask again, as a clause. @example "start a new run" */
+  retry: string;
+}): Promise<
+  Outcome<{
+    /** The new commit, or `undefined` with nothing signed. @example "9f3c" */
+    commit: string | undefined;
+
+    /** What was signed and refused. @example `{ files: [], … }` */
+    records: SignedRecords;
+  }>
+> {
+  const { actor, client, config, files, head, paths, retry } = params;
+
+  if (paths.length === 0) {
+    return {
+      isOk: true,
+      value: {
+        commit: undefined,
+        records: { files: [], message: undefined, refused: [] },
+      },
+    };
+  }
+
+  const read = await config;
+
+  if (!read.isOk) {
+    return read;
+  }
+
+  let records: SignedRecords;
+
+  // Each refusal it knows of is a result, so this only catches the unknown,
+  // such as a glob picomatch won't compile, which would end the run unsaid.
+  try {
+    records = signRecords({
+      actor,
+      at: currentTimestamp(),
+      config: read.value,
+      files,
+      paths,
+    });
+  } catch (error) {
+    return {
+      isOk: false,
+      reason: `Couldn't sign the records off: ${formatOwnText(describeError(error))}`,
+    };
+  }
+
+  if (records.message === undefined) {
+    return { isOk: true, value: { commit: undefined, records } };
+  }
+
+  const commit = await client.createCommit({
+    branch: head.branch,
+    expectedHeadOid: head.sha,
+    files: records.files,
+    message: records.message,
+  });
+
+  return commit.isOk
+    ? { isOk: true, value: { commit: commit.value, records } }
+    : {
+        isOk: false,
+        reason: `Couldn't commit the sign-off to ${formatOwnText(head.branch)} over ${head.sha}: ${formatOwnText(commit.reason)}. If the branch moved on, ${retry} once the OKF check on its latest commit has run.`,
+      };
 }
 
 /**

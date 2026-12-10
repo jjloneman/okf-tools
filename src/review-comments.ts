@@ -16,7 +16,8 @@
  *   branch, gives each thread the `/okf verify` and `/okf leave-draft`
  *   lines when it names anyone,
  *   then keeps one comment on the conversation listing the drafts, which
- *   `sign-off-comment.ts` plans.
+ *   `sign-off-comment.ts` plans. `--thread-replies` has each thread offer
+ *   a reply with the command too.
  */
 import type { DateTime } from "luxon";
 
@@ -98,6 +99,14 @@ const SEVERITIES: readonly CheckSeverity[] = ["error", "info", "warning"];
  */
 export async function runReviewComments(params: {
   /**
+   * Whether each thread offers a reply too, from `--thread-replies`, which
+   * only words the threads under `isSignOffComment`.
+   *
+   * @example true
+   */
+  canReplyInThread: boolean;
+
+  /**
    * The file `okf check --review-file` wrote.
    *
    * @example "/tmp/okf-drafts.json"
@@ -128,7 +137,15 @@ export async function runReviewComments(params: {
   /** Where the run prints. @example `createOutput("okf")` */
   output: Output;
 }): Promise<ExitCode> {
-  const { draftsFile, env, fetch, isSignOffComment, now, output } = params;
+  const {
+    canReplyInThread,
+    draftsFile,
+    env,
+    fetch,
+    isSignOffComment,
+    now,
+    output,
+  } = params;
   const drafts = readDraftsFile(draftsFile);
 
   if (!drafts.isOk) {
@@ -199,7 +216,7 @@ export async function runReviewComments(params: {
   const actions = planReviewComments({
     commandFor:
       signers.isOk && signers.value.length > 0
-        ? formatThreadCommands
+        ? (path) => formatThreadCommands({ canReply: canReplyInThread, path })
         : undefined,
     commitId: target.value.commitId,
     drafts: drafts.value,

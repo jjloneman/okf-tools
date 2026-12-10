@@ -96,6 +96,9 @@ export function useReviewRun(output: Output): {
     /** GitHub's answers, in the order it gets the requests. @example `[HEAD]` */
     answers: FakeAnswer[];
 
+    /** Whether `--thread-replies` is on. @example true */
+    canReplyInThread?: boolean;
+
     /** What the drafts file holds. @example `[DRAFT]` */
     drafts?: unknown;
 
@@ -130,6 +133,7 @@ export function useReviewRun(output: Output): {
     runAgainst: async (params) => {
       const {
         answers,
+        canReplyInThread = false,
         drafts = [DRAFT],
         event = { pull_request: { head: { sha: "head1" }, number: 5 } },
         isSignOffComment = false,
@@ -169,6 +173,7 @@ export function useReviewRun(output: Output): {
         );
       };
       const code = await runReviewComments({
+        canReplyInThread,
         draftsFile,
         env: {
           GITHUB_EVENT_PATH: eventFile,

@@ -354,7 +354,9 @@ function readBack(line: string): unknown {
       GITHUB_EVENT_PATH: eventPath,
     });
 
-    return ask.isOk && ask.value.kind === "request"
+    return ask.isOk &&
+      ask.value.kind === "request" &&
+      ask.value.request.command !== "reply"
       ? {
           command: ask.value.request.command,
           requested: ask.value.request.requested,
@@ -470,10 +472,11 @@ describe("formatThreadCommands", () => {
     "kb/all.md",
   ])("writes lines for %j that read back as it", (record) => {
     // When - writing the lines
-    const lines = formatThreadCommands(record);
+    const lines = formatThreadCommands({ canReply: false, path: record });
 
     // Then - each command, which a comment's run reads as that record alone
     expect(lines).toStrictEqual({
+      canReply: false,
       leaveDraft: `/okf leave-draft ${record}`,
       verify: `/okf verify ${record}`,
     });
@@ -505,6 +508,8 @@ describe("formatThreadCommands", () => {
     { description: "nothing", record: "" },
   ])("writes none for a path with $description", ({ record }) => {
     // When/Then - nothing, since it wouldn't read back as the record
-    expect(formatThreadCommands(record)).toBeUndefined();
+    expect(
+      formatThreadCommands({ canReply: false, path: record })
+    ).toBeUndefined();
   });
 });

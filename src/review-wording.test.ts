@@ -9,6 +9,7 @@ import {
   readCheckedFile,
 } from "./check-engine.ts";
 import { isBlockedComment, wordComment } from "./review-wording.ts";
+import { readReplyCommand } from "./sign-off-request.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
 /** The sign-off step a comment gives with the `/okf verify` line. */
@@ -467,6 +468,39 @@ describe("wordComment, with comment lines", () => {
     ]);
 
     expect(body).not.toContain("/okf leave-draft");
+  });
+});
+
+describe("wordComment, with thread replies", () => {
+  /** The comment for a draft at warning whose thread runs a reply. */
+  const LINES = wordComment({
+    blob: BLOB,
+    commands: { ...COMMANDS, canReply: true },
+    finding: { ...DRAFT, severity: "warning" },
+  }).split("\n");
+
+  test("offers a reply first in each step, then the line to post", () => {
+    // Then - the reply, then the conversation's line, in each step
+    expect(LINES).toContain(
+      "- **To sign off again,** reply `/okf verify` here, alone on its first line; or post the line below as a new comment on the pull request's conversation, with nothing before it; or run `okf verify` and push. The next CI run resolves this thread."
+    );
+
+    expect(LINES).toContain(
+      "- **To leave the record as a draft,** reply `/okf leave-draft` here, alone on its first line, or post the line below as a new comment on the pull request's conversation, with why on the lines after it if it helps; to leave several, name them in one comment, split by commas. Or reply `📝 Leaving this record as a draft on purpose.` and resolve this thread. It stays resolved until the record changes again. A check run with `--strict` still fails until the record is signed off."
+    );
+  });
+
+  test("offers replies a relay run reads as the thread's own record", () => {
+    // Given - each reply the comment offers
+    const offered = LINES.flatMap((line) => [
+      ...line.matchAll(/reply `(?<reply>\/okf [^`]+)` here/gu),
+    ]).map((match) => String(match.groups?.reply));
+
+    // Then - both commands, each asking for its thread's record alone
+    expect(offered.map((reply) => readReplyCommand(reply))).toStrictEqual([
+      { command: "verify", hasPaths: false },
+      { command: "leave-draft", hasPaths: false },
+    ]);
   });
 });
 

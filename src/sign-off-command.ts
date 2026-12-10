@@ -21,6 +21,11 @@
  * - A `/okf leave-draft` comment goes through the same checks, then to
  *   `leave-draft.ts`, which resolves the records' threads instead.
  *
+ * - A relay run's `workflow_run` asks for the person's replies in review
+ *   threads: `sign-off-reply.ts` picks them from the threads before the
+ *   signer is judged, so a review comment that holds no command does
+ *   nothing and exits `0`, then `answer-replies.ts` answers each one.
+ *
  * - A record is signed only from a review comment the person could have
  *   read before they asked, so a queued run can't sign one posted while it
  *   waited.
@@ -28,10 +33,10 @@
  * - A comment's run reacts to it once the signer is checked: thumbs up when
  *   every record asked for was done, thumbs down otherwise.
  */
-import type { RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readActionsRepo } from "./actions-env.ts";
+import { answerReplies, REPLY_RETRY } from "./answer-replies.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import {
   createGitHubClient,
@@ -40,11 +45,9 @@ import {
   type PullHead,
 } from "./github-client.ts";
 import { leaveChecked } from "./leave-draft.ts";
-import { describeError, type Output, toTerminalLine } from "./output.ts";
-import { currentTimestamp } from "./records.ts";
+import { type Output, toTerminalLine } from "./output.ts";
 import { readReviewThread } from "./review-plan.ts";
-import { formatOwnText } from "./review-wording.ts";
-import { type CheckedHead, checkHead, checkSigner } from "./sign-off-checks.ts";
+import { checkHead, checkSigner } from "./sign-off-checks.ts";
 import {
   listCandidates,
   planSignOff,
@@ -54,14 +57,15 @@ import {
 import {
   readRecordFiles,
   readSignOffConfig,
-  type SignedRecords,
   type SignOffConfig,
-  signRecords,
+  signPlanned,
 } from "./sign-off-records.ts";
+import { pickReplies } from "./sign-off-reply.ts";
 import {
   type AskedBy,
+  type CommentRequest,
+  type ManualRequest,
   readSignOffAsk,
-  type SignOffRequest,
 } from "./sign-off-request.ts";
 
 /** How a checked run ended: its exit code, and whether it did it all. */
@@ -77,6 +81,7 @@ export type CheckedEnd = {
 const RETRY: Readonly<Record<AskedBy["kind"], string>> = {
   comment: "post the command again",
   manual: "start a new run",
+  reply: REPLY_RETRY,
 };
 
 /** Sign off the records a person asked for, by the job's environment. */
@@ -150,16 +155,52 @@ export async function runSignOff(params: {
       ? client.readRunCreatedAt(askedBy.runId)
       : Promise.resolve<Outcome<string>>({
           isOk: true,
-          value: askedBy.askedAt,
+          value:
+            askedBy.kind === "comment" ? askedBy.askedAt : askedBy.runCreatedAt,
         }),
     client.readReviewThreads(),
   ]);
+  const fullName = `${actionsRepo.value.owner}/${actionsRepo.value.repo}`;
+
+  if (request.command === "reply") {
+    if (!nodes.isOk) {
+      return fail(`Couldn't read the review threads: ${nodes.reason}`);
+    }
+
+    // Before the signer is judged, so a review comment that asks nothing,
+    // anyone's, ends quietly.
+    const asks = pickReplies({
+      actorId: request.askedBy.actorId,
+      nodes: nodes.value,
+      runCreatedAt: request.askedBy.runCreatedAt,
+    });
+
+    if (asks.length === 0) {
+      output.info(
+        `Nothing to do: ${login} has no new /okf verify or /okf leave-draft reply in a review thread okf started.`
+      );
+
+      return EXIT_CODES.ok;
+    }
+
+    return signer.isOk
+      ? answerReplies({
+          actor: signer.value,
+          asks,
+          client,
+          fullName,
+          login,
+          output,
+          pull,
+          threads: nodes.value.flatMap((node) => readReviewThread(node) ?? []),
+        })
+      : fail(signer.reason);
+  }
 
   if (!signer.isOk) {
     return fail(signer.reason);
   }
 
-  const fullName = `${actionsRepo.value.owner}/${actionsRepo.value.repo}`;
   const end =
     request.command === "leave-draft"
       ? await leaveChecked({
@@ -186,6 +227,7 @@ export async function runSignOff(params: {
     const reacted = await client.createCommentReaction({
       commentId: askedBy.commentId,
       content: end.isAllDone ? "+1" : "-1",
+      where: "conversation",
     });
 
     if (!reacted.isOk) {
@@ -248,7 +290,7 @@ async function signChecked(params: {
   pull: Outcome<PullHead>;
 
   /** What the run was asked. @example `{ askedBy: { kind: "manual" }, … }` */
-  request: SignOffRequest;
+  request: CommentRequest | ManualRequest;
 }): Promise<CheckedEnd> {
   const { actor, askedAt, client, fullName, nodes, output, pull, request } =
     params;
@@ -382,101 +424,4 @@ async function signChecked(params: {
     code: sign.length > 0 ? EXIT_CODES.ok : EXIT_CODES.failure,
     isAllDone: sign.length > 0 && refused.length === 0,
   };
-}
-
-/**
- * Sign the planned records off in memory, then commit them in one commit
- * on the pull request's branch, only while it's still at the head the run
- * read them at.
- *
- * @returns the records signed and refused, and the commit, if any.
- */
-async function signPlanned(params: {
-  /** Who signs. @example "human:jjloneman" */
-  actor: string;
-
-  /** The pull request's client. @example `createGitHubClient(target)` */
-  client: GitHubClient;
-
-  /** The config as the head holds it, once read. @example `readConfig()` */
-  config: Promise<Outcome<SignOffConfig>>;
-
-  /**
-   * The records as the head holds them.
-   *
-   * @example `new Map([["kb/a.md", { bytes, sha: "78981922", type: "file" }]])`
-   */
-  files: ReadonlyMap<string, RepoFile>;
-
-  /** The head the records were read at. @example `{ branch: "topic", sha }` */
-  head: CheckedHead;
-
-  /** The records to sign, from the repo root. @example ["kb/a.md"] */
-  paths: readonly string[];
-
-  /** How to ask again, as a clause. @example "start a new run" */
-  retry: string;
-}): Promise<
-  Outcome<{
-    /** The new commit, or `undefined` with nothing signed. @example "9f3c" */
-    commit: string | undefined;
-
-    /** What was signed and refused. @example `{ files: [], … }` */
-    records: SignedRecords;
-  }>
-> {
-  const { actor, client, config, files, head, paths, retry } = params;
-
-  if (paths.length === 0) {
-    return {
-      isOk: true,
-      value: {
-        commit: undefined,
-        records: { files: [], message: undefined, refused: [] },
-      },
-    };
-  }
-
-  const read = await config;
-
-  if (!read.isOk) {
-    return read;
-  }
-
-  let records: SignedRecords;
-
-  // Each refusal it knows of is a result, so this only catches the unknown,
-  // such as a glob picomatch won't compile, which would end the run unsaid.
-  try {
-    records = signRecords({
-      actor,
-      at: currentTimestamp(),
-      config: read.value,
-      files,
-      paths,
-    });
-  } catch (error) {
-    return {
-      isOk: false,
-      reason: `Couldn't sign the records off: ${formatOwnText(describeError(error))}`,
-    };
-  }
-
-  if (records.message === undefined) {
-    return { isOk: true, value: { commit: undefined, records } };
-  }
-
-  const commit = await client.createCommit({
-    branch: head.branch,
-    expectedHeadOid: head.sha,
-    files: records.files,
-    message: records.message,
-  });
-
-  return commit.isOk
-    ? { isOk: true, value: { commit: commit.value, records } }
-    : {
-        isOk: false,
-        reason: `Couldn't commit the sign-off to ${formatOwnText(head.branch)} over ${head.sha}: ${formatOwnText(commit.reason)}. If the branch moved on, ${retry} once the OKF check on its latest commit has run.`,
-      };
 }

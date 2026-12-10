@@ -6,6 +6,14 @@ import {
 
 /** What an `okf review-comments` run was given. */
 export type ReviewCommentsOptions = {
+  /**
+   * Whether each review comment offers a reply with the command too, from
+   * `--thread-replies`.
+   *
+   * @example true
+   */
+  canReplyInThread: boolean;
+
   /** The file `okf check --review-file` wrote. @example "drafts.json" */
   draftsFile: string;
 
@@ -23,7 +31,7 @@ export type ReviewCommentsOptions = {
  * How to call `okf review-comments`, printed for `--help` and after a usage
  * error.
  */
-export const REVIEW_COMMENTS_USAGE = `usage: okf review-comments [--sign-off-comment] <file>
+export const REVIEW_COMMENTS_USAGE = `usage: okf review-comments [--sign-off-comment [--thread-replies]] <file>
 
 Posts each draft in <file>, which okf check --review-file wrote, as a
 review comment on the pull request, so the owner can resolve it to
@@ -54,6 +62,10 @@ With --sign-off-comment:
   sign them off, posted once a draft is reported, then edited in place,
   and kept once every record is settled.
 
+- With --thread-replies too, each review comment also says to reply
+  /okf verify or /okf leave-draft in its thread, which the caller's relay
+  workflow and okf-sign-off.yml's thread-replies answer.
+
 It runs in GitHub Actions:
 
 - It reads GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_EVENT_PATH.
@@ -67,12 +79,15 @@ otherwise.
 options:
   --sign-off-comment  keep the sign-off comment, and give the /okf verify
                       and /okf leave-draft lines in each review comment
+  --thread-replies    say to reply with those commands in each review
+                      comment too; needs --sign-off-comment
   --help, -h          print this help`;
 
 /** `okf review-comments`' flags, which `readCommandLine` reads. */
 const REVIEW_COMMENTS_FLAGS = {
   help: { short: "h", type: "boolean" },
   "sign-off-comment": { type: "boolean" },
+  "thread-replies": { type: "boolean" },
 } as const satisfies CommandFlags;
 
 /**
@@ -90,6 +105,16 @@ export function parseReviewCommentsArgs(
 
   const { positionals, values } = read.line;
   const [draftsFile] = positionals;
+  const isSignOffComment = values["sign-off-comment"] === true;
+  const canReplyInThread = values["thread-replies"] === true;
+
+  if (canReplyInThread && !isSignOffComment) {
+    return {
+      kind: "invalid",
+      message:
+        "Pass --thread-replies with --sign-off-comment, whose lines it offers as replies.",
+    };
+  }
 
   return draftsFile === undefined || positionals.length > 1
     ? {
@@ -98,9 +123,6 @@ export function parseReviewCommentsArgs(
       }
     : {
         kind: "options",
-        options: {
-          draftsFile,
-          isSignOffComment: values["sign-off-comment"] === true,
-        },
+        options: { canReplyInThread, draftsFile, isSignOffComment },
       };
 }

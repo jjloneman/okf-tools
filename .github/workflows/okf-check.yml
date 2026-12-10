@@ -66,6 +66,16 @@ on:
         description: Fail on warnings too, as `--strict` does.
         required: false
         type: boolean
+      thread-replies:
+        default: false
+        description: >-
+          With `sign-off-comment`, have each review comment also say to reply
+          `/okf verify` or `/okf leave-draft` in its thread. Turn it on only
+          with okf-sign-off.yml's `thread-replies: true` and its relay
+          workflow, which answer those replies, and okf-tools must be a
+          version with `okf review-comments --thread-replies`.
+        required: false
+        type: boolean
 
 # No workflow-wide `permissions`, so a job that declares none, the review
 # comments job, gets what the calling job grants.
@@ -233,6 +243,7 @@ jobs:
           DRAFTS: ${{ needs.check.outputs.drafts }}
           GITHUB_TOKEN: ${{ github.token }}
           IS_SIGN_OFF_COMMENT: ${{ inputs.sign-off-comment }}
+          IS_THREAD_REPLIES: ${{ inputs.thread-replies }}
           OKF_VERSION: ${{ inputs.okf-version }}
         shell: bash
         run: |
@@ -242,6 +253,10 @@ jobs:
 
           if [[ "$IS_SIGN_OFF_COMMENT" == true ]]; then
             args+=(--sign-off-comment)
+
+            if [[ "$IS_THREAD_REPLIES" == true ]]; then
+              args+=(--thread-replies)
+            fi
           fi
 
           args+=("$drafts_file")
