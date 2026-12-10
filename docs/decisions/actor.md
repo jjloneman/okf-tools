@@ -24,9 +24,10 @@ sources:
   - id: yaml-spec
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:25:29Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+x-okf-restamp-reason: src/config.ts gained listSigners, for the sign-off comment; nothing this record says changed
 ---
 
 # Which actors can sign a record
