@@ -66,6 +66,7 @@ As of 2026-12-10, from `src/sign-off-request.ts`[^sign-off-request], `src/sign-o
 - **A reply asks for its own thread's record alone**, at the text that thread shows: a `/okf verify` reply is planned by the test a comment signs by, with its thread alone, so a reply in an older thread never signs text a newer one shows, and a `/okf leave-draft` reply by the plan a comment leaves by, with every thread on the record[^answer-replies].
   - A reply that names records after the command, such as `/okf verify all`, is refused in its thread, so a reply never signs something its thread doesn't show.
   - Every record the replies sign goes in one commit, over the head the run read, so two replies don't race for the head.
+  - A `/okf verify` reply's record is refused in its thread when a file it cites changed after its thread's comment was written, as a comment's is, since both go through `signPlanned` (see [How a record is signed off from GitHub](sign-off-from-github.md)).
   - A record one run's replies ask both to sign off and to leave as a draft gets neither, and each of those replies is refused in its thread, since the run can't tell which the person meant, as the review of [#295] found it would otherwise do both.
     - **Rejected:** letting the newest reply win, which needs a tie rule, since a submitted review's replies share one `publishedAt`.
 - **It answers in the thread, never on the conversation**[^answer-replies]: a refusal is a reply in the thread it answers, worded as the conversation's comment for the same command is, and every reply gets a thumbs up when its record was done and a thumbs down otherwise. The run exits `0` when any reply's record was done.
@@ -82,13 +83,13 @@ As of 2026-12-10, from `src/sign-off-request.ts`[^sign-off-request], `src/sign-o
 ## Consequences
 
 - Every review comment that opens with `/okf ` starts a default-branch run that mints the app's token, as every command comment does on the conversation, which ends quietly when no reply asks anything.
-- A sign-off is still tied to the record's text, not the commit its thread was written for; [#317] takes that up.
+- A sign-off is tied to the commit its thread was written for too, as [#317] settled, so the thread can still offer the reply for a record the run then refuses, once a file it cites changed.
 - This repo's `sign-off.yml` turns `thread-replies` on now, but runs the latest okf-tools from npm, so replies work here only once a release ships it; `ci.yml`'s `okf-check.yml` call keeps `thread-replies` off until then, so no thread offers a reply that nothing answers.
 
 ## Links
 
 - [#295] — the issue, where the owner chose the relay, the reply pick, both inputs off by default, and the commit tie split out.
-- [#317] — tying a sign-off to the commit its thread was written for.
+- [#317] — tying a sign-off to the commit its thread was written for, settled on 2026-12-10 for replies and comments alike.
 - [#226] — the `/okf verify` comment a reply reads like, where a reply was first planned.
 - [#303] — the `/okf leave-draft` comment a reply reuses.
 - [#302] — the sign-off comment, whose lines each thread gives.

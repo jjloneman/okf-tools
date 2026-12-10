@@ -66,6 +66,12 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
   - when every thread for the record is resolved, a changed record gets a new comment, so a resolved thread stays resolved until the record changes again;
   - every other open thread, as when the record was signed off, is resolved, with its marker's blob set to `0`, so if the record comes back as it was, a resolution the owner never made can't stand for theirs;
   - only a marker on a comment by `github-actions` counts, so no one else's comment can stand in for one.
+- **A hidden line right before the marker, `<!-- okf-commit: <sha> -->`, names the commit the comment was written for**, as [#317] settled on 2026-12-10, so a sign-off can refuse a record whose cited files changed since (see [How a record is signed off from GitHub](sign-off-from-github.md))[^review-plan]:
+  - a new comment, or an edit for a new blob, names the head the run checked;
+  - an edit at the same blob for new wording alone, such as `okf.signers` turning readable or a new release's wording, keeps the commit it named, so a wording edit can't carry it past a cited file's change the comment never showed;
+  - a comment an older okf-check wrote names none, so a run adds the line once, naming the head, even where it keeps the comment's text because `okf.signers` can't be read; a resolved thread's marker, whose blob is `0`, names none;
+  - it's a line of its own, not a fourth field of the marker, since an older okf's marker pattern is anchored at the comment's end and still reads the marker after it, so a newer okf-check and an older `okf sign-off` still work together.
+  - **Rejected:** the commit as the marker's fourth field, which an older okf can't read: an older okf-check would post a second thread for each draft.
 - **A comment is laid out to be scanned, and worded for a person**, as the owner asked in review on PR #147 and again on PR #201, where a draft's comment read as hard to follow. #203 tried five versions and chose this one on 2026-11-29[^review-wording]:
   - **A GitHub alert holds only the heading and why the record is a draft**, picked by the finding's severity, so the alert alone shows it: `NOTE` for a draft at `info`, `WARNING` for a warning, and `CAUTION` for an error.
     - This reverses the choice made on PR #147, `IMPORTANT` for a draft at `info`, since its thread blocks the merge. The owner found `IMPORTANT` unclear beside info, warning and error, and `NOTE` reads as information, not a failure.
@@ -185,6 +191,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 - [PR #206][#206] — where the reply line was reworded, and the mobile app's cut-off line seen.
 - [#302] — the sign-off comment, and the `/okf verify` line in each thread.
 - [#303] — `/okf leave-draft`, and its line in each thread.
+- [#317] — the commit line before the marker, for a sign-off to check what a record cites.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
@@ -217,3 +224,4 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 [#206]: https://github.com/jjloneman/okf-tools/pull/206
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#303]: https://github.com/jjloneman/okf-tools/issues/303
+[#317]: https://github.com/jjloneman/okf-tools/issues/317
