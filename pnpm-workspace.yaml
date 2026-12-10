@@ -7,15 +7,24 @@
 # - Value is in minutes.
 minimumReleaseAge: 10080
 
+# The owner's own packages, jj-kit's included, skip the floor, so a kit release,
+# a fix included, is usable the day it ships; their own dependencies still go
+# through it, since they come from other publishers.
+minimumReleaseAgeExclude:
+  - "@jjloneman/*"
+
 # eslint-plugin-tsdoc pins `@typescript-eslint/utils` to `~8.56.0`, whose peer
 # range stops at TypeScript `<6.0.0`.
 #
-# - Lifting it to the typescript-eslint the repo already runs is safe within
-#   the 8.x major, and dedupes the two copies.
+# - Lifting it to the typescript-eslint that jj-kit-eslint-config brings is
+#   safe within the 8.x major, and dedupes the two copies.
+#
+# - pnpm reads overrides only from the root project, so the kit can't set it
+#   for us.
 #
 # - Drop this once the plugin widens its range.
 overrides:
-  eslint-plugin-tsdoc>@typescript-eslint/utils: 8.70.0
+  eslint-plugin-tsdoc>@typescript-eslint/utils: 8.73.0
 
 # Write exact versions on `pnpm add`, so the lockfile is the only thing that
 # moves a dependency.
