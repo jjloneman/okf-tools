@@ -26,9 +26,9 @@ sources:
   - id: review-comments
     resource: ../../src/review-comments.ts
     title: src/review-comments.ts, the okf review-comments command
-  - id: review-plan
-    resource: ../../src/review-plan.ts
-    title: src/review-plan.ts, each review comment's text
+  - id: review-wording
+    resource: ../../src/review-wording.ts
+    title: src/review-wording.ts, each review comment's text
   - id: sign-off-comment
     resource: ../../src/sign-off-comment.ts
     title: src/sign-off-comment.ts, the comment's plan and text
@@ -38,8 +38,8 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, which writes a record's /okf verify line
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:45:11Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:23:46Z }
 verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
 ---
 
@@ -72,7 +72,7 @@ As of 2026-12-10, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - the terminal step, `okf verify` and push, last;
   - with no one in `okf.signers`, the terminal step alone, since a command no one may post would only be refused.
   - It reads `okf.signers` at the default branch's commit, as `okf sign-off` does, never the pull request's, so a pull request can't change who the comment names.
-- **Each review thread gives its own record's `/okf verify <path>` line too**, in a code block under its sign-off step, saying to post it as a new comment on the conversation, not a reply, as the owner chose on [#302][^review-plan].
+- **Each review thread gives its own record's `/okf verify <path>` line too**, in a code block under its sign-off step, saying to post it as a new comment on the conversation, not a reply, as the owner chose on [#302][^review-wording].
   - Only under `--sign-off-comment`, and only with someone in `okf.signers`, so a repo that never turned the command on isn't told to use it.
   - The line is written only when the comment command reads it back as that record alone[^sign-off-request]: a path with a comma, a backtick, a control character, white space at either end, or the word `all` gets no line, and the step says to run `okf verify`.
   - A resolved thread's report drops its steps, so the line goes with them.
@@ -117,7 +117,7 @@ As of 2026-12-10, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 
 [^config]: `src/config.ts`, which lists `okf.signers`.
 
-[^review-plan]: `src/review-plan.ts`, each review comment's text.
+[^review-wording]: `src/review-wording.ts`, each review comment's text.
 
 [^sign-off-request]: `src/sign-off-request.ts`, which writes a record's `/okf verify` line.
 
