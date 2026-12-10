@@ -1,5 +1,18 @@
 # @jjloneman/okf-tools
 
+## 0.4.0
+
+### Minor Changes
+
+- ✨ **sign-off:** **Breaking:** **Breaking:** a sign-off from GitHub now refuses a record when a file its `sources` cite changed after its draft review comment was written, so a change the comment never showed isn't signed over. `okf-check.yml` names the commit each review comment was written for on a hidden line before its marker, and moves it only when the record changes; to sign the record off, check it against the changed file, re-stamp it with `okf touch`, and push. Update `okf-check.yml` to the same release as `okf-sign-off.yml`: a sign-off now refuses a review comment from an older OKF check, which names no commit. The first OKF check run on an open pull request adds the commit to each of its review comments once. (d6e9258)
+
+### Patch Changes
+
+- ✨ **sign-off:** A `/okf verify` or `/okf leave-draft` reply in a draft's review thread now signs off or leaves that thread's record, with the new `thread-replies` input on `okf-sign-off.yml`, off by default, and a relay workflow the caller adds (see the README's "Signing off from GitHub"). `okf-check.yml`'s new `thread-replies` input, also off by default, has each review comment say to reply in its thread. (bc01dc5)
+- ✨ **review-comments:** `okf-check.yml`'s new `sign-off-comment` input keeps one comment on a pull request that lists its draft records, says where each stands, and gives `/okf verify all` to post, with who can, read from `okf.signers` on the default branch; each review comment then gives its record's own `/okf verify <path>` line. It needs `review-comments: true`, and runs `okf review-comments --sign-off-comment`. (80ff0bd)
+- ✨ **sign-off:** A `/okf leave-draft all` or `/okf leave-draft <paths>` comment on a pull request now leaves its drafts as drafts, answered by `okf-sign-off.yml` with `commands: true` and no change to the caller: for a signer who asked, by the same checks a sign-off runs, it replies in each record's review comment with the note, naming them, and resolves it. Each review comment and the sign-off comment give the line to post, and the sign-off comment says which commit its list is as of. (38f9f7d)
+- ✨ **check:** `okf check` no longer warns `T007` when a cited JavaScript or TypeScript module changed only in its layout, such as indentation, spaces or blank lines, so a formatter's change keeps the records citing it signed off; a line break added or removed between two tokens, and whitespace in a string, a template literal or a regex, still count. Merging `import type { A }` into `import { type A, b }` from the same module no longer counts either, and the same rules let `T008` follow a module moved and reformatted. (b73b3ed)
+
 ## 0.3.0
 
 ### Minor Changes
