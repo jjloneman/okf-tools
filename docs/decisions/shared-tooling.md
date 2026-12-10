@@ -49,7 +49,7 @@ sources:
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:35Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:16:57Z }
 ---
 
 # How okf-tools takes its tooling from jj-kit
@@ -84,7 +84,7 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
   - The `🧪 Tests (Node 22)` job installs on Node 26 with `setup`, then puts Node 22 on `PATH` with `actions/setup-node` and runs Vitest's own binary with `node`, never through pnpm, which would check `devEngines` again[^ci-workflow].
   - **Rejected:** `devEngines` `onFail: "warn"`, which would let any developer run the kit's Node-26-only tools on an older Node with only a warning.
   - **Rejected:** `setup`'s `node-version: 22` for that job, whose install `devEngines` refuses.
-- **Type-only imports are inline `type` specifiers** in the module's one import, `import { type A, b }`, as the kit's `consistent-type-imports` and `no-duplicate-imports` ask; adopting the kit merged about 270 separate `import type` lines by a scripted edit.
+- **Each module is imported once**, as the kit's `consistent-type-imports` and `no-duplicate-imports` ask: `import type` when every name it takes is a type, and otherwise an inline `type` specifier, `import { type A, b }`; adopting the kit merged each module's separate `import type` and value import into one, in 166 files, by a scripted edit.
   - **Rejected:** a local override keeping separate `import type` lines, which would keep one more rule apart from the kit.
 
 ## Why
