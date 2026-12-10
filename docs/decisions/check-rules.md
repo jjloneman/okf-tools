@@ -34,10 +34,9 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:19:45Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
-x-okf-restamp-reason: src/check-engine.ts changed
+verified: { by: human:jjloneman, at: 2026-12-10T18:35:39Z }
 ---
 
 # How okf check numbers, ranks and reports its rules
