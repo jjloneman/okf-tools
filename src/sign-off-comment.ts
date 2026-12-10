@@ -421,7 +421,7 @@ function wordSignOffComment(params: {
   const summary =
     waiting === 0
       ? `✅ **Nothing is waiting for a sign-off** at ${at}, checked ${time}.`
-      : `**${String(waiting)} draft ${waiting === 1 ? "record" : "records"}**, ${String(signable)} ready to sign off here.`;
+      : `**${String(waiting)} draft ${waiting === 1 ? "record" : "records"}**, ${String(signable)} ready to sign off here, as of ${at}.`;
   const steps =
     signable === 0 ? [] : ["", ...wordSignOffSteps({ isBlocked, signers })];
   const rows = states.map((record) =>
@@ -464,7 +464,7 @@ function wordSignOffComment(params: {
   return compose(kept);
 }
 
-/** Word the steps that sign the listed records off. */
+/** Word the steps that sign the listed records off, or leave them drafts. */
 function wordSignOffSteps(params: {
   /** Whether the repo blocks drafts. @example false */
   isBlocked: boolean;
@@ -491,6 +491,21 @@ function wordSignOffSteps(params: {
     signers.map((login) => formatOwnText(login))
   );
 
+  // A blocked draft can't merge as a draft, so it gets no way to leave one.
+  const leaveDraft = isBlocked
+    ? []
+    : [
+        "",
+        "**To leave them as drafts instead,** post this as a new comment on this conversation, with why on the lines after it if it helps. Each review comment gives its record's own `/okf leave-draft` line.",
+        "",
+        "```text",
+        "/okf leave-draft all",
+        "```",
+      ];
+  const update = isBlocked
+    ? "The next CI run updates this comment."
+    : "The next CI run, on the next push, updates this comment, so a record left with `/okf leave-draft` shows here then.";
+
   return [
     "**To sign off,** post one of these as a new comment on this conversation, with nothing before it. A reply in a review thread doesn't sign anything off.",
     "",
@@ -501,10 +516,12 @@ function wordSignOffSteps(params: {
     "  ```",
     "",
     "- **One record:** the `/okf verify` line its review comment gives, when it gives one.",
-    `- **Who can:** ${logins}, with write access to this repo.`,
     "- **From a terminal:** run `okf verify` and push.",
+    ...leaveDraft,
     "",
-    "The next CI run updates this comment.",
+    `**Who can:** ${logins}, with write access to this repo.`,
+    "",
+    update,
     ...blocked,
   ];
 }

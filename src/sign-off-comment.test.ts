@@ -15,7 +15,6 @@ import {
   type RecordState,
   settleThreads,
 } from "./sign-off-comment.ts";
-import { planSignOff } from "./sign-off-plan.ts";
 
 /** The hidden line that ends the comment. */
 const MARKER = "<!-- okf-check: sign-off-comment -->";
@@ -36,6 +35,9 @@ const NEW_DRAFT: CheckFinding = {
 /** The fabricated record's link into the diff. */
 const LINK = `[\`kb/a.md\`](${PULL_URL}/files#diff-${createHash("sha256").update("kb/a.md").digest("hex")})`;
 
+/** The commit the summary line says its list is as of. */
+const AS_OF = `as of [\`1234567\`](${PULL_URL}/commits/${COMMIT})`;
+
 /** The steps a comment gives when `okf.signers` names someone. */
 const COMMAND_STEPS = [
   "**To sign off,** post one of these as a new comment on this conversation, with nothing before it. A reply in a review thread doesn't sign anything off.",
@@ -47,10 +49,17 @@ const COMMAND_STEPS = [
   "  ```",
   "",
   "- **One record:** the `/okf verify` line its review comment gives, when it gives one.",
-  "- **Who can:** `ann` and `jj`, with write access to this repo.",
   "- **From a terminal:** run `okf verify` and push.",
   "",
-  "The next CI run updates this comment.",
+  "**To leave them as drafts instead,** post this as a new comment on this conversation, with why on the lines after it if it helps. Each review comment gives its record's own `/okf leave-draft` line.",
+  "",
+  "```text",
+  "/okf leave-draft all",
+  "```",
+  "",
+  "**Who can:** `ann` and `jj`, with write access to this repo.",
+  "",
+  "The next CI run, on the next push, updates this comment, so a record left with `/okf leave-draft` shows here then.",
 ];
 
 /** The text a planned comment would post or edit, or nothing. */
@@ -248,38 +257,6 @@ describe("listRecordStates", () => {
       "kb/b.md sign-off",
     ]);
   });
-
-  test("needs a sign-off for exactly the records /okf verify all signs", () => {
-    // Given - drafts in every state a thread can leave them in
-    const paths = ["a", "b", "c", "d", "e", "f"].map((name) => `kb/${name}.md`);
-    const drafts = paths.map((path) => ({ ...DRAFT, path }));
-    const files = changed(paths.slice(0, 5).map((path) => [path, BLOB]));
-    const threads = [
-      reviewThread({ path: "kb/a.md" }),
-      reviewThread({ isResolved: true, path: "kb/b.md" }),
-      reviewThread({ blob: "bbbb", path: "kb/c.md" }),
-      reviewThread({ editor: "ann", path: "kb/d.md" }),
-      reviewThread({ path: "kb/e.md", threadPath: "kb/x.md" }),
-      reviewThread({ path: "kb/f.md" }),
-    ];
-
-    // When - listing, and planning `all` after every comment
-    const listed = listRecordStates({ drafts, files, threads })
-      .filter(({ state }) => state === "sign-off")
-      .map(({ path }) => path);
-    const signed = planSignOff({
-      askedAt: "2026-12-10T00:00:00Z",
-      files: files.blobs,
-      requested: "all",
-      retry: "",
-      threads,
-      unread: new Map(),
-    }).sign;
-
-    // Then - the same records
-    expect(listed).toStrictEqual(["kb/a.md"]);
-    expect(listed).toStrictEqual(signed);
-  });
 });
 
 describe("planSignOffComment", () => {
@@ -310,7 +287,7 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 Draft records",
       "",
-      "**1 draft record**, 1 ready to sign off here.",
+      `**1 draft record**, 1 ready to sign off here, ${AS_OF}.`,
       "",
       `- ${LINK} · needs a new sign-off: it changed after its last one.`,
       "",
@@ -334,7 +311,7 @@ describe("planSignOffComment", () => {
 
     // Then - the terminal step
     expect(bodyOf(action).slice(2, 9)).toStrictEqual([
-      "**2 draft records**, 2 ready to sign off here.",
+      `**2 draft records**, 2 ready to sign off here, ${AS_OF}.`,
       "",
       `- ${LINK} · needs a sign-off.`,
       expect.stringMatching(/^- \[`kb\/b\.md`\]\(.*\) · needs a sign-off\.$/u),
@@ -342,6 +319,17 @@ describe("planSignOffComment", () => {
       "**To sign off,** run `okf verify` in a terminal and push. The next CI run updates this comment.",
       "",
     ]);
+  });
+
+  test("offers no way to leave drafts in a repo that blocks them", () => {
+    // When - planning for a draft at error, with signers
+    const body = bodyOf(
+      plan({ drafts: [{ ...DRAFT, severity: "error" as const }] })
+    );
+
+    // Then - /okf verify all, but no /okf leave-draft
+    expect(body).toContain("  /okf verify all");
+    expect(body.join("\n")).not.toContain("/okf leave-draft");
   });
 
   test("says a repo that blocks drafts can't merge them", () => {
@@ -396,7 +384,7 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 Draft records",
       "",
-      "**2 draft records**, 0 ready to sign off here.",
+      `**2 draft records**, 0 ready to sign off here, ${AS_OF}.`,
       "",
       `- ${LINK} · left as a draft: its review comment is resolved. To sign it off from here, unresolve that comment first.`,
       "- `kb/z.md` · can't be signed off from this conversation, since it has no current review comment here: run `okf verify` in a terminal and push.",

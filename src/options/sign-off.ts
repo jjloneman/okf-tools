@@ -47,8 +47,16 @@ commit through GitHub's API, with no checkout.
   while the branch is still at the head it read them at, as the
   token's owner, signed by GitHub.
 
+- A comment whose first line is /okf leave-draft, then all or records,
+  leaves records as drafts instead, after the same checks:
+  - a record is left when each open draft review comment on it passes
+    the checks above, and isn't one okf.drafts: block gave;
+  - it replies in each with a note naming the person, then resolves it;
+  - a record whose review comment is already resolved at its text at
+    the head counts as left, and nothing is committed.
+
 - A comment's run reacts to it once the signer is checked: thumbs up
-  when every record asked for was signed, thumbs down otherwise.
+  when every record asked for was done, thumbs down otherwise.
 
 - Any other event, or a comment that isn't a new command on a pull
   request, does nothing.
@@ -59,16 +67,17 @@ It runs in GitHub Actions:
   GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_RUN_ID and
   GITHUB_RUN_ATTEMPT.
 
-- The token needs contents: write to read the records and commit,
-  pull-requests: write to comment and react, and actions: read to see
-  when a manual run started. A GitHub App's token, since a commit made
-  with GITHUB_TOKEN starts no workflow.
+- The token needs contents: write to read the records, commit and
+  resolve review comments, pull-requests: write to comment, reply and
+  react, and actions: read to see when a manual run started. A GitHub
+  App's token, since a commit made with GITHUB_TOKEN starts no
+  workflow.
 
 - A manual run's inputs are pull-request, its number, and paths, the
   records from the repo root split by commas, or all in any case.
 
-It exits 0 when it signs any record, or the event asks for none, and 1
-otherwise.
+It exits 0 when it signs or leaves any record, or the event asks for
+none, and 1 otherwise.
 
 options:
   --help, -h  print this help`;

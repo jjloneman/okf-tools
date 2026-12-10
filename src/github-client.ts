@@ -1,14 +1,15 @@
 /*
  * The GitHub calls `okf review-comments` and `okf sign-off` make, over
  * `@octokit/core`; `github-contents.ts` holds the file reads and the
- * commit, `github-files.ts` the changed files, and `github-comments.ts` the
- * conversation's comments and reaction.
+ * commit, `github-files.ts` the changed files, `github-comments.ts` the
+ * conversation's comments and reaction, and `github-threads.ts` the review
+ * threads.
  *
  * - Every call returns an `Outcome`: Octokit throws on an error status or
  *   a GraphQL error, and each throw becomes a reason.
  *
  * - REST answers are typed by Octokit from the endpoint; GraphQL answers
- *   aren't, so `readThreadsPage` narrows each field it reads.
+ *   aren't, so each reader narrows each field it reads.
  */
 import { Octokit } from "@octokit/core";
 
@@ -30,6 +31,12 @@ import {
   type RepoFile,
 } from "./github-contents.ts";
 import { type ChangedFiles, listChangedFiles } from "./github-files.ts";
+import {
+  readReviewThreads,
+  replyToThread,
+  resolveThread,
+  type ThreadReply,
+} from "./github-threads.ts";
 import { readArray, readPath } from "./json.ts";
 import { describeError } from "./output.ts";
 
@@ -105,7 +112,8 @@ export type GitHubClient = {
   readPullHead: () => Promise<Outcome<PullHead>>;
 
   /**
-   * Read every review thread's first comment, a page at a time.
+   * Read every review thread's first comment and its last one's text, a
+   * page at a time.
    *
    * @example `client.readReviewThreads()`
    */
@@ -117,6 +125,13 @@ export type GitHubClient = {
    * @example `client.readRunCreatedAt(7)`
    */
   readRunCreatedAt: (runId: number) => Promise<Outcome<string>>;
+
+  /**
+   * Reply in a review thread by its GraphQL node ID.
+   *
+   * @example `client.replyToThread({ body: "📝 …", threadId: "PRRT_kwDO…" })`
+   */
+  replyToThread: (reply: ThreadReply) => Promise<Outcome<void>>;
 
   /**
    * Resolve a review thread by its GraphQL node ID.
@@ -219,61 +234,6 @@ type NewComment = {
   path: string;
 };
 
-/** The mutation that resolves a review thread. */
-const RESOLVE_MUTATION = /* GraphQL */ `
-  mutation ($id: ID!) {
-    resolveReviewThread(input: { threadId: $id }) {
-      thread {
-        id
-      }
-    }
-  }
-`;
-
-/** The query for a page of a pull request's review threads. */
-const THREADS_QUERY = /* GraphQL */ `
-  query ($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
-    repository(owner: $owner, name: $repo) {
-      pullRequest(number: $number) {
-        reviewThreads(first: 100, after: $cursor) {
-          pageInfo {
-            endCursor
-            hasNextPage
-          }
-          nodes {
-            id
-            isResolved
-            path
-            comments(first: 1) {
-              nodes {
-                author {
-                  login
-                }
-                body
-                createdAt
-                databaseId
-                editor {
-                  login
-                }
-                lastEditedAt
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-
-/** One page of review threads. */
-type ThreadsPage = {
-  /** The next page's cursor, or `null` on the last. @example "Y3Vyc29y" */
-  next: null | string;
-
-  /** The page's thread nodes, unread. @example `[{ id: "PRRT_kwDO…" }]` */
-  nodes: unknown[];
-};
-
 /** Build the client for one pull request. */
 export function createGitHubClient(target: GitHubTarget): GitHubClient {
   const { apiUrl, fetch, token } = target;
@@ -303,6 +263,7 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
     readReviewThreads: () => attempt(() => readReviewThreads(session)),
     readRunCreatedAt: (runId) =>
       attempt(() => readRunCreatedAt({ runId, session })),
+    replyToThread: (reply) => attempt(() => replyToThread({ reply, session })),
     resolveThread: (threadId) =>
       attempt(() => resolveThread({ session, threadId })),
     updateComment: (edit) => attempt(() => updateComment({ edit, session })),
@@ -449,21 +410,6 @@ async function readPullHead(session: Session): Promise<PullHead> {
   };
 }
 
-/** Read every review thread's first comment, a page at a time. */
-async function readReviewThreads(session: Session): Promise<unknown[]> {
-  const nodes: unknown[] = [];
-  let cursor: null | string = null;
-
-  do {
-    const page = await readThreadsPage({ cursor, session });
-
-    nodes.push(...page.nodes);
-    cursor = page.next;
-  } while (cursor !== null);
-
-  return nodes;
-}
-
 /** Read when a workflow run was created. */
 async function readRunCreatedAt(params: {
   /** The run's ID. @example 7 */
@@ -480,65 +426,6 @@ async function readRunCreatedAt(params: {
   );
 
   return data.created_at;
-}
-
-/**
- * Read one page of review threads, and the cursor of the next, if any.
- *
- * - An answer without the threads, such as a pull request that isn't
- *   there, would read as none and post every draft again, so it throws.
- */
-async function readThreadsPage(params: {
-  /** Where the page starts, or `null` for the first. @example "Y3Vyc29y" */
-  cursor: null | string;
-
-  /** The client and pull request. @example `{ octokit, target }` */
-  session: Session;
-}): Promise<ThreadsPage> {
-  const { cursor, session } = params;
-  const { number, owner, repo } = session.target;
-  const answer = await session.octokit.graphql<unknown>(THREADS_QUERY, {
-    cursor,
-    number,
-    owner,
-    repo,
-  });
-  const page = readPath({
-    keys: ["repository", "pullRequest", "reviewThreads"],
-    value: answer,
-  });
-  const nodes = readPath({ keys: ["nodes"], value: page });
-
-  if (!Array.isArray(nodes)) {
-    throw new TypeError(
-      "GitHub answered without the pull request's review threads"
-    );
-  }
-
-  const endCursor = readPath({ keys: ["pageInfo", "endCursor"], value: page });
-  const hasNextPage = readPath({
-    keys: ["pageInfo", "hasNextPage"],
-    value: page,
-  });
-
-  return {
-    next:
-      hasNextPage === true && typeof endCursor === "string" ? endCursor : null,
-    nodes: readArray(nodes),
-  };
-}
-
-/** Resolve a review thread by its GraphQL node ID. */
-async function resolveThread(params: {
-  /** The client and pull request. @example `{ octokit, target }` */
-  session: Session;
-
-  /** The thread's node ID. @example "PRRT_kwDO…" */
-  threadId: string;
-}): Promise<void> {
-  const { session, threadId } = params;
-
-  await session.octokit.graphql(RESOLVE_MUTATION, { id: threadId });
 }
 
 /** Replace a review comment's text. */

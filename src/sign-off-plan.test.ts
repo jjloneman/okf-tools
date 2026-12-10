@@ -253,7 +253,7 @@ describe("readRequestedPaths", () => {
   test.each([
     {
       description: "nothing",
-      reason: "Name the records to sign off, or all.",
+      reason: "Name the records, or all.",
       text: " , ",
     },
     {

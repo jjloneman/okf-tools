@@ -6,13 +6,16 @@ import type { CheckFinding } from "../src/check-engine.ts";
 import type { DraftFacts } from "../src/draft-facts.ts";
 import type { ReviewThread } from "../src/review-plan.ts";
 
-import { wordComment } from "../src/review-wording.ts";
+import { type ThreadCommands, wordComment } from "../src/review-wording.ts";
 
 /** A blob the fabricated record holds at the head. */
 export const BLOB = "aaaa1111";
 
-/** The `/okf verify` line a comment gives for the fabricated record. */
-export const COMMAND = "/okf verify kb/a.md";
+/** The lines a comment gives for the fabricated record. */
+export const COMMANDS: ThreadCommands = {
+  leaveDraft: "/okf leave-draft kb/a.md",
+  verify: "/okf verify kb/a.md",
+};
 
 /** The facts of the fabricated record's outdated sign-off. */
 export const FACTS: DraftFacts = {

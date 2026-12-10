@@ -57,8 +57,7 @@ export function checkHead(params: {
   if (!head.value.isOpen) {
     return {
       isOk: false,
-      reason:
-        "The pull request isn't open, so there's no branch to sign off on.",
+      reason: "The pull request isn't open, so there's nothing to do on it.",
     };
   }
 
@@ -67,7 +66,7 @@ export function checkHead(params: {
     : {
         isOk: false,
         reason:
-          "The pull request's branch isn't in this repo, so it can't be signed off from GitHub.",
+          "The pull request's branch isn't in this repo, so its records can't be signed off or left as drafts from GitHub.",
       };
 }
 
@@ -136,7 +135,7 @@ export async function checkSigner(params: {
   if (actor.value === undefined) {
     return {
       isOk: false,
-      reason: `${login} isn't in \`okf.signers\` on ${defaultBranch}, so can't sign off from GitHub.`,
+      reason: `${login} isn't in \`okf.signers\` on ${defaultBranch}, so can't sign off or leave drafts from GitHub.`,
     };
   }
 
@@ -151,6 +150,6 @@ export async function checkSigner(params: {
     ? { isOk: true, value: actor.value }
     : {
         isOk: false,
-        reason: `${login} has ${permission.value} access, and signing off needs write.`,
+        reason: `${login} has ${permission.value} access, and signing off or leaving drafts needs write.`,
       };
 }

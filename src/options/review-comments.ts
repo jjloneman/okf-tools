@@ -11,7 +11,8 @@ export type ReviewCommentsOptions = {
 
   /**
    * Whether to keep the sign-off comment on the conversation, and give
-   * each review comment the `/okf verify` line, from `--sign-off-comment`.
+   * each review comment the `/okf verify` and `/okf leave-draft` lines,
+   * from `--sign-off-comment`.
    *
    * @example true
    */
@@ -46,7 +47,8 @@ With --sign-off-comment:
 - It reads okf.signers from the default branch's package.json.
 
 - When it names anyone, each review comment gives the /okf verify line
-  that signs its record off, to post on the conversation.
+  that signs its record off, and the /okf leave-draft line that leaves it
+  a draft, to post on the conversation.
 
 - It keeps one comment on the conversation listing the drafts and how to
   sign them off, posted once a draft is reported, then edited in place,
@@ -64,7 +66,7 @@ otherwise.
 
 options:
   --sign-off-comment  keep the sign-off comment, and give the /okf verify
-                      line in each review comment
+                      and /okf leave-draft lines in each review comment
   --help, -h          print this help`;
 
 /** `okf review-comments`' flags, which `readCommandLine` reads. */

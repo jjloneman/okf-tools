@@ -68,7 +68,7 @@ describe("runSignOff", () => {
     expect(HARNESS.commits).toStrictEqual([]);
 
     expect(HARNESS.infos).toStrictEqual([
-      `Nothing to sign off for a ${name ?? "missing"} event.`,
+      `Nothing to do for a ${name ?? "missing"} event.`,
     ]);
   });
 

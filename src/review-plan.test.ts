@@ -41,6 +41,7 @@ function thread(params: Partial<ReviewThread>): ReviewThread {
     editor: undefined,
     id: "T1",
     isResolved: false,
+    lastBody: undefined,
     path: "kb/a.md",
     threadPath: undefined,
     ...params,

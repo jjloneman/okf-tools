@@ -83,6 +83,15 @@ const DRAFT_CODE = "T001";
 const RESOLVED_BLOB = "0";
 
 /**
+ * Whether a thread is a draft thread someone resolved to leave its record a
+ * draft: one `isOpenDraft` would take but for being resolved, which a run
+ * never resolves without setting its marker's blob to `0`.
+ */
+export function isLeftDraft(thread: ReviewThread): boolean {
+  return isOpenDraft({ ...thread, isResolved: false }) && thread.isResolved;
+}
+
+/**
  * Whether a thread is an open draft thread the bot started on the record
  * its marker names, as a sign-off needs, whatever blob it names.
  */
@@ -225,7 +234,7 @@ export function readRequestedPaths(text: string): Outcome<RequestedPaths> {
   if (paths.length === 0) {
     return {
       isOk: false,
-      reason: "Name the records to sign off, or all.",
+      reason: "Name the records, or all.",
     };
   }
 

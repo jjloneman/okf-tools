@@ -15,7 +15,12 @@ import { createHash } from "node:crypto";
 import type { CheckFinding } from "./check-engine.ts";
 
 import { readArray, readPath } from "./json.ts";
-import { readMarker, wordComment, wordRelease } from "./review-wording.ts";
+import {
+  readMarker,
+  type ThreadCommands,
+  wordComment,
+  wordRelease,
+} from "./review-wording.ts";
 
 /** One thing a run does: post, edit, resolve, or annotate instead. */
 export type ReviewAction =
@@ -139,6 +144,14 @@ export type ReviewThread = {
   /** Whether someone resolved it. @example false */
   isResolved: boolean;
 
+  /**
+   * Its last comment's text, which is its first's when no one replied, or
+   * `undefined` when GitHub didn't say.
+   *
+   * @example "📝 Leaving this record as a draft on purpose, as `jj` asked."
+   */
+  lastBody?: string | undefined;
+
   /** The record its marker names. @example "docs/a.md" */
   path: string;
 
@@ -174,12 +187,13 @@ export const BOT_LOGINS: ReadonlySet<string> = new Set([
  */
 export function planReviewComments(params: {
   /**
-   * The `/okf verify` line a draft's comment gives for its record, or
-   * nothing when the comment gives only `okf verify`; none, unless given.
+   * The comment lines a draft's comment gives for its record, or nothing
+   * when the comment gives only `okf verify` and a reply by hand; none,
+   * unless given.
    *
-   * @example `(path) => "/okf verify " + path`
+   * @example `(path) => ({ leaveDraft: "/okf leave-draft " + path, … })`
    */
-  commandFor?: ((path: string) => string | undefined) | undefined;
+  commandFor?: ((path: string) => ThreadCommands | undefined) | undefined;
 
   /** The head commit the run checked. @example "e8da3644c0b1" */
   commitId: string;
@@ -260,7 +274,7 @@ export function planReviewComments(params: {
 
     const body = wordComment({
       blob,
-      command: commandFor(finding.path),
+      commands: commandFor(finding.path),
       diffUrl,
       finding,
     });
@@ -318,6 +332,8 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
   const created = readPath({ keys: ["createdAt"], value: comment });
   const editor = readPath({ keys: ["editor", "login"], value: comment });
   const threadPath = readPath({ keys: ["path"], value: node });
+  const [last] = readArray(readPath({ keys: ["last", "nodes"], value: node }));
+  const lastBody = readPath({ keys: ["body"], value: last });
   const groups = typeof body === "string" ? readMarker(body) : undefined;
   const path =
     typeof groups?.path === "string"
@@ -350,6 +366,7 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
     editor: typeof editor === "string" ? editor : undefined,
     id,
     isResolved,
+    lastBody: typeof lastBody === "string" ? lastBody : undefined,
     path,
     threadPath: typeof threadPath === "string" ? threadPath : undefined,
   };

@@ -1,18 +1,18 @@
 import { describe, expect, test } from "vitest";
 
-import { BLOB, COMMAND, DRAFT, PULL_URL, reviewThread } from "#test/review";
+import { BLOB, COMMANDS, DRAFT, PULL_URL, reviewThread } from "#test/review";
 
 import { planReviewComments } from "./review-plan.ts";
 import { wordComment } from "./review-wording.ts";
 
-describe("planReviewComments, with a /okf verify line", () => {
+describe("planReviewComments, with comment lines", () => {
   test("edits a thread for the same blob into the new wording", () => {
     // Given - a thread in the wording without the line
     const threads = [reviewThread({})];
 
     // When - planning with the line
     const actions = planReviewComments({
-      commandFor: (path) => `/okf verify ${path}`,
+      commandFor: () => COMMANDS,
       commitId: "head1",
       drafts: [DRAFT],
       files: new Map([["kb/a.md", BLOB]]),
@@ -23,7 +23,7 @@ describe("planReviewComments, with a /okf verify line", () => {
     // Then - one edit, whose text gives the line
     expect(actions).toStrictEqual([
       expect.objectContaining({
-        body: expect.stringContaining(`  ${COMMAND}`) as unknown,
+        body: expect.stringContaining(`  ${COMMANDS.verify}`) as unknown,
         kind: "update",
       }),
     ]);
@@ -35,7 +35,7 @@ describe("planReviewComments, with a /okf verify line", () => {
       reviewThread({
         commentBody: wordComment({
           blob: BLOB,
-          command: COMMAND,
+          commands: COMMANDS,
           finding: DRAFT,
         }),
       }),
@@ -70,7 +70,7 @@ describe("planReviewComments, with a /okf verify line", () => {
       reviewThread({
         commentBody: wordComment({
           blob: BLOB,
-          command: COMMAND,
+          commands: COMMANDS,
           finding: DRAFT,
         }),
       }),

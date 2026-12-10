@@ -13,7 +13,8 @@
  *   fails the run.
  *
  * - With `--sign-off-comment`, it reads `okf.signers` from the default
- *   branch, gives each thread the `/okf verify` line when it names anyone,
+ *   branch, gives each thread the `/okf verify` and `/okf leave-draft`
+ *   lines when it names anyone,
  *   then keeps one comment on the conversation listing the drafts, which
  *   `sign-off-comment.ts` plans.
  */
@@ -54,7 +55,7 @@ import {
   planSignOffComment,
   settleThreads,
 } from "./sign-off-comment.ts";
-import { formatVerifyCommand } from "./sign-off-request.ts";
+import { formatThreadCommands } from "./sign-off-request.ts";
 
 /** How the summary words each kind of action, in the order it lists them. */
 const ACTION_VERBS: readonly {
@@ -115,7 +116,7 @@ export async function runReviewComments(params: {
 
   /**
    * Whether to keep the sign-off comment on the conversation, and give
-   * each thread the `/okf verify` line.
+   * each thread the `/okf verify` and `/okf leave-draft` lines.
    *
    * @example true
    */
@@ -189,7 +190,7 @@ export async function runReviewComments(params: {
   if (!signers.isOk) {
     output.error(
       toTerminalLine(
-        `Couldn't read okf.signers, so each review comment keeps its sign-off step, and the sign-off comment gives okf verify alone: ${signers.reason}`
+        `Couldn't read okf.signers, so each review comment keeps its steps, and the sign-off comment gives okf verify alone: ${signers.reason}`
       )
     );
   }
@@ -198,7 +199,7 @@ export async function runReviewComments(params: {
   const actions = planReviewComments({
     commandFor:
       signers.isOk && signers.value.length > 0
-        ? formatVerifyCommand
+        ? formatThreadCommands
         : undefined,
     commitId: target.value.commitId,
     drafts: drafts.value,
