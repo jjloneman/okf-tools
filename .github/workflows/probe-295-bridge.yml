@@ -1,0 +1,17 @@
+name: probe-295-bridge
+
+# A throwaway probe for #295: shows that `workflow_run` doesn't fire from a
+# workflow file that exists only on a pull request's branch.
+on:
+  workflow_run:
+    types: [completed]
+    workflows: [probe-295-reply]
+
+permissions: {}
+
+jobs:
+  dump:
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "workflow_run fired from a branch-only file"

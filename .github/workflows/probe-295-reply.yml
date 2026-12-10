@@ -1,0 +1,29 @@
+name: probe-295-reply
+
+run-name: "okf-reply ${{ github.event.comment.id }}"
+
+# A throwaway probe for #295: what a review thread reply's run sees. It is
+# never merged; the scratch pull request is closed and its branch deleted.
+on:
+  pull_request_review_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  dump:
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          EVENT: ${{ toJSON(github.event) }}
+        run: |
+          echo "ref=$GITHUB_REF sha=$GITHUB_SHA actor=$GITHUB_ACTOR triggering=$GITHUB_TRIGGERING_ACTOR"
+          echo "$EVENT" | jq '{action, sender: .sender.login, sender_id: .sender.id, comment: (.comment | {id, in_reply_to_id, created_at, updated_at, path, user: .user.login, body, pull_request_review_id}), pr: .pull_request.number, head: .pull_request.head.sha}'
+
+  env:
+    environment: okf-sign-off
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "the environment let this ref deploy"
