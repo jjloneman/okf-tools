@@ -50,8 +50,7 @@ sources:
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T01:09:27Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
-x-okf-restamp-reason: "a cited file changed for #294 to answer okf guide's and okf init's usage errors with answerRefusal, in nothing this record describes"
+verified: { by: human:jjloneman, at: 2026-12-10T03:24:21Z }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
