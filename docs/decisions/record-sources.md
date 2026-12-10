@@ -17,8 +17,8 @@ sources:
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:39Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:19:45Z }
+verified: { by: human:jjloneman, at: 2026-12-10T18:35:39Z }
 ---
 
 # Which repo files a decision record cites in sources
@@ -51,6 +51,7 @@ As of 2026-11-26:
 - A warning when the code moves catches drift when it happens, in CI and the pre-commit hook, rather than at the next review: [#124]'s review found 5 of 24 drafts had drifted within a day.
 - `T007` works at file level, so a change that leaves a record true still warns; leaving out the files nearly every change touches keeps those warnings rare enough to be read.
   - As of 2026-12-02, a cited JavaScript or TypeScript file whose change since the record's newest re-stamp or sign-off is only to where its named imports come from doesn't warn ([#225]), so a file stays cited when a module move would change its imports, as [#200]'s did for nine cited files, re-stamping 15 records.
+    - As of 2026-12-10, a change to its layout alone doesn't warn either ([#311]), so a formatter's change keeps a record signed off, as long as each line break between two tokens stays (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - As of 2026-12-03, a cited file git renamed with no change doesn't send the record back for sign-off either ([#242]): `T008` names the new path, and `okf format` cites it there, keeping `generated` and `status`, so a file stays cited when it may be renamed.
 
 ## Links
@@ -64,6 +65,7 @@ As of 2026-11-26:
 - [#222], which split `src/cli.ts` by command
 - [#225], which stopped `T007` warning when only where a file's named imports come from changed
 - [#242], which followed a cited file git renamed with no change
+- [#311], which stopped `T007` warning when only a module's layout changed
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 
@@ -80,3 +82,4 @@ As of 2026-11-26:
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
 [#225]: https://github.com/jjloneman/okf-tools/issues/225
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
+[#311]: https://github.com/jjloneman/okf-tools/issues/311

@@ -10,8 +10,9 @@
  *   `restamp-commits.ts`, across each rename git made of it with no change,
  *   which `record-lineage.ts` follows.
  *
- * - Which cited paths the record's unseen commits changed only in where
- *   their named imports come from is read by `import-only.ts`.
+ * - Which cited paths the record's unseen commits changed only in their
+ *   layout and where their named imports come from is read by
+ *   `import-only.ts`.
  *
  * - Which cited paths git renamed with no change, or a module with none but
  *   where its imports come from, since the record's newest
@@ -58,10 +59,11 @@ export type CitingFile = {
 type CommitOrder = readonly string[] | undefined;
 
 /**
- * Read the history the source rules judge each file that cites a path by:
- * each path's changes into `history`, and each record's unseen commits into
- * `unseen`, with the cited paths that changed only in where their named
- * imports come from in its unseen commits, and those renamed with no change.
+ * Read the history the source rules judge each file that cites a path by: each
+ * path's changes into `history`, and each record's unseen commits into
+ * `unseen`, with the cited paths that changed only in their layout and where
+ * their named imports come from in its unseen commits, and those renamed with
+ * no change.
  *
  * @returns why git couldn't read a path's history, or say which commits
  *   re-stamped or signed off a record, or which are in its history, or read

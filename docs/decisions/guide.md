@@ -25,9 +25,9 @@ sources:
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:21:05Z }
+generated: { by: okf-tools/0.3.0, at: 2026-12-10T18:47:42Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
-x-okf-restamp-reason: src/guide.ts changed
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # What `okf guide` prints, and where the agent rules are written

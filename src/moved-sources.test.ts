@@ -77,6 +77,20 @@ describe("markMovedModules", () => {
     expect(committed).toStrictEqual(FOLLOWED);
   });
 
+  test("marks a module moved with its imports rewritten and reformatted", () => {
+    // Given - a record, then its cited module moved a folder deeper, its
+    // import rewritten and its blank line and spacing changed
+    commitMove(
+      MOVED.replace("\n\nexport", "\n\n\nexport  ").replace("= x", "=  x")
+    );
+
+    // When - reading its history
+    const read = readRecord();
+
+    // Then - the old path's new name, as a move
+    expect(read).toStrictEqual(FOLLOWED);
+  });
+
   test("marks each of several small modules moved together", () => {
     // Given - a record citing three modules that share their import lines,
     // all moved a folder deeper together
@@ -320,7 +334,9 @@ describe("markMovedModules", () => {
 
     // Then - git's reason, and nothing marked
     const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
-    const change = String.raw` moved with only their imports changed:`;
+    const change =
+      String.raw` moved with only their layout and imports` +
+      String.raw` changed:`;
     const cause = String.raw` Couldn't list the files moved since 0{40}:`;
     const fallback = String.raw` .+; T007 and T008 report them as before\.$`;
 
@@ -353,7 +369,7 @@ describe("markMovedModules", () => {
 
     // Then - the reason, and nothing marked
     expect(failures).toStrictEqual([
-      "Couldn't tell which sources of kb/a.md moved with only their imports changed: fatal: broken; T007 and T008 report them as before.",
+      "Couldn't tell which sources of kb/a.md moved with only their layout and imports changed: fatal: broken; T007 and T008 report them as before.",
     ]);
 
     expect(unseen).toStrictEqual(new Map());

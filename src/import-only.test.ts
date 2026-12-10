@@ -57,6 +57,62 @@ describe("markImportOnlyPaths", () => {
         "./lib/helper.ts"
       )}`,
     },
+    {
+      before: MODULE,
+      description: "blank lines",
+      now: MODULE.replace("export function", "\n\nexport function").replace(
+        "  return",
+        "\n  return"
+      ),
+    },
+    {
+      before: MODULE,
+      description: "reindented code, beside a module move",
+      now: MODULE.replace(
+        "  return helper();",
+        "    return helper( );"
+      ).replace("./helper.ts", "./lib/helper.ts"),
+    },
+    {
+      before: [
+        'import type { Count } from "./helper.ts";',
+        'import { helper } from "./helper.ts";',
+        "",
+        "export function run(): Count {",
+        "  return helper();",
+        "}",
+        "",
+      ].join("\n"),
+      description: "an import type merged into a value import",
+      now: [
+        'import { type Count, helper } from "./helper.ts";',
+        "",
+        "export function run(): Count {",
+        "  return helper();",
+        "}",
+        "",
+      ].join("\n"),
+    },
+    {
+      before: [
+        'import { helper } from "./helper.ts";',
+        'import type Count from "./helper.ts";',
+        "",
+        "export function run(): Count {",
+        "  return helper();",
+        "}",
+        "",
+      ].join("\n"),
+      description: "a default import type merged into a value import",
+      now: [
+        'import { type default as Count, helper } from "./helper.ts";',
+        "",
+        "export function run(): Count {",
+        "  return helper();",
+        "}",
+        "",
+      ].join("\n"),
+    },
   ])("marks a source whose only change is $description", ({ before, now }) => {
     // Given - a record, then its cited module's imports changed
     changeCited({ before, now, repo });
@@ -96,16 +152,43 @@ describe("markImportOnlyPaths", () => {
       description: "a re-export",
       now: `${MODULE}export { other } from "./other.ts";\n`,
     },
-  ])("doesn't mark a source changed by $description", ({ now }) => {
-    // Given - a record, then its cited module changed past its named imports
-    changeCited({ before: MODULE, now, repo });
+    {
+      description: "a layout change beside a change to the code",
+      now: MODULE.replace("  return helper();", "    return helper() + 1;"),
+    },
+    {
+      before: [
+        'import type { Count } from "./helper.ts";',
+        "",
+        "export const one: Count = 1;",
+        "",
+      ].join("\n"),
+      description: "a lone import type made inline, which loads its module",
+      now: [
+        'import { type Count } from "./helper.ts";',
+        "",
+        "export const one: Count = 1;",
+        "",
+      ].join("\n"),
+    },
+    {
+      before: `${MODULE}export type { Count } from "./helper.ts";\n`,
+      description: "a type-only re-export pointed at another module",
+      now: `${MODULE}export type { Count } from "./other.ts";\n`,
+    },
+  ])(
+    "doesn't mark a source changed by $description",
+    ({ before = MODULE, now }) => {
+      // Given - a record, then its cited module changed past its named imports
+      changeCited({ before, now, repo });
 
-    // When - reading its history
-    const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
+      // When - reading its history
+      const { importOnly } = readImportOnly({ records: ["kb/a.md"], repo });
 
-    // Then - the module's change counts
-    expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
-  });
+      // Then - the module's change counts
+      expect(importOnly).toStrictEqual(new Map([["kb/a.md", []]]));
+    }
+  );
 
   test("doesn't mark names split across modules", () => {
     // Given - a record, then one of its cited module's names imported from
@@ -407,7 +490,7 @@ describe("markImportOnlyPaths", () => {
 
     // Then - it says so, and marks nothing
     const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
-    const change = String.raw` changed only in their imports: `;
+    const change = String.raw` changed only in their layout and imports: `;
 
     expect(failures).toStrictEqual([
       expect.stringMatching(new RegExp(String.raw`${question}${change}`, "u")),

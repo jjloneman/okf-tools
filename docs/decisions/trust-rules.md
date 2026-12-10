@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf check judges whether a sign-off still holds
-description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite warns when a commit outside the history of the record's re-stamps and sign-offs changed it beyond where its named imports come from or a rename with no change but where a module's imports come from, and fails when it's gone, naming where git renamed it; `--changed` reports only on what the branch changed."
+description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite warns when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from or a rename with no change but a module's layout and where its imports come from, and fails when it's gone, naming where git renamed it; `--changed` reports only on what the branch changed."
 tags:
   - change-detection
   - ci
@@ -21,6 +21,9 @@ sources:
   - id: cited-sources
     resource: ../../src/cited-sources.ts
     title: src/cited-sources.ts, the paths a record's sources cite
+  - id: code-layout
+    resource: ../../src/code-layout.ts
+    title: src/code-layout.ts, whether two versions of a module differ only in layout
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
@@ -47,7 +50,7 @@ sources:
     title: src/moved-code.ts, whether a moved name's new module is its old module moved whole
   - id: moved-sources
     resource: ../../src/moved-sources.ts
-    title: src/moved-sources.ts, which cited modules git moved with only their imports changed
+    title: src/moved-sources.ts, which cited modules git moved with only their layout and imports changed
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -76,8 +79,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:41Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:23:02Z }
+verified: { by: human:jjloneman, at: 2026-12-10T18:35:39Z }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -155,8 +158,18 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - While it does, such as after an `okf touch` not committed yet, a commit counts only when it's also later than both `generated.at` and the latest sign-off, to the whole second, by its committer time[^git-history], since git can't say what the record saw; a record no commit re-stamped or signed off, such as one git has no commits of, is judged by that time alone.
     - An uncommitted edit that changes neither, such as an `okf format` fix or a change to `tags` alone, is judged as its commit will be, so it neither hides a source change nor brings back the clock ([#151]).
     - **Rejected:** counting any uncommitted edit to the record, as before [#151]. Between an `okf format` and its commit, the warning about a stale source went away, and it came back once the fix was committed.
-  - A JavaScript or TypeScript file that the unseen commits changed only in where its named imports come from doesn't count, as [#225] asked, so a module move doesn't send every record citing a caller back to draft: [#200]'s split of `src/options.ts` changed nine files' imports alone, and 15 records were re-stamped for it. A module moved or renamed whole skips; a split like [#200]'s still warns, as the limits below say.[^import-only]
+  - A JavaScript or TypeScript file that the unseen commits changed only in its layout and where its named imports come from doesn't count, as [#225] and [#311] asked, so a module move doesn't send every record citing a caller back to draft: [#200]'s split of `src/options.ts` changed nine files' imports alone, and 15 records were re-stamped for it. A module moved or renamed whole skips; a split like [#200]'s still warns, as the limits below say.[^import-only]
     - Two versions are compared with each `import … from` that brings in names taken out, found by es-module-lexer, with the semicolon and whitespace after it.[^import-split]
+    - What's left is compared without its layout, as of 2026-12-10, as [#311] asked, so a formatter's change doesn't send every record citing a file back for sign-off: [#69]'s lint rules changed blank lines and import lines in 106 cited files, and 32 records with unchanged text were re-stamped.[^code-layout]
+      - Each version is read as tokens by js-tokens: indentation, spaces between tokens, blank lines and trailing whitespace drop out, and the whitespace in a comment reads as one space.
+      - Whether a line break stands between two tokens still counts, since automatic semicolon insertion reads it, so `return` with its value on the next line counts, and so does a call rewrapped across lines. A block comment holding a line break counts as one.
+      - Strings, template literal text and regexes are compared exactly, since their whitespace is what the code holds.
+      - js-tokens never fails, and reads JavaScript, not TypeScript, so a version holding a token it couldn't close, or a regex it read where TypeScript may have a division, is compared exactly: after a non-null `!`, or a run of them, that follows an operand, or after a type's closing `}`, `>`, `>>` or `>>>`, as in `x as A<1> / n`. A `!` after a keyword such as `return` or `typeof` is a logical not, so a regex after it is read as one, unless the keyword is a property's name, as in `o.in!`.
+      - A property test transpiles each change it calls layout only with TypeScript, comments left out, and expects the same code.
+      - **Rejected:** ignoring every line break. `return` then its value on the next line returns nothing, and a line starting with `(` can call the line above.
+      - **Rejected:** ignoring a line break only next to a bracket or a comma, so a rewrap passes. It spared no more of [#69]'s records, and Prettier's rewrap adds a trailing comma, a token, so most rewraps would still count.
+      - **Rejected:** blank lines or whitespace as plain text, for any file. A blank line in a template literal, a Markdown list or a YAML block scalar changes what it holds, and it would have spared 1 of [#69]'s 32 records.
+      - **Rejected:** TypeScript's own scanner. It's exact, but would ship a 20 MB package to read layout.
     - In a history with no merge, the versions are the record's newest re-stamp or sign-off and `HEAD`, so a squash merge and a change made and reverted are judged by what the file holds, not by which commits touched it.
     - With a merge, each commit that changed the file outside the history of every re-stamp is compared with every one of its parents instead, since the newest re-stamp isn't the only one the record's text was written against: a branch that re-stamped the record after changing the file, merged keeping the other side's newer stamp, would otherwise let a later commit put the file back to what that newer stamp saw, unnoticed.
     - Those commits are listed with `git log --full-history`[^git-history], since a plain `git log` on a path drops a merge that took the file from one side, and with it a merge that threw away a change a re-stamp saw.
@@ -164,14 +177,18 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - Kept, so they still count: a side-effect import, which runs code; an `export … from` re-export, which changes what the module exports; and a dynamic `import()`, which is code.
     - Each run of imports leaves a placeholder in what's compared, so an import moved into the code counts, since it can change where a semicolon is inserted, while imports moved or split within a run don't.
     - The modules imported must run in the same order, side-effect imports, re-exports and phase imports included, once each moved module takes the old one's place, since a module's top-level code runs when it's first imported, so a module dropped or reordered counts.
-    - A name marked `type` in braces and one in an `import type` count as different, since the first still loads its module.
-    - A name whose module changed counts unless both modules are named by relative paths, resolved as TypeScript does, from `./a.js` to `./a.ts` and from a folder to its `index.ts`, each to one file, and the module it comes from now is the old module moved whole: the same text, comments and whitespace included, apart from where its imports come from, the same names bound, and every import naming the same file, resolved from each module's own folder, in the same order, with no dynamic `import()` or `import.meta`.[^moved-code] A package or an import alias can't be followed, so a name moved between them counts.
+    - A name marked `type` in braces and one in an `import type` count as the same, as of 2026-12-10, as [#311] asked: whether the module loads is read from the order above, which leaves out an `import type` whose names are read, since it's erased. So merging an `import type` into a value import from the same module skips, which [#69]'s lint rules did in most of its files, while an `import type` made `import { type X }` alone, which now loads its module, counts.
+      - A type-only line kept in what's compared, such as `export type … from`, `import type x = require()` or one with a comment among its names, keeps its module in the order, so a change to it counts.
+      - Before [#311], an `import type` set where its module ran in the order, so merging it into a later value import read as a reorder; with layout alone, 1 of [#69]'s 32 records would have skipped, and with both import changes, 14.
+    - A name whose module changed counts unless both modules are named by relative paths, resolved as TypeScript does, from `./a.js` to `./a.ts` and from a folder to its `index.ts`, each to one file, and the module it comes from now is the old module moved whole: the same text apart from its layout and where its imports come from, the same names bound, and every import naming the same file, resolved from each module's own folder, in the same order, with no dynamic `import()` or `import.meta`.[^moved-code] A package or an import alias can't be followed, so a name moved between them counts.
     - **Rejected:** comparing the modules a line at a time as a set. The fresh review on PR [#239] showed it passed a line dropped, such as a guard, and lines recombined into other code, and ignored the moved module's own imports.
     - An import whose names it can't read, such as one with a comment among them, stays in what's compared, so a change to it counts.
-    - It still counts for any file that isn't `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, a file the lexer can't parse in either version, a record no commit re-stamped or signed off, and a file with uncommitted changes.
+    - It still counts for any file that isn't `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, a file the lexer can't parse in either version, a record no commit re-stamped or signed off, and a file with uncommitted changes, so `okf check` on a reformat not yet committed warns until it is.
+      - YAML, Markdown, JSON and every other file keep the exact rule, since indentation and blank lines carry meaning in YAML and Markdown.
     - The versions are read in one `git cat-file --batch`, and only for a path an unseen commit changed[^git-blobs]; with no uncommitted changes, `HEAD` holds what the working tree does. The modules a name moved between are read in one more, only when a name moved.
     - It skips the finding entirely, rather than warning at a lower severity: a finding only a re-stamp clears would show on every run until the record's next real change, and teach people to stop reading the output. Gerrit carries a vote forward on a trivial rebase, and GitHub keeps an approval while the diff is unchanged, each by proving a narrow kind of change mechanically.
-    - **Known limitations that warn when they needn't:** an import added below other code; a name moved to a module that holds only part of the old one, as a split of a module does, or into one that already held other code; the same file named two ways, such as `./a.js` and `./a.ts`; and, in a history with a merge, a merge commit that brought in a change only the other side's re-stamp saw, which also keeps a branch forked before the record's last change and merged with a merge commit from skipping.
+    - **Known limitation:** JSX in a `.js`, `.mjs` or `.cjs` file is read as code, so a change to the whitespace in its text, which renders, reads as layout.
+    - **Known limitations that warn when they needn't:** a call or a list rewrapped across lines; a file with a byte order mark, whose imports es-module-lexer doesn't find; a template literal's line endings changed from CRLF to LF; an import added below other code; a name moved to a module that holds only part of the old one, as a split of a module does, or into one that already held other code; the same file named two ways, such as `./a.js` and `./a.ts`; and, in a history with a merge, a merge commit that brought in a change only the other side's re-stamp saw, which also keeps a branch forked before the record's last change and merged with a merge commit from skipping.
     - **Rejected, for now:** comparing a moved name's own declaration, which would let a split of a module skip. It needs a TypeScript parser to find where a declaration ends, which es-module-lexer isn't.
     - **Known limitation:** a record whose claims are about imports, such as [How okf-tools lays out its commands](command-layout.md), doesn't hear about an import-only change. The PR that makes one is a layout change and edits that record itself, as [#200] did.
     - **Rejected:** a re-stamp that keeps a sign-off. A sign-off is current only when it's later than `generated`, so it would need a new field naming the commits to ignore, which a squash merge gives new hashes; and it would have the agent declare that a change doesn't affect a record, which is the person's call.
@@ -195,12 +212,12 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** only a new phrase in the re-stamp exceptions, so a person could point `sources` at the new path without a re-stamp. `T007` would then warn about the new path, since the commit that added it isn't in the record's history, so the exception alone would leave the record warning until its next sign-off.
     - **Rejected:** following renames with `git log --follow`. It follows one path at a time, so it can't read every cited path in the one `git log` the rules share, and it guesses at every rename by similarity, where only an exact rename, or a module's move judged whole as below, can't change a claim.
     - **Rejected:** following a folder cited whole. A folder renamed is one rename per file, which git pairs file by file, so a folder whose files went to several places has no one new path; a folder that's gone still fails `T008` as it always did.
-  - A JavaScript or TypeScript module git renamed with no change but where its imports come from, as a move to another folder leaves it with its relative imports rewritten, doesn't count either, as [#263] asked, so a module's move sends no record citing it back for sign-off, as the import-only skip spares its callers.[^moved-sources]
+  - A JavaScript or TypeScript module git renamed with no change but its layout and where its imports come from, as a move to another folder leaves it with its relative imports rewritten, doesn't count either, as [#263] asked, so a module's move sends no record citing it back for sign-off, as the import-only skip spares its callers.[^moved-sources]
     - Only a record the exact diffs leave with a cited module unexplained, gone or with no file at its newest re-stamp or sign-off, while a path it cited then is gone, reads it, and only when a commit lies between that re-stamp and `HEAD`: one more `git diff --find-renames=1% --diff-filter=R` from the re-stamp to `HEAD`, shared by the records it re-stamped.[^git-renames]
-    - git only proposes the pairs. Each one from a path the record cited then, module to module, is kept only when `isMovedModule` holds between the module at the re-stamp and at `HEAD`, the test the import-only skip uses for a moved name's module: the same text with named imports taken out, the same names bound, and every import naming the same file, each resolved from its own path.[^moved-code]
+    - git only proposes the pairs. Each one from a path the record cited then, module to module, is kept only when `isMovedModule` holds between the module at the re-stamp and at `HEAD`, the test the import-only skip uses for a moved name's module: the same text with named imports taken out, apart from its layout, the same names bound, and every import naming the same file, each resolved from its own path.[^moved-code]
     - The kept pairs are chained with the diff from `HEAD` to the working tree as an exact rename is, so a later `git mv` of the new path is followed, and any other uncommitted change to either path counts as before; a move made only in the working tree counts as before too.
-    - `T008` says the module was moved, with no change but where its imports come from, and `okf format` cites it there as it does an exact rename, keeping `generated` and `status`.
-    - Any other file keeps the exact rule, since only a module's imports can change without changing what it says.
+    - `T008` says the module was moved, with no change but its layout and where its imports come from, and `okf format` cites it there as it does an exact rename, keeping `generated` and `status`.
+    - Any other file keeps the exact rule, since only a module's layout and imports are read apart from what it says.
     - A probe on 2026-12-09 scored a module of two imports and one line of code 33% once moved a folder deeper, and one of eight imports 9%, so the diff pairs at 1%.
       - **Rejected:** git's default similarity of 50%, which misses those modules.
       - **Rejected:** pairing each deleted module with every added one by their text with imports taken out. It needs no threshold, but reads every added module in the diff, where git proposes one pair for each deleted file in the same diff.
@@ -268,11 +285,15 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#262] — a sign-off only taken out, such as by `okf verify --revoke`, not counting as a sign-off for `T007`.
 - [#274] — following a record's own renames with no change when reading its re-stamps and sign-offs for `T007`.
 - [#263] — following a cited module moved with only its imports changed.
+- [#69] — adopting jj-kit's lint rules, which re-stamped 32 records whose cited files changed only in layout and import lines.
+- [#311] — skipping a cited module that changed only in its layout, and an `import type` merged into a value import.
 - [How okf-check.yml posts drafts as review comments](review-comments.md) — the reusable workflow's opt-in review comments.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
 
-[^import-only]: `src/import-only.ts`, which cited files changed only in where their named imports come from.
+[^code-layout]: `src/code-layout.ts`, whether two versions of a module differ only in layout.
+
+[^import-only]: `src/import-only.ts`, which cited files changed only in their layout and where their named imports come from.
 
 [^record-lineage]: `src/record-lineage.ts`, a record's commits followed back across its renames with no change.
 
@@ -308,11 +329,12 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 [^git-renames]: `src/git-renames.ts`, the files renamed with no change, and the chain of two diffs.
 
-[^moved-sources]: `src/moved-sources.ts`, which cited modules git moved with only their imports changed.
+[^moved-sources]: `src/moved-sources.ts`, which cited modules git moved with only their layout and imports changed.
 
 [#44]: https://github.com/jjloneman/okf-tools/issues/44
 [#45]: https://github.com/jjloneman/okf-tools/issues/45
 [#52]: https://github.com/jjloneman/okf-tools/issues/52
+[#69]: https://github.com/jjloneman/okf-tools/issues/69
 [#77]: https://github.com/jjloneman/okf-tools/issues/77
 [#92]: https://github.com/jjloneman/okf-tools/issues/92
 [#136]: https://github.com/jjloneman/okf-tools/issues/136
@@ -334,3 +356,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#262]: https://github.com/jjloneman/okf-tools/issues/262
 [#263]: https://github.com/jjloneman/okf-tools/issues/263
 [#274]: https://github.com/jjloneman/okf-tools/issues/274
+[#311]: https://github.com/jjloneman/okf-tools/issues/311
