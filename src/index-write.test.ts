@@ -239,6 +239,128 @@ describe("syncIndex", () => {
 
     test.each([
       {
+        description: "in the middle of its meaning",
+        lines: ["- `cli` — Commands that run", "  in a terminal."],
+      },
+      {
+        description: "right after its separator",
+        lines: ["- `cli` —", "  Commands that run in a terminal."],
+      },
+      {
+        description: "right before its separator",
+        lines: ["- `cli`", "  — Commands that run in a terminal."],
+      },
+      {
+        description: "over three lines, with CRLF",
+        lineBreak: "\r\n",
+        lines: ["- `cli` — Commands", "  that run in a", "  terminal."],
+      },
+    ])("keeps a tag line wrapped $description as written", (row) => {
+      // Given - a current index whose tag line a formatter wrapped
+      const lineBreak = row.lineBreak ?? "\n";
+      const text = [
+        "- [B](b.md) - The second.",
+        "",
+        TAG_INDEX_START,
+        "",
+        ...row.lines,
+        "  - [B](b.md)",
+        "",
+        TAG_INDEX_END,
+        "",
+      ].join(lineBreak);
+
+      // When - syncing it
+      const synced = sync(text, { records: [B] });
+
+      // Then - nothing changed, the whole meaning kept
+      expect(synced).toBe(text);
+    });
+
+    test.each([
+      {
+        description: "in another style",
+        expected: "- `cli` — Commands that run in a terminal.",
+        lines: ["* `cli` - Commands that run", "  in a terminal.  "],
+      },
+      {
+        description: "with a tag no record carries",
+        expected: "- `old` — No longer used by any record.",
+        lines: ["- `old` – No longer used", "  by any record."],
+      },
+    ])("writes a wrapped tag line $description on one line", (row) => {
+      // Given - a tag line wrapped, not as okf index would write it
+      const text = [
+        TAG_INDEX_START,
+        ...row.lines,
+        "  - [B](b.md)",
+        TAG_INDEX_END,
+        "",
+      ].join("\n");
+
+      // When - syncing it
+      const synced = sync(text, { records: [B] });
+
+      // Then - the whole meaning, on one line
+      expect(synced).toContain(`\n${row.expected}\n  - `);
+      expect(synced).not.toContain("by any record.\n  by");
+    });
+
+    test("keeps a tag with no meaning above a note indented under it", () => {
+      // Given - a tag no record carries, with a note under it
+      const text = `${TAG_INDEX_START}\n- \`gone\`\n  A note.\n${TAG_INDEX_END}\n`;
+
+      // When - syncing it with no records
+      const synced = sync(text, { records: [] });
+
+      // Then - the tag kept, with its placeholder
+      expect(synced).toBe(
+        `${TAG_INDEX_START}\n\n- \`gone\`\n  - _No records yet._\n\n${TAG_INDEX_END}\n`
+      );
+    });
+
+    test("ends a tag's meaning at fenced code indented under it", () => {
+      // Given - fenced code under a tag line
+      const text = [
+        TAG_INDEX_START,
+        "- `cli` — Commands.",
+        "  ```",
+        "  code",
+        "  ```",
+        TAG_INDEX_END,
+        "",
+      ].join("\n");
+
+      // When - syncing it
+      const synced = sync(text, { records: [B] });
+
+      // Then - the meaning without the code
+      expect(synced).toBe(
+        `${TAG_INDEX_START}\n\n- \`cli\` — Commands.\n  - [B](b.md)\n\n${TAG_INDEX_END}\n\n- [B](b.md) - The second.\n`
+      );
+    });
+
+    test("takes the later of two lines for the same tag, wraps included", () => {
+      // Given - a tag listed twice, the later one wrapped
+      const text = [
+        TAG_INDEX_START,
+        "- `cli` — One.",
+        "- `cli` — Two that",
+        "  wraps.",
+        TAG_INDEX_END,
+        "",
+      ].join("\n");
+
+      // When - syncing it
+      const synced = sync(text, { records: [B] });
+
+      // Then - the later one, kept as written
+      expect(synced).toContain("\n- `cli` — Two that\n  wraps.\n  - [B]");
+      expect(synced).not.toContain("One.");
+    });
+
+    test.each([
+      {
         description: "a start marker alone",
         problem: "has a tag-index:start marker but no tag-index:end",
         text: `# D\n\n${TAG_INDEX_START}\n`,

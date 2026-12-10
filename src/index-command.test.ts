@@ -9,7 +9,7 @@ import type { BundleContext } from "./run-context.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runIndex, toIndexRecord } from "./index-command.ts";
-import { TAG_INDEX_START } from "./index-write.ts";
+import { TAG_INDEX_END, TAG_INDEX_START } from "./index-write.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -147,6 +147,36 @@ describe("runIndex", () => {
     // Then - nothing to do
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual(["Every index is current."]);
+  });
+
+  test("passes check on a tag index whose meaning a formatter wrapped", () => {
+    // Given - a current index, its tag meaning wrapped onto a second line
+    writeBundle();
+    const text = [
+      "# Decisions",
+      "",
+      "- [A](a.md) - The first.",
+      "- [B](b.md) - The second.",
+      "",
+      TAG_INDEX_START,
+      "",
+      "- `cli` — Commands that run in a terminal and print what they",
+      "  found.",
+      "  - [A](a.md)",
+      "",
+      TAG_INDEX_END,
+      "",
+    ].join("\n");
+
+    repo.write("docs/decisions/index.md", text);
+
+    // When - checking it
+    const code = syncBundles({ bundleDirs: ["docs/decisions"], isCheck: true });
+
+    // Then - current, the whole meaning kept
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual(["Every index is current."]);
+    expect(repo.read("docs/decisions/index.md")).toBe(text);
   });
 
   test("says so when the bundles have no index", () => {
