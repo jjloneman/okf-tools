@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How changelog lines are built
-description: "`scripts/changelog.ts` prefixes each changeset's summary with the gitmoji and scope of the squash commit that added it, under changesets' own bump-type headings; it's tested but never published, and runs under Node's type stripping."
+description: "Until 2026-12-10, `scripts/changelog.ts` prefixed each changeset's summary with the gitmoji and scope of the squash commit that added it, under changesets' own bump-type headings; jj-kit's `@jjloneman/jj-kit-changesets-changelog`, a port of it, does so now."
 tags:
   - changelog
   - changesets

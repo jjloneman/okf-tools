@@ -30,7 +30,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 
 ## 🎨 Code style
 
-- **Strict TypeScript**: no `any`; exported functions declare their return type (`isolatedDeclarations` enforces it); `type` over `interface`; a type-only import is a `type` specifier, inline in its module's one import (`import { type A, b }`).
+- **Strict TypeScript**: no `any`; exported functions declare their return type (`isolatedDeclarations` enforces it); `type` over `interface`; one import per module: `import type` when every name it takes is a type, and otherwise an inline `type` specifier (`import { type A, b }`).
 - **A `catch` binding is `unknown`**: narrow it with `instanceof` and `typeof`, never cast it (`readGitFailure`, `describeError`).
 - **Results, not exceptions**: a step that can fail returns `{ isOk: true, … } | { isOk: false, reason }`, and only `run` and its runners in `src/cli/` turn a reason into output and an exit code.
 - **Function parameters**: one positional parameter is fine; with two or more, take a single object with sorted keys.
