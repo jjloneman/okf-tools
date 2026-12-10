@@ -30,10 +30,9 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T21:48:57Z }
-verified: { by: human:jjloneman, at: 2026-12-10T20:52:28Z }
-x-okf-restamp-reason: src/review-wording.ts and src/sign-off-command.ts changed
+verified: { by: human:jjloneman, at: 2026-12-10T21:53:51Z }
 ---
 
 # How a record is left as a draft from GitHub
