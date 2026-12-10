@@ -68,10 +68,11 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
   - changelog lines come from `@jjloneman/jj-kit-changesets-changelog`, named in `.changeset/config.json`[^changeset-config], a port of the `scripts/changelog.ts` it replaced.
   - **Rejected:** `tsconfig.json` extending `lib.json` alone, which needs relative imports to name the emitted `.js`.
 - **Each CI step comes from a jj-kit action, pinned by commit SHA** (see [How okf-tools pins its actions](action-pins.md)):
-  - `setup` in every job that installs[^ci-workflow][^release-workflow], in place of `.github/actions/setup`;
+  - `setup` in every `ci.yml` and `release.yml` job with its own steps that installs[^ci-workflow][^release-workflow], in place of `.github/actions/setup`; `okf-check.yml` still sets up its own, since it runs in its callers' checkouts;
   - `require-changeset` in the `🦋 Changeset` job, which also skips a Renovate PR that ships nothing; the job keeps its own `if:` that skips the version PR before any checkout;
   - `pack-release`, in a `📦 Plan and pack` job with `contents: read` alone, then `version-or-release`, in the `🦋 Version PR or publish` job that holds the write access and the OIDC token, in place of `changesets/action` and a `gh pr edit` step[^release-workflow].
-    - Both pass `cache: false` to `setup`, and the release job keeps the whole install, since this single package's `dependencies` ship.
+    - Both pass `cache: false` to `setup`, and the release job keeps the whole install, not `install: root`, since the Changesets CLI and the changelog formatter `version-or-release` runs are dev dependencies.
+  - The `release` script, which ran `changeset publish` on a local build, is gone with the step that called it.
   - Every job keeps its name, so the ruleset's required checks are unchanged.
 - **What stays local:**
   - the `jsdoc/require-jsdoc` block, since the kit doesn't bring `eslint-plugin-jsdoc` (see [How the repo's own checks catch problems before CI](tooling.md)), and `vitest/expect-expect` taking `fc.assert` and `expectTypeOf` as assertions[^eslint-config];
