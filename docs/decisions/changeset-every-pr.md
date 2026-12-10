@@ -24,8 +24,7 @@ sources:
 status: deprecated
 superseded_by: /shared-tooling.md
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:28:21Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
-x-okf-restamp-reason: .github/workflows/ci.yml changed
+verified: { by: human:jjloneman, at: 2026-12-10T22:32:50Z }
 ---
 
 # Why every PR adds a changeset
