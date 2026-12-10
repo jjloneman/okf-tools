@@ -49,7 +49,7 @@
     "runtime": {
       "name": "node",
       "onFail": "error",
-      "version": ">=22.18"
+      "version": ">=26"
     }
   },
   "engines": {
@@ -123,7 +123,6 @@
     "prepare": "git config core.hooksPath .githooks || true; node src/okf-bin.ts init --git-config-only || true",
     "prune-branches": "git fetch --prune && git-removed-branches",
     "prune-branches:force": "git fetch --prune && git-removed-branches --force --prune",
-    "release": "pnpm build && changeset publish",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
