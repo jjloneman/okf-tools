@@ -79,7 +79,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:19:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:23:02Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
@@ -164,7 +164,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - Each version is read as tokens by js-tokens: indentation, spaces between tokens, blank lines and trailing whitespace drop out, and the whitespace in a comment reads as one space.
       - Whether a line break stands between two tokens still counts, since automatic semicolon insertion reads it, so `return` with its value on the next line counts, and so does a call rewrapped across lines. A block comment holding a line break counts as one.
       - Strings, template literal text and regexes are compared exactly, since their whitespace is what the code holds.
-      - js-tokens never fails, so a version holding a token it couldn't close, or a regex it read right after a TypeScript non-null `!`, where it may have been a division, is compared exactly.
+      - js-tokens never fails, and reads JavaScript, not TypeScript, so a version holding a token it couldn't close, or a regex it read where TypeScript may have a division, is compared exactly: after a non-null `!`, or a run of them, that follows an operand, or after a type's closing `}`, `>`, `>>` or `>>>`, as in `x as A<1> / n`. A `!` after a keyword such as `return` or `typeof` is a logical not, so a regex after it is read as one, unless the keyword is a property's name, as in `o.in!`.
       - A property test transpiles each change it calls layout only with TypeScript, comments left out, and expects the same code.
       - **Rejected:** ignoring every line break. `return` then its value on the next line returns nothing, and a line starting with `(` can call the line above.
       - **Rejected:** ignoring a line break only next to a bracket or a comma, so a rewrap passes. It spared no more of [#69]'s records, and Prettier's rewrap adds a trailing comma, a token, so most rewraps would still count.
