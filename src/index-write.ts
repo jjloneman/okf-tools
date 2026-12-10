@@ -7,9 +7,33 @@ import path from "node:path";
 
 import type { BodyPiece, RecordItem } from "./index-read.ts";
 import type { IndexRecord } from "./index-sync.ts";
-import type { BodyLine } from "./markdown.ts";
+import type { MaskedLine } from "./markdown.ts";
 
-import { DEFAULT_STYLE, joinItemLines } from "./index-item.ts";
+import { DEFAULT_STYLE, joinItemLines, takeItemLines } from "./index-item.ts";
+
+/** A tag the tag index lists, as written there. */
+type WrittenTag = {
+  /**
+   * The lines it's written on, the lines it wraps onto included.
+   *
+   * @example ["- `cli` — Commands that run", "  in a terminal."]
+   */
+  lines: readonly string[];
+
+  /**
+   * The tag's meaning, when one is written beside it.
+   *
+   * @example "Commands that run in a terminal."
+   */
+  meaning: string | undefined;
+
+  /**
+   * Its lines joined as the one line they'd be unwrapped.
+   *
+   * @example "- `cli` — Commands that run in a terminal."
+   */
+  text: string;
+};
 
 /** An ATX heading, which a first list of records is added under. */
 const HEADING_LINE = /^ {0,3}#{1,6}(?:[\t ]|$)/u;
@@ -22,6 +46,9 @@ export const TAG_INDEX_START = "<!-- tag-index:start -->";
 
 /** What a tag with no records lists, so the tag stays in the vocabulary. */
 const NO_RECORDS = "_No records yet._";
+
+/** How a tag-index line opens, which `TAG_LINE` requires too. */
+const TAG_START = /^[*+-] `/u;
 
 /** A tag-index line: the tag in backticks, then its meaning. */
 const TAG_LINE =
@@ -239,6 +266,10 @@ export function writePieces(params: {
  *
  * - A tag the index already lists stays, with a placeholder line, once no
  *   record carries it, so the vocabulary never loses a tag silently.
+ *
+ * - A tag's line already written as it would be, unwrapped, stays as
+ *   written, with the lines it wraps onto, so a formatter's wrap is kept;
+ *   any other is written on one line, for the formatter to wrap again.
  */
 export function writeTagIndex(params: {
   /**
@@ -254,11 +285,12 @@ export function writeTagIndex(params: {
   lineBreak: string;
 
   /**
-   * The lines of the tag index as written, which hold each tag's meaning.
+   * The lines of the tag index as written, which hold each tag's meaning,
+   * each beside the same line with its fenced code blanked out.
    *
-   * @example `[{ content: "<!-- tag-index:start -->", ending: "\n" }, …]`
+   * @example `[{ content: "<!-- tag-index:start -->", ending: "\n", … }]`
    */
-  regionLines: readonly BodyLine[];
+  regionLines: readonly MaskedLine[];
 
   /**
    * The records this index lists.
@@ -268,48 +300,25 @@ export function writeTagIndex(params: {
   scoped: readonly IndexRecord[];
 }): string {
   const { ending, indexPath, lineBreak, regionLines, scoped } = params;
-  const meanings = new Map<string, string | undefined>();
+  const written = readTags(regionLines);
+  const tags = new Set([
+    ...written.keys(),
+    ...scoped.flatMap((record) => record.tags),
+  ]);
 
-  for (const { content } of regionLines) {
-    const groups = TAG_LINE.exec(content)?.groups;
-
-    if (groups !== undefined) {
-      // The tag is always captured; the meaning only when it's written.
-      const { meaning, tag } = groups as {
-        /**
-         * The tag's meaning, when one is written beside it.
-         *
-         * @example "The API."
-         */
-        meaning: string | undefined;
-
-        /** The tag. @example "api" */
-        tag: string;
-      };
-
-      meanings.set(tag, meaning);
-    }
-  }
-
-  for (const record of scoped) {
-    for (const tag of record.tags) {
-      if (!meanings.has(tag)) {
-        meanings.set(tag, undefined);
-      }
-    }
-  }
-
-  const lines = [...meanings.keys()]
+  const lines = [...tags]
     .sort((left, right) => (left < right ? -1 : 1))
     .flatMap((tag) => {
-      const meaning = meanings.get(tag);
+      const asWritten = written.get(tag);
+      const { meaning } = asWritten ?? { meaning: undefined };
+      const line = `- \`${tag}\`${meaning === undefined ? "" : ` — ${meaning}`}`;
       const records = sortRecords({
         items: scoped.filter((record) => record.tags.includes(tag)),
         toRecord: (record) => record,
       });
 
       return [
-        `- \`${tag}\`${meaning === undefined ? "" : ` — ${meaning}`}`,
+        ...(asWritten?.text === line ? asWritten.lines : [line]),
         ...(records.length === 0
           ? [`  - ${NO_RECORDS}`]
           : records.map(
@@ -357,6 +366,59 @@ function readLabel(record: IndexRecord): string {
   return (record.title ?? path.posix.basename(record.path, ".md"))
     .replaceAll(/\s+/gu, " ")
     .trim();
+}
+
+/**
+ * Read each tag the tag index lists, with its meaning, from its line and the
+ * lines it wraps onto; a later line for the same tag wins.
+ *
+ * - A line that reads as a tag only alone, such as a tag with no meaning
+ *   above a note indented under it, is read alone, so its tag is kept.
+ */
+function readTags(regionLines: readonly MaskedLine[]): Map<string, WrittenTag> {
+  const tags = new Map<string, WrittenTag>();
+
+  for (const [index, line] of regionLines.entries()) {
+    // A line indented under a tag, such as a record's link, can't open a
+    // tag line, so its own lines are never walked, which keeps this linear.
+    if (!TAG_START.test(line.content)) {
+      continue;
+    }
+
+    const { continuation } = takeItemLines({
+      indent: "",
+      lines: regionLines,
+      start: index + 1,
+    });
+    const joined = joinItemLines({ continuation, line });
+    const joinedGroups = TAG_LINE.exec(joined)?.groups;
+    const isJoined = joinedGroups !== undefined;
+    const groups = joinedGroups ?? TAG_LINE.exec(line.content)?.groups;
+
+    if (groups !== undefined) {
+      // The tag is always captured; the meaning only when it's written.
+      const { meaning, tag } = groups as {
+        /**
+         * The tag's meaning, when one is written beside it.
+         *
+         * @example "The API."
+         */
+        meaning: string | undefined;
+
+        /** The tag. @example "api" */
+        tag: string;
+      };
+      const taken = isJoined ? [line, ...continuation] : [line];
+
+      tags.set(tag, {
+        lines: taken.map(({ content }) => content),
+        meaning,
+        text: isJoined ? joined : line.content,
+      });
+    }
+  }
+
+  return tags;
 }
 
 /** Sort records by title, ignoring case, then by path. */

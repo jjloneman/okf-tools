@@ -16,7 +16,7 @@ import type { BodyLine, MaskedLine } from "./markdown.ts";
 
 import { readItem, readSeparator, takeItemLines } from "./index-item.ts";
 import { resolveTarget } from "./index-links.ts";
-import { splitLines, splitMaskedLines } from "./markdown.ts";
+import { splitMaskedLines } from "./markdown.ts";
 
 /**
  * A piece of the body: a line kept as is, text kept as is, the tag index, or
@@ -69,11 +69,13 @@ export type BodyPiece =
       kind: "tag-index";
 
       /**
-       * The tag index's lines as written, which hold each tag's meaning.
+       * The tag index's lines as written, which hold each tag's meaning,
+       * each beside the same line with its fenced code blanked out, so a
+       * wrapped meaning never runs on into fenced code.
        *
-       * @example `[{ content: "<!-- tag-index:start -->", ending: "\n" }, …]`
+       * @example `[{ content: "<!-- tag-index:start -->", ending: "\n", … }]`
        */
-      regionLines: BodyLine[];
+      regionLines: MaskedLine[];
     }
   | {
       /**
@@ -281,7 +283,10 @@ export function readPieces(params: {
       region.start < offset
     ) {
       const regionText = body.slice(region.start, region.end);
-      const regionLines = splitLines(regionText);
+      const regionLines = splitMaskedLines({
+        body: regionText,
+        masked: masked.slice(region.start, region.end),
+      });
 
       if (region.start > lineStart) {
         pieces.push({ kind: "raw", text: body.slice(lineStart, region.start) });

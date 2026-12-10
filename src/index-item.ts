@@ -2,6 +2,9 @@
  * How `okf index` reads one record line of an index: a top-level list item
  * that opens with a link to a record, the lines a formatter wrapped it onto,
  * and the lines indented under it.
+ *
+ * - `takeItemLines` and `joinItemLines` read a tag index's tag line and its
+ *   wrap too, for `index-write.ts`, so both kinds of line wrap alike.
  */
 
 import type { RecordItem } from "./index-read.ts";
