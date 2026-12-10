@@ -401,6 +401,9 @@ Between two marker lines, `okf index` also keeps a list of every tag the index's
 
 - **Tags are sorted, and each one's records by title.**
 - **A tag's meaning is kept** from the line already there: write it after the tag and a dash, and later runs leave it.
+  - A tag line a formatter wrapped is read with the lines it wraps onto, as a record line is, so the whole meaning is kept.
+  - A tag line already written as `okf index` would write it, ``- `tag` — meaning``, is kept as written, wrapped or not, so `okf index --check` passes on a formatted index; any other is rewritten on one line, for the formatter to wrap again.
+  - A bare line indented under a tag line with a meaning is read as part of it; anything else under it but its records is dropped, since the tag index is written afresh, so keep notes outside the markers.
 - **A tag no record carries any longer stays**, with a placeholder line, so the vocabulary never loses a tag unseen; delete its line to drop it.
 - **Markers that aren't one start before one end refuse the index**; markers quoted in fenced code don't count.
 
