@@ -175,6 +175,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `pinning` — Pinning the spec to one commit.
 - `prettier` — Prettier, and keeping records stable under it.
 - `pull-requests` — What every pull request must carry.
+- `readme` — The README: what it shows first and how it's laid out.
 - `refusals` — When the tool refuses a record or a value, and how it says so.
 - `releases` — Versioning and publishing.
 - `roadmap` — How ideas for the package are found, ranked, and decided.

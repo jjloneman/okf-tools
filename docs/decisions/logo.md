@@ -7,6 +7,7 @@ tags:
   - branding
   - logo
   - okf-sign-off
+  - readme
   - social-preview
 sources:
   - id: github-app-badge
@@ -36,18 +37,18 @@ sources:
   - id: wcag-non-text-contrast
     resource: https://www.w3.org/TR/WCAG22/#non-text-contrast
     title: WCAG 2.2, success criterion 1.4.11 Non-text Contrast
-status: stable
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-02T03:52:34Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:03:29Z }
 verified: { by: human:jjloneman, at: 2026-12-02T04:56:17Z }
 ---
 
 # How the logo and the social preview are designed
 
-One mark stands for the project in three places: the README, the avatar of the GitHub App that pushes sign-off commits, and the card GitHub shows when the repo's link is shared.
+One mark stands for the project in three places: the file `assets/logo.svg`, the avatar of the GitHub App that pushes sign-off commits, and the card GitHub shows when the repo's link is shared, which the README leads with.
 
 ## Decision
 
-As of 2026-12-02, from `assets/logo.svg`[^logo-svg] and `assets/social-preview.svg`[^social-preview-svg]:
+As of 2026-12-10, from `assets/logo.svg`[^logo-svg] and `assets/social-preview.svg`[^social-preview-svg]:
 
 - **The logo says "a person signing off a written record" as a page whose last line is a check:** the tile is the page, two lines of text sit on it, and the check stands where the third line would.
   - **Rejected:** a white page on a blue tile with a check where the signature goes, since its text lines blur at 16 pixels.
@@ -70,10 +71,11 @@ As of 2026-12-02, from `assets/logo.svg`[^logo-svg] and `assets/social-preview.s
   - Dark lines and a white check on a mid-tone tile differ in lightness, so the mark reads in grayscale.
   - **Rejected:** `#1a7f37`, the first green, which held 5.08:1 on white but 2.93:1 on Dark dimmed.
 
-- **The tile is a full square with no rounded corners,** since GitHub rounds an avatar itself.
-- **`assets/logo.png` is a 512 by 512 pixel render** for the app's settings page, which takes a PNG, JPG or GIF under 1 megabyte and recommends 200 by 200 pixels[^github-app-badge].
+- **The tile's corners are rounded, with a radius of 6 units,** so the file reads as a tile wherever it's shown as it is, such as GitHub's view of the file.
+  - **Rejected:** a full square with no rounded corners, since GitHub rounds an avatar itself, which the owner turned down in [#330] because GitHub showed the file as a hard square.
+- **`assets/logo.png` is a 512 by 512 pixel render, with transparent corners,** for the app's settings page, which takes a PNG, JPG or GIF under 1 megabyte and recommends 200 by 200 pixels[^github-app-badge].
   - **The app's badge background color is `1c843b`,** the tile's own, which the settings page asks for once a logo is uploaded[^github-app-badge], so the badge's circle and the tile are one color.
-- **The social preview is a dark card, 1280 by 640 pixels:** the tile with rounded corners on the left, "okf-tools" in bold white beside it, and "Tools for Open Knowledge Format bundles" under the name, on `#0d1117`.
+- **The social preview is a dark card, 1280 by 640 pixels:** the tile on the left, "okf-tools" in bold white beside it, and "Tools for Open Knowledge Format bundles" under the name, on `#0d1117`.
   - The group is centered, with 157 pixels of card on its left and right and 208 above and below, as measured on the render.
   - GitHub takes a PNG, JPG or GIF under 1 megabyte, and recommends 1280 by 640 pixels for the best display[^github-social-preview].
   - **Rejected:** a full green card with the mark drawn large and no tile, which loosens the mark.
@@ -83,16 +85,19 @@ As of 2026-12-02, from `assets/logo.svg`[^logo-svg] and `assets/social-preview.s
   - **Rejected:** `#9198a1` at 32 pixels and regular weight, 6.50:1, which passed but was hard to read at the 400 or so pixels a feed shows the card at.
 - **The tagline has no full stop:** it is a label under a name, not a sentence.
 - **The card's text is set in the system sans-serif,** so `assets/social-preview.svg` looks the same only where SF Pro is installed, and `assets/social-preview.png` is the file to upload.
-- **The logo's four shapes are drawn in both SVGs,** the card's tile adding only `rx="6"`, so a change to the logo edits both files.
+- **The logo's four shapes are drawn the same in both SVGs,** so a change to the logo edits both files.
 - **Each PNG is a render of its SVG,** exported from a browser or macOS's Preview on a Mac, where the card's font is installed; the repo holds no render script.
   - `logo.svg` has no size of its own, so its export is set to 512 by 512 pixels; the card's SVG is 1280 by 640.
-- **The README loads the logo by its relative path,** `assets/logo.svg`, so each branch shows its own copy on GitHub.
+  - A browser's export keeps the corners transparent only on a transparent background, such as headless Chrome's `--default-background-color=00000000`; without it, they come out white.
+- **The README leads with the social preview by its relative path,** `assets/social-preview.png`, under its heading and badges, so each branch shows its own copy on GitHub.
+  - **Rejected:** the logo alone, centered under the heading, which the card replaced in [#330].
+  - **Rejected:** the card's SVG, whose text falls back to the viewer's sans-serif off a Mac.
 
 ## Why
 
 - The owner picked the last-line concept from four, and the dark row card from four, in the session that filed [#229], then asked for a brighter tagline and settled it without a full stop.
 - The app's avatar shows as small as 16 to 20 pixels beside a sign-off commit, so the mark is three strokes that survive that size.
-- Green and a check already stand for a sign-off across GitHub, and the README's title carries a check.
+- Green and a check already stand for a sign-off across GitHub, and the README's title carried a check when the logo was chosen.
 
 ## Consequences
 
@@ -101,12 +106,12 @@ As of 2026-12-02, from `assets/logo.svg`[^logo-svg] and `assets/social-preview.s
   - As read on 2026-12-02, GitHub's OpenAPI description has no path that writes an app's logo or a repo's social preview: `/app` and `/apps/{app_slug}` take only `GET`, and `PATCH /repos/{owner}/{repo}` has no image field[^github-rest-description].
   - As introspected the same day, the GraphQL API has no mutation for either[^github-graphql-mutations], and `UpdateRepositoryInput` has no image field[^github-graphql-inputs].
 - A change to either SVG renders its PNG again and uploads it again.
-- The README's logo shows the tile's square corners.
-- The npm package ships `README.md` without `assets/`, so the logo on the package's npm page depends on npm resolving the relative path against the repo, unconfirmed until the next release is published.
+- The npm package ships `README.md` without `assets/`, so the card on the package's npm page depends on npm resolving the relative path against the repo, unconfirmed as of 2026-12-10, since npm's page refuses a scripted read.
 
 ## Links
 
 - [#229], the issue that added the logo and the social preview.
+- [#330], the issue that rounded the logo's corners and made the README lead with the social preview.
 
 [^github-app-badge]: GitHub's limits for a GitHub App's logo, and its badge background color.
 
@@ -127,3 +132,4 @@ As of 2026-12-02, from `assets/logo.svg`[^logo-svg] and `assets/social-preview.s
 [^wcag-non-text-contrast]: A graphic needed to understand content holds at least 3:1 against adjacent colors.
 
 [#229]: https://github.com/jjloneman/okf-tools/issues/229
+[#330]: https://github.com/jjloneman/okf-tools/issues/330
