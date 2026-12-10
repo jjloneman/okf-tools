@@ -2,7 +2,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
-import { BLOB, DRAFT, reviewThreadNode } from "#test/review";
+import { BLOB, DRAFT, HEAD_COMMIT, reviewThreadNode } from "#test/review";
 import {
   API,
   type FakeAnswer,
@@ -88,8 +88,12 @@ describe("runReviewComments", () => {
     expect(requests[2]?.body).toMatchObject({ variables: { cursor: "c1" } });
 
     expect(requests[6]?.body).toStrictEqual({
-      body: wordComment({ blob: BLOB, finding: drafts[1] ?? DRAFT }),
-      commit_id: "head1",
+      body: wordComment({
+        blob: BLOB,
+        commit: HEAD_COMMIT,
+        finding: drafts[1] ?? DRAFT,
+      }),
+      commit_id: HEAD_COMMIT,
       path: "kb/b.md",
       subject_type: "file",
     });
@@ -306,8 +310,7 @@ describe("runReviewComments", () => {
     {
       answers: [{ body: { head: { sha: "head2" } } }],
       description: "a head that moved on",
-      reason:
-        "The pull request's head moved on from head1, so a newer run posts its drafts",
+      reason: `The pull request's head moved on from ${HEAD_COMMIT}, so a newer run posts its drafts`,
     },
     {
       answers: [

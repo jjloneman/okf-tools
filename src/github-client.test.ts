@@ -390,6 +390,64 @@ describe("createGitHubClient", () => {
     expect(requests[1]?.body).toMatchObject({ variables: { cursor: "c1" } });
   });
 
+  test("reads each object's ID by expression, nothing for a missing one", async () => {
+    // Given - a blob, a missing path, and an expression asked for twice
+    const { client, requests } = fakeClient([
+      {
+        body: {
+          data: { repository: { o0: { oid: "b1" }, o1: null } },
+        },
+      },
+    ]);
+
+    // When - reading them
+    const ids = await client.readObjectIds([
+      "c1:a.ts",
+      "c1:gone.ts",
+      "c1:a.ts",
+    ]);
+
+    // Then - one query, each expression passed as a variable
+    expect(ids).toStrictEqual({
+      isOk: true,
+      value: new Map([
+        ["c1:a.ts", "b1"],
+        ["c1:gone.ts", undefined],
+      ]),
+    });
+
+    expect(requests).toHaveLength(1);
+
+    expect(requests[0]?.body).toMatchObject({
+      variables: { e0: "c1:a.ts", e1: "c1:gone.ts", name: "kb", owner: "acme" },
+    });
+  });
+
+  test("reads more objects than one query takes in several queries", async () => {
+    // Given - 101 expressions, each answered with nothing
+    const expressions = Array.from(
+      { length: 101 },
+      (_, index) => `c1:f${String(index)}`
+    );
+    const first = Object.fromEntries(
+      expressions.slice(0, 100).map((_, index) => [`o${String(index)}`, null])
+    );
+    const { client, requests } = fakeClient([
+      { body: { data: { repository: first } } },
+      { body: { data: { repository: { o0: null } } } },
+    ]);
+
+    // When - reading them
+    const ids = await client.readObjectIds(expressions);
+
+    // Then - a second query for the last one
+    expect(requests).toHaveLength(2);
+
+    expect(requests[1]?.body).toMatchObject({ variables: { e0: "c1:f100" } });
+
+    expect(ids.isOk).toBe(true);
+  });
+
   test.each([
     {
       answers: [{ body: { message: "Not Found" }, status: 404 }],
@@ -455,6 +513,19 @@ describe("createGitHubClient", () => {
         }),
       description: "a commit answer without the commit",
       reason: "GitHub answered without the new commit",
+    },
+    {
+      answers: [{ body: { data: { repository: { o0: { id: "x" } } } } }],
+      call: (client: GitHubClient) => client.readObjectIds(["c1:a.ts"]),
+      description: "an object answer without its ID",
+      reason: "GitHub answered without the object for c1:a.ts",
+    },
+    {
+      answers: [{ body: { data: { repository: null } } }],
+      call: (client: GitHubClient) => client.readObjectIds(["c1:a.ts"]),
+      description: "an object answer with no repository",
+      reason:
+        "GitHub answered with no repository acme/kb, as for a token that can't read it",
     },
   ])("says why on $description", async ({ answers, call, reason }) => {
     // When - the call fails

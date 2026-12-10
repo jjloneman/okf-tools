@@ -50,7 +50,7 @@ describe("listRecordStates, against the commands it offers", () => {
       retry: "",
       threads: THREADS,
       unread: new Map(),
-    }).sign;
+    }).sign.map(({ path }) => path);
 
     // Then - the same records
     expect(listReady()).toStrictEqual(["kb/a.md"]);

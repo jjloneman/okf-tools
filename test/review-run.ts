@@ -16,7 +16,7 @@ import type { Fetch } from "../src/github-client.ts";
 import type { Output } from "../src/output.ts";
 
 import { runReviewComments } from "../src/review-comments.ts";
-import { DRAFT } from "./review.ts";
+import { DRAFT, HEAD_COMMIT } from "./review.ts";
 
 /** How the fake answers one request: a status and a body, or a throw. */
 export type FakeAnswer =
@@ -45,7 +45,7 @@ export type FakeRequest = {
 export const API = "https://api.github.com";
 
 /** The pull request's answer, its head where the event says. */
-export const HEAD: FakeAnswer = { body: { head: { sha: "head1" } } };
+export const HEAD: FakeAnswer = { body: { head: { sha: HEAD_COMMIT } } };
 
 /** The REST path of the fabricated pull request's comments and files. */
 export const PULLS = "https://api.github.com/repos/acme/kb/pulls";
@@ -135,7 +135,7 @@ export function useReviewRun(output: Output): {
         answers,
         canReplyInThread = false,
         drafts = [DRAFT],
-        event = { pull_request: { head: { sha: "head1" }, number: 5 } },
+        event = { pull_request: { head: { sha: HEAD_COMMIT }, number: 5 } },
         isSignOffComment = false,
       } = params;
       const draftsFile = path.join(folder, "drafts.json");

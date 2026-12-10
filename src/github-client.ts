@@ -1,7 +1,8 @@
 /*
  * The GitHub calls `okf review-comments` and `okf sign-off` make, over
  * `@octokit/core`; `github-contents.ts` holds the file reads and the
- * commit, `github-files.ts` the changed files, `github-comments.ts` the
+ * commit, `github-objects.ts` the object IDs at a commit,
+ * `github-files.ts` the changed files, `github-comments.ts` the
  * conversation's comments and reaction, and `github-threads.ts` the review
  * threads.
  *
@@ -31,6 +32,7 @@ import {
   type RepoFile,
 } from "./github-contents.ts";
 import { type ChangedFiles, listChangedFiles } from "./github-files.ts";
+import { readObjectIds } from "./github-objects.ts";
 import {
   readReviewThreads,
   replyToThread,
@@ -94,6 +96,16 @@ export type GitHubClient = {
    * @example `client.readFile({ path: "package.json", ref: "refs/heads/main" })`
    */
   readFile: (file: FileAt) => Promise<Outcome<RepoFile | undefined>>;
+
+  /**
+   * Read the ID of the git object each revision expression names, such as
+   * `<commit>:<path>`, or `undefined` for one GitHub doesn't have.
+   *
+   * @example `client.readObjectIds(["e8da3644…:src/a.ts"])`
+   */
+  readObjectIds: (
+    expressions: readonly string[]
+  ) => Promise<Outcome<Map<string, string | undefined>>>;
 
   /**
    * Read a user's access to the repo: `admin`, `write`, `read` or `none`,
@@ -257,6 +269,8 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
       attempt(() => readBranchCommit({ branch, session })),
     readFile: ({ path, ref }) =>
       attempt(() => readRepoFile({ path, ref, session })),
+    readObjectIds: (expressions) =>
+      attempt(() => readObjectIds({ expressions, session })),
     readPermission: (login) =>
       attempt(() => readPermission({ login, session })),
     readPullHead: () => attempt(() => readPullHead(session)),

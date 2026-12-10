@@ -11,6 +11,9 @@ import { type ThreadCommands, wordComment } from "../src/review-wording.ts";
 /** A blob the fabricated record holds at the head. */
 export const BLOB = "aaaa1111";
 
+/** A fabricated commit ID: the head the fabricated run checked. */
+export const HEAD_COMMIT = "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da";
+
 /** The lines a comment gives for the fabricated record. */
 export const COMMANDS: ThreadCommands = {
   canReply: false,
@@ -53,8 +56,13 @@ export function reviewThread(params: Partial<ReviewThread>): ReviewThread {
     blob,
     changedAt: "2026-12-09T10:00:00Z",
     code: "T001",
-    commentBody: wordComment({ blob, finding: { ...DRAFT, path } }),
+    commentBody: wordComment({
+      blob,
+      commit: HEAD_COMMIT,
+      finding: { ...DRAFT, path },
+    }),
     commentId: 7,
+    commit: HEAD_COMMIT,
     editor: undefined,
     id: `T-${path}`,
     isResolved: false,
@@ -91,7 +99,7 @@ export function reviewThreadNode(params: {
 }): unknown {
   const {
     blob = BLOB,
-    body = wordComment({ blob, finding: DRAFT }),
+    body = wordComment({ blob, commit: HEAD_COMMIT, finding: DRAFT }),
     id = "T1",
     isResolved = false,
     login = "github-actions",

@@ -39,8 +39,8 @@ sources:
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, which writes a record's /okf verify line
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:47:53Z }
-verified: { by: human:jjloneman, at: 2026-12-10T20:52:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T21:48:57Z }
+verified: { by: human:jjloneman, at: 2026-12-10T21:53:51Z }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
@@ -61,6 +61,7 @@ As of 2026-12-10, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - **A pull request from a fork gets no comment**, as it gets no review threads, since its token can't write; the owner chose on [#302] to document that rather than work around it.
 - **Each record is listed once, by path, linked to its file in the diff**, and says where it stands[^sign-off-comment]:
   - **ready to sign off here**, "needs a sign-off" or "needs a new sign-off: it changed after its last one", when its thread is open, trusted and names its blob at the head, by the same test `/okf verify` signs by;
+    - it doesn't read the files a record cites, which only the sign-off run compares with the commit the thread was written for, so a record whose cited files changed since is still listed as ready, and the run then refuses it, as [#317] accepted;
   - **left as a draft** when that thread is resolved, saying to unresolve it first to sign it off from here, since `/okf verify all` skips it;
   - **can't be signed off from this conversation** when it has no current thread, as for a draft the pull request doesn't change, with the terminal step;
   - **✅ no longer a draft**, or **no longer in this pull request**, for a record an earlier run reported, so the list shows what was done; a record is no longer in the pull request once its diff doesn't hold it, or GitHub lists it as removed, since a removed file's blob is the base branch's[^github-files].
@@ -106,6 +107,7 @@ As of 2026-12-10, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#207] — the approve step, a non-required check.
 - [#295] — a reply in a thread that signs it off, which `thread-replies` offers.
 - [#303] — `/okf leave-draft`, filed from [#302], which added its lines here and the commit the list is as of.
+- [#317] — the sign-off's check on what a record cites, which this list doesn't make.
 - [#208] — a dashboard of drafts across pull requests, out of scope here.
 - [How a record is signed off from GitHub](sign-off-from-github.md) — what `/okf verify` signs.
 - [How a record is left as a draft from GitHub](leave-draft.md) — what `/okf leave-draft` leaves.
@@ -135,3 +137,4 @@ As of 2026-12-10, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#295]: https://github.com/jjloneman/okf-tools/issues/295
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#303]: https://github.com/jjloneman/okf-tools/issues/303
+[#317]: https://github.com/jjloneman/okf-tools/issues/317

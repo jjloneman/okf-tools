@@ -369,8 +369,8 @@ async function signChecked(params: {
     config,
     files,
     head: head.value,
-    paths: plan.sign,
     retry,
+    targets: plan.sign,
   });
 
   // The records refused already are listed too, so a run that fails at the

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
-import { BLOB, DRAFT, reviewThreadNode } from "#test/review";
+import { BLOB, DRAFT, HEAD_COMMIT, reviewThreadNode } from "#test/review";
 import {
   API,
   type FakeAnswer,
@@ -24,7 +24,7 @@ const { runAgainst } = useReviewRun(output);
 
 /** The event of a pull request on a repo whose default branch is `main`. */
 const EVENT = {
-  pull_request: { head: { sha: "head1" }, number: 5 },
+  pull_request: { head: { sha: HEAD_COMMIT }, number: 5 },
   repository: { default_branch: "main" },
 };
 
@@ -113,7 +113,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
 
     const heading = String.raw`^## 📝 Draft records\n\n`;
     const count = String.raw`\*\*1 draft record\*\*,`;
-    const ready = " 1 ready to sign off here, as of \\[`head1`\\]";
+    const ready = " 1 ready to sign off here, as of \\[`e8da364`\\]";
     const leaveAll = String.raw`[\s\S]*\/okf leave-draft all`;
     const whoCan = String.raw`[\s\S]*\*\*Who can:\*\* `;
     const signer = "`jj`";
@@ -159,6 +159,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
           reviewThreadNode({
             body: wordComment({
               blob: "0",
+              commit: HEAD_COMMIT,
               finding: { ...DRAFT, path: "kb/gone.md" },
             }),
             id: "T2",
@@ -267,7 +268,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
     {
       answers: [],
       description: "the event names no default branch",
-      event: { pull_request: { head: { sha: "head1" }, number: 5 } },
+      event: { pull_request: { head: { sha: HEAD_COMMIT }, number: 5 } },
       reason: "the event doesn't name the default branch",
     },
   ])(
@@ -282,6 +283,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
             leaveDraft: LEAVE_DRAFT,
             verify: COMMAND,
           },
+          commit: HEAD_COMMIT,
           finding: DRAFT,
         }),
         threadPath: "kb/a.md",

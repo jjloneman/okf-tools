@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vitest";
 
 import { relayEvent, replyNode, replyReactionRoute } from "#test/relay";
+import { record } from "#test/repo";
 import {
   COMMIT,
   contentsRoute,
   GRAPHQL,
   HEAD_SHA,
+  OBJECT_IDS,
   PERMISSION,
   PULL,
   REPLY,
@@ -154,6 +156,45 @@ describe("answerReplies, for /okf verify", () => {
     expect(HARNESS.commits).toStrictEqual([]);
     expect(HARNESS.replyReactions).toStrictEqual(["101 -1"]);
     expect(HARNESS.replies[0]?.body).toContain("`kb/a.md`");
+  });
+
+  test("refuses a record whose cited file changed after its thread's comment, in its thread", async () => {
+    // Given - a reply in the thread of a draft citing a file that changed
+    const bytes = record([
+      "type: Decision",
+      'title: "A"',
+      "status: draft",
+      "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+      "sources:",
+      "  - id: x",
+      "    resource: ../src/x.ts",
+    ]);
+    const nodes = [
+      threadNode({
+        blob: toGitBlobId(Buffer.from(bytes)),
+        path: "kb/a.md",
+        replies: [replyNode({ body: "/okf verify" })],
+      }),
+    ];
+    const objects = { o0: { oid: "c" }, o1: { oid: "x1" }, o2: { oid: "x2" } };
+
+    // When - the relay's run answers it
+    const code = await runReplies({
+      nodes,
+      options: {
+        files: { "kb/a.md": bytes },
+        routes: { [OBJECT_IDS]: { body: { data: { repository: objects } } } },
+      },
+    });
+
+    // Then - nothing committed, and the changed file named in the thread
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.commits).toStrictEqual([]);
+    expect(HARNESS.replyReactions).toStrictEqual(["101 -1"]);
+
+    expect(HARNESS.replies[0]?.body).toContain(
+      "cites `src/x.ts`, which changed"
+    );
   });
 
   test.each([

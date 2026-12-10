@@ -22,6 +22,9 @@ const MARKER = "<!-- okf-check: sign-off-comment -->";
 /** The head commit the run checked. */
 const COMMIT = "1234567890abcdef";
 
+/** A fabricated commit ID a later run's comments name. */
+const NEXT_COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
 /** A draft on the fabricated record that was never signed off. */
 const NEW_DRAFT: CheckFinding = {
   code: DRAFT.code,
@@ -507,6 +510,7 @@ describe("settleThreads", () => {
           blob: BLOB,
           body: "new",
           commentId: 7,
+          commit: NEXT_COMMIT,
           finding: DRAFT,
           kind: "update",
         },
@@ -517,7 +521,13 @@ describe("settleThreads", () => {
           path: "kb/b.md",
           threadId: resolved.id,
         },
-        { blob: BLOB, body: "posted", finding: posted, kind: "create" },
+        {
+          blob: BLOB,
+          body: "posted",
+          commit: NEXT_COMMIT,
+          finding: posted,
+          kind: "create",
+        },
         { finding: DRAFT, kind: "annotate" },
       ],
       threads: [edited, resolved, left],
@@ -525,7 +535,13 @@ describe("settleThreads", () => {
 
     // Then - each as GitHub now holds it, and the new one open at its blob
     expect(threads).toStrictEqual([
-      { ...edited, blob: BLOB, commentBody: "new", editor: undefined },
+      {
+        ...edited,
+        blob: BLOB,
+        commentBody: "new",
+        commit: NEXT_COMMIT,
+        editor: undefined,
+      },
       { ...resolved, blob: "0", isResolved: true },
       left,
       {
@@ -534,6 +550,7 @@ describe("settleThreads", () => {
         code: "T001",
         commentBody: "posted",
         commentId: 0,
+        commit: NEXT_COMMIT,
         editor: undefined,
         id: "posted:kb/d.md",
         isResolved: false,
