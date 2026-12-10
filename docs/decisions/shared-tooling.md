@@ -49,8 +49,8 @@ sources:
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:16:57Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:28:21Z }
+verified: { by: human:jjloneman, at: 2026-12-10T22:32:50Z }
 ---
 
 # How okf-tools takes its tooling from jj-kit
@@ -97,11 +97,16 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 
 - A lint or format change is made in jj-kit and arrives with its release; this repo's `eslint.config.ts` holds only the blocks above.
 - The kit's packages run only on Node 26, so a contributor on an older Node gets `devEngines`' error from any `pnpm` script.
-- `jj-kit/pinned-uses` 0.1.0 accepts only `# vX.Y.Z` after a SHA, so each kit pin, whose comment is `# <name>@<version>`, carries an `eslint-disable-next-line` until the kit's rule accepts its own form.
+- Until 2026-12-10, two kit bugs each needed a disable comment here, and [#324] dropped both with the bump to `@jjloneman/jj-kit-eslint-config` 0.2.0:
+  - `jj-kit/pinned-uses` 0.1.0 accepted only `# vX.Y.Z` after a SHA, so each kit pin, whose comment is `# <name>@<version>`, carried an `eslint-disable-next-line` ([jj-kit#122]);
+  - `@stylistic/lines-around-comment` wanted a blank line above a union's first member's doc comment, which Prettier removes after `=`, so `src/skills.ts` carried an `eslint-disable-line` ([jj-kit#136]).
 
 ## Links
 
 - [#69] — the issue that moved this repo onto jj-kit.
+- [#324] — the jj-kit bump that dropped the two disable comments.
+- [jj-kit#122] — `jj-kit/pinned-uses` accepting the kit's own pin comment.
+- [jj-kit#136] — the kit's `lines-around-comment` fix that stops it fighting Prettier over a union member's doc comment.
 
 [^jj-kit-consuming]: jj-kit's consumer guide, `docs/references/consuming.md`, says what to install, write and delete for each package and action.
 
@@ -124,3 +129,6 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 [^pnpm-workspace]: `pnpm-workspace.yaml`, the install settings.
 
 [#69]: https://github.com/jjloneman/okf-tools/issues/69
+[#324]: https://github.com/jjloneman/okf-tools/issues/324
+[jj-kit#122]: https://github.com/jjloneman/jj-kit/issues/122
+[jj-kit#136]: https://github.com/jjloneman/jj-kit/pull/136

@@ -36,13 +36,11 @@ jobs:
           persist-credentials: false
 
       # jj-kit's own pin form, `# <name>@<version>`, which its Renovate preset
-      # reads; jj-kit/pinned-uses 0.1.0 accepts only `# vX.Y.Z`.
-      # eslint-disable-next-line jj-kit/pinned-uses
+      # reads.
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
 
       # Fails when the PR adds no changeset; one that releases nothing adds
       # `pnpm changeset --empty`. Skips a Renovate PR that ships nothing.
-      # eslint-disable-next-line jj-kit/pinned-uses
       - uses: jjloneman/jj-kit/actions/require-changeset@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # require-changeset@0.2.0
 
   lint:
@@ -55,7 +53,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # eslint-disable-next-line jj-kit/pinned-uses
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
 
       # Uncached, unlike `pnpm lint`: typed linting makes a file's verdict
@@ -100,7 +97,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # eslint-disable-next-line jj-kit/pinned-uses
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
       - run: pnpm lint:package
 
@@ -122,7 +118,6 @@ jobs:
 
       # Always on Node 26, since `devEngines` refuses an install on an older
       # one.
-      # eslint-disable-next-line jj-kit/pinned-uses
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
 
       # The tests commit in scratch repos, which need an identity.
@@ -154,6 +149,5 @@ jobs:
         with:
           persist-credentials: false
 
-      # eslint-disable-next-line jj-kit/pinned-uses
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
       - run: pnpm typecheck
