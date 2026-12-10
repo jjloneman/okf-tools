@@ -34,7 +34,7 @@ sources:
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a relay run asks
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:19:17Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:47:53Z }
 ---
 
 # How okf-sign-off.yml answers a reply in a review thread

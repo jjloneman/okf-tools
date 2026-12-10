@@ -48,9 +48,10 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
-generated: { by: okf-tools/0.3.0, at: 2026-12-10T18:47:41Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:47:53Z }
 verified: { by: human:jjloneman, at: 2026-12-10T18:48:27Z }
+x-okf-restamp-reason: src/guide.ts changed
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
