@@ -44,7 +44,7 @@ A draft merges as one once someone resolves its review thread, and the thread as
 As of 2026-12-10, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-plan.ts`[^leave-draft-plan] and `src/sign-off-command.ts`[^sign-off-command]:
 
 - **A new comment whose first line is `/okf leave-draft all`, or `/okf leave-draft` and records, leaves them as drafts**, read as `/okf verify` is: any case, then a space, a tab or the line's end, records split by commas, each path's wrapping backticks dropped, and the rest of the comment the person's, where they can say why[^sign-off-request].
-  - `OKF_COMMANDS` lists both commands, and one reader tells them apart, so a later way to ask, such as a reply in a thread ([#295]), parses both from one place.
+  - `OKF_COMMANDS` lists both commands, and one reader tells them apart, so a reply in a thread, which [#295] added, parses both from one place (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
   - **Rejected:** a word after `/okf verify`, such as `/okf verify --draft`, which a person could mistake for a sign-off.
 - **It's answered by `okf-sign-off.yml` with `commands: true`, in the same job, with the same GitHub App token**[^okf-sign-off-yml], as the owner chose on [#303]:
   - the job's `if` also starts for a comment that starts with `/okf leave-draft`; it's still a filter, not the guard, and a test reads the prefixes from the workflow and checks every command the parser reads starts the job;
@@ -81,14 +81,14 @@ As of 2026-12-10, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-plan
 
 - This repo's caller, `sign-off.yml`, runs the latest okf-tools from npm, so the command works here only once a release ships it.
 - A record left this way still merges as a draft, and a check run with `--strict` still fails until it's signed off.
-- A reply in a thread that leaves or signs a record off is [#295], which reuses the command reader.
+- As of 2026-12-10, a reply `/okf leave-draft` in the record's own thread leaves it too, by the same plan, its note linking the reply (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
 
 ## Links
 
 - [#303] — the issue, where the owner chose signers only, the app's token in the same job, the reply naming the person, and the sign-off comment's commit.
 - [#302] — the sign-off comment, which filed this.
 - [#304] — the pull request whose okf-check threads `github-actions[bot]` resolved, read on 2026-12-10.
-- [#295] — a reply in a thread that asks, out of scope here.
+- [#295] — a reply in a thread that asks, which reuses this plan.
 - [#226] — the `/okf verify` comment this reads like.
 - [#210] — the tracker for signing off from GitHub.
 
