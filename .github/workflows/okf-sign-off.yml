@@ -90,9 +90,20 @@ jobs:
       (inputs.commands && github.event_name == 'issue_comment' &&
       github.event.action == 'created' && github.event.issue.pull_request &&
       startsWith(github.event.comment.body, '/okf verify')) }}
-    runs-on: ubuntu-latest
+    # One sign-off at a time for each person on each pull request; GitHub
+    # keeps only the newest waiting run in a group, and cancels the one it
+    # replaces, which posts nothing, so keying it by the sender keeps anyone
+    # else's command from cancelling a signer's run. Two people's runs may
+    # overlap, but each commits only over the head it read.
+    concurrency:
+      group: >-
+        okf-sign-off-${{ github.repository }}-${{
+        github.event.issue.number || github.event.inputs.pull-request }}-${{
+        github.event.sender.id }}
+    environment: ${{ inputs.environment }}
     # It never uses GITHUB_TOKEN, since the app's token does every call.
     permissions: {}
+    runs-on: ubuntu-latest
     steps:
       # The app's token reads the pull request, its records and when the run
       # was created, posts a refusal, reacts to a command, and commits; it
@@ -116,28 +127,17 @@ jobs:
       - env:
           OKF_VERSION: ${{ inputs.okf-version }}
         shell: bash
+        working-directory: ${{ runner.temp }}
+
         run: |
           npm install --ignore-scripts \
             --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
           npm audit signatures --prefix "$RUNNER_TEMP/okf"
-        working-directory: ${{ runner.temp }}
 
       # It commits only over the head it read the records at, so a branch
       # that moved on meanwhile refuses the commit.
       - env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
         shell: bash
-        run: '"$RUNNER_TEMP/okf/node_modules/.bin/okf" sign-off'
         working-directory: ${{ runner.temp }}
-
-    # One sign-off at a time for each person on each pull request; GitHub
-    # keeps only the newest waiting run in a group, and cancels the one it
-    # replaces, which posts nothing, so keying it by the sender keeps anyone
-    # else's command from cancelling a signer's run. Two people's runs may
-    # overlap, but each commits only over the head it read.
-    concurrency:
-      group: >-
-        okf-sign-off-${{ github.repository }}-${{
-        github.event.issue.number || github.event.inputs.pull-request }}-${{
-        github.event.sender.id }}
-    environment: ${{ inputs.environment }}
+        run: '"$RUNNER_TEMP/okf/node_modules/.bin/okf" sign-off'

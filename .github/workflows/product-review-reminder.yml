@@ -14,8 +14,9 @@ jobs:
     name: 💡 Remind the owner a product review is due
     # Never on a fork, which has no reason to remind anyone.
     if: ${{ github.repository == 'jjloneman/okf-tools' }}
-    runs-on: ubuntu-latest
     permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       # The topic passes through `env`, never into the script's text, and goes
       # in the JSON body, so no URL or log line carries it.
@@ -56,4 +57,3 @@ jobs:
             curl --fail --max-time 30 --silent --show-error --output /dev/null \
               --header "content-type: application/json" \
               --data-binary @- https://ntfy.sh/
-    timeout-minutes: 5

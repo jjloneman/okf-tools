@@ -17,38 +17,46 @@ permissions: {}
 jobs:
   changeset:
     name: 🦋 Changeset
-    # Every PR except the version PR that changesets/action opens.
+    # Every PR except the version PR, skipped before any checkout or install.
     #
-    # - The version PR only consumes changesets, so it never adds one.
+    # - The version PR only consumes changesets, so it never adds one;
+    #   `require-changeset` skips it again by its author.
     #
     # - It's matched by branch and by repo, so a fork's branch of the same name
     #   is still checked.
     if: ${{ github.event_name == 'pull_request' && !(github.head_ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
     permissions:
       contents: read
+    runs-on: ubuntu-latest
     steps:
-      # The full history, so `origin/main` exists to diff against.
-      - uses: actions/checkout@v7.0.1
+      # The full history, so the base branch exists to diff against.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/setup
+
+      # jj-kit's own pin form, `# <name>@<version>`, which its Renovate preset
+      # reads; jj-kit/pinned-uses 0.1.0 accepts only `# vX.Y.Z`.
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
 
       # Fails when the PR adds no changeset; one that releases nothing adds
-      # `pnpm changeset --empty`.
-      - run: pnpm changeset status --since=origin/main
+      # `pnpm changeset --empty`. Skips a Renovate PR that ships nothing.
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/require-changeset@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # require-changeset@0.2.0
 
   lint:
     name: 🧹 Lint & format
-    runs-on: ubuntu-latest
     permissions:
       contents: read
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
+
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
 
       # Uncached, unlike `pnpm lint`: typed linting makes a file's verdict
       # depend on the types it imports, which a content-keyed cache can't see.
@@ -69,32 +77,38 @@ jobs:
     # - `contents: write` reaches only the review comments job, which takes
     #   these permissions, since resolving a thread needs it; the check job
     #   declares `contents: read` itself.
+    #
+    # - Node 26, which `devEngines` requires for the install, rather than the
+    #   workflow's `lts/*` default.
     permissions:
       contents: write
       pull-requests: write
     uses: ./.github/workflows/okf-check.yml
     with:
+      node-version: "26"
       review-comments: true
       sign-off-comment: true
       strict: true
 
   package:
     name: 📦 Package
-    runs-on: ubuntu-latest
     permissions:
       contents: read
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
+
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
       - run: pnpm lint:package
 
   test:
     name: 🧪 Tests (Node ${{ matrix.node }})
-    runs-on: ubuntu-latest
     permissions:
       contents: read
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -102,31 +116,44 @@ jobs:
         # coverage.
         node: [22, 26]
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          node-version: ${{ matrix.node }}
+
+      # Always on Node 26, since `devEngines` refuses an install on an older
+      # one.
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
 
       # The tests commit in scratch repos, which need an identity.
       - run: |
           git config --global user.email "ci@example.com"
           git config --global user.name "CI"
 
-      - if: ${{ matrix.node != 26 }}
-        run: pnpm test
       - if: ${{ matrix.node == 26 }}
         run: pnpm test:coverage
 
+      # The published code's floor: Node 22 goes on `PATH` after the install,
+      # and Vitest runs under it directly, never through pnpm, which would
+      # check `devEngines` again (see docs/decisions/shared-tooling.md).
+      - if: ${{ matrix.node != 26 }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - if: ${{ matrix.node != 26 }}
+        run: node node_modules/vitest/vitest.mjs run
+
   typecheck:
     name: 🔷 Typecheck
-    runs-on: ubuntu-latest
     permissions:
       contents: read
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
+
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
       - run: pnpm typecheck
