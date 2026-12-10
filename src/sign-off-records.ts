@@ -16,7 +16,7 @@ import type { GitHubClient } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RunContext } from "./run-context.ts";
 import type { CheckedHead } from "./sign-off-checks.ts";
-import type { Refusal } from "./sign-off-plan.ts";
+import type { Refusal, SignTarget } from "./sign-off-plan.ts";
 
 import { readOkfConfig } from "./config.ts";
 import { signOffRecord } from "./frontmatter/sign-off.ts";
@@ -35,6 +35,7 @@ import {
 } from "./records.ts";
 import { isRecordName, matchExcluded } from "./repo-paths.ts";
 import { formatOwnText } from "./review-wording.ts";
+import { checkCitedSources } from "./sign-off-sources.ts";
 
 /** The records read at a commit, and those that couldn't be. */
 export type RecordFiles = {
@@ -221,6 +222,9 @@ export async function readSignOffConfig(params: {
  * on the pull request's branch, only while it's still at the head the run
  * read them at.
  *
+ * - A record whose cited files changed since its draft comment's commit is
+ *   refused first, as `sign-off-sources.ts` checks.
+ *
  * @returns the records signed and refused, and the commit, if any.
  */
 export async function signPlanned(params: {
@@ -228,7 +232,7 @@ export async function signPlanned(params: {
   actor: string;
 
   /** The pull request's client. @example `createGitHubClient(target)` */
-  client: Pick<GitHubClient, "createCommit">;
+  client: Pick<GitHubClient, "createCommit" | "readObjectIds">;
 
   /** The config as the head holds it, once read. @example `readConfig()` */
   config: Promise<Outcome<SignOffConfig>>;
@@ -243,11 +247,15 @@ export async function signPlanned(params: {
   /** The head the records were read at. @example `{ branch: "topic", sha }` */
   head: CheckedHead;
 
-  /** The records to sign, from the repo root. @example ["kb/a.md"] */
-  paths: readonly string[];
-
   /** How to ask again, as a clause. @example "start a new run" */
   retry: string;
+
+  /**
+   * The records to sign, each with the commit its draft comment names.
+   *
+   * @example `[{ commit: "e8da3644…", path: "kb/a.md" }]`
+   */
+  targets: readonly SignTarget[];
 }): Promise<
   Outcome<{
     /** The new commit, or `undefined` with nothing signed. @example "9f3c" */
@@ -257,9 +265,9 @@ export async function signPlanned(params: {
     records: SignedRecords;
   }>
 > {
-  const { actor, client, config, files, head, paths, retry } = params;
+  const { actor, client, config, files, head, retry, targets } = params;
 
-  if (paths.length === 0) {
+  if (targets.length === 0) {
     return {
       isOk: true,
       value: {
@@ -275,18 +283,34 @@ export async function signPlanned(params: {
     return read;
   }
 
+  const order = targets.map(({ path: filePath }) => filePath);
   let records: SignedRecords;
 
   // Each refusal it knows of is a result, so this only catches the unknown,
   // such as a glob picomatch won't compile, which would end the run unsaid.
   try {
-    records = signRecords({
+    const checked = await checkCitedSources({
+      bundleDirs: read.value.bundleDirs,
+      client,
+      files,
+      head: head.sha,
+      retry,
+      targets,
+    });
+    const signed = signRecords({
       actor,
       at: currentTimestamp(),
       config: read.value,
       files,
-      paths,
+      paths: checked.unchanged,
     });
+
+    records = {
+      ...signed,
+      refused: [...checked.refused, ...signed.refused].sort(
+        (left, right) => order.indexOf(left.path) - order.indexOf(right.path)
+      ),
+    };
   } catch (error) {
     return {
       isOk: false,

@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { BLOB, COMMANDS, DRAFT, PULL_URL, reviewThread } from "#test/review";
+import {
+  BLOB,
+  COMMANDS,
+  DRAFT,
+  HEAD_COMMIT,
+  PULL_URL,
+  reviewThread,
+} from "#test/review";
 
 import { planReviewComments } from "./review-plan.ts";
 import { wordComment } from "./review-wording.ts";
@@ -13,7 +20,7 @@ describe("planReviewComments, with comment lines", () => {
     // When - planning with the line
     const actions = planReviewComments({
       commandFor: () => COMMANDS,
-      commitId: "head1",
+      commitId: HEAD_COMMIT,
       drafts: [DRAFT],
       files: new Map([["kb/a.md", BLOB]]),
       pullUrl: PULL_URL,
@@ -36,6 +43,7 @@ describe("planReviewComments, with comment lines", () => {
         commentBody: wordComment({
           blob: BLOB,
           commands: COMMANDS,
+          commit: HEAD_COMMIT,
           finding: DRAFT,
         }),
       }),
@@ -44,7 +52,7 @@ describe("planReviewComments, with comment lines", () => {
 
     // When - planning with the text kept
     const actions = planReviewComments({
-      commitId: "head1",
+      commitId: HEAD_COMMIT,
       drafts: [DRAFT, { ...DRAFT, path: "kb/b.md" }],
       files: new Map([
         ["kb/a.md", BLOB],
@@ -71,6 +79,7 @@ describe("planReviewComments, with comment lines", () => {
         commentBody: wordComment({
           blob: BLOB,
           commands: COMMANDS,
+          commit: HEAD_COMMIT,
           finding: DRAFT,
         }),
       }),
@@ -78,7 +87,7 @@ describe("planReviewComments, with comment lines", () => {
 
     // When - planning
     const [action] = planReviewComments({
-      commitId: "head1",
+      commitId: HEAD_COMMIT,
       drafts: [],
       files: new Map([["kb/a.md", "cccc"]]),
       pullUrl: PULL_URL,

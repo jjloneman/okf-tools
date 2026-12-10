@@ -9,6 +9,7 @@ import {
   readRecordFiles,
   readSignOffConfig,
   type SignOffConfig,
+  signPlanned,
   signRecords,
 } from "./sign-off-records.ts";
 
@@ -302,6 +303,42 @@ describe("signRecords' last check", () => {
           reason: expect.stringContaining("can't be signed off:") as unknown,
         },
       ],
+    });
+  });
+});
+
+describe("signPlanned", () => {
+  test("refuses, saying why, when checking the cited files throws what it didn't foresee", async () => {
+    // Given - a draft citing a file, and a client whose object read throws
+    const text = record([
+      "type: Decision",
+      'title: "A"',
+      "status: draft",
+      "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+      "sources:",
+      "  - id: x",
+      "    resource: ../src/x.ts",
+    ]);
+    const client = {
+      createCommit: () => Promise.reject(new Error("not reached")),
+      readObjectIds: () => Promise.reject(new Error("socket hang up")),
+    };
+
+    // When - signing it
+    const signed = await signPlanned({
+      actor: "human:jj",
+      client,
+      config: Promise.resolve({ isOk: true, value: CONFIG }),
+      files: new Map([["kb/a.md", fileOf(text)]]),
+      head: { branch: "topic", sha: "4c2a9f0e" },
+      retry: "start a new run",
+      targets: [{ commit: "e".repeat(40), path: "kb/a.md" }],
+    });
+
+    // Then - a reason, not a throw
+    expect(signed).toStrictEqual({
+      isOk: false,
+      reason: "Couldn't sign the records off: `socket hang up`",
     });
   });
 });

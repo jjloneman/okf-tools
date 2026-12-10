@@ -33,6 +33,7 @@ import { readPath } from "../src/json.ts";
 import { runSignOff } from "../src/sign-off-command.ts";
 import { readReplyReactionId } from "./relay.ts";
 import { draftRecord } from "./repo.ts";
+import { HEAD_COMMIT } from "./review.ts";
 
 /** How the fake answers one route: a status and a body, or a throw. */
 export type FakeAnswer =
@@ -181,6 +182,9 @@ export const MAIN_REF = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c";
 /** The route of the default branch's commit, through the git refs API. */
 export const MAIN_BRANCH = "GET /repos/acme/kb/git/ref/heads%2Fmain";
 
+/** The route of the query that reads git objects' IDs, through GraphQL. */
+export const OBJECT_IDS = "POST /graphql ObjectIds";
+
 /** The head's files by default. */
 const HEAD_FILES: Readonly<Record<string, string>> = {
   "kb/a.md": draftRecord("A"),
@@ -291,6 +295,14 @@ export function threadNode(params: {
   /** The blob its marker names. @example "aaaa" */
   blob: string;
 
+  /**
+   * The commit its comment names, or `null` for a comment that names none,
+   * as an older okf wrote it; the fabricated head's, unless given.
+   *
+   * @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da"
+   */
+  commit?: null | string;
+
   /** When its comment was posted. @example "2026-11-30T10:00:00Z" */
   createdAt?: string;
 
@@ -317,6 +329,7 @@ export function threadNode(params: {
 }): unknown {
   const {
     blob,
+    commit = HEAD_COMMIT,
     createdAt = "2026-11-30T10:00:00Z",
     editor = null,
     isResolved = false,
@@ -325,7 +338,8 @@ export function threadNode(params: {
     replies = [],
     threadPath = params.path,
   } = params;
-  const first = `Draft.\n\n<!-- okf-check: ${encodeURIComponent(params.path)} T001 ${blob} -->`;
+  const commitLine = commit === null ? "" : `<!-- okf-commit: ${commit} -->\n`;
+  const first = `Draft.\n\n${commitLine}<!-- okf-check: ${encodeURIComponent(params.path)} T001 ${blob} -->`;
 
   return {
     comments: {
@@ -442,7 +456,10 @@ function answer(params: {
   }
 
   // A reply's reaction succeeds unless a test says otherwise.
-  const found = routes[route] ?? { status: replyId === undefined ? 404 : 201 };
+  const found = routes[route] ??
+    (route === OBJECT_IDS ? answerObjectIds(parsed) : undefined) ?? {
+      status: replyId === undefined ? 404 : 201,
+    };
 
   if (found instanceof Error) {
     return Promise.reject(found);
@@ -456,6 +473,30 @@ function answer(params: {
       status,
     })
   );
+}
+
+/**
+ * Answer the query that reads git objects' IDs, each alias with an ID that
+ * depends only on the path in its expression, so a file reads the same at
+ * every commit.
+ */
+function answerObjectIds(parsed: unknown): FakeAnswer {
+  const variables = readPath({ keys: ["variables"], value: parsed });
+  const repository: Record<string, unknown> = {};
+
+  for (let index = 0; ; index += 1) {
+    const expression = readPath({ keys: [`e${index}`], value: variables });
+
+    if (typeof expression !== "string") {
+      break;
+    }
+
+    repository[`o${index}`] = {
+      oid: `oid-${expression.slice(expression.indexOf(":") + 1)}`,
+    };
+  }
+
+  return { body: { data: { repository } } };
 }
 
 /** The routes of the contents API for every file of both trees. */
@@ -516,6 +557,10 @@ function readMutation(params: {
     harness.resolved.push(variable("id"));
 
     return RESOLVE;
+  }
+
+  if (query.includes("query ObjectIds")) {
+    return OBJECT_IDS;
   }
 
   return GRAPHQL;

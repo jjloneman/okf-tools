@@ -7,6 +7,10 @@
  *   request's head, so a later run finds its own comment by the record's
  *   text, not its line.
  *
+ * - A hidden line before it names the commit the comment was written for,
+ *   which moves only with the blob, so a sign-off can refuse a record whose
+ *   cited files changed since, which the comment never showed.
+ *
  * - `review-wording.ts` words each comment, writes its marker, and matches
  *   it with `readMarker`; this file decodes the marker's path.
  */
@@ -18,6 +22,7 @@ import { readArray, readPath } from "./json.ts";
 import {
   readMarker,
   type ThreadCommands,
+  withCommit,
   wordComment,
   wordRelease,
 } from "./review-wording.ts";
@@ -77,6 +82,9 @@ export type ReviewAction =
       /** The comment to edit. @example 2_400_000_001 */
       commentId: number;
 
+      /** The commit its new text names. @example "e8da3644c0b1…" */
+      commit: string;
+
       /**
        * The draft it posts.
        *
@@ -93,6 +101,9 @@ export type ReviewAction =
 
       /** The comment's text. @example "**T001 draft** (info) …" */
       body: string;
+
+      /** The commit its text names. @example "e8da3644c0b1…" */
+      commit: string;
 
       /**
        * The draft it posts.
@@ -130,6 +141,14 @@ export type ReviewThread = {
 
   /** Its first comment's REST ID. @example 2_400_000_001 */
   commentId: number;
+
+  /**
+   * The commit its comment was written for, or `undefined` when an older
+   * okf wrote it, naming none.
+   *
+   * @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da"
+   */
+  commit: string | undefined;
 
   /**
    * Who last edited its first comment, or `undefined` when no one did.
@@ -174,9 +193,10 @@ export const BOT_LOGINS: ReadonlySet<string> = new Set([
  * Plan what a run does for each draft and each earlier thread.
  *
  * - A thread for the same blob is kept as it is, resolved or not, its text
- *   edited only when the wording changed; else an open thread is edited to
- *   the new blob; else a new comment is posted, so a resolved thread stays
- *   resolved until the record changes again.
+ *   edited only when the wording changed, at the commit it names; else an
+ *   open thread is edited to the new blob, at the head; else a new comment
+ *   is posted, at the head, so a resolved thread stays resolved until the
+ *   record changes again.
  *
  * - Every other open thread is resolved, its marker's blob set to `0`, so a
  *   resolution the owner never made can't stand for theirs if the record
@@ -272,21 +292,34 @@ export function planReviewComments(params: {
       continue;
     }
 
-    const body = wordComment({
-      blob,
-      commands: commandFor(finding.path),
-      diffUrl,
-      finding,
-    });
-    const isKept = shouldKeepText && thread?.blob === blob;
+    /*
+     * The commit moves only with the blob, so an edit for new wording alone
+     * can't carry it past a cited file's change the comment never showed.
+     *
+     * - A thread an older okf wrote names none, so it takes the head once,
+     *   even when its text is kept.
+     */
+    const isSameBlob = thread?.blob === blob;
+    const commit = (isSameBlob ? thread.commit : undefined) ?? commitId;
+    const body =
+      shouldKeepText && isSameBlob
+        ? withCommit({ body: thread.commentBody, commit })
+        : wordComment({
+            blob,
+            commands: commandFor(finding.path),
+            commit,
+            diffUrl,
+            finding,
+          });
 
     if (thread === undefined) {
-      actions.push({ blob, body, finding, kind: "create" });
-    } else if (thread.commentBody !== body && !isKept) {
+      actions.push({ blob, body, commit, finding, kind: "create" });
+    } else if (thread.commentBody !== body) {
       actions.push({
         blob,
         body,
         commentId: thread.commentId,
+        commit,
         finding,
         kind: "update",
       });
@@ -363,6 +396,7 @@ export function readReviewThread(node: unknown): ReviewThread | undefined {
     code: groups.code,
     commentBody: body,
     commentId,
+    commit: groups.commit,
     editor: typeof editor === "string" ? editor : undefined,
     id,
     isResolved,

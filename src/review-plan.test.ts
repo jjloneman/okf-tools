@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 
-import { BLOB, DRAFT, FACTS, reviewThreadNode } from "#test/review";
+import {
+  BLOB,
+  DRAFT,
+  FACTS,
+  HEAD_COMMIT,
+  reviewThreadNode,
+} from "#test/review";
 
 import type { CheckFinding } from "./check-engine.ts";
 
@@ -9,10 +15,7 @@ import {
   readReviewThread,
   type ReviewThread,
 } from "./review-plan.ts";
-import { wordComment } from "./review-wording.ts";
-
-/** The head commit the fabricated run checked. */
-const HEAD = "e8da3644c0b1";
+import { withCommit, wordComment } from "./review-wording.ts";
 
 /** The fabricated pull request's page. */
 const PULL = "https://github.com/o/r/pull/1";
@@ -36,8 +39,9 @@ function thread(params: Partial<ReviewThread>): ReviewThread {
     blob,
     changedAt: undefined,
     code: "T001",
-    commentBody: wordComment({ blob, finding: DRAFT }),
+    commentBody: wordComment({ blob, commit: HEAD_COMMIT, finding: DRAFT }),
     commentId: 7,
+    commit: HEAD_COMMIT,
     editor: undefined,
     id: "T1",
     isResolved: false,
@@ -91,7 +95,7 @@ describe("planReviewComments", () => {
     // When/Then - a new comment
     expect(
       planReviewComments({
-        commitId: HEAD,
+        commitId: HEAD_COMMIT,
         drafts: [DRAFT],
         files,
         pullUrl: PULL,
@@ -100,7 +104,8 @@ describe("planReviewComments", () => {
     ).toStrictEqual([
       {
         blob: BLOB,
-        body: wordComment({ blob: BLOB, finding: DRAFT }),
+        body: wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding: DRAFT }),
+        commit: HEAD_COMMIT,
         finding: DRAFT,
         kind: "create",
       },
@@ -121,7 +126,7 @@ describe("planReviewComments", () => {
 
     // When - planning
     const [action] = planReviewComments({
-      commitId: HEAD,
+      commitId: HEAD_COMMIT,
       drafts: [finding],
       files: new Map([...files, ["src/check.ts", "bbbb"]]),
       pullUrl: PULL,
@@ -143,7 +148,7 @@ describe("planReviewComments", () => {
     // When/Then - nothing to do
     expect(
       planReviewComments({
-        commitId: HEAD,
+        commitId: HEAD_COMMIT,
         drafts: [DRAFT],
         files,
         pullUrl: PULL,
@@ -156,7 +161,7 @@ describe("planReviewComments", () => {
     // When/Then - an edit to the current wording
     expect(
       planReviewComments({
-        commitId: HEAD,
+        commitId: HEAD_COMMIT,
         drafts: [DRAFT],
         files,
         pullUrl: PULL,
@@ -165,8 +170,9 @@ describe("planReviewComments", () => {
     ).toStrictEqual([
       {
         blob: BLOB,
-        body: wordComment({ blob: BLOB, finding: DRAFT }),
+        body: wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding: DRAFT }),
         commentId: 7,
+        commit: HEAD_COMMIT,
         finding: DRAFT,
         kind: "update",
       },
@@ -182,7 +188,7 @@ describe("planReviewComments", () => {
 
     // When - planning
     const actions = planReviewComments({
-      commitId: HEAD,
+      commitId: HEAD_COMMIT,
       drafts: [DRAFT],
       files,
       pullUrl: PULL,
@@ -200,7 +206,7 @@ describe("planReviewComments", () => {
     const banner = String.raw`^> ↪️ \*\*Superseded\*\* at \[`;
     const sha = "`e8da364`";
     const host = String.raw`\]\(https:\/\/github\.com\/o\/r`;
-    const commit = String.raw`\/pull\/1\/commits\/e8da3644c0b1\)`;
+    const commit = String.raw`\/pull\/1\/commits\/${HEAD_COMMIT}\)`;
     const marker = String.raw`[\s\S]*<!-- okf-check: kb%2Fa\.md T001 0 -->$`;
 
     expect(actions[1]).toMatchObject({
@@ -215,7 +221,7 @@ describe("planReviewComments", () => {
     // When/Then - a new comment
     expect(
       planReviewComments({
-        commitId: HEAD,
+        commitId: HEAD_COMMIT,
         drafts: [DRAFT],
         files,
         pullUrl: PULL,
@@ -228,7 +234,7 @@ describe("planReviewComments", () => {
     // When/Then - an annotation, and no resolve
     expect(
       planReviewComments({
-        commitId: HEAD,
+        commitId: HEAD_COMMIT,
         drafts: [DRAFT],
         files: new Map(),
         pullUrl: PULL,
@@ -241,7 +247,7 @@ describe("planReviewComments", () => {
     // When/Then - only the open one resolved
     expect(
       planReviewComments({
-        commitId: HEAD,
+        commitId: HEAD_COMMIT,
         drafts: [],
         files,
         pullUrl: PULL,
@@ -259,11 +265,19 @@ describe("planReviewComments", () => {
 
     // When - its draft is no longer reported
     const [action] = planReviewComments({
-      commitId: HEAD,
+      commitId: HEAD_COMMIT,
       drafts: [],
       files,
       pullUrl: PULL,
-      threads: [thread({ commentBody: wordComment({ blob: BLOB, finding }) })],
+      threads: [
+        thread({
+          commentBody: wordComment({
+            blob: BLOB,
+            commit: HEAD_COMMIT,
+            finding,
+          }),
+        }),
+      ],
     });
 
     // Then - the bullet's lines still indented, the > escaped, ending the
@@ -282,7 +296,7 @@ describe("planReviewComments", () => {
   test("words a thread whose draft is gone as resolved, its report folded away", () => {
     // When - its draft is no longer reported
     const [action] = planReviewComments({
-      commitId: HEAD,
+      commitId: HEAD_COMMIT,
       drafts: [],
       files,
       pullUrl: PULL,
@@ -292,7 +306,7 @@ describe("planReviewComments", () => {
     // Then - a quote on top, then the report as history, with no steps
     expect(action?.kind === "resolve" && action.body.split("\n")).toStrictEqual(
       [
-        `> ✅ **Resolved by \`okf check\`** at [\`e8da364\`](${PULL}/commits/e8da3644c0b1): the record is no longer reported as a draft.`,
+        `> ✅ **Resolved by \`okf check\`** at [\`e8da364\`](${PULL}/commits/${HEAD_COMMIT}): the record is no longer reported as a draft.`,
         "",
         "<details>",
         "<summary>Original report: draft record needed a new sign-off · <code>T001</code></summary>",
@@ -319,11 +333,15 @@ describe("planReviewComments", () => {
       rule: DRAFT.rule,
       severity: "error",
     };
-    const commentBody = wordComment({ blob: BLOB, finding });
+    const commentBody = wordComment({
+      blob: BLOB,
+      commit: HEAD_COMMIT,
+      finding,
+    });
 
     // When - its draft is no longer reported
     const [action] = planReviewComments({
-      commitId: HEAD,
+      commitId: HEAD_COMMIT,
       drafts: [],
       files,
       pullUrl: PULL,
@@ -359,7 +377,7 @@ describe("planReviewComments", () => {
 
     // When - its draft is no longer reported
     const [action] = planReviewComments({
-      commitId: HEAD,
+      commitId: HEAD_COMMIT,
       drafts: [],
       files,
       pullUrl: PULL,
@@ -385,7 +403,7 @@ describe("planReviewComments", () => {
 
     // When - its draft is no longer reported
     const [action] = planReviewComments({
-      commitId: HEAD,
+      commitId: HEAD_COMMIT,
       drafts: [],
       files,
       pullUrl: PULL,
@@ -396,5 +414,171 @@ describe("planReviewComments", () => {
     expect(
       action?.kind === "resolve" && action.body.split("\n").slice(4, 7)
     ).toStrictEqual(["", "a report", ""]);
+  });
+});
+
+describe("planReviewComments' comment commits", () => {
+  /** The files the pull request changes, by path, at the head. */
+  const files = new Map([["kb/a.md", BLOB]]);
+
+  /** An earlier commit a thread was written for. */
+  const EARLIER = "a".repeat(40);
+
+  /** A comment's text with its commit line taken out, as an older okf wrote it. */
+  const olderBody = wordComment({
+    blob: BLOB,
+    commit: HEAD_COMMIT,
+    finding: DRAFT,
+  }).replace(/\n<!-- okf-commit: [0-9a-f]+ -->/u, "");
+
+  test("keeps a thread's commit when only the wording changed", () => {
+    // Given - a thread at the same blob, written for an earlier commit
+    const threads = [thread({ commentBody: "old wording", commit: EARLIER })];
+
+    // When - planning at a later head
+    const actions = planReviewComments({
+      commitId: HEAD_COMMIT,
+      drafts: [DRAFT],
+      files,
+      pullUrl: PULL,
+      threads,
+    });
+
+    // Then - the new wording, still naming the earlier commit
+    expect(actions).toStrictEqual([
+      {
+        blob: BLOB,
+        body: wordComment({ blob: BLOB, commit: EARLIER, finding: DRAFT }),
+        commentId: 7,
+        commit: EARLIER,
+        finding: DRAFT,
+        kind: "update",
+      },
+    ]);
+  });
+
+  test("leaves a thread at the same blob and wording as it is at a new head", () => {
+    // Given - a thread written for an earlier commit, worded as now
+    const threads = [
+      thread({
+        commentBody: wordComment({
+          blob: BLOB,
+          commit: EARLIER,
+          finding: DRAFT,
+        }),
+        commit: EARLIER,
+      }),
+    ];
+
+    // When/Then - nothing to do at a later head
+    expect(
+      planReviewComments({
+        commitId: HEAD_COMMIT,
+        drafts: [DRAFT],
+        files,
+        pullUrl: PULL,
+        threads,
+      })
+    ).toStrictEqual([]);
+  });
+
+  test("names the head in a thread edited to a new blob", () => {
+    // Given - an open thread for an older blob, written for an earlier commit
+    const threads = [thread({ blob: "0ld", commit: EARLIER })];
+
+    // When - planning
+    const [action] = planReviewComments({
+      commitId: HEAD_COMMIT,
+      drafts: [DRAFT],
+      files,
+      pullUrl: PULL,
+      threads,
+    });
+
+    // Then - the head
+    expect(action?.kind === "update" && action.commit).toBe(HEAD_COMMIT);
+  });
+
+  test("names the head once in a thread an older okf wrote", () => {
+    // Given - a thread with no commit line, otherwise worded as now
+    const threads = [thread({ commentBody: olderBody, commit: undefined })];
+
+    // When - planning
+    const actions = planReviewComments({
+      commitId: HEAD_COMMIT,
+      drafts: [DRAFT],
+      files,
+      pullUrl: PULL,
+      threads,
+    });
+
+    // Then - an edit that adds the head
+    expect(actions).toStrictEqual([
+      {
+        blob: BLOB,
+        body: wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding: DRAFT }),
+        commentId: 7,
+        commit: HEAD_COMMIT,
+        finding: DRAFT,
+        kind: "update",
+      },
+    ]);
+  });
+
+  test("adds the commit line to an older thread whose text it keeps", () => {
+    // Given - an older thread, in wording the run won't rewrite
+    const kept = olderBody.replace("This record", "Once, this record");
+    const threads = [thread({ commentBody: kept, commit: undefined })];
+
+    // When - planning while the sign-off step can't be read
+    const actions = planReviewComments({
+      commitId: HEAD_COMMIT,
+      drafts: [DRAFT],
+      files,
+      pullUrl: PULL,
+      shouldKeepText: true,
+      threads,
+    });
+
+    // Then - its own text, with the head's commit line added
+    expect(actions).toStrictEqual([
+      {
+        blob: BLOB,
+        body: withCommit({ body: kept, commit: HEAD_COMMIT }),
+        commentId: 7,
+        commit: HEAD_COMMIT,
+        finding: DRAFT,
+        kind: "update",
+      },
+    ]);
+
+    expect(actions[0]?.kind === "update" && actions[0].body).toContain(
+      "Once, this record"
+    );
+  });
+
+  test("leaves a thread whose text it keeps alone once it names a commit", () => {
+    // Given - a thread in older wording that names a commit
+    const threads = [
+      thread({
+        commentBody: withCommit({
+          body: "x\n\n<!-- okf-check: kb%2Fa.md T001 " + BLOB + " -->",
+          commit: EARLIER,
+        }),
+        commit: EARLIER,
+      }),
+    ];
+
+    // When/Then - nothing to do
+    expect(
+      planReviewComments({
+        commitId: HEAD_COMMIT,
+        drafts: [DRAFT],
+        files,
+        pullUrl: PULL,
+        shouldKeepText: true,
+        threads,
+      })
+    ).toStrictEqual([]);
   });
 });

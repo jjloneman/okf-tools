@@ -32,7 +32,7 @@ import { planLeaveDraft, wordLeaveDraftReply } from "./leave-draft-plan.ts";
 import { leaveTarget } from "./leave-draft.ts";
 import { type Output, toTerminalLine } from "./output.ts";
 import { type CheckedHead, checkHead } from "./sign-off-checks.ts";
-import { planSignOff } from "./sign-off-plan.ts";
+import { planSignOff, type SignTarget, sortTargets } from "./sign-off-plan.ts";
 import {
   readRecordFiles,
   readSignOffConfig,
@@ -86,6 +86,7 @@ export async function answerReplies(params: {
     | "createCommentReaction"
     | "createCommit"
     | "readFile"
+    | "readObjectIds"
     | "replyToThread"
     | "resolveThread"
   >;
@@ -176,7 +177,11 @@ async function doAsks(params: {
   /** The pull request's client. @example `createGitHubClient(target)` */
   client: Pick<
     GitHubClient,
-    "createCommit" | "readFile" | "replyToThread" | "resolveThread"
+    | "createCommit"
+    | "readFile"
+    | "readObjectIds"
+    | "replyToThread"
+    | "resolveThread"
   >;
 
   /** The head the run read. @example `{ branch: "topic", sha: "4c2a" }` */
@@ -207,7 +212,7 @@ async function doAsks(params: {
   const conflicts = findConflicts(named);
   const unread = new Map(failed.map(({ path, reason }) => [path, reason]));
   const left = new Map<string, ReplyEnd>();
-  const toSign = new Set<string>();
+  const toSign = new Map<string, SignTarget>();
 
   // Each reply's end, or `undefined` while its record waits for the commit.
   const planned: {
@@ -245,17 +250,18 @@ async function doAsks(params: {
         },
       });
     } else if (ask.command === "verify") {
-      const [refused] = planSignOff({
+      const plan = planSignOff({
         askedAt: ask.askedAt,
         files: blobs,
         requested: [path],
         retry: REPLY_RETRY,
         threads: [ask.thread],
         unread,
-      }).refused;
+      });
+      const [refused] = plan.refused;
 
-      if (refused === undefined) {
-        toSign.add(path);
+      for (const target of plan.sign) {
+        toSign.set(target.path, target);
       }
 
       planned.push({
@@ -285,8 +291,8 @@ async function doAsks(params: {
     config,
     files,
     head,
-    paths: [...toSign].sort(),
     retry: REPLY_RETRY,
+    targets: sortTargets([...toSign.values()]),
   });
   const signEnd = (path: string): ReplyEnd => {
     if (!signed.isOk) {

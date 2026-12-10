@@ -1,14 +1,17 @@
 import { describe, expect, test } from "vitest";
 
-import { verifiedRecord } from "#test/repo";
+import { record, verifiedRecord } from "#test/repo";
+import { HEAD_COMMIT } from "#test/review";
 import {
   COMMENTS,
   COMMIT,
   COMMIT_OID,
   contentsRoute,
   DISPATCH,
+  type FakeAnswer,
   GRAPHQL,
   HEAD_SHA,
+  OBJECT_IDS,
   threadNode,
   threadsAnswer,
   useSignOff,
@@ -20,6 +23,31 @@ import { readPath } from "./json.ts";
 
 /** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
+
+/** A draft of `kb/a.md` citing `src/x.ts`. */
+const CITING = record([
+  "type: Decision",
+  'title: "A"',
+  "status: draft",
+  "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+  "sources:",
+  "  - id: x",
+  "    resource: ../src/x.ts",
+]);
+
+/** The thread on `kb/a.md` at `CITING`'s blob, and the object IDs given. */
+function citingRoutes(
+  objects: Record<string, unknown>
+): Record<string, FakeAnswer> {
+  return {
+    [GRAPHQL]: {
+      body: threadsAnswer([
+        threadNode({ blob: toGitBlobId(Buffer.from(CITING)), path: "kb/a.md" }),
+      ]),
+    },
+    [OBJECT_IDS]: { body: { data: { repository: objects } } },
+  };
+}
 
 /** A dispatch for `kb/a.md` alone. */
 const ONLY_A = {
@@ -458,6 +486,101 @@ describe("runSignOff", () => {
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(
         "Couldn't comment on the pull request:"
+      ) as unknown,
+    ]);
+  });
+});
+
+describe("runSignOff's check on cited files", () => {
+  test("signs a record whose cited file is the same as at its comment's commit", async () => {
+    // Given - src/x.ts the same at the comment's commit and the head
+    const objects = {
+      o0: { oid: HEAD_COMMIT },
+      o1: { oid: "x1" },
+      o2: { oid: "x1" },
+    };
+
+    // When - run for kb/a.md
+    const code = await HARNESS.run({
+      event: ONLY_A,
+      files: { "kb/a.md": CITING },
+      routes: citingRoutes(objects),
+    });
+
+    // Then - committed
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(HARNESS.commits).toHaveLength(1);
+  });
+
+  test("refuses a record whose cited file changed after its comment, committing nothing", async () => {
+    // Given - src/x.ts changed between the comment's commit and the head
+    const objects = {
+      o0: { oid: HEAD_COMMIT },
+      o1: { oid: "x1" },
+      o2: { oid: "x2" },
+    };
+
+    // When - run for kb/a.md
+    const code = await HARNESS.run({
+      event: ONLY_A,
+      files: { "kb/a.md": CITING },
+      routes: citingRoutes(objects),
+    });
+
+    // Then - nothing committed, and the file named on the pull request
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.commits).toStrictEqual([]);
+
+    expect(HARNESS.comments).toStrictEqual([
+      expect.stringContaining(
+        "- `kb/a.md` cites `src/x.ts`, which changed after its review comment was written"
+      ) as unknown,
+    ]);
+  });
+
+  test("lists its refusals with the signing's, in the order of the records", async () => {
+    // Given - kb/a.md citing a changed file, and kb/b.md already signed off
+    const signed = verifiedRecord({ by: "human:jj", title: "B" });
+    const objects = {
+      o0: { oid: HEAD_COMMIT },
+      o1: { oid: "x1" },
+      o2: { oid: "x2" },
+    };
+    const routes = {
+      ...citingRoutes(objects),
+      [GRAPHQL]: {
+        body: threadsAnswer([
+          threadNode({
+            blob: toGitBlobId(Buffer.from(CITING)),
+            path: "kb/a.md",
+          }),
+          threadNode({
+            blob: toGitBlobId(Buffer.from(signed)),
+            path: "kb/b.md",
+          }),
+        ]),
+      },
+    };
+
+    // When - run for all
+    const code = await HARNESS.run({
+      files: { "kb/a.md": CITING, "kb/b.md": signed },
+      routes,
+    });
+
+    // Then - nothing committed, kb/a.md's refusal listed before kb/b.md's
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.commits).toStrictEqual([]);
+
+    expect(HARNESS.comments).toStrictEqual([
+      expect.stringMatching(
+        new RegExp(
+          [
+            String.raw`kb/a\.md. cites .src/x\.ts.[\s\S]*`,
+            String.raw`kb/b\.md. is already signed off`,
+          ].join(""),
+          "u"
+        )
       ) as unknown,
     ]);
   });

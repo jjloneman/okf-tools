@@ -60,11 +60,25 @@ export type SignOffPlan = {
   refused: readonly Refusal[];
 
   /**
-   * The records it signs, sorted.
+   * The records it signs, sorted by path, each with the commit its draft
+   * comment was written for.
    *
-   * @example `["docs/decisions/a.md"]`
+   * @example `[{ commit: "e8da3644…", path: "docs/decisions/a.md" }]`
    */
-  sign: readonly string[];
+  sign: readonly SignTarget[];
+};
+
+/** A record to sign, and the commit its draft comment was written for. */
+export type SignTarget = {
+  /**
+   * The commit its draft comment names.
+   *
+   * @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da"
+   */
+  commit: string;
+
+  /** The record, from the repo root. @example "docs/decisions/a.md" */
+  path: string;
 };
 
 /** A commit that signed records off, and the records. */
@@ -78,6 +92,10 @@ type SignedCommit = {
 
 /** The code of the finding a draft's review thread is for. */
 const DRAFT_CODE = "T001";
+
+/** Why a record whose comment names no commit isn't signed, as a clause. */
+const OLDER_COMMENT =
+  "has a review comment from an older OKF check, which doesn't say what commit it was written for; run the OKF check on this pull request again, and if that doesn't fix it, update `okf-check.yml` to the release `okf-sign-off.yml` runs";
 
 /** The blob a resolved thread's marker holds. */
 const RESOLVED_BLOB = "0";
@@ -142,6 +160,9 @@ export function listCandidates(params: {
  *   bot edited, counts, so a forged or edited marker can't pick a record.
  *
  * - A record that couldn't be read at the head is refused for that.
+ *
+ * - So is one whose comment names no commit, as an older okf-check writes
+ *   it, since its cited files can't be checked against what it showed.
  */
 export function planSignOff(params: {
   /** When the person asked, in ISO 8601. @example "2026-11-30T20:00:00Z" */
@@ -188,7 +209,7 @@ export function planSignOff(params: {
 
   const paths = requested === "all" ? [...open.keys()] : requested;
   const refused: Refusal[] = [];
-  const sign = new Set<string>();
+  const sign = new Map<string, SignTarget>();
 
   for (const path of paths) {
     const thread = open.get(path);
@@ -210,12 +231,14 @@ export function planSignOff(params: {
         path,
         reason: `has a review comment posted or edited after you asked, so read it, then ${retry}`,
       });
+    } else if (thread.commit === undefined) {
+      refused.push({ path, reason: OLDER_COMMENT });
     } else {
-      sign.add(path);
+      sign.set(path, { commit: thread.commit, path });
     }
   }
 
-  return { refused, sign: [...sign].sort() };
+  return { refused, sign: sortTargets([...sign.values()]) };
 }
 
 /**
@@ -245,6 +268,14 @@ export function readRequestedPaths(text: string): Outcome<RequestedPaths> {
   }
 
   return { isOk: true, value: [...new Set(paths)] };
+}
+
+/** Sort records to sign by path, as `Array.prototype.sort` sorts strings. */
+export function sortTargets(targets: readonly SignTarget[]): SignTarget[] {
+  return [...targets].sort(
+    (left, right) =>
+      Number(left.path > right.path) - Number(left.path < right.path)
+  );
 }
 
 /**

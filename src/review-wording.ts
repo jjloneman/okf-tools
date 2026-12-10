@@ -4,6 +4,9 @@
  *
  * - Each comment ends in the hidden marker written here, which `readMarker`
  *   matches for `review-plan.ts`, to find a thread an earlier run started.
+ *
+ * - The hidden line before the marker names the commit the comment was
+ *   written for, which `readMarker` reads too, for `okf sign-off`.
  */
 import type { CheckFinding, CheckSeverity } from "./check-engine.ts";
 import type { DraftFacts } from "./draft-facts.ts";
@@ -46,6 +49,21 @@ const SPEC_URL =
 /** The marker that ends a comment: the record, the code, and the blob. */
 const MARKER =
   /<!-- okf-check: (?<path>\S+) (?<code>\S+) (?<blob>[0-9a-f]+) -->$/u;
+
+/**
+ * The hidden line right before the marker that names the commit the
+ * comment was written for: a full SHA-1 or SHA-256 commit ID.
+ *
+ * - It's a line of its own, not a field of the marker, so an older okf,
+ *   whose marker pattern is anchored at the comment's end, still reads it.
+ */
+const COMMIT_LINE = new RegExp(
+  [
+    String.raw`\n<!-- okf-commit: (?<commit>[0-9a-f]{40}(?:[0-9a-f]{24})?) -->`,
+    String.raw`\n(?=<!-- okf-check: [^\n]* -->$)`,
+  ].join(""),
+  "u"
+);
 
 /**
  * The GitHub alert a live comment sits in, by the finding's severity, so
@@ -143,12 +161,48 @@ export function isBlockedComment(body: string): boolean {
 
 /**
  * Read the marker that ends a comment, as its record's encoded path, its
- * code and its blob, or nothing when the comment doesn't end in one.
+ * code and its blob, with the commit the line before it names, if any, or
+ * nothing when the comment doesn't end in one.
  */
 export function readMarker(
   body: string
 ): Readonly<Record<string, string>> | undefined {
-  return MARKER.exec(body)?.groups;
+  const groups = MARKER.exec(body)?.groups;
+  const commit = COMMIT_LINE.exec(body)?.groups?.commit;
+
+  return groups === undefined || commit === undefined
+    ? groups
+    : { ...groups, commit };
+}
+
+/**
+ * Name a commit in a comment that names none yet, on a hidden line right
+ * before its marker, keeping the rest of its text as it is.
+ *
+ * - A comment that names a commit already, or ends in no marker, is
+ *   returned as it is.
+ */
+export function withCommit(params: {
+  /**
+   * The comment's text, ending in its marker.
+   *
+   * @example "Draft record: needs a sign-off …"
+   */
+  body: string;
+
+  /** The commit to name. @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da" */
+  commit: string;
+}): string {
+  const { body, commit } = params;
+  const marker = MARKER.exec(body);
+
+  if (marker === null || COMMIT_LINE.test(body)) {
+    return body;
+  }
+
+  const before = body.slice(0, marker.index).replace(/\n+$/u, "");
+
+  return `${before}\n\n${formatCommitLine(commit)}\n${marker[0]}`;
 }
 
 /**
@@ -191,6 +245,14 @@ export function wordComment(params: {
   commands?: ThreadCommands | undefined;
 
   /**
+   * The commit the comment is written for, named on a hidden line before
+   * the marker, so a sign-off can tell what changed since.
+   *
+   * @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da"
+   */
+  commit: string;
+
+  /**
    * Where a path's file is in the pull request's diff, or nothing when the
    * diff doesn't hold it; nothing is linked, unless given.
    *
@@ -201,7 +263,7 @@ export function wordComment(params: {
   /** The draft's finding. @example `{ code: "T001", path: "docs/a.md", … }` */
   finding: CheckFinding;
 }): string {
-  const { blob, commands, diffUrl = () => undefined, finding } = params;
+  const { blob, commands, commit, diffUrl = () => undefined, finding } = params;
   const { draft } = finding;
   const files = (finding.sources ?? []).map(({ path }) => {
     const code = formatOwnText(path);
@@ -248,6 +310,7 @@ export function wordComment(params: {
           signOff,
         })),
     "",
+    formatCommitLine(commit),
     formatMarker({ blob, code: finding.code, path: finding.path }),
   ].join("\n");
 }
@@ -294,6 +357,7 @@ export function wordRelease(params: {
     ? `↪️ **Superseded** at ${at}: the record changed, so a newer thread replaces this one.`
     : `✅ **Resolved by \`okf check\`** at ${at}: the record is no longer reported as a draft.`;
   const lines = thread.commentBody
+    .replace(COMMIT_LINE, "\n")
     .replace(MARKER, "")
     .split("\n")
     .filter((line, index) => index > 0 || !/^> \[!\w+\]$/u.test(line))
@@ -353,6 +417,11 @@ function formatCode(text: string): string {
   const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
 
   return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/** Write the hidden line that names the commit a comment was written for. */
+function formatCommitLine(commit: string): string {
+  return `<!-- okf-commit: ${commit} -->`;
 }
 
 /** Write the marker that ends a comment, for a later run to find it by. */

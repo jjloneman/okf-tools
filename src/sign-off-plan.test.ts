@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { HEAD_COMMIT } from "#test/review";
+
 import type { ReviewThread } from "./review-plan.ts";
 
 import {
@@ -51,6 +53,7 @@ function thread(params: {
     code,
     commentBody: "",
     commentId: 1,
+    commit: HEAD_COMMIT,
     editor: undefined,
     id: `T-${path}`,
     isResolved,
@@ -88,7 +91,7 @@ describe("planSignOff", () => {
             "changed after its review comment was posted; try again once the OKF check on the latest commit has run",
         },
       ],
-      sign: ["kb/a.md"],
+      sign: [{ commit: HEAD_COMMIT, path: "kb/a.md" }],
     });
   });
 
@@ -113,7 +116,10 @@ describe("planSignOff", () => {
       refused: [
         { path: "kb/c.md", reason: "has no open draft review comment" },
       ],
-      sign: ["kb/a.md", "kb/b.md"],
+      sign: [
+        { commit: HEAD_COMMIT, path: "kb/a.md" },
+        { commit: HEAD_COMMIT, path: "kb/b.md" },
+      ],
     });
   });
 });
@@ -136,7 +142,10 @@ describe("planSignOff's thread choice and times", () => {
     });
 
     // Then - signed by the current thread
-    expect(plan).toStrictEqual({ refused: [], sign: ["kb/a.md"] });
+    expect(plan).toStrictEqual({
+      refused: [],
+      sign: [{ commit: HEAD_COMMIT, path: "kb/a.md" }],
+    });
   });
 
   test.each([
@@ -198,8 +207,62 @@ describe("planSignOff's unread records", () => {
         { path: "kb/c.md", reason: "has no open draft review comment" },
         { path: "kb/b.md", reason: "couldn't be read at the head: `500`" },
       ],
-      sign: ["kb/a.md"],
+      sign: [{ commit: HEAD_COMMIT, path: "kb/a.md" }],
     });
+  });
+});
+
+describe("planSignOff's comment commits", () => {
+  test("refuses a record whose comment names no commit, from an older OKF check", () => {
+    // Given - a current thread an older okf-check wrote, and one this one did
+    const threads = [
+      { ...thread({ blob: "aaaa", path: "kb/a.md" }), commit: undefined },
+      thread({ blob: "bbbb", path: "kb/b.md" }),
+    ];
+
+    // When - asked for both
+    const plan = planSignOff({
+      ...TIMES,
+      files: FILES,
+      requested: "all",
+      threads,
+      unread: new Map(),
+    });
+
+    // Then - the older one refused, saying to run the check again
+    expect(plan).toStrictEqual({
+      refused: [
+        {
+          path: "kb/a.md",
+          reason:
+            "has a review comment from an older OKF check, which doesn't say what commit it was written for; run the OKF check on this pull request again, and if that doesn't fix it, update `okf-check.yml` to the release `okf-sign-off.yml` runs",
+        },
+      ],
+      sign: [{ commit: HEAD_COMMIT, path: "kb/b.md" }],
+    });
+  });
+
+  test("carries each record's own comment commit, sorted by path", () => {
+    // Given - two threads written for different commits
+    const threads = [
+      { ...thread({ blob: "bbbb", path: "kb/b.md" }), commit: "b".repeat(40) },
+      { ...thread({ blob: "aaaa", path: "kb/a.md" }), commit: "a".repeat(40) },
+    ];
+
+    // When - asked for both, in reverse
+    const plan = planSignOff({
+      ...TIMES,
+      files: FILES,
+      requested: ["kb/b.md", "kb/a.md"],
+      threads,
+      unread: new Map(),
+    });
+
+    // Then - each with its own commit, sorted
+    expect(plan.sign).toStrictEqual([
+      { commit: "a".repeat(40), path: "kb/a.md" },
+      { commit: "b".repeat(40), path: "kb/b.md" },
+    ]);
   });
 });
 

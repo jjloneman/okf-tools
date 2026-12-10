@@ -302,6 +302,7 @@ export function settleThreads(params: {
           ...thread,
           blob: action.blob,
           commentBody: action.body,
+          commit: action.commit,
           editor: undefined,
         };
       }
@@ -318,6 +319,7 @@ export function settleThreads(params: {
             code: action.finding.code,
             commentBody: action.body,
             commentId: 0,
+            commit: action.commit,
             editor: undefined,
             id: `${POSTED_ID}:${action.finding.path}`,
             isResolved: false,

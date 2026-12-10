@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { BLOB, DRAFT, reviewThread } from "#test/review";
+import { BLOB, DRAFT, HEAD_COMMIT, reviewThread } from "#test/review";
 
 import {
   listLeaveCandidates,
@@ -205,7 +205,11 @@ describe("planLeaveDraft", () => {
     const blocked = { ...DRAFT, severity: "error" as const };
     const threads = [
       reviewThread({
-        commentBody: wordComment({ blob: BLOB, finding: blocked }),
+        commentBody: wordComment({
+          blob: BLOB,
+          commit: HEAD_COMMIT,
+          finding: blocked,
+        }),
       }),
     ];
 
@@ -224,7 +228,11 @@ describe("planLeaveDraft", () => {
     const blocked = { ...DRAFT, severity: "error" as const };
     const threads = [
       reviewThread({
-        commentBody: wordComment({ blob: BLOB, finding: blocked }),
+        commentBody: wordComment({
+          blob: BLOB,
+          commit: HEAD_COMMIT,
+          finding: blocked,
+        }),
         isResolved: true,
       }),
     ];

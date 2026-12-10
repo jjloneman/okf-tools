@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { record } from "#test/repo";
-import { BLOB, COMMANDS, DRAFT, FACTS } from "#test/review";
+import { BLOB, COMMANDS, DRAFT, FACTS, HEAD_COMMIT } from "#test/review";
 
 import {
   buildCheckReport,
@@ -42,7 +42,11 @@ const ZERO_WIDTH_SPACE = String.fromCodePoint(0x20_0b);
 describe("wordComment", () => {
   test("lays a draft out in an alert, then its facts and its two steps", () => {
     // When - wording a draft signed off before, with no base copy
-    const body = wordComment({ blob: BLOB, finding: DRAFT });
+    const body = wordComment({
+      blob: BLOB,
+      commit: HEAD_COMMIT,
+      finding: DRAFT,
+    });
 
     // Then - the heading and why in a note, the rest outside it
     expect(body.split("\n")).toStrictEqual([
@@ -56,6 +60,7 @@ describe("wordComment", () => {
       "",
       ...STEPS,
       "",
+      `<!-- okf-commit: ${HEAD_COMMIT} -->`,
       "<!-- okf-check: kb%2Fa.md T001 aaaa1111 -->",
     ]);
   });
@@ -66,9 +71,11 @@ describe("wordComment", () => {
   ])("picks $alert for a $severity", ({ alert, severity }) => {
     // When/Then - the alert by severity
     expect(
-      wordComment({ blob: BLOB, finding: { ...DRAFT, severity } }).split(
-        "\n"
-      )[0]
+      wordComment({
+        blob: BLOB,
+        commit: HEAD_COMMIT,
+        finding: { ...DRAFT, severity },
+      }).split("\n")[0]
     ).toBe(alert);
   });
 
@@ -84,7 +91,7 @@ describe("wordComment", () => {
     };
 
     // When - wording it
-    const body = wordComment({ blob: BLOB, finding });
+    const body = wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding });
 
     // Then - no facts, and no claim about a sign-off it may still hold
     expect(body.split("\n")).toStrictEqual([
@@ -98,6 +105,7 @@ describe("wordComment", () => {
       "- **To sign the record off,** run `okf verify` and push. The next CI run resolves this thread.",
       ...STEPS.slice(3),
       "",
+      `<!-- okf-commit: ${HEAD_COMMIT} -->`,
       "<!-- okf-check: kb%2Fa.md W101 aaaa1111 -->",
     ]);
   });
@@ -111,7 +119,7 @@ describe("wordComment", () => {
     };
 
     // When - wording it
-    const body = wordComment({ blob: BLOB, finding });
+    const body = wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding });
 
     // Then - marked as changed, by whom, and the text as changed
     expect(body.split("\n").slice(3, 9)).toStrictEqual([
@@ -134,13 +142,14 @@ describe("wordComment", () => {
     };
 
     // When - wording it
-    const body = wordComment({ blob: BLOB, finding });
+    const body = wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding });
 
     // Then - one step, and why there's no other
     expect(body.split("\n").slice(8)).toStrictEqual([
       "",
       "**What to do next:** check the record against `src/a.ts`, then run `okf verify` and push. The next CI run resolves this thread. This repo blocks drafts with `okf.drafts: block`, so the record can't merge as a draft.",
       "",
+      `<!-- okf-commit: ${HEAD_COMMIT} -->`,
       "<!-- okf-check: kb%2Fa.md T001 aaaa1111 -->",
     ]);
   });
@@ -153,8 +162,8 @@ describe("wordComment", () => {
     };
 
     // When/Then - the same comment as with no reason
-    expect(wordComment({ blob: BLOB, finding })).toBe(
-      wordComment({ blob: BLOB, finding: DRAFT })
+    expect(wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding })).toBe(
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding: DRAFT })
     );
   });
 
@@ -163,7 +172,9 @@ describe("wordComment", () => {
     const finding: CheckFinding = { ...DRAFT, severity: "warning" };
 
     // When/Then - the second step says resolving may not be enough
-    expect(wordComment({ blob: BLOB, finding }).split("\n")[11]).toBe(
+    expect(
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding }).split("\n")[11]
+    ).toBe(
       `${STEPS[3] ?? ""} A check run with \`--strict\` still fails until the record is signed off.`
     );
   });
@@ -176,7 +187,9 @@ describe("wordComment", () => {
     };
 
     // When/Then - the text bullet still says what changed
-    expect(wordComment({ blob: BLOB, finding }).split("\n")[7]).toBe(
+    expect(
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding }).split("\n")[7]
+    ).toBe(
       "- **Record text:** unchanged since the base branch; a file the record cites changed on this branch"
     );
   });
@@ -194,7 +207,9 @@ describe("wordComment", () => {
 
     // When/Then - the seconds show which came first
     expect(
-      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding })
+        .split("\n")
+        .slice(5, 7)
     ).toStrictEqual([
       "- **Last sign-off:** October 2, 2026, 15:00:10 UTC, by `human:a`",
       "- **Marked as changed:** October 2, 2026, 15:00:40 UTC",
@@ -210,7 +225,9 @@ describe("wordComment", () => {
 
     // When/Then - the day, and the change's time to the minute
     expect(
-      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding })
+        .split("\n")
+        .slice(5, 7)
     ).toStrictEqual([
       "- **Last sign-off:** October 2, 2026, by `human:a`",
       "- **Marked as changed:** October 3, 2026, 09:05 UTC",
@@ -232,6 +249,7 @@ describe("wordComment", () => {
     // When - wording it
     const body = wordComment({
       blob: BLOB,
+      commit: HEAD_COMMIT,
       diffUrl: (path) => (path === "src/check.ts" ? "https://d" : undefined),
       finding,
     });
@@ -262,7 +280,9 @@ describe("wordComment", () => {
     };
 
     // When/Then - the file as code it can't close, with no link
-    expect(wordComment({ blob: BLOB, finding }).split("\n")[7]).toBe(
+    expect(
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding }).split("\n")[7]
+    ).toBe(
       "- **Record text:** unchanged since the base branch; ``src/`a .ts``, which the record cites, changed on this branch"
     );
   });
@@ -275,7 +295,9 @@ describe("wordComment", () => {
     };
 
     // When/Then - the text bullet names the frontmatter
-    expect(wordComment({ blob: BLOB, finding }).split("\n")[7]).toBe(
+    expect(
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding }).split("\n")[7]
+    ).toBe(
       "- **Record text:** unchanged since the base branch; only its frontmatter changed"
     );
   });
@@ -310,7 +332,9 @@ describe("wordComment", () => {
 
     // When - wording it
     const facts = findings.map((finding) =>
-      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 9)
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding })
+        .split("\n")
+        .slice(5, 9)
     );
 
     // Then - the sign-off, the change and who made it, and the reason whole
@@ -340,7 +364,7 @@ describe("wordComment", () => {
       const finding: CheckFinding = { ...DRAFT, draft: { ...FACTS, reason } };
 
       // When - wording it
-      const body = wordComment({ blob: BLOB, finding });
+      const body = wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding });
 
       // Then - one bullet, its later lines indented, nothing live in it
       expect(body.split("\n").slice(7, 11)).toStrictEqual([
@@ -367,7 +391,9 @@ describe("wordComment", () => {
 
     // When/Then - each as code it can't close, the break a space
     expect(
-      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding })
+        .split("\n")
+        .slice(5, 7)
     ).toStrictEqual([
       "- **Last sign-off:** `soon`, by ``human:a > `x` @b``",
       "- **Marked as changed:** October 3, 2026, 09:05 UTC, by `` `bot` ``",
@@ -387,7 +413,9 @@ describe("wordComment", () => {
 
     // When/Then - both in words, in UTC
     expect(
-      wordComment({ blob: BLOB, finding }).split("\n").slice(5, 7)
+      wordComment({ blob: BLOB, commit: HEAD_COMMIT, finding })
+        .split("\n")
+        .slice(5, 7)
     ).toStrictEqual([
       "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
       "- **Marked as changed:** October 3, 2026, 07:05 UTC",
@@ -401,6 +429,7 @@ describe("wordComment, with comment lines", () => {
     const lines = wordComment({
       blob: BLOB,
       commands: COMMANDS,
+      commit: HEAD_COMMIT,
       finding: DRAFT,
     }).split("\n");
     const step = lines.indexOf(`- **To sign off again,** ${COMMAND_STEP}`);
@@ -422,6 +451,7 @@ describe("wordComment, with comment lines", () => {
     const lines = wordComment({
       blob: BLOB,
       commands: COMMANDS,
+      commit: HEAD_COMMIT,
       finding: { ...DRAFT, severity: "warning" },
     }).split("\n");
     const step = lines.findIndex((line) =>
@@ -439,6 +469,7 @@ describe("wordComment, with comment lines", () => {
       `  ${COMMANDS.leaveDraft}`,
       "  ```",
       "",
+      `<!-- okf-commit: ${HEAD_COMMIT} -->`,
       expect.stringMatching(/^<!-- okf-check: /u),
     ]);
   });
@@ -448,6 +479,7 @@ describe("wordComment, with comment lines", () => {
     const body = wordComment({
       blob: BLOB,
       commands: COMMANDS,
+      commit: HEAD_COMMIT,
       finding: { ...DRAFT, severity: "error" },
     });
     const lines = body.split("\n");
@@ -476,6 +508,7 @@ describe("wordComment, with thread replies", () => {
   const LINES = wordComment({
     blob: BLOB,
     commands: { ...COMMANDS, canReply: true },
+    commit: HEAD_COMMIT,
     finding: { ...DRAFT, severity: "warning" },
   }).split("\n");
 
@@ -513,7 +546,11 @@ describe("isBlockedComment", () => {
     "reads $description as blocked: $expected",
     ({ expected, severity }) => {
       // Given - the comment a run words for the draft
-      const body = wordComment({ blob: BLOB, finding: { ...DRAFT, severity } });
+      const body = wordComment({
+        blob: BLOB,
+        commit: HEAD_COMMIT,
+        finding: { ...DRAFT, severity },
+      });
 
       // When/Then - blocked only for the one-step kind
       expect(isBlockedComment(body)).toBe(expected);
