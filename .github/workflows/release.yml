@@ -34,15 +34,12 @@ jobs:
 
       # Uncached, so the published build never installs from a store another
       # job saved. jj-kit's own pin form, `# <name>@<version>`, which its
-      # Renovate preset reads; jj-kit/pinned-uses 0.1.0 accepts only
-      # `# vX.Y.Z`.
-      # eslint-disable-next-line jj-kit/pinned-uses
+      # Renovate preset reads.
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
         with:
           cache: false
 
       - id: pack
-        # eslint-disable-next-line jj-kit/pinned-uses
         uses: jjloneman/jj-kit/actions/pack-release@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # pack-release@0.1.1
         with:
           build-script: pnpm build
@@ -66,7 +63,6 @@ jobs:
       # Uncached, since this job holds write access and an OIDC token; the
       # whole install, not `install: root`, since the Changesets CLI and the
       # changelog formatter `version-or-release` runs are dev dependencies.
-      # eslint-disable-next-line jj-kit/pinned-uses
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
         with:
           cache: false
@@ -74,7 +70,6 @@ jobs:
       # With pending changesets, opens or updates the rolling version PR,
       # assigned and labeled `🚀 release`; once it's merged, publishes the
       # pack the plan job built, and tags it.
-      # eslint-disable-next-line jj-kit/pinned-uses
       - uses: jjloneman/jj-kit/actions/version-or-release@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # version-or-release@0.2.1
         with:
           assignee: jjloneman
