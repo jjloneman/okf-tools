@@ -48,8 +48,8 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:05:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T01:14:50Z }
 verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
@@ -59,7 +59,7 @@ A bundle's `index.md` repeats each record's title and description on one line, s
 
 ## Decision
 
-As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since [#200], `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts` (since [#222], `src/cli/index-command.ts`[^cli-index-command] and `src/cli/tags.ts`[^cli-tags]):
+As of 2026-12-10, from `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), `src/index-command.ts`[^index-command], `src/tags.ts`[^tags], `src/options.ts` (since [#200], `src/options/index-command.ts`[^options-index-command] and `src/options/tags.ts`[^options-tags]), and `src/cli.ts` (since [#222], `src/cli/index-command.ts`[^cli-index-command] and `src/cli/tags.ts`[^cli-tags]):
 
 - **Only record lines are rewritten:** a top-level list item that opens with a link to a record. Its link text becomes the `title`, escaped, or the file name with none; what follows becomes the `description` on one line, after the separator the line already uses.
   - **A wrapped line is read whole** ([#270]), by `src/index-item.ts`[^index-item]: the lines a formatter such as Prettier wraps it onto, indented under it before any line that ends a paragraph in Markdown (a list item, a heading, a block quote, an HTML comment or fenced code), join it with single spaces, and the separator is read from the joined text, since Prettier can wrap right after it.
@@ -70,7 +70,7 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
     - **Rejected:** counting a line current when its first line alone matches, to keep such a note; that also kept the leftover wrap the issue reports, with no finding.
     - **Rejected:** writing the line wrapped at the formatter's width, which would mean reading `proseWrap` and print width from each repo's Prettier config; the formatter already rewraps a long line.
     - **Rejected:** reading only the first line, as before [#270], which flagged every wrapped line as stale and left its wrap behind when rewriting it.
-    - An unindented (lazy) wrap, a tab under an item indented one space, and a wrapped tag meaning in the tag index aren't read whole; Prettier writes none of the first two.
+    - An unindented (lazy) wrap and a tab under an item indented one space aren't read whole; Prettier writes neither.
   - The target, anything else indented under the line, the frontmatter (such as a root index's `okf_version`), headings, prose, fenced code, and every other line are kept as written.
   - **Rejected:** regenerating the whole index, which would overwrite an index's own prose and headings, out of scope by the issue.
 - **Each run of consecutive record lines is sorted by title, ignoring case, then path**, so a grouped index keeps each record under the heading it's already in.
@@ -94,6 +94,10 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 - **The tag index sits between `<!-- tag-index:start -->` and `<!-- tag-index:end -->`**, the markers safe-fns' own script used, so its index needs no edit to switch.
   - Each tag, sorted, then a link to each of the index's records that carries it, sorted by title.
   - A tag's meaning is kept from the line already there; a tag no record carries stays, with a placeholder line, so the vocabulary never loses one unseen.
+  - **A wrapped tag line is read whole** ([#290]), as a record line is: `src/index-write.ts`[^index-write] joins it with the lines it wraps onto, by `src/index-item.ts`[^index-item]'s rule, before reading the tag and its meaning, since Prettier wraps a long one mid-meaning, right after the dash, or right before it.
+    - A tag line that, joined, reads as `okf index` would write it is kept as written, so `okf index --check` passes on a formatted index; any other is written on one line, its wrap dropped, for the formatter to wrap again, as a stale record line is.
+    - A tag line that reads as one only alone, such as a tag with no meaning above a note indented under it, is read alone, so the tag stays in the vocabulary, as it did before [#290].
+    - A meaning Prettier wraps right before an HTML comment ends there, as a record line's description does, since an HTML comment opening a line ends a paragraph in Markdown.
   - **Rejected:** records sorted by file name, as safe-fns' script did, which would order the tag index differently from the list above it.
   - Malformed markers refuse the index, as `okf init` refuses its own; markers quoted in fenced code don't count.
 - **`okf tags` prints every tag with its record count, sorted by name**, read from frontmatter, so every list layout counts. `--format json` prints `TagsReport`, a public shape with `schemaVersion`.
@@ -117,6 +121,7 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 - [#247], which dropped a gone line only where this index would list its record
 - [#256], which made every command find a path's index by one rule, over the indexes the bundle holds
 - [#270], which read a wrapped record line with the lines it wraps onto
+- [#290], which read a wrapped tag line in the tag index the same way
 - [How a record's tags are laid out](tags-layout.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 
@@ -153,3 +158,4 @@ As of 2026-12-03, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 [#247]: https://github.com/jjloneman/okf-tools/issues/247
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
 [#270]: https://github.com/jjloneman/okf-tools/issues/270
+[#290]: https://github.com/jjloneman/okf-tools/issues/290
