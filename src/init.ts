@@ -22,6 +22,7 @@ import type { Output } from "./output.ts";
 import type { Skill } from "./skills.ts";
 
 import { findBlock, writeBlock } from "./agent-block.ts";
+import { answerRefusal } from "./cli/run-command.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { findRepoRoot } from "./git.ts";
 import { GITATTRIBUTES_PATH } from "./gitattributes.ts";
@@ -165,16 +166,8 @@ export function runInit(params: {
   const { args, output } = params;
   const parsed = parseInitArgs(args);
 
-  if (parsed.kind === "help") {
-    output.info(INIT_USAGE);
-
-    return EXIT_CODES.ok;
-  }
-
-  if (parsed.kind === "invalid") {
-    output.error(`${parsed.message}\n\n${INIT_USAGE}`);
-
-    return EXIT_CODES.failure;
+  if (parsed.kind !== "options") {
+    return answerRefusal({ output, refusal: parsed, usage: INIT_USAGE });
   }
 
   try {

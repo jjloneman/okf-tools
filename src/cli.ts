@@ -3,6 +3,7 @@ import type { ExitCode } from "./exit-codes.ts";
 import type { ParsedCommand } from "./options/index.ts";
 import type { Output, Program } from "./output.ts";
 
+import { answerRefusal } from "./cli/run-command.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { OKF_USAGE, parseCommand } from "./options/index.ts";
 import { createOutput, describeError } from "./output.ts";
@@ -113,16 +114,8 @@ async function dispatch(params: DispatchParams): Promise<ExitCode> {
   const parsed: ParsedCommand =
     program === "okf-verify" ? { args, kind: "verify" } : parseCommand(args);
 
-  if (parsed.kind === "help") {
-    output.info(OKF_USAGE);
-
-    return EXIT_CODES.ok;
-  }
-
-  if (parsed.kind === "invalid") {
-    output.error(`${parsed.message}\n\n${OKF_USAGE}`);
-
-    return EXIT_CODES.failure;
+  if (parsed.kind === "help" || parsed.kind === "invalid") {
+    return answerRefusal({ output, refusal: parsed, usage: OKF_USAGE });
   }
 
   if (parsed.kind === "version") {

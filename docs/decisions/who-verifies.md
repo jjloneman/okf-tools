@@ -27,8 +27,9 @@ sources:
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:10:38Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T01:09:27Z }
 verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
+x-okf-restamp-reason: "a cited file changed for #294 to answer okf guide's and okf init's usage errors with answerRefusal, in nothing this record describes"
 ---
 
 # Who verifies a record

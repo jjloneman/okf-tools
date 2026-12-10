@@ -13,6 +13,7 @@
 import type { ExitCode } from "./exit-codes.ts";
 import type { Output } from "./output.ts";
 
+import { answerRefusal } from "./cli/run-command.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { GUIDE_USAGE, parseGuideArgs } from "./options/guide.ts";
 import { OWNED_RESTAMP_EXCEPTIONS } from "./restamp-exceptions.ts";
@@ -116,16 +117,8 @@ export function runGuide(params: {
   const { args, output } = params;
   const parsed = parseGuideArgs(args);
 
-  if (parsed.kind === "help") {
-    output.info(GUIDE_USAGE);
-
-    return EXIT_CODES.ok;
-  }
-
-  if (parsed.kind === "invalid") {
-    output.error(`${parsed.message}\n\n${GUIDE_USAGE}`);
-
-    return EXIT_CODES.failure;
+  if (parsed.kind !== "guide") {
+    return answerRefusal({ output, refusal: parsed, usage: GUIDE_USAGE });
   }
 
   output.data(GUIDE);

@@ -1,6 +1,7 @@
 /*
  * The steps every runner in `src/cli/` shares, so a change to how a usage
- * error reads, or to how a failure prints, is made once.
+ * error reads, or to how a failure prints, is made once; `okf guide`,
+ * `okf init` and `run`, which have no runner, answer a refusal here too.
  *
  * - It imports only types beside `exit-codes.ts` and `output.ts`, so a
  *   runner that builds no context, such as `okf merge-driver`'s, loads no
