@@ -45,8 +45,8 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:24:47Z }
+verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
 ---
 
 # How a record is signed off from GitHub
@@ -150,6 +150,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - Whether the GitHub mobile app can start a manual run with inputs is unchecked; the comment command covers the phone either way.
 - Every comment on an issue or pull request starts a run of the caller, whose job is skipped unless it's a command; a command from a known account who isn't a signer starts a job that mints the app's token, then only prints why.
 - Between a caller adding `issue_comment` and running an `okf-version` that has the command, a command does nothing: an older `okf sign-off` exits `0` for any event but `workflow_dispatch`.
+- `okf-check.yml`'s `sign-off-comment` input lists a pull request's drafts in one comment, with the `/okf verify` lines to post and who can (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)).
 
 ## Links
 
@@ -164,6 +165,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#228] — the pull request that built it, where the owner asked for its actions to be pinned by SHA.
 - [#233] — the first real run's empty client ID, which settled that the caller passes the secrets by name.
 - [#257] — the end-to-end run on a scratch pull request, once a release has the API commit.
+- [#302] — the comment that lists the drafts and the lines to post.
 - [#295] — a reply in a draft's review thread, and tying a sign-off to the commit its comment was written for, moved out of [#226].
 - [Reuse workflows] — GitHub's page on passing secrets to a reusable workflow, read on 2026-12-02.
 - [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
@@ -202,5 +204,6 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [#233]: https://github.com/jjloneman/okf-tools/issues/233
 [#257]: https://github.com/jjloneman/okf-tools/issues/257
 [#295]: https://github.com/jjloneman/okf-tools/issues/295
+[#302]: https://github.com/jjloneman/okf-tools/issues/302
 [Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
 [probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716

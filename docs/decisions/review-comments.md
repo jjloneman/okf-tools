@@ -37,8 +37,8 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:56:33Z }
+verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
 ---
 
 # How okf-check.yml posts drafts as review comments
@@ -106,6 +106,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
     - **Rejected:** linking in the annotations too, which print as plain text.
   - **What to do next, pick one**, each step opening with its goal:
     - **To sign off again**, check the record against the cited files the branch changed, then run `okf verify` and push; the next CI run resolves the thread.
+      - Under `sign-off-comment: true`, with someone in `okf.signers`, the step also gives the record's `/okf verify <path>` line to post on the conversation (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)).
     - **To leave the record as a draft**, reply with `📝 Leaving this record as a draft on purpose.`, set in a code block to copy, adding why if it helps, then resolve the thread, which stays resolved until the record changes again.
       - **Rejected:** `🚫 Intentionally leaving this record unverified.`, the owner's first wording on #203, and the same with "unsigned": 🚫 reads as blocked, the opposite of letting a record through; a re-stamped record still holds its old sign-off, so "unsigned" isn't quite true; and "draft" is the word the heading, the summary and the record's own `status` use.
       - The line is short, since the GitHub mobile app cuts a long line in a code block off at the screen's edge, as the owner saw on PR #206 on 2026-11-29.
@@ -153,7 +154,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
   - **Rejected:** inline `actions/github-script` steps, which the first version used. The owner asked in review on PR #147 for them to be extracted: code in a workflow's YAML isn't linted, typechecked, or tested, so it sits outside the 100% coverage gate every other line of the repo meets, and a reviewer reads it without tests beside it.
   - That holds for every workflow in this repo, as AGENTS.md's CI section says: a `run` step holds only calls and the plumbing between them, and logic goes in a tested command or script.
   - **Rejected:** checking out okf-tools at the workflow's own commit to run a script file, which needs a SHA GitHub doesn't clearly expose to a called workflow, and leaves the script untested.
-- **This repo opts in**[^ci-yml], with a ruleset[^ruleset] that already blocks a merge while a thread is unresolved, so a draft merges only once the owner has resolved its thread.
+- **This repo opts in**[^ci-yml], to the sign-off comment too, with a ruleset[^ruleset] that already blocks a merge while a thread is unresolved, so a draft merges only once the owner has resolved its thread.
 
 ## Why
 
@@ -177,6 +178,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 - [PR #201][#201] — where the owner said a draft's comment was hard to read.
 - [#203] — the five versions tried, and the layout chosen.
 - [PR #206][#206] — where the reply line was reworded, and the mobile app's cut-off line seen.
+- [#302] — the sign-off comment, and the `/okf verify` line in each thread.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
@@ -205,3 +207,4 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 [#201]: https://github.com/jjloneman/okf-tools/pull/201
 [#203]: https://github.com/jjloneman/okf-tools/issues/203
 [#206]: https://github.com/jjloneman/okf-tools/pull/206
+[#302]: https://github.com/jjloneman/okf-tools/issues/302

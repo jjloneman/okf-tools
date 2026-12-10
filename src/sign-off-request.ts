@@ -91,6 +91,32 @@ export type SignOffRequest = {
  */
 const COMMAND = /^\/okf verify(?=[\t ]|$)/iu;
 
+/**
+ * Write the `/okf verify` line that asks to sign one record off, for a
+ * comment to give in a code block, or nothing when the line wouldn't read
+ * back as that record alone, as a path with a comma, a backtick, a line
+ * break or edge spaces wouldn't.
+ *
+ * - A path with an invisible format character, such as a bidi override, or
+ *   a line or paragraph separator, gets none either, since the code block
+ *   would show it as some other path.
+ *
+ * @example formatVerifyCommand("docs/a.md") // "/okf verify docs/a.md"
+ */
+export function formatVerifyCommand(path: string): string | undefined {
+  // Read back as `readCommentAsk` reads what follows the command.
+  const requested = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}`]/u.test(path)
+    ? undefined
+    : readRequestedPaths(dropBackticks(` ${path}`));
+
+  return requested?.isOk === true &&
+    requested.value !== "all" &&
+    requested.value.length === 1 &&
+    requested.value[0] === path
+    ? `/okf verify ${path}`
+    : undefined;
+}
+
 /** Read what a run's event asks, by the job's environment. */
 export function readSignOffAsk(
   env: Readonly<Record<string, string | undefined>>

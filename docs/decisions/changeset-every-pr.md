@@ -21,8 +21,8 @@ sources:
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, the ruleset that protects main
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:56:33Z }
+verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
 ---
 
 # Why every PR adds a changeset

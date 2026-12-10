@@ -28,7 +28,7 @@ describe("run as okf review-comments", () => {
     // Then - its own usage on stdout
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos.join("\n")).toContain(
-      "[okf] usage: okf review-comments <file>"
+      "[okf] usage: okf review-comments [--sign-off-comment] <file>"
     );
   });
 

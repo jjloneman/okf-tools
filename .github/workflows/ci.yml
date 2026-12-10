@@ -75,6 +75,7 @@ jobs:
     uses: ./.github/workflows/okf-check.yml
     with:
       review-comments: true
+      sign-off-comment: true
       strict: true
 
   package:

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import type { RunOptions } from "#test/sign-off";
@@ -15,6 +18,7 @@ import {
 } from "#test/sign-off";
 
 import { EXIT_CODES } from "./exit-codes.ts";
+import { formatVerifyCommand, readSignOffAsk } from "./sign-off-request.ts";
 
 /** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
@@ -315,5 +319,65 @@ describe("runSignOff, for a comment", () => {
     expect(HARNESS.commits).toHaveLength(1);
     expect(HARNESS.errors).toHaveLength(1);
     expect(HARNESS.errors[0]).toMatch(/^Couldn't react to the comment: /u);
+  });
+});
+
+describe("formatVerifyCommand", () => {
+  /** Read a comment's line back as a new comment's run reads it. */
+  function readBack(line: string): unknown {
+    const folder = mkdtempSync(path.join(tmpdir(), "okf-ask-"));
+    const eventPath = path.join(folder, "event.json");
+
+    try {
+      writeFileSync(eventPath, JSON.stringify(commentEvent({ body: line })));
+
+      const ask = readSignOffAsk({
+        GITHUB_EVENT_NAME: "issue_comment",
+        GITHUB_EVENT_PATH: eventPath,
+      });
+
+      return ask.isOk && ask.value.kind === "sign"
+        ? ask.value.request.requested
+        : ask;
+    } finally {
+      rmSync(folder, { force: true, recursive: true });
+    }
+  }
+
+  test.each([
+    "kb/a.md",
+    "kb/My Notes.md",
+    "kb/@ann.md",
+    "kb/ünïcode.md",
+    "kb/all.md",
+  ])("writes a line for %j that reads back as it", (record) => {
+    // When - writing the line
+    const line = formatVerifyCommand(record);
+
+    // Then - the command, which a comment's run reads as that record alone
+    expect(line).toBe(`/okf verify ${record}`);
+    expect(readBack(line ?? "")).toStrictEqual({
+      isOk: true,
+      value: [record],
+    });
+  });
+
+  test.each([
+    { description: "a comma", record: "kb/a,b.md" },
+    { description: "a backtick", record: "kb/a`b.md" },
+    { description: "a line break", record: "kb/a\nb.md" },
+    { description: "a tab", record: "kb/a\tb.md" },
+    { description: "a bidi override", record: "kb/a‮b.md" },
+    { description: "a zero-width space", record: "kb/a​b.md" },
+    { description: "a line separator", record: "kb/a b.md" },
+    { description: "a paragraph separator", record: "kb/a b.md" },
+    { description: "a leading space", record: " kb/a.md" },
+    { description: "a trailing space", record: "kb/a.md " },
+    { description: "a leading ./", record: "./kb/a.md" },
+    { description: "the word all", record: "ALL" },
+    { description: "nothing", record: "" },
+  ])("writes none for a path with $description", ({ record }) => {
+    // When/Then - nothing, since it wouldn't read back as the record
+    expect(formatVerifyCommand(record)).toBeUndefined();
   });
 });

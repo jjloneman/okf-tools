@@ -1,7 +1,8 @@
 /*
  * The GitHub calls `okf review-comments` and `okf sign-off` make, over
  * `@octokit/core`; `github-contents.ts` holds the file reads and the
- * commit, and `github-comments.ts` the conversation's comment and reaction.
+ * commit, `github-files.ts` the changed files, and `github-comments.ts` the
+ * conversation's comments and reaction.
  *
  * - Every call returns an `Outcome`: Octokit throws on an error status or
  *   a GraphQL error, and each throw becomes a reason.
@@ -11,16 +12,23 @@
  */
 import { Octokit } from "@octokit/core";
 
-import type { CommentReaction } from "./github-comments.ts";
+import type { CommentReaction, PullComment } from "./github-comments.ts";
 import type { BranchCommit, RepoFile } from "./github-contents.ts";
+import type { ChangedFiles } from "./github-files.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { createCommentReaction, createPullComment } from "./github-comments.ts";
+import {
+  createCommentReaction,
+  createPullComment,
+  listPullComments,
+  updatePullComment,
+} from "./github-comments.ts";
 import {
   createBranchCommit,
   readBranchCommit,
   readRepoFile,
 } from "./github-contents.ts";
+import { listChangedFiles } from "./github-files.ts";
 import { readArray, readPath } from "./json.ts";
 import { describeError } from "./output.ts";
 
@@ -58,8 +66,11 @@ export type GitHubClient = {
    */
   createPullComment: (body: string) => Promise<Outcome<void>>;
 
-  /** List each changed file's blob. @example `client.listFiles()` */
-  listFiles: () => Promise<Outcome<Map<string, string>>>;
+  /** List the changed files' blobs. @example `client.listFiles()` */
+  listFiles: () => Promise<Outcome<ChangedFiles>>;
+
+  /** List the conversation's comments. @example `client.listPullComments()` */
+  listPullComments: () => Promise<Outcome<PullComment[]>>;
 
   /**
    * Read the commit a branch is at now, matched exactly.
@@ -119,6 +130,13 @@ export type GitHubClient = {
    * @example `client.updateComment({ body: "…", commentId: 7 })`
    */
   updateComment: (edit: CommentEdit) => Promise<Outcome<void>>;
+
+  /**
+   * Replace a conversation comment's text.
+   *
+   * @example `client.updatePullComment({ body: "…", commentId: 7 })`
+   */
+  updatePullComment: (edit: CommentEdit) => Promise<Outcome<void>>;
 };
 
 /** Which pull request the client works on, and how it reaches GitHub. */
@@ -200,12 +218,6 @@ type NewComment = {
   path: string;
 };
 
-/** GitHub lists at most 3,000 files of a pull request: 30 pages. */
-const MAX_FILE_PAGES = 30;
-
-/** The page size GitHub's lists take at most. */
-const PAGE_SIZE = 100;
-
 /** The mutation that resolves a review thread. */
 const RESOLVE_MUTATION = /* GraphQL */ `
   mutation ($id: ID!) {
@@ -278,7 +290,8 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
       attempt(() => createFileComment({ comment, session })),
     createPullComment: (body) =>
       attempt(() => createPullComment({ body, session })),
-    listFiles: () => attempt(() => listFiles(session)),
+    listFiles: () => attempt(() => listChangedFiles(session)),
+    listPullComments: () => attempt(() => listPullComments(session)),
     readBranchCommit: (branch) =>
       attempt(() => readBranchCommit({ branch, session })),
     readFile: ({ path, ref }) =>
@@ -292,6 +305,8 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
     resolveThread: (threadId) =>
       attempt(() => resolveThread({ session, threadId })),
     updateComment: (edit) => attempt(() => updateComment({ edit, session })),
+    updatePullComment: ({ body, commentId }) =>
+      attempt(() => updatePullComment({ body, commentId, session })),
   };
 }
 
@@ -390,36 +405,6 @@ function describeGraphqlError(params: {
   const kind = isMutation ? "mutation" : "query";
 
   return `GraphQL ${kind} failed: ${messages.join("; ")}`;
-}
-
-/**
- * List each file the pull request changes, with its blob at the head.
- *
- * - GitHub gives no blob for a file it can't diff, such as one too large;
- *   no comment can be made on it either, so it's left out.
- */
-async function listFiles(session: Session): Promise<Map<string, string>> {
-  const { number, owner, repo } = session.target;
-  const files = new Map<string, string>();
-
-  for (let page = 1; page <= MAX_FILE_PAGES; page += 1) {
-    const { data } = await session.octokit.request(
-      "GET /repos/{owner}/{repo}/pulls/{pull_number}/files",
-      { owner, page, per_page: PAGE_SIZE, pull_number: number, repo }
-    );
-
-    for (const { filename, sha } of data) {
-      if (typeof sha === "string") {
-        files.set(filename, sha);
-      }
-    }
-
-    if (data.length < PAGE_SIZE) {
-      break;
-    }
-  }
-
-  return files;
 }
 
 /** Read a user's access to the repo, as GitHub's legacy base roles. */

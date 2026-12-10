@@ -1,0 +1,133 @@
+---
+type: Decision
+title: How okf-check.yml keeps a sign-off comment on the pull request
+description: "With `sign-off-comment: true`, `okf review-comments --sign-off-comment` keeps one comment on a same-repo pull request's conversation, posted by the workflow's `GITHUB_TOKEN`, that lists each draft record with where it stands and gives `/okf verify all` to post, with who can, read from `okf.signers` on the default branch; it adds to the review threads, which `/okf verify` signs by, and each thread gives its record's own `/okf verify <path>` line."
+tags:
+  - comments
+  - github-actions
+  - okf-check
+  - okf-review-comments
+  - okf-sign-off
+  - pull-requests
+  - verification
+sources:
+  - id: config
+    resource: ../../src/config.ts
+    title: src/config.ts, which lists okf.signers
+  - id: github-comments
+    resource: ../../src/github-comments.ts
+    title: src/github-comments.ts, the comments on the conversation
+  - id: github-files
+    resource: ../../src/github-files.ts
+    title: src/github-files.ts, the changed files and which are removed
+  - id: okf-check-yml
+    resource: ../../.github/workflows/okf-check.yml
+    title: .github/workflows/okf-check.yml, the reusable workflow
+  - id: review-comments
+    resource: ../../src/review-comments.ts
+    title: src/review-comments.ts, the okf review-comments command
+  - id: review-plan
+    resource: ../../src/review-plan.ts
+    title: src/review-plan.ts, each review comment's text
+  - id: sign-off-comment
+    resource: ../../src/sign-off-comment.ts
+    title: src/sign-off-comment.ts, the comment's plan and text
+  - id: sign-off-plan
+    resource: ../../src/sign-off-plan.ts
+    title: src/sign-off-plan.ts, which records a run signs
+  - id: sign-off-request
+    resource: ../../src/sign-off-request.ts
+    title: src/sign-off-request.ts, which writes a record's /okf verify line
+status: stable
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:45:11Z }
+verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
+---
+
+# How okf-check.yml keeps a sign-off comment on the pull request
+
+`/okf verify` signs a pull request's drafts off from a comment (see [How a record is signed off from GitHub](sign-off-from-github.md)), but nothing on the pull request said so: a reviewer had to know the command, type a record's path by hand, and know which records a comment could sign. [#302] asked for one comment, kept up to date, that lists them and says how.
+
+## Decision
+
+As of 2026-12-10, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/review-comments.ts`[^review-comments] and `src/sign-off-comment.ts`[^sign-off-comment]:
+
+- **An input of `okf-check.yml`, `sign-off-comment`, off by default, which needs `review-comments: true`**, and passes `--sign-off-comment` to `okf review-comments`[^okf-check-yml].
+  - The comments job already reads the threads and runs on the pull request's every push, the sign-off commit's included, so the comment follows each change with no new job or trigger.
+  - **Rejected:** an input of `okf-sign-off.yml`. That workflow runs only when someone asks to sign, so the comment would never appear before the first command, which is when it's needed.
+- **It's posted with the workflow's `GITHUB_TOKEN`, as `github-actions[bot]`**, as the review comments are, so it needs no permission they don't, as the owner chose on [#302].
+  - A repo that never set up `okf-sign-off.yml` with `commands: true` should leave `okf.signers` empty, or not turn the comment on: with no one in `okf.signers`, the comment gives the terminal step alone, but with anyone named it asks for a `/okf verify` comment that nothing would answer.
+  - **Rejected:** the sign-off app's token, which only `okf-sign-off.yml`'s environment holds, so `okf-check.yml` would need its secrets on every pull request run, including runs from branches the environment exists to keep them from.
+- **It adds to the review threads, and never replaces them**, as the owner chose on [#302]: `/okf verify` signs only a record with an open draft thread whose marker names its text at the head, edited by no one but the bot[^sign-off-plan], so the thread is what a sign-off checks, and resolving one is how a draft is left as a draft on purpose.
+- **A pull request from a fork gets no comment**, as it gets no review threads, since its token can't write; the owner chose on [#302] to document that rather than work around it.
+- **Each record is listed once, by path, linked to its file in the diff**, and says where it stands[^sign-off-comment]:
+  - **ready to sign off here**, "needs a sign-off" or "needs a new sign-off: it changed after its last one", when its thread is open, trusted and names its blob at the head, by the same test `/okf verify` signs by;
+  - **left as a draft** when that thread is resolved, saying to unresolve it first to sign it off from here, since `/okf verify all` skips it;
+  - **can't be signed off from this conversation** when it has no current thread, as for a draft the pull request doesn't change, with the terminal step;
+  - **✅ no longer a draft**, or **no longer in this pull request**, for a record an earlier run reported, so the list shows what was done; a record is no longer in the pull request once its diff doesn't hold it, or GitHub lists it as removed, since a removed file's blob is the base branch's[^github-files].
+  - A record under `okf.drafts: block` adds that it can't merge until it's signed off.
+  - A test plans `/okf verify all` against the comment's own states, across every way a thread can stand, and checks they agree, so the comment never offers a record the command would refuse.
+- **It gives the command to post**, in a code block to copy, only when someone in `okf.signers` on the default branch could post it[^config]:
+  - `/okf verify all`, then a line saying each record's own line is in its review comment;
+  - **who can**, each login set as code so no one is mentioned, and that they need write access;
+  - the terminal step, `okf verify` and push, last;
+  - with no one in `okf.signers`, the terminal step alone, since a command no one may post would only be refused.
+  - It reads `okf.signers` at the default branch's commit, as `okf sign-off` does, never the pull request's, so a pull request can't change who the comment names.
+- **Each review thread gives its own record's `/okf verify <path>` line too**, in a code block under its sign-off step, saying to post it as a new comment on the conversation, not a reply, as the owner chose on [#302][^review-plan].
+  - Only under `--sign-off-comment`, and only with someone in `okf.signers`, so a repo that never turned the command on isn't told to use it.
+  - The line is written only when the comment command reads it back as that record alone[^sign-off-request]: a path with a comma, a backtick, a control character, white space at either end, or the word `all` gets no line, and the step says to run `okf verify`.
+  - A resolved thread's report drops its steps, so the line goes with them.
+  - When `okf.signers` can't be read, a thread for the record's current text keeps its wording, rather than flip between runs: `/okf verify` refuses a thread edited after the command was posted, so a rewording would refuse a pending command.
+  - **Rejected for now:** a reply in the thread that signs it off, which GitHub runs from the merge ref the environment refuses (see [#295]), and a command that leaves a record as a draft, filed as [#303].
+- **One comment for each pull request, edited in place**: a later run finds it by its hidden marker, `<!-- okf-check: sign-off-comment -->`, on its last line, in the newest comment by the bot that holds it, reading every page of the conversation's comments, so no one else's comment can stand in for it[^github-comments].
+  - It's first posted once a draft the pull request changes is reported, and never on one that never had any; a draft it doesn't change, such as a record in scope for citing a changed file, is listed once there's a comment, but posts none on its own.
+  - **The threads it lists are the run's own, after its actions**: those it read at the start, with each post, edit and resolve GitHub took applied, never read back, since a read right after a write can miss the thread just posted[^sign-off-comment].
+  - **Once nothing is waiting**, it says so with a ✅, the commit it checked, linked, and when, in words to the minute in UTC, and keeps the rows that say what happened to each record.
+  - A run that would change only that time leaves the comment alone, so a quiet push doesn't edit it.
+  - The rows are cut at 60,000 characters, under GitHub's limit of 65,536, with a line counting the rest, so the marker is never lost.
+  - A comment that can't be read or posted prints why and leaves the run passing, as a review comment GitHub refuses does.
+
+## Why
+
+- A reviewer on a phone can sign the drafts off by copying one line, without knowing the command or a path.
+- Keeping the threads as what a sign-off checks means the comment adds no new way to sign something that wasn't reviewed.
+
+## Consequences
+
+- A caller turns it on with `sign-off-comment: true` beside `review-comments: true`, and needs a version of okf-tools with `okf review-comments --sign-off-comment`.
+- This repo's own pull requests run it first, as `ci.yml`'s `okf` job calls `okf-check.yml` from the same commit.
+
+## Links
+
+- [#302] — the issue: the comment, its identity, the threads kept, forks, and the line in each thread.
+- [#210] — the tracker for signing off from GitHub.
+- [#207] — the approve step, a non-required check.
+- [#295] — a reply in a thread that signs it off, out of scope here.
+- [#303] — a command that leaves a record as a draft, filed from [#302].
+- [#208] — a dashboard of drafts across pull requests, out of scope here.
+- [How a record is signed off from GitHub](sign-off-from-github.md) — what `/okf verify` signs.
+- [How okf-check.yml posts drafts as review comments](review-comments.md) — the threads it lists.
+
+[^okf-check-yml]: `.github/workflows/okf-check.yml`, the reusable workflow.
+
+[^review-comments]: `src/review-comments.ts`, the `okf review-comments` command.
+
+[^sign-off-comment]: `src/sign-off-comment.ts`, the comment's plan and text.
+
+[^sign-off-plan]: `src/sign-off-plan.ts`, which records a run signs.
+
+[^config]: `src/config.ts`, which lists `okf.signers`.
+
+[^review-plan]: `src/review-plan.ts`, each review comment's text.
+
+[^sign-off-request]: `src/sign-off-request.ts`, which writes a record's `/okf verify` line.
+
+[^github-comments]: `src/github-comments.ts`, the comments on the conversation.
+
+[^github-files]: `src/github-files.ts`, the changed files and which are removed.
+
+[#207]: https://github.com/jjloneman/okf-tools/issues/207
+[#208]: https://github.com/jjloneman/okf-tools/issues/208
+[#210]: https://github.com/jjloneman/okf-tools/issues/210
+[#295]: https://github.com/jjloneman/okf-tools/issues/295
+[#302]: https://github.com/jjloneman/okf-tools/issues/302
+[#303]: https://github.com/jjloneman/okf-tools/issues/303

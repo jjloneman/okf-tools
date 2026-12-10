@@ -1,166 +1,28 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+
+import type { FakeAnswer } from "#test/review-run";
 
 import { useOutput } from "#test/output";
 import { BLOB, DRAFT, reviewThreadNode } from "#test/review";
-
-import type { Fetch } from "./github-client.ts";
+import {
+  API,
+  HEAD,
+  NOW,
+  PULLS,
+  threadsPage,
+  useReviewRun,
+} from "#test/review-run";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runReviewComments } from "./review-comments.ts";
 import { wordComment } from "./review-plan.ts";
 
-/** How the fake answers one request: a status and a body, or a throw. */
-type FakeAnswer =
-  | {
-      /** The body, as JSON unless a string. @example `{ data: {} }` */
-      body?: unknown;
-
-      /** The HTTP status. @example 200 */
-      status?: number;
-    }
-  | Error;
-
-/** One request the fake `fetch` received. */
-type FakeRequest = {
-  /** Its JSON body, parsed. @example `{ body: "…" }` */
-  body: unknown;
-
-  /** Its method. @example "POST" */
-  method: string;
-
-  /** Its URL. @example "https://api.github.com/graphql" */
-  url: string;
-};
-
-/** GitHub's REST API root. */
-const API = "https://api.github.com";
-
-/** The pull request's answer, its head where the event says. */
-const HEAD: FakeAnswer = { body: { head: { sha: "head1" } } };
-
-/** The REST path of the fabricated pull request's comments and files. */
-const PULLS = `${API}/repos/acme/kb/pulls`;
-
 /** The lines each run prints, emptied before each test, and their output. */
 const { data, errors, infos, output } = useOutput();
 
-/** A scratch folder for the drafts and event files, made before each test. */
-let folder: string;
-
-beforeEach(() => {
-  folder = mkdtempSync(path.join(tmpdir(), "okf-review-"));
-});
-
-afterEach(() => {
-  rmSync(folder, { force: true, recursive: true });
-});
-
-/**
- * Run `okf review-comments` against a fake GitHub, which answers each
- * request in turn from the list, and return the requests.
- */
-async function runAgainst(params: {
-  /** GitHub's answers, in the order it gets the requests. @example `[HEAD]` */
-  answers: FakeAnswer[];
-
-  /** What the drafts file holds. @example `[DRAFT]` */
-  drafts?: unknown;
-
-  /** The job's environment, over a token and repo. @example `{}` */
-  env?: Record<string, string | undefined>;
-
-  /** The event the run is for. @example `{ push: {} }` */
-  event?: unknown;
-}): Promise<{
-  /** The exit code the run returned. @example 0 */
-  code: number;
-
-  /** The requests the fake GitHub received. @example [] */
-  requests: FakeRequest[];
-}> {
-  const {
-    answers,
-    drafts = [DRAFT],
-    event = { pull_request: { head: { sha: "head1" }, number: 5 } },
-  } = params;
-  const draftsFile = path.join(folder, "drafts.json");
-  const eventFile = path.join(folder, "event.json");
-  const queue = [...answers];
-  const requests: FakeRequest[] = [];
-
-  writeFileSync(draftsFile, JSON.stringify(drafts));
-  writeFileSync(eventFile, JSON.stringify(event));
-
-  const fetch: Fetch = (input, init) => {
-    const body = init?.body;
-
-    requests.push({
-      body: typeof body === "string" ? (JSON.parse(body) as unknown) : body,
-      method: init?.method ?? "GET",
-      url: input instanceof Request ? input.url : String(input),
-    });
-
-    const answer = queue.shift() ?? { status: 500 };
-
-    if (answer instanceof Error) {
-      return Promise.reject(answer);
-    }
-
-    const { body: answerBody, status = 200 } = answer;
-
-    return Promise.resolve(
-      new Response(
-        typeof answerBody === "string" || answerBody === undefined
-          ? (answerBody ?? "")
-          : JSON.stringify(answerBody),
-        { headers: { "content-type": "application/json" }, status }
-      )
-    );
-  };
-  const code = await runReviewComments({
-    draftsFile,
-    env: {
-      GITHUB_EVENT_PATH: eventFile,
-      GITHUB_REPOSITORY: "acme/kb",
-      GITHUB_TOKEN: "t",
-      ...params.env,
-    },
-    fetch,
-    output,
-  });
-
-  return { code, requests };
-}
-
-/** A GraphQL answer holding one page of review threads. */
-function threadsPage(params: {
-  /** The next page's cursor, when there is one. @example "c1" */
-  cursor?: string;
-
-  /** The page's thread nodes. @example `[reviewThreadNode({})]` */
-  nodes: unknown[];
-}): FakeAnswer {
-  return {
-    body: {
-      data: {
-        repository: {
-          pullRequest: {
-            reviewThreads: {
-              nodes: params.nodes,
-              pageInfo: {
-                endCursor: params.cursor ?? null,
-                hasNextPage: params.cursor !== undefined,
-              },
-            },
-          },
-        },
-      },
-    },
-  };
-}
+/** The fake GitHub's runner, and each test's scratch folder. */
+const { folder, runAgainst } = useReviewRun(output);
 
 describe("runReviewComments", () => {
   test("posts, edits and resolves, reading every page", async () => {
@@ -278,15 +140,17 @@ describe("runReviewComments", () => {
       description: "the job's server, its trailing slash dropped",
       host: "https://ghe.test",
       serverUrl: "https://ghe.test/",
+      status: "modified",
     },
     {
-      description: "github.com, when it's blank",
+      description: "github.com, when it's blank, for a source it removes",
       host: "https://github.com",
       serverUrl: "",
+      status: "removed",
     },
   ])(
     "links a draft's cited sources into the diff, on $description",
-    async ({ host, serverUrl }) => {
+    async ({ host, serverUrl, status }) => {
       // Given - a draft naming a source the pull request changes, beside an
       // entry that isn't a source
       const drafts = [
@@ -302,7 +166,7 @@ describe("runReviewComments", () => {
         {
           body: [
             { filename: "kb/a.md", sha: BLOB },
-            { filename: "src/a.ts", sha: "cccc" },
+            { filename: "src/a.ts", sha: "cccc", status },
           ],
         },
         { body: { id: 9 } },
@@ -526,9 +390,11 @@ describe("runReviewComments", () => {
   test("fails on a drafts file it can't read", async () => {
     // When - naming a file that doesn't exist
     const code = await runReviewComments({
-      draftsFile: path.join(folder, "missing.json"),
+      draftsFile: path.join(folder(), "missing.json"),
       env: {},
       fetch: () => Promise.reject(new Error("unused")),
+      isSignOffComment: false,
+      now: NOW,
       output,
     });
 
