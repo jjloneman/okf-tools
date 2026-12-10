@@ -37,9 +37,10 @@ sources:
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:41Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+x-okf-restamp-reason: src/cli/status.ts, src/frontmatter/read.ts and 4 more cited files changed in the move to jj-kit's lint rules and pins
 ---
 
 # How okf status reports a bundle's trust state

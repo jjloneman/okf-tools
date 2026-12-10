@@ -38,9 +38,10 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, which writes a record's /okf verify line
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:23:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
 verified: { by: human:jjloneman, at: 2026-12-10T06:01:45Z }
+x-okf-restamp-reason: src/config.ts, .github/workflows/okf-check.yml and 5 more cited files changed in the move to jj-kit's lint rules and pins
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request

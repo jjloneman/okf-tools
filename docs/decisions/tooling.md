@@ -22,8 +22,8 @@ sources:
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:56:33Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:35Z }
 verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
 ---
 

@@ -49,7 +49,7 @@ sources:
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:46:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:35Z }
 ---
 
 # How okf-tools takes its tooling from jj-kit

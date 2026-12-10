@@ -36,9 +36,10 @@ sources:
   - id: sign-off-diff
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+x-okf-restamp-reason: src/diff.ts, src/git.ts and 5 more cited files changed in the move to jj-kit's lint rules and pins
 ---
 
 # What a re-verification shows as changed

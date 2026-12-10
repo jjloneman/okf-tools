@@ -30,9 +30,10 @@ sources:
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:37Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+x-okf-restamp-reason: src/frontmatter/format.ts, src/frontmatter/sources.ts, src/house-rules.ts changed
 ---
 
 # What okf check --fix fixes, and how it writes

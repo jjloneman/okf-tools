@@ -30,9 +30,10 @@ sources:
   - id: options-hook
     resource: ../../src/options/hook.ts
     title: src/options/hook.ts, okf hook's usage
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+x-okf-restamp-reason: src/check-read.ts, src/cli/hook.ts and 3 more cited files changed in the move to jj-kit's lint rules and pins
 ---
 
 # How okf hook checks a record after Claude Code edits it

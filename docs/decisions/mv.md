@@ -23,9 +23,10 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T07:01:21Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:39Z }
 verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
+x-okf-restamp-reason: src/mv.ts, src/mv-index.ts and 2 more cited files changed in the move to jj-kit's lint rules and pins
 ---
 
 # How okf mv moves a record and fixes the links to it

@@ -24,7 +24,7 @@ sources:
     title: Node.js, modules and TypeScript
 status: deprecated
 superseded_by: /shared-tooling.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:47:24Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:35Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
 ---
 
