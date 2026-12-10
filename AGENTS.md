@@ -18,18 +18,19 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 
 - **Read the lines for the files a change touches before making it**, and update them in the same PR when a file is added, moved, renamed, split or removed, or its job changes.
 - `src/` — the package, one concern per file, each with its `*.test.ts` beside it; `src/cli/` holds each command's runner, `src/options/` each command's options and usage, and `src/frontmatter/` the pure reads and edits of a record's frontmatter.
-- `scripts/` — the changelog formatter, the spec watch, and the `AGENTS.md` size check: tested and covered like `src/`, never published.
+- `scripts/` — the spec watch and the `AGENTS.md` size check: tested and covered like `src/`, never published.
 - `test/` — the fixtures and helpers several test files share, each imported as `#test/<name>`.
 - `docs/decisions/` and `docs/references/` — the repo's two OKF bundles (see [Design decisions](#-design-decisions) and [References](#-references)).
 - `docs/layout.md` and `docs/workflows.md` — what each file holds, and what each workflow does, with the rules for changing it.
 - `spec/upstream.json` — the pin: the upstream spec okf-tools supports (see [Spec watch](#-spec-watch)).
 - `assets/` — the logo and the social preview card, as SVG sources and PNG renders.
-- `.changeset/`, `.github/`, `.githooks/`, `.claude/skills/` and `eslint-rules/` — changesets, the workflows, their shared setup action and the ruleset, git hooks, the product review skill, and a local lint rule.
+- `.changeset/`, `.github/`, `.githooks/` and `.claude/skills/` — changesets, the workflows and the ruleset, git hooks, and the product review skill.
+- **The lint, format, tsconfig, hooks, changelog formatter and CI actions come from [jj-kit](https://github.com/jjloneman/jj-kit)**, the owner's shared kit; change one there, and keep here only what this repo needs beyond it (see [How okf-tools takes its tooling from jj-kit](docs/decisions/shared-tooling.md)).
 - `dist/` — build output (gitignored), the only directory published.
 
 ## 🎨 Code style
 
-- **Strict TypeScript**: no `any`; exported functions declare their return type (`isolatedDeclarations` enforces it); `type` over `interface`; `import type` for type-only imports.
+- **Strict TypeScript**: no `any`; exported functions declare their return type (`isolatedDeclarations` enforces it); `type` over `interface`; a type-only import is a `type` specifier, inline in its module's one import (`import { type A, b }`).
 - **A `catch` binding is `unknown`**: narrow it with `instanceof` and `typeof`, never cast it (`readGitFailure`, `describeError`).
 - **Results, not exceptions**: a step that can fail returns `{ isOk: true, … } | { isOk: false, reason }`, and only `run` and its runners in `src/cli/` turn a reason into output and an exit code.
 - **Function parameters**: one positional parameter is fine; with two or more, take a single object with sorted keys.
@@ -97,12 +98,12 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 
 - **Read [docs/workflows.md](docs/workflows.md) before changing a workflow**, the spec pin, a product review or a release: it says what each of `okf-check.yml`, `okf-sign-off.yml`, `sign-off.yml`, `release.yml`, `spec-watch.yml` and `product-review-reminder.yml` does, and the rules for changing it, such as which changes break their callers.
 - `ci.yml` runs on every PR and push to `main`: lint and format check, typecheck, tests on Node 22 and 26 (coverage on 26), `pnpm lint:package`, and `okf check --strict` on the decision records.
-- On a PR it also runs `pnpm changeset status --since=origin/main`, which fails when the PR adds no changeset.
-  - It skips the version PR (`changeset-release/main`), which only consumes changesets.
+- On a PR it also runs jj-kit's `require-changeset`, which fails when the PR adds no changeset.
+  - It skips the version PR (`changeset-release/main`), which only consumes changesets, and a Renovate PR that changes nothing the package ships.
 - **Keep logic out of workflow YAML.** A step's `run` holds only calls and the plumbing between them: building arguments, and passing a file or an output to the next step. Anything that parses, calls an API, or decides something goes in a tested command under `src/` or a script under `scripts/`, under the coverage gate, as the owner asked in review on PR [#147].
   - No inline `actions/github-script` or long `run` blocks: code in YAML isn't linted, typechecked, or tested, and a reviewer reads it without the tests beside it.
   - A reusable workflow such as `okf-check.yml` can't load a file from this repo, since it runs in the caller's checkout, so its logic ships in the package as an `okf` command, such as `okf review-comments`; `spec-watch.yml` runs `scripts/spec-watch/bin.ts`.
-- Every action is pinned to an exact `vX.Y.Z`, or, in `okf-sign-off.yml`, whose job holds the app's private key and a token that can commit, to the commit SHA of one, the tag in a comment (`@<sha> # vX.Y.Z`), since a tag can be moved; and every job declares its own `permissions`, but `okf-check.yml`'s review comments job.
+- Every action is pinned to a full commit SHA, its tag in a comment (`@<sha> # vX.Y.Z`, or `# <name>@<version>` for a jj-kit action), since a tag can be moved and the reusable workflows run in callers' repos (see [How okf-tools pins its actions](docs/decisions/action-pins.md)); and every job declares its own `permissions`, but `okf-check.yml`'s review comments job.
 - **Every `ci.yml` job is a required check** in [.github/rulesets/main.json](.github/rulesets/main.json), by its display name; `spec-watch.yml` never runs as a PR's check, and neither do `product-review-reminder.yml` and `sign-off.yml`, so none is one. Renaming a job or changing the test matrix means updating `required_status_checks` there and reapplying the ruleset, or every PR waits on a check that never reports.
 
 ## 🔭 Spec watch
@@ -127,10 +128,12 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 
 No npm dependency may enter the lockfile until it has been published for **at least 7 days**, enforced by `minimumReleaseAge: 10080` in [pnpm-workspace.yaml](pnpm-workspace.yaml).
 
+- The owner's own packages, `@jjloneman/*`, jj-kit's included, are exempt, by `minimumReleaseAgeExclude`.
 - Pick the newest version that is at least 7 days old; if the lockfile fails the check, downgrade the entry rather than relaxing the floor.
 - The floor doesn't apply to git dependencies, which have no publish date, so don't add one.
 - Versions are pinned exactly (`saveExact: true`).
 - `@types/node` tracks the `engines.node` floor (22), and TypeScript stays on 6.0 until `typescript-eslint` supports 7.
+- Developing needs Node 26, jj-kit's floor, which `devEngines` enforces.
 
 ## 🚀 Versioning & releases
 

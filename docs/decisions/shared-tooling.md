@@ -1,0 +1,124 @@
+---
+type: Decision
+title: How okf-tools takes its tooling from jj-kit
+description: "okf-tools' lint, format, tsconfig, git hooks, changelog formatter and CI setup, changeset check and release come from the owner's shared jj-kit, as exact-pinned packages and SHA-pinned actions, keeping only what this repo needs beyond them; developing needs Node 26, while the published package and its Node 22 test job stay on Node 22."
+tags:
+  - changelog
+  - changesets
+  - ci
+  - config
+  - dependencies
+  - eslint
+  - github-actions
+  - hooks
+  - jj-kit
+  - node
+  - prettier
+  - releases
+  - testing
+  - typescript
+sources:
+  - id: changeset-config
+    resource: ../../.changeset/config.json
+    title: .changeset/config.json, which names the changelog formatter
+  - id: ci-workflow
+    resource: ../../.github/workflows/ci.yml
+    title: .github/workflows/ci.yml, the CI workflow
+  - id: eslint-config
+    resource: ../../eslint.config.ts
+    title: eslint.config.ts, the lint config
+  - id: jj-kit-consuming
+    resource: https://github.com/jjloneman/jj-kit/blob/90478f63c3309f8be8e9f3b1c6b8637c679b2368/docs/references/consuming.md
+    title: jj-kit, consuming the kit
+  - id: pnpm-workspace
+    resource: ../../pnpm-workspace.yaml
+    title: pnpm-workspace.yaml, the install settings
+  - id: pre-commit
+    resource: ../../.githooks/pre-commit
+    title: .githooks/pre-commit, the pre-commit hook
+  - id: pre-push
+    resource: ../../.githooks/pre-push
+    title: .githooks/pre-push, the pre-push hook
+  - id: prettier-config
+    resource: ../../prettier.config.ts
+    title: prettier.config.ts, the format config
+  - id: release-workflow
+    resource: ../../.github/workflows/release.yml
+    title: .github/workflows/release.yml, the release workflow
+  - id: tsconfig
+    resource: ../../tsconfig.json
+    title: tsconfig.json, the TypeScript config
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:46:15Z }
+---
+
+# How okf-tools takes its tooling from jj-kit
+
+okf-tools kept its own ESLint and Prettier configs, tsconfig, git hooks, changelog formatter, setup action and release steps, and most of jj-kit, the owner's shared kit, was ported from them. Two copies drift, so [#69] moved this repo onto the kit and deleted the local copies.
+
+## Decision
+
+As of 2026-12-10, from the configs, hooks and workflows this record cites, following jj-kit's consumer guide[^jj-kit-consuming]:
+
+- **Each piece comes from a jj-kit package, pinned exactly as a dev dependency:**
+  - `eslint.config.ts` is `createConfig({ tsconfigRootDir, vitest: true })` from `@jjloneman/jj-kit-eslint-config`[^eslint-config], which brings the plugins, `no-dotted-jsdoc-param` among them, that this repo listed itself;
+  - `prettier.config.ts` re-exports `@jjloneman/jj-kit-prettier-config`[^prettier-config];
+  - `tsconfig.json` extends `@jjloneman/jj-kit-tsconfig`'s `lib.json`, then `node.json`[^tsconfig], since the package is published and `pnpm okf:verify` also runs `src/bin.ts` under Node's type stripping, which needs `.ts` imports;
+  - each git hook is one line, `jj-kit-pre-commit`[^pre-commit] and `jj-kit-pre-push`[^pre-push], from `@jjloneman/jj-kit-git-hooks`;
+  - changelog lines come from `@jjloneman/jj-kit-changesets-changelog`, named in `.changeset/config.json`[^changeset-config], a port of the `scripts/changelog.ts` it replaced.
+  - **Rejected:** `tsconfig.json` extending `lib.json` alone, which needs relative imports to name the emitted `.js`.
+- **Each CI step comes from a jj-kit action, pinned by commit SHA** (see [How okf-tools pins its actions](action-pins.md)):
+  - `setup` in every job that installs[^ci-workflow][^release-workflow], in place of `.github/actions/setup`;
+  - `require-changeset` in the `🦋 Changeset` job, which also skips a Renovate PR that ships nothing; the job keeps its own `if:` that skips the version PR before any checkout;
+  - `pack-release`, in a `📦 Plan and pack` job with `contents: read` alone, then `version-or-release`, in the `🦋 Version PR or publish` job that holds the write access and the OIDC token, in place of `changesets/action` and a `gh pr edit` step[^release-workflow].
+    - Both pass `cache: false` to `setup`, and the release job keeps the whole install, since this single package's `dependencies` ship.
+  - Every job keeps its name, so the ruleset's required checks are unchanged.
+- **What stays local:**
+  - the `jsdoc/require-jsdoc` block, since the kit doesn't bring `eslint-plugin-jsdoc` (see [How the repo's own checks catch problems before CI](tooling.md)), and `vitest/expect-expect` taking `fc.assert` and `expectTypeOf` as assertions[^eslint-config];
+  - `lib` and `target` at `ES2022` in `tsconfig.json`, for the `engines.node` floor of 22, below the kit's `es2025`[^tsconfig];
+  - the `eslint-plugin-tsdoc>@typescript-eslint/utils` override in `pnpm-workspace.yaml`, since pnpm reads overrides only from the root project[^pnpm-workspace];
+  - `package.json`'s `okf` block, `engines`, `files`, `imports` and `publishConfig`, and `.changeset/config.json`'s `access: "public"`[^changeset-config].
+- **The owner's own packages skip the 7-day release-age floor**, by `minimumReleaseAgeExclude: ["@jjloneman/*"]`[^pnpm-workspace], so a kit fix is usable the day it ships; their own dependencies still wait.
+- **Developing needs Node 26, the kit's floor**, which `devEngines` enforces with an error; `engines` stays `>=22`.
+  - The `🧪 Tests (Node 22)` job installs on Node 26 with `setup`, then puts Node 22 on `PATH` with `actions/setup-node` and runs Vitest's own binary with `node`, never through pnpm, which would check `devEngines` again[^ci-workflow].
+  - **Rejected:** `devEngines` `onFail: "warn"`, which would let any developer run the kit's Node-26-only tools on an older Node with only a warning.
+  - **Rejected:** `setup`'s `node-version: 22` for that job, whose install `devEngines` refuses.
+- **Type-only imports are inline `type` specifiers** in the module's one import, `import { type A, b }`, as the kit's `consistent-type-imports` and `no-duplicate-imports` ask; adopting the kit merged about 270 separate `import type` lines by a scripted edit.
+  - **Rejected:** a local override keeping separate `import type` lines, which would keep one more rule apart from the kit.
+
+## Why
+
+- One copy of each config across the owner's repos: a fix in the kit reaches this repo by a version bump, not by porting it back.
+- Keeping only what differs makes each local setting visible, with its reason, rather than buried in a copy.
+
+## Consequences
+
+- A lint or format change is made in jj-kit and arrives with its release; this repo's `eslint.config.ts` holds only the blocks above.
+- The kit's packages run only on Node 26, so a contributor on an older Node gets `devEngines`' error from any `pnpm` script.
+- `jj-kit/pinned-uses` 0.1.0 accepts only `# vX.Y.Z` after a SHA, so each kit pin, whose comment is `# <name>@<version>`, carries an `eslint-disable-next-line` until the kit's rule accepts its own form.
+
+## Links
+
+- [#69] — the issue that moved this repo onto jj-kit.
+
+[^jj-kit-consuming]: jj-kit's consumer guide, `docs/references/consuming.md`, says what to install, write and delete for each package and action.
+
+[^eslint-config]: `eslint.config.ts`, the lint config.
+
+[^prettier-config]: `prettier.config.ts`, the format config.
+
+[^tsconfig]: `tsconfig.json`, the TypeScript config.
+
+[^pre-commit]: `.githooks/pre-commit`, the pre-commit hook.
+
+[^pre-push]: `.githooks/pre-push`, the pre-push hook.
+
+[^changeset-config]: `.changeset/config.json`, which names the changelog formatter.
+
+[^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
+
+[^release-workflow]: `.github/workflows/release.yml`, the release workflow.
+
+[^pnpm-workspace]: `pnpm-workspace.yaml`, the install settings.
+
+[#69]: https://github.com/jjloneman/okf-tools/issues/69

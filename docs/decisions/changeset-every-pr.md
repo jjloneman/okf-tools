@@ -7,6 +7,7 @@ tags:
   - changesets
   - ci
   - github-actions
+  - jj-kit
   - pull-requests
   - releases
   - rulesets
@@ -20,12 +21,15 @@ sources:
   - id: main-ruleset
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, the ruleset that protects main
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:56:33Z }
+status: deprecated
+superseded_by: /shared-tooling.md
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:47:24Z }
 verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
 ---
 
 # Why every PR adds a changeset
+
+> **Deprecated as of 2026-12-10:** the rule still holds here, but the `🦋 Changeset` job now runs jj-kit's `require-changeset` action, whose check, skips and reasons are jj-kit's [Why every PR adds a changeset](https://github.com/jjloneman/jj-kit/blob/90478f63c3309f8be8e9f3b1c6b8637c679b2368/docs/decisions/changeset-every-pr.md) (see [How okf-tools takes its tooling from jj-kit](shared-tooling.md) and [#69]). The rest of this record is kept as written.
 
 Releases come from changeset files, not commit messages, so a PR that forgets one changes the package without ever releasing the change.
 
@@ -58,6 +62,7 @@ As of 2026-11-11, from `.github/workflows/ci.yml`[^ci-workflow] and `.github/rul
 - [#2] — the PR whose review thread asked for a changeset on every PR.
 - [#3] — the issue that thread was filed as.
 - [#9] — the PR whose review made every job required.
+- [#69] — the issue that moved the check to jj-kit and deprecated this record.
 
 [^changesets-empty]: `changeset --empty` adds a changeset that bumps no package.
 
@@ -68,3 +73,4 @@ As of 2026-11-11, from `.github/workflows/ci.yml`[^ci-workflow] and `.github/rul
 [#2]: https://github.com/jjloneman/okf-tools/pull/2
 [#3]: https://github.com/jjloneman/okf-tools/issues/3
 [#9]: https://github.com/jjloneman/okf-tools/pull/9
+[#69]: https://github.com/jjloneman/okf-tools/issues/69

@@ -54,7 +54,8 @@ As of 2026-11-28:
   - `tsdoc/syntax` still checks what a comment says; this rule checks that there is one, and neither judges whether it's right, which stays the reviewer's.
   - On 2026-11-28 it found 857 missing doc comments in 66 files, 619 of them on functions' object parameters, all fixed in the same PR with no rule disabled: most by a doc comment, a few by an `Outcome<T>` return type or by one named type for a literal a file's functions repeat.
   - Version 65.5.1, the newest published at least 7 days before, as the moratorium asks.
-  - **Rejected:** a local rule beside `eslint-rules/no-dotted-jsdoc-param.ts`. The plugin's selectors already reach every place a doc belongs, and a local rule would be one more thing to test and keep.
+  - As of 2026-12-10 it's the one rule block `eslint.config.ts` keeps beside jj-kit's shared config, which doesn't bring `eslint-plugin-jsdoc`, scoped to TypeScript files (see [How okf-tools takes its tooling from jj-kit](shared-tooling.md)).
+  - **Rejected:** a local rule beside `no-dotted-jsdoc-param`, then the repo's own and now jj-kit's. The plugin's selectors already reach every place a doc belongs, and a local rule would be one more thing to test and keep.
   - **Rejected:** only named types' properties and function parameters. A return type or a type argument is read in the same tooltip, and #177's undocumented parameter was the kind of gap this leaves open.
   - **Every top-level `const` and `let` gets one too**, exported or not, test fixtures included: each its own, with none shared by a group of bindings.
     - The owner's standards ask it of every module constant, and the owner asked on #191's PR for the top-level `let`s too, which hold the state a test file's `beforeEach` resets, such as the lines a run printed.
