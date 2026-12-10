@@ -45,7 +45,8 @@
   "scripts": {
     "build": "tsdown",
     "changeset": "changeset",
-    "check": "pnpm lint:fix && pnpm format && pnpm typecheck && pnpm okf:check",
+    "check": "pnpm lint:fix && pnpm format && pnpm typecheck && pnpm check:agents && pnpm okf:check",
+    "check:agents": "vitest run scripts/agents-size.test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --cache --cache-strategy content",
