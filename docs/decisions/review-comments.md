@@ -40,7 +40,7 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:39Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:21:04Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 

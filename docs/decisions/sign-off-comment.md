@@ -39,7 +39,7 @@ sources:
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, which writes a record's /okf verify line
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:21:04Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
