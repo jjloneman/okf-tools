@@ -44,7 +44,7 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
@@ -60,6 +60,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - **One core, `okf sign-off`, and one reusable workflow, `okf-sign-off.yml`, with an input for each way to ask, all off by default**, as the owner chose on [#210], so a caller turns on only the ways it wants.
   - `manual` is a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`, `all` or records from the repo root split by commas, so a path may hold a space.
   - `commands` is a new comment on a pull request's conversation from the caller's `issue_comment`, as of 2026-12-09, whose first line is `/okf verify all` or `/okf verify` and records read as `paths` is, each path's wrapping backticks dropped[^sign-off-request]; see **Asking with a comment** below.
+  - The same input answers `/okf leave-draft`, as of 2026-12-10, which leaves records as drafts by the same checks (see [How a record is left as a draft from GitHub](leave-draft.md)).
   - An approve step is [#207]; checkboxes, [#209]; a dashboard, [#208]; and a reply in a draft's review thread, [#295].
   - Each way is a workflow input, not an `okf` block setting, since the caller lists the matching trigger in the same file.
   - **Rejected:** one way only. The owner wanted every way, each opt-in.
@@ -96,7 +97,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - Only a new comment counts, never an edit, since an admin can edit someone else's comment; and its author must be the event's `sender`, by account ID, whom GitHub names.
   - The person asked when the comment was posted, its `created_at` in the event, so a draft comment posted or edited after it is refused, as after a manual run's start; the refusal says to post the command again.
   - `issue_comment` runs the default branch's copy of the caller, with `GITHUB_REF` the default branch, as GitHub's events page says, read on 2026-12-09, so the environment lets it deploy and the branch check passes.
-  - The job's `if` starts it only for a new comment on a pull request that starts with `/okf verify`. That's a filter, not the guard: it keeps every other comment from minting the app's token. `okf sign-off` reads the comment again and checks the signer itself.
+  - The job's `if` starts it only for a new comment on a pull request that starts with `/okf verify` or, as of 2026-12-10, `/okf leave-draft`; a test reads the prefixes from the workflow and checks every command the parser reads starts the job. That's a filter, not the guard: it keeps every other comment from minting the app's token. `okf sign-off` reads the comment again and checks the signer itself.
   - So anyone's command starts a job, which mints the token, then only prints why when they aren't a signer. Its concurrency group is its sender's own, so it can't replace a signer's waiting run.
   - **Rejected:** also requiring the comment's `author_association` to be `OWNER`, `MEMBER` or `COLLABORATOR`, which the review of [#226] dropped: GitHub may report another association for a signer with write access, such as a private organization member (assumed, not checked), whose command would then be skipped with no word; keying the concurrency group by sender covers what it guarded there.
   - A command naming no records, or both records and `all`, is refused on the pull request once the signer is checked, so a signer on a phone hears why; a manual run's bad `paths` still only prints, before the signer check.
@@ -150,7 +151,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - Whether the GitHub mobile app can start a manual run with inputs is unchecked; the comment command covers the phone either way.
 - Every comment on an issue or pull request starts a run of the caller, whose job is skipped unless it's a command; a command from a known account who isn't a signer starts a job that mints the app's token, then only prints why.
 - Between a caller adding `issue_comment` and running an `okf-version` that has the command, a command does nothing: an older `okf sign-off` exits `0` for any event but `workflow_dispatch`.
-- `okf-check.yml`'s `sign-off-comment` input lists a pull request's drafts in one comment, with the `/okf verify` lines to post and who can (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)).
+- `okf-check.yml`'s `sign-off-comment` input lists a pull request's drafts in one comment, with the `/okf verify` and `/okf leave-draft` lines to post and who can (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)).
 
 ## Links
 
@@ -166,6 +167,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#233] — the first real run's empty client ID, which settled that the caller passes the secrets by name.
 - [#257] — the end-to-end run on a scratch pull request, once a release has the API commit.
 - [#302] — the comment that lists the drafts and the lines to post.
+- [#303] — `/okf leave-draft`, which the same job and input answer.
 - [#295] — a reply in a draft's review thread, and tying a sign-off to the commit its comment was written for, moved out of [#226].
 - [Reuse workflows] — GitHub's page on passing secrets to a reusable workflow, read on 2026-12-02.
 - [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
@@ -205,5 +207,6 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [#257]: https://github.com/jjloneman/okf-tools/issues/257
 [#295]: https://github.com/jjloneman/okf-tools/issues/295
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
+[#303]: https://github.com/jjloneman/okf-tools/issues/303
 [Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
 [probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716
