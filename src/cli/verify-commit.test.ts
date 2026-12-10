@@ -54,9 +54,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the refusal named before any write, and no file changed
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toContain(
         `docs/decisions/e.md: ${REFUSAL_REASON}`
       );
+
       expect(repo.read("docs/decisions/a.md")).toBe(draftRecord("A"));
     });
 
@@ -69,10 +71,13 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the hook's output, and the file still edited
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toContain(
         `the commit failed:\n${invocation.prefix} hook says no`
       );
+
       expect(repo.read("docs/decisions/a.md")).toContain("status: stable");
+
       expect(infos.at(-1)).toBe(
         `${invocation.prefix} Once the commit can go through, run the same command again to commit it.`
       );
@@ -95,6 +100,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(code).toBe(0);
       expect(repo.git("status", "--porcelain")).toBe("");
       expect(repo.read("docs/decisions/a.md")).toBe(signedOff);
+
       expect(infos).toStrictEqual([
         `${invocation.prefix} committing docs/decisions/a.md: already verified, not yet committed`,
         expect.stringMatching(prefixed(/committed [0-9a-f]+$/u)),
@@ -109,6 +115,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/a.md",
         draftRecord("A").replace("status: draft", `status: draft\n${reason}`)
       );
+
       repo.commitAll("re-stamp a");
       repo.installFailingHook({ output: "hook says no" });
       await runIn(["--yes", "docs/decisions/a.md"]);
@@ -128,6 +135,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(signedOff).not.toContain("x-okf-restamp-reason");
       expect(repo.git("status", "--porcelain")).toBe("");
       expect(repo.read("docs/decisions/a.md")).toBe(signedOff);
+
       expect(infos).toStrictEqual([
         `${invocation.prefix} committing docs/decisions/a.md: already verified, not yet committed`,
         expect.stringMatching(prefixed(/committed [0-9a-f]+$/u)),
@@ -153,9 +161,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         .toFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
       expect(code).toBe(0);
+
       expect(text).toMatch(
         new RegExp(`^verified: .+\\nstale_after: ${staleAfter}\\n`, "mu")
       );
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -177,6 +187,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(signedOff).toContain("stale_after: ");
       expect(repo.git("status", "--porcelain")).toBe("");
       expect(repo.read("docs/decisions/a.md")).toBe(signedOff);
+
       expect(infos[0]).toBe(
         `${invocation.prefix} committing docs/decisions/a.md: already verified, not yet committed`
       );
@@ -196,9 +207,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - a block entry, recognized as the sign-off and committed
       expect(code).toBe(0);
       expect(repo.git("status", "--porcelain")).toBe("");
+
       expect(repo.read("docs/decisions/a.md")).toMatch(
         /^verified:\n {2}- by: human:jjloneman\n {4}at: \S+\n/mu
       );
+
       expect(infos).toContain(
         `${invocation.prefix} committing docs/decisions/a.md: already verified, not yet committed`
       );
@@ -223,6 +236,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - committed as it is, with no warning about other changes
       expect(code).toBe(0);
       expect(repo.read("docs/decisions/a.md")).toBe(signedOff);
+
       expect(infos).toStrictEqual([
         `${invocation.prefix} committing docs/decisions/a.md: already verified, not yet committed`,
         expect.stringMatching(prefixed(/committed [0-9a-f]+$/u)),
@@ -235,6 +249,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/e.md",
         verifiedRecord({ by: "human:jjloneman", title: "E" })
       );
+
       repo.write("docs/decisions/a.md", `${draftRecord("A")}\nMore.\n`);
 
       // When - verifying every changed record
@@ -242,12 +257,15 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - both in one commit, the draft edited and the new one as it is
       expect(code).toBe(0);
+
       expect(repo.git("show", "--name-only", "--format=%s", "HEAD")).toBe(
         "docs(decisions): 📝 verify 2 decision records\n\ndocs/decisions/a.md\ndocs/decisions/e.md\n"
       );
+
       expect(infos).toContain(
         `${invocation.prefix} verified docs/decisions/a.md`
       );
+
       expect(infos).not.toContain(
         `${invocation.prefix} verified docs/decisions/e.md`
       );
@@ -265,6 +283,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - nothing to do
       expect(code).toBe(2);
+
       expect(infos[0]).toBe(
         `${invocation.prefix} skipped docs/decisions/a.md: already verified, unchanged`
       );
@@ -279,6 +298,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - skipped, as when it's committed
       expect(code).toBe(2);
+
       expect(infos[0]).toBe(
         `${invocation.prefix} skipped docs/decisions/b.md: already verified, unchanged`
       );
@@ -288,6 +308,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Given - a file committed with no frontmatter, now a verified record
       repo.write("docs/decisions/e.md", "# Just notes\n");
       repo.commitAll("add notes");
+
       repo.write(
         "docs/decisions/e.md",
         verifiedRecord({ by: "human:jjloneman", title: "E" })
@@ -310,6 +331,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           "at: 2026-10-03T15:00:00Z"
         )
       );
+
       repo.installFailingHook({ output: "hook says no" });
       await runIn(["--yes", "docs/decisions/b.md"]);
       unlinkSync(path.join(repo.root, ".git/hooks/pre-commit"));
@@ -327,6 +349,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       repo.installFailingHook({ output: "hook says no" });
       await runIn(["--yes", "docs/decisions/a.md"]);
       unlinkSync(path.join(repo.root, ".git/hooks/pre-commit"));
+
       repo.write(
         "docs/decisions/a.md",
         `${repo.read("docs/decisions/a.md")}\nMore.\n`
@@ -337,6 +360,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - committed whole, with the warning naming it
       expect(code).toBe(0);
+
       expect(infos.join("\n")).toContain(
         `which the commit will include:\n${invocation.prefix} docs/decisions/a.md`
       );
@@ -350,6 +374,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/b.md",
         older.replace("at: 2026-10-02T13:30:00Z", "at: 2026-10-05T13:30:00Z")
       );
+
       repo.commitAll("renew b");
       repo.write("docs/decisions/b.md", older);
 
@@ -358,6 +383,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - skipped, and left uncommitted
       expect(code).toBe(2);
+
       expect(repo.git("status", "--porcelain")).toBe(
         " M docs/decisions/b.md\n"
       );
@@ -367,6 +393,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Given - a verified record never committed, which git ignores
       repo.write(".gitignore", "docs/decisions/e.md\n");
       repo.commitAll("ignore e");
+
       repo.write(
         "docs/decisions/e.md",
         verifiedRecord({ by: "human:jjloneman", title: "E" })
@@ -381,9 +408,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - skipped, and the draft committed
       expect(code).toBe(0);
+
       expect(infos).toContain(
         `${invocation.prefix} skipped docs/decisions/e.md: already verified, unchanged`
       );
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -393,6 +422,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/a.md",
         verifiedRecord({ by: "human:jjloneman", title: "A" })
       );
+
       repo.write(".git/index", "garbage\n");
 
       // When - naming it
@@ -400,6 +430,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - why, and the record as it was
       expect(code).toBe(1);
+
       expect(errors[0]).toMatch(
         prefixed(/Couldn't read git status for docs\/decisions\/a\.md: /u)
       );
@@ -420,9 +451,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - refused before any write
       expect(code).toBe(1);
+
       expect(errors).toStrictEqual([
         `${invocation.prefix} A merge is in progress, and git won't commit only some files during one; finish or abort it first.\n${invocation.prefix} No files changed.`,
       ]);
+
       expect(repo.read("docs/decisions/a.md")).toBe(draftRecord("A"));
     });
 
@@ -437,11 +470,14 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - refused with git's reason, and the file as it was
       expect(code).toBe(1);
+
+      const refusal = String.raw`git won't stage docs\/decisions\/e\.md:`;
+      const reason = String.raw` The following paths are ignored`;
+
       expect(errors[0]).toMatch(
-        prefixed(
-          /git won't stage docs\/decisions\/e\.md: The following paths are ignored/u
-        )
+        prefixed(new RegExp(String.raw`${refusal}${reason}`, "u"))
       );
+
       expect(repo.read("docs/decisions/e.md")).toBe(draftRecord("E"));
     });
 
@@ -458,9 +494,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - a failure naming it, no "verified" lines, and the first untouched
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toContain(
         "Couldn't write docs/references/d.md"
       );
+
       expect(infos.some((line) => line.includes("verified "))).toBe(false);
       expect(repo.read("docs/decisions/a.md")).toBe(draftRecord("A"));
     });
@@ -487,9 +525,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
         // Then - a failure naming the paths, and nothing written
         expect(code).toBe(1);
+
         expect(errors).toStrictEqual([
           `${invocation.prefix} Couldn't read git status for ${paths}: fatal: .git/index: index file smaller than expected`,
         ]);
+
         expect(repo.read("docs/decisions/a.md")).toBe(draftRecord("A"));
       }
     );
@@ -528,6 +568,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the reason, as a failure
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toMatch(
         /docs\/decisions\/a\.md can't be read: .*EACCES/u
       );

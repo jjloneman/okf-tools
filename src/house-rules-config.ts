@@ -300,6 +300,7 @@ function isLevel(value: unknown): value is "off" | HouseLevel {
 function readHouseRule(params: {
   /** The rule's name, as written in the config. @example "tags-sorted" */
   name: string;
+
   /** Its setting, as written. @example "warn" */
   setting: unknown;
 }):
@@ -362,8 +363,10 @@ function readHouseRule(params: {
 function readRuleOptions(params: {
   /** The rule's level, already read. @example "warn" */
   level: HouseLevel;
+
   /** The rule's name. @example "tags-count" */
   name: HouseRuleName;
+
   /** The rule's options, as written. @example `{ max: 10, min: 5 }` */
   options: Record<string, unknown>;
 }):

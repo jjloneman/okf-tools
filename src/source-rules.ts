@@ -18,16 +18,13 @@
  */
 import { DateTime } from "luxon";
 
-import type {
-  CheckedFile,
-  CheckRule,
-  FileChange,
-  RuleHit,
+import {
+  type CheckedFile,
+  type CheckRule,
+  type FileChange,
+  readNodeLine,
+  type RuleHit,
 } from "./check-engine.ts";
-import type { SourceRename } from "./frontmatter/sources.ts";
-import type { ParsedFile } from "./spec-readers.ts";
-
-import { readNodeLine } from "./check-engine.ts";
 import { readCitedSources, writeSourceResource } from "./cited-sources.ts";
 import { isGeneratedAhead, isVerifiedAhead } from "./frontmatter/read.ts";
 import {
@@ -36,11 +33,15 @@ import {
   splitFrontmatter,
   toSeconds,
 } from "./frontmatter/shared.ts";
-import { citeRenamedSources } from "./frontmatter/sources.ts";
+import {
+  citeRenamedSources,
+  type SourceRename,
+} from "./frontmatter/sources.ts";
 import { toPathKey } from "./git.ts";
 import { isPlainObject } from "./json.ts";
 import {
   isValidTimestamp,
+  type ParsedFile,
   readEvents,
   readParsed,
   withConcept,

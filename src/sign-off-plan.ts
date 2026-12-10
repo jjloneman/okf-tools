@@ -9,9 +9,8 @@
 import { DateTime } from "luxon";
 
 import type { Outcome } from "./outcome.ts";
-import type { ReviewThread } from "./review-plan.ts";
 
-import { BOT_LOGINS } from "./review-plan.ts";
+import { BOT_LOGINS, type ReviewThread } from "./review-plan.ts";
 import { formatOwnText } from "./review-wording.ts";
 
 /** A record `okf sign-off` won't sign, and why. */
@@ -274,6 +273,7 @@ export function wordSignOffComment(params: {
   }
 
   lines.push("Refused:", "");
+
   lines.push(
     ...outcome.refused.map(
       ({ path, reason }) => `- ${formatOwnText(path)} ${reason}.`

@@ -1,13 +1,11 @@
 import path from "node:path";
 
-import type { EntryStyle } from "./frontmatter/types.ts";
-import type { HouseRules } from "./house-rules-config.ts";
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { ENTRY_STYLE_NAMES, isEntryStyle } from "./frontmatter/shared.ts";
-import { ENTRY_STYLES } from "./frontmatter/types.ts";
-import { readHouseRules } from "./house-rules-config.ts";
+import { ENTRY_STYLES, type EntryStyle } from "./frontmatter/types.ts";
+import { type HouseRules, readHouseRules } from "./house-rules-config.ts";
 import { isPlainObject } from "./json.ts";
 import { describeError } from "./output.ts";
 

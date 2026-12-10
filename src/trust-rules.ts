@@ -11,17 +11,17 @@
  *   the last change is, so a later spec that moves it to a new key changes
  *   one function.
  */
-import type {
-  CheckedFile,
-  CheckRule,
-  FindingSource,
-  RuleHit,
-} from "./check-engine.ts";
 import type { DraftPolicy } from "./config.ts";
 import type { DraftChange } from "./draft-facts.ts";
-import type { ParsedFile } from "./spec-readers.ts";
 
-import { readCheckedFile, readNodeLine } from "./check-engine.ts";
+import {
+  type CheckedFile,
+  type CheckRule,
+  type FindingSource,
+  readCheckedFile,
+  readNodeLine,
+  type RuleHit,
+} from "./check-engine.ts";
 import { nameSources, readCitedSources } from "./cited-sources.ts";
 import {
   isCurrentVerification,
@@ -37,7 +37,12 @@ import {
   readTimestamp,
 } from "./frontmatter/shared.ts";
 import { findBodyStart } from "./markdown.ts";
-import { readEvents, readParsed, withConcept } from "./spec-readers.ts";
+import {
+  type ParsedFile,
+  readEvents,
+  readParsed,
+  withConcept,
+} from "./spec-readers.ts";
 
 /** A `verified` event with a `by` and an `at` that can be read as text. */
 export type TrustEvent = {

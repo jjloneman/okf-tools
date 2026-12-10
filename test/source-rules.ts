@@ -4,9 +4,11 @@
  */
 import { DateTime } from "luxon";
 
-import type { FileChange } from "../src/check-engine.ts";
-
-import { buildCheckReport, readCheckedFile } from "../src/check-engine.ts";
+import {
+  buildCheckReport,
+  type FileChange,
+  readCheckedFile,
+} from "../src/check-engine.ts";
 import { SOURCE_RULES } from "../src/source-rules.ts";
 import { record } from "./repo.ts";
 

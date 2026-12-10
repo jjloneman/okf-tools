@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { isMap, Scalar } from "yaml";
 
-import type { CheckedFile, CheckRule } from "./check-engine.ts";
-
 import {
   buildCheckReport,
   CHECK_SCHEMA_VERSION,
+  type CheckedFile,
+  type CheckRule,
   readCheckedFile,
   readNodeLine,
 } from "./check-engine.ts";

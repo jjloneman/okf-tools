@@ -305,6 +305,7 @@ describe("touchRecord over generated layouts", () => {
           expect(
             edited.split(lineBreak).some((line) => /[\r\n]/u.test(line))
           ).toBe(false);
+
           expect(edited.endsWith(lineBreak)).toBe(true);
 
           // Then - the original plus the new generated, verified untouched
@@ -326,6 +327,7 @@ describe("touchRecord over generated layouts", () => {
 
           const after = readYaml(edited);
           expect(after).toStrictEqual(expected);
+
           expect(isPlainRecord(after) ? after.verified : {}).toStrictEqual(
             before.verified
           );

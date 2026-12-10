@@ -25,28 +25,26 @@
  */
 import { writeFileSync } from "node:fs";
 
-import type {
-  CheckFinding,
-  CheckReport,
-  CheckRule,
-  CheckSeverity,
-} from "./check-engine.ts";
-import type { ReadBundles } from "./check-read.ts";
 import type { DraftPolicy } from "./config.ts";
-import type { ExitCode } from "./exit-codes.ts";
 import type { HouseRules } from "./house-rules-config.ts";
 import type { IndexLister } from "./index-nearest.ts";
 import type { CheckFormat } from "./options/check.ts";
-import type { Output } from "./output.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
-import { readBundles } from "./check-read.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import {
+  buildCheckReport,
+  type CheckFinding,
+  type CheckReport,
+  type CheckRule,
+  type CheckSeverity,
+  readCheckedFile,
+} from "./check-engine.ts";
+import { readBundles, type ReadBundles } from "./check-read.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { applyFixes } from "./fix.ts";
 import { toPathKey } from "./git.ts";
 import { buildHouseRules } from "./house-rules.ts";
-import { describeError, toTerminalLine } from "./output.ts";
+import { describeError, type Output, toTerminalLine } from "./output.ts";
 import { SOURCE_RULES } from "./source-rules.ts";
 import { SPEC_RULES } from "./spec-rules.ts";
 import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
@@ -310,9 +308,11 @@ export function runCheck(params: {
       say(DRY_RUN_NOTE);
     }
 
-    // The report that follows reads each fixed file as written, or as a dry
-    // run would write it, so it says what the fixes left, with nothing read
-    // twice.
+    /*
+     * The report that follows reads each fixed file as written, or as a dry
+     * run would write it, so it says what the fixes left, with nothing read
+     * twice.
+     */
     const texts = new Map(
       fixed.value.written.map(({ filePath, text }) => [filePath, text])
     );

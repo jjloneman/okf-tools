@@ -78,6 +78,7 @@ describe("planClaudeHook", () => {
 
     // Then - stale, then the first hook, and the lint hook alone
     expect(planned.state).toBe("stale");
+
     expect(JSON.parse(planned.text)).toStrictEqual({
       hooks: {
         PostToolUse: [ENTRY, { hooks: [lint], matcher: "Edit" }],
@@ -116,11 +117,13 @@ describe("planClaudeHook", () => {
     // Then - the permissions keep their text, and the hook comes last
     expect(planned.state).toBe("absent");
     expect(planned.isNew).toBe(false);
+
     expect(
       planned.text.startsWith(
         '{\n  "permissions": { "allow": ["Bash(ls)"] },\n  "hooks": {\n'
       )
     ).toBe(true);
+
     expect(JSON.parse(planned.text)).toStrictEqual({
       hooks: { PostToolUse: [other, ENTRY], Stop: [] },
       permissions: { allow: ["Bash(ls)"] },
@@ -176,6 +179,7 @@ describe("planClaudeHook", () => {
 
     // Then - only okf's command changes
     expect(planned.state).toBe("stale");
+
     expect(JSON.parse(planned.text)).toStrictEqual({
       hooks: {
         PostToolUse: [
@@ -193,11 +197,15 @@ describe("planClaudeHook", () => {
     });
   });
 
+  const file = String.raw`^\.claude\/settings\.json`;
+  const invalid = String.raw` isn't valid JSON \(.+\);`;
+  const advice = String.raw` fix it by hand,`;
+  const rerun = String.raw` then run okf init again\.$`;
+
   test.each([
     {
       description: "settings that aren't JSON",
-      reason:
-        /^\.claude\/settings\.json isn't valid JSON \(.+\); fix it by hand, then run okf init again\.$/u,
+      reason: new RegExp(String.raw`${file}${invalid}${advice}${rerun}`, "u"),
       text: "{ hooks",
     },
     {
@@ -232,6 +240,7 @@ describe("planClaudeHook", () => {
 
     writeFileSync(path.join(folder, "settings.json"), "{}\n");
     repo.write(".claude/.keep", "");
+
     symlinkSync(
       path.join(folder, "settings.json"),
       path.join(repo.root, CLAUDE_SETTINGS_PATH)
@@ -388,9 +397,11 @@ describe("okf init --claude-hook", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(after).toBe(EXIT_CODES.ok);
     expect(infos).toContain(`[okf] Created ${CLAUDE_SETTINGS_PATH}.`);
+
     expect(infos).toContain(
       `[okf] ${CLAUDE_SETTINGS_PATH}'s okf hook is up to date.`
     );
+
     expect(JSON.parse(repo.read(CLAUDE_SETTINGS_PATH))).toMatchObject({
       hooks: { PostToolUse: [{ matcher: "Edit|Write" }] },
     });
@@ -410,6 +421,7 @@ describe("okf init --claude-hook", () => {
     // Then - nothing written, and said so
     expect(code).toBe(EXIT_CODES.ok);
     expect(repo.read(CLAUDE_SETTINGS_PATH)).toBe(text);
+
     expect(infos).toContain(
       `[okf] ${CLAUDE_SETTINGS_PATH}'s okf hook is up to date.`
     );

@@ -2,12 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import { MOVE_FROM } from "#test/records";
 
-import type { PlanMoveParams } from "./mv-plan.ts";
-
 import { maskCode } from "./markdown.ts";
 import { applyEdits } from "./migrate-edits.ts";
 import { listTargets } from "./migrate-paths.ts";
-import { planMoveEdits } from "./mv-plan.ts";
+import { planMoveEdits, type PlanMoveParams } from "./mv-plan.ts";
 import { readLinkTargets } from "./spec-readers.ts";
 
 /** Where it moves to, unless a test says otherwise. */
@@ -543,6 +541,7 @@ describe("planMoveEdits finds every link okf check reads", () => {
   ])("differs only on $description", ({ found, line, read }) => {
     // When/Then - what each reads there
     expect(readLinkTargets(line)).toStrictEqual(read);
+
     expect(
       listTargets(maskCode(line)).map(({ target }) => target)
     ).toStrictEqual(found);

@@ -1,6 +1,9 @@
-import type { CommandFlags, ParsedArgsRefusal } from "./shared.ts";
-
-import { findNoPathsProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findNoPathsProblem,
+  type ParsedArgsRefusal,
+  readCommandLine,
+} from "./shared.ts";
 
 /** What `okf hook`'s arguments asked for: help, a run, or nothing valid. */
 export type ParsedHookArgs =

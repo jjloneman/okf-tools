@@ -96,9 +96,11 @@ describe("commitFiles", () => {
       hash: expect.stringMatching(/^[0-9a-f]+$/u) as unknown,
       isOk: true,
     });
+
     expect(repo.git("show", "--name-only", "--format=%s", "HEAD")).toBe(
       "docs(docs): 📝 verify a\n\ndocs/a.md\n"
     );
+
     expect(repo.git("status", "--porcelain")).toBe("?? docs/b.md\n");
   });
 
@@ -120,12 +122,14 @@ describe("commitFiles", () => {
     expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
       "docs/[ab].md\n"
     );
+
     expect(repo.git("status", "--porcelain")).toBe(" M docs/a.md\n");
   });
 
   test("keeps the hook's output when unstaging fails too", () => {
     // Given - a hook that breaks HEAD, so the reset that follows fails, then fails
     repo.write("docs/a.md", "a\n");
+
     repo.installFailingHook({
       output: "hook says no",
       script: "echo broken > .git/HEAD",
@@ -196,6 +200,7 @@ describe("readBaseRef", () => {
   test("reads the remote's default branch", () => {
     // Given - origin/HEAD pointing at trunk
     repo.git("update-ref", "refs/remotes/origin/trunk", "HEAD");
+
     repo.git(
       "symbolic-ref",
       "refs/remotes/origin/HEAD",

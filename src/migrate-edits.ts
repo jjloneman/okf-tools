@@ -5,11 +5,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { Document, isAlias, visit } from "yaml";
 
-import type { Frontmatter } from "./frontmatter/shared.ts";
 import type { MigrateNote } from "./migrate-plan.ts";
 
 import {
   describeYamlErrors,
+  type Frontmatter,
   parseFrontmatter,
   splitFrontmatter,
 } from "./frontmatter/shared.ts";

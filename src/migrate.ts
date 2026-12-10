@@ -12,20 +12,23 @@
 import { existsSync, lstatSync } from "node:fs";
 import path from "node:path";
 
-import type { ExitCode } from "./exit-codes.ts";
-import type { BundlePlan, MigrateNote, PlannedFile } from "./migrate-plan.ts";
 import type { Outcome } from "./outcome.ts";
-import type { SkippedRecord } from "./repo.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { listWorkingPaths } from "./git-paths.ts";
 import { NO_SIGNER } from "./index-command.ts";
-import { planBundle, UNDECLARED_VERSION } from "./migrate-plan.ts";
+import {
+  type BundlePlan,
+  type MigrateNote,
+  planBundle,
+  type PlannedFile,
+  UNDECLARED_VERSION,
+} from "./migrate-plan.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import { findOwningBundle, matchExcluded } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
-import { loadCandidates, readRecordText } from "./repo.ts";
+import { loadCandidates, readRecordText, type SkippedRecord } from "./repo.ts";
 import { formatDiff } from "./text-diff.ts";
 import { SUPPORTED_SPEC_VERSION } from "./version.ts";
 
@@ -247,9 +250,11 @@ function readBundleFiles(params: {
     ...skipped.map((file) => file.filePath),
   ]);
 
-  // A folder's index.md and log.md, and Markdown with no frontmatter, hold
-  // links too, which the version bump changes like a record's; files at the
-  // bundle root read the same under both rules.
+  /*
+   * A folder's index.md and log.md, and Markdown with no frontmatter, hold
+   * links too, which the version bump changes like a record's; files at the
+   * bundle root read the same under both rules.
+   */
   for (const filePath of workingPaths) {
     if (
       filePath.endsWith(".md") &&

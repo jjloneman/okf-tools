@@ -1,12 +1,11 @@
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import type { FakeAnswer } from "#test/review-run";
-
 import { useOutput } from "#test/output";
 import { BLOB, DRAFT, reviewThreadNode } from "#test/review";
 import {
   API,
+  type FakeAnswer,
   HEAD,
   NOW,
   PULLS,
@@ -67,9 +66,11 @@ describe("runReviewComments", () => {
     // Then - one edit, one new comment, one release and resolve
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       "1 posted, 1 edited, 1 resolved, 0 annotated.",
     ]);
+
     expect(
       requests.map(({ method, url }) => `${method} ${url.replace(API, "")}`)
     ).toStrictEqual([
@@ -83,13 +84,16 @@ describe("runReviewComments", () => {
       "PATCH /repos/acme/kb/pulls/comments/7",
       "POST /graphql",
     ]);
+
     expect(requests[2]?.body).toMatchObject({ variables: { cursor: "c1" } });
+
     expect(requests[6]?.body).toStrictEqual({
       body: wordComment({ blob: BLOB, finding: drafts[1] ?? DRAFT }),
       commit_id: "head1",
       path: "kb/b.md",
       subject_type: "file",
     });
+
     expect(requests[8]?.body).toMatchObject({ variables: { id: "T1" } });
   });
 
@@ -202,9 +206,11 @@ describe("runReviewComments", () => {
 
     // Then - why, and the annotation
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       `Couldn't post a review comment on kb/a.md, so it's an annotation instead: POST ${PULLS}/5/comments answered 422: Validation Failed`,
     ]);
+
     expect(data).toStrictEqual([
       expect.stringMatching(
         /^::notice file=kb\/a\.md,line=3,title=T001 draft::/u
@@ -228,6 +234,7 @@ describe("runReviewComments", () => {
     expect(errors).toStrictEqual([
       `Couldn't post a review comment on kb/a.md, so it's an annotation instead: PATCH ${PULLS}/comments/7 answered 404`,
     ]);
+
     expect(data).toHaveLength(1);
   });
 
@@ -240,6 +247,7 @@ describe("runReviewComments", () => {
     // Then - the annotation alone
     expect(errors).toStrictEqual([]);
     expect(data).toHaveLength(1);
+
     expect(infos).toStrictEqual([
       "0 posted, 0 edited, 0 resolved, 1 annotated.",
     ]);
@@ -273,6 +281,7 @@ describe("runReviewComments", () => {
 
     // Then - why, and still a pass
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       `Couldn't resolve the review thread on kb/a.md: ${reason}`,
     ]);
@@ -324,13 +333,18 @@ describe("runReviewComments", () => {
 
     // Then - why, and the annotation
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       typeof reason === "string"
         ? `${reason}; each draft is an annotation instead.`
         : reason,
     ]);
+
     expect(data).toHaveLength(1);
   });
+
+  const failure = String.raw`^Couldn't read the event at GITHUB_EVENT_PATH:`;
+  const fallback = String.raw` .*; each draft is an annotation instead\.$`;
 
   test.each([
     {
@@ -349,7 +363,7 @@ describe("runReviewComments", () => {
       description: "no event",
       env: { GITHUB_EVENT_PATH: undefined },
       reason: expect.stringMatching(
-        /^Couldn't read the event at GITHUB_EVENT_PATH: .*; each draft is an annotation instead\.$/u
+        new RegExp(String.raw`${failure}${fallback}`, "u")
       ) as unknown,
     },
     {
@@ -382,6 +396,7 @@ describe("runReviewComments", () => {
     // Then - a failure, and no request
     expect(code).toBe(EXIT_CODES.failure);
     expect(requests).toStrictEqual([]);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/isn't a list of findings/u),
     ]);
@@ -400,6 +415,7 @@ describe("runReviewComments", () => {
 
     // Then - a failure saying why
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/^Couldn't read .*missing\.json: /u),
     ]);

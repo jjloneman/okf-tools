@@ -36,6 +36,7 @@ describe("the repo's AGENTS.md files", () => {
 
     // Then - the root one is counted, and the total is under the limit
     expect(paths).toContain("AGENTS.md");
+
     expect(
       total,
       `${sizes.map(({ bytes, path }) => `${path}: ${bytes}`).join(", ")}. Move what only one area needs to a doc under docs/ that AGENTS.md links.`

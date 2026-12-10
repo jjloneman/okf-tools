@@ -9,20 +9,20 @@
 import { existsSync, lstatSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { ExitCode } from "./exit-codes.ts";
-import type { IndexLister } from "./index-nearest.ts";
-import type { IndexRecord } from "./index-sync.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Candidate, RecordEdit } from "./records.ts";
-import type { SkippedRecord } from "./repo.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { readWorkingPaths } from "./git-paths.ts";
-import { buildIndexLister, listHeldIndexes } from "./index-nearest.ts";
-import { syncIndex } from "./index-sync.ts";
+import {
+  buildIndexLister,
+  type IndexLister,
+  listHeldIndexes,
+} from "./index-nearest.ts";
+import { type IndexRecord, syncIndex } from "./index-sync.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import { loadCandidates, readRecordText } from "./repo.ts";
+import { loadCandidates, readRecordText, type SkippedRecord } from "./repo.ts";
 
 /**
  * The actor records are read as. An index needs no one's sign-off, so no
@@ -90,8 +90,10 @@ type SyncParams = {
 
   /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+
   /** Every record in the bundles. @example [] */
   records: readonly IndexRecord[];
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 
@@ -376,12 +378,14 @@ export function runIndex(params: {
 
     if (result.kind === "refused") {
       isFailed = true;
+
       // A reason can quote a record's own text, such as a YAML error.
       output.error(
         toTerminalLine(`${indexPath} can't be synced: ${result.reason}`)
       );
     } else if (isCheck) {
       isFailed = true;
+
       output.error(
         toTerminalLine(`${indexPath} is out of date; run okf index to sync it.`)
       );
@@ -414,6 +418,7 @@ function loadIndexInputs(context: BundleContext): Outcome<
   {
     /** Every record in the bundles. @example [] */
     records: IndexRecord[];
+
     /** The files that couldn't be read as records. @example [] */
     skipped: SkippedRecord[];
   } & HeldIndexes
@@ -435,6 +440,7 @@ function loadIndexInputs(context: BundleContext): Outcome<
 function loadIndexRecords(context: BundleContext): Outcome<{
   /** Every record in the bundles. @example [] */
   records: IndexRecord[];
+
   /** The files that couldn't be read as records. @example [] */
   skipped: SkippedRecord[];
 }> {

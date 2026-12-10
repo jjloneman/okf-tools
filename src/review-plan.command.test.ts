@@ -87,6 +87,7 @@ describe("planReviewComments, with a /okf verify line", () => {
 
     // Then - resolved, its report cut before the steps
     expect(action?.kind).toBe("resolve");
+
     expect(action).toStrictEqual(
       expect.objectContaining({
         body: expect.not.stringContaining("/okf verify") as unknown,

@@ -7,14 +7,16 @@
  */
 import { readFile } from "node:fs/promises";
 
-import type { Failure, Fetch, GitHubClient } from "./github.ts";
-import type { SpecPin } from "./pin.ts";
-
 import { describeError } from "../../src/output.ts";
-import { createGitHubClient } from "./github.ts";
+import {
+  createGitHubClient,
+  type Failure,
+  type Fetch,
+  type GitHubClient,
+} from "./github.ts";
 import { readField, readNumber, readString } from "./json.ts";
 import { sendPush } from "./ntfy.ts";
-import { isFullSha, isRepoName, parsePin } from "./pin.ts";
+import { isFullSha, isRepoName, parsePin, type SpecPin } from "./pin.ts";
 import {
   findSignals,
   readReportedKeys,

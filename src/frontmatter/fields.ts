@@ -11,21 +11,16 @@
  *
  * - Nothing here touches the file system or the clock.
  */
-import type { YAMLMap } from "yaml";
 
 import { isDeepStrictEqual } from "node:util";
-import { isMap, isScalar, stringify } from "yaml";
+import { isMap, isScalar, stringify, type YAMLMap } from "yaml";
 
-import type { RecordVerification, TextEdit } from "./edit.ts";
-import type {
-  Frontmatter,
-  FrontmatterBlock,
-  FrontmatterKey,
-  Placed,
-  TextParams,
-} from "./shared.ts";
-
-import { applyEdits, writeScalar } from "./edit.ts";
+import {
+  applyEdits,
+  type RecordVerification,
+  type TextEdit,
+  writeScalar,
+} from "./edit.ts";
 import { findAmbiguity } from "./meaning.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
@@ -33,14 +28,19 @@ import {
   findFenceProblem,
   findLineEnd,
   findPair,
+  type Frontmatter,
+  type FrontmatterBlock,
+  type FrontmatterKey,
   isPlaced,
   parseFrontmatter,
+  type Placed,
   readIndent,
   readLineBreak,
   readLineStart,
   readNodeEnd,
   readString,
   splitFrontmatter,
+  type TextParams,
 } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";
 

@@ -10,8 +10,6 @@
  */
 import path from "node:path";
 
-import type { Edit, IntendedChange } from "./migrate-edits.ts";
-
 import { parseFrontmatter, splitFrontmatter } from "./frontmatter/shared.ts";
 import { findLinkedTarget } from "./index-read.ts";
 import {
@@ -25,7 +23,9 @@ import {
   ANCHORS_REFUSAL,
   applyEdits,
   checkFrontmatter,
+  type Edit,
   hasAnchors,
+  type IntendedChange,
 } from "./migrate-edits.ts";
 import { listPathFields, listTargets, writeScalar } from "./migrate-paths.ts";
 
@@ -186,6 +186,7 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
         start: block.start + start,
         text: writeScalar({ type: node.type, value: rewritten }),
       });
+
       intended.push({ keys, value: rewritten });
     }
 

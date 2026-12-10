@@ -104,11 +104,14 @@ describe("okf init", () => {
     // Then - the config and the block are written, and nothing else
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(readManifest()).toStrictEqual({
       okf: { bundles: ["docs/decisions"], verifiedBy: "human:jjloneman" },
     });
+
     expect(repo.read("AGENTS.md")).toBe(`${BLOCK}\n`);
     expect(existsSync(path.join(repo.root, ".github"))).toBe(false);
+
     expect(infos).toStrictEqual([
       "[okf] Updated package.json.",
       "[okf] Created AGENTS.md.",
@@ -116,13 +119,16 @@ describe("okf init", () => {
       "[okf] Created .gitattributes.",
       ...MERGE_SET,
     ]);
+
     for (const { name, text } of SKILLS) {
       expect(repo.read(skillFilePath(name))).toBe(text);
     }
     expect(repo.read(".gitattributes")).toBe(LINES);
+
     expect(readGitConfig({ key: "merge.okf.name", repo })).toBe(
       "okf sign-off stamps"
     );
+
     expect(readGitConfig({ key: "merge.okf.driver", repo })).toBe(DRIVER);
   });
 
@@ -132,6 +138,7 @@ describe("okf init", () => {
       "package.json",
       '{\r\n\t"name": "x",\r\n\t"okf": {\r\n\t\t"exclude": ["**/README.md"]\r\n\t},\r\n\t"private": true\r\n}\r\n'
     );
+
     repo.write("AGENTS.md", "# Agents\n\n- a repo rule\n");
 
     // When - initializing it
@@ -139,9 +146,11 @@ describe("okf init", () => {
 
     // Then - the new keys join the block in place, and the rules are kept
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("package.json")).toBe(
       '{\r\n\t"name": "x",\r\n\t"okf": {\r\n\t\t"exclude": ["**/README.md"],\r\n\t\t"bundles": ["docs/decisions"]\r\n\t},\r\n\t"private": true\r\n}\r\n'
     );
+
     expect(repo.read("AGENTS.md")).toBe(
       `# Agents\n\n- a repo rule\n\n${BLOCK}\n`
     );
@@ -159,6 +168,7 @@ describe("okf init", () => {
 
     // Then - only the okf value changes, compact like the rest
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("package.json")).toBe(
       '{"name":"x\\u00e9","okf": {"bundles":["docs/decisions"],"verifiedBy":"human:jjloneman"},"n":1.0}'
     );
@@ -171,6 +181,7 @@ describe("okf init", () => {
 
     // Then - stored from the repo root
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(readManifest()).toStrictEqual({
       okf: { bundles: ["docs/decisions"] },
     });
@@ -189,6 +200,7 @@ describe("okf init", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(repo.read("package.json")).toBe(packageJson);
     expect(repo.read("AGENTS.md")).toBe(`${BLOCK}\n`);
+
     expect(infos).toStrictEqual([
       "[okf] package.json's okf config is up to date.",
       "[okf] AGENTS.md's okf block is up to date.",
@@ -205,6 +217,7 @@ describe("okf init", () => {
         okf: { bundles: ["docs/decisions"], verifiedBy: "human:x" },
       })
     );
+
     repo.write("AGENTS.md", `# A\n\n${STALE_BLOCK}\n\n# B\n`);
     installSkills();
 
@@ -214,6 +227,7 @@ describe("okf init", () => {
     // Then - only the text between the markers changes
     expect(code).toBe(EXIT_CODES.ok);
     expect(repo.read("AGENTS.md")).toBe(`# A\n\n${BLOCK}\n\n# B\n`);
+
     expect(infos).toStrictEqual([
       "[okf] package.json's okf config is up to date.",
       ...SKILL_PATHS.map((filePath) => `[okf] ${filePath} is up to date.`),
@@ -229,6 +243,7 @@ describe("okf init", () => {
 
     // Then - it works, and says okf verify will need --by
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos[0]).toBe(
       "[okf] No `okf.verifiedBy` set, so okf verify will need --by <actor>; pass --by to okf init to set one."
     );
@@ -262,12 +277,19 @@ describe("okf init", () => {
     expect(repo.read(".github/copilot-instructions.md")).toBe("# Copilot\n");
   });
 
+  const prefix = String.raw`^\[okf\] No bundles: pass --bundle <dir>,`;
+  const setting = String.raw` or set `;
+  const bundles = "`okf\\.bundles`";
+  const location = String.raw` in .*package\.json\.$`;
+
   test.each([
     {
       args: [],
       description: "no bundles anywhere",
-      error:
-        /^\[okf\] No bundles: pass --bundle <dir>, or set `okf\.bundles` in .*package\.json\.$/u,
+      error: new RegExp(
+        String.raw`${prefix}${setting}${bundles}${location}`,
+        "u"
+      ),
     },
     {
       args: ["--bundle", "docs/missing"],
@@ -325,8 +347,10 @@ describe("okf init", () => {
       "package.json",
       JSON.stringify({ okf: { bundles: ["docs/decisions"] } })
     );
+
     repo.write("AGENTS.md", `${BLOCK}\n`);
     installSkills();
+
     repo.write(
       RECORD_PATH,
       `---\nname: old\n---\r\n\r\n${SKILL_MARKER_PREFIX} -->\r\n`
@@ -339,6 +363,7 @@ describe("okf init", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(repo.read(RECORD_PATH)).toBe(readRecordSkill());
     expect(infos).toContain(`[okf] Updated ${RECORD_PATH}.`);
+
     expect(infos).toContain(
       `[okf] ${skillFilePath("okf-review")} is up to date.`
     );
@@ -353,12 +378,15 @@ describe("okf init", () => {
 
     // Then - a refusal, and nothing is written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       `[okf] ${RECORD_PATH} wasn't written by okf init, so it's left alone; move it, then run okf init to install the skill. Nothing was written.`,
     ]);
+
     expect(repo.read(RECORD_PATH)).toBe(
       "---\nname: okf-record\n---\n\nOurs.\n"
     );
+
     expect(repo.read("package.json")).toBe("{}\n");
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
   });
@@ -372,9 +400,11 @@ describe("okf init", () => {
 
     // Then - a refusal, before anything is written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       `[okf] .claude/skills isn't a folder, so ${skillFilePath("okf-architecture")} can't be written.`,
     ]);
+
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
   });
 
@@ -390,9 +420,11 @@ describe("okf init", () => {
 
     // Then - a refusal, and no AGENTS.md
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/^\[okf\] "jj" isn't an actor a record can hold/u),
     ]);
+
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
   });
 
@@ -405,6 +437,7 @@ describe("okf init", () => {
 
     // Then - a refusal that says where to add one
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       `[okf] No package.json at ${repo.root}; okf-tools reads its config from there, so add one first.`,
     ]);
@@ -419,9 +452,11 @@ describe("okf init", () => {
 
     // Then - a refusal, with package.json untouched too
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "[okf] AGENTS.md has an okf:start marker but no okf:end; fix the markers by hand, then run okf init again. Nothing was written.",
     ]);
+
     expect(repo.read("package.json")).toBe("{}\n");
   });
 
@@ -448,9 +483,11 @@ describe("okf init", () => {
 
       // Then - a refusal, and nothing written outside
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(errors).toStrictEqual([
         `[okf] .github/copilot-instructions.md leads through a symlink to ${outside}, outside the repo; okf init writes only inside it.`,
       ]);
+
       expect(existsSync(path.join(outside, "copilot-instructions.md"))).toBe(
         false
       );
@@ -471,9 +508,14 @@ describe("okf init", () => {
 
     // Then - a refusal, rather than a write through the link
     expect(code).toBe(EXIT_CODES.failure);
+
+    const prefix = String.raw`^\[okf\] Couldn't follow AGENTS\.md,`;
+    const cause = String.raw` a broken symlink or one that can't be read:`;
+    const errorCode = String.raw` ENOENT`;
+
     expect(errors).toStrictEqual([
       expect.stringMatching(
-        /^\[okf\] Couldn't follow AGENTS\.md, a broken symlink or one that can't be read: ENOENT/u
+        new RegExp(String.raw`${prefix}${cause}${errorCode}`, "u")
       ),
     ]);
   });
@@ -483,6 +525,7 @@ describe("okf init", () => {
     const outside = realpathSync(mkdtempSync(path.join(tmpdir(), "okf-out-")));
     writeFileSync(path.join(outside, "package.json"), "{}\n");
     rmSync(path.join(repo.root, "package.json"));
+
     symlinkSync(
       path.join(outside, "package.json"),
       path.join(repo.root, "package.json")
@@ -494,9 +537,11 @@ describe("okf init", () => {
 
       // Then - a refusal, and the outside file is untouched
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(errors).toStrictEqual([
         `[okf] package.json leads through a symlink to ${outside}/package.json, outside the repo; okf init writes only inside it.`,
       ]);
+
       expect(readFileSync(path.join(outside, "package.json"), "utf8")).toBe(
         "{}\n"
       );
@@ -508,6 +553,7 @@ describe("okf init", () => {
   test("writes through a link to a folder in the repo named with dots", async () => {
     // Given - AGENTS.md linked into a folder whose name starts with ..
     repo.write("..shared/AGENTS.md", "# Shared\n");
+
     symlinkSync(
       path.join(repo.root, "..shared", "AGENTS.md"),
       path.join(repo.root, "AGENTS.md")
@@ -530,9 +576,11 @@ describe("okf init", () => {
 
     // Then - a refusal before any write
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "[okf] .github isn't a folder, so .github/copilot-instructions.md can't be written.",
     ]);
+
     expect(repo.read("package.json")).toBe("{}\n");
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
   });
@@ -576,9 +624,14 @@ describe("okf init", () => {
 
     // Then - package.json was written first, and the failure says so
     expect(code).toBe(EXIT_CODES.failure);
+
+    const prefix = String.raw`^\[okf\] Couldn't write AGENTS\.md:`;
+    const failure = String.raw` .*EACCES.*`;
+    const written = String.raw` Written before it: package\.json\.$`;
+
     expect(errors).toStrictEqual([
       expect.stringMatching(
-        /^\[okf\] Couldn't write AGENTS\.md: .*EACCES.* Written before it: package\.json\.$/u
+        new RegExp(String.raw`${prefix}${failure}${written}`, "u")
       ),
     ]);
   });
@@ -589,6 +642,7 @@ describe("okf init", () => {
       "package.json",
       JSON.stringify({ okf: { bundles: ["docs/decisions"] } })
     );
+
     repo.write("AGENTS.md", `${STALE_BLOCK}\n`);
     chmodSync(path.join(repo.root, "AGENTS.md"), 0o444);
 
@@ -597,6 +651,7 @@ describe("okf init", () => {
 
     // Then - the failure says nothing was written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/Written before it: nothing\.$/u),
     ]);
@@ -612,6 +667,7 @@ describe("okf init", () => {
 
       // Then - git's reason
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(errors).toStrictEqual([
         expect.stringMatching(/^\[okf\] Couldn't find the repo root/u),
       ]);
@@ -651,6 +707,7 @@ describe("okf init --check", () => {
 
     // Then - both blocks and every skill are current
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "[okf] AGENTS.md's okf block is up to date.",
       "[okf] .github/copilot-instructions.md's okf block is up to date.",
@@ -696,6 +753,7 @@ describe("okf init --check", () => {
     // Then - it fails, saying why, and the file is as it was
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual([error]);
+
     expect(
       text === undefined
         ? existsSync(path.join(repo.root, "AGENTS.md"))
@@ -714,11 +772,13 @@ describe("okf init --check", () => {
 
     // Then - AGENTS.md passes, and the missing Copilot file fails
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       "[okf] AGENTS.md's okf block is up to date.",
       ...SKILL_PATHS.map((filePath) => `[okf] ${filePath} is up to date.`),
       ...MERGE_CURRENT,
     ]);
+
     expect(errors).toStrictEqual([
       "[okf] .github/copilot-instructions.md doesn't exist; run okf init to write it.",
     ]);
@@ -758,6 +818,7 @@ describe("okf init --check", () => {
     // Then - it fails on that skill alone, and leaves it as it was
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual([`[okf] ${filePath} ${error}`]);
+
     expect(
       text === undefined
         ? existsSync(path.join(repo.root, filePath))

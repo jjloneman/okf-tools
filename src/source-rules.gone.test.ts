@@ -143,6 +143,7 @@ describe("T008 source-gone", () => {
     expect(goneHits).toStrictEqual([
       `4: error source ../../${gone} was renamed with no change to ${moved}, from the repo root; cite it there by hand`,
     ]);
+
     expect(changedHits).toStrictEqual([]);
   });
 

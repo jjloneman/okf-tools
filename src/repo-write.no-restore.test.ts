@@ -88,6 +88,7 @@ describe("writeRecords when the disk fails mid-run", () => {
         reason:
           "Couldn't write docs/b.md: ENOSPC: no space left on device\nNo files changed.",
       });
+
       expect([repo.read("docs/a.md"), repo.read("docs/b.md")]).toStrictEqual([
         "old a\n",
         "old b\n",
@@ -110,6 +111,7 @@ describe("writeRecords when the disk fails mid-run", () => {
       reason:
         "Couldn't write docs/b.md: ENOSPC: no space left on device\nThese are left changed, since restoring them failed:\ndocs/a.md: ENOSPC: no space left on device",
     });
+
     expect(repo.read("docs/a.md")).toBe("");
     expect(repo.read("docs/b.md")).toBe("old b\n");
   });

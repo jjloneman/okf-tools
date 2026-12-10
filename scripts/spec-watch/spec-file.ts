@@ -2,10 +2,9 @@
  * Read the spec in a repo other than the home, and the version line any spec
  * holds.
  */
-import type { Failure, GitHubClient } from "./github.ts";
 import type { SpecPin } from "./pin.ts";
 
-import { encodePath } from "./github.ts";
+import { encodePath, type Failure, type GitHubClient } from "./github.ts";
 
 /** A spec found in a repo, by its version line. */
 export type SpecFile = {

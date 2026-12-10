@@ -8,18 +8,15 @@
  * - Under `--dry-run` it prints the record and its index's edit as diffs,
  *   and writes nothing.
  */
-import type { ExitCode } from "./exit-codes.ts";
 import type { NewOptions } from "./options/new.ts";
-import type { Output } from "./output.ts";
-import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { describeBadActor, isActor } from "./config.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { scaffoldRecord } from "./frontmatter/scaffold.ts";
 import { planIndexWithRecord } from "./index-command.ts";
-import { toTerminalLine } from "./output.ts";
-import { currentTimestamp } from "./records.ts";
+import { type Output, toTerminalLine } from "./output.ts";
+import { currentTimestamp, type RecordEdit } from "./records.ts";
 import {
   createRecordFile,
   removeRecordFile,

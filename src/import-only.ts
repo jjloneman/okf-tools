@@ -26,14 +26,16 @@
  */
 import type { UnseenCommits } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
-import type { PathChanges } from "./git-history.ts";
-import type { ImportSplit } from "./import-split.ts";
-import type { ModuleText } from "./moved-code.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
-import { listUnseenFileCommits } from "./git-history.ts";
-import { splitImports } from "./import-split.ts";
-import { isModulePath, isMovedModule, listModulePaths } from "./moved-code.ts";
+import { listUnseenFileCommits, type PathChanges } from "./git-history.ts";
+import { type ImportSplit, splitImports } from "./import-split.ts";
+import {
+  isModulePath,
+  isMovedModule,
+  listModulePaths,
+  type ModuleText,
+} from "./moved-code.ts";
 
 /** Two commits a cited module is compared at. */
 type Comparison = {

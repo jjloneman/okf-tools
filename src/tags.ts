@@ -7,15 +7,13 @@
  *
  * - It never writes, and exits `0` whatever it finds.
  */
-import type { ExitCode } from "./exit-codes.ts";
 import type { TagsFormat } from "./options/tags.ts";
-import type { LoadedRecords } from "./repo.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { toTerminalLine } from "./output.ts";
-import { loadCandidates } from "./repo.ts";
+import { loadCandidates, type LoadedRecords } from "./repo.ts";
 
 /** One tag in an `okf tags` report. */
 export type TagCount = {

@@ -8,13 +8,11 @@
  *   timestamp in.
  */
 import type { RecordVerification } from "./edit.ts";
-import type { FieldWrite } from "./fields.ts";
-import type { Timestamp } from "./types.ts";
 
-import { writeFields } from "./fields.ts";
+import { type FieldWrite, writeFields } from "./fields.ts";
 import { FRONTMATTER_KEYS } from "./shared.ts";
 import { touchRecord } from "./touch.ts";
-import { RECORD_STATUSES } from "./types.ts";
+import { RECORD_STATUSES, type Timestamp } from "./types.ts";
 
 /** What `deprecateRecord` needs: the record, who deprecated it, and when. */
 export type DeprecateRecordParams = {

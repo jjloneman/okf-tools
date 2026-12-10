@@ -48,12 +48,27 @@ export type MarkdownLine = {
 /** What a line's HTML leaves open past it: a comment or a tag, or nothing. */
 type HtmlOpen = "comment" | "tag" | undefined;
 
+/** CommonMark's HTML block tag names, as regex alternatives. */
+const HTML_BLOCK_TAGS = [
+  String.raw`address|article|aside|blockquote|body|center|details|dd|dialog`,
+  String.raw`div|dl|dt|figcaption|figure|footer|form|h[1-6]|header|hr|html`,
+  String.raw`li|main|nav|ol|p|pre|script|section|style|summary|table|tbody`,
+  String.raw`td|textarea|tfoot|th|thead|tr|ul`,
+].join("|");
+
 /**
  * A line that opens an HTML block, inside which Markdown isn't read: one of
  * CommonMark's block tags, or a whole line of one tag.
  */
-const HTML_BLOCK_START =
-  /^ {0,3}(?:<\/?(?:address|article|aside|blockquote|body|center|details|dd|dialog|div|dl|dt|figcaption|figure|footer|form|h[1-6]|header|hr|html|li|main|nav|ol|p|pre|script|section|style|summary|table|tbody|td|textarea|tfoot|th|thead|tr|ul)(?=[\s/>]|$)|<\/?[a-z][\da-z-]*(?:\s[^<>]*)?\/?>\s*$)/iu;
+const HTML_BLOCK_START = new RegExp(
+  String.raw`^ {0,3}(?:` +
+    [
+      String.raw`<\/?(?:${HTML_BLOCK_TAGS})(?=[\s/>]|$)`,
+      String.raw`<\/?[a-z][\da-z-]*(?:\s[^<>]*)?\/?>\s*$`,
+    ].join("|") +
+    String.raw`)`,
+  "iu"
+);
 
 /** A line that opens an HTML comment block, which ends at its `-->`. */
 const HTML_COMMENT_START = /^ {0,3}<!--/u;

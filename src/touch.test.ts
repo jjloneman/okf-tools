@@ -51,6 +51,7 @@ describe("runTouch", () => {
   test("re-stamps each record's generated, and says so", () => {
     // Given - a draft and a signed-off record
     repo.write("docs/decisions/a.md", DRAFT_RECORD);
+
     repo.write(
       "docs/decisions/b.md",
       verifiedRecord({ by: "human:jjloneman", title: "B" })
@@ -64,10 +65,12 @@ describe("runTouch", () => {
     // Then - both re-stamped, the signed-off one still stable
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       `Re-stamped docs/decisions/a.md at ${STAMP_AT}.`,
       `Re-stamped docs/decisions/b.md at ${STAMP_AT}.`,
     ]);
+
     expect(repo.read("docs/decisions/a.md")).toBe(
       record([
         "type: Decision",
@@ -75,7 +78,9 @@ describe("runTouch", () => {
         `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
       ])
     );
+
     expect(repo.read("docs/decisions/b.md")).toContain("status: stable");
+
     expect(repo.read("docs/decisions/b.md")).toContain(
       `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`
     );
@@ -95,6 +100,7 @@ describe("runTouch", () => {
       EXIT_CODES.ok,
       EXIT_CODES.ok,
     ]);
+
     expect(touched).toBe(
       record([
         "type: Decision",
@@ -103,6 +109,7 @@ describe("runTouch", () => {
         'x-okf-restamp-reason: "re-checked: the spec moved"',
       ])
     );
+
     expect(repo.read("docs/decisions/a.md")).toBe(
       record([
         "type: Decision",
@@ -124,6 +131,7 @@ describe("runTouch", () => {
 
     // Then - a draft, re-stamped, its sign-off kept
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("docs/decisions/a.md")).toBe(
       record([
         "type: Decision",
@@ -147,10 +155,12 @@ describe("runTouch", () => {
 
     // Then - the refusal, and neither written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/b.md: `generated` isn't a mapping; edit the record by hand",
       "Nothing was written.",
     ]);
+
     expect(infos).toStrictEqual([]);
     expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
     expect(repo.read("docs/decisions/b.md")).toBe(REFUSED);
@@ -204,10 +214,12 @@ describe("runTouch", () => {
 
     // Then - refused, the file as it was
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/a.md has no frontmatter block.",
       "Nothing was written.",
     ]);
+
     expect(repo.read("docs/decisions/a.md")).toBe("# Notes\n");
   });
 
@@ -216,6 +228,7 @@ describe("runTouch", () => {
     repo.write("elsewhere.md", DRAFT_RECORD);
     repo.write("docs/decisions/a.md", DRAFT_RECORD);
     rmSync(path.join(repo.root, "docs/decisions/a.md"));
+
     symlinkSync(
       "../../elsewhere.md",
       path.join(repo.root, "docs/decisions/a.md")
@@ -226,9 +239,11 @@ describe("runTouch", () => {
 
     // Then - refused, the file it points to as it was
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors[0]).toMatch(
       /^docs\/decisions\/a\.md is a symlink, or inside one, to /u
     );
+
     expect(repo.read("elsewhere.md")).toBe(DRAFT_RECORD);
   });
 
@@ -241,9 +256,11 @@ describe("runTouch", () => {
 
     // Then - refused, the record as it was
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       '"claude code" isn\'t an actor a record can hold, such as human:jjloneman.',
     ]);
+
     expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
   });
 
@@ -259,11 +276,17 @@ describe("runTouch", () => {
 
       // Then - why, and nothing changed
       expect(code).toBe(EXIT_CODES.failure);
+
+      const record = String.raw`^Couldn't write docs\/decisions\/a\.md:`;
+      const failure = String.raw` EACCES[^\n]*`;
+      const outcome = String.raw`\nNo files changed\.$`;
+
       expect(errors).toStrictEqual([
         expect.stringMatching(
-          /^Couldn't write docs\/decisions\/a\.md: EACCES[^\n]*\nNo files changed\.$/u
+          new RegExp(String.raw`${record}${failure}${outcome}`, "u")
         ),
       ]);
+
       expect(infos).toStrictEqual([]);
       expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
     } finally {
@@ -281,6 +304,7 @@ describe("runTouch", () => {
     // Then - the diff of the re-stamp, and the record as it was
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       [
         "--- a/docs/decisions/a.md",
@@ -292,6 +316,7 @@ describe("runTouch", () => {
       `Would re-stamp docs/decisions/a.md at ${STAMP_AT}.`,
       "Dry run: nothing was written.",
     ]);
+
     expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
 
     // When - touching it for real

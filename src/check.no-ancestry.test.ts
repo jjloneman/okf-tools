@@ -33,6 +33,7 @@ describe("runCheck when git can't place a source's commits", () => {
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
     repo.write("src/b.ts", "b\n");
+
     repo.write(
       "kb/a.md",
       record([
@@ -41,6 +42,7 @@ describe("runCheck when git can't place a source's commits", () => {
         "sources: [{ resource: ../src/a.ts }, { resource: ../src/b.ts }]",
       ])
     );
+
     repo.commitAll("add the record");
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("src/a.ts", "a2\n");
@@ -79,9 +81,11 @@ describe("runCheck when git can't place a source's commits", () => {
 
     // Then - the failure on stderr, and no source finding on the record
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       "Couldn't tell which commits are in the history of kb/a.md: rev-list failed; the source rules skip it.",
     ]);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);

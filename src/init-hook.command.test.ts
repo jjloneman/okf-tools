@@ -61,6 +61,7 @@ describe("buildHookCommand", () => {
       // Then - the bin runs where it's installed, and nothing runs elsewhere
       expect(command).toBe(COMMAND);
       expect(runCommand({ command, projectDir: installed })).toBe("ran hook\n");
+
       expect(
         runCommand({ command, projectDir: path.join(folder, "bare") })
       ).toBe("");
@@ -153,10 +154,8 @@ describe("findMissingInstall", () => {
     });
 
     // Then - what to do, or nothing
-    if (expected === undefined) {
-      expect(missing).toBeUndefined();
-    } else {
-      expect(missing).toMatch(expected);
-    }
+    const wanted = expect.stringMatching(expected ?? /^$/u) as unknown;
+
+    expect(missing).toStrictEqual(expected === undefined ? undefined : wanted);
   });
 });

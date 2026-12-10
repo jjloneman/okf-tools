@@ -261,6 +261,7 @@ export function wordRelease(params: {
     .split("\n")
     .filter((line, index) => index > 0 || !/^> \[!\w+\]$/u.test(line))
     .map((line) => line.replace(/^> ?/u, ""));
+
   // The heading's pattern is anchored at the start, so only the first line
   // can match it.
   const kind = HEADING.exec(lines.join("\n"))?.groups?.kind;
@@ -398,6 +399,7 @@ function wordFacts(params: {
   const { change, changedAt, changedBy, reason, signedOffAt, signedOffBy } =
     draft;
   const by = changedBy === undefined ? "" : `, by ${formatOwnText(changedBy)}`;
+
   // A block scalar ends in a line break, which would put the closing quote
   // on a line of its own.
   const defused = reason

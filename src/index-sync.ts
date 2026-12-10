@@ -19,11 +19,10 @@
 import path from "node:path";
 
 import type { IndexLister } from "./index-nearest.ts";
-import type { BodyPiece, RecordItem } from "./index-read.ts";
 
 import { findMarkedBlock } from "./agent-block.ts";
 import { rememberProbes } from "./index-links.ts";
-import { readPieces } from "./index-read.ts";
+import { type BodyPiece, readPieces, type RecordItem } from "./index-read.ts";
 import {
   addMissingRecords,
   compareRecords,
@@ -210,9 +209,11 @@ export function findIndexDrift(params: SyncIndexParams):
       return [];
     }
 
-    // The line that sorts before the one above it is the one that moved, so
-    // it's the one named; a missing record is reported as missing instead,
-    // and a record linked twice ranks level, so it stays where it is.
+    /*
+     * The line that sorts before the one above it is the one that moved, so
+     * it's the one named; a missing record is reported as missing instead,
+     * and a record linked twice ranks level, so it stays where it is.
+     */
     let above: IndexRecord | undefined;
     let firstOut: RecordItem | undefined;
 

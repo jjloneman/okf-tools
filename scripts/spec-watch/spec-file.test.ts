@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { FakeRoute } from "#test/spec-watch";
-
-import { API, createFakeFetch, PIN } from "#test/spec-watch";
+import { API, createFakeFetch, type FakeRoute, PIN } from "#test/spec-watch";
 
 import type { SpecPin } from "./pin.ts";
 

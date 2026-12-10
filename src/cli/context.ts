@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { OkfConfig } from "../config.ts";
 import type { CliOptions } from "../options/verify.ts";
 import type { Outcome } from "../outcome.ts";
 import type { Output } from "../output.ts";
@@ -9,6 +8,7 @@ import type { BundleContext, RunContext } from "../run-context.ts";
 
 import {
   describeNoBundles,
+  type OkfConfig,
   readOkfConfig,
   resolveSettings,
   selectBundleDirs,

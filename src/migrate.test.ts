@@ -6,13 +6,11 @@ import { INDEX } from "#test/migrate-plan";
 import { useOutput } from "#test/output";
 import { record, useTestRepo, VERIFIED_BY } from "#test/repo";
 
-import type { MigrateMode } from "./migrate.ts";
 import type { RunContext } from "./run-context.ts";
-import type { StatusReport } from "./status.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { runMigrate } from "./migrate.ts";
-import { runStatus } from "./status.ts";
+import { type MigrateMode, runMigrate } from "./migrate.ts";
+import { runStatus, type StatusReport } from "./status.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -141,6 +139,7 @@ describe("runMigrate", () => {
     // Then - the diffs, and what --write would do
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(data).toStrictEqual([
       [
         "--- a/docs/kb/index.md",
@@ -157,9 +156,11 @@ describe("runMigrate", () => {
         "+resource: ../a.md",
       ].join("\n"),
     ]);
+
     expect(infos).toStrictEqual([
       "docs/kb would move from OKF v0.2 to v0.3, changing 2 files; run okf migrate --write to apply it.",
     ]);
+
     expect(repo.read("docs/kb/index.md")).toBe(INDEX);
     expect(repo.read("docs/kb/guides/b.md")).toBe(NESTED);
   });
@@ -176,11 +177,14 @@ describe("runMigrate", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(again).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       "Migrated docs/kb from OKF v0.2 to v0.3, changing 2 files.",
       "docs/kb is already on OKF v0.3.",
     ]);
+
     expect(repo.read("docs/kb/index.md")).toBe(INDEX.replace('"0.2"', '"0.3"'));
+
     expect(repo.read("docs/kb/guides/b.md")).toBe(
       record(["type: Decision", "resource: ../a.md"])
     );
@@ -195,13 +199,16 @@ describe("runMigrate", () => {
 
     // Then - it fails, saying what to run, after what it would fill in
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       'docs/kb/index.md title filled in as "Knowledge".',
       'docs/kb/index.md description filled in as "What we know.".',
     ]);
+
     expect(errors).toStrictEqual([
       "docs/kb is on OKF v0.2 (undeclared) and needs migrating to v0.3 (1 file); run okf migrate --write.",
     ]);
+
     expect(repo.read("docs/kb/index.md")).toBe(
       "# Knowledge\n\nWhat we know.\n"
     );
@@ -222,6 +229,7 @@ describe("runMigrate", () => {
   test("prints what needs a person beside a migration it still writes", () => {
     // Given - a v0.1 bundle with a link to nothing and no description
     repo.write("docs/kb/index.md", '---\nokf_version: "0.1"\n---\n# K\n');
+
     repo.write(
       "docs/kb/guides/b.md",
       record(["type: Decision", "resource: gone.md"])
@@ -232,10 +240,12 @@ describe("runMigrate", () => {
 
     // Then - the notes on stderr, and the one file written
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       "Check: docs/kb/index.md has no paragraph after its first heading to take a description from; add description to its frontmatter by hand.",
       'Check: docs/kb/guides/b.md resource "gone.md" names no file under either rule.',
     ]);
+
     expect(infos).toStrictEqual([
       'docs/kb/index.md title filled in as "K".',
       "Migrated docs/kb from OKF v0.1 to v0.3, changing 1 file.",
@@ -252,10 +262,12 @@ describe("runMigrate", () => {
 
     // Then - why, and nothing written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       'Blocked: docs/kb/index.md declares okf_version "0.9", newer than the 0.3 okf migrate writes; upgrade okf-tools instead.',
       "docs/kb can't be migrated until the problems above are settled.",
     ]);
+
     expect(repo.read("docs/kb/guides/b.md")).toBe(NESTED);
   });
 
@@ -269,12 +281,19 @@ describe("runMigrate", () => {
 
     // Then - refused over the record, and nothing written
     expect(code).toBe(EXIT_CODES.failure);
+
+    const blocked = String.raw`^Blocked: docs\/kb\/broken\.md:`;
+    const cause = String.raw` frontmatter isn't valid YAML:`;
+    const effect = String.raw` .*; its paths can't be checked\.$`;
+
     expect(errors[0]).toMatch(
-      /^Blocked: docs\/kb\/broken\.md: frontmatter isn't valid YAML: .*; its paths can't be checked\.$/su
+      new RegExp(String.raw`${blocked}${cause}${effect}`, "su")
     );
+
     expect(errors.at(-1)).toBe(
       "docs/kb can't be migrated until the problems above are settled."
     );
+
     expect(repo.read("docs/kb/guides/b.md")).toBe(NESTED);
   });
 
@@ -287,6 +306,7 @@ describe("runMigrate", () => {
 
     // Then - refused, saying how to fix it
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "Blocked: docs/kb/index.md doesn't exist, so the bundle can't declare okf_version 0.3; add one with a heading, then run okf migrate again.",
       "docs/kb can't be migrated until the problems above are settled.",
@@ -298,6 +318,7 @@ describe("runMigrate", () => {
     writeBundle();
     repo.write("elsewhere.md", INDEX);
     rmSync(path.join(repo.root, "docs/kb/index.md"));
+
     symlinkSync(
       path.join(repo.root, "elsewhere.md"),
       path.join(repo.root, "docs/kb/index.md")
@@ -308,15 +329,18 @@ describe("runMigrate", () => {
 
     // Then - refused, saying why, and the linked file untouched
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors[0]).toBe(
       "Blocked: docs/kb/index.md is a symlink, which is written only at its own path; its paths can't be checked."
     );
+
     expect(repo.read("elsewhere.md")).toBe(INDEX);
   });
 
   test("refuses a bundle whose root index.md isn't UTF-8", () => {
     // Given - an index of bytes that aren't UTF-8
     writeBundle();
+
     writeFileSync(
       path.join(repo.root, "docs/kb/index.md"),
       Buffer.from([0xff, 0xfe, 0x00])
@@ -327,6 +351,7 @@ describe("runMigrate", () => {
 
     // Then - refused, saying why
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors[0]).toBe(
       "Blocked: docs/kb/index.md can't be read: it isn't valid UTF-8; its paths can't be checked."
     );
@@ -336,6 +361,7 @@ describe("runMigrate", () => {
     // Given - a v0.3 bundle inside a v0.2 one, its record linking from its root
     writeBundle();
     repo.write("docs/kb/inner/index.md", '---\nokf_version: "0.3"\n---\n');
+
     repo.write(
       "docs/kb/inner/deep/x.md",
       record(["type: Decision", "resource: guides/b.md"])
@@ -350,6 +376,7 @@ describe("runMigrate", () => {
     // Then - the outer bundle plans only its own records
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       "docs/kb would move from OKF v0.2 to v0.3, changing 2 files; run okf migrate --write to apply it.",
       "docs/kb/inner is already on OKF v0.3.",
@@ -369,16 +396,20 @@ describe("runMigrate", () => {
 
     // Then - only the root bundle's own records rewritten
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("guides/b.md")).toBe(
       record(["type: Decision", "resource: ../a.md"])
     );
+
     expect(repo.read("docs/kb/guides/b.md")).toBe(NESTED);
   });
 
   test("rewrites the links in a folder's index.md and log.md", () => {
-    // Given - committed folder files linking from the root, beside ones it
-    // skips: the root's own log, an excluded folder, a file git still
-    // tracks but that's gone, and a file outside the bundle
+    /*
+     * Given - committed folder files linking from the root, beside ones it
+     * skips: the root's own log, an excluded folder, a file git still
+     * tracks but that's gone, and a file outside the bundle
+     */
     const link = "- [A](a.md)\n";
 
     repo.write("docs/kb/index.md", INDEX);
@@ -397,12 +428,15 @@ describe("runMigrate", () => {
 
     // Then - only the bundle's own folder files rewritten
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("docs/kb/guides/index.md")).toBe(
       "# Guides\n\n- [A](../a.md)\n"
     );
+
     expect(repo.read("docs/kb/guides/log.md")).toBe(
       "# Log\n\n- [A](../a.md)\n"
     );
+
     expect(repo.read("docs/kb/log.md")).toBe(`# Log\n\n${link}`);
     expect(repo.read("docs/kb/drafts/index.md")).toBe(`# Drafts\n\n${link}`);
     expect(repo.read("docs/other/index.md")).toBe(`# Other\n\n${link}`);
@@ -414,10 +448,12 @@ describe("runMigrate", () => {
     repo.write("docs/kb/a.md", record(["type: Decision"]));
     repo.write("docs/elsewhere.md", "# Log\n");
     repo.write("docs/kb/guides/b.md", record(["type: Decision"]));
+
     symlinkSync(
       "../../elsewhere.md",
       path.join(repo.root, "docs/kb/guides/log.md")
     );
+
     repo.commitAll("bundle");
 
     // When - writing
@@ -425,6 +461,7 @@ describe("runMigrate", () => {
 
     // Then - refused, naming it
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors[0]).toBe(
       "Blocked: docs/kb/guides/log.md is a symlink, which is written only at its own path; its paths can't be checked."
     );
@@ -446,12 +483,15 @@ describe("runMigrate", () => {
 
     // Then - both rewritten, the dot folder left alone
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("docs/kb/guides/index.md")).toBe(
       "# Guides\n\n- [A](../a.md)\n"
     );
+
     expect(repo.read("docs/kb/guides/howto.md")).toBe(
       "# How to\n\n- [A](../a.md)\n"
     );
+
     expect(repo.read("docs/kb/.drafts/notes.md")).toBe(`# Notes\n\n${link}`);
   });
 
@@ -482,9 +522,15 @@ describe("runMigrate", () => {
     // Then - why, exit 1, and the index still on its old version
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toHaveLength(1);
+
+    const record = String.raw`^Couldn't write docs\/kb\/guides\/b\.md:`;
+    const failure = String.raw` .*EACCES.*`;
+    const outcome = String.raw`\nNo files changed\.$`;
+
     expect(errors[0]).toMatch(
-      /^Couldn't write docs\/kb\/guides\/b\.md: .*EACCES.*\nNo files changed\.$/su
+      new RegExp(String.raw`${record}${failure}${outcome}`, "su")
     );
+
     expect(infos).toStrictEqual([]);
     expect(repo.read("docs/kb/index.md")).toBe(indexBefore);
   });
@@ -510,10 +556,12 @@ describe("runMigrate", () => {
         "docs/kb/index.md",
         `---\nokf_version: "${version}"\ntitle: K\ndescription: D\n---\n# K\n`
       );
+
       repo.write(
         "docs/kb/a.md",
         signedRecord({ body: "\n[C](guides/deep/c.md)\n" })
       );
+
       repo.write(
         "docs/kb/guides/b.md",
         signedRecord({
@@ -534,10 +582,12 @@ describe("runMigrate", () => {
           ],
         })
       );
+
       repo.write(
         "docs/kb/guides/deep/c.md",
         signedRecord({ body: "\n[B](guides/b.md)\n" })
       );
+
       repo.commitAll("add the bundle");
       const before = readStatus(["docs/kb"]);
 
@@ -551,11 +601,13 @@ describe("runMigrate", () => {
       expect(errors).toStrictEqual([]);
       expect(infos.at(-1)).toBe("docs/kb is already on OKF v0.3.");
       expect(readStatus(["docs/kb"])).toStrictEqual(before);
+
       expect(before.records.map((entry) => entry.group)).toStrictEqual([
         "settled",
         "settled",
         "settled",
       ]);
+
       expect(repo.read("docs/kb/guides/b.md")).toBe(
         signedRecord({
           body: [
@@ -572,9 +624,11 @@ describe("runMigrate", () => {
           extra: ["resource: ../a.md", "sources: [{ resource: deep/c.md }]"],
         })
       );
+
       expect(repo.read("docs/kb/guides/deep/c.md")).toBe(
         signedRecord({ body: "\n[B](../b.md)\n" })
       );
+
       expect(repo.read("docs/kb/a.md")).toBe(
         signedRecord({ body: "\n[C](guides/deep/c.md)\n" })
       );

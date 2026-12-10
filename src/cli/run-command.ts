@@ -7,13 +7,11 @@
  *   runner that builds no context, such as `okf merge-driver`'s, loads no
  *   config or git code through it.
  */
-import type { ExitCode } from "../exit-codes.ts";
 import type { ParsedArgs, ParsedArgsRefusal } from "../options/shared.ts";
 import type { Outcome } from "../outcome.ts";
-import type { Output } from "../output.ts";
 
-import { EXIT_CODES } from "../exit-codes.ts";
-import { describeError } from "../output.ts";
+import { EXIT_CODES, type ExitCode } from "../exit-codes.ts";
+import { describeError, type Output } from "../output.ts";
 
 /**
  * Answer a parser that runs nothing: print the usage for `--help`, or the

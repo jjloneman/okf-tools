@@ -1,9 +1,8 @@
 import type { ExitCode } from "../exit-codes.ts";
-import type { CommandParams } from "./context.ts";
 
 import { runMv } from "../mv.ts";
 import { MV_USAGE, parseMvArgs } from "../options/mv.ts";
-import { buildBundleContext } from "./context.ts";
+import { buildBundleContext, type CommandParams } from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
 /**

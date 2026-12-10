@@ -1,9 +1,8 @@
 import type { ExitCode } from "../exit-codes.ts";
-import type { CommandParams } from "./context.ts";
 
 import { parseTouchArgs, TOUCH_USAGE } from "../options/touch.ts";
 import { runTouch } from "../touch.ts";
-import { buildBundleContext } from "./context.ts";
+import { buildBundleContext, type CommandParams } from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
 /**

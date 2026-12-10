@@ -7,10 +7,10 @@ import path from "node:path";
 import picomatch from "picomatch";
 
 import type { Outcome } from "./outcome.ts";
-import type { GitIndex } from "./repo-spelling.ts";
 
 import { toPathKey } from "./git.ts";
 import {
+  type GitIndex,
   readGitIndex,
   readRealName,
   spellForGit,
@@ -107,6 +107,7 @@ export function isDirectory(directory: string): boolean {
 export function isDotPath(params: {
   /** The bundle's folder from the repo root. @example "docs/decisions" */
   bundleDir: string;
+
   /** The path from the repo root. @example "docs/decisions/.drafts/a.md" */
   filePath: string;
 }): boolean {
@@ -131,6 +132,7 @@ export function isFile(filePath: string): boolean {
 export function isHeldFile(params: {
   /** The bundle's folder from the repo root. @example "docs/decisions" */
   bundleDir: string;
+
   /** The file's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
 
@@ -508,8 +510,10 @@ function isInsideBundle(params: {
 function isInsideOnDisk(params: {
   /** The bundle's folder from the repo root. @example "docs/decisions" */
   bundleDir: string;
+
   /** The file's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): boolean {

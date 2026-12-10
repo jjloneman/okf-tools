@@ -18,9 +18,7 @@ import { parseDocument } from "yaml";
 
 import { AT_ARB, TEXT_ARB } from "#test/arbitraries";
 
-import type { FieldWrite } from "./fields.ts";
-
-import { writeFields } from "./fields.ts";
+import { type FieldWrite, writeFields } from "./fields.ts";
 
 /** A generated record: its fields as data, and how to lay them out. */
 type RecordModel = {

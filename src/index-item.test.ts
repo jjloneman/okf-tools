@@ -151,6 +151,7 @@ describe("takeItemLines", () => {
     expect(taken.continuation.map(({ content }) => content)).toStrictEqual([
       "  first.",
     ]);
+
     expect(taken.children.map(({ content }) => content)).toStrictEqual([
       "  - A note.",
     ]);

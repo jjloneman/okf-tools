@@ -1,6 +1,8 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-
-import { readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** The files and labels git passes an `okf merge-driver` run. */
 export type MergeDriverOptions = {

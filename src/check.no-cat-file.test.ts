@@ -65,9 +65,11 @@ describe("runCheck when git can't read a record's past frontmatter", () => {
 
     // Then - the failure on stderr, and no source finding on the record
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       "Couldn't tell which commits re-stamped or signed off kb/a.md: cat-file failed; the source rules skip it.",
     ]);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);

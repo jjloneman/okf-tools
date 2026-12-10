@@ -216,9 +216,11 @@ describe("T007 source-changed", () => {
   ])(
     "warns about $description while the record's uncommitted edit doesn't re-stamp it",
     ({ expected, source }) => {
-      // Given - a record with an uncommitted edit that leaves generated and
-      // verified as HEAD has them, such as an okf format fix, citing a file
-      // changed before the record was written
+      /*
+       * Given - a record with an uncommitted edit that leaves generated and
+       * verified as HEAD has them, such as an okf format fix, citing a file
+       * changed before the record was written
+       */
       const text = concept(["sources: [{ resource: ../../src/a.ts }]"]);
       const history = {
         "kb/notes/a.md": [

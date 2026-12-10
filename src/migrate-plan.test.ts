@@ -167,6 +167,7 @@ describe("planBundle, on what v0.3 no longer reads", () => {
     expect(plan.changes.map((change) => change.filePath)).toStrictEqual([
       INDEX_PATH,
     ]);
+
     expect(plan.notes).toStrictEqual([
       {
         filePath: "docs/kb/a.md",

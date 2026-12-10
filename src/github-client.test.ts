@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 
-import type { Fetch, GitHubClient } from "./github-client.ts";
-
-import { createGitHubClient } from "./github-client.ts";
+import {
+  createGitHubClient,
+  type Fetch,
+  type GitHubClient,
+} from "./github-client.ts";
 
 /** How the fake answers one request: a status and a body, or a throw. */
 type FakeAnswer =
@@ -95,6 +97,7 @@ describe("createGitHubClient", () => {
 
     // Then - one POST naming the file and the head
     expect(outcome).toStrictEqual({ isOk: true, value: undefined });
+
     expect(requests).toStrictEqual([
       {
         body: {
@@ -117,6 +120,7 @@ describe("createGitHubClient", () => {
 
     // Then - one POST to the pull request's issue comments
     expect(outcome).toStrictEqual({ isOk: true, value: undefined });
+
     expect(requests).toStrictEqual([
       {
         body: { body: "refused" },
@@ -136,6 +140,7 @@ describe("createGitHubClient", () => {
       isOk: true,
       value: "write",
     });
+
     expect(requests.map(({ line }) => line)).toStrictEqual([
       "GET https://api.github.com/repos/acme/kb/collaborators/jj/permission",
     ]);
@@ -170,6 +175,7 @@ describe("createGitHubClient", () => {
       isOk: true,
       value: "2026-11-30T20:00:00Z",
     });
+
     expect(requests.map(({ line }) => line)).toStrictEqual([
       "GET https://api.github.com/repos/acme/kb/actions/runs/7",
     ]);
@@ -195,6 +201,7 @@ describe("createGitHubClient", () => {
       isOk: true,
       value: { bytes: Buffer.from("a\n"), sha: "78981922", type: "file" },
     });
+
     expect(requests.map(({ line }) => line)).toStrictEqual([
       "GET https://api.github.com/repos/acme/kb/contents/kb%2Fa%20b.md?ref=refs%2Fheads%2Fmain",
     ]);
@@ -242,6 +249,7 @@ describe("createGitHubClient", () => {
 
     // Then - the new commit, from one mutation naming the branch and head
     expect(commit).toStrictEqual({ isOk: true, value: "c0ff" });
+
     expect(requests[0]?.body).toMatchObject({
       variables: {
         input: {
@@ -277,6 +285,7 @@ describe("createGitHubClient", () => {
       "PATCH https://api.github.com/repos/acme/kb/pulls/comments/7",
       "POST https://api.github.com/graphql",
     ]);
+
     expect(requests[1]?.body).toMatchObject({ variables: { id: "T1" } });
   });
 
@@ -292,9 +301,11 @@ describe("createGitHubClient", () => {
 
     // Then - a PATCH of the issue comment
     expect(edited).toStrictEqual({ isOk: true, value: undefined });
+
     expect(requests.map(({ line }) => line)).toStrictEqual([
       "PATCH https://api.github.com/repos/acme/kb/issues/comments/7",
     ]);
+
     expect(requests[0]?.body).toStrictEqual({ body: "new" });
   });
 
@@ -330,10 +341,13 @@ describe("createGitHubClient", () => {
       isOk: true,
       value: { branch: "topic", isOpen: false, repo: undefined, sha: "head2" },
     });
+
     expect(files.isOk && files.value.blobs.size).toBe(101);
+
     expect(files.isOk && [...files.value.removed]).toStrictEqual([
       "kb/gone.md",
     ]);
+
     expect(requests.map(({ line }) => line).slice(1)).toStrictEqual([
       "GET https://api.github.com/repos/acme/kb/pulls/5/files?page=1&per_page=100",
       "GET https://api.github.com/repos/acme/kb/pulls/5/files?page=2&per_page=100",
@@ -372,6 +386,7 @@ describe("createGitHubClient", () => {
       isOk: true,
       value: [{ id: "T1" }, { id: "T2" }],
     });
+
     expect(requests[1]?.body).toMatchObject({ variables: { cursor: "c1" } });
   });
 

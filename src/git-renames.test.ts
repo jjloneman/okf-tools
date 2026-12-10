@@ -4,10 +4,9 @@ import { describe, expect, test } from "vitest";
 
 import { useTestRepo } from "#test/repo";
 
-import type { ExactChanges } from "./git-renames.ts";
-
 import {
   chainRenames,
+  type ExactChanges,
   listCommitRenames,
   listExactChanges,
   listSimilarRenames,
@@ -130,9 +129,11 @@ describe("chainRenames", () => {
 
 describe("listExactChanges", () => {
   test("lists what changed since a commit, with the renames with no change", () => {
-    // Given - files committed, then one renamed whole and committed, one
-    // renamed whole and staged, one renamed and changed, one renamed with no
-    // git mv, and one copied, with diff.relative set
+    /*
+     * Given - files committed, then one renamed whole and committed, one
+     * renamed whole and staged, one renamed and changed, one renamed with no
+     * git mv, and one copied, with diff.relative set
+     */
     repo.write("src/a.ts", "export const a = 1;\n");
     repo.write("src/b.ts", "export const b = 2;\n");
     repo.write("src/c.ts", "export const c = 3;\n");
@@ -276,8 +277,12 @@ describe("listExactChanges", () => {
     const listed = listExactChanges({ from: head, repoRoot: repo.root });
 
     // Then - git's reason
+    const failure = String.raw`^Couldn't list the files renamed`;
+    const scope = String.raw` in the working tree`;
+    const since = String.raw` since [\da-f]{40}: \S`;
+
     expect(listed.isOk ? undefined : listed.reason).toMatch(
-      /^Couldn't list the files renamed in the working tree since [\da-f]{40}: \S/u
+      new RegExp(String.raw`${failure}${scope}${since}`, "u")
     );
   });
 });
@@ -427,6 +432,7 @@ describe("listSimilarRenames", () => {
       "src/a.ts",
       'import { x } from "./x.ts";\n\nexport const a = x;\n'
     );
+
     repo.write("docs/x.md", "# X\n\none\ntwo\nthree\n");
     repo.commitAll("add them");
     const from = repo.git("rev-parse", "HEAD").trim();
@@ -435,10 +441,12 @@ describe("listSimilarRenames", () => {
     mkdirSync(path.join(repo.root, "notes"));
     repo.git("mv", "src/a.ts", "src/lib/a.ts");
     repo.git("mv", "docs/x.md", "notes/x.md");
+
     repo.write(
       "src/lib/a.ts",
       'import { x } from "../x.ts";\n\nexport const a = x;\n'
     );
+
     repo.write("notes/x.md", "# X\n\none\ntwo\nfour\n");
     repo.commitAll("move them");
 

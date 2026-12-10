@@ -13,9 +13,11 @@ afterEach(() => {
 
 describe("markImportOnlyPaths in a history with a merge", () => {
   test("doesn't mark a module a merge brought a change the other re-stamp saw", () => {
-    // Given - a record re-stamped on a branch that changed its cited module
-    // and the record's text, then re-stamped later on main, merged keeping
-    // main's stamp, then the module's import moved
+    /*
+     * Given - a record re-stamped on a branch that changed its cited module
+     * and the record's text, then re-stamped later on main, merged keeping
+     * main's stamp, then the module's import moved
+     */
     commitAt({
       date: 1,
       message: "add the record",
@@ -24,20 +26,25 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         addCited(repo);
       },
     });
+
     repo.git("switch", "--quiet", "-c", "change");
+
     commitAt({
       date: 2,
       message: "change the code, and re-stamp",
       repo,
       write: () => {
         repo.write("src/a.ts", MODULE.replace("helper();", "helper() + 1;"));
+
         repo.write(
           "kb/a.md",
           `${CITING.replace("15:00:00Z", "16:00:00Z")}\nMore.\n`
         );
       },
     });
+
     repo.git("switch", "--quiet", "main");
+
     commitAt({
       date: 3,
       message: "re-stamp the record",
@@ -46,6 +53,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.write("kb/a.md", CITING.replace("15:00:00Z", "17:00:00Z"));
       },
     });
+
     commitAt({
       date: 4,
       message: "merge",
@@ -54,6 +62,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.git("merge", "--quiet", "--no-commit", "-X", "ours", "change");
       },
     });
+
     commitAt({
       date: 5,
       message: "move the import",
@@ -92,7 +101,9 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         addCited(repo);
       },
     });
+
     repo.git("switch", "--quiet", "-c", "change");
+
     commitAt({
       date: 2,
       message: "change the code",
@@ -101,7 +112,9 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.write("src/a.ts", MODULE.replace("helper();", "helper() + 1;"));
       },
     });
+
     repo.git("switch", "--quiet", "main");
+
     commitAt({
       date: 3,
       message: "add b",
@@ -110,6 +123,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.write("b.md", "b\n");
       },
     });
+
     commitAt({
       date: 4,
       message: "merge",
@@ -118,6 +132,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.git("merge", "--quiet", "--no-commit", "change");
       },
     });
+
     commitAt({
       date: 5,
       message: "re-stamp the record",
@@ -126,6 +141,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.write("kb/a.md", CITING.replace("15:00:00Z", "17:00:00Z"));
       },
     });
+
     commitAt({
       date: 6,
       message: "move the import",
@@ -153,10 +169,12 @@ describe("markImportOnlyPaths in a history with a merge", () => {
   });
 
   test("doesn't mark a module put back, after a merge, to what the newest re-stamp saw", () => {
-    // Given - a record re-stamped on a branch that changed its cited
-    // module and the record's text, then re-stamped later on main, merged
-    // keeping main's stamp, then the module put back to main's text with an
-    // import moved
+    /*
+     * Given - a record re-stamped on a branch that changed its cited
+     * module and the record's text, then re-stamped later on main, merged
+     * keeping main's stamp, then the module put back to main's text with an
+     * import moved
+     */
     commitAt({
       date: 1,
       message: "add the record",
@@ -165,20 +183,25 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         addCited(repo);
       },
     });
+
     repo.git("switch", "--quiet", "-c", "change");
+
     commitAt({
       date: 2,
       message: "change the code, and re-stamp",
       repo,
       write: () => {
         repo.write("src/a.ts", MODULE.replace("helper();", "helper() + 1;"));
+
         repo.write(
           "kb/a.md",
           `${CITING.replace("15:00:00Z", "16:00:00Z")}\nMore.\n`
         );
       },
     });
+
     repo.git("switch", "--quiet", "main");
+
     commitAt({
       date: 3,
       message: "re-stamp the record",
@@ -187,6 +210,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.write("kb/a.md", CITING.replace("15:00:00Z", "17:00:00Z"));
       },
     });
+
     commitAt({
       date: 4,
       message: "merge",
@@ -195,6 +219,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.git("merge", "--quiet", "--no-commit", "-X", "ours", "change");
       },
     });
+
     commitAt({
       date: 5,
       message: "put the code back, and move the import",
@@ -216,9 +241,11 @@ describe("markImportOnlyPaths in a history with a merge", () => {
   });
 
   test("doesn't mark a module a merge took from a side that moved an import", () => {
-    // Given - a record re-stamped after a change to its cited module, then
-    // a branch from before that change that only moved an import, merged
-    // taking the branch's copy, which drops the change
+    /*
+     * Given - a record re-stamped after a change to its cited module, then
+     * a branch from before that change that only moved an import, merged
+     * taking the branch's copy, which drops the change
+     */
     commitAt({
       date: 1,
       message: "add the record",
@@ -227,7 +254,9 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         addCited(repo);
       },
     });
+
     repo.git("switch", "--quiet", "-c", "side");
+
     commitAt({
       date: 2,
       message: "move the import",
@@ -239,7 +268,9 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         );
       },
     });
+
     repo.git("switch", "--quiet", "main");
+
     commitAt({
       date: 3,
       message: "change the code",
@@ -248,6 +279,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.write("src/a.ts", MODULE.replace("helper();", "helper() + 1;"));
       },
     });
+
     commitAt({
       date: 4,
       message: "re-stamp the record",
@@ -256,6 +288,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
         repo.write("kb/a.md", CITING.replace("15:00:00Z", "17:00:00Z"));
       },
     });
+
     commitAt({
       date: 5,
       message: "merge, taking the side's copy",
@@ -302,6 +335,7 @@ describe("markImportOnlyPaths in a history with a merge", () => {
     repo.write("src/a.ts", MODULE);
     repo.commitAll("add a");
     repo.git("switch", "--quiet", "main");
+
     repo.git(
       "merge",
       "--quiet",

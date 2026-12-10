@@ -3,32 +3,37 @@
  * the edits know how to change, and refuses every other layout with a
  * reason.
  */
-import type { Node, Scalar, YAMLMap, YAMLSeq } from "yaml";
 
-import { isAlias, isMap, isNode, isScalar, isSeq } from "yaml";
-
-import type {
-  EntryKey,
-  FieldNodeParams,
-  Frontmatter,
-  KeyedPair,
-  Placed,
-  TextParams,
-} from "./shared.ts";
-import type { VerifyRecordParams } from "./types.ts";
+import {
+  isAlias,
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  type Node,
+  type Scalar,
+  type YAMLMap,
+  type YAMLSeq,
+} from "yaml";
 
 import {
   ENTRY_KEYS,
+  type EntryKey,
+  type FieldNodeParams,
   findPair,
+  type Frontmatter,
   FRONTMATTER_KEYS,
   isNullScalar,
   isPlaced,
   isSignersBy,
+  type KeyedPair,
+  type Placed,
   readLineStart,
   readString,
   resolveAlias,
+  type TextParams,
 } from "./shared.ts";
-import { RECORD_STATUSES } from "./types.ts";
+import { RECORD_STATUSES, type VerifyRecordParams } from "./types.ts";
 
 /** The frontmatter's `status` and `verified`, in a layout the edits support. */
 export type EditableLayout = {

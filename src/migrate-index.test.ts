@@ -280,9 +280,11 @@ describe("planBundle, on a bundle's root index.md", () => {
 
     // Then - the index rewritten, with what was filled in or needs a person
     expect(plan.state).toBe("migrate");
+
     expect(plan.changes).toStrictEqual([
       { after, before, filePath: INDEX_PATH },
     ]);
+
     expect(plan.notes).toStrictEqual(
       notes.map((note) => ({ ...note, filePath: INDEX_PATH }))
     );
@@ -323,6 +325,7 @@ describe("planBundle, on a bundle's root index.md", () => {
     // Then - refused, saying why
     expect(plan.state).toBe("refused");
     expect(plan.changes).toStrictEqual([]);
+
     expect(plan.notes).toStrictEqual([
       {
         filePath: INDEX_PATH,

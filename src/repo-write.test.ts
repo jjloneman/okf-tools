@@ -47,6 +47,7 @@ describe("writeRecords", () => {
         /^Couldn't write docs\/b\.md: .*EACCES[\s\S]*No files changed\.$/u
       ) as unknown,
     });
+
     expect(repo.read("docs/a.md")).toBe("old a\n");
   });
 
@@ -72,6 +73,7 @@ describe("writeRecords", () => {
         /^Couldn't write docs\/b\.md: .*ELOOP[\s\S]*No files changed\.$/u
       ) as unknown,
     });
+
     expect(repo.read("docs/a.md")).toBe("old a\n");
     expect(repo.read("drafts/real.md")).toBe("other\n");
   });

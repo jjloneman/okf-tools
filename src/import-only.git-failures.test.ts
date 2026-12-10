@@ -106,9 +106,11 @@ describe("runCheck when git can't read what the import-only check needs", () => 
 
     // Then - the failure on stderr, and the source's warning kept
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       "Couldn't tell which sources of kb/a.md changed only in their imports: git failed; T007 warns about them as before.",
     ]);
+
     expect(infos).toStrictEqual([
       expect.stringContaining("T007"),
       "2 files checked: 0 errors, 1 warning, 0 info.",
@@ -136,9 +138,11 @@ describe("runCheck when git can't read what the import-only check needs", () => 
 
     // Then - the failure on stderr, and the source's warning kept
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       "Couldn't tell which sources of kb/a.md changed only in their imports: git failed; T007 warns about them as before.",
     ]);
+
     expect(infos).toStrictEqual([
       expect.stringContaining("T007"),
       "2 files checked: 0 errors, 1 warning, 0 info.",

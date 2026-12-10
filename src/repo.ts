@@ -11,11 +11,14 @@ import { isUtf8 } from "node:buffer";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { ChangedPaths } from "./git-paths.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 
-import { listChangedPaths, listIgnoredFolders } from "./git-paths.ts";
+import {
+  type ChangedPaths,
+  listChangedPaths,
+  listIgnoredFolders,
+} from "./git-paths.ts";
 import { toPathKey } from "./git.ts";
 import { describeError } from "./output.ts";
 import { checkRecordText } from "./record-text.ts";

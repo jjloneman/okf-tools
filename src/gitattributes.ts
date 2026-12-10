@@ -10,9 +10,12 @@
  *   `index.md` included, which the driver merges as git would, since it has
  *   no stamps.
  */
-import type { BlockUpdate } from "./agent-block.ts";
 
-import { findMarkedBlock, writeMarkedBlock } from "./agent-block.ts";
+import {
+  type BlockUpdate,
+  findMarkedBlock,
+  writeMarkedBlock,
+} from "./agent-block.ts";
 
 /** Why a repo's `.gitattributes` doesn't hold the current okf lines. */
 export type GitattributesProblem =

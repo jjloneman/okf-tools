@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 
 import { HEAD_SHA, PIN, PIN_SHA } from "#test/spec-watch";
 
-import type { Signal } from "./signals.ts";
 import type { UpstreamState } from "./upstream.ts";
 
 import {
   findSignals,
   readReportedKeys,
   renderIssue,
+  type Signal,
   summarizeSignals,
 } from "./signals.ts";
 
@@ -133,6 +133,7 @@ describe("findSignals", () => {
     expect(first.map((signal) => signal.key)).toStrictEqual([
       "pr:acme%2Fspec:4",
     ]);
+
     expect(second.map((signal) => signal.key)).toStrictEqual([
       "pr:other%2Fspec:4",
     ]);
@@ -221,6 +222,7 @@ describe("findSignals", () => {
 
     // Then - the plural, and the note
     expect(signal?.text).toContain("**2 new commits to `okf/SPEC.md`**");
+
     expect(signal?.text).toContain(
       "  - The pin isn't among these commits, so the list may start before it, or stop short of it."
     );
@@ -258,6 +260,7 @@ describe("findSignals", () => {
     expect(first.map((signal) => signal.key)).toStrictEqual(
       second.map((signal) => signal.key)
     );
+
     expect(first[0]?.key).not.toBe(first[1]?.key);
   });
 
@@ -332,6 +335,7 @@ describe("findSignals", () => {
         "version",
         "draft",
       ]);
+
       expect(signals[1]).toStrictEqual({
         key: `draft:acme%2Fspec:${encodeURIComponent(version)}`,
         kind: "draft",
@@ -353,9 +357,11 @@ describe("findSignals", () => {
   });
 
   test("reports found homes, releases, tags, and candidates' versions", () => {
-    // Given - a linked home, a sibling, a release with a title and one
-    // untitled, whose tag holds marks that would break a link,
-    // a tag, and candidates at the pin's version, at another, and with none
+    /*
+     * Given - a linked home, a sibling, a release with a title and one
+     * untitled, whose tag holds marks that would break a link,
+     * a tag, and candidates at the pin's version, at another, and with none
+     */
     const upstream = makeUpstream({
       foundHomes: [
         {
@@ -536,6 +542,7 @@ describe("renderIssue", () => {
     expect(issue.title).toBe(
       "chore(spec): 🧹 review the upstream okf spec at 1111111"
     );
+
     expect(issue.body).toContain("opened by the spec-watch workflow, which");
     expect(issue.body).toContain("upstream\n\n- **Archived.**\n\n## 🛠️");
   });

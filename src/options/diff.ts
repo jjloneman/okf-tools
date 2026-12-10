@@ -1,9 +1,10 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
 import type { CliOptions } from "./verify.ts";
 
 import {
+  type CommandFlags,
   findBundleFlagProblem,
   findRecordPathsProblem,
+  type ParsedArgs,
   readCommandLine,
 } from "./shared.ts";
 

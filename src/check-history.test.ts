@@ -7,9 +7,11 @@ import { describe, expect, test } from "vitest";
 import { record, useTestRepo } from "#test/repo";
 import { CITING, commitAtTime, readSubject } from "#test/source-history";
 
-import type { FileChange, UnseenCommits } from "./check-engine.ts";
-
-import { readCheckedFile } from "./check-engine.ts";
+import {
+  type FileChange,
+  readCheckedFile,
+  type UnseenCommits,
+} from "./check-engine.ts";
 import { readSourceHistory } from "./check-history.ts";
 import { readSourcePaths } from "./source-rules.ts";
 
@@ -122,6 +124,7 @@ describe("readSourceHistory", () => {
     // cites a URL
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
+
     repo.write(
       "kb/b.md",
       record([
@@ -129,6 +132,7 @@ describe("readSourceHistory", () => {
         "sources: [{ resource: https://example.com/a }]",
       ])
     );
+
     repo.commitAll("add the records");
     repo.write("src/a.ts", "a2\n");
     repo.commitAll("edit a");
@@ -138,6 +142,7 @@ describe("readSourceHistory", () => {
 
     // Then - the source's commit is unseen, and the URL has no history
     expect(read.failures).toStrictEqual([]);
+
     expect(read.unseen).toStrictEqual(
       new Map([
         [
@@ -172,6 +177,7 @@ describe("readSourceHistory", () => {
     // Then - the side branch's commit is unseen, as on a history with no
     // merge
     expect(read.failures).toStrictEqual([]);
+
     expect(read.unseen.get("kb/a.md")).toStrictEqual({
       hasUncommittedStamp: false,
       lastSeen: "add the record",
@@ -187,6 +193,7 @@ describe("readSourceHistory", () => {
     repo.commitAll("add the record");
     repo.write("src/a.ts", "a2\n");
     repo.git("add", "--all");
+
     execFileSync("git", ["commit", "--quiet", "-m", "edit a"], {
       cwd: repo.root,
       env: {
@@ -204,6 +211,7 @@ describe("readSourceHistory", () => {
     expect(read.history.get("src/a.ts")?.[0]?.at).toBe(
       DateTime.fromISO("2026-10-02T15:00:00Z").toSeconds()
     );
+
     expect(read.unseen.get("kb/a.md")?.unseen).toStrictEqual(["edit a"]);
   });
 
@@ -216,6 +224,7 @@ describe("readSourceHistory", () => {
     repo.write("src/a.ts", "a2\n");
     commitAtTime({ at: "2026-10-05T15:00:00Z", message: "edit a", repo });
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
+
     commitAtTime({
       at: "2026-10-05T15:00:01Z",
       message: "re-stamp the record",
@@ -238,21 +247,25 @@ describe("readSourceHistory", () => {
     // on main, then merged with a merge commit
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
+
     commitAtTime({
       at: "2026-09-01T15:00:00Z",
       message: "add the record",
       repo,
     });
+
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("src/a.ts", "a2\n");
     commitAtTime({ at: "2026-09-02T15:00:00Z", message: "edit a", repo });
     repo.git("switch", "--quiet", "main");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
+
     commitAtTime({
       at: "2026-10-03T15:00:00Z",
       message: "re-stamp the record",
       repo,
     });
+
     repo.git("merge", "--quiet", "--no-ff", "--no-edit", "side");
 
     // When - reading its history
@@ -281,25 +294,31 @@ describe("readSourceHistory", () => {
   ])(
     "counts $description that re-stamps its record, during and after",
     ({ resume, start }) => {
-      // Given - a record re-stamped on a side branch, beside a change that
-      // conflicts with main's, after main changed its source; then the
-      // re-stamp replayed onto main, stopped at the conflict
+      /*
+       * Given - a record re-stamped on a side branch, beside a change that
+       * conflicts with main's, after main changed its source; then the
+       * re-stamp replayed onto main, stopped at the conflict
+       */
       repo.write("src/a.ts", "a\n");
       repo.write("notes.txt", "one\n");
       repo.write("kb/a.md", CITING);
+
       commitAtTime({
         at: "2026-10-01T16:00:00Z",
         message: "add the record",
         repo,
       });
+
       repo.git("switch", "--quiet", "-c", "side");
       repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
       repo.write("notes.txt", "side\n");
+
       commitAtTime({
         at: "2026-10-03T16:00:00Z",
         message: "re-stamp the record",
         repo,
       });
+
       repo.git("switch", "--quiet", "main");
       repo.write("src/a.ts", "a2\n");
       repo.write("notes.txt", "main\n");
@@ -339,18 +358,22 @@ describe("readSourceHistory", () => {
     // source, merged into main with only the side's edit to the record
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
+
     commitAtTime({
       at: "2026-10-01T16:00:00Z",
       message: "add the record",
       repo,
     });
+
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
+
     commitAtTime({
       at: "2026-10-03T16:00:00Z",
       message: "re-stamp the record",
       repo,
     });
+
     repo.git("switch", "--quiet", "main");
     repo.write("src/a.ts", "a2\n");
     commitAtTime({ at: "2026-10-02T15:00:00Z", message: "edit a", repo });
@@ -375,6 +398,7 @@ describe("readSourceHistory", () => {
     repo.commitAll("add the record");
     repo.write("src/a.ts", "a2\n");
     repo.commitAll("edit a");
+
     repo.write(
       "kb/a.md",
       CITING.replace(
@@ -382,6 +406,7 @@ describe("readSourceHistory", () => {
         "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
       )
     );
+
     repo.commitAll("sign the record off");
 
     // When - reading its history
@@ -411,6 +436,7 @@ describe("readSourceHistory", () => {
     expect(
       read.history.get("src/a.ts")?.map(({ commit }) => commit?.hash)
     ).toStrictEqual([undefined, repo.git("rev-parse", "HEAD").trim()]);
+
     expect(read.unseen.get("kb/a.md")).toStrictEqual({
       hasUncommittedStamp: false,
       lastSeen: "add the record",
@@ -426,6 +452,7 @@ describe("readSourceHistory", () => {
     const tree = repo.git("rev-parse", "HEAD^{tree}").trim();
     repo.write("b.md", "b\n");
     repo.commitAll("add b");
+
     rmSync(
       path.join(repo.root, ".git/objects", tree.slice(0, 2), tree.slice(2))
     );
@@ -438,6 +465,7 @@ describe("readSourceHistory", () => {
       expect.stringMatching(/^Couldn't read the history of kb\/a\.md: /u),
       expect.stringMatching(/^Couldn't read the history of src\/a\.ts: /u),
     ]);
+
     expect(read.unseen).toStrictEqual(new Map());
   });
 });

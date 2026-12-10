@@ -9,10 +9,14 @@
  * - Nothing here touches the file system or the clock; the caller passes the
  *   timestamp in.
  */
-import type { FindEditProblemParams, RecordVerification } from "./edit.ts";
 import type { VerifyRecordParams } from "./types.ts";
 
-import { LISTING_AT, verifyRecord } from "./edit.ts";
+import {
+  type FindEditProblemParams,
+  LISTING_AT,
+  type RecordVerification,
+  verifyRecord,
+} from "./edit.ts";
 import { removeField } from "./fields.ts";
 import { FRONTMATTER_KEYS } from "./shared.ts";
 

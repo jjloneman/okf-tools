@@ -12,23 +12,24 @@
  */
 import { Octokit } from "@octokit/core";
 
-import type { CommentReaction, PullComment } from "./github-comments.ts";
-import type { BranchCommit, RepoFile } from "./github-contents.ts";
-import type { ChangedFiles } from "./github-files.ts";
 import type { Outcome } from "./outcome.ts";
 
 import {
+  type CommentReaction,
   createCommentReaction,
   createPullComment,
   listPullComments,
+  type PullComment,
   updatePullComment,
 } from "./github-comments.ts";
 import {
+  type BranchCommit,
   createBranchCommit,
   readBranchCommit,
   readRepoFile,
+  type RepoFile,
 } from "./github-contents.ts";
-import { listChangedFiles } from "./github-files.ts";
+import { type ChangedFiles, listChangedFiles } from "./github-files.ts";
 import { readArray, readPath } from "./json.ts";
 import { describeError } from "./output.ts";
 

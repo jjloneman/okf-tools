@@ -3,9 +3,7 @@ import { describe, expect, test } from "vitest";
 import { ISSUES } from "#test/house-rules";
 import { record, VERIFIED_BY, verifiedRecord } from "#test/repo";
 
-import type { CheckedFile } from "./check-engine.ts";
-
-import { readCheckedFile } from "./check-engine.ts";
+import { type CheckedFile, readCheckedFile } from "./check-engine.ts";
 import { checkIssueLinks, linkIssues } from "./issue-links.ts";
 
 /** A record of the type `Decision`, whose body follows on line 9. */

@@ -42,12 +42,15 @@ export type Skill = {
 
 /** Where an installed `SKILL.md` stands against the one `okf init` writes. */
 export type SkillState =
-  /** It matches the installed version's text. */
+  /** It matches the installed version's text. */ // eslint-disable-line @stylistic/lines-around-comment -- prettier removes a blank line after `=`
   | "current"
+
   /** Something is there that `okf init` didn't write, so it's left alone. */
   | "foreign"
+
   /** Nothing is there yet. */
   | "missing"
+
   /** An earlier `okf init` wrote it, and the text has changed since. */
   | "stale";
 

@@ -16,16 +16,16 @@
  * - Nothing here touches the file system or the clock; the caller passes the
  *   timestamp in.
  */
-import type { YAMLMap } from "yaml";
 
 import { isDeepStrictEqual } from "node:util";
-import { isMap, isScalar, stringify } from "yaml";
+import { isMap, isScalar, stringify, type YAMLMap } from "yaml";
 
-import type { RecordVerification, TextEdit } from "./edit.ts";
-import type { Frontmatter, Placed } from "./shared.ts";
-import type { Timestamp } from "./types.ts";
-
-import { applyEdits, writeScalar } from "./edit.ts";
+import {
+  applyEdits,
+  type RecordVerification,
+  type TextEdit,
+  writeScalar,
+} from "./edit.ts";
 import { removeField, writeFields } from "./fields.ts";
 import { createEntry, findAmbiguity } from "./meaning.ts";
 import { refuseLayout } from "./refuse.ts";
@@ -35,18 +35,20 @@ import {
   findFenceProblem,
   findLineEnd,
   findPair,
+  type Frontmatter,
   FRONTMATTER_KEYS,
   isNullScalar,
   isPlaced,
   isWritableTimestamp,
   parseFrontmatter,
+  type Placed,
   readIndent,
   readLineBreak,
   readNodeEnd,
   readString,
   splitFrontmatter,
 } from "./shared.ts";
-import { RECORD_STATUSES, REFUSAL_KINDS } from "./types.ts";
+import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
 
 /** What `touchRecord` needs: the record, who edited it, when, and why. */
 export type TouchRecordParams = {
@@ -244,9 +246,11 @@ export function touchRecord(params: TouchRecordParams): RecordVerification {
     text: restamped,
   });
 
-  // A new reason replaces the old one's line rather than its value, which
-  // would keep its quotes and refuse a reason holding one of them; it goes
-  // at the end, where an unlisted key never breaks the `key-order` rule.
+  /*
+   * A new reason replaces the old one's line rather than its value, which
+   * would keep its quotes and refuse a reason holding one of them; it goes
+   * at the end, where an unlisted key never breaks the `key-order` rule.
+   */
   return reason === undefined || !removed.isOk
     ? removed
     : writeFields({

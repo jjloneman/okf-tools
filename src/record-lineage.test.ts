@@ -4,11 +4,10 @@ import { describe, expect, test, vi } from "vitest";
 
 import { unwrap, useTestRepo } from "#test/repo";
 
-import type { HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { listPathChanges } from "./git-history.ts";
-import { readWorkingTree } from "./git-renames.ts";
+import { type HeadChanges, readWorkingTree } from "./git-renames.ts";
 import { readRecordLineages } from "./record-lineage.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -279,9 +278,15 @@ describe("readRecordLineages", () => {
 
     // Then - git's reason, and no lineage
     expect(read.lineage).toBeUndefined();
+
+    const question = String.raw`^Couldn't tell which commits`;
+    const stamp = String.raw` re-stamped or signed off`;
+    const record = String.raw` kb\/b\.md:`;
+    const cause = String.raw` Couldn't read the history of kb\/a\.md: \S`;
+
     expect(read.failures).toStrictEqual([
       expect.stringMatching(
-        /^Couldn't tell which commits re-stamped or signed off kb\/b\.md: Couldn't read the history of kb\/a\.md: \S/u
+        new RegExp(String.raw`${question}${stamp}${record}${cause}`, "u")
       ),
     ]);
   });
@@ -328,9 +333,19 @@ describe("readRecordLineages", () => {
 
     // Then - git's reason, and no lineage
     expect(read.lineage).toBeUndefined();
+
+    const question = String.raw`^Couldn't tell which commits`;
+    const stamp = String.raw` re-stamped or signed off`;
+    const record = String.raw` kb\/a\.md:`;
+    const cause = String.raw` Couldn't list the files renamed`;
+    const history = String.raw` in a record's history: \S`;
+
     expect(read.failures).toStrictEqual([
       expect.stringMatching(
-        /^Couldn't tell which commits re-stamped or signed off kb\/a\.md: Couldn't list the files renamed in a record's history: \S/u
+        new RegExp(
+          String.raw`${question}${stamp}${record}${cause}${history}`,
+          "u"
+        )
       ),
     ]);
   });

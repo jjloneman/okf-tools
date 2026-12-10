@@ -23,20 +23,20 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import type { ExitCode } from "./exit-codes.ts";
-import type { MaskedRecord } from "./frontmatter/merge.ts";
-import type { MergedFile } from "./git.ts";
 import type { MergeDriverOptions } from "./options/merge-driver.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Output } from "./output.ts";
 
-import { EXIT_CODES } from "./exit-codes.ts";
-import { maskStamps, restoreStamps } from "./frontmatter/merge.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import {
+  type MaskedRecord,
+  maskStamps,
+  restoreStamps,
+} from "./frontmatter/merge.ts";
 import { getTrustTier, readRecordSummary } from "./frontmatter/read.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { TRUST_TIERS } from "./frontmatter/types.ts";
-import { mergeFile } from "./git.ts";
-import { describeError, toTerminalLine } from "./output.ts";
+import { type MergedFile, mergeFile } from "./git.ts";
+import { describeError, type Output, toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
 import { readPackageVersion } from "./version.ts";
 

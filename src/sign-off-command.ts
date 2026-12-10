@@ -25,35 +25,40 @@
  * - A comment's run reacts to it once the signer is checked: thumbs up when
  *   every record asked for was signed, thumbs down otherwise.
  */
-import type { ExitCode } from "./exit-codes.ts";
-import type { Fetch, GitHubClient, PullHead } from "./github-client.ts";
 import type { RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Output } from "./output.ts";
-import type { CheckedHead } from "./sign-off-checks.ts";
-import type { SignOffPlan } from "./sign-off-plan.ts";
-import type { SignedRecords, SignOffConfig } from "./sign-off-records.ts";
-import type { AskedBy, SignOffRequest } from "./sign-off-request.ts";
 
 import { readActionsRepo } from "./actions-env.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
-import { createGitHubClient } from "./github-client.ts";
-import { describeError, toTerminalLine } from "./output.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import {
+  createGitHubClient,
+  type Fetch,
+  type GitHubClient,
+  type PullHead,
+} from "./github-client.ts";
+import { describeError, type Output, toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
 import { readReviewThread } from "./review-plan.ts";
 import { formatOwnText } from "./review-wording.ts";
-import { checkHead, checkSigner } from "./sign-off-checks.ts";
+import { type CheckedHead, checkHead, checkSigner } from "./sign-off-checks.ts";
 import {
   listCandidates,
   planSignOff,
+  type SignOffPlan,
   wordSignOffComment,
 } from "./sign-off-plan.ts";
 import {
   readRecordFiles,
   readSignOffConfig,
+  type SignedRecords,
+  type SignOffConfig,
   signRecords,
 } from "./sign-off-records.ts";
-import { readSignOffAsk } from "./sign-off-request.ts";
+import {
+  type AskedBy,
+  readSignOffAsk,
+  type SignOffRequest,
+} from "./sign-off-request.ts";
 
 /** How a checked run ended: its exit code, and whether it signed it all. */
 type CheckedEnd = {
@@ -240,6 +245,7 @@ async function signChecked(params: {
       client,
       output,
     });
+
     output.error(toTerminalLine(reason));
 
     return failed;
@@ -328,6 +334,7 @@ async function signChecked(params: {
       client,
       output,
     });
+
     output.error(toTerminalLine(signed.reason));
 
     return failed;

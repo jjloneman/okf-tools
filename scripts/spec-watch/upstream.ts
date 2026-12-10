@@ -2,21 +2,19 @@
  * Read the upstream spec's state from GitHub: everything the watch compares
  * against the pin.
  */
-import type { Failure, GitHubClient } from "./github.ts";
-import type { CandidateHome, FoundHome } from "./homes.ts";
-import type { Notice } from "./notices.ts";
 import type { SpecPin } from "./pin.ts";
-import type { SpecRelease } from "./releases.ts";
 
-import { encodePath } from "./github.ts";
+import { encodePath, type Failure, type GitHubClient } from "./github.ts";
 import {
+  type CandidateHome,
+  type FoundHome,
   readLinkedHomes,
   readPublicCandidates,
   readSiblingHomes,
 } from "./homes.ts";
 import { readBoolean, readField, readNumber, readString } from "./json.ts";
-import { findNewNotices } from "./notices.ts";
-import { readReleases } from "./releases.ts";
+import { findNewNotices, type Notice } from "./notices.ts";
+import { readReleases, type SpecRelease } from "./releases.ts";
 import { readVersion } from "./spec-file.ts";
 
 /** A commit to the spec since the pin. */

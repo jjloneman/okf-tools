@@ -4,9 +4,8 @@
  * - It imports only from `types.ts`, so each edit can use it, whichever of
  *   them it imports.
  */
-import type { RefusalKind } from "./types.ts";
 
-import { REFUSAL_KINDS } from "./types.ts";
+import { REFUSAL_KINDS, type RefusalKind } from "./types.ts";
 
 /** What a refusal asks for when its edit names nothing more specific. */
 const HAND_EDIT_HINT = "edit the record by hand";

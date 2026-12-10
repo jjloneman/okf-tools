@@ -14,19 +14,17 @@ import {
 import path from "node:path";
 import { styleText } from "node:util";
 
-import type { ApplyOutcome } from "./apply.ts";
-import type { ExitCode } from "./exit-codes.ts";
-import type { Candidate } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
 
 import {
+  type ApplyOutcome,
   applyVerification,
   describeDirtyPaths,
   planVerification,
 } from "./apply.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { toPathKey } from "./git.ts";
-import { describeState, needsSignOff } from "./records.ts";
+import { type Candidate, describeState, needsSignOff } from "./records.ts";
 import { listBundleChanges, loadCandidates } from "./repo.ts";
 import { describeSignOffDiff, readSignOffDiff } from "./sign-off-diff.ts";
 
@@ -339,8 +337,10 @@ function reportOutcome(params: {
 function showSignOffDiffs(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
   /** The records the person chose, whose changes are shown. @example `[]` */
   selected: readonly Candidate[];
+
   /** Who signs, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): void {

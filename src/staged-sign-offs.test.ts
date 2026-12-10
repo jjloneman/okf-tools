@@ -34,6 +34,7 @@ describe("planIndexRevocations", () => {
     // several lines
     repo.write(FILE_PATH, DRAFT);
     repo.commitAll("add b");
+
     repo.write(
       FILE_PATH,
       record([
@@ -43,6 +44,7 @@ describe("planIndexRevocations", () => {
         "  at: 2026-10-02T13:30:00Z } ]",
       ])
     );
+
     repo.git("add", FILE_PATH);
 
     // When - planning with the draft back on disk
@@ -63,6 +65,7 @@ describe("planIndexRevocations", () => {
     // Given - a committed draft, and someone else's sign-off staged
     repo.write(FILE_PATH, DRAFT);
     repo.commitAll("add b");
+
     repo.write(
       FILE_PATH,
       record([
@@ -71,6 +74,7 @@ describe("planIndexRevocations", () => {
         "verified: { by: human:someone, at: 2026-10-02T13:30:00Z }",
       ])
     );
+
     repo.git("add", FILE_PATH);
 
     // When - planning
@@ -168,8 +172,13 @@ describe("stageRecords", () => {
     // Then - nothing staged, and the reason names the record
     expect(result.stagedPaths).toStrictEqual([]);
     expect(result.failures).toHaveLength(1);
+
+    const refusal = String.raw`^git won't stage docs\/decisions\/b\.md,`;
+    const cause = String.raw` so its index copy still holds the sign-off:`;
+    const lock = String.raw` .*index\.lock`;
+
     expect(result.failures[0]).toMatch(
-      /^git won't stage docs\/decisions\/b\.md, so its index copy still holds the sign-off: .*index\.lock/su
+      new RegExp(String.raw`${refusal}${cause}${lock}`, "su")
     );
   });
 });

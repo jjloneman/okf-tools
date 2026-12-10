@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { SourceRename } from "./sources.ts";
-
-import { citeRenamedSources } from "./sources.ts";
+import { citeRenamedSources, type SourceRename } from "./sources.ts";
 
 /** The one rename most tests ask for. */
 const RENAMES: ReadonlyMap<string, SourceRename> = new Map([

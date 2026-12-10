@@ -6,9 +6,11 @@ import { readRenamed as readHistory } from "#test/renamed-sources";
 import { useTestRepo } from "#test/repo";
 import { CITING, CITING_NEW } from "#test/source-history";
 
-import type { FileChange, UnseenCommits } from "./check-engine.ts";
-
-import { readCheckedFile } from "./check-engine.ts";
+import {
+  type FileChange,
+  readCheckedFile,
+  type UnseenCommits,
+} from "./check-engine.ts";
 import { readWorkingTree } from "./git-renames.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
 
@@ -232,11 +234,14 @@ describe("markRenamedPaths", () => {
       description: "whose old path is added back in the working tree",
     },
   ])("doesn't mark a rename $description", ({ change }) => {
-    // Given - a record citing two files, one renamed and one deleted in a
-    // commit, then the old path back, uncommitted, so the gone file still
-    // sends the record through the diffs
+    /*
+     * Given - a record citing two files, one renamed and one deleted in a
+     * commit, then the old path back, uncommitted, so the gone file still
+     * sends the record through the diffs
+     */
     repo.write("src/a.ts", MODULE);
     repo.write("src/b.ts", "export const b = 1;\n");
+
     repo.write(
       "kb/a.md",
       CITING.replace(
@@ -244,6 +249,7 @@ describe("markRenamedPaths", () => {
         "[{ resource: ../src/a.ts }, { resource: ../src/b.ts }]"
       )
     );
+
     repo.commitAll("add the record");
     mkdirSync(path.join(repo.root, "src/lib"));
     repo.git("mv", "src/a.ts", "src/lib/a.ts");
@@ -384,13 +390,23 @@ describe("markRenamedPaths", () => {
     });
 
     // Then - git's reason, and the record keeps its findings
+    const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
+    const change = String.raw` were renamed:`;
+    const cause = String.raw` Couldn't list the files renamed since 0{40}:`;
+    const fallback = String.raw` .+; T007 and T008 report them as before\.$`;
+
     expect(failures).toStrictEqual([
       expect.stringMatching(
-        /^Couldn't tell which sources of kb\/a\.md were renamed: Couldn't list the files renamed since 0{40}: .+; T007 and T008 report them as before\.$/su
+        new RegExp(String.raw`${question}${change}${cause}${fallback}`, "su")
       ),
     ]);
+
     expect(unseen.get("kb/a.md")?.renamedPaths).toStrictEqual(new Map());
   });
+
+  const failure = String.raw`Couldn't list the files renamed`;
+  const scope = String.raw` in the working tree`;
+  const since = String.raw` since [\da-f]{40}: `;
 
   test.each([
     {
@@ -405,8 +421,7 @@ describe("markRenamedPaths", () => {
         writeFileSync(path.join(repo.root, ".git/index"), "not an index\n");
       },
       description: "the working tree",
-      pattern:
-        /Couldn't list the files renamed in the working tree since [\da-f]{40}: /u,
+      pattern: new RegExp(String.raw`${failure}${scope}${since}`, "u"),
     },
   ])(
     "says why git couldn't read $description",
@@ -489,9 +504,13 @@ describe("markRenamedPaths", () => {
     });
 
     // Then - one line a record
+    const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
+    const change = String.raw` were renamed:`;
+    const fallback = String.raw` .+; T007 and T008 report them as before\.$`;
+
     expect(failures).toStrictEqual([
       expect.stringMatching(
-        /^Couldn't tell which sources of kb\/a\.md were renamed: .+; T007 and T008 report them as before\.$/su
+        new RegExp(String.raw`${question}${change}${fallback}`, "su")
       ),
     ]);
   });

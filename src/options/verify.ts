@@ -1,8 +1,11 @@
 import { DateTime, Duration } from "luxon";
 
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-
-import { findBundleFlagProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findBundleFlagProblem,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** The flags and record paths a run was given. */
 export type CliOptions = {

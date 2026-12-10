@@ -30,6 +30,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the usage on stdout
       expect(code).toBe(0);
+
       expect(infos.join("\n")).toContain(
         `${invocation.prefix} usage: ${invocation.command} [options]`
       );
@@ -42,6 +43,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - both on stderr
       expect(code).toBe(1);
       expect(errors.join("\n")).toContain("needs --changed");
+
       expect(errors.join("\n")).toContain(
         `${invocation.prefix} usage: ${invocation.command} [options]`
       );
@@ -57,9 +59,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - a pointer to --yes
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toContain(
         "pass --yes with --changed or record paths"
       );
+
       expect(runInteractive).not.toHaveBeenCalled();
     });
 
@@ -126,6 +130,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - verified
       expect(code).toBe(0);
+
       expect(repo.read("decisions/a.md")).toContain(
         "verified: { by: human:jjloneman"
       );
@@ -147,6 +152,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the prompts get the bundles from the root
       expect(code).toBe(0);
+
       expect(runInteractive).toHaveBeenCalledWith({
         bundleDirs: ["docs/decisions", "docs/references"],
         cwd: path.join(repo.root, "docs"),
@@ -167,6 +173,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Given - both bundles, and prompts that throw
       repo.write("docs/decisions/a.md", draftRecord("A"));
       repo.write("docs/references/b.md", draftRecord("B"));
+
       vi.mocked(runInteractive).mockRejectedValueOnce(
         new Error("prompts broke")
       );
@@ -231,9 +238,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the reason, as a failure, and neither file changed
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toContain(
         "docs/decisions/a.md can't be read: it isn't valid UTF-8."
       );
+
       expect(readBytes("docs/decisions/a.md")).toStrictEqual(LATIN1_DRAFT);
       expect(repo.read("docs/decisions/b.md")).toBe(draftRecord("B"));
     });

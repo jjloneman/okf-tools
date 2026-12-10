@@ -6,13 +6,11 @@
  *   `readSpecFile`), so a link to anything else is never reported.
  */
 import type { Failure, GitHubClient } from "./github.ts";
-import type { Notice } from "./notices.ts";
 import type { SpecPin } from "./pin.ts";
-import type { SpecFile } from "./spec-file.ts";
 
 import { readBoolean, readString } from "./json.ts";
-import { findNewNotices, isSameRepo } from "./notices.ts";
-import { readSpecFile } from "./spec-file.ts";
+import { findNewNotices, isSameRepo, type Notice } from "./notices.ts";
+import { readSpecFile, type SpecFile } from "./spec-file.ts";
 
 /** A candidate home in the pin that is now public. */
 export type CandidateHome = {

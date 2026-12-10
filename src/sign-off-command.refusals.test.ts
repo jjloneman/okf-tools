@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
 
-import type { FakeAnswer } from "#test/sign-off";
-
 import {
   COMMENTS,
   contentsRoute,
   DISPATCH,
+  type FakeAnswer,
   fileAnswer,
   GRAPHQL,
   HEAD_SHA,
@@ -144,14 +143,15 @@ describe("runSignOff's refusals", () => {
 
     // Then - refused there, saying why, with nothing signed
     expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.errors).toStrictEqual([
-      expect.stringContaining(row.reason) as unknown,
-    ]);
+
+    const saysWhy = expect.stringContaining(row.reason) as unknown;
+
+    expect(HARNESS.errors).toStrictEqual([saysWhy]);
+
     expect(HARNESS.comments).toStrictEqual(
-      row.isPosted === false
-        ? []
-        : [expect.stringContaining(row.reason) as unknown]
+      row.isPosted === false ? [] : [saysWhy]
     );
+
     expect(HARNESS.commits).toStrictEqual([]);
   });
 
@@ -164,6 +164,7 @@ describe("runSignOff's refusals", () => {
 
     // Then - refused as unlisted, not read from Object's prototype
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.errors).toStrictEqual([
       "constructor isn't in `okf.signers` on main, so can't sign off from GitHub.",
     ]);
@@ -233,9 +234,11 @@ describe("runSignOff's refusals", () => {
 
     // Then - refused, saying why, with nothing posted
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(reason) as unknown,
     ]);
+
     expect(HARNESS.comments).toStrictEqual([]);
   });
 
@@ -251,6 +254,7 @@ describe("runSignOff's refusals", () => {
 
     // Then - both failures printed
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(
         "Couldn't comment on the pull request:"
@@ -308,9 +312,11 @@ describe("runSignOff's refusals", () => {
 
     // Then - failed, saying why, with nothing posted
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(row.reason) as unknown,
     ]);
+
     expect(HARNESS.comments).toStrictEqual([]);
   });
 });

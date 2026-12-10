@@ -19,10 +19,14 @@
  *   change without changing what it says.
  */
 import type { UnseenCommits } from "./check-engine.ts";
-import type { ExactChanges, ExactRename } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { chainRenames, listSimilarRenames } from "./git-renames.ts";
+import {
+  chainRenames,
+  type ExactChanges,
+  type ExactRename,
+  listSimilarRenames,
+} from "./git-renames.ts";
 import { toPathKey } from "./git.ts";
 import { isModulePath, isMovedModule } from "./moved-code.ts";
 
@@ -202,9 +206,11 @@ export function markMovedModules(params: {
     );
     const keptKeys = new Set(kept.map(({ from }) => toPathKey(from)));
 
-    // Only the kept moves, followed on through the working tree: the chain
-    // also hands back the working tree's own exact renames, which the exact
-    // diff has already judged against the paths the record held.
+    /*
+     * Only the kept moves, followed on through the working tree: the chain
+     * also hands back the working tree's own exact renames, which the exact
+     * diff has already judged against the paths the record held.
+     */
     const moved = chainRenames({
       sinceHead,
       toHead: { renames: kept, touched: toHead.touched },

@@ -96,6 +96,7 @@ function writeBundle(): void {
     "docs/decisions/a.md",
     record(["type: Decision", "title: A", "description: The first."])
   );
+
   repo.write(
     "docs/decisions/index.md",
     "# Decisions\n\n- [A](a.md) - The first.\n"
@@ -113,10 +114,13 @@ describe("runNew", () => {
     // Then - the record written, and the index listing it
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       `Wrote ${NEW_RECORD_PATH} as a draft, and listed it in docs/decisions/index.md.`,
     ]);
+
     expect(repo.read(NEW_RECORD_PATH)).toBe(NEW_RECORD);
+
     expect(repo.read("docs/decisions/index.md")).toBe(
       "# Decisions\n\n- [A](a.md) - The first.\n- [New](new.md) - The new one.\n"
     );
@@ -149,6 +153,7 @@ describe("runNew", () => {
 
     // Then - listed in the bundle's index
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("docs/decisions/index.md")).toContain(
       "- [New](sub/new.md) - The new one."
     );
@@ -163,9 +168,11 @@ describe("runNew", () => {
 
     // Then - written, and said so
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       `Wrote ${NEW_RECORD_PATH} as a draft. No index.md its bundle holds, in its folder or above, lists it.`,
     ]);
+
     expect(repo.read(NEW_RECORD_PATH)).toBe(NEW_RECORD);
   });
 
@@ -181,9 +188,11 @@ describe("runNew", () => {
 
     // Then - written, the index untouched
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       `Wrote ${NEW_RECORD_PATH} as a draft. docs/decisions/index.md already lists it.`,
     ]);
+
     expect(repo.read("docs/decisions/index.md")).toBe(index);
   });
 
@@ -235,6 +244,7 @@ describe("runNew", () => {
       // Then - the record as a new file, the index's edit, and nothing written
       expect(code).toBe(EXIT_CODES.ok);
       expect(errors).toStrictEqual([]);
+
       expect(infos).toStrictEqual([
         formatDiff({
           after: NEW_RECORD,
@@ -245,11 +255,12 @@ describe("runNew", () => {
         ...expected,
         "Dry run: nothing was written.",
       ]);
+
       expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
 
-      if (index !== undefined) {
-        expect(repo.read("docs/decisions/index.md")).toBe(index);
-      }
+      expect(
+        index === undefined ? undefined : repo.read("docs/decisions/index.md")
+      ).toBe(index);
     }
   );
 
@@ -263,11 +274,18 @@ describe("runNew", () => {
 
     // Then - refused on one line, nothing written
     expect(code).toBe(EXIT_CODES.failure);
+
+    const index = String.raw`^docs\/decisions\/index\.md`;
+    const syncFailure = String.raw` can't be synced:`;
+    const cause = String.raw` a record it lists can't be read\.`;
+    const outcome = String.raw` .* Nothing was written\.$`;
+
     expect(errors).toStrictEqual([
       expect.stringMatching(
-        /^docs\/decisions\/index\.md can't be synced: a record it lists can't be read\. .* Nothing was written\.$/u
+        new RegExp(String.raw`${index}${syncFailure}${cause}${outcome}`, "u")
       ),
     ]);
+
     expect(errors[0]).not.toContain("\u001b");
     expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
   });
@@ -285,11 +303,13 @@ describe("runNew", () => {
 
       // Then - refused, nothing written
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(errors).toStrictEqual([
         expect.stringMatching(
           /^docs\/decisions can't be listed: .* Nothing was written\.$/u
         ),
       ]);
+
       expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
     } finally {
       chmodSync(locked, 0o755);
@@ -322,11 +342,13 @@ describe("runNew", () => {
 
       // Then - why, the index untouched
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(errors).toStrictEqual([
         expect.stringMatching(
           /^Couldn't write docs\/decisions\/new\.md: EACCES/u
         ),
       ]);
+
       expect(repo.read("docs/decisions/index.md")).toBe(
         "# Decisions\n\n- [A](a.md) - The first.\n"
       );
@@ -349,11 +371,22 @@ describe("runNew", () => {
 
         // Then - the write's failure, and the record gone again
         expect(code).toBe(EXIT_CODES.failure);
+
+        const record = String.raw`^Couldn't write docs\/decisions\/index\.md:`;
+        const failure = String.raw` EACCES[^\n]*`;
+        const outcome = String.raw`\nNo files changed\.`;
+        const removal = String.raw`\ndocs\/decisions\/new\.md`;
+        const removed = String.raw` was removed again\.$`;
+
         expect(errors).toStrictEqual([
           expect.stringMatching(
-            /^Couldn't write docs\/decisions\/index\.md: EACCES[^\n]*\nNo files changed\.\ndocs\/decisions\/new\.md was removed again\.$/u
+            new RegExp(
+              String.raw`${record}${failure}${outcome}${removal}${removed}`,
+              "u"
+            )
           ),
         ]);
+
         expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
       } finally {
         chmodSync(indexPath, 0o644);
@@ -370,9 +403,11 @@ describe("runNew", () => {
 
     // Then - refused, nothing written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       '"claude code" isn\'t an actor a record can hold, such as human:jjloneman.',
     ]);
+
     expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
   });
 
@@ -428,9 +463,11 @@ describe("runNew", () => {
 
     // Then - refused, nothing written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/templates/new.md is excluded by `okf.exclude`.",
     ]);
+
     expect(
       existsSync(path.join(repo.root, "docs/decisions/templates/new.md"))
     ).toBe(false);
@@ -448,6 +485,7 @@ describe("runNew", () => {
     // Then - refused, the record as it was
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual(["docs/decisions/a.md already exists."]);
+
     expect(repo.read("docs/decisions/a.md")).toBe(
       record(["type: Decision", "title: A", "description: The first."])
     );
@@ -478,6 +516,7 @@ describe("runNew", () => {
 
     // Then - refused, saying to make it
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "No folder at docs/decisions/missing; make it before writing a record there.",
     ]);
@@ -495,6 +534,7 @@ describe("runNew", () => {
 
     // Then - refused as no folder
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "No folder at docs/decisions/sub; make it before writing a record there.",
     ]);
@@ -504,6 +544,7 @@ describe("runNew", () => {
     // Given - a folder in the bundle linked to one outside it
     writeBundle();
     mkdirSync(path.join(repo.root, "elsewhere"));
+
     symlinkSync(
       "../../elsewhere",
       path.join(repo.root, "docs/decisions/linked")
@@ -516,9 +557,11 @@ describe("runNew", () => {
 
     // Then - refused, nothing written where it points
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       `The folder docs/decisions/linked is a symlink, or inside one, to ${path.join(repo.root, "elsewhere")}. Records are edited only at their own path, since git commits a symlink, not the file it points to.`,
     ]);
+
     expect(existsSync(path.join(repo.root, "elsewhere/new.md"))).toBe(false);
   });
 
@@ -537,9 +580,11 @@ describe("runNew", () => {
 
       // Then - refused as the folder git knows, nothing written
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(errors).toStrictEqual([
         "docs/decisions/Templates/new.md is excluded by `okf.exclude`.",
       ]);
+
       expect(
         existsSync(path.join(repo.root, "docs/decisions/templates/new.md"))
       ).toBe(false);
@@ -552,6 +597,7 @@ describe("runNew", () => {
       // Given - a committed folder whose index lists a tagged record
       const tagIndex = (lines: readonly string[]): string =>
         [TAG_INDEX_START, "", ...lines, "", TAG_INDEX_END].join("\n");
+
       repo.write(
         "docs/decisions/Sub/b.md",
         record([
@@ -561,10 +607,12 @@ describe("runNew", () => {
           "tags: [api]",
         ])
       );
+
       repo.write(
         "docs/decisions/Sub/index.md",
         `# Sub\n\n${tagIndex(["- `api`", "  - [B](b.md)"])}\n\n- [B](b.md) - The second.\n`
       );
+
       repo.commitAll("add the subfolder");
 
       // When - naming the folder in lower case
@@ -575,12 +623,15 @@ describe("runNew", () => {
       // Then - written and listed beside its sibling, the tag index whole
       expect(code).toBe(EXIT_CODES.ok);
       expect(errors).toStrictEqual([]);
+
       expect(infos).toStrictEqual([
         "Wrote docs/decisions/Sub/new.md as a draft, and listed it in docs/decisions/Sub/index.md.",
       ]);
+
       expect(repo.git("ls-files", "--others", "--exclude-standard")).toBe(
         "docs/decisions/Sub/new.md\n"
       );
+
       expect(repo.read("docs/decisions/Sub/index.md")).toBe(
         `# Sub\n\n${tagIndex([
           "- `api`",

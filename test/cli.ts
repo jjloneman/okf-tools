@@ -16,11 +16,13 @@
 import path from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
 
-import type { RunParams } from "../src/cli.ts";
-import type { TestRepo } from "./repo.ts";
-
-import { run } from "../src/cli.ts";
-import { draftRecord, useTestRepo, verifiedRecord } from "./repo.ts";
+import { run, type RunParams } from "../src/cli.ts";
+import {
+  draftRecord,
+  type TestRepo,
+  useTestRepo,
+  verifiedRecord,
+} from "./repo.ts";
 
 /** Each test repo's `package.json`: both bundles, and one human signer. */
 const CONFIG = JSON.stringify({
@@ -75,10 +77,12 @@ type OkfRunParams = {
  */
 export function commitYesRecords(repo: TestRepo): void {
   repo.write("docs/decisions/a.md", draftRecord("A"));
+
   repo.write(
     "docs/decisions/b.md",
     verifiedRecord({ by: "human:jjloneman", title: "B" })
   );
+
   repo.write("docs/references/c.md", draftRecord("C"));
   repo.write("docs/references/d.md", draftRecord("D"));
   repo.commitAll("add records");
@@ -197,9 +201,11 @@ export function useConsole(): {
   beforeEach(() => {
     errors.length = 0;
     infos.length = 0;
+
     vi.spyOn(console, "error").mockImplementation((line: string) =>
       errors.push(line)
     );
+
     vi.spyOn(console, "log").mockImplementation((line: string) =>
       infos.push(line)
     );

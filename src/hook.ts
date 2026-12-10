@@ -20,7 +20,6 @@ import path from "node:path";
 
 import type { HouseRuleName } from "./house-rules-config.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Output } from "./output.ts";
 
 import { buildCheckReport } from "./check-engine.ts";
 import { readBundles } from "./check-read.ts";
@@ -30,7 +29,7 @@ import { findRepoRoot, toPathKey, tryGit } from "./git.ts";
 import { INDEX_FILE } from "./index-links.ts";
 import { HOOK_EVENT } from "./init-hook.ts";
 import { readPath } from "./json.ts";
-import { describeError, toTerminalLine } from "./output.ts";
+import { describeError, type Output, toTerminalLine } from "./output.ts";
 import { findOwningBundle, spellTypedPath, toRepoPath } from "./repo-paths.ts";
 import { readGitIndex, toFoldKey, toPosixPath } from "./repo-spelling.ts";
 

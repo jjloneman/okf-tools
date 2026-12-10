@@ -1,7 +1,6 @@
-import type { ExitCode } from "./exit-codes.ts";
 import type { RunContext } from "./run-context.ts";
 
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { describeError } from "./output.ts";
 import { resolveRecordPaths } from "./repo-paths.ts";
 import { readRecordText } from "./repo.ts";

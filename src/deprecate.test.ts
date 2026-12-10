@@ -65,6 +65,7 @@ describe("runDeprecate", () => {
   test("deprecates each record, and says so", () => {
     // Given - a draft and a signed-off record
     repo.write("docs/decisions/a.md", DRAFT_RECORD);
+
     repo.write(
       "docs/decisions/b.md",
       verifiedRecord({ by: "human:jjloneman", title: "B" })
@@ -78,11 +79,14 @@ describe("runDeprecate", () => {
     // Then - both deprecated and re-stamped, the sign-off kept
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       "Deprecated docs/decisions/a.md.",
       "Deprecated docs/decisions/b.md.",
     ]);
+
     expect(repo.read("docs/decisions/a.md")).toBe(DEPRECATED);
+
     expect(repo.read("docs/decisions/b.md")).toBe(
       record([
         "type: Decision",
@@ -108,9 +112,11 @@ describe("runDeprecate", () => {
 
     // Then - deprecated, with superseded_by after its status
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "Deprecated docs/decisions/a.md, superseded by /new/b.md.",
     ]);
+
     expect(repo.read("docs/decisions/a.md")).toBe(
       record([
         "type: Decision",
@@ -172,10 +178,12 @@ describe("runDeprecate", () => {
 
     // Then - the refusal, and neither written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/b.md: `status` isn't a single value; edit the record by hand",
       "Nothing was written.",
     ]);
+
     expect(infos).toStrictEqual([]);
     expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
     expect(repo.read("docs/decisions/b.md")).toBe(REFUSED);
@@ -190,6 +198,7 @@ describe("runDeprecate", () => {
 
     // Then - refused, the file as it was
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/a.md has no frontmatter block.",
       "Nothing was written.",
@@ -202,6 +211,7 @@ describe("runDeprecate", () => {
 
     // Then - refused
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/index.md isn't a record in docs/decisions, docs/references.",
     ]);
@@ -216,9 +226,11 @@ describe("runDeprecate", () => {
 
     // Then - refused, the record as it was
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       '"claude code" isn\'t an actor a record can hold, such as human:jjloneman.',
     ]);
+
     expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
   });
 
@@ -234,11 +246,17 @@ describe("runDeprecate", () => {
 
       // Then - why, and nothing changed
       expect(code).toBe(EXIT_CODES.failure);
+
+      const record = String.raw`^Couldn't write docs\/decisions\/a\.md:`;
+      const failure = String.raw` EACCES[^\n]*`;
+      const outcome = String.raw`\nNo files changed\.$`;
+
       expect(errors).toStrictEqual([
         expect.stringMatching(
-          /^Couldn't write docs\/decisions\/a\.md: EACCES[^\n]*\nNo files changed\.$/u
+          new RegExp(String.raw`${record}${failure}${outcome}`, "u")
         ),
       ]);
+
       expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
     } finally {
       chmodSync(filePath, 0o644);
@@ -259,6 +277,7 @@ describe("runDeprecate", () => {
     // Then - the diff, what it would do, and the record as it was
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       [
         "--- a/docs/decisions/a.md",
@@ -273,6 +292,7 @@ describe("runDeprecate", () => {
       "Would deprecate docs/decisions/a.md, superseded by /b.md.",
       "Dry run: nothing was written.",
     ]);
+
     expect(repo.read("docs/decisions/a.md")).toBe(DRAFT_RECORD);
   });
 });

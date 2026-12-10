@@ -1,6 +1,9 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-
-import { findBundlesProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findBundlesProblem,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** How much of `okf init`'s work touches the clone's git config. */
 export type GitConfigScope = "include" | "only" | "skip";

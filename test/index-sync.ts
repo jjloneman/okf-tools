@@ -4,11 +4,12 @@
  */
 import path from "node:path";
 
-import type { IndexLister } from "../src/index-nearest.ts";
-import type { IndexRecord, SyncIndexParams } from "../src/index-sync.ts";
-
-import { buildIndexLister } from "../src/index-nearest.ts";
-import { syncIndex } from "../src/index-sync.ts";
+import { buildIndexLister, type IndexLister } from "../src/index-nearest.ts";
+import {
+  type IndexRecord,
+  syncIndex,
+  type SyncIndexParams,
+} from "../src/index-sync.ts";
 
 /** The index every test syncs, unless it names another. */
 export const INDEX_PATH = "docs/decisions/index.md";

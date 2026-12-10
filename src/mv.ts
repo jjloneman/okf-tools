@@ -8,14 +8,12 @@
 import { lstatSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 
-import type { ExitCode } from "./exit-codes.ts";
 import type { MvOptions } from "./options/mv.ts";
 import type { Outcome } from "./outcome.ts";
-import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { describeBadActor, isActor } from "./config.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { listIndexPaths, readWorkingPaths } from "./git-paths.ts";
 import { describeGitFailure, runGit } from "./git.ts";
@@ -25,7 +23,7 @@ import { compareVersions, readDeclaredVersion } from "./migrate-index.ts";
 import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
 import { planMoveEdits } from "./mv-plan.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import { currentTimestamp } from "./records.ts";
+import { currentTimestamp, type RecordEdit } from "./records.ts";
 import {
   findOwningBundle,
   isDirectory,
@@ -42,8 +40,10 @@ import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
 type Move = {
   /** The bundle the record stays in. @example "docs/decisions" */
   bundleDir: string;
+
   /** The record's path before the move. @example "docs/decisions/a.md" */
   from: string;
+
   /** Its path after the move. @example "docs/decisions/sub/a.md" */
   to: string;
 };
@@ -213,6 +213,7 @@ function applyMove(
 function findVersionProblem(params: {
   /** The bundle folder, from the repo root. @example "docs/decisions" */
   bundleDir: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string | undefined {
@@ -304,8 +305,10 @@ function planMove(params: {
    * @example `{ bundleDirs: ["docs/decisions"], … }`
    */
   context: BundleContext;
+
   /** The move, resolved. @example `{ from: "docs/decisions/a.md", … }` */
   move: Move;
+
   /** The flags the command was given. @example `{ shouldDraft: true, … }` */
   options: MvOptions;
 }): Outcome<MovePlan> {
@@ -441,6 +444,7 @@ function prepareMove(params: {
    * @example `{ bundleDirs: ["docs/decisions"], … }`
    */
   context: BundleContext;
+
   /**
    * The flags and paths the command was given.
    *
@@ -466,6 +470,7 @@ function prepareMove(params: {
 function readFileText(params: {
   /** The file's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string> {
@@ -492,6 +497,7 @@ function resolveMove(params: {
    * @example `{ bundleDirs: ["docs/decisions"], … }`
    */
   context: BundleContext;
+
   /**
    * The flags and paths the command was given.
    *

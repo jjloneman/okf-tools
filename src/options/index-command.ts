@@ -1,6 +1,9 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-
-import { findBundlesProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findBundlesProblem,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** The flags an `okf index` run was given. */
 export type IndexOptions = {

@@ -172,6 +172,7 @@ export function planMoveIndexes(params: {
 function findSyncProblem(params: {
   /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 

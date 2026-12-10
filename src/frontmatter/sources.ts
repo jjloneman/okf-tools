@@ -1,5 +1,3 @@
-import type { Document } from "yaml";
-
 /*
  * Points a record's `sources` at the paths its cited files were renamed to,
  * in place, for `okf check --fix`.
@@ -16,11 +14,14 @@ import type { Document } from "yaml";
  * - Nothing here touches the file system or the clock.
  */
 import { isDeepStrictEqual } from "node:util";
-import { isMap, isScalar, isSeq } from "yaml";
+import { type Document, isMap, isScalar, isSeq } from "yaml";
 
-import type { RecordVerification, TextEdit } from "./edit.ts";
-
-import { applyEdits, writeScalar } from "./edit.ts";
+import {
+  applyEdits,
+  type RecordVerification,
+  type TextEdit,
+  writeScalar,
+} from "./edit.ts";
 import { parseRecord } from "./fields.ts";
 import { findAmbiguity, TOO_MANY_ALIASES } from "./meaning.ts";
 import { refuseLayout } from "./refuse.ts";
@@ -152,6 +153,7 @@ export function citeRenamedSources(params: {
     }
 
     found.add(value);
+
     edits.push(
       writeScalar({ node, text: block.text, value: renamed.resource })
     );
@@ -299,12 +301,14 @@ function findPaths(params: {
   to: string;
 }[] {
   const { spellings, text } = params;
+  const before = String.raw`(?<![\p{L}\p{N}_./:-])`;
+  const after = String.raw`(?![\p{L}\p{N}_/@-]|\.[\p{L}\p{N}_/-])`;
 
   return spellings.flatMap(([from, to]) =>
     [
       ...text.matchAll(
         new RegExp(
-          `(?<![\\p{L}\\p{N}_./:-])${from.replaceAll(".", "\\.")}(?![\\p{L}\\p{N}_/@-]|\\.[\\p{L}\\p{N}_/-])`,
+          String.raw`${before}${from.replaceAll(".", "\\.")}${after}`,
           "gu"
         )
       ),

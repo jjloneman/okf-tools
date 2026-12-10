@@ -13,18 +13,20 @@
 import path from "node:path";
 
 import type { GitHubClient } from "./github-client.ts";
-import type { FileText, RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Candidate } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
 import type { Refusal } from "./sign-off-plan.ts";
 
 import { readOkfConfig } from "./config.ts";
 import { signOffRecord } from "./frontmatter/sign-off.ts";
 import { ENTRY_STYLES } from "./frontmatter/types.ts";
-import { readRepoText } from "./github-contents.ts";
+import {
+  type FileText,
+  readRepoText,
+  type RepoFile,
+} from "./github-contents.ts";
 import { checkRecordText } from "./record-text.ts";
-import { buildCommitMessage } from "./records.ts";
+import { buildCommitMessage, type Candidate } from "./records.ts";
 import { isRecordName, matchExcluded } from "./repo-paths.ts";
 import { formatOwnText } from "./review-wording.ts";
 

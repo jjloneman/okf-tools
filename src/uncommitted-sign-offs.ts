@@ -2,22 +2,20 @@
  * The sign-offs on disk that `HEAD` doesn't hold yet, such as one a hook's
  * rejected commit left behind, which a `--yes` run commits as they are.
  */
-import type { RecordSummary } from "./frontmatter/read.ts";
-import type { Timestamp } from "./frontmatter/types.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Candidate } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
 
 import {
   getRecordState,
   isVerifiedAhead,
   readRecordSummary,
+  type RecordSummary,
 } from "./frontmatter/read.ts";
 import { signOffRecord } from "./frontmatter/sign-off.ts";
-import { ENTRY_STYLES } from "./frontmatter/types.ts";
+import { ENTRY_STYLES, type Timestamp } from "./frontmatter/types.ts";
 import { readCommittedText } from "./git-blobs.ts";
 import { listDirtyPaths } from "./git-paths.ts";
-import { needsSignOff, writeStaleAfter } from "./records.ts";
+import { type Candidate, needsSignOff, writeStaleAfter } from "./records.ts";
 
 /** The sign-offs on disk that `HEAD` doesn't hold yet. */
 export type UncommittedSignOffs = {
@@ -100,9 +98,11 @@ export function findUncommittedSignOffs(params: {
       headText !== undefined &&
       isSignOffOf({ at: verifiedAt, headText, text, verifiedBy });
 
-    // A sign-off in HEAD dated ahead of the clock is later than any made now,
-    // so only a renewal of HEAD's own text counts as a new one, never an
-    // older revision restored over it.
+    /*
+     * A sign-off in HEAD dated ahead of the clock is later than any made now,
+     * so only a renewal of HEAD's own text counts as a new one, never an
+     * older revision restored over it.
+     */
     if (
       headSummary !== undefined &&
       getRecordState(headSummary) === "verified" &&
@@ -186,6 +186,7 @@ function isSignOffOf(params: {
 
   /** The record's text on disk. @example "---…" */
   text: string;
+
   /** Who signs, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): boolean {

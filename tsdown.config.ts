@@ -1,6 +1,4 @@
-import type { UserConfig } from "tsdown";
-
-import { defineConfig } from "tsdown";
+import { defineConfig, type UserConfig } from "tsdown";
 
 /**
  * ESM only, for Node: the package is a CLI plus the frontmatter functions it
@@ -14,6 +12,7 @@ import { defineConfig } from "tsdown";
 const CONFIG: UserConfig = defineConfig({
   dts: { generator: "tsc" },
   entry: ["src/bin.ts", "src/index.ts", "src/okf-bin.ts"],
+
   // `"type": "module"` already makes `.js` ESM, the name `exports` uses.
   fixedExtension: false,
   format: "esm",

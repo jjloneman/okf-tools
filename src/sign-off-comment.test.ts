@@ -7,12 +7,12 @@ import { NOW } from "#test/review-run";
 import type { CheckFinding } from "./check-engine.ts";
 import type { PullComment } from "./github-comments.ts";
 import type { ChangedFiles } from "./github-files.ts";
-import type { RecordState } from "./sign-off-comment.ts";
 
 import {
   findSignOffComment,
   listRecordStates,
   planSignOffComment,
+  type RecordState,
   settleThreads,
 } from "./sign-off-comment.ts";
 import { planSignOff } from "./sign-off-plan.ts";
@@ -306,6 +306,7 @@ describe("planSignOffComment", () => {
 
     // Then - a new comment, listing the record and the commands
     expect(action.kind).toBe("create");
+
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 Draft records",
       "",
@@ -360,10 +361,24 @@ describe("planSignOffComment", () => {
     });
 
     // Then - both rows and the steps say so
+    const item = String.raw`^- \[`;
+    const file = "`kb\\/b\\.md`";
+    const link = String.raw`\]\(.*\) · left as a draft:`;
+    const resolved = String.raw` its review comment is resolved\.`;
+    const unresolve = String.raw` To sign it off from here,`;
+    const first = String.raw` unresolve that comment first\.`;
+    const blocks = String.raw` This repo blocks drafts,`;
+    const merge = String.raw` so it can't merge until it's signed off\.$`;
+
     expect(bodyOf(action)).toStrictEqual(
       expect.arrayContaining([
         expect.stringMatching(
-          /^- \[`kb\/b\.md`\]\(.*\) · left as a draft: its review comment is resolved\. To sign it off from here, unresolve that comment first\. This repo blocks drafts, so it can't merge until it's signed off\.$/u
+          new RegExp(
+            [item, file, link, resolved, unresolve, first, blocks, merge].join(
+              ""
+            ),
+            "u"
+          )
         ),
         "This repo blocks drafts with `okf.drafts: block`, so these records can't merge as drafts.",
       ])
@@ -407,6 +422,7 @@ describe("planSignOffComment", () => {
 
     // Then - an edit of that comment, with the commit and the time
     expect(action).toMatchObject({ commentId: 4, kind: "update" });
+
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 Draft records",
       "",
@@ -456,6 +472,7 @@ describe("planSignOffComment", () => {
 
     // Then - the row is edited
     expect(action.kind).toBe("update");
+
     expect(bodyOf(action)).toContainEqual(
       expect.stringContaining("needs a new sign-off")
     );
@@ -478,9 +495,11 @@ describe("planSignOffComment", () => {
 
     // Then - under the cap, counting what's left out
     expect(lines.join("\n").length).toBeLessThanOrEqual(60_000);
+
     expect(lines).toContainEqual(
       expect.stringMatching(/^- …and \d+ more, left out for length\.$/u)
     );
+
     expect(lines.at(-1)).toBe(MARKER);
   });
 });
@@ -534,6 +553,7 @@ describe("settleThreads", () => {
         threadPath: "kb/d.md",
       },
     ]);
+
     expect(
       listRecordStates({
         drafts: [DRAFT, posted],

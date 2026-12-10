@@ -10,11 +10,10 @@
  *   and `okf verify --help` point at `okf guide` for them.
  */
 
-import type { ExitCode } from "./exit-codes.ts";
 import type { Output } from "./output.ts";
 
 import { answerRefusal } from "./cli/run-command.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { GUIDE_USAGE, parseGuideArgs } from "./options/guide.ts";
 import { OWNED_RESTAMP_EXCEPTIONS } from "./restamp-exceptions.ts";
 import { SKILLS } from "./skills.ts";

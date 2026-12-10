@@ -16,16 +16,24 @@
  *
  * - Nothing here touches the file system or the clock.
  */
-import type { Node, Scalar, YAMLMap, YAMLSeq } from "yaml";
 
 import { isDeepStrictEqual } from "node:util";
-import { isAlias, isMap, isNode, isScalar, isSeq, visit } from "yaml";
+import {
+  isAlias,
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  type Node,
+  type Scalar,
+  visit,
+  type YAMLMap,
+  type YAMLSeq,
+} from "yaml";
 
 import type { Outcome } from "../outcome.ts";
-import type { RecordVerification, TextEdit } from "./edit.ts";
-import type { Frontmatter, Placed } from "./shared.ts";
 
-import { applyEdits } from "./edit.ts";
+import { applyEdits, type RecordVerification, type TextEdit } from "./edit.ts";
 import { findAmbiguity } from "./meaning.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
@@ -33,10 +41,12 @@ import {
   findFenceProblem,
   findLineEnd,
   findPair,
+  type Frontmatter,
   FRONTMATTER_KEYS,
   isPlaced,
   LF,
   parseFrontmatter,
+  type Placed,
   readIndent,
   readLineBreak,
   readLineStart,
@@ -189,6 +199,7 @@ export function checkFormatted(params: {
 
   /** Whether `sources` was sorted by `id`. @example true */
   shouldSortSources: boolean;
+
   /** Whether `tags` was sorted. @example true */
   shouldSortTags: boolean;
 }): string | undefined {
@@ -347,6 +358,7 @@ export function formatRecord(params: FormatRecordParams): RecordVerification {
 export function orderKeyNames(params: {
   /** The key names to put first, in order. @example `["id", "tags"]` */
   keyOrder: readonly string[];
+
   /** The key names to order. @example `["tags", "id"]` */
   names: readonly string[];
 }): string[] {
@@ -388,6 +400,7 @@ function compareFormatted(params: {
 
   /** Whether `sources` should now be sorted by `id`. @example true */
   shouldSortSources: boolean;
+
   /** Whether `tags` should now be sorted. @example true */
   shouldSortTags: boolean;
 }): string | undefined {
@@ -455,8 +468,10 @@ function compareTags(left: string, right: string): number {
 function formatTags(params: {
   /** Whether to rewrite a flow list as a block list. @example true */
   shouldBlockTags: boolean;
+
   /** Whether to sort the tags. @example true */
   shouldSortTags: boolean;
+
   /** The frontmatter text to format. @example "tags: [b, a]" */
   text: string;
 }): Outcome<string> {

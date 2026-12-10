@@ -1,6 +1,9 @@
-import type { CommandFlags, ParsedArgsRefusal } from "./shared.ts";
-
-import { findNoPathsProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findNoPathsProblem,
+  type ParsedArgsRefusal,
+  readCommandLine,
+} from "./shared.ts";
 
 /** What `okf guide`'s arguments asked for: help, the guide, or nothing valid. */
 export type ParsedGuideArgs =

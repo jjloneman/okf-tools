@@ -28,21 +28,19 @@ import type {
   StampCommit,
   UnseenCommits,
 } from "./check-engine.ts";
-import type { PathChanges } from "./git-history.ts";
-import type { HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
-import type { RecordStamps } from "./restamp-commits.ts";
 
 import { toSeconds } from "./frontmatter/shared.ts";
 import {
   listPathChanges,
   listPathChangesTogether,
   listUnreachedCommits,
+  type PathChanges,
 } from "./git-history.ts";
-import { readWorkingTree } from "./git-renames.ts";
+import { type HeadChanges, readWorkingTree } from "./git-renames.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
-import { listRestampCommits } from "./restamp-commits.ts";
+import { listRestampCommits, type RecordStamps } from "./restamp-commits.ts";
 
 /** A file `okf check` read, with the paths in the repo its `sources` cite. */
 export type CitingFile = {
@@ -431,6 +429,7 @@ function readHistory(params: {
     const { commits, isDirty } = changes.value;
 
     pathChanges.set(filePath, changes.value);
+
     history.set(filePath, [
       ...(isDirty ? [{ at: now, commit: undefined }] : []),
       ...commits.map(({ committedAt, hash, shortHash }) => ({

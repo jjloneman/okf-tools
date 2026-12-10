@@ -66,6 +66,7 @@ describe("runSignOff", () => {
     // Then - nothing signed, and a clean exit
     expect(code).toBe(EXIT_CODES.ok);
     expect(HARNESS.commits).toStrictEqual([]);
+
     expect(HARNESS.infos).toStrictEqual([
       `Nothing to sign off for a ${name ?? "missing"} event.`,
     ]);
@@ -88,17 +89,23 @@ describe("runSignOff", () => {
         headline: "docs(kb): 📝 verify 1 decision record",
       },
     });
+
     expect(texts).toHaveLength(1);
     expect(texts[0]?.[0]).toBe("kb/a.md");
     expect(texts[0]?.[1]).toContain("status: stable\n");
     expect(texts[0]?.[1]).toMatch(/\nverified: \{ by: human:jj, at: \d{4}-/u);
+
     expect(HARNESS.infos).toStrictEqual([
       `1 signed off as human:jj in ${COMMIT_OID}, 1 refused.`,
     ]);
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringMatching(
         new RegExp(
-          `Signed off in ${COMMIT_OID}:\\n\\n- \`kb/a.md\`[\\s\\S]*- \`kb/b.md\` changed after its review comment`,
+          [
+            `Signed off in ${COMMIT_OID}:\\n\\n- \`kb/a.md\`[\\s\\S]*`,
+            "- `kb/b.md` changed after its review comment",
+          ].join(""),
           "u"
         )
       ) as unknown,
@@ -129,6 +136,7 @@ describe("runSignOff", () => {
     expect(code).toBe(EXIT_CODES.failure);
     expect(HARNESS.commits).toStrictEqual([]);
     expect(HARNESS.comments).toHaveLength(1);
+
     expect(HARNESS.infos).toStrictEqual([
       "0 signed off as human:jj, 1 refused.",
     ]);
@@ -153,6 +161,7 @@ describe("runSignOff", () => {
 
     // Then - refused, asking for a new run
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
         "- `kb/a.md` has a review comment posted or edited after you asked"
@@ -180,9 +189,11 @@ describe("runSignOff", () => {
 
     // Then - one committed, the other refused as signed off
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(readCommit().texts.map(([filePath]) => filePath)).toStrictEqual([
       "kb/a.md",
     ]);
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
         "- `kb/b.md` is already signed off by human:jj."
@@ -211,6 +222,7 @@ describe("runSignOff", () => {
     // Then - nothing committed, and the refusal posted
     expect(code).toBe(EXIT_CODES.failure);
     expect(HARNESS.commits).toStrictEqual([]);
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
         "- `kb/a.md` has no frontmatter block."
@@ -243,6 +255,7 @@ describe("runSignOff", () => {
 
     // Then - refused as having no open draft review comment
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
         "- `kb/a.md` has no open draft review comment"
@@ -281,6 +294,7 @@ describe("runSignOff", () => {
 
     // Then - refused as changed after its comment
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
         "- `kb/a.md` changed after its review comment"
@@ -304,14 +318,21 @@ describe("runSignOff", () => {
 
     // Then - refused, with GitHub's reason, and the outdated draft still listed
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(
         `Couldn't commit the sign-off to \`topic\` over ${HEAD_SHA}: \`GraphQL mutation failed: Expected branch to point to x\`. If the branch moved on`
       ) as unknown,
     ]);
+
+    const refusal = String.raw`Nothing was signed off\. Couldn't commit`;
+    const item = String.raw`[\s\S]*- `;
+    const file = "`kb\\/b\\.md`";
+    const change = String.raw` changed after`;
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringMatching(
-        /Nothing was signed off\. Couldn't commit[\s\S]*- `kb\/b\.md` changed after/u
+        new RegExp(String.raw`${refusal}${item}${file}${change}`, "u")
       ) as unknown,
     ]);
   });
@@ -325,6 +346,7 @@ describe("runSignOff", () => {
 
     // Then - one refusal line on the pull request
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
         ": refused. Couldn't commit the sign-off"
@@ -347,6 +369,7 @@ describe("runSignOff", () => {
     // Then - refused, with nothing committed
     expect(code).toBe(EXIT_CODES.failure);
     expect(HARNESS.commits).toStrictEqual([]);
+
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining("Couldn't sign the records off:") as unknown,
     ]);
@@ -383,9 +406,11 @@ describe("runSignOff", () => {
 
     // Then - refused, saying why, with nothing committed
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(row.reason) as unknown,
     ]);
+
     expect(HARNESS.commits).toStrictEqual([]);
   });
 
@@ -401,6 +426,7 @@ describe("runSignOff", () => {
     // Then - the current draft committed, and the other refused for the read
     expect(code).toBe(EXIT_CODES.ok);
     expect(HARNESS.commits).toHaveLength(1);
+
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
         "- `kb/b.md` couldn't be read at the head:"
@@ -416,6 +442,7 @@ describe("runSignOff", () => {
     expect(HARNESS.requests).toContain(
       contentsRoute({ path: "kb/a.md", ref: HEAD_SHA })
     );
+
     expect(HARNESS.requests).not.toContain(
       contentsRoute({ path: "kb/b.md", ref: HEAD_SHA })
     );
@@ -427,6 +454,7 @@ describe("runSignOff", () => {
 
     // Then - still committed, with the failure printed
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(
         "Couldn't comment on the pull request:"

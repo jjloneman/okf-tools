@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { FakeRoute } from "#test/spec-watch";
-
-import { API, createFakeFetch } from "#test/spec-watch";
+import { API, createFakeFetch, type FakeRoute } from "#test/spec-watch";
 
 import { createGitHubClient, encodePath } from "./github.ts";
 
@@ -68,6 +66,7 @@ describe("createGitHubClient", () => {
         isOk: true,
         json: { full_name: "acme/spec" },
       });
+
       expect(fake.requests).toStrictEqual([
         {
           body: undefined,
@@ -145,6 +144,7 @@ describe("createGitHubClient", () => {
 
       // Then - the text, asked for raw
       expect(answer).toStrictEqual({ isOk: true, text: "**Version 0.2**" });
+
       expect(fake.requests[0]?.headers.accept).toBe(
         "application/vnd.github.raw"
       );
@@ -207,6 +207,7 @@ describe("createGitHubClient", () => {
         isOk: true,
         items: makePage({ count: 2, start: 1 }),
       });
+
       expect(fake.requests).toHaveLength(1);
     });
 
@@ -249,6 +250,7 @@ describe("createGitHubClient", () => {
         isOk: false,
         reason: "GET /repos/acme/spec/issues has more than 31 pages",
       });
+
       expect(fake.requests).toHaveLength(31);
     });
 
@@ -333,6 +335,7 @@ describe("createGitHubClient", () => {
 
       // Then - the answer, and the body sent as JSON
       expect(answer).toStrictEqual({ isOk: true, json: { number: 7 } });
+
       expect(fake.requests[0]).toMatchObject({
         body: '{"title":"t"}',
         method: "POST",

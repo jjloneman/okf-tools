@@ -8,11 +8,9 @@
  */
 import { Document, parse, Scalar } from "yaml";
 
-import type { Timestamp } from "./types.ts";
-
 import { createEntry } from "./meaning.ts";
 import { FRONTMATTER_KEYS } from "./shared.ts";
-import { RECORD_STATUSES } from "./types.ts";
+import { RECORD_STATUSES, type Timestamp } from "./types.ts";
 
 /** What `scaffoldRecord` writes into a new record's frontmatter. */
 export type ScaffoldRecordParams = {

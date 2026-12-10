@@ -1,13 +1,16 @@
 import { describe, expect, test } from "vitest";
 
-import type { FakeRoute } from "#test/spec-watch";
+import {
+  API,
+  createFakeFetch,
+  type FakeRoute,
+  PIN,
+  SIBLINGS_URL,
+} from "#test/spec-watch";
 
-import { API, createFakeFetch, PIN, SIBLINGS_URL } from "#test/spec-watch";
-
-import type { GitHubClient } from "./github.ts";
 import type { Notice } from "./notices.ts";
 
-import { createGitHubClient } from "./github.ts";
+import { createGitHubClient, type GitHubClient } from "./github.ts";
 import {
   readLinkedHomes,
   readPublicCandidates,
@@ -185,6 +188,7 @@ describe("readLinkedHomes", () => {
 
     // Then - none found, and the eleventh never read
     expect(answer).toStrictEqual([]);
+
     expect(requests.some((request) => request.url.includes("acme/r10"))).toBe(
       false
     );

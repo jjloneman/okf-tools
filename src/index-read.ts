@@ -12,11 +12,14 @@
  */
 
 import type { IndexRecord } from "./index-sync.ts";
-import type { BodyLine, MaskedLine } from "./markdown.ts";
 
 import { readItem, readSeparator, takeItemLines } from "./index-item.ts";
 import { resolveTarget } from "./index-links.ts";
-import { splitMaskedLines } from "./markdown.ts";
+import {
+  type BodyLine,
+  type MaskedLine,
+  splitMaskedLines,
+} from "./markdown.ts";
 
 /**
  * A piece of the body: a line kept as is, text kept as is, the tag index, or
@@ -175,8 +178,12 @@ export type RecordItem = {
 };
 
 /** Any list item, nested or numbered, opening with a link: its target. */
-const LINKED_LINE =
-  /^[\t ]*(?:[*+-]|\d{1,9}[.)])[\t ]+\[(?:\\.|[^\\\]])*\]\((?<target><[^<>\n]*>|[^\s()]+)\)/u;
+const LINKED_LINE = new RegExp(
+  String.raw`^[\t ]*(?:[*+-]|\d{1,9}[.)])[\t ]+` +
+    String.raw`\[(?:\\.|[^\\\]])*\]` +
+    String.raw`\((?<target><[^<>\n]*>|[^\s()]+)\)`,
+  "u"
+);
 
 /**
  * Find where a list line's first link target starts in the line, as a record
@@ -296,11 +303,13 @@ export function readPieces(params: {
       // own, so none of them is read.
       next += regionLines.length - 1;
       offset = region.end;
+
       pieces.push({
         ending: /\r?\n$/u.exec(regionText)?.[0] ?? "",
         kind: "tag-index",
         regionLines,
       });
+
       continue;
     }
 
@@ -334,14 +343,17 @@ export function readPieces(params: {
       offset += child.content.length + child.ending.length;
     }
 
-    // A gone record's line goes, with the lines it wraps onto, but what's
-    // written under it is the person's own, so a line with any is kept as
-    // it is.
+    /*
+     * A gone record's line goes, with the lines it wraps onto, but what's
+     * written under it is the person's own, so a line with any is kept as
+     * it is.
+     */
     if (item.record === undefined && children.length > 0) {
       pieces.push(
         { kind: "line", line },
         ...indented.map((child) => ({ kind: "line" as const, line: child }))
       );
+
       continue;
     }
 

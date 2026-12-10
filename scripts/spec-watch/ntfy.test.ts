@@ -29,9 +29,11 @@ describe("sendPush", () => {
     // Then - one JSON post with the topic, the link, and the text
     expect(answer).toStrictEqual({ isOk: true });
     expect(fake.requests).toHaveLength(1);
+
     expect(fake.requests[0]?.headers).toStrictEqual({
       "content-type": "application/json",
     });
+
     expect(JSON.parse(fake.requests[0]?.body ?? "")).toStrictEqual({
       click: "https://github.com/acme/tools/issues/7",
       message: "New commits to the spec. See #7.",

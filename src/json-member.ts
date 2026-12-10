@@ -195,6 +195,7 @@ function readObjectLayout(text: string): ObjectLayout {
         key,
         start,
       });
+
       key = undefined;
     }
   };

@@ -1,8 +1,10 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-import type { StatusFormat } from "./status.ts";
-
-import { findBundlesProblem, readCommandLine } from "./shared.ts";
-import { readStatusFormat } from "./status.ts";
+import {
+  type CommandFlags,
+  findBundlesProblem,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
+import { readStatusFormat, type StatusFormat } from "./status.ts";
 
 /** How `okf tags` prints its report: the formats `okf status` takes. */
 export type TagsFormat = StatusFormat;

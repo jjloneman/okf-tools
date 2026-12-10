@@ -47,6 +47,7 @@ describe("writeJsonMember", () => {
     expect(written).toBe(
       '{\n  "a\\"}{": "x\\\\\\u00e9",\n  "okf": {\n    "bundles": ["docs"],\n    "verifiedBy": "human:x"\n  } ,\n  "nested": {"okf": [1.0, {"b": "]"}]}\n}'
     );
+
     expect(JSON.parse(written)).toMatchObject({ okf: VALUE });
   });
 

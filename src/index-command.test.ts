@@ -91,10 +91,12 @@ function writeBundle(): void {
     "docs/decisions/a.md",
     indexedRecord({ description: "The first.", tags: ["cli"], title: "A" })
   );
+
   repo.write(
     "docs/decisions/b.md",
     indexedRecord({ description: "The second.", title: "B" })
   );
+
   repo.write("docs/decisions/index.md", "# Decisions\n\n- [Old](b.md)\n");
 }
 
@@ -110,6 +112,7 @@ describe("runIndex", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
     expect(infos).toStrictEqual(["Updated docs/decisions/index.md."]);
+
     expect(repo.read("docs/decisions/index.md")).toBe(
       "# Decisions\n\n- [A](a.md) - The first.\n- [B](b.md) - The second.\n"
     );
@@ -124,9 +127,11 @@ describe("runIndex", () => {
 
     // Then - reported, not written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/index.md is out of date; run okf index to sync it.",
     ]);
+
     expect(repo.read("docs/decisions/index.md")).toBe(
       "# Decisions\n\n- [Old](b.md)\n"
     );
@@ -209,10 +214,12 @@ describe("runIndex", () => {
   test("drops a gone record from a tracked subfolder index that lists no record", () => {
     // Given - a committed subfolder index whose only record was removed
     writeBundle();
+
     repo.write(
       "docs/decisions/archive/index.md",
       "# Archive\n\n- [Old](old.md)\n"
     );
+
     repo.commitAll("add the archive");
 
     // When - syncing
@@ -271,11 +278,14 @@ describe("runIndex", () => {
   test("lists each record in its nearest index", () => {
     // Given - a subfolder with its own index, and one without
     writeBundle();
+
     repo.write(
       "docs/decisions/own/c.md",
       indexedRecord({ description: "The third.", title: "C" })
     );
+
     repo.write("docs/decisions/own/index.md", "# Own\n");
+
     repo.write(
       "docs/decisions/shared/d.md",
       indexedRecord({ description: "The fourth.", title: "D" })
@@ -286,13 +296,16 @@ describe("runIndex", () => {
 
     // Then - c in its own index, d in the bundle's, each index reported in order
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "Updated docs/decisions/index.md.",
       "Updated docs/decisions/own/index.md.",
     ]);
+
     expect(repo.read("docs/decisions/index.md")).toBe(
       "# Decisions\n\n- [A](a.md) - The first.\n- [B](b.md) - The second.\n- [D](shared/d.md) - The fourth.\n"
     );
+
     expect(repo.read("docs/decisions/own/index.md")).toBe(
       "# Own\n\n- [C](c.md) - The third.\n"
     );
@@ -304,11 +317,14 @@ describe("runIndex", () => {
       "docs/a/one.md",
       indexedRecord({ description: "The first.", title: "One" })
     );
+
     repo.write("docs/a/index.md", "# A\n");
+
     repo.write(
       "docs/b/two.md",
       indexedRecord({ description: "The second.", title: "Two" })
     );
+
     repo.write("docs/b/index.md", "# B\n");
 
     // When - syncing the later bundle first
@@ -316,6 +332,7 @@ describe("runIndex", () => {
 
     // Then - each index reported, in path order
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "Updated docs/a/index.md.",
       "Updated docs/b/index.md.",
@@ -325,6 +342,7 @@ describe("runIndex", () => {
   test("syncs a root index for a bundle of the whole repo", () => {
     // Given - a root index with frontmatter, and a record in a folder
     repo.write("index.md", "---\nokf_version: '0.2'\n---\n\n# Root\n");
+
     repo.write(
       "docs/a.md",
       indexedRecord({ description: "The first.", tags: ["cli"], title: "A" })
@@ -335,6 +353,7 @@ describe("runIndex", () => {
 
     // Then - the record listed under the heading, the frontmatter kept
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("index.md")).toBe(
       "---\nokf_version: '0.2'\n---\n\n# Root\n\n- [A](docs/a.md) - The first.\n"
     );
@@ -359,10 +378,12 @@ describe("runIndex", () => {
     // Given - an unreadable record under one index, and another bundle
     writeBundle();
     repo.write("docs/decisions/broken.md", "---\ntitle: [A\n---\n");
+
     repo.write(
       "docs/other/c.md",
       indexedRecord({ description: "The third.", title: "C" })
     );
+
     repo.write("docs/other/sub/broken.md", "---\ntitle: [A\n---\n");
     repo.write("docs/other/sub/index.md", "# Sub\n");
     repo.write("docs/loose/broken.md", "---\ntitle: [A\n---\n");
@@ -374,15 +395,31 @@ describe("runIndex", () => {
 
     // Then - the indexes listing a broken record refused, nothing written
     expect(code).toBe(EXIT_CODES.failure);
+
+    const subIndex = String.raw`^docs\/other\/sub\/index\.md`;
+    const subSyncFailure = String.raw` can't be synced:`;
+    const subCause = String.raw` a record it lists can't be read\.`;
+    const subRecord = String.raw` docs\/other\/sub\/broken\.md`;
+
+    const index = String.raw`^docs\/decisions\/index\.md`;
+    const syncFailure = String.raw` can't be synced:`;
+    const cause = String.raw` a record it lists can't be read\.`;
+    const record = String.raw` docs\/decisions\/broken\.md`;
+
     expect(errors).toStrictEqual([
       expect.stringMatching(
-        /^docs\/decisions\/index\.md can't be synced: a record it lists can't be read\. docs\/decisions\/broken\.md/u
+        new RegExp(String.raw`${index}${syncFailure}${cause}${record}`, "u")
       ),
       expect.stringMatching(
-        /^docs\/other\/sub\/index\.md can't be synced: a record it lists can't be read\. docs\/other\/sub\/broken\.md/u
+        new RegExp(
+          String.raw`${subIndex}${subSyncFailure}${subCause}${subRecord}`,
+          "u"
+        )
       ),
     ]);
+
     expect(infos).toStrictEqual([]);
+
     expect(repo.read("docs/decisions/index.md")).toBe(
       "# Decisions\n\n- [Old](b.md)\n"
     );
@@ -401,9 +438,11 @@ describe("runIndex", () => {
 
     // Then - refused, the linked file untouched
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/index.md can't be synced: it's a symlink; an index is synced only at its own path",
     ]);
+
     expect(repo.read("docs/decisions/elsewhere.md")).toBe("# Decisions\n");
   });
 
@@ -427,6 +466,7 @@ describe("runIndex", () => {
   test("refuses an index that isn't valid UTF-8", () => {
     // Given - an index with a byte UTF-8 can't hold
     writeBundle();
+
     writeFileSync(
       path.join(repo.root, "docs/decisions/index.md"),
       Buffer.from([0x23, 0x20, 0xff, 0x0a])
@@ -437,6 +477,7 @@ describe("runIndex", () => {
 
     // Then - refused, saying why
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/index.md can't be synced: it isn't valid UTF-8.",
     ]);
@@ -445,6 +486,7 @@ describe("runIndex", () => {
   test("refuses an index with a malformed tag index", () => {
     // Given - a tag index with no end marker
     writeBundle();
+
     repo.write(
       "docs/decisions/index.md",
       `# Decisions\n\n${TAG_INDEX_START}\n`
@@ -455,6 +497,7 @@ describe("runIndex", () => {
 
     // Then - refused, naming the marker
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "docs/decisions/index.md can't be synced: it has a tag-index:start marker but no tag-index:end",
     ]);
@@ -463,10 +506,12 @@ describe("runIndex", () => {
   test("fails when a folder in a bundle can't be listed", () => {
     // Given - a folder in the bundle no one can read
     writeBundle();
+
     repo.write(
       "docs/decisions/locked/c.md",
       indexedRecord({ description: "The third.", title: "C" })
     );
+
     const locked = path.join(repo.root, "docs/decisions/locked");
     chmodSync(locked, 0o000);
 
@@ -495,6 +540,7 @@ describe("runIndex", () => {
 
       // Then - refused, saying why
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(errors).toStrictEqual([
         expect.stringMatching(
           /^docs\/decisions\/index\.md can't be synced: EACCES/u
@@ -517,6 +563,7 @@ describe("runIndex's nearest index", () => {
       repo.write(".gitignore", gitignore);
       repo.write("docs/decisions/index.md", "# Decisions\n");
       repo.write("docs/decisions/sub/index.md", "# Sub\n");
+
       repo.write(
         "docs/decisions/sub/a.md",
         indexedRecord({ description: "The first.", title: "A" })
@@ -566,6 +613,7 @@ describe("runIndex's nearest index", () => {
   test("never lists a nested bundle's record in the outer index", () => {
     // Given - a record in a nested bundle with no index of its own
     repo.write("docs/index.md", "# Docs\n");
+
     repo.write(
       "docs/inner/a.md",
       indexedRecord({ description: "The first.", title: "A" })

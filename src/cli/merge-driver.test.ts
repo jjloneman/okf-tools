@@ -20,6 +20,7 @@ describe("run as okf merge-driver", () => {
 
     // Then - its own usage on stdout
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.join("\n")).toContain(
       "[okf] usage: okf merge-driver [options] <base> <ours> <theirs> <path>"
     );
@@ -31,6 +32,7 @@ describe("run as okf merge-driver", () => {
 
     // Then - a usage error, with the usage
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors.join("\n")).toMatch(
       /Name the base, ours and theirs files[\s\S]*usage: okf merge-driver/u
     );

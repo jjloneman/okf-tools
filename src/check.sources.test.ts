@@ -43,6 +43,7 @@ describe("runCheck on cited sources", () => {
     repo.git("switch", "--quiet", "-c", "edit");
     repo.write("src/a.ts", "a2\n");
     repo.commitAll("change a");
+
     repo.write(
       "kb/a.md",
       signed([
@@ -50,6 +51,7 @@ describe("runCheck on cited sources", () => {
         "generated: { by: claude-code/1.0, at: 2026-10-03T15:00:00Z }",
       ])
     );
+
     repo.commitAll("re-stamp the record");
     const reviewFile = path.join(repo.root, "drafts.json");
 
@@ -59,6 +61,7 @@ describe("runCheck on cited sources", () => {
     // Then - the draft's notice names the source the branch changed, and
     // its draft carries the source for a review comment to link
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(JSON.parse(readFileSync(reviewFile, "utf8"))).toMatchObject([
       {
         draft: {
@@ -71,6 +74,7 @@ describe("runCheck on cited sources", () => {
         sources: [{ path: "src/a.ts", resource: "../src/a.ts" }],
       },
     ]);
+
     expect(infos).toStrictEqual([
       `kb/a.md:3: info T001 draft: the record was marked as changed at 2026-10-03T15:00:00Z, after ${VERIFIED_BY}'s sign-off at 2026-10-02T13:30:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft; its text is the same as on the base branch, and its source ../src/a.ts changed on this branch, so check the record still holds against it; okf verify signs it off again`,
       "2 files checked: 0 errors, 0 warnings, 1 info.",
@@ -83,6 +87,7 @@ describe("runCheck on cited sources", () => {
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
+
     repo.write(
       "kb/b.md",
       record([
@@ -90,6 +95,7 @@ describe("runCheck on cited sources", () => {
         "sources: [{ resource: https://example.com/a }]",
       ])
     );
+
     repo.commitAll("add the records");
     repo.write("src/a.ts", "a2\n");
     repo.commitAll("edit a");
@@ -99,9 +105,15 @@ describe("runCheck on cited sources", () => {
 
     // Then - a warning on the record that cites the file
     expect(code).toBe(EXIT_CODES.ok);
+
+    const location = String.raw`^kb\/a\.md:4:`;
+    const rule = String.raw` warning T007 source-changed:`;
+    const source = String.raw` source \.\.\/src\/a\.ts`;
+    const commit = String.raw` changed in [\da-f]+, at `;
+
     expect(infos).toStrictEqual([
       expect.stringMatching(
-        /^kb\/a\.md:4: warning T007 source-changed: source \.\.\/src\/a\.ts changed in [\da-f]+, at /u
+        new RegExp(String.raw`${location}${rule}${source}${commit}`, "u")
       ),
       "3 files checked: 0 errors, 1 warning, 0 info.",
     ]);
@@ -126,6 +138,7 @@ describe("runCheck on cited sources", () => {
     repo.commitAll("add the record");
     repo.write("src/a.ts", "a2\n");
     repo.commitAll("edit a");
+
     repo.write(
       "kb/a.md",
       citing([
@@ -133,6 +146,7 @@ describe("runCheck on cited sources", () => {
         `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T15:00:00Z }`,
       ])
     );
+
     repo.commitAll("sign the record off");
     const signOff = repo.git("rev-parse", "HEAD").trim();
     repo.write("src/a.ts", "a3\n");
@@ -145,11 +159,20 @@ describe("runCheck on cited sources", () => {
 
     // Then - the change after the sign-off still warns, naming the sign-off
     // and not the revocation as what the record last saw
+    const location = String.raw`^kb\/a\.md:\d+:`;
+    const rule = String.raw` warning T007 source-changed:`;
+    const source = String.raw` source \.\.\/src\/a\.ts`;
+    const commit = String.raw` changed in [\da-f]+, at [^,]+,`;
+    const absent = String.raw` which isn't in the history`;
+    const stamp = String.raw` of the record's last re-stamp or sign-off,`;
+    const hash = String.raw` (?<hash>[\da-f]+);`;
+
     const lastSeen = infos
       .map((line) =>
-        /^kb\/a\.md:\d+: warning T007 source-changed: source \.\.\/src\/a\.ts changed in [\da-f]+, at [^,]+, which isn't in the history of the record's last re-stamp or sign-off, (?<hash>[\da-f]+);/u.exec(
-          line
-        )
+        new RegExp(
+          [location, rule, source, commit, absent, stamp, hash].join(""),
+          "u"
+        ).exec(line)
       )
       .flatMap((match) => match?.groups?.hash ?? []);
     expect(code).toBe(EXIT_CODES.ok);
@@ -174,6 +197,7 @@ describe("runCheck on cited sources", () => {
 
     // Then - no warning
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
@@ -193,6 +217,7 @@ describe("runCheck on cited sources", () => {
 
     // Then - an error
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       "kb/a.md:4: error T008 source-gone: source ../src/a.ts no longer exists, though git history has it; cite where it is now, or remove the source",
       "2 files checked: 1 error, 0 warnings, 0 info.",
@@ -230,22 +255,29 @@ describe("runCheck on cited sources", () => {
     // Then - the error names the new path, the fix points the source there
     // and nothing else, and the record passes, still signed off
     expect(before).toBe(EXIT_CODES.failure);
+
     expect(reported).toStrictEqual([
       "kb/a.md:6: error T008 source-gone: source ../src/a.ts was renamed with no change to ../src/lib/a.ts; run okf format to cite it there, which keeps generated and status",
       "2 files checked: 1 error, 0 warnings, 0 info.",
     ]);
+
     expect(fixed).toBe(EXIT_CODES.ok);
+
     expect(fixedLines).toStrictEqual([
       "Fixed kb/a.md.",
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
+
     expect(repo.read("kb/a.md")).toBe(
       signed.replace("../src/a.ts", "../src/lib/a.ts")
     );
+
     expect(after).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
+
     expect(errors).toStrictEqual([]);
   });
 
@@ -262,18 +294,22 @@ describe("runCheck on cited sources", () => {
 
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/x.ts", "export const x = 1;\n");
+
     repo.write(
       "src/a.ts",
       'import { x } from "./x.ts";\n\nexport const a = x;\n'
     );
+
     repo.write("kb/a.md", signed);
     repo.commitAll("add the record");
     mkdirSync(path.join(repo.root, "src/lib"));
     repo.git("mv", "src/a.ts", "src/lib/a.ts");
+
     repo.write(
       "src/lib/a.ts",
       'import { x } from "../x.ts";\n\nexport const a = x;\n'
     );
+
     repo.commitAll("move a");
 
     // When - checking it, fixing it, then checking it once committed
@@ -288,18 +324,24 @@ describe("runCheck on cited sources", () => {
     // Then - the error names the new path, the fix points the source there
     // and nothing else, and the record passes, still signed off
     expect(before).toBe(EXIT_CODES.failure);
+
     expect(reported).toStrictEqual([
       "kb/a.md:6: error T008 source-gone: source ../src/a.ts was moved to ../src/lib/a.ts, with no change but where its imports come from; run okf format to cite it there, which keeps generated and status",
       "2 files checked: 1 error, 0 warnings, 0 info.",
     ]);
+
     expect(fixed).toBe(EXIT_CODES.ok);
+
     expect(repo.read("kb/a.md")).toBe(
       signed.replace("../src/a.ts", "../src/lib/a.ts")
     );
+
     expect(after).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
+
     expect(errors).toStrictEqual([]);
   });
 
@@ -321,7 +363,9 @@ describe("runCheck on cited sources", () => {
     expect(repo.read("kb/a.md")).toBe(
       CITING.replace("../src/a.ts", "../src/lib/a.ts")
     );
+
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
@@ -341,9 +385,11 @@ describe("runCheck on cited sources", () => {
 
     // Then - its sources hold as they did at the old path
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
+
     expect(errors).toStrictEqual([]);
   });
 
@@ -364,9 +410,21 @@ describe("runCheck on cited sources", () => {
 
     // Then - the move hides nothing: the warning names the sign-off's commit
     expect(code).toBe(EXIT_CODES.ok);
+
+    const location = String.raw`^kb\/b\.md:6:`;
+    const rule = String.raw` warning T007 source-changed:`;
+    const source = String.raw` source \.\.\/src\/a\.ts`;
+    const commit = String.raw` changed in [\da-f]+, at .+,`;
+    const absent = String.raw` which isn't in the history`;
+    const stamp = String.raw` of the record's last re-stamp or sign-off,`;
+    const hash = String.raw` [\da-f]+;`;
+
     expect(infos).toStrictEqual([
       expect.stringMatching(
-        /^kb\/b\.md:6: warning T007 source-changed: source \.\.\/src\/a\.ts changed in [\da-f]+, at .+, which isn't in the history of the record's last re-stamp or sign-off, [\da-f]+;/u
+        new RegExp(
+          [location, rule, source, commit, absent, stamp, hash].join(""),
+          "u"
+        )
       ),
       "2 files checked: 0 errors, 1 warning, 0 info.",
     ]);
@@ -390,6 +448,7 @@ describe("runCheck on cited sources", () => {
 
     // Then - the source's new path, read from the record where it was
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       "kb/b.md:6: error T008 source-gone: source ../src/a.ts was renamed with no change to ../src/lib/a.ts; run okf format to cite it there, which keeps generated and status",
       "2 files checked: 1 error, 0 warnings, 0 info.",
@@ -414,6 +473,7 @@ describe("runCheck on cited sources", () => {
 
     // Then - the source is gone, as before
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       "kb/a.md:6: error T008 source-gone: source ../src/a.ts no longer exists, though git history has it; cite where it is now, or remove the source",
       "2 files checked: 1 error, 0 warnings, 0 info.",
@@ -439,9 +499,33 @@ describe("runCheck on cited sources", () => {
 
     // Then - the change counts, as for any change
     expect(code).toBe(EXIT_CODES.ok);
+
+    const location = String.raw`^kb\/a\.md:4:`;
+    const rule = String.raw` warning T007 source-changed:`;
+    const source = String.raw` source \.\.\/src\/lib\/a\.ts`;
+    const commit = String.raw` changed in [0-9a-f]{7,}, at .+,`;
+    const absent = String.raw` which isn't in the history`;
+    const stamp = String.raw` of the record's last re-stamp or sign-off,`;
+    const hash = String.raw` [0-9a-f]{7,};`;
+    const advice = String.raw` check the record still holds,`;
+    const restamp = String.raw` then re-stamp generated with okf touch$`;
+
     expect(infos).toStrictEqual([
       expect.stringMatching(
-        /^kb\/a\.md:4: warning T007 source-changed: source \.\.\/src\/lib\/a\.ts changed in [0-9a-f]{7,}, at .+, which isn't in the history of the record's last re-stamp or sign-off, [0-9a-f]{7,}; check the record still holds, then re-stamp generated with okf touch$/u
+        new RegExp(
+          [
+            location,
+            rule,
+            source,
+            commit,
+            absent,
+            stamp,
+            hash,
+            advice,
+            restamp,
+          ].join(""),
+          "u"
+        )
       ),
       "2 files checked: 0 errors, 1 warning, 0 info.",
     ]);
@@ -454,6 +538,7 @@ describe("runCheck on cited sources", () => {
     repo.write("src/a.ts", "a\n");
     repo.write("src/b.ts", "b\n");
     repo.write("kb/a.md", CITING);
+
     repo.write(
       "kb/b.md",
       record([
@@ -462,6 +547,7 @@ describe("runCheck on cited sources", () => {
         "sources: [{ resource: ../src/b.ts }]",
       ])
     );
+
     repo.write("kb/c.md", CONCEPT_A);
     repo.commitAll("add the records");
     repo.git("switch", "--quiet", "-c", "edit");
@@ -496,9 +582,11 @@ describe("runCheck on cited sources", () => {
 
     // Then - why the one is skipped, and a warning on the other
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       "Couldn't tell which commits re-stamped or signed off kb/b c.md: git cat-file can't read a path with a line break; the source rules skip it.",
     ]);
+
     expect(infos).toContainEqual(
       expect.stringMatching(/^kb\/a\.md:4: warning T007 source-changed: /u)
     );
@@ -534,6 +622,7 @@ describe("runCheck on cited sources", () => {
     const tree = repo.git("rev-parse", "HEAD^{tree}").trim();
     repo.write("b.md", "b\n");
     repo.commitAll("add b");
+
     rmSync(
       path.join(repo.root, ".git/objects", tree.slice(0, 2), tree.slice(2))
     );
@@ -544,14 +633,18 @@ describe("runCheck on cited sources", () => {
     // Then - each history it couldn't read is said on stderr, and every
     // record is still checked
     expect(code).toBe(EXIT_CODES.ok);
+
+    const recordFailure = String.raw`^Couldn't read the history of kb\/a\.md: `;
+    const failure = String.raw`^Couldn't read the history of src\/a\.ts: `;
+    const skipped = String.raw`.*; the source rules skip it\.$`;
+
     expect(errors).toStrictEqual([
       expect.stringMatching(
-        /^Couldn't read the history of kb\/a\.md: .*; the source rules skip it\.$/u
+        new RegExp(String.raw`${recordFailure}${skipped}`, "u")
       ),
-      expect.stringMatching(
-        /^Couldn't read the history of src\/a\.ts: .*; the source rules skip it\.$/u
-      ),
+      expect.stringMatching(new RegExp(String.raw`${failure}${skipped}`, "u")),
     ]);
+
     expect(infos).toStrictEqual([
       "3 files checked: 0 errors, 0 warnings, 0 info.",
     ]);

@@ -36,19 +36,22 @@
  *   `moved-sources.ts` says, which is read only for those records, once a
  *   commit lies between the re-stamp and `HEAD`.
  */
-import type { UnseenCommits } from "./check-engine.ts";
 import type { CitingFile } from "./check-history.ts";
-import type { ExactChanges, ExactRename, HeadChanges } from "./git-renames.ts";
-import type { MoveCandidate } from "./moved-sources.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { readCheckedFile } from "./check-engine.ts";
+import { readCheckedFile, type UnseenCommits } from "./check-engine.ts";
 import { readTextsAt } from "./git-blobs.ts";
-import { chainRenames, listExactChanges } from "./git-renames.ts";
+import {
+  chainRenames,
+  type ExactChanges,
+  type ExactRename,
+  type HeadChanges,
+  listExactChanges,
+} from "./git-renames.ts";
 import { toPathKey } from "./git.ts";
 import { isInsideFolder } from "./index-links.ts";
 import { isModulePath } from "./moved-code.ts";
-import { markMovedModules } from "./moved-sources.ts";
+import { markMovedModules, type MoveCandidate } from "./moved-sources.ts";
 import { readSourcePaths } from "./source-rules.ts";
 
 /** What the exact diffs from one re-stamp say. */
@@ -234,9 +237,11 @@ export function markRenamedPaths(params: {
       continue;
     }
 
-    // The record as its newest re-stamp or sign-off held it, at the path it
-    // had then, read as the working tree's is, so a path resolves by the
-    // same rules, from where it was written.
+    /*
+     * The record as its newest re-stamp or sign-off held it, at the path it
+     * had then, read as the working tree's is, so a path resolves by the
+     * same rules, from where it was written.
+     */
     const held = readCheckedFile({
       bundleDir: file.bundleDir,
       doesExist: file.doesExist,
@@ -255,9 +260,11 @@ export function markRenamedPaths(params: {
 
     unseen.set(file.filePath, marked);
 
-    // A cited module that's gone, or that had no file at the re-stamp, with
-    // no exact rename to say why, may have moved with its imports changed,
-    // but only from a path the record cited then that's gone now.
+    /*
+     * A cited module that's gone, or that had no file at the re-stamp, with
+     * no exact rename to say why, may have moved with its imports changed,
+     * but only from a path the record cited then that's gone now.
+     */
     const explained = new Set([
       ...renamedPaths.keys(),
       ...[...renamedPaths.values()].map(toPathKey),

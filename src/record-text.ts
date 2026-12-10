@@ -6,7 +6,6 @@
  * - Nothing here touches the file system; only the state and the
  *   generation time read the clock.
  */
-import type { RecordState, RecordTimes } from "./frontmatter/read.ts";
 import type { Candidate } from "./records.ts";
 
 import {
@@ -15,6 +14,8 @@ import {
   isGeneratedAhead,
   isVerifiedAhead,
   readRecordSummary,
+  type RecordState,
+  type RecordTimes,
 } from "./frontmatter/read.ts";
 import { findSignOffProblem } from "./frontmatter/sign-off.ts";
 

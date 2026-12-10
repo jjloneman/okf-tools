@@ -107,6 +107,7 @@ describe("listChangedPaths", () => {
       isOk: true,
       value: { hasBranchDiff: true },
     });
+
     expect([...(result.isOk ? result.value.paths : [])].sort()).toStrictEqual([
       "docs/branch.md",
       "docs/new.md",
@@ -117,11 +118,13 @@ describe("listChangedPaths", () => {
   test("diffs against origin's default branch, even with no local copy of it", () => {
     // Given - origin/main at the base, no local main, and a record on the branch
     repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+
     repo.git(
       "symbolic-ref",
       "refs/remotes/origin/HEAD",
       "refs/remotes/origin/main"
     );
+
     repo.git("checkout", "--quiet", "-b", "feature");
     repo.git("branch", "--delete", "--force", "main");
     repo.write("docs/branch.md", "branch\n");
@@ -160,6 +163,7 @@ describe("listChangedPaths", () => {
 
     // Then - the new path, and not the old one read as a record
     expect(repo.git("status", "--porcelain")).toMatch(/^ R /u);
+
     expect(result.isOk && [...result.value.paths]).toStrictEqual([
       "docs/new.md",
     ]);

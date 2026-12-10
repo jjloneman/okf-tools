@@ -16,33 +16,36 @@
  */
 import { isSeq } from "yaml";
 
-import type {
-  BundleHit,
-  CheckedBundle,
-  CheckedFile,
-  CheckRule,
-  CheckSeverity,
-  RuleHit,
-} from "./check-engine.ts";
-import type {
-  HouseLevel,
-  HouseRuleName,
-  HouseRules,
-} from "./house-rules-config.ts";
 import type { IndexLister } from "./index-nearest.ts";
-import type { IndexDrift, IndexRecord } from "./index-sync.ts";
-import type { ParsedFile } from "./spec-readers.ts";
 
-import { readNodeLine } from "./check-engine.ts";
+import {
+  type BundleHit,
+  type CheckedBundle,
+  type CheckedFile,
+  type CheckRule,
+  type CheckSeverity,
+  readNodeLine,
+  type RuleHit,
+} from "./check-engine.ts";
 import { orderKeyNames } from "./frontmatter/format.ts";
 import { readRecordSummary } from "./frontmatter/read.ts";
 import { readString, readTimestamp } from "./frontmatter/shared.ts";
-import { HOUSE_RULE_NAMES } from "./house-rules-config.ts";
+import {
+  HOUSE_RULE_NAMES,
+  type HouseLevel,
+  type HouseRuleName,
+  type HouseRules,
+} from "./house-rules-config.ts";
 import { NO_SIGNER } from "./index-command.ts";
-import { findIndexDrift } from "./index-sync.ts";
+import {
+  findIndexDrift,
+  type IndexDrift,
+  type IndexRecord,
+} from "./index-sync.ts";
 import { checkIssueLinks } from "./issue-links.ts";
 import {
   isConceptFile,
+  type ParsedFile,
   readFootnotes,
   readParsed,
   readProseLines,
@@ -468,6 +471,7 @@ function checkIndexes(params: {
 function checkKeyOrder(params: {
   /** The keys, in the order they belong. @example ["type", "title"] */
   order: readonly string[];
+
   /** The record, parsed. @example `{ file, get: (key) => …, … }` */
   parsed: ParsedFile;
 }): RuleHit[] {
@@ -532,8 +536,10 @@ function describeDrift(params: {
 function findUnsorted(params: {
   /** The file the items are in. @example `readCheckedFile({ … })` */
   file: CheckedFile;
+
   /** The items to check, in file order. @example [] */
   items: readonly TagItem[];
+
   /** What the items are, for the finding's message. @example "tags" */
   what: string;
 }): RuleHit[] {

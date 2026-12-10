@@ -25,6 +25,7 @@ describe("run with no program named", () => {
 
     // Then - the verify command's usage, under okf-verify's name
     expect(code).toBe(0);
+
     expect(infos.join("\n")).toContain(
       "[okf-verify] usage: okf-verify [options]"
     );
@@ -129,6 +130,7 @@ describe.each([
       "docs/decisions/a.md",
       record(["type: Decision", "title: A", "tags: [cli]"])
     );
+
     repo.write("docs/decisions/index.md", "# Decisions\n");
     mkdirSync(path.join(repo.root, "docs/references"));
 
@@ -144,10 +146,12 @@ describe.each([
   test("runs over the bundles named with --bundle, without a signer", async () => {
     // Given - a config naming no bundles and no signer
     repo.write("package.json", "{}\n");
+
     repo.write(
       "notes/a.md",
       record(["type: Decision", "title: A", "tags: [cli]"])
     );
+
     repo.write("notes/index.md", "# Notes\n");
 
     // When - naming the bundle

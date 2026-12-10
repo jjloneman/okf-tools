@@ -13,17 +13,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { ExitCode } from "./exit-codes.ts";
-import type { HookPlan } from "./init-hook.ts";
-import type { MergeSetting } from "./merge-config.ts";
-import type { InitOptions } from "./options/init.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Output } from "./output.ts";
-import type { Skill } from "./skills.ts";
 
 import { findBlock, writeBlock } from "./agent-block.ts";
 import { answerRefusal } from "./cli/run-command.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { findRepoRoot } from "./git.ts";
 import { GITATTRIBUTES_PATH } from "./gitattributes.ts";
 import { planConfig } from "./init-config.ts";
@@ -32,6 +26,7 @@ import {
   CLAUDE_SETTINGS_PATH,
   findMissingInstall,
   HOOK_UP_TO_DATE,
+  type HookPlan,
   readHookTarget,
 } from "./init-hook.ts";
 import {
@@ -40,11 +35,15 @@ import {
   planGitattributes,
   writeSettings,
 } from "./init-merge.ts";
-import { OKF_BIN_PATH, planMergeSettings } from "./merge-config.ts";
-import { INIT_USAGE, parseInitArgs } from "./options/init.ts";
-import { describeError } from "./output.ts";
+import {
+  type MergeSetting,
+  OKF_BIN_PATH,
+  planMergeSettings,
+} from "./merge-config.ts";
+import { INIT_USAGE, type InitOptions, parseInitArgs } from "./options/init.ts";
+import { describeError, type Output } from "./output.ts";
 import { readRepoFile } from "./repo-file.ts";
-import { judgeSkill, skillFilePath, SKILLS } from "./skills.ts";
+import { judgeSkill, type Skill, skillFilePath, SKILLS } from "./skills.ts";
 import { spellLikeRepoRoot } from "./working-directory.ts";
 
 /** A file `okf init` will write, and the text it will hold. */
@@ -387,6 +386,7 @@ function readSkillTargets(repoRoot: string): Outcome<SkillTarget[]> {
 function readTargets(params: {
   /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
   options: InitOptions;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<Target[]> {
@@ -442,8 +442,10 @@ function writeAll(params: {
 
   /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
   options: InitOptions;
+
   /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 

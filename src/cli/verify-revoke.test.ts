@@ -32,6 +32,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/b.md",
         verifiedRecord({ by: "human:jjloneman", title: "B" })
       );
+
       repo.commitAll("add b");
 
       // When - revoking it
@@ -39,6 +40,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the entry gone, the record a draft, and one commit naming it
       expect(code).toBe(0);
+
       expect(repo.read("docs/decisions/b.md")).toBe(
         record([
           "type: Decision",
@@ -47,11 +49,14 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
         ])
       );
+
       expect(infos[0]).toBe(`${invocation.prefix} revoked docs/decisions/b.md`);
       expect(infos[1]).toMatch(prefixed(/committed [0-9a-f]+$/u));
+
       expect(repo.git("log", "-1", "--format=%B").trim()).toBe(
         "docs(decisions): 📝 revoke sign-off on 1 decision record\n\n- B (b.md)"
       );
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -77,6 +82,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           `${invocation.prefix} Left uncommitted (--no-commit).`,
         ],
       });
+
       expect(repo.read("docs/decisions/b.md")).toBe(
         record([
           ...HEAD_LINES,
@@ -103,6 +109,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - only their entry gone
       expect(code).toBe(0);
+
       expect(repo.read("docs/decisions/b.md")).toBe(
         record([
           ...HEAD_LINES,
@@ -116,10 +123,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     test("leaves a record with no sign-off of the signer's alone", async () => {
       // Given - a draft, and a record signed off by someone else only
       repo.write("docs/decisions/a.md", draftRecord("A"));
+
       repo.write(
         "docs/decisions/b.md",
         verifiedRecord({ by: "human:someone", title: "B" })
       );
+
       repo.commitAll("add records");
 
       // When - revoking both
@@ -139,6 +148,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           `${invocation.prefix} Nothing to revoke.`,
         ],
       });
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -148,6 +158,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/a.md",
         verifiedRecord({ by: "human:jjloneman", title: "A" })
       );
+
       repo.write(
         "docs/decisions/b.md",
         record([
@@ -157,6 +168,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           "  at: 2026-10-02T13:30:00Z } ]",
         ])
       );
+
       repo.commitAll("add records");
 
       // When - revoking both
@@ -174,6 +186,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           `${invocation.prefix} No files changed.\n${invocation.prefix} docs/decisions/b.md: \`verified\` spans several lines; edit the record by hand`,
         ],
       });
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -201,6 +214,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         code: 1,
         errors: [`${invocation.prefix} ${error}`],
       });
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -217,9 +231,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - warned before the commit takes the edit with it
       expect(code).toBe(0);
+
       expect(infos[0]).toBe(
         `${invocation.prefix} These also have other uncommitted changes, which the commit will include:\n${invocation.prefix} docs/decisions/b.md`
       );
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -229,6 +245,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/b.md",
         verifiedRecord({ by: "human:jjloneman", title: "B" })
       );
+
       repo.commitAll("add b");
       repo.write(".git/index", "garbage\n");
 
@@ -237,9 +254,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the reason, with the record left alone
       expect(code).toBe(1);
+
       expect(errors).toStrictEqual([
         expect.stringContaining("index file smaller than expected"),
       ]);
+
       expect(repo.read("docs/decisions/b.md")).toBe(
         verifiedRecord({ by: "human:jjloneman", title: "B" })
       );
@@ -251,15 +270,18 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/b.md",
         verifiedRecord({ by: "human:jjloneman", title: "B" })
       );
+
       repo.commitAll("add b");
       repo.installFailingHook({ output: "hook says no" });
 
       const failed = await runIn(["--yes", "--revoke", "docs/decisions/b.md"]);
 
       expect(failed).toBe(1);
+
       expect(infos.at(-1)).toBe(
         `${invocation.prefix} Once the commit can go through, run the same command again to commit it.`
       );
+
       repo.write(".git/hooks/pre-commit", "#!/bin/sh\nexit 0\n");
       infos.length = 0;
 
@@ -268,9 +290,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the revocation committed as it is
       expect(code).toBe(0);
+
       expect(infos[0]).toBe(
         `${invocation.prefix} committing docs/decisions/b.md: sign-off already revoked, not yet committed`
       );
+
       expect(infos[1]).toMatch(prefixed(/committed [0-9a-f]+$/u));
       expect(repo.git("status", "--porcelain")).toBe("");
     });
@@ -323,6 +347,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/a.md",
         verifiedRecord({ by: "human:jjloneman", title: "A" })
       );
+
       repo.commitAll("add a");
       repo.write("docs/decisions/a.md", draftRecord("A2"));
 
@@ -331,10 +356,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - committed as it is, after the warning
       expect(code).toBe(0);
+
       expect(infos.slice(0, 2)).toStrictEqual([
         `${invocation.prefix} committing docs/decisions/a.md: sign-off already revoked, not yet committed`,
         `${invocation.prefix} These also have other uncommitted changes, which the commit will include:\n${invocation.prefix} docs/decisions/a.md`,
       ]);
+
       expect(infos[2]).toMatch(prefixed(/committed [0-9a-f]+$/u));
       expect(repo.git("status", "--porcelain")).toBe("");
     });
@@ -345,6 +372,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/a.md",
         verifiedRecord({ by: "human:jjloneman", title: "A" })
       );
+
       repo.write("docs/decisions/b.md", draftRecord("B"));
       repo.commitAll("add records");
       await runIn(["--yes", "--no-commit", "docs/decisions/b.md"]);
@@ -360,12 +388,15 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - both revoked, and only the committed one in the commit
       expect(code).toBe(0);
+
       expect(infos[0]).toBe(
         `${invocation.prefix} docs/decisions/b.md: HEAD doesn't hold this sign-off, so the commit leaves it out`
       );
+
       expect(repo.git("log", "-1", "--format=%B").trim()).toBe(
         "docs(decisions): 📝 revoke sign-off on 1 decision record\n\n- A (a.md)"
       );
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -388,6 +419,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           `${invocation.prefix} Nothing to commit: HEAD doesn't hold these sign-offs.`,
         ],
       });
+
       expect(repo.git("log", "-1", "--format=%s")).toBe("add b\n");
       expect(repo.git("status", "--porcelain")).toBe("");
     });
@@ -404,9 +436,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - revoked on disk, with nothing committed
       expect(code).toBe(0);
+
       expect(infos.at(-1)).toBe(
         `${invocation.prefix} Nothing to commit: HEAD doesn't hold these sign-offs.`
       );
+
       expect(repo.git("status", "--porcelain", "--untracked-files=all")).toBe(
         "?? docs/decisions/a.md\n"
       );
@@ -418,6 +452,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       repo.write("docs/decisions/b.md", signed);
       repo.commitAll("add b");
+
       repo.write(
         "docs/decisions/b.md",
         signed.replace("2026-10-02T13:30:00Z", "2026-10-03T08:00:00Z")
@@ -444,7 +479,9 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           "  at: 2026-10-02T13:30:00Z } ]",
         ])
       );
+
       repo.commitAll("add b");
+
       repo.write(
         "docs/decisions/b.md",
         record([...HEAD_LINES, "status: draft"])
@@ -455,10 +492,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - committed as it is, warned about since HEAD can't be compared
       expect(code).toBe(0);
+
       expect(infos.slice(0, 2)).toStrictEqual([
         `${invocation.prefix} committing docs/decisions/b.md: sign-off already revoked, not yet committed`,
         `${invocation.prefix} These also have other uncommitted changes, which the commit will include:\n${invocation.prefix} docs/decisions/b.md`,
       ]);
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -474,7 +513,9 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           "  at: 2026-10-02T13:30:00Z } ]",
         ])
       );
+
       repo.commitAll("add b");
+
       repo.write(
         "docs/decisions/b.md",
         record([...HEAD_LINES, "status: draft"])
@@ -499,6 +540,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       repo.write(name, verifiedRecord({ by: "human:jjloneman", title: "A" }));
       repo.commitAll("add a");
+
       repo.write(
         name,
         `${verifiedRecord({ by: "human:jjloneman", title: "A" })}More.\n`
@@ -522,6 +564,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/b.md",
         verifiedRecord({ by: "human:jjloneman", title: "B" })
       );
+
       repo.commitAll("add b");
       await runIn(["--yes", "--revoke", "--no-commit", "docs/decisions/b.md"]);
       infos.length = 0;

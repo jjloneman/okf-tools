@@ -12,9 +12,16 @@
  * - `check` also refuses what upstream's PyYAML refuses and the yaml package
  *   reads, such as an anchor set twice, which the edits refuse too.
  */
-import type { Document, YAMLError, YAMLMap } from "yaml";
 
-import { CST, isMap, isNode, Parser } from "yaml";
+import {
+  CST,
+  type Document,
+  isMap,
+  isNode,
+  Parser,
+  type YAMLError,
+  type YAMLMap,
+} from "yaml";
 
 import type { DraftFacts } from "./draft-facts.ts";
 

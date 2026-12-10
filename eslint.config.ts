@@ -42,6 +42,21 @@ const CONFIG: Linter.Config[] = defineConfig(
         },
       ],
     },
+  },
+
+  /*
+   * A test asserts through fast-check's `fc.assert`, whose property runs the
+   * `expect` calls, or through `expectTypeOf`, a type-level check, as well as
+   * through `expect` itself.
+   */
+  {
+    files: ["**/*.test.ts"],
+    rules: {
+      "vitest/expect-expect": [
+        "error",
+        { assertFunctionNames: ["expect", "expectTypeOf", "fc.assert"] },
+      ],
+    },
   }
 );
 

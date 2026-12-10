@@ -10,9 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
-import type { TestRepo } from "#test/repo";
-
-import { createTestRepo, useTestRepo } from "#test/repo";
+import { createTestRepo, type TestRepo, useTestRepo } from "#test/repo";
 
 import { findRepoRoot } from "./git.ts";
 import {

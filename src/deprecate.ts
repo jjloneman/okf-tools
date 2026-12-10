@@ -6,19 +6,17 @@
  */
 import path from "node:path";
 
-import type { ExitCode } from "./exit-codes.ts";
 import type { DeprecateOptions } from "./options/deprecate.ts";
 import type { Outcome } from "./outcome.ts";
-import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { describeBadActor, isActor } from "./config.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { deprecateRecord } from "./frontmatter/deprecate.ts";
 import { toPathKey } from "./git.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { toTerminalLine } from "./output.ts";
-import { currentTimestamp } from "./records.ts";
+import { currentTimestamp, type RecordEdit } from "./records.ts";
 import { findBundleDir, resolveRecordPaths } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { loadCandidate } from "./repo.ts";

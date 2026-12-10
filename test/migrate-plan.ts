@@ -2,13 +2,13 @@
  * A fabricated bundle and the planners over it, for the tests of the plan
  * `okf migrate` makes, imported as `#test/migrate-plan`.
  */
-import type {
-  BundlePlan,
-  MigrateNote,
-  PlannedFile,
-} from "../src/migrate-plan.ts";
 
-import { planBundle } from "../src/migrate-plan.ts";
+import {
+  type BundlePlan,
+  type MigrateNote,
+  planBundle,
+  type PlannedFile,
+} from "../src/migrate-plan.ts";
 
 /**
  * Why frontmatter with an anchor or alias is refused, written out rather

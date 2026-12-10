@@ -2,11 +2,14 @@ import { describe, expect, test } from "vitest";
 
 import { concept } from "#test/repo";
 
-import type { FileChange } from "./check-engine.ts";
 import type { DraftPolicy } from "./config.ts";
 import type { DraftFacts } from "./draft-facts.ts";
 
-import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
+import {
+  buildCheckReport,
+  type FileChange,
+  readCheckedFile,
+} from "./check-engine.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
 /** A `generated` a month before the sign-offs below. */

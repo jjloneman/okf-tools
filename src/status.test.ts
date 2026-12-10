@@ -49,6 +49,7 @@ function signedRecord(extra: readonly string[] = []): string {
 /** Write one record in each group, plus files it can't read as records. */
 function writeEveryState(): void {
   repo.write("docs/decisions/index.md", "---\nokf_version: '0.2'\n---\n");
+
   repo.write(
     "docs/decisions/changed.md",
     record([
@@ -58,24 +59,30 @@ function writeEveryState(): void {
       `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
     ])
   );
+
   repo.write("docs/decisions/draft.md", draftRecord("A draft"));
   repo.write("docs/decisions/refused.md", refusedRecord("Decision"));
+
   repo.write(
     "docs/decisions/never.md",
     record(["type: Decision", "title: Never signed"])
   );
+
   repo.write(
     "docs/decisions/other-signer.md",
     verifiedRecord({ by: "human:someone", title: "Someone else's" })
   );
+
   repo.write(
     "docs/decisions/stale.md",
     signedRecord(["stale_after: 2026-10-10T00:00:00Z"])
   );
+
   repo.write(
     "docs/decisions/fresh.md",
     signedRecord(["stale_after: 2999-01-01T00:00:00Z"])
   );
+
   repo.write(
     "docs/decisions/deprecated.md",
     record([
@@ -84,6 +91,7 @@ function writeEveryState(): void {
       `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
     ])
   );
+
   repo.write("docs/decisions/broken.md", "---\nstatus: [draft\n---\n");
   repo.write("docs/decisions/plain.md", "# No frontmatter\n");
 }
@@ -99,6 +107,7 @@ describe("okf status", () => {
     // Then - each group with its records, the unreadable one skipped
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos.join("\n").split("\n")).toStrictEqual([
       "[okf] Changed since sign-off (1)",
       `[okf]   docs/decisions/changed.md: status draft, signed off ${SIGNED_AT}, generated 2026-10-05T09:00:00Z`,
@@ -139,10 +148,12 @@ describe("okf status", () => {
         `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
       ])
     );
+
     repo.write(
       "docs/decisions/stale.md",
       signedRecord(["stale_after: 2026-10-10T00:00:00Z"])
     );
+
     repo.write(
       "docs/decisions/broken.md",
       "---\ntype: Decision\nstatus: draft\n  ---\n"
@@ -154,6 +165,7 @@ describe("okf status", () => {
     // Then - one JSON document, in the public shape
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toHaveLength(1);
+
     expect(JSON.parse(infos.join(""))).toMatchInlineSnapshot(`
       {
         "records": [
@@ -199,6 +211,7 @@ describe("okf status", () => {
   test("reports each record's trust tier from every actor's current events", async () => {
     // Given - a record for each tier, and sign-offs that don't count
     repo.write("docs/decisions/human.md", signedRecord());
+
     repo.write(
       "docs/decisions/team.md",
       record([
@@ -207,6 +220,7 @@ describe("okf status", () => {
         `verified: { by: team:finance, at: ${SIGNED_AT} }`,
       ])
     );
+
     repo.write(
       "docs/decisions/older.md",
       record([
@@ -217,10 +231,12 @@ describe("okf status", () => {
         "  - { by: process:nightly, at: 2026-10-06T02:00:00Z }",
       ])
     );
+
     repo.write(
       "docs/decisions/other-signer.md",
       verifiedRecord({ by: "human:someone", title: "Someone else's" })
     );
+
     repo.write("docs/decisions/never.md", draftRecord("Never signed"));
 
     // When - listing them as JSON
@@ -328,9 +344,11 @@ describe("okf status", () => {
     };
 
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(report.records.map((entry) => path.basename(entry.path))).toEqual(
       expected
     );
+
     expect(report.skipped.map((entry) => entry.path)).toStrictEqual([
       "docs/decisions/broken.md",
     ]);
@@ -371,6 +389,7 @@ describe("okf status", () => {
 
     // Then - only those, the plain file skipped
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.join("\n").split("\n")).toStrictEqual([
       `[okf] Never signed off by ${VERIFIED_BY} (1)`,
       "[okf]   docs/decisions/never.md: no status, never signed off",
@@ -428,6 +447,7 @@ describe("okf status", () => {
         String.raw`status: "wip\u2028[okf] Settled (1)"`,
       ])
     );
+
     repo.write(
       "docs/decisions/escape.md",
       "---\nstatus: [draft \u001b[2J\u202e\n---\n"
@@ -440,14 +460,17 @@ describe("okf status", () => {
     const text = infos.join("\n");
 
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(
       ["\u001b", "\u202e", "\u2028"].filter((character) =>
         text.includes(character)
       )
     ).toStrictEqual([]);
+
     expect(text).toContain(
       "[okf]   docs/decisions/separator.md: status wip [okf] Settled (1), never signed off"
     );
+
     expect(text).toContain("[okf]   docs/decisions/escape.md: ");
   });
 
@@ -461,6 +484,7 @@ describe("okf status", () => {
 
     // Then - a usage error naming it
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "[okf] notes.md isn't a record in docs/decisions.",
     ]);
@@ -478,6 +502,7 @@ describe("okf status", () => {
 
     // Then - it's settled for them
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.join("\n").split("\n")).toStrictEqual([
       "[okf] Settled (1)",
       `[okf]   docs/decisions/other-signer.md: status stable, signed off ${SIGNED_AT}, generated ${GENERATED}`,
@@ -490,6 +515,7 @@ describe("okf status", () => {
       "docs/decisions/list.md",
       record(["type: Decision", "status: [draft, wip]"])
     );
+
     repo.write("docs/decisions/empty.md", record(['status: ""']));
 
     // When - listing them as JSON
@@ -544,6 +570,7 @@ describe("okf status", () => {
 
     // Then - it's listed, not skipped
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.join("\n").split("\n")).toStrictEqual([
       `[okf] Never signed off by ${VERIFIED_BY} (1)`,
       "[okf]   docs/decisions/ahead.md: status stable, never signed off, generated 2999-01-01T00:00:00Z",

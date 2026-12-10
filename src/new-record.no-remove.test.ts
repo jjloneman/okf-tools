@@ -23,9 +23,11 @@ const { disk } = vi.hoisted(() => ({
   disk: { shouldFailRemoval: false, shouldFailWrite: false },
 }));
 
-// Stands in for a disk that stops letting a file be written or removed after
-// it was created, which no real test machine shows; every other call goes to
-// disk for real.
+/*
+ * Stands in for a disk that stops letting a file be written or removed after
+ * it was created, which no real test machine shows; every other call goes to
+ * disk for real.
+ */
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
 
@@ -104,9 +106,11 @@ describe("runNew when the record can't be filled after it's created", () => {
 
     // Then - why, and nothing left behind
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       `Couldn't write ${NEW_RECORD_PATH}: ENOSPC: no space left on device\nNo files changed.`,
     ]);
+
     expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(false);
     expect(repo.read("docs/decisions/index.md")).toBe("# Decisions\n");
   });
@@ -121,9 +125,11 @@ describe("runNew when the record can't be filled after it's created", () => {
 
     // Then - both failures, and the empty record named
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       `Couldn't write ${NEW_RECORD_PATH}: ENOSPC: no space left on device\nIt's left behind, since removing it failed: EPERM: operation not permitted`,
     ]);
+
     expect(repo.read(NEW_RECORD_PATH)).toBe("");
     expect(repo.read("docs/decisions/index.md")).toBe("# Decisions\n");
   });
@@ -142,11 +148,23 @@ describe("runNew when the record can't be removed again", () => {
 
       // Then - the write's failure, and the record named as left behind
       expect(code).toBe(EXIT_CODES.failure);
+
+      const record = String.raw`^Couldn't write docs\/decisions\/index\.md:`;
+      const failure = String.raw` EACCES[^\n]*`;
+      const outcome = String.raw`\nNo files changed\.`;
+      const leftover = String.raw`\ndocs\/decisions\/new\.md is left behind,`;
+      const cause = String.raw` since removing it failed:`;
+      const reason = String.raw` EPERM: operation not permitted$`;
+
       expect(errors).toStrictEqual([
         expect.stringMatching(
-          /^Couldn't write docs\/decisions\/index\.md: EACCES[^\n]*\nNo files changed\.\ndocs\/decisions\/new\.md is left behind, since removing it failed: EPERM: operation not permitted$/u
+          new RegExp(
+            [record, failure, outcome, leftover, cause, reason].join(""),
+            "u"
+          )
         ),
       ]);
+
       expect(existsSync(path.join(repo.root, NEW_RECORD_PATH))).toBe(true);
     } finally {
       chmodSync(indexPath, 0o644);
