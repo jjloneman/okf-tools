@@ -57,8 +57,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:37Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T21:06:07Z }
+verified: { by: human:jjloneman, at: 2026-12-10T21:17:52Z }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
@@ -110,6 +110,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
     - **Rejected:** reporting a stale or misordered line on the index, where the fix goes. A branch that retitles a record leaves the index alone, so `--changed` would drop the finding.
   - The order rule names the line that sorts before the line above it, the one that moved, not the first line out of the sorted order.
   - An index `okf index` can't read, such as one with a tag-index marker that never closes, is reported under each index rule turned on, so none passes it silently.
+  - This repo turns all three index rules on at `error`, as of 2026-12-10 ([#314]): [#312], the PR for [#311], reworded a record's `description` and left its `index.md` line stale, and only review caught it.
 - **What upstream checks is a spec rule, with upstream's code, not a house rule:**
   - a footnote with no `sources` entry by that `id` is `W108`, always on;
   - a broken link is `W115`, now in records' bodies too, not only in `index.md`;
@@ -147,6 +148,9 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#245] — the rules' names listed once, in `src/house-rules-config.ts`, so it imports nothing from `src/house-rules.ts`.
 - [#256] — the index rules find a record's index by the rule `okf index` follows, over the indexes the bundle holds.
 - [#270] — the index rules read a wrapped index line with the lines it wraps onto.
+- [#311] — the issue [#312] closed.
+- [#312] — the PR whose reworded `description` left an index line stale, which only review caught.
+- [#314] — this repo turns the three index rules on at `error`.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -190,3 +194,6 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#245]: https://github.com/jjloneman/okf-tools/issues/245
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
 [#270]: https://github.com/jjloneman/okf-tools/issues/270
+[#311]: https://github.com/jjloneman/okf-tools/issues/311
+[#312]: https://github.com/jjloneman/okf-tools/pull/312
+[#314]: https://github.com/jjloneman/okf-tools/issues/314
