@@ -14,8 +14,9 @@ sources:
   - id: size-test
     resource: ../../scripts/agents-size.test.ts
     title: scripts/agents-size.test.ts, the AGENTS.md size check
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:25:06Z }
+verified: { by: human:jjloneman, at: 2026-12-10T03:23:38Z }
 ---
 
 # How AGENTS.md stays under 24 KiB
