@@ -326,7 +326,7 @@ describe("runCheck on cited sources", () => {
     expect(before).toBe(EXIT_CODES.failure);
 
     expect(reported).toStrictEqual([
-      "kb/a.md:6: error T008 source-gone: source ../src/a.ts was moved to ../src/lib/a.ts, with no change but where its imports come from; run okf format to cite it there, which keeps generated and status",
+      "kb/a.md:6: error T008 source-gone: source ../src/a.ts was moved to ../src/lib/a.ts, with no change but its layout and where its imports come from; run okf format to cite it there, which keeps generated and status",
       "2 files checked: 1 error, 0 warnings, 0 info.",
     ]);
 

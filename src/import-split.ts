@@ -10,11 +10,16 @@
  *   `export … from` re-export and a dynamic `import()` stay, since each
  *   changes what the module does or exports.
  *
+ * - Two splits hold the same code when their rests differ only in layout,
+ *   by `isLayoutOnlyChange`, and they bind the same names.
+ *
  * - The imports are found by es-module-lexer's asm.js build, which lexes
  *   TypeScript and runs with no Wasm to load first, so the check stays
  *   synchronous.
  */
 import { parse } from "es-module-lexer/js";
+
+import { isLayoutOnlyChange } from "./code-layout.ts";
 
 /** A module's named imports, apart from where they come from, and the rest. */
 export type ImportSplit = {
@@ -23,11 +28,10 @@ export type ImportSplit = {
    * name `default` for a default import and `*` for a namespace, before any
    * import attributes, sorted.
    *
-   * - After `type ` for a name marked `type` in braces, whose module still
-   *   loads, and after `type-only ` for one in an `import type`, which is
-   *   erased with its module.
+   * - After `type ` for a name marked `type`, in braces or in an
+   *   `import type`, since whether its module loads is read from `order`.
    *
-   * @example `["a=default", "b=b", "ns=*", "type C=C", "type-only D=D"]`
+   * @example `["a=default", "b=b", "ns=*", "type C=C", "type D=D"]`
    */
   bindings: readonly string[];
 
@@ -41,8 +45,13 @@ export type ImportSplit = {
   isStaticOnly: boolean;
 
   /**
-   * The module every static import names, in the order they run, each
-   * once, side-effect imports, re-exports and phase imports included.
+   * The module every static import that loads one names, in the order they
+   * run, each once, side-effect imports, re-exports and phase imports
+   * included.
+   *
+   * - An `import type` whose names are read is left out, since it's erased
+   *   with its module; one left in the rest, such as `export type … from`,
+   *   stays, so a change to its module counts.
    *
    * @example `["./setup.ts", "./b.ts"]`
    */
@@ -97,6 +106,13 @@ const IMPORT_SPECIFIER = new RegExp(
 export const IMPORTS_PLACEHOLDER = "\u0000";
 
 /**
+ * What a run of imports is read as when the rest is lexed: a statement's
+ * end, then a comment that marks it, so a `/` after it starts a regex, as
+ * it does after the import statements it stands for.
+ */
+const IMPORTS_STAND_IN = `;/*${IMPORTS_PLACEHOLDER}*/`;
+
+/**
  * What follows an import statement and goes with it: its semicolon and the
  * whitespace up to the next code, so a line added or a blank line between
  * import groups changes nothing.
@@ -123,6 +139,34 @@ const QUOTED_NAME = /^["']/u;
 
 /** The `type` of a type-only import, before its clause. */
 const TYPE_KEYWORD = /^type\b\s*/u;
+
+/**
+ * Say whether two splits of a module hold the same code apart from where
+ * their named imports come from: rests that differ only in layout, and the
+ * same names bound.
+ *
+ * - Each run of imports is read as `IMPORTS_STAND_IN`, so a regex that
+ *   starts the code after it is read as one, as in the module.
+ *
+ * @example `haveSameCode({ after: is, before: was })`
+ */
+export function haveSameCode(params: {
+  /** The later split. @example `{ bindings, order, rest, sources }` */
+  after: ImportSplit;
+
+  /** The earlier split. @example `{ bindings, order, rest, sources }` */
+  before: ImportSplit;
+}): boolean {
+  const { after, before } = params;
+
+  return (
+    after.bindings.join("\n") === before.bindings.join("\n") &&
+    isLayoutOnlyChange({
+      after: after.rest.replaceAll(IMPORTS_PLACEHOLDER, IMPORTS_STAND_IN),
+      before: before.rest.replaceAll(IMPORTS_PLACEHOLDER, IMPORTS_STAND_IN),
+    })
+  );
+}
 
 /**
  * Split a module's text into the names its named imports bind and the rest,
@@ -162,9 +206,6 @@ export function splitImports(text: string): ImportSplit | undefined {
     }
 
     const specifier = text.slice(entry.start, entry.end);
-
-    order.add(specifier);
-
     const head = text.slice(entry.importStart, entry.start - 1);
     const clause = head
       .replace(NAMED_IMPORT_FROM, "")
@@ -179,6 +220,10 @@ export function splitImports(text: string): ImportSplit | undefined {
      * to it counts, but its module is compared by `order`, so it may name
      * the same file from another folder.
      */
+    if (names === undefined || !entry.typeOnly) {
+      order.add(specifier);
+    }
+
     if (names === undefined) {
       rest += text.slice(position, entry.start) + SPECIFIER_PLACEHOLDER;
       position = entry.end;
@@ -193,7 +238,7 @@ export function splitImports(text: string): ImportSplit | undefined {
 
     for (const name of names) {
       imported.push({
-        binding: `${entry.typeOnly ? "type-only " : ""}${name}${attributes}`,
+        binding: `${entry.typeOnly ? "type " : ""}${name}${attributes}`,
         source: specifier,
       });
     }

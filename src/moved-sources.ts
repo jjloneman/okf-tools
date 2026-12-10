@@ -1,8 +1,8 @@
 /*
- * Which cited modules git renamed since a record's newest re-stamp or
- * sign-off with a change only in where their imports come from, as a module
- * moved to another folder has, so `T008` can say where it went and `T007`
- * doesn't warn about the path it took, as for an exact rename.
+ * Which cited modules git renamed since a record's newest re-stamp or sign-off
+ * with a change only in their layout and where their imports come from, as a
+ * module moved to another folder has, so `T008` can say where it went and
+ * `T007` doesn't warn about the path it took, as for an exact rename.
  *
  * - git pairs each deleted module with its most similar added one, however
  *   little they share, and `isMovedModule` judges every pair: the same text
@@ -82,9 +82,9 @@ export type MoveCandidate = {
 };
 
 /**
- * Add to each candidate's `UnseenCommits.renamedPaths` the cited modules
- * git renamed with a change only in where their imports come from, marking
- * each in `UnseenCommits.importOnlyRenames`.
+ * Add to each candidate's `UnseenCommits.renamedPaths` the cited modules git
+ * renamed with a change only in their layout and where their imports come from,
+ * marking each in `UnseenCommits.importOnlyRenames`.
  *
  * - Candidates with the same re-stamp share one `git diff`, and every
  *   module compared is read in one `git cat-file --batch`.
@@ -243,5 +243,5 @@ function describeFailure(params: {
 }): string {
   const { reason, recordPath } = params;
 
-  return `Couldn't tell which sources of ${recordPath} moved with only their imports changed: ${reason}; T007 and T008 report them as before.`;
+  return `Couldn't tell which sources of ${recordPath} moved with only their layout and imports changed: ${reason}; T007 and T008 report them as before.`;
 }

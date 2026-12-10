@@ -49,7 +49,7 @@ describe("T008 source-gone", () => {
     {
       description: "for a module moved with its imports changed",
       expected:
-        "4: error source ../../src/gone.ts#run was moved to ../../src/lib/new.ts#run, with no change but where its imports come from; run okf format to cite it there, which keeps generated and status",
+        "4: error source ../../src/gone.ts#run was moved to ../../src/lib/new.ts#run, with no change but its layout and where its imports come from; run okf format to cite it there, which keeps generated and status",
       importOnlyRenames: ["src/gone.ts"],
       renamedTo: "src/lib/new.ts",
     },

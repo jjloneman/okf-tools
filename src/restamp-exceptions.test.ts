@@ -19,8 +19,8 @@ describe("restamp exceptions", () => {
       expected: [
         "`tags`, the order of `sources`, the order of top-level keys, a",
         "`sources` path, in its entry's `resource` and `title`, that follows",
-        "its file's rename with no change but where a module's imports come",
-        "from, or several of these",
+        "its file's rename with no change but a module's layout and where its",
+        "imports come from, or several of these",
       ].join(" "),
       phrase: RESTAMP_EXCEPTIONS,
     },
@@ -29,8 +29,8 @@ describe("restamp exceptions", () => {
       expected: [
         "its `tags`, the order of its `sources`, the order of its top-level",
         "keys, a path in one of its `sources` entries, in the `resource` and",
-        "`title`, that follows its file's rename with no change but where a",
-        "module's imports come from, or several of these",
+        "`title`, that follows its file's rename with no change but a module's",
+        "layout and where its imports come from, or several of these",
       ].join(" "),
       phrase: OWNED_RESTAMP_EXCEPTIONS,
     },
@@ -39,7 +39,7 @@ describe("restamp exceptions", () => {
       expected: [
         "a reorder of `sources` or of the top-level keys, or a `sources` path,",
         "in its entry's `resource` and `title`, that follows its file's rename",
-        "with no change but where a module's imports come from",
+        "with no change but a module's layout and where its imports come from",
       ].join(" "),
       phrase: RESTAMP_OTHER_EDITS,
     },

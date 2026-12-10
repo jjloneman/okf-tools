@@ -1,7 +1,7 @@
 /*
- * Which cited files changed only in where their named imports come from in
- * a record's unseen commits, so `T007` doesn't warn about a module move that
- * can't make a record's claim wrong.
+ * Which cited files changed only in their layout and where their named
+ * imports come from in a record's unseen commits, so `T007` doesn't warn
+ * about a reformat or a module move that can't make a record's claim wrong.
  *
  * - In a history with no merge, the file at the record's newest re-stamp or
  *   sign-off is compared with the file at `HEAD`, so a squash merge or a
@@ -29,7 +29,11 @@ import type { CitingFile } from "./check-history.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
 import { listUnseenFileCommits, type PathChanges } from "./git-history.ts";
-import { type ImportSplit, splitImports } from "./import-split.ts";
+import {
+  haveSameCode,
+  type ImportSplit,
+  splitImports,
+} from "./import-split.ts";
 import {
   isModulePath,
   isMovedModule,
@@ -66,7 +70,7 @@ type Move = {
 
 /**
  * Mark the cited paths of each record in `unseen` that its unseen commits
- * changed only in where their named imports come from, as
+ * changed only in their layout and where their named imports come from, as
  * `UnseenCommits.importOnlyPaths`.
  *
  * - Only a path some unseen commit changed, with no uncommitted changes and
@@ -265,7 +269,7 @@ function describeFailure(params: {
 }): string {
   const { filePath, reason } = params;
 
-  return `Couldn't tell which sources of ${filePath} changed only in their imports: ${reason}; T007 warns about them as before.`;
+  return `Couldn't tell which sources of ${filePath} changed only in their layout and imports: ${reason}; T007 warns about them as before.`;
 }
 
 /**
@@ -329,10 +333,7 @@ function listMoves(params: {
     return undefined;
   }
 
-  if (
-    after.rest !== before.rest ||
-    after.bindings.join("\n") !== before.bindings.join("\n")
-  ) {
+  if (!haveSameCode({ after, before })) {
     return undefined;
   }
 

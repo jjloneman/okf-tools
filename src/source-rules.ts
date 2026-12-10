@@ -185,7 +185,7 @@ export function readStamp(text: string | undefined): RecordStamp | undefined {
  *
  * - A JavaScript or TypeScript file that, with no uncommitted changes,
  *   differs from what the record's newest re-stamp or sign-off held only in
- *   where its named imports come from doesn't count, as
+ *   its layout and where its named imports come from doesn't count, as
  *   `UnseenCommits.importOnlyPaths` says.
  *
  * - A file renamed with no change, or a module with none but where its
@@ -375,7 +375,7 @@ function describeGone(params: {
   const { isImportOnly, renamedTo, written } = renamed;
   const where = written ?? `${renamedTo}, from the repo root`;
   const moved = isImportOnly
-    ? `source ${resource} was moved to ${where}, with no change but where its imports come from`
+    ? `source ${resource} was moved to ${where}, with no change but its layout and where its imports come from`
     : `source ${resource} was renamed with no change to ${where}`;
 
   return isFixable && written !== undefined
