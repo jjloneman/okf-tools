@@ -35,10 +35,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     test("--changed verifies every changed record across bundles in one commit", async () => {
       // Given - two records changed on the branch, one already verified
       repo.write("docs/decisions/a.md", `${draftRecord("A")}\nMore.\n`);
+
       repo.write(
         "docs/decisions/b.md",
         `${verifiedRecord({ by: "human:jjloneman", title: "B" })}\nMore.\n`
       );
+
       repo.write("docs/references/c.md", `${draftRecord("C")}\nMore.\n`);
       repo.commitAll("edit");
 
@@ -47,12 +49,15 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - one commit with both drafts, the verified one skipped
       expect(code).toBe(0);
+
       expect(repo.git("show", "--name-only", "--format=%B", "HEAD")).toBe(
         "docs(okf): 📝 verify 2 decision records\n\n- A (a.md)\n- C (c.md)\n\n\ndocs/decisions/a.md\ndocs/references/c.md\n"
       );
+
       expect(infos).toContain(
         `${invocation.prefix} skipped docs/decisions/b.md: already verified, unchanged`
       );
+
       expect(infos.at(-1)).toMatch(prefixed(/committed [0-9a-f]+$/u));
     });
 
@@ -68,6 +73,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           },
         })
       );
+
       repo.write("docs/decisions/api/e.md", draftRecord("E"));
       repo.write("docs/decisions/api/log.md", "# Log\n");
       repo.write("docs/decisions/drafts/f.md", "---\nkey: [\n---\n");
@@ -78,6 +84,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - only the nested record is committed
       expect(code).toBe(0);
+
       expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
         "docs/decisions/api/e.md\n"
       );
@@ -93,9 +100,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - a failure naming it, and nothing verified
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toContain(
         "docs/references/c.md: frontmatter isn't valid YAML"
       );
+
       expect(repo.read("docs/decisions/a.md")).toContain("status: draft");
     });
 
@@ -118,11 +127,13 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           changedCode: 1,
           namedCode: 1,
         });
+
         expect(
           errors.filter((line) =>
             line.includes(`docs/decisions/a.md: ${problem}`)
           )
         ).toHaveLength(2);
+
         expect(repo.read("docs/decisions/a.md")).toBe(text);
       }
     );
@@ -142,6 +153,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           "verified: { by: human:jjloneman, at: 2026-11-01T10:00:00Z }",
         ])
       );
+
       repo.commitAll("regenerate");
 
       // When - verifying the changed ones
@@ -149,9 +161,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - a failure naming it, never a skip as already verified
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toContain(
         "docs/decisions/a.md: generated.at is ahead of the clock; fix its time zone"
       );
+
       expect(infos.join("\n")).not.toContain("already verified");
     });
 
@@ -171,6 +185,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
             "verified: { by: human:jjloneman, at: 2099-01-01T00:00:00Z }",
           ])
         );
+
         repo.commitAll("regenerate");
 
         // When - verifying it
@@ -180,9 +195,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         const text = repo.read("docs/decisions/a.md");
 
         expect(code).toBe(0);
+
         expect(infos).toContain(
           `${invocation.prefix} verified docs/decisions/a.md`
         );
+
         expect(text).not.toContain("2099");
         expect(text.match(/by: human:jjloneman/gu)).toHaveLength(1);
       }
@@ -200,6 +217,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - signed again and committed, never as an uncommitted sign-off
       expect(code).toBe(0);
       expect(infos.join("\n")).not.toContain("not yet committed");
+
       expect(repo.git("show", "HEAD:docs/decisions/a.md")).not.toContain(
         "2099"
       );
@@ -217,9 +235,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the renewal committed as it is
       expect(code).toBe(0);
+
       expect(infos).toContain(
         `${invocation.prefix} committing docs/decisions/a.md: already verified, not yet committed`
       );
+
       expect(repo.git("show", "HEAD:docs/decisions/a.md")).not.toContain(
         "2099"
       );
@@ -238,9 +258,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - skipped as verified, never committed as a new sign-off
       expect(code).toBe(2);
+
       expect(infos).toContain(
         `${invocation.prefix} skipped docs/decisions/a.md: already verified, unchanged`
       );
+
       expect(repo.read("docs/decisions/a.md")).toBe(older);
     });
 
@@ -255,9 +277,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - a failure naming it, and nothing verified
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toMatch(
         /docs\/decisions\/a\.md can't be read: /u
       );
+
       expect(repo.read("docs/references/c.md")).toContain("status: draft");
     });
 
@@ -272,12 +296,15 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - a warning, and the uncommitted record verified but not committed
       expect(code).toBe(0);
       expect(infos[0]).toContain("Can't diff against the base branch");
+
       expect(infos).toContain(
         `${invocation.prefix} verified docs/references/d.md`
       );
+
       expect(infos.at(-1)).toBe(
         `${invocation.prefix} Left uncommitted (--no-commit).`
       );
+
       expect(repo.git("status", "--porcelain")).toBe(
         " M docs/references/d.md\n"
       );
@@ -289,6 +316,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - it alone, committed under its bundle's scope
       expect(code).toBe(0);
+
       expect(repo.git("log", "-1", "--format=%s")).toBe(
         "docs(references): 📝 verify 1 decision record\n"
       );
@@ -303,9 +331,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the warning names it, and the commit includes the edit
       expect(code).toBe(0);
+
       expect(infos.join("\n")).toContain(
         `which the commit will include:\n${invocation.prefix} docs/decisions/a.md`
       );
+
       expect(repo.git("show", "HEAD", "--", "docs/decisions/a.md")).toContain(
         "+More."
       );
@@ -329,6 +359,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // Then - committed, with no warning about other uncommitted changes
         expect(code).toBe(0);
         expect(infos.join("\n")).not.toContain("other uncommitted changes");
+
         expect(
           repo.git("status", "--porcelain", "--", "docs/decisions/new.md")
         ).toBe("");
@@ -366,9 +397,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
         // Then - a failure asking for the time zone, and nothing written
         expect(code).toBe(1);
+
         expect(errors.join("\n")).toContain(
           "docs/decisions/a.md: generated.at is ahead of the clock; fix its time zone"
         );
+
         expect(repo.read("docs/decisions/a.md")).toBe(text);
       }
     );

@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
-import type { FakeFetch, FakeRoute } from "#test/spec-watch";
-
 import {
   API,
   createFakeFetch,
   createUpstreamRoutes,
+  type FakeFetch,
+  type FakeRoute,
   HEAD_SHA,
   PIN,
   PIN_SHA,
@@ -194,6 +194,7 @@ describe("runSpecWatch", () => {
 
     // Then - exit 1, and the read error
     expect(result.exitCode).toBe(1);
+
     expect(result.errors).toStrictEqual([
       expect.stringMatching(/^\[spec-watch\] Couldn't read the pin: .*ENOENT/u),
     ]);
@@ -208,6 +209,7 @@ describe("runSpecWatch", () => {
 
     // Then - exit 1, and the pin's reason
     expect(result.exitCode).toBe(1);
+
     expect(result.errors).toStrictEqual([
       "[spec-watch] spec/upstream.json needs `repo` as `<owner>/<name>`",
     ]);
@@ -224,6 +226,7 @@ describe("runSpecWatch", () => {
 
     // Then - exit 1, and the request's reason
     expect(result.exitCode).toBe(1);
+
     expect(result.errors).toStrictEqual([
       "[spec-watch] GET /repos/acme/spec answered 500",
     ]);
@@ -242,9 +245,11 @@ describe("runSpecWatch", () => {
 
     // Then - exit 0, and no issue read or opened
     expect(result.exitCode).toBe(0);
+
     expect(result.infos).toStrictEqual([
       "[spec-watch] Upstream matches the pin 1111111; nothing to report.",
     ]);
+
     expect(
       result.fake.requests.some((request) => request.url.includes("/tools/"))
     ).toBe(false);
@@ -262,6 +267,7 @@ describe("runSpecWatch", () => {
 
     // Then - exit 1, and the request's reason
     expect(result.exitCode).toBe(1);
+
     expect(result.errors).toStrictEqual([
       "[spec-watch] GET /repos/acme/tools/issues?creator=github-actions%5Bbot%5D&state=all&per_page=100&page=1 answered 500",
     ]);
@@ -289,9 +295,11 @@ describe("runSpecWatch", () => {
 
     // Then - exit 0, and no issue opened
     expect(result.exitCode).toBe(0);
+
     expect(result.infos).toStrictEqual([
       "[spec-watch] Nothing new: earlier issues reported every change found (1).",
     ]);
+
     expect(
       result.fake.requests.some((request) => request.method === "POST")
     ).toBe(false);
@@ -321,6 +329,7 @@ describe("runSpecWatch", () => {
 
     // Then - exit 0, and the change reported anyway
     expect(result.exitCode).toBe(0);
+
     expect(
       result.fake.requests.some((request) => request.method === "POST")
     ).toBe(true);
@@ -336,14 +345,29 @@ describe("runSpecWatch", () => {
     // Then - exit 0, the title and body printed, and nothing posted
     expect(result.exitCode).toBe(0);
     expect(result.infos).toHaveLength(1);
+
+    const opening = String.raw`^\[spec-watch\] Dry run: would open `;
+    const titleType = String.raw`"chore\(spec\): 🧹 review`;
+    const titleSubject = String.raw` the upstream okf spec `;
+    const titleSha = String.raw`at 2222222":\n`;
+    const blankLine = String.raw`\[spec-watch\]\n`;
+    const marker = String.raw`\[spec-watch\] <!-- spec-watch: sha:2{40} -->\n`;
+
     expect(result.infos[0]).toMatch(
-      /^\[spec-watch\] Dry run: would open "chore\(spec\): 🧹 review the upstream okf spec at 2222222":\n\[spec-watch\]\n\[spec-watch\] <!-- spec-watch: sha:2{40} -->\n/u
+      new RegExp(
+        [opening, titleType, titleSubject, titleSha, blankLine, marker].join(
+          ""
+        ),
+        "u"
+      )
     );
+
     expect(
       result.infos[0]
         ?.split("\n")
         .every((line) => line.startsWith("[spec-watch]"))
     ).toBe(true);
+
     expect(
       result.fake.requests.some((request) => request.method === "POST")
     ).toBe(false);
@@ -362,10 +386,12 @@ describe("runSpecWatch", () => {
 
     // Then - exit 0, the issue opened for the owner, and no push
     expect(result.exitCode).toBe(0);
+
     expect(result.infos).toStrictEqual([
       `[spec-watch] Opened #7: ${ISSUE_PAGE}`,
       "[spec-watch] NTFY_TOPIC is not set, so no push was sent.",
     ]);
+
     expect(
       readSentBody({ fake: result.fake, method: "POST", url: ISSUES_URL })
     ).toStrictEqual({
@@ -376,6 +402,7 @@ describe("runSpecWatch", () => {
       labels: ["📦 dependencies"],
       title: "chore(spec): 🧹 review the upstream okf spec at 2222222",
     });
+
     expect(
       result.fake.requests.some((request) => request.url === NTFY_URL)
     ).toBe(false);
@@ -413,10 +440,12 @@ describe("runSpecWatch", () => {
 
     // Then - exit 0, the push sent to the trimmed topic, which no line holds
     expect(result.exitCode).toBe(0);
+
     expect(result.infos).toStrictEqual([
       `[spec-watch] Opened #7: ${ISSUE_PAGE}`,
       "[spec-watch] Sent the push.",
     ]);
+
     expect(
       readSentBody({ fake: result.fake, method: "POST", url: NTFY_URL })
     ).toStrictEqual({
@@ -426,6 +455,7 @@ describe("runSpecWatch", () => {
       title: "The upstream OKF spec changed",
       topic: TOPIC,
     });
+
     expect(
       [...result.infos, ...result.errors].some((line) => line.includes(TOPIC))
     ).toBe(false);
@@ -443,9 +473,11 @@ describe("runSpecWatch", () => {
 
     // Then - exit 1, naming the open issue, without the topic
     expect(result.exitCode).toBe(1);
+
     expect(result.errors).toStrictEqual([
       "[spec-watch] The push failed, though #7 is open: ntfy answered 500",
     ]);
+
     expect(
       [...result.infos, ...result.errors].some((line) => line.includes(TOPIC))
     ).toBe(false);
@@ -463,9 +495,11 @@ describe("runSpecWatch", () => {
 
     // Then - exit 1, the request's reason, and no push
     expect(result.exitCode).toBe(1);
+
     expect(result.errors).toStrictEqual([
       "[spec-watch] POST /repos/acme/tools/issues answered 422",
     ]);
+
     expect(
       result.fake.requests.some((request) => request.url === NTFY_URL)
     ).toBe(false);
@@ -485,9 +519,11 @@ describe("runSpecWatch", () => {
 
       // Then - exit 1, and no push
       expect(result.exitCode).toBe(1);
+
       expect(result.errors).toStrictEqual([
         "[spec-watch] GitHub didn't answer with the new issue.",
       ]);
+
       expect(
         result.fake.requests.some((request) => request.url === NTFY_URL)
       ).toBe(false);
@@ -514,9 +550,11 @@ describe("runSpecWatch", () => {
 
     // Then - the pin's own SHA reported as new since the override
     expect(result.exitCode).toBe(0);
+
     expect(result.infos[0]).toContain(
       `[compare](https://github.com/acme/spec/compare/${OVERRIDE_SHA}...${PIN_SHA})`
     );
+
     expect(result.fake.requests.map((request) => request.url)).toContain(
       `${API}/repos/acme/spec/readme?ref=${OVERRIDE_SHA}`
     );

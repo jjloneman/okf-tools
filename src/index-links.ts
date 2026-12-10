@@ -15,6 +15,7 @@ export const INDEX_FILE = "index.md";
 export function isInsideFolder(params: {
   /** The folder from the repo root, `.` for the root. @example "docs/d" */
   folder: string;
+
   /** The path from the repo root. @example "docs/d/sub/a.md" */
   linkedPath: string;
 }): boolean {

@@ -42,8 +42,8 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a preview prints
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:38Z }
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3

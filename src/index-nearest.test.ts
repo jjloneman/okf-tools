@@ -110,10 +110,12 @@ describe("listHeldIndexes", () => {
     // Given - indexes git lists in the bundle, one at each kind of path
     repo.write("outside/index.md", "# Outside\n");
     mkdirSync(path.join(repo.root, "kb/linked"), { recursive: true });
+
     symlinkSync(
       "../../outside/index.md",
       path.join(repo.root, "kb/linked/index.md")
     );
+
     const listed = [
       "kb/index.md",
       "kb/sub/index.md",

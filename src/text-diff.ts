@@ -5,9 +5,8 @@
  * - Each is a unified diff with no context lines, which reads as the edit
  *   a real run makes, not as a patch to apply.
  */
-import type { Output } from "./output.ts";
 
-import { toTerminalLine } from "./output.ts";
+import { type Output, toTerminalLine } from "./output.ts";
 
 /** A file a preview prints: its path, and its text before and after. */
 export type PreviewedFile = {
@@ -124,6 +123,7 @@ export function formatDiff(params: {
         .filter((entry) => entry.mark === "+")
         .map((entry) => `+${entry.content}`)
     );
+
     oldLine += removed;
     newLine += added;
     index = end;
@@ -215,6 +215,7 @@ function diffLines(params: {
         .slice(right, next.right)
         .map((content): DiffLine => ({ content, mark: "+" }))
     );
+
     left = next.left;
     right = next.right;
   }

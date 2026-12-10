@@ -19,9 +19,12 @@ import { createHash } from "node:crypto";
 import type { CheckFinding } from "./check-engine.ts";
 import type { PullComment } from "./github-comments.ts";
 import type { ChangedFiles } from "./github-files.ts";
-import type { ReviewAction, ReviewThread } from "./review-plan.ts";
 
-import { BOT_LOGINS } from "./review-plan.ts";
+import {
+  BOT_LOGINS,
+  type ReviewAction,
+  type ReviewThread,
+} from "./review-plan.ts";
 import { formatOwnText } from "./review-wording.ts";
 import { isOpenDraft } from "./sign-off-plan.ts";
 

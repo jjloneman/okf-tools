@@ -2,11 +2,14 @@ import { DateTime, Duration } from "luxon";
 import path from "node:path";
 
 import type { RecordVerification } from "./frontmatter/edit.ts";
-import type { RecordState, RecordSummary } from "./frontmatter/read.ts";
 import type { EntryStyle, Timestamp } from "./frontmatter/types.ts";
 
 import { writeFields } from "./frontmatter/fields.ts";
-import { readStatusText } from "./frontmatter/read.ts";
+import {
+  readStatusText,
+  type RecordState,
+  type RecordSummary,
+} from "./frontmatter/read.ts";
 import { FRONTMATTER_KEYS } from "./frontmatter/shared.ts";
 import { signOffRecord } from "./frontmatter/sign-off.ts";
 import { findBundleDir } from "./repo-paths.ts";

@@ -80,6 +80,7 @@ describe("applyVerification", () => {
       message:
         "No files changed.\ndocs/decisions/b.md: `verified` holds a single value, not an entry or a list; edit the record by hand",
     });
+
     expect(repo.read("docs/decisions/a.md")).toBe(draftRecord("A"));
   });
 
@@ -121,6 +122,7 @@ describe("applyVerification", () => {
       message:
         "docs/decisions/a.md changed on disk since it was read; nothing written.",
     });
+
     expect(
       readFileSync(path.join(repo.root, "docs/decisions/a.md"))
     ).toStrictEqual(latin1);
@@ -156,12 +158,18 @@ describe("applyVerification", () => {
 
     // Then - not written, and no file put back in its place
     expect(outcome).toHaveProperty("kind", "notWritten");
+
+    const record = String.raw`^docs\/decisions\/a\.md`;
+    const failure = String.raw` can't be read any more: ENOENT[^\n]*`;
+    const unchanged = String.raw`\nNo files changed\.$`;
+
     expect(outcome).toHaveProperty(
       "message",
       expect.stringMatching(
-        /^docs\/decisions\/a\.md can't be read any more: ENOENT[^\n]*\nNo files changed\.$/u
+        new RegExp(String.raw`${record}${failure}${unchanged}`, "u")
       )
     );
+
     expect(existsSync(path.join(repo.root, "docs/decisions/a.md"))).toBe(false);
   });
 });
@@ -171,6 +179,7 @@ describe("applyVerification, given a record replaced by a symlink", () => {
     // Given - a listed draft, since replaced by a link to the same text
     repo.write("drafts/real.md", draftRecord("A"));
     mkdirSync(path.join(repo.root, "docs/decisions"), { recursive: true });
+
     symlinkSync(
       "../../drafts/real.md",
       path.join(repo.root, "docs/decisions/a.md")
@@ -204,6 +213,7 @@ describe("applyVerification, given a record replaced by a symlink", () => {
       message:
         "docs/decisions/a.md changed on disk since it was read; nothing written.",
     });
+
     expect(repo.read("drafts/real.md")).toBe(draftRecord("A"));
   });
 });
@@ -270,6 +280,7 @@ describe("previewVerification", () => {
       message:
         "docs/decisions/a.md changed on disk since it was read; nothing written.",
     });
+
     expect(repo.read("docs/decisions/a.md")).toBe(draftRecord("Edited"));
   });
 });

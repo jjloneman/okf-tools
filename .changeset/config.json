@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@changesets/config/schema.json",
   "access": "public",
   "baseBranch": "main",
-  "changelog": "../scripts/changelog.ts",
+  "changelog": "@jjloneman/jj-kit-changesets-changelog",
   "commit": false,
   "ignore": [],
   "updateInternalDependencies": "patch"

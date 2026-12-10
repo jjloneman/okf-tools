@@ -11,11 +11,8 @@
  * - Under `--dry-run` it makes every check before writing, then prints the
  *   edits as diffs and writes nothing.
  */
-import type { ExitCode } from "./exit-codes.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Candidate, RecordEdit } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
-import type { IndexPlan } from "./staged-sign-offs.ts";
 
 import {
   commitEdits,
@@ -23,17 +20,22 @@ import {
   findDiskChange,
   previewCommit,
 } from "./apply.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { revokeRecord } from "./frontmatter/revoke.ts";
 import { readTextsAt } from "./git-blobs.ts";
 import { listDirtyPaths } from "./git-paths.ts";
 import { reportOutcome } from "./non-interactive.ts";
-import { buildCommitMessage } from "./records.ts";
+import {
+  buildCommitMessage,
+  type Candidate,
+  type RecordEdit,
+} from "./records.ts";
 import { resolveRecordPaths } from "./repo-paths.ts";
 import { loadCandidate } from "./repo.ts";
 import {
   describeIndexPlan,
   holdsSignOff,
+  type IndexPlan,
   planIndexRevocations,
   stageRecords,
 } from "./staged-sign-offs.ts";
@@ -217,6 +219,7 @@ export function runRevoke(params: {
     describeIndexPlan({ isDryRun, plan: index.value }).forEach((line) => {
       output.info(line);
     });
+
     output.info("Nothing to revoke.");
 
     return EXIT_CODES.nothingToVerify;
@@ -420,6 +423,7 @@ function planRevocations(params: {
     plan.notes.push(
       `${isDryRun ? "would commit" : "committing"} ${filePath}: sign-off already revoked, not yet committed`
     );
+
     uncommitted.push(candidate);
 
     if (head.revokedText !== text) {

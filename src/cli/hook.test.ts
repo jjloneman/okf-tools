@@ -45,9 +45,11 @@ describe("run as okf hook", () => {
 
     // Then - why, the usage, and exit 1
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors.join("\n")).toContain(
       "okf hook takes no paths, but was given a.md."
     );
+
     expect(errors.join("\n")).toContain("usage: okf hook");
   });
 

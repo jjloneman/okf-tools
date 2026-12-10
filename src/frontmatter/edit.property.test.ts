@@ -544,12 +544,12 @@ function entryArb(verifiedBy: string): fc.Arbitrary<EntryModel> {
       keyProperty: KEY_PROPERTY_ARB,
       note: fc.option(oneOfArb(["a note", "x"]), { nil: undefined }),
     })
-    .map((entry) =>
+    .map((entry) => {
       // Only another person's at may carry a tag; the signer's is refused.
-      isOwn({ entry, verifiedBy }) && entry.at?.style === "tagged"
+      return isOwn({ entry, verifiedBy }) && entry.at?.style === "tagged"
         ? { ...entry, at: { ...entry.at, style: "plain" } }
-        : entry
-    );
+        : entry;
+    });
 }
 
 /**
@@ -1211,6 +1211,7 @@ describe("verifyRecord over generated layouts", () => {
         const edited = result.isOk ? result.text : "";
 
         expect(readMeaning(edited)).toStrictEqual(expectedMeaning(model));
+
         expect(
           readRecordSummary({ text: edited, verifiedBy: model.verifiedBy })
             ?.verifiedAt
@@ -1220,6 +1221,7 @@ describe("verifyRecord over generated layouts", () => {
         const untouched = lines.filter((_line, index) => !touchable.has(index));
 
         expect(edited.endsWith(`${lines.at(-1) ?? ""}${BODY}`)).toBe(true);
+
         expect(
           isSubsequence({
             haystack: splitLines(edited.slice(0, -BODY.length)),
@@ -1294,6 +1296,7 @@ describe("verifyRecord over generated layouts", () => {
         // Then - no change, then only the timestamp, which appears once
         expect(verified.split(SIGNED_AT)).toHaveLength(2);
         expect(same).toStrictEqual({ isOk: true, text: verified });
+
         expect(later).toStrictEqual({
           isOk: true,
           text: verified.replace(SIGNED_AT, LATER_AT),
@@ -1334,6 +1337,7 @@ describe("verifyRecord over generated layouts", () => {
 
           // Then - refused, asking for a hand edit
           expect(result).toMatchObject({ isOk: false });
+
           expect(result.isOk ? "" : result.reason).toMatch(
             new RegExp(`\`(?:status|verified)\`.*${HAND_EDIT_HINT}$`, "u")
           );
@@ -1411,14 +1415,15 @@ describe("revokeRecord over generated layouts", () => {
         const result = revokeRecord({ text, verifiedBy: model.verifiedBy });
 
         // Then - left alone without an entry of the signer's
-        if (!hasOwn) {
-          expect(result).toMatchObject({ isOk: false, kind: "noSignOff" });
+        expect(result).toMatchObject(
+          hasOwn ? { isOk: true } : { isOk: false, kind: "noSignOff" }
+        );
 
+        if (!hasOwn) {
           return;
         }
 
         // Then - edited to the meaning without the signer's entries
-        expect(result).toMatchObject({ isOk: true });
 
         const edited = result.isOk ? result.text : "";
 
@@ -1432,6 +1437,7 @@ describe("revokeRecord over generated layouts", () => {
             model,
           })
         );
+
         expect(
           readRecordSummary({ text: edited, verifiedBy: model.verifiedBy })
             ?.verifiedAt
@@ -1443,6 +1449,7 @@ describe("revokeRecord over generated layouts", () => {
         );
 
         expect(edited.endsWith(`${lines.at(-1) ?? ""}${BODY}`)).toBe(true);
+
         expect(
           isSubsequence({
             haystack: splitLines(edited.slice(0, -BODY.length)),

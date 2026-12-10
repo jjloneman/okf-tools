@@ -11,22 +11,28 @@
  * - Nothing here touches the file system or the clock; the caller passes the
  *   timestamp in.
  */
-import type { YAMLMap, YAMLSeq } from "yaml";
 
-import { isMap, isScalar, Scalar, stringify } from "yaml";
+import {
+  isMap,
+  isScalar,
+  Scalar,
+  stringify,
+  type YAMLMap,
+  type YAMLSeq,
+} from "yaml";
 
-import type { EditableLayout, Entry } from "./layout.ts";
-import type { FormatEntryParams } from "./meaning.ts";
-import type { Placed, TextParams } from "./shared.ts";
-import type {
-  EntryStyle,
-  RefusalKind,
-  Timestamp,
-  VerifyRecordParams,
-} from "./types.ts";
-
-import { readEditableLayout, readEntries } from "./layout.ts";
-import { checkMeaning, createEntry, findAmbiguity } from "./meaning.ts";
+import {
+  type EditableLayout,
+  type Entry,
+  readEditableLayout,
+  readEntries,
+} from "./layout.ts";
+import {
+  checkMeaning,
+  createEntry,
+  findAmbiguity,
+  type FormatEntryParams,
+} from "./meaning.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
@@ -43,6 +49,7 @@ import {
   isWritableTimestamp,
   LF,
   parseFrontmatter,
+  type Placed,
   readContentEnd,
   readIndent,
   readLineBreak,
@@ -50,8 +57,17 @@ import {
   readNodeEnd,
   readTimestamp,
   splitFrontmatter,
+  type TextParams,
 } from "./shared.ts";
-import { ENTRY_STYLES, RECORD_STATUSES, REFUSAL_KINDS } from "./types.ts";
+import {
+  ENTRY_STYLES,
+  type EntryStyle,
+  RECORD_STATUSES,
+  REFUSAL_KINDS,
+  type RefusalKind,
+  type Timestamp,
+  type VerifyRecordParams,
+} from "./types.ts";
 
 /** How far a list written under `verified` is indented past its key. */
 const LIST_INDENT = "  ";

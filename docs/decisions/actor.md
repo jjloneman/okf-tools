@@ -25,8 +25,8 @@ sources:
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:25:29Z }
-verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # Which actors can sign a record

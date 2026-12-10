@@ -19,12 +19,11 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import type { Outcome } from "./outcome.ts";
-import type { Output } from "./output.ts";
 
 import { writeJsonMember } from "./json-member.ts";
 import { isPlainObject } from "./json.ts";
 import { findSourceEntry, PACKAGE_BIN, quoteForShell } from "./merge-config.ts";
-import { describeError } from "./output.ts";
+import { describeError, type Output } from "./output.ts";
 import { readRepoFile } from "./repo-file.ts";
 
 /** What `.claude/settings.json` holds of okf's hook, and its next text. */

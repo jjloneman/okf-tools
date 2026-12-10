@@ -53,6 +53,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           stagedLine("staged"),
         ],
       });
+
       expect(repo.git("diff", "--cached", "--name-only")).toBe("");
       expect(repo.git("log", "-1", "--format=%s")).toBe("add b\n");
     });
@@ -73,6 +74,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           stagedLine("staged"),
         ],
       });
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -123,6 +125,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           stagedLine("staged"),
         ],
       });
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
@@ -155,13 +158,17 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - revoked on disk, and the record named as still staged
       expect(code).toBe(1);
+
       expect(infos.at(-1)).toBe(
         `${invocation.prefix} Left uncommitted (--no-commit).`
       );
+
       expect(errors).toHaveLength(1);
+
       expect(errors[0]).toContain(
         `git won't stage ${FILE_PATH}, so its index copy still holds the sign-off`
       );
+
       expect(repo.read(FILE_PATH)).toBe(draftRecord("B"));
     });
 
@@ -189,6 +196,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         FILE_PATH,
         verifiedRecord({ by: "human:jjloneman", title: "B" })
       );
+
       repo.commitAll("add b");
       repo.write(".git/index", "garbage\n");
 
@@ -198,6 +206,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - the reason, with the record left alone
       expect(code).toBe(1);
       expect(errors).toHaveLength(1);
+
       expect(repo.read(FILE_PATH)).toBe(
         verifiedRecord({ by: "human:jjloneman", title: "B" })
       );
@@ -225,6 +234,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/a.md",
         verifiedRecord({ by: "human:jjloneman", title: "A" })
       );
+
       await stageSignOff();
       repo.installFailingHook({ output: "rejected" });
 
@@ -249,6 +259,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/decisions/a.md",
         verifiedRecord({ by: "human:jjloneman", title: "A" })
       );
+
       await stageSignOff();
       repo.write(".git/MERGE_HEAD", repo.git("rev-parse", "HEAD"));
       const staged = repo.git("diff", "--cached");

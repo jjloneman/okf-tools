@@ -70,9 +70,11 @@ describe("findNewNotices", () => {
 
 describe("findLinkedRepos", () => {
   test("reads each linked repo once, ignoring case, keeping the first spelling", () => {
-    // Given - links to a repo's files, a clone URL, a full stop, a case
-    // variant, a link with no name, other hosts, pages that aren't repos,
-    // and a `www.` link
+    /*
+     * Given - links to a repo's files, a clone URL, a full stop, a case
+     * variant, a link with no name, other hosts, pages that aren't repos,
+     * and a `www.` link
+     */
     const text = [
       "https://github.com/Acme/Spec/blob/main/SPEC.md",
       "git clone https://github.com/acme/clone.git",

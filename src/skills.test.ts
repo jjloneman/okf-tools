@@ -1,13 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 
-import type { Skill } from "./skills.ts";
-
 import {
   OWNED_RESTAMP_EXCEPTIONS,
   RESTAMP_EXCEPTIONS,
 } from "./restamp-exceptions.ts";
-import { judgeSkill, SKILL_MARKER_PREFIX, SKILLS } from "./skills.ts";
+import {
+  judgeSkill,
+  type Skill,
+  SKILL_MARKER_PREFIX,
+  SKILLS,
+} from "./skills.ts";
 import { TAG_RULES } from "./tag-rules.ts";
 
 /** The record skill, which the judging tests use. */
@@ -36,10 +39,12 @@ describe("SKILLS", () => {
 
       // Then - its name matches its folder, and it says when to load it
       expect(data).toHaveProperty("name", skill.name);
+
       expect(data).toHaveProperty(
         "description",
         expect.stringMatching(/Use this skill when/u)
       );
+
       expect(skill.text).toMatch(/^---\n/u);
       expect(skill.text.endsWith("\n")).toBe(true);
     }
@@ -105,7 +110,9 @@ describe("okf-record", () => {
     expect(text).toContain(
       `unless you changed only ${OWNED_RESTAMP_EXCEPTIONS}, which keeps`
     );
+
     expect(text).toContain(`unless it changed only ${RESTAMP_EXCEPTIONS}.`);
+
     expect(text).toContain(
       `in which you changed only ${RESTAMP_EXCEPTIONS}, which keep`
     );
@@ -119,7 +126,9 @@ describe("okf-record", () => {
     expect(text).toContain(
       "List in `sources` each repo file or folder the record was written from"
     );
+
     expect(text).toContain("whose label is the source's `id`");
+
     expect(text).toContain(
       "Add a `sources` entry for each repo file or folder"
     );

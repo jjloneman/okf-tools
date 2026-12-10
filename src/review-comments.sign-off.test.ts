@@ -1,10 +1,16 @@
 import { describe, expect, test } from "vitest";
 
-import type { FakeAnswer, FakeRequest } from "#test/review-run";
-
 import { useOutput } from "#test/output";
 import { BLOB, DRAFT, reviewThreadNode } from "#test/review";
-import { API, HEAD, PULLS, threadsPage, useReviewRun } from "#test/review-run";
+import {
+  API,
+  type FakeAnswer,
+  type FakeRequest,
+  HEAD,
+  PULLS,
+  threadsPage,
+  useReviewRun,
+} from "#test/review-run";
 import { fileAnswer } from "#test/sign-off";
 
 import { EXIT_CODES } from "./exit-codes.ts";
@@ -84,6 +90,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
     // which counts the thread just posted without reading it back
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(routes(requests)).toStrictEqual([
       "GET /repos/acme/kb/pulls/5",
       "POST /graphql",
@@ -94,14 +101,28 @@ describe("runReviewComments, with --sign-off-comment", () => {
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       "POST /repos/acme/kb/issues/5/comments",
     ]);
+
     expect(requests[5]?.body).toMatchObject({
       body: expect.stringContaining(`  ${COMMAND}`) as unknown,
     });
+
+    const heading = String.raw`^## 📝 Draft records\n\n`;
+    const count = String.raw`\*\*1 draft record\*\*,`;
+    const ready = String.raw` 1 ready to sign off here\.\n`;
+    const whoCan = String.raw`[\s\S]*- \*\*Who can:\*\* `;
+    const signer = "`jj`";
+    const access = String.raw`, with write access`;
+    const marker = String.raw`[\s\S]*<!-- okf-check: sign-off-comment -->$`;
+
     expect(requests[7]?.body).toStrictEqual({
       body: expect.stringMatching(
-        /^## 📝 Draft records\n\n\*\*1 draft record\*\*, 1 ready to sign off here\.\n[\s\S]*- \*\*Who can:\*\* `jj`, with write access[\s\S]*<!-- okf-check: sign-off-comment -->$/u
+        new RegExp(
+          [heading, count, ready, whoCan, signer, access, marker].join(""),
+          "u"
+        )
       ) as unknown,
     });
+
     expect(infos).toStrictEqual([
       "1 posted, 0 edited, 0 resolved, 0 annotated.",
       "Posted the sign-off comment.",
@@ -158,16 +179,24 @@ describe("runReviewComments, with --sign-off-comment", () => {
 
     // Then - no signers, the second page read, and the comment edited
     expect(errors).toStrictEqual([]);
+
     expect(routes(requests).slice(5)).toStrictEqual([
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       "GET /repos/acme/kb/issues/5/comments?page=2&per_page=100",
       "PATCH /repos/acme/kb/issues/comments/177",
     ]);
+
+    const empty = String.raw`✅ \*\*Nothing is waiting for a sign-off\*\* at`;
+    const item = String.raw`[\s\S]*- \[`;
+    const file = "`kb\\/gone\\.md`";
+    const link = String.raw`\]\([^)]+\) · no longer in this pull request\.`;
+
     expect(requests[7]?.body).toMatchObject({
       body: expect.stringMatching(
-        /✅ \*\*Nothing is waiting for a sign-off\*\* at[\s\S]*- \[`kb\/gone\.md`\]\([^)]+\) · no longer in this pull request\./u
+        new RegExp(String.raw`${empty}${item}${file}${link}`, "u")
       ) as unknown,
     });
+
     expect(infos).toContain("Edited the sign-off comment.");
   });
 
@@ -252,9 +281,11 @@ describe("runReviewComments, with --sign-off-comment", () => {
       expect(errors).toStrictEqual([
         `Couldn't read okf.signers, so each review comment keeps its sign-off step, and the sign-off comment gives okf verify alone: ${reason}`,
       ]);
+
       expect(routes(requests)).not.toContain(
         "PATCH /repos/acme/kb/pulls/comments/7"
       );
+
       expect(requests.at(-1)?.body).toMatchObject({
         body: expect.stringContaining(
           "**To sign off,** run `okf verify` in a terminal and push."
@@ -293,6 +324,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
 
     // Then - why, and still a pass
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       `Couldn't update the sign-off comment: ${reason}`,
     ]);

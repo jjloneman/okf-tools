@@ -5,8 +5,6 @@
  */
 import { isMap, isScalar } from "yaml";
 
-import type { MaskedLine } from "./markdown.ts";
-import type { Edit, FilePlan, IntendedChange } from "./migrate-edits.ts";
 import type { MigrateNote } from "./migrate-plan.ts";
 import type { Outcome } from "./outcome.ts";
 
@@ -16,12 +14,20 @@ import {
   parseFrontmatter,
   splitFrontmatter,
 } from "./frontmatter/shared.ts";
-import { findBodyStart, maskCode, splitMaskedLines } from "./markdown.ts";
+import {
+  findBodyStart,
+  maskCode,
+  type MaskedLine,
+  splitMaskedLines,
+} from "./markdown.ts";
 import {
   ANCHORS_REFUSAL,
   applyEdits,
   checkFrontmatter,
+  type Edit,
+  type FilePlan,
   hasAnchors,
+  type IntendedChange,
 } from "./migrate-edits.ts";
 import { SUPPORTED_SPEC_VERSION } from "./version.ts";
 
@@ -33,8 +39,12 @@ const BUNDLE_KEYS = {
 } as const;
 
 /** A line that opens a block other than a paragraph: no description there. */
-const BLOCK_START =
-  /^ {0,3}(?:[#<>|]|[*+-](?:[\t ]|$)|\d{1,9}[.)](?:[\t ]|$)|`{3}|~{3}|\[[^\]]*\]:)/u;
+const BLOCK_START = new RegExp(
+  String.raw`^ {0,3}(?:[#<>|]|[*+-](?:[\t ]|$)|\d{1,9}[.)](?:[\t ]|$)|` +
+    "`{3}|" +
+    String.raw`~{3}|\[[^\]]*\]:)`,
+  "u"
+);
 
 /** An ATX heading: its text, without the closing `#`s. */
 const HEADING =
@@ -152,6 +162,7 @@ export function planIndex(params: {
 
     added.push(`${key}: ${JSON.stringify(value)}${lineBreak}`);
     intended.push({ keys: [key], value });
+
     notes.push({
       filePath: indexPath,
       level: "filled",

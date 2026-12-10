@@ -27,6 +27,7 @@ describe("run as okf review-comments", () => {
 
     // Then - its own usage on stdout
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.join("\n")).toContain(
       "[okf] usage: okf review-comments [--sign-off-comment] <file>"
     );
@@ -38,6 +39,7 @@ describe("run as okf review-comments", () => {
 
     // Then - a usage error, with the usage
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors.join("\n")).toMatch(
       /Name one file[\s\S]*usage: okf review-comments/u
     );
@@ -52,6 +54,7 @@ describe("run as okf review-comments", () => {
 
     // Then - it says why it can't post, and passes
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(errors).toStrictEqual([
       "[okf] GITHUB_TOKEN and GITHUB_REPOSITORY must be set; each draft is an annotation instead.",
     ]);

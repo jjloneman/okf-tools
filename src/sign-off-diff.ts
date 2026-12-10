@@ -2,18 +2,20 @@
  * What changed in a record since the signer last signed it off, for the
  * person to review before signing it again.
  */
-import type { RecordSummary } from "./frontmatter/read.ts";
 import type { Timestamp } from "./frontmatter/types.ts";
 import type { Outcome } from "./outcome.ts";
-import type { LineageCommit } from "./record-lineage.ts";
 
-import { getRecordState, readRecordSummary } from "./frontmatter/read.ts";
+import {
+  getRecordState,
+  readRecordSummary,
+  type RecordSummary,
+} from "./frontmatter/read.ts";
 import { readTime, toSeconds } from "./frontmatter/shared.ts";
 import { diffSince, readTextAt } from "./git-blobs.ts";
 import { listPathChanges } from "./git-history.ts";
 import { readWorkingTree } from "./git-renames.ts";
 import { isShallowRepo } from "./git.ts";
-import { readRecordLineages } from "./record-lineage.ts";
+import { type LineageCommit, readRecordLineages } from "./record-lineage.ts";
 
 /** How a line of `git diff` that starts a hunk starts. */
 const HUNK_LINE = "@@";
@@ -177,6 +179,7 @@ export function describeSignOffDiff(params: {
 
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
   /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): SignOffReport {
@@ -214,10 +217,13 @@ export function describeSignOffDiff(params: {
 export function readSignOffDiff(params: {
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
   /** The record's text on disk. @example "---…" */
   text: string;
+
   /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): Outcome<SignOffDiff> {
@@ -239,6 +245,7 @@ export function readSignOffDiff(params: {
   const readAt = (where: {
     /** The path the record had there. @example "docs/decisions/a.md" */
     at: string;
+
     /** The commit to read it at. @example "1a2b3c4d…" */
     ref: string;
   }): Outcome<RecordSummary | undefined> => {
@@ -315,10 +322,13 @@ export function readSignOffDiff(params: {
 function diffFromCommit(params: {
   /** The sign-off commit, as a full hash. @example "1a2b3c4d…" */
   commit: string;
+
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
   /** The commit's hash as git abbreviates it. @example "1a2b3c4" */
   shortHash: string;
 }): Outcome<SignOffDiff> {
@@ -345,6 +355,7 @@ function diffFromCommit(params: {
 function diffFromMove(params: {
   /** The sign-off commit, as a full hash. @example "1a2b3c4d…" */
   commit: string;
+
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
 
@@ -357,8 +368,10 @@ function diffFromMove(params: {
 
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
   /** The commit's hash as git abbreviates it. @example "1a2b3c4" */
   shortHash: string;
+
   /** The record's text on disk. @example "---…" */
   text: string;
 }): Outcome<SignOffDiff> {
@@ -467,8 +480,10 @@ function readCommittedSummary(params: {
 
   /** The commit to read the record at. @example "1a2b3c4" */
   ref: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
   /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): Outcome<RecordSummary | undefined> {
@@ -498,6 +513,7 @@ function readCommittedSummary(params: {
 function readLineage(params: {
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<LineageCommit[]> {
@@ -525,8 +541,10 @@ function readLineage(params: {
 function wordSignOffDiff(params: {
   /** The diff to word. @example `{ kind: "diff", … }` */
   diff: SignOffDiff;
+
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
+
   /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
   verifiedBy: string;
 }): SignOffReport {

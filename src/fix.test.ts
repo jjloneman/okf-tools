@@ -6,15 +6,15 @@ import { ISSUES } from "#test/house-rules";
 import { ROOT_INDEX } from "#test/records";
 import { isRoot, record, unwrap, useTestRepo } from "#test/repo";
 
-import type {
-  CheckedBundle,
-  CheckedFile,
-  CheckFinding,
-} from "./check-engine.ts";
 import type { IndexLister } from "./index-nearest.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { readCheckedFile } from "./check-engine.ts";
+import {
+  type CheckedBundle,
+  type CheckedFile,
+  type CheckFinding,
+  readCheckedFile,
+} from "./check-engine.ts";
 import { applyFixes } from "./fix.ts";
 import { readHeldIndexes } from "./index-command.ts";
 
@@ -306,6 +306,7 @@ describe("applyFixes", () => {
         written: [{ filePath: "kb/a.md", originalText: text, text: expected }],
       },
     });
+
     expect(repo.read("kb/a.md")).toBe(expected);
   });
 
@@ -423,6 +424,7 @@ describe("applyFixes", () => {
         written: [{ filePath: "kb/a.md", originalText: text, text: sorted }],
       },
     });
+
     expect(repo.read("kb/a.md")).toBe(sorted);
   });
 
@@ -503,10 +505,15 @@ describe("applyFixes", () => {
     }
 
     // Then - the refusal and the failed write, together
+    const unfixed = String.raw`^Not fixed: kb\/b\.md: `;
+    const tags = "`tags`";
+    const advice = String.raw` has an anchor or a tag; fix the record by hand\n`;
+    const failure = String.raw`Couldn't write kb\/index\.md: `;
+
     expect(fixed).toStrictEqual({
       isOk: false,
       reason: expect.stringMatching(
-        /^Not fixed: kb\/b\.md: `tags` has an anchor or a tag; fix the record by hand\nCouldn't write kb\/index\.md: /u
+        new RegExp(String.raw`${unfixed}${tags}${advice}${failure}`, "u")
       ) as string,
     });
   });
@@ -561,6 +568,7 @@ describe("applyFixes", () => {
     // Given - a root index line for a record whose own folder has an index
     repo.write("kb/index.md", `${ROOT_INDEX}\n- [Old](sub/x.md) - Old.\n`);
     repo.write("kb/sub/index.md", "# Sub\n\n- [New](x.md) - New.\n");
+
     repo.write(
       "kb/sub/x.md",
       record(["type: Decision", "title: New", "description: New."])
@@ -589,6 +597,7 @@ describe("applyFixes", () => {
         ],
       },
     });
+
     expect(repo.read("kb/index.md")).toContain("[New](sub/x.md)");
   });
 
@@ -621,6 +630,7 @@ describe("applyFixes", () => {
         ],
       },
     });
+
     expect(repo.read("kb/sub/index.md")).toBe("# Sub\n");
   });
 

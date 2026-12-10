@@ -107,10 +107,14 @@ describe("readEditedPath", () => {
     const read = readEditedPath("not json");
 
     // Then - why
+    const reads = String.raw`^okf hook reads the JSON Claude Code sends`;
+    const stdin = String.raw` a hook on stdin,`;
+    const failure = String.raw` and couldn't parse it: `;
+
     expect(read).toStrictEqual({
       isOk: false,
       reason: expect.stringMatching(
-        /^okf hook reads the JSON Claude Code sends a hook on stdin, and couldn't parse it: /u
+        new RegExp(String.raw`${reads}${stdin}${failure}`, "u")
       ) as unknown,
     });
   });
@@ -124,7 +128,9 @@ describe("runHook", () => {
       "package.json",
       '{ "okf": { "bundles": ["kb"], "rules": { "tags-sorted": "error" } } }\n'
     );
+
     repo.write("kb/index.md", ROOT_INDEX);
+
     repo.write(
       "kb/a.md",
       record(["type: Decision", "title: A", "tags: [b, a]", "status: wip"])
@@ -134,10 +140,20 @@ describe("runHook", () => {
     const answer = runOn("kb/a.md");
 
     // Then - the findings, as context for the agent
+    const found = String.raw`^okf check found 2 problems`;
+    const scope = String.raw` in the file you just wrote:\n`;
+    const error = String.raw`- kb\/a\.md:4: error H002 .+\n`;
+    const warning = String.raw`- kb\/a\.md:5: warning W105 .+\n`;
+    const advice = String.raw`Fix each one before you go on, .+\n`;
+    const closing = String.raw`This hook reports and never blocks\.$`;
+
     expect(answer).toStrictEqual(
       showing(
         expect.stringMatching(
-          /^okf check found 2 problems in the file you just wrote:\n- kb\/a\.md:4: error H002 .+\n- kb\/a\.md:5: warning W105 .+\nFix each one before you go on, .+\nThis hook reports and never blocks\.$/u
+          new RegExp(
+            String.raw`${found}${scope}${error}${warning}${advice}${closing}`,
+            "u"
+          )
         )
       )
     );
@@ -146,6 +162,7 @@ describe("runHook", () => {
   test("says one problem in the singular", () => {
     // Given - a record whose only problem is its missing type
     repo.write("kb/index.md", ROOT_INDEX);
+
     repo.write(
       "kb/a.md",
       record([
@@ -174,6 +191,7 @@ describe("runHook", () => {
       "package.json",
       '{ "okf": { "bundles": ["kb"], "rules": { "index-entry-missing": "error" } } }\n'
     );
+
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("kb/a.md", draftRecord("A"));
     repo.write("kb/sub/index.md", "# Sub\n");
@@ -183,10 +201,14 @@ describe("runHook", () => {
     const answer = runOn("kb/index.md");
 
     // Then - the finding on the root index's record, not the subfolder's
+    const found = String.raw`^okf check found 1 problem .+:\n`;
+    const error = String.raw`- kb\/a\.md:1: error H007 [^\n]+\n`;
+    const advice = String.raw`Fix `;
+
     expect(answer).toStrictEqual(
       showing(
         expect.stringMatching(
-          /^okf check found 1 problem .+:\n- kb\/a\.md:1: error H007 [^\n]+\nFix /u
+          new RegExp(String.raw`${found}${error}${advice}`, "u")
         )
       )
     );
@@ -199,6 +221,7 @@ describe("runHook", () => {
       "package.json",
       '{ "okf": { "bundles": ["kb"], "rules": { "index-entry-missing": "error" } } }\n'
     );
+
     repo.write("kb/a.md", draftRecord("A"));
     repo.write("kb/sub/index.md", "# Sub\n");
     repo.write("kb/sub/b.md", draftRecord("B"));
@@ -340,6 +363,7 @@ describe("runHook", () => {
           "package.json",
           '{ "okf": { "bundles": ["kb", "missing"] } }\n'
         );
+
         repo.write("README.md", "# Readme\n");
       },
     },
@@ -351,6 +375,7 @@ describe("runHook", () => {
           "package.json",
           '{ "okf": { "bundles": ["kb"], "exclude": ["kb/a.md"] } }\n'
         );
+
         repo.write("kb/index.md", ROOT_INDEX);
         repo.write("kb/a.md", record(["title: A"]));
       },
@@ -439,6 +464,7 @@ describe("runHook", () => {
           "package.json",
           '{ "okf": { "bundles": ["kb", "missing"] } }\n'
         );
+
         repo.write("kb/a.md", record(["title: A"]));
 
         return hookInput(path.join(repo.root, "kb/a.md"));

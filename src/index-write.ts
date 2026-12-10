@@ -65,6 +65,7 @@ const TAG_LINE =
 export function addMissingRecords(params: {
   /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+
   /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
 
@@ -140,6 +141,7 @@ export function addMissingRecords(params: {
       run,
       ...(isNextBlank || isLast ? [] : [blank])
     );
+
     endWithLineBreak({ lineBreak, piece: pieces[heading] });
 
     return;
@@ -217,8 +219,10 @@ export function writeItemLine(item: RecordItem): string {
 export function writePieces(params: {
   /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+
   /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
+
   /** The body's pieces, in order. @example `[]` */
   pieces: readonly BodyPiece[];
 
@@ -281,6 +285,7 @@ export function writeTagIndex(params: {
 
   /** The index's path from the repo root. @example "docs/decisions/index.md" */
   indexPath: string;
+
   /** The line break the index uses, so a line added matches. @example `"\n"` */
   lineBreak: string;
 
@@ -347,9 +352,11 @@ function endWithLineBreak(params: {
 }): void {
   const { lineBreak, piece } = params;
 
-  // Only a line's ending is added here: a run, had there been one, took the
-  // new records instead, and other text, the tag index included, is kept as
-  // written.
+  /*
+   * Only a line's ending is added here: a run, had there been one, took the
+   * new records instead, and other text, the tag index included, is kept as
+   * written.
+   */
   if (piece?.kind === "line" && piece.line.ending === "") {
     piece.line.ending = lineBreak;
   }
@@ -425,6 +432,7 @@ function readTags(regionLines: readonly MaskedLine[]): Map<string, WrittenTag> {
 function sortRecords<T>(params: {
   /** The items to sort. @example `[]` */
   items: readonly T[];
+
   /** Reads the record an item stands for. @example `(item) => item.record` */
   toRecord: (item: T) => IndexRecord;
 }): T[] {
@@ -447,6 +455,7 @@ function toTarget(params: {
   recordPath: string;
 }): string {
   const { indexPath, recordPath } = params;
+
   // A target is read back percent-decoded and cut at `#` or `?`, so those
   // three are encoded for it to resolve to the record again.
   const target = path.posix

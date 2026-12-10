@@ -1,7 +1,6 @@
 import path from "node:path";
 
 import type { ExitCode } from "../exit-codes.ts";
-import type { CommandParams } from "./context.ts";
 
 import { runCheck } from "../check.ts";
 import {
@@ -10,7 +9,7 @@ import {
   parseCheckArgs,
   parseFormatArgs,
 } from "../options/check.ts";
-import { buildBundleContext } from "./context.ts";
+import { buildBundleContext, type CommandParams } from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
 /**

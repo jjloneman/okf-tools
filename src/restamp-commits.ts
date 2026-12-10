@@ -19,11 +19,10 @@ import type { CitingFile } from "./check-history.ts";
 import type { PathChanges } from "./git-history.ts";
 import type { HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
-import type { RecordStamp } from "./source-rules.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
 import { readRecordLineages } from "./record-lineage.ts";
-import { readStamp } from "./source-rules.ts";
+import { readStamp, type RecordStamp } from "./source-rules.ts";
 
 /**
  * Which commits re-stamped or signed off each record, and which records the
@@ -199,10 +198,12 @@ export function listRestampCommits(params: {
         ? undefined
         : texts.get(`${newest.hash}:${newest.path}`);
 
-    // The newest commit to change the record holds it as `HEAD` does; one
-    // with no blob for it, as when it deleted the record, or git names the
-    // path another way, isn't a version to judge against, so the record
-    // keeps its warnings.
+    /*
+     * The newest commit to change the record holds it as `HEAD` does; one
+     * with no blob for it, as when it deleted the record, or git names the
+     * path another way, isn't a version to judge against, so the record
+     * keeps its warnings.
+     */
     if (
       isDirty &&
       (newest === undefined || held !== undefined) &&

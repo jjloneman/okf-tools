@@ -24,6 +24,7 @@ describe("loadCandidates, given invalid YAML", () => {
       "docs/decisions/a.md",
       record(["type: Decision", "type: Again"])
     );
+
     repo.write("docs/decisions/b.md", draftRecord("B"));
 
     // When - loading the bundle
@@ -40,9 +41,11 @@ describe("loadCandidates, given invalid YAML", () => {
     expect(candidates.map(({ filePath }) => filePath)).toStrictEqual([
       "docs/decisions/b.md",
     ]);
+
     expect(skipped.map(({ filePath }) => filePath)).toStrictEqual([
       "docs/decisions/a.md",
     ]);
+
     expect(skipped[0]?.reason).toMatch(
       /^docs\/decisions\/a\.md: frontmatter isn't valid YAML: /u
     );
@@ -56,6 +59,7 @@ describe("loadCandidates, given a layout the edits refuse", () => {
       "docs/decisions/a.md",
       record(["type: Decision", "status: draft", "verified: someone"])
     );
+
     repo.write("docs/decisions/b.md", draftRecord("B"));
 
     // When - loading the bundle
@@ -72,6 +76,7 @@ describe("loadCandidates, given a layout the edits refuse", () => {
     expect(candidates.map(({ filePath }) => filePath)).toStrictEqual([
       "docs/decisions/b.md",
     ]);
+
     expect(skipped).toStrictEqual([
       {
         filePath: "docs/decisions/a.md",
@@ -100,6 +105,7 @@ describe("loadCandidates, given a layout the edits refuse", () => {
 
     // Then - reported when listing, with removeField's reason
     expect(candidates).toStrictEqual([]);
+
     expect(skipped).toStrictEqual([
       {
         filePath: "docs/decisions/a.md",
@@ -207,9 +213,11 @@ describe("loadCandidates", () => {
     expect(candidates.map(({ filePath }) => filePath)).toStrictEqual([
       "docs/decisions/b.md",
     ]);
+
     expect(skipped.map(({ filePath }) => filePath)).toStrictEqual([
       "docs/decisions/a.md",
     ]);
+
     expect(skipped[0]?.reason).toMatch(
       /^docs\/decisions\/a\.md can't be read: /u
     );
@@ -246,10 +254,12 @@ describe("loadCandidates", () => {
   test("reads each bundle's records in order, skipping non-records", () => {
     // Given - two bundles with records, an index, a non-record, and a non-Markdown file
     repo.write("docs/decisions/b.md", draftRecord("B"));
+
     repo.write(
       "docs/decisions/a.md",
       verifiedRecord({ by: VERIFIED_BY, title: "A" })
     );
+
     repo.write("docs/decisions/index.md", draftRecord("Index"));
     repo.write("docs/decisions/notes.txt", "x\n");
     repo.write("docs/decisions/assets.md/image.txt", "x\n");
@@ -274,6 +284,7 @@ describe("loadCandidates", () => {
       ["docs/decisions/b.md", "unverified"],
       ["docs/references/d.md", "unverified"],
     ]);
+
     expect(skipped).toStrictEqual([]);
   });
 });
@@ -312,6 +323,7 @@ describe("loadCandidates, given near-miss frontmatter", () => {
     // Given - a clean record, every near miss, and a file with no frontmatter
     repo.write("docs/decisions/clean.md", draftRecord("Clean"));
     repo.write("docs/decisions/notes.md", "# Notes\n");
+
     NEAR_MISSES.forEach(({ text }, index) => {
       repo.write(`docs/decisions/near-${String(index)}.md`, text);
     });
@@ -389,6 +401,7 @@ describe("loadCandidates, given folders in a bundle", () => {
       "docs/decisions/api/v2/a.md",
       "docs/decisions/z.md",
     ]);
+
     expect(skipped).toStrictEqual([]);
   });
 
@@ -418,6 +431,7 @@ describe("loadCandidates, given folders in a bundle", () => {
     expect(candidates.map(({ filePath }) => filePath)).toStrictEqual([
       "docs/decisions/a.md",
     ]);
+
     expect(skipped).toStrictEqual([]);
   });
 
@@ -467,6 +481,7 @@ describe("loadCandidates, given folders in a bundle", () => {
       "a.md",
       "b.local.md",
     ]);
+
     expect(skipped).toStrictEqual([]);
   });
 
@@ -474,6 +489,7 @@ describe("loadCandidates, given folders in a bundle", () => {
     // Given - a link inside the bundle to a folder of records outside it
     repo.write("docs/decisions/a.md", draftRecord("A"));
     repo.write("elsewhere/b.md", draftRecord("B"));
+
     symlinkSync(
       path.join(repo.root, "elsewhere"),
       path.join(repo.root, "docs/decisions/linked")
@@ -493,6 +509,7 @@ describe("loadCandidates, given folders in a bundle", () => {
     expect(candidates.map(({ filePath }) => filePath)).toStrictEqual([
       "docs/decisions/a.md",
     ]);
+
     expect(skipped).toStrictEqual([]);
   });
 
@@ -532,6 +549,7 @@ describe("loadCandidates, given folders in a bundle", () => {
 
     // Then - why, naming the bundle
     chmodSync(path.join(repo.root, "docs/decisions/locked"), 0o755);
+
     expect(result).toStrictEqual({
       isOk: false,
       reason: expect.stringMatching(

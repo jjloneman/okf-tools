@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import type { Printer } from "./watch.ts";
-
-import { runSpecWatch } from "./watch.ts";
+import { type Printer, runSpecWatch } from "./watch.ts";
 
 vi.mock(import("./watch.ts"), () => ({
   runSpecWatch: vi.fn(
@@ -57,6 +55,7 @@ describe("bin", () => {
         info: expect.any(Function) as unknown,
       },
     });
+
     expect(error).toHaveBeenCalledWith("an error line");
     expect(log).toHaveBeenCalledWith("an info line");
     expect(process.exitCode).toBe(1);

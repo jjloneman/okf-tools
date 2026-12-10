@@ -33,26 +33,32 @@ describe("readBundles", () => {
     // Given - two records citing one source, committed on main, then all
     // three changed on a branch
     repo.write("src/a.ts", "a\n");
+
     repo.write(
       "kb/a.md",
       record(["title: A", "sources: [{ resource: ../src/a.ts }]"])
     );
+
     repo.write(
       "kb/b.md",
       record(["title: B", "sources: [{ resource: ../src/a.ts }]"])
     );
+
     repo.commitAll("add the records");
     repo.git("switch", "--quiet", "-c", "side");
     repo.git("branch", "--quiet", "--set-upstream-to", "main");
     repo.write("src/a.ts", "a2\n");
+
     repo.write(
       "kb/a.md",
       record(["title: A2", "sources: [{ resource: ../src/a.ts }]"])
     );
+
     repo.write(
       "kb/b.md",
       record(["title: B2", "sources: [{ resource: ../src/a.ts }]"])
     );
+
     repo.commitAll("edit all");
 
     // When - reading for one file, and for all
@@ -70,6 +76,7 @@ describe("readBundles", () => {
     expect(baseTexts(one)).toStrictEqual({ "kb/a.md": true, "kb/b.md": false });
     expect(baseTexts(all)).toStrictEqual({ "kb/a.md": true, "kb/b.md": true });
     expect(one.isOk && [...one.value.citingKeys]).toStrictEqual(["kb/a.md"]);
+
     expect(all.isOk && [...all.value.citingKeys].sort()).toStrictEqual([
       "kb/a.md",
       "kb/b.md",
@@ -79,10 +86,12 @@ describe("readBundles", () => {
   test("counts only uncommitted changes as the branch's without reading it", () => {
     // Given - a record citing a source changed in a branch commit
     repo.write("src/a.ts", "a\n");
+
     repo.write(
       "kb/a.md",
       record(["title: A", "sources: [{ resource: ../src/a.ts }]"])
     );
+
     repo.commitAll("add the record");
     repo.git("switch", "--quiet", "-c", "side");
     repo.git("branch", "--quiet", "--set-upstream-to", "main");

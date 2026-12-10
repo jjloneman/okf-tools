@@ -1157,6 +1157,8 @@ import {
 
 ## 🛠️ Development
 
+Developing needs Node 26 and pnpm, for the shared tooling from [jj-kit](https://github.com/jjloneman/jj-kit); the published package still runs on Node 22 or later.
+
 | Script                   | Does                                                    |
 | ------------------------ | ------------------------------------------------------- |
 | `pnpm check`             | Lint with fixes, format, typecheck, then `okf:check`.   |

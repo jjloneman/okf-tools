@@ -5,10 +5,13 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import type { FileChange, UnseenCommits } from "../src/check-engine.ts";
 import type { TestRepo } from "./repo.ts";
 
-import { readCheckedFile } from "../src/check-engine.ts";
+import {
+  type FileChange,
+  readCheckedFile,
+  type UnseenCommits,
+} from "../src/check-engine.ts";
 import { readSourceHistory } from "../src/check-history.ts";
 import { readSourcePaths } from "../src/source-rules.ts";
 

@@ -58,6 +58,7 @@ describe("run as okf check", () => {
     // Then - the totals alone
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       "[okf] 3 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
@@ -66,10 +67,12 @@ describe("run as okf check", () => {
   test("writes --review-file from where it was run", async () => {
     // Given - a draft record
     repo.write("docs/decisions/index.md", rootIndex);
+
     repo.write(
       "docs/decisions/a.md",
       record(["type: Decision", "status: draft"])
     );
+
     repo.write("docs/references/index.md", rootIndex);
 
     // When - checking with a review file
@@ -77,6 +80,7 @@ describe("run as okf check", () => {
 
     // Then - the draft in the file at the repo root
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(readFileSync(path.join(repo.root, "drafts.json"), "utf8")).toContain(
       '"code": "T001"'
     );
@@ -90,6 +94,7 @@ describe("run as okf check", () => {
         okf: { bundles: ["kb"], rules: { "tags-sorted": "error" } },
       })}\n`
     );
+
     repo.write("kb/index.md", rootIndex);
     repo.write("kb/a.md", record(["type: Decision", "tags: [b, a]"]));
 
@@ -98,6 +103,7 @@ describe("run as okf check", () => {
 
     // Then - the house rule's error
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       '[okf] kb/a.md:3: error H002 tags-sorted: tags aren\'t sorted: "a" comes after "b"',
       "[okf] 2 files checked: 1 error, 0 warnings, 0 info.",
@@ -115,6 +121,7 @@ describe("run as okf check", () => {
         okf: { bundles: ["kb"], rules: { "tags-sorted": "error" } },
       })}\n`
     );
+
     repo.write("kb/index.md", rootIndex);
     repo.write("kb/a.md", record(["type: Decision", "tags: [b, a]"]));
 
@@ -123,10 +130,12 @@ describe("run as okf check", () => {
 
     // Then - fixed, and nothing left
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "[okf] Fixed kb/a.md.",
       "[okf] 2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
+
     expect(repo.read("kb/a.md")).toBe(
       record(["type: Decision", "tags: [a, b]"])
     );
@@ -142,6 +151,7 @@ describe("run as okf check", () => {
 
     // Then - its own usage
     expect(exitCode).toBe(code);
+
     expect((channel === "info" ? infos : errors).join("\n")).toContain(
       "usage: okf format [options]"
     );
@@ -158,6 +168,7 @@ describe("run as okf check", () => {
 
     // Then - the annotation, unprefixed, and a failure
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       '::error file=notes/log.md,line=1,title=E005 log-date-heading::a log.md date heading must be YYYY-MM-DD (§9); found "May 1"',
       '[okf] notes/log.md:1: error E005 log-date-heading: a log.md date heading must be YYYY-MM-DD (§9); found "May 1"',

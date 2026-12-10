@@ -126,6 +126,7 @@ describe("resolveRecordPaths, given a name git's index spells another way", () =
         path.join(repo.root, "docs/decisions"),
         path.join(repo.root, "docs/Decisions")
       );
+
       repo.write("docs/Decisions/c.md", draftRecord("C"));
 
       // When - resolving the bundle and the record as the disk spells them

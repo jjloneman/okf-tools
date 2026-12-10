@@ -1,20 +1,18 @@
 ---
 type: Decision
 title: How changelog lines are built
-description: "`scripts/changelog.ts` prefixes each changeset's summary with the gitmoji and scope of the squash commit that added it, under changesets' own bump-type headings; it's tested but never published, and runs under Node's type stripping."
+description: "Until 2026-12-10, `scripts/changelog.ts` prefixed each changeset's summary with the gitmoji and scope of the squash commit that added it, under changesets' own bump-type headings; jj-kit's `@jjloneman/jj-kit-changesets-changelog`, a port of it, does so now."
 tags:
   - changelog
   - changesets
   - commits
   - gitmoji
+  - jj-kit
   - node
   - releases
   - scripts
   - typescript
 sources:
-  - id: changelog
-    resource: ../../scripts/changelog.ts
-    title: scripts/changelog.ts, the changesets changelog formatter
   - id: changeset-config
     resource: ../../.changeset/config.json
     title: .changeset/config.json, which names the changelog formatter
@@ -24,18 +22,21 @@ sources:
   - id: node-type-stripping
     resource: https://nodejs.org/api/typescript.html
     title: Node.js, modules and TypeScript
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+status: deprecated
+superseded_by: /shared-tooling.md
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:35Z }
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How changelog lines are built
+
+> **Deprecated as of 2026-12-10:** `scripts/changelog.ts` is gone, and changelog lines come from jj-kit's `@jjloneman/jj-kit-changesets-changelog`, a port of it whose own record is jj-kit's [How changelog lines are built](https://github.com/jjloneman/jj-kit/blob/90478f63c3309f8be8e9f3b1c6b8637c679b2368/docs/decisions/changelog-format.md) (see [How okf-tools takes its tooling from jj-kit](shared-tooling.md) and [#69]). The rest of this record is kept as written.
 
 changesets' default formatter writes `- <short hash>: <summary>` and reads no commit messages. This repo's commit subjects already carry a type, a scope, and a gitmoji, so the changelog reuses them.
 
 ## Decision
 
-As of 2026-11-11, from `scripts/changelog.ts`[^changelog] and `.changeset/config.json`[^changeset-config]:
+As of 2026-11-11, from `scripts/changelog.ts` and `.changeset/config.json`[^changeset-config]:
 
 - **A custom formatter,** named by `changelog` in `.changeset/config.json`[^changesets-changelog].
 - **Each line reads the commit that added the changeset,** which after a squash merge is the PR title: `- ✨ **okf-verify:** <summary> (<short hash>)`.
@@ -67,14 +68,14 @@ As of 2026-11-11, from `scripts/changelog.ts`[^changelog] and `.changeset/config
 
 - [#2] — the PR whose review thread asked for changelog lines like the commit history.
 - [#3] — the issue that thread was filed as.
+- [#69] — the issue that moved the formatter to jj-kit and deprecated this record.
 
 [^changesets-changelog]: changesets lets `changelog` name a module exporting `getReleaseLine` and `getDependencyReleaseLine`.
 
 [^node-type-stripping]: Node strips erasable TypeScript syntax when it loads a `.ts` file, unflagged from 22.18; it refuses to for files under `node_modules`.
 
-[^changelog]: `scripts/changelog.ts`, the changesets changelog formatter.
-
 [^changeset-config]: `.changeset/config.json`, which names the changelog formatter.
 
 [#2]: https://github.com/jjloneman/okf-tools/pull/2
 [#3]: https://github.com/jjloneman/okf-tools/issues/3
+[#69]: https://github.com/jjloneman/okf-tools/issues/69

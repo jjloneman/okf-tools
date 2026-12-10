@@ -972,6 +972,7 @@ describe("verifyRecord", () => {
           `verified: { by: ${expected}, at: ${SIGNED_AT} }`,
         ]),
       });
+
       expect(
         readRecordSummary({
           text: result.isOk ? result.text : "",

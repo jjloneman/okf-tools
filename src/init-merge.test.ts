@@ -76,9 +76,11 @@ describe("okf init's merge driver", () => {
 
     // Then - only the lines between the markers change
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read(".gitattributes")).toBe(
       `*.png binary\n${LINES}*.sh text\n`
     );
+
     expect(infos).toContain("[okf] Updated .gitattributes.");
   });
 
@@ -99,6 +101,7 @@ describe("okf init's merge driver", () => {
 
     // Then - a blank line, then one line each, git's quoting where needed
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read(".gitattributes")).toBe(
       [
         "*.png binary",
@@ -111,6 +114,7 @@ describe("okf init's merge driver", () => {
         "",
       ].join("\n")
     );
+
     expect(repo.git("check-attr", "merge", "--", "my docs/a/b.md").trim()).toBe(
       "my docs/a/b.md: merge: okf"
     );
@@ -134,6 +138,7 @@ describe("okf init's merge driver", () => {
 
     // Then - the line stays, and the okf lines follow it
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read(".gitattributes")).toBe(
       `docs/decisions/*.md merge=okf\n\n${LINES}`
     );
@@ -164,9 +169,11 @@ describe("okf init's merge driver", () => {
 
     // Then - a refusal naming the line, and nothing written
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       `[okf] .gitattributes sets merge for ${pattern} on line 3, outside the okf lines; take that line out, so git merges the records with okf merge-driver, then run okf init again. Nothing was written.`,
     ]);
+
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
     expect(readGitConfig({ key: "merge.okf.driver", repo })).toBeUndefined();
   });
@@ -225,6 +232,7 @@ describe("okf init's merge driver", () => {
       // Then - the line names its records, and only them
       expect(code).toBe(EXIT_CODES.ok);
       expect(repo.read(".gitattributes")).toContain(`\n${line}\n`);
+
       expect(
         repo.git("check-attr", "-z", "merge", "--", `${bundle}/a.md`)
       ).toBe(`${bundle}/a.md\0merge\0okf\0`);
@@ -240,6 +248,7 @@ describe("okf init's merge driver", () => {
 
     // Then - a refusal naming the markers
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "[okf] .gitattributes has an okf:end marker but no okf:start; fix the markers by hand, then run okf init again. Nothing was written.",
     ]);
@@ -254,6 +263,7 @@ describe("okf init's merge driver", () => {
 
     // Then - a refusal
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "[okf] .gitattributes isn't a file. Nothing was written.",
     ]);
@@ -269,10 +279,12 @@ describe("okf init's merge driver", () => {
 
     // Then - only the driver is set
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.slice(-2)).toStrictEqual([
       "[okf] Set merge.okf.driver in this clone's git config.",
       "[okf] This clone's merge.okf.name is up to date.",
     ]);
+
     expect(readGitConfig({ key: "merge.okf.driver", repo })).toBe(DRIVER);
   });
 
@@ -315,9 +327,11 @@ describe("okf init's merge driver", () => {
 
     // Then - git's reason
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/^\[okf\] Couldn't set merge\.okf\.driver: \S/u),
     ]);
+
     expect(readGitConfig({ key: "merge.okf.name", repo })).toBeUndefined();
   });
 
@@ -376,6 +390,7 @@ describe("okf init --check's merge driver", () => {
 
     // Then - the lines and both settings are current
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.slice(-3)).toStrictEqual([
       "[okf] .gitattributes's okf lines are up to date.",
       ...SETTINGS_CURRENT,
@@ -391,6 +406,7 @@ describe("okf init --check's merge driver", () => {
 
     // Then - each missing setting fails
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "[okf] This clone has no merge.okf.driver, so git can't run okf merge-driver; run okf init to set it.",
       "[okf] This clone has no merge.okf.name, so git can't run okf merge-driver; run okf init to set it.",
@@ -419,9 +435,11 @@ describe("okf init --check's merge driver", () => {
 
     // Then - the driver fails, and the name passes
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "[okf] This clone's merge.okf.driver is out of date; run okf init to set it.",
     ]);
+
     expect(infos).toStrictEqual([
       "[okf] This clone's merge.okf.name is up to date.",
     ]);
@@ -464,16 +482,21 @@ describe("okf init --check's merge driver", () => {
     // Then - it fails on the lines
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toContain(`[okf] ${error}`);
+
     expect(
       errors.filter((line) => line.includes(".gitattributes"))
     ).toHaveLength(1);
   });
 
+  const prefix = String.raw`^\[okf\] \.gitattributes can't be checked,`;
+  const cause = String.raw` since package\.json sets no `;
+  const bundles = "`okf\\.bundles`";
+  const advice = String.raw`; run okf init --bundle <dir> to set them\.$`;
+
   test.each([
     {
       description: "no okf.bundles",
-      error:
-        /^\[okf\] \.gitattributes can't be checked, since package\.json sets no `okf\.bundles`; run okf init --bundle <dir> to set them\.$/u,
+      error: new RegExp(String.raw`${prefix}${cause}${bundles}${advice}`, "u"),
       packageJson: "{}\n",
     },
     {
@@ -517,6 +540,7 @@ describe("okf init --check's merge driver", () => {
 
     // Then - it says so
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toContainEqual(
       expect.stringMatching(
         /^\[okf\] No bundle directory at .*docs\/missing\.$/u
@@ -588,10 +612,12 @@ describe("okf init's merge driver under git", () => {
   test("merges two sign-offs of one record with no markers", async () => {
     // Given - the package's bin, as a shim that runs this checkout's okf
     repo.write(".gitignore", "node_modules\n");
+
     repo.write(
       "node_modules/.bin/okf",
       `#!/bin/sh\nexec node ${JSON.stringify(OKF_BIN)} "$@"\n`
     );
+
     chmodSync(path.join(repo.root, "node_modules/.bin/okf"), 0o755);
 
     // Given - okf init, then a draft both branches sign off

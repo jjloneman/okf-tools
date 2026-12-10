@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
 
-import type { FakeRoute } from "#test/spec-watch";
-
 import {
   API,
   createFakeFetch,
   createUpstreamRoutes,
+  type FakeRoute,
   HEAD_SHA,
   PIN,
   PIN_SHA,
@@ -283,6 +282,7 @@ describe("readUpstream", () => {
 
     // Then - nothing differs, and no folder README was read
     expect(answer).toMatchObject({ isOk: true, upstream: { notices: [] } });
+
     expect(requests.some((request) => request.url.includes("README.md"))).toBe(
       false
     );

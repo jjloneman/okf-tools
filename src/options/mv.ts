@@ -1,6 +1,9 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-
-import { findBundleFlagProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findBundleFlagProblem,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** The flags and paths an `okf mv` run was given. */
 export type MvOptions = {

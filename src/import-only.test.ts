@@ -10,9 +10,11 @@ import {
 import { record, useTestRepo } from "#test/repo";
 import { CITING } from "#test/source-history";
 
-import type { FileChange, UnseenCommits } from "./check-engine.ts";
-
-import { readCheckedFile } from "./check-engine.ts";
+import {
+  type FileChange,
+  readCheckedFile,
+  type UnseenCommits,
+} from "./check-engine.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -154,6 +156,7 @@ describe("markImportOnlyPaths", () => {
   test("doesn't mark a file that isn't a module", () => {
     // Given - a record citing a Markdown file whose import line changed
     repo.write("docs/a.md", 'import { a } from "./a.ts";\n\nText.\n');
+
     repo.write(
       "kb/a.md",
       record([
@@ -162,6 +165,7 @@ describe("markImportOnlyPaths", () => {
         "sources: [{ resource: ../docs/a.md }]",
       ])
     );
+
     repo.commitAll("add the record");
     repo.write("docs/a.md", 'import { a } from "./b.ts";\n\nText.\n');
     repo.commitAll("edit a");
@@ -205,6 +209,7 @@ describe("markImportOnlyPaths", () => {
     // Given - a record citing a module added after it, and one citing a
     // module deleted after it, beside a record citing only a URL
     repo.write("src/b.ts", MODULE);
+
     repo.write(
       "kb/a.md",
       record([
@@ -213,6 +218,7 @@ describe("markImportOnlyPaths", () => {
         "sources: [{ resource: ../src/a.ts }, { resource: ../src/b.ts }]",
       ])
     );
+
     repo.write(
       "kb/b.md",
       record([
@@ -220,6 +226,7 @@ describe("markImportOnlyPaths", () => {
         "sources: [{ resource: https://example.com/a }]",
       ])
     );
+
     repo.commitAll("add the records");
     repo.write("src/a.ts", MODULE);
     repo.git("rm", "--quiet", "src/b.ts");
@@ -264,6 +271,7 @@ describe("markImportOnlyPaths", () => {
     repo.write("src/a.ts", MODULE);
     writeHelpers(repo);
     repo.write("src/b\nc.ts", MODULE);
+
     repo.write(
       "kb/a.md",
       record([
@@ -272,6 +280,7 @@ describe("markImportOnlyPaths", () => {
         "sources: [{ resource: ../src/a.ts }, { resource: ../src/b%0Ac.ts }]",
       ])
     );
+
     repo.commitAll("add the record");
     repo.write("src/a.ts", MODULE.replace("./helper.ts", "./lib/helper.ts"));
     repo.write("src/b\nc.ts", MODULE.replace("./helper.ts", "./lib/helper.ts"));
@@ -295,6 +304,7 @@ describe("markImportOnlyPaths", () => {
       "src/other.ts",
       "export function helper(): number {\n  return 2;\n}\n"
     );
+
     changeCited({
       before: MODULE,
       now: MODULE.replace("./helper.ts", "./other.ts"),
@@ -396,11 +406,13 @@ describe("markImportOnlyPaths", () => {
     });
 
     // Then - it says so, and marks nothing
+    const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
+    const change = String.raw` changed only in their imports: `;
+
     expect(failures).toStrictEqual([
-      expect.stringMatching(
-        /^Couldn't tell which sources of kb\/a\.md changed only in their imports: /u
-      ),
+      expect.stringMatching(new RegExp(String.raw`${question}${change}`, "u")),
     ]);
+
     expect(unseen.get("kb/a.md")?.importOnlyPaths).toStrictEqual(new Set());
   });
 });

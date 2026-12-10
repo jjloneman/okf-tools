@@ -26,9 +26,11 @@ describe("run as okf mv", () => {
 
     // Then - its own usage on stdout
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.join("\n")).toContain(
       "[okf] usage: okf mv <record> <to> --by <producer>"
     );
+
     expect(errors).toStrictEqual([]);
   });
 
@@ -47,6 +49,7 @@ describe("run as okf mv", () => {
       "docs/decisions/index.md",
       '---\nokf_version: "0.3"\n---\n# D\n'
     );
+
     repo.write("docs/decisions/a.md", draftRecord("A"));
     mkdirSync(path.join(repo.root, "docs/references"));
 
@@ -56,10 +59,12 @@ describe("run as okf mv", () => {
     // Then - it moved, writing as `okf`
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       "[okf] Moved docs/decisions/a.md to docs/decisions/c.md.",
       "[okf] Rewrote docs/decisions/index.md.",
     ]);
+
     expect(repo.read("docs/decisions/c.md")).toBe(draftRecord("A"));
   });
 

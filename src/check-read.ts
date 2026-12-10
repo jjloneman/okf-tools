@@ -9,25 +9,27 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import type {
-  CheckedBundle,
-  CheckedFile,
-  CheckSkipped,
-  FileChange,
-  UnseenCommits,
-} from "./check-engine.ts";
-import type { CitingFile } from "./check-history.ts";
-import type { IndexLister } from "./index-nearest.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { readCheckedFile } from "./check-engine.ts";
-import { readSourceHistory } from "./check-history.ts";
+import {
+  type CheckedBundle,
+  type CheckedFile,
+  type CheckSkipped,
+  type FileChange,
+  readCheckedFile,
+  type UnseenCommits,
+} from "./check-engine.ts";
+import { type CitingFile, readSourceHistory } from "./check-history.ts";
 import { readTextAt } from "./git-blobs.ts";
 import { listBranchCommits } from "./git-history.ts";
 import { readWorkingPaths } from "./git-paths.ts";
 import { readMergeBase, toPathKey } from "./git.ts";
-import { buildIndexLister, listHeldIndexes } from "./index-nearest.ts";
+import {
+  buildIndexLister,
+  type IndexLister,
+  listHeldIndexes,
+} from "./index-nearest.ts";
 import { describeError } from "./output.ts";
 import { findOwningBundle, isHeldFile, matchExcluded } from "./repo-paths.ts";
 import { listBundleChanges, readRecordText } from "./repo.ts";
@@ -143,9 +145,11 @@ export function readBundles(params: {
   const baseCommit = base?.commit;
   const changedKeys = new Set([...changes.value.paths].map(toPathKey));
 
-  // Read on every check, not only under `--changed`, since the draft rule
-  // names the cited sources the branch changed; `okf hook` runs no draft
-  // rule, so it skips the walk.
+  /*
+   * Read on every check, not only under `--changed`, since the draft rule
+   * names the cited sources the branch changed; `okf hook` runs no draft
+   * rule, so it skips the walk.
+   */
   const branchCommits = new Set(
     shouldReadBranch && base?.isBranchBase === true
       ? listBranchCommits({ base: base.commit, repoRoot })

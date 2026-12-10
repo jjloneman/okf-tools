@@ -75,7 +75,8 @@ const IDENTIFIER = String.raw`[\p{ID_Start}$_][\p{ID_Continue}$‌‍]*`;
  * braces, each part optional.
  */
 const IMPORT_CLAUSE = new RegExp(
-  String.raw`^(?:(${IDENTIFIER})\s*(?:,\s*|$))?(?:\*\s*as\s+(${IDENTIFIER})|\{([^}]*)\})?$`,
+  String.raw`^(?:(${IDENTIFIER})\s*(?:,\s*|$))?` +
+    String.raw`(?:\*\s*as\s+(${IDENTIFIER})|\{([^}]*)\})?$`,
   "u"
 );
 
@@ -84,7 +85,8 @@ const IMPORT_START = /^import\b\s*/u;
 
 /** One name in an import's braces: `a`, `type a`, `a as b`, `"a-b" as c`. */
 const IMPORT_SPECIFIER = new RegExp(
-  String.raw`^(type\s+)?(${IDENTIFIER}|"[^"]*"|'[^']*')(?:\s+as\s+(${IDENTIFIER}))?$`,
+  String.raw`^(type\s+)?(${IDENTIFIER}|"[^"]*"|'[^']*')` +
+    String.raw`(?:\s+as\s+(${IDENTIFIER}))?$`,
   "u"
 );
 
@@ -172,9 +174,11 @@ export function splitImports(text: string): ImportSplit | undefined {
         ? readClause(entry.typeOnly ? clause.replace(TYPE_KEYWORD, "") : clause)
         : undefined;
 
-    // An import whose names can't be read stays in the rest, so a change
-    // to it counts, but its module is compared by `order`, so it may name
-    // the same file from another folder.
+    /*
+     * An import whose names can't be read stays in the rest, so a change
+     * to it counts, but its module is compared by `order`, so it may name
+     * the same file from another folder.
+     */
     if (names === undefined) {
       rest += text.slice(position, entry.start) + SPECIFIER_PLACEHOLDER;
       position = entry.end;

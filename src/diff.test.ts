@@ -20,6 +20,7 @@ beforeEach(() => {
       okf: { bundles: ["docs/decisions"], verifiedBy: VERIFIED_BY },
     })
   );
+
   repo.write("docs/decisions/a.md", draftRecord("A"));
   repo.commitAll("draft a");
 });
@@ -38,6 +39,7 @@ function signA(): string {
     "docs/decisions/a.md",
     verifiedRecord({ by: VERIFIED_BY, title: "A" })
   );
+
   repo.commitAll("sign a");
 
   return repo.git("rev-parse", "--short", "HEAD").trim();
@@ -47,6 +49,7 @@ describe("okf diff", () => {
   test("prints each record's changes since its sign-off, prefixed", async () => {
     // Given - a signed, then edited, and a draft never signed
     const signOff = signA();
+
     repo.write(
       "docs/decisions/a.md",
       verifiedRecord({ by: VERIFIED_BY, title: "A" }).replace(
@@ -54,6 +57,7 @@ describe("okf diff", () => {
         "Edited."
       )
     );
+
     repo.write("docs/decisions/b.md", draftRecord("B"));
 
     // When - diffing both from the bundle
@@ -62,10 +66,13 @@ describe("okf diff", () => {
     // Then - a's diff, then b whole, every line under okf's prefix
     expect(code).toBe(0);
     expect(errors).toStrictEqual([]);
+
     expect(infos[0]).toContain(
       `[okf] docs/decisions/a.md: changes since ${VERIFIED_BY}'s sign-off in ${signOff}\n[okf]\n[okf] diff --git`
     );
+
     expect(infos[0]).toContain("[okf] -Body text.\n[okf] +Edited.");
+
     expect(infos[1]).toContain(
       `[okf] docs/decisions/b.md: never signed off by ${VERIFIED_BY}, so here is the whole record\n[okf]\n[okf] ---\n[okf] type: Decision`
     );
@@ -80,6 +87,7 @@ describe("okf diff", () => {
 
     // Then - one line
     expect(code).toBe(0);
+
     expect(infos).toStrictEqual([
       `[okf] docs/decisions/a.md: unchanged since ${VERIFIED_BY}'s sign-off in ${signOff}`,
     ]);
@@ -168,6 +176,7 @@ describe("okf diff", () => {
       path.join(repo.root, "docs/decisions/a.md"),
       Buffer.from([0xff, 0xfe])
     );
+
     repo.write("docs/decisions/b.md", draftRecord("B"));
 
     // When - diffing both
@@ -178,9 +187,11 @@ describe("okf diff", () => {
 
     // Then - why, and the draft still printed
     expect(code).toBe(1);
+
     expect(errors).toStrictEqual([
       "[okf] docs/decisions/a.md can't be read: it isn't valid UTF-8.",
     ]);
+
     expect(infos[0]).toContain("[okf] docs/decisions/b.md: never signed off");
   });
 
@@ -190,6 +201,7 @@ describe("okf diff", () => {
       "docs/decisions/a.md",
       verifiedRecord({ by: VERIFIED_BY, title: "A" })
     );
+
     writeFileSync(path.join(repo.root, ".git", "index"), "not an index");
 
     // When - diffing it
@@ -197,6 +209,7 @@ describe("okf diff", () => {
 
     // Then - why
     expect(code).toBe(1);
+
     expect(errors[0]).toMatch(
       /^\[okf\] Couldn't read git status for docs\/decisions\/a\.md: /u
     );

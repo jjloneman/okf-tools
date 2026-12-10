@@ -1,59 +1,25 @@
 {
   "compilerOptions": {
     /*
-     * Relative imports may name a `.ts` file.
+     * The supported Node's language level, not jj-kit's es2025.
      *
-     * - `pnpm okf:verify` runs `src/bin.ts` directly under Node's type
-     *   stripping, which resolves only the real file name; tsdown rewrites
-     *   the imports when it builds.
+     * - `engines.node` is `>=22`, and the kit's guide says a package for a
+     *   Node older than 26 lowers both.
      */
-    "allowImportingTsExtensions": true,
-
-    // Required by `isolatedDeclarations`, even though nothing is emitted here.
-    "declaration": true,
-
-    // Node's type stripping runs `src/bin.ts` and `scripts/changelog.ts`
-    // directly, and it rejects syntax that emits code, such as an `enum`.
-    "erasableSyntaxOnly": true,
-
-    // Optional properties reject an explicit `undefined` unless the type
-    // includes it.
-    "exactOptionalPropertyTypes": true,
-
-    // Every export carries types a declaration emitter can read without the
-    // checker, so the published `.d.ts` never depends on inference.
-    "isolatedDeclarations": true,
-
     "lib": ["ES2022"],
-    "module": "ESNext",
-
-    // Resolve imports the way a bundler does, including `package.json` `exports`.
-    "moduleResolution": "bundler",
-
-    // Typecheck only; tsdown emits the JS and `.d.ts`.
-    "noEmit": true,
-
-    // Index access (`array[i]`, `record[key]`) includes `undefined` in its type.
-    "noUncheckedIndexedAccess": true,
-
-    // Skip checking `.d.ts` files in `node_modules`; they're not ours to fix.
-    "skipLibCheck": true,
-
-    "strict": true,
-    "target": "ES2022",
-
-    /*
-     * TypeScript 6 defaults `types` to none, so Node's are opted in by name.
-     *
-     * - `@types/node` is pinned to the `engines.node` floor (22), so the
-     *   typecheck rejects an API a supported Node doesn't have.
-     */
-    "types": ["node"],
-
-    // `import type` is required for type-only imports, and imports are emitted
-    // exactly as written.
-    "verbatimModuleSyntax": true
+    "target": "ES2022"
   },
+
+  /*
+   * A published package whose source Node also runs directly, as jj-kit's own
+   * configs are: `lib.json` for the declarations tsdown emits, then
+   * `node.json`, which wins, for the `.ts` imports and `noEmit` that
+   * `pnpm okf:verify`, running `src/bin.ts` under type stripping, needs.
+   */
+  "extends": [
+    "@jjloneman/jj-kit-tsconfig/lib.json",
+    "@jjloneman/jj-kit-tsconfig/node.json"
+  ],
   "include": [
     /*
      * The repo's own config files, by glob so a new one is covered the day it
@@ -65,10 +31,8 @@
      */
     "*.config.ts",
 
-    // Local ESLint rules, imported by eslint.config.ts.
-    "eslint-rules",
-
-    // The changesets changelog formatter, outside the published package.
+    // The spec watch and the `AGENTS.md` size check, outside the published
+    // package.
     "scripts",
 
     "src",

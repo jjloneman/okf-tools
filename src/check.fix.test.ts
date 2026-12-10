@@ -27,6 +27,7 @@ describe("runCheck --fix", () => {
   test("fixes what has one obvious fix, then reports what's left", () => {
     // Given - a record out of order in every fixable way, missing from its index
     repo.write("kb/index.md", ROOT_INDEX);
+
     repo.write(
       "kb/z.md",
       `${record([
@@ -44,11 +45,13 @@ describe("runCheck --fix", () => {
     // Then - both files fixed, generated untouched, nothing left to report
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       "Fixed kb/z.md.",
       "Fixed kb/index.md.",
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
+
     expect(repo.read("kb/z.md")).toBe(
       `${record([
         "type: Decision",
@@ -61,6 +64,7 @@ describe("runCheck --fix", () => {
         "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
       ])}See [#12].\n\n[#12]: https://github.com/o/r/issues/12\n`
     );
+
     expect(repo.read("kb/index.md")).toContain("[A](z.md)");
 
     // When - fixing again
@@ -89,6 +93,7 @@ describe("runCheck --fix", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual(["Fixed kb/a.md."]);
     expect(infos).toStrictEqual([]);
+
     expect((JSON.parse(data.join("")) as CheckReport).findings).toStrictEqual(
       []
     );
@@ -138,19 +143,20 @@ describe("runCheck --fix", () => {
       expect(code).toBe(EXIT_CODES.ok);
       expect(repo.read("kb/a.md")).toBe(text);
 
-      if (stderr === undefined) {
-        expect(errors).toStrictEqual(lines);
-        expect(infos).toStrictEqual([]);
-        expect(
-          (JSON.parse(data.join("")) as CheckReport).findings
-        ).toStrictEqual([]);
-      } else {
-        expect(errors).toStrictEqual(stderr);
-        expect(infos).toStrictEqual([
-          ...lines,
-          "2 files checked: 0 errors, 0 warnings, 0 info.",
-        ]);
-      }
+      const isJson = stderr === undefined;
+      const findings = isJson
+        ? (JSON.parse(data.join("")) as CheckReport).findings
+        : [];
+
+      expect(errors).toStrictEqual(isJson ? lines : stderr);
+
+      expect(infos).toStrictEqual(
+        isJson
+          ? []
+          : [...lines, "2 files checked: 0 errors, 0 warnings, 0 info."]
+      );
+
+      expect(findings).toStrictEqual([]);
     }
   );
 
@@ -193,10 +199,12 @@ describe("runCheck --fix", () => {
 
     // Then - each named, nothing written, the findings kept
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "Not fixed: kb/a.md: `tags` has an anchor or a tag; fix the record by hand",
       "Not fixed: kb/index.md can't be synced: it has a tag-index:start marker but no tag-index:end",
     ]);
+
     expect(infos.filter((line) => line.startsWith("Fixed"))).toStrictEqual([]);
     expect(infos.at(-1)).toBe("3 files checked: 1 error, 2 warnings, 0 info.");
   });
@@ -220,6 +228,7 @@ describe("runCheck --fix", () => {
     expect(repo.read("kb/a.md")).toBe(
       record(["type: Decision", "tags: [b, a]"])
     );
+
     expect(repo.read("kb/b.md")).toBe(
       record(["type: Decision", "tags: [e, f]"])
     );
@@ -230,6 +239,7 @@ describe("runCheck --fix", () => {
     // and the source changed since
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "export {};\n");
+
     repo.write(
       "kb/a.md",
       record([
@@ -239,6 +249,7 @@ describe("runCheck --fix", () => {
         "sources: [{ resource: ../src/a.ts }]",
       ])
     );
+
     repo.commitAll("add the record");
     repo.write("src/a.ts", "export const a = 1;\n");
 
@@ -251,6 +262,7 @@ describe("runCheck --fix", () => {
 
     // Then - its tags sorted, and its source change still reported
     expect(repo.read("kb/a.md")).toContain("tags: [a, b]");
+
     expect(infos).toStrictEqual([
       "Fixed kb/a.md.",
       expect.stringMatching(/^kb\/a\.md:5: warning T007 source-changed: /u),
@@ -258,12 +270,16 @@ describe("runCheck --fix", () => {
     ]);
   });
 
+  const location = String.raw`^kb\/a\.md:5:`;
+  const rule = String.raw` warning T007 source-changed:`;
+  const change = String.raw` source \.\.\/src\/a\.ts has uncommitted changes `;
+
   test.each([
     {
       description: "warns while its uncommitted fix doesn't re-stamp it",
       expected: [
         expect.stringMatching(
-          /^kb\/a\.md:5: warning T007 source-changed: source \.\.\/src\/a\.ts has uncommitted changes /u
+          new RegExp(String.raw`${location}${rule}${change}`, "u")
         ),
         "2 files checked: 0 errors, 1 warning, 0 info.",
       ],
@@ -277,11 +293,14 @@ describe("runCheck --fix", () => {
   ])(
     "judges a record with an uncommitted fix and source change: $description",
     ({ expected, generatedAt }) => {
-      // Given - a committed record citing a source, its tags out of order,
-      // the source changed and left uncommitted, and the record's tags
-      // fixed, then perhaps re-stamped, uncommitted too
+      /*
+       * Given - a committed record citing a source, its tags out of order,
+       * the source changed and left uncommitted, and the record's tags
+       * fixed, then perhaps re-stamped, uncommitted too
+       */
       repo.write("kb/index.md", ROOT_INDEX);
       repo.write("src/a.ts", "export {};\n");
+
       repo.write(
         "kb/a.md",
         record([
@@ -291,13 +310,16 @@ describe("runCheck --fix", () => {
           "sources: [{ resource: ../src/a.ts }]",
         ])
       );
+
       repo.commitAll("add the record");
       repo.write("src/a.ts", "export const a = 1;\n");
       check({ houseRules: { "tags-sorted": "error" }, isFix: true });
+
       repo.write(
         "kb/a.md",
         repo.read("kb/a.md").replace("2026-10-01T15:00:00Z", generatedAt)
       );
+
       infos.length = 0;
 
       // When - checking it
@@ -315,6 +337,7 @@ describe("runCheck --fix", () => {
     // source changed in a later commit
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("src/a.ts", "export {};\n");
+
     repo.write(
       "kb/a.md",
       record([
@@ -324,6 +347,7 @@ describe("runCheck --fix", () => {
         "sources: [{ resource: ../src/a.ts }]",
       ])
     );
+
     repo.commitAll("add the record");
     repo.write("src/a.ts", "export const a = 1;\n");
     repo.commitAll("edit a");
@@ -371,11 +395,13 @@ describe("runCheck --fix", () => {
 
     // Then - a failure naming the file, the first restored
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(
         /^Couldn't write kb\/b\.md: .*\nNo files changed\.$/su
       ),
     ]);
+
     expect(repo.read("kb/a.md")).toBe(
       record(["type: Decision", "tags: [b, a]"])
     );

@@ -17,6 +17,7 @@ describe("parseFormatArgs", () => {
         reviewFile: undefined,
       },
     });
+
     expect(parseFormatArgs(["kb/a.md"])).toStrictEqual({
       kind: "invalid",
       message: "okf format takes no paths, but was given kb/a.md.",

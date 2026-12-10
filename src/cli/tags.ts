@@ -1,9 +1,8 @@
 import type { ExitCode } from "../exit-codes.ts";
-import type { CommandParams } from "./context.ts";
 
 import { parseTagsArgs, TAGS_USAGE } from "../options/tags.ts";
 import { runTags } from "../tags.ts";
-import { buildBundleContext } from "./context.ts";
+import { buildBundleContext, type CommandParams } from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
 /**

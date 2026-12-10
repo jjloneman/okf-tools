@@ -47,6 +47,7 @@ describe("listPathChanges", () => {
     // or a cherry-pick lands it
     repo.write("src/a.ts", "a\n");
     repo.git("add", "--all");
+
     execFileSync("git", ["commit", "--quiet", "-m", "add a"], {
       cwd: repo.root,
       env: {
@@ -159,6 +160,7 @@ describe("listPathChanges", () => {
     const tree = repo.git("rev-parse", "HEAD^{tree}").trim();
     repo.write("b.md", "b\n");
     repo.commitAll("add b");
+
     rmSync(
       path.join(repo.root, ".git/objects", tree.slice(0, 2), tree.slice(2))
     );
@@ -179,9 +181,11 @@ describe("listPathChanges", () => {
 
 describe("listPathChangesTogether", () => {
   test("reads each path's changes as listPathChanges reads them alone", () => {
-    // Given - a folder, a file beside a longer name, a deleted file, a file
-    // renamed away in the index, an untracked one, another case, and a commit
-    // that changes several of them at once
+    /*
+     * Given - a folder, a file beside a longer name, a deleted file, a file
+     * renamed away in the index, an untracked one, another case, and a commit
+     * that changes several of them at once
+     */
     repo.write("src/a.ts", "a\n");
     repo.write("src/ab.ts", "ab\n");
     repo.write("gone.md", "gone\n");
@@ -262,6 +266,7 @@ describe("listPathChangesTogether", () => {
           paths: [{ changes: alone.isOk ? alone.value : alone, filePath }],
         },
       });
+
       expect(alone).toMatchObject({ value: { isDirty: true } });
     }
   );
@@ -347,6 +352,7 @@ describe("listPathChangesTogether", () => {
     const tree = repo.git("rev-parse", "HEAD^{tree}").trim();
     repo.write("b.md", "b\n");
     repo.commitAll("add b");
+
     rmSync(
       path.join(repo.root, ".git/objects", tree.slice(0, 2), tree.slice(2))
     );

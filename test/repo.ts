@@ -257,10 +257,12 @@ export function createTestRepo(
     git,
     installFailingHook: ({ output, script = "" }) => {
       const hookPath = path.join(root, ".git/hooks/pre-commit");
+
       write(
         ".git/hooks/pre-commit",
         `#!/bin/sh\n${script}\necho "${output}"\nexit 1\n`
       );
+
       chmodSync(hookPath, 0o755);
     },
     read: (filePath) => readFileSync(path.join(root, filePath), "utf8"),

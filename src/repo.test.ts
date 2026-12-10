@@ -50,14 +50,17 @@ describe("listBundleChanges", () => {
       repo.write("docs/decisions/a.md", draftRecord("A"));
       repo.write("docs/decisions/sub/c.md", draftRecord("C"));
       repo.commitAll("add records");
+
       renameSync(
         path.join(repo.root, "docs/decisions"),
         path.join(repo.root, "docs/Decisions")
       );
+
       renameSync(
         path.join(repo.root, "docs/Decisions/sub"),
         path.join(repo.root, "docs/Decisions/Sub")
       );
+
       repo.write("docs/Decisions/a.md", `${draftRecord("A")}\nMore.\n`);
       repo.write("docs/Decisions/b.md", draftRecord("B"));
       repo.write("docs/Decisions/Sub/d.md", draftRecord("D"));
@@ -224,13 +227,19 @@ describe("readRecordText", () => {
         (bytes) => {
           writeFileSync(absolutePath, bytes);
 
-          let text: string | undefined;
+          let outcome: unknown;
 
           try {
-            text = readRecordText({ filePath, repoRoot: repo.root });
+            outcome = readRecordText({ filePath, repoRoot: repo.root });
           } catch (error) {
-            expect(error).toStrictEqual(new Error("it isn't valid UTF-8."));
+            outcome = error;
           }
+
+          const text = typeof outcome === "string" ? outcome : undefined;
+
+          expect(text === undefined ? outcome : undefined).toStrictEqual(
+            text === undefined ? new Error("it isn't valid UTF-8.") : undefined
+          );
 
           const wasRead = readFileSync(absolutePath);
 

@@ -56,10 +56,13 @@ export type PlannedConfig = {
 export function planConfig(params: {
   /** The directory the command was run from. @example "/repo" */
   cwd: string;
+
   /** The parsed `okf init` flags. @example `{ isCheck: false, … }` */
   options: InitOptions;
+
   /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<PlannedConfig> {

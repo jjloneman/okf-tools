@@ -3,8 +3,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import type { RunOptions } from "#test/sign-off";
-
 import {
   commentEvent,
   COMMENTS,
@@ -12,6 +10,7 @@ import {
   PERMISSION,
   REACTION,
   RUN,
+  type RunOptions,
   threadNode,
   threadsAnswer,
   useSignOff,
@@ -142,6 +141,7 @@ describe("readSignOffAsk, for a comment", () => {
 
     // Then - why, printed
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.errors[0]).toMatch(
       /^Couldn't read the event at GITHUB_EVENT_PATH: /u
     );
@@ -225,9 +225,11 @@ describe("runSignOff, for a comment", () => {
 
       // Then - why, posted, with a thumbs down
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(HARNESS.comments).toStrictEqual([
         `**OKF sign-off for \`jj\`**: refused. ${reason}`,
       ]);
+
       expect(HARNESS.reactions).toStrictEqual(["-1"]);
       expect(HARNESS.requests).toContain(PERMISSION);
     }
@@ -256,9 +258,11 @@ describe("runSignOff, for a comment", () => {
 
     // Then - refused, saying to post the command again
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.comments[0]).toContain(
       "after you asked, so read it, then post the command again."
     );
+
     expect(HARNESS.reactions).toStrictEqual(["-1"]);
   });
 
@@ -301,9 +305,11 @@ describe("runSignOff, for a comment", () => {
 
     // Then - refused, printed only
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(HARNESS.errors).toStrictEqual([
       "This is a re-run, which keeps the first run's sender whoever re-runs it, so post the command again instead.",
     ]);
+
     expect(HARNESS.reactions).toStrictEqual([]);
   });
 
@@ -356,6 +362,7 @@ describe("formatVerifyCommand", () => {
 
     // Then - the command, which a comment's run reads as that record alone
     expect(line).toBe(`/okf verify ${record}`);
+
     expect(readBack(line ?? "")).toStrictEqual({
       isOk: true,
       value: [record],

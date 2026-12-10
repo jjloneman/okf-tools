@@ -43,6 +43,7 @@ describe("planBundle, on a record's path fields", () => {
     // Then - each rewritten from the record's folder, in its own quoting
     expect(plan.state).toBe("migrate");
     expect(notes).toStrictEqual([]);
+
     expect(after).toBe(
       recordText({
         frontmatter: [
@@ -144,6 +145,7 @@ describe("planBundle, on a record's path fields", () => {
     // Then - a note, and the bundle still migrates
     expect(plan.state).toBe("migrate");
     expect(after).toBeUndefined();
+
     expect(notes).toStrictEqual([
       recordNote("check")(
         `resource ${JSON.stringify(value)} names no file under either rule`
@@ -174,6 +176,7 @@ describe("planBundle, on a record's path fields", () => {
     // Then - the whole bundle refused, saying which files
     expect(plan.state).toBe("refused");
     expect(plan.changes).toStrictEqual([]);
+
     expect(notes).toStrictEqual([
       recordNote("blocked")(
         'resource "c.md" names docs/kb/c.md from the bundle root but docs/kb/guides/c.md from its own folder; point it at one by hand'
@@ -189,6 +192,7 @@ describe("planBundle, on a record's path fields", () => {
 
     // Then - refused, saying what to write by hand
     expect(plan.state).toBe("refused");
+
     expect(notes).toStrictEqual([
       recordNote("blocked")(
         'resource "a.md" names a file only from the bundle root, in a block scalar okf migrate doesn\'t rewrite; change it to "../a.md" by hand'
@@ -215,6 +219,7 @@ describe("planBundle, on a record's links", () => {
 
     // Then - each target rewritten, its fragment and query kept
     expect(notes).toStrictEqual([]);
+
     expect(after).toBe(
       recordText({
         body: [
@@ -263,6 +268,7 @@ describe("planBundle, on a record's links", () => {
 
     // Then - a note, and the bundle still migrates
     expect(plan.state).toBe("migrate");
+
     expect(notes).toStrictEqual([
       recordNote("check")(
         "links to gone.md#x, which names no file under either rule"

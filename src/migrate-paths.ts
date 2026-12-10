@@ -10,12 +10,17 @@
  * - Every caller leaves out a record at the bundle root, where a bare path
  *   reads the same under both rules, so `fileDir` is never `""`.
  */
-import type { Document, Scalar } from "yaml";
 
 import path from "node:path";
-import { isMap, isScalar, isSeq, parse } from "yaml";
+import {
+  type Document,
+  isMap,
+  isScalar,
+  isSeq,
+  parse,
+  type Scalar,
+} from "yaml";
 
-import type { Placed } from "./frontmatter/shared.ts";
 import type { Edit, IntendedChange } from "./migrate-edits.ts";
 import type {
   MigrateNote,
@@ -23,7 +28,7 @@ import type {
   PlannedFile,
 } from "./migrate-plan.ts";
 
-import { isPlaced } from "./frontmatter/shared.ts";
+import { isPlaced, type Placed } from "./frontmatter/shared.ts";
 import { decodePath, hasScheme, splitSuffix } from "./markdown.ts";
 
 /** Where a frontmatter path field sits: its keys from the top, and its node. */
@@ -263,6 +268,7 @@ export function planPathFields(
           level: "blocked",
           message: `${label} names a file only from the bundle root, in a block scalar okf migrate doesn't rewrite; change it to ${JSON.stringify(rewritten)} by hand`,
         });
+
         continue;
       }
 
@@ -271,6 +277,7 @@ export function planPathFields(
         start: block.start + start,
         text: writeScalar({ type: node.type, value: rewritten }),
       });
+
       intended.push({ keys, value: rewritten });
     } else if (resolution.kind === "ambiguous") {
       notes.push({

@@ -6,9 +6,11 @@ import { useCheck } from "#test/check";
 import { CONCEPT_A, ROOT_INDEX } from "#test/records";
 import { record, VERIFIED_BY, verifiedRecord } from "#test/repo";
 
-import type { CheckFinding, CheckReport } from "./check-engine.ts";
-
-import { CHECK_SCHEMA_VERSION } from "./check-engine.ts";
+import {
+  CHECK_SCHEMA_VERSION,
+  type CheckFinding,
+  type CheckReport,
+} from "./check-engine.ts";
 import { formatAnnotation, formatFinding, formatSummary } from "./check.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 
@@ -154,6 +156,7 @@ describe("runCheck", () => {
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toStrictEqual([]);
     expect(data).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       'kb/log.md:3: error E005 log-date-heading: a log.md date heading must be YYYY-MM-DD (§9); found "May 1"',
       "kb/inner/c.md:1: warning W120 not-a-concept: not a concept: the file has no frontmatter (§3.2)",
@@ -172,6 +175,7 @@ describe("runCheck", () => {
     // Then - one JSON document, in the public shape, and a warning passes
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual([]);
+
     expect(JSON.parse(data.join(""))).toStrictEqual({
       counts: { error: 0, info: 0, warning: 1 },
       filesChecked: 1,
@@ -200,9 +204,11 @@ describe("runCheck", () => {
 
     // Then - an annotation as data, and the finding and summary as info
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(data).toStrictEqual([
       '::error file=kb/log.md,line=3,title=E005 log-date-heading::a log.md date heading must be YYYY-MM-DD (§9); found "May 1"',
     ]);
+
     expect(infos).toStrictEqual([
       'kb/log.md:3: error E005 log-date-heading: a log.md date heading must be YYYY-MM-DD (§9); found "May 1"',
       "2 files checked: 1 error, 0 warnings, 0 info.",
@@ -221,6 +227,7 @@ describe("runCheck", () => {
 
     // Then - the draft in the file and as a line, but not as an annotation
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(JSON.parse(readFileSync(reviewFile, "utf8"))).toStrictEqual([
       {
         code: "T001",
@@ -232,9 +239,11 @@ describe("runCheck", () => {
         severity: "info",
       },
     ]);
+
     expect(data).toStrictEqual([
       '::error file=kb/log.md,line=3,title=E005 log-date-heading::a log.md date heading must be YYYY-MM-DD (§9); found "May 1"',
     ]);
+
     expect(infos).toContain(
       "kb/a.md:3: info T001 draft: the record's status is draft, so it doesn't count as signed off; okf verify signs it off"
     );
@@ -251,9 +260,11 @@ describe("runCheck", () => {
 
     // Then - the failure said, and the draft still an annotation
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/^Couldn't write .*drafts\.json: /u),
     ]);
+
     expect(data).toStrictEqual([
       "::notice file=kb/a.md,line=3,title=T001 draft::the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
     ]);
@@ -295,6 +306,7 @@ describe("runCheck", () => {
 
     // Then - it passes, with the totals alone
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
@@ -311,9 +323,11 @@ describe("runCheck", () => {
 
     // Then - skipped, said on stderr, and a failure
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "Skipped: kb/a.md can't be read: it isn't valid UTF-8.",
     ]);
+
     expect(infos).toStrictEqual([
       "1 file checked: 0 errors, 0 warnings, 0 info.",
     ]);
@@ -336,6 +350,7 @@ describe("runCheck", () => {
     // Then - the gate's error and the draft's notice, but nothing about the
     // missing root index.md or the untouched record
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       "kb/a.md:5: error T006 unstamped-change: the body changed since the base branch, but human:jjloneman's sign-off at 2026-10-02T13:30:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
       "kb/c.md:3: info T001 draft: the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
@@ -353,6 +368,7 @@ describe("runCheck", () => {
 
     // Then - the draft is an error
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(infos).toStrictEqual([
       "kb/a.md:3: error T001 draft: the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
       "2 files checked: 1 error, 0 warnings, 0 info.",
@@ -391,6 +407,7 @@ describe("runCheck", () => {
 
     // Then - every file, with nothing to compare them with
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "2 files checked: 0 errors, 0 warnings, 0 info.",
     ]);
@@ -403,6 +420,7 @@ describe("runCheck", () => {
     repo.commitAll("add a");
     const blob = repo.git("rev-parse", "main:kb/a.md").trim();
     repo.write("kb/a.md", `${CONCEPT_A}\nMore.\n`);
+
     rmSync(
       path.join(repo.root, ".git/objects", blob.slice(0, 2), blob.slice(2))
     );
@@ -412,6 +430,7 @@ describe("runCheck", () => {
 
     // Then - skipped, said on stderr, and a failure
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/^Skipped: Couldn't read kb\/a\.md at [\da-f]+: /u),
     ]);
@@ -426,9 +445,11 @@ describe("runCheck", () => {
 
     // Then - a failure that says why, and no report
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/^gone can't be listed: /u),
     ]);
+
     expect(infos).toStrictEqual([]);
   });
 
@@ -442,9 +463,11 @@ describe("runCheck", () => {
 
     // Then - a failure that says why, and no report
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       expect.stringMatching(/^Couldn't list the files git tracks: /u),
     ]);
+
     expect(infos).toStrictEqual([]);
   });
 });

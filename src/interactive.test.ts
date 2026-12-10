@@ -63,10 +63,12 @@ const { repo } = useTestRepo();
 
 beforeEach(() => {
   repo.write("docs/decisions/a.md", draftRecord("A"));
+
   repo.write(
     "docs/decisions/b.md",
     verifiedRecord({ by: VERIFIED_BY, title: "B" })
   );
+
   repo.write("docs/references/c.md", draftRecord("C"));
   repo.commitAll("add records");
   repo.git("checkout", "--quiet", "-b", "feature");
@@ -79,6 +81,7 @@ beforeEach(() => {
         .map(({ value }) => value)
     )
   );
+
   vi.mocked(confirm).mockResolvedValue(true);
 });
 
@@ -110,9 +113,11 @@ describe("runInteractive", () => {
 
     // Then - every record listed, the drafts committed together
     expect(code).toBe(0);
+
     expect(log.info).toHaveBeenCalledWith(
       "No records changed on this branch; showing every record."
     );
+
     expect(vi.mocked(multiselect).mock.calls[0]?.[0].options).toStrictEqual([
       expect.objectContaining({
         disabled: false,
@@ -130,15 +135,18 @@ describe("runInteractive", () => {
         label: "C — c.md",
       }),
     ]);
+
     expect(note).toHaveBeenCalledWith(
       expect.stringContaining(
         "docs/decisions/a.md\ndocs/references/c.md\n\ndocs(okf):"
       ),
       "Files and commit message"
     );
+
     expect(outro).toHaveBeenCalledWith(
       expect.stringMatching(/^Verified 2, committed [0-9a-f]+\.$/u)
     );
+
     expect(repo.git("status", "--porcelain")).toBe("");
   });
 
@@ -156,6 +164,7 @@ describe("runInteractive", () => {
   test("lists the toggle-all key only while the checklist is open", async () => {
     // Given - a checklist that records the legend it sees
     let legend: string[] = [];
+
     vi.mocked(multiselect).mockImplementation(() => {
       legend = [...MULTISELECT_INSTRUCTIONS];
 
@@ -170,6 +179,7 @@ describe("runInteractive", () => {
       expect.stringContaining("toggle all"),
       "Enter: confirm",
     ]);
+
     expect(MULTISELECT_INSTRUCTIONS).toStrictEqual(["Enter: confirm"]);
   });
 
@@ -209,10 +219,12 @@ describe("runInteractive", () => {
     // Given - a committed draft whose name is decomposed, edited since
     repo.write("docs/decisions/cafe\u0301.md", draftRecord("Cafe"));
     repo.commitAll("add cafe");
+
     repo.write(
       "docs/decisions/cafe\u0301.md",
       `${draftRecord("Cafe")}\nMore.\n`
     );
+
     vi.mocked(select).mockResolvedValue("changed");
 
     // When - running and signing it off
@@ -232,6 +244,7 @@ describe("runInteractive", () => {
         path.join(repo.root, "docs/decisions/a.md"),
         path.join(repo.root, "docs/decisions/A.md")
       );
+
       repo.write("docs/decisions/A.md", `${draftRecord("A")}\nMore.\n`);
       vi.mocked(select).mockResolvedValue("changed");
 
@@ -242,6 +255,7 @@ describe("runInteractive", () => {
       // git's spelling
       expect(vi.mocked(multiselect).mock.calls[0]?.[0].options).toHaveLength(1);
       expect(repo.git("status", "--porcelain")).toBe("");
+
       expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
         "docs/decisions/a.md\n"
       );
@@ -257,6 +271,7 @@ describe("runInteractive", () => {
         path.join(repo.root, "docs/decisions"),
         path.join(repo.root, "docs/Decisions")
       );
+
       repo.write("docs/Decisions/c.md", draftRecord("C"));
       vi.mocked(select).mockResolvedValue("changed");
 
@@ -267,6 +282,7 @@ describe("runInteractive", () => {
       // git's spelling of the folder
       expect(vi.mocked(multiselect).mock.calls[0]?.[0].options).toHaveLength(1);
       expect(repo.git("status", "--porcelain")).toBe("");
+
       expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
         "docs/decisions/c.md\n"
       );
@@ -323,9 +339,11 @@ describe("runInteractive", () => {
 
     // Then - a warning naming it, and it left out of the checklist
     expect(code).toBe(0);
+
     expect(log.warn).toHaveBeenCalledWith(
       expect.stringMatching(/^Skipping docs\/decisions\/a\.md can't be read: /u)
     );
+
     expect(
       vi
         .mocked(multiselect)
@@ -371,12 +389,14 @@ describe("runInteractive", () => {
 
       // Then - a failure after the warnings, not "No records found."
       expect(code).toBe(1);
+
       expect(log.warn).toHaveBeenCalledWith(
         `Skipping docs/refused/c.md: ${REFUSAL_REASON}`
       );
-      expect(cancel).toHaveBeenCalledWith(expected);
+
+      expect(cancel).toHaveBeenCalledExactlyOnceWith(expected);
       expect(log.warn).toHaveBeenCalledTimes(names.length);
-      expect(cancel).toHaveBeenCalledOnce();
+
       expect(
         Math.max(...vi.mocked(log.warn).mock.invocationCallOrder)
       ).toBeLessThan(Math.min(...vi.mocked(cancel).mock.invocationCallOrder));
@@ -389,6 +409,7 @@ describe("runInteractive", () => {
       "docs/mixed/b.md",
       verifiedRecord({ by: VERIFIED_BY, title: "B" })
     );
+
     repo.write("docs/mixed/c.md", refusedRecord("Reference"));
 
     // When - running on it
@@ -396,12 +417,15 @@ describe("runInteractive", () => {
 
     // Then - nothing to pick, and the skipped record pointed out
     expect(code).toBe(0);
+
     expect(log.warn).toHaveBeenCalledWith(
       `Skipping docs/mixed/c.md: ${REFUSAL_REASON}`
     );
+
     expect(outro).toHaveBeenCalledWith(
       "Every listed record is already verified; fix the skipped ones above."
     );
+
     expect(multiselect).not.toHaveBeenCalled();
   });
 
@@ -412,10 +436,12 @@ describe("runInteractive", () => {
     repo.commitAll("add a refused record");
     repo.git("checkout", "--quiet", "feature");
     repo.git("merge", "--quiet", "main");
+
     repo.write(
       "docs/decisions/d.md",
       verifiedRecord({ by: VERIFIED_BY, title: "D" })
     );
+
     vi.mocked(select).mockResolvedValue("changed");
 
     // When - running and picking the changed records
@@ -423,9 +449,11 @@ describe("runInteractive", () => {
 
     // Then - the run ends cleanly, still pointing at the skipped record
     expect(code).toBe(0);
+
     expect(log.warn).toHaveBeenCalledWith(
       `Skipping docs/references/z.md: ${REFUSAL_REASON}`
     );
+
     expect(outro).toHaveBeenCalledWith(
       "Every listed record is already verified; fix the skipped ones above."
     );
@@ -440,9 +468,11 @@ describe("runInteractive", () => {
 
     // Then - every record shown, saying why, and the drafts verified
     expect(code).toBe(0);
+
     expect(log.info).toHaveBeenCalledWith(
       "Each changed record was skipped; showing every record."
     );
+
     expect(repo.read("docs/decisions/a.md")).toContain("status: stable");
   });
 
@@ -457,9 +487,11 @@ describe("runInteractive", () => {
 
     // Then - nothing to pick
     expect(code).toBe(0);
+
     expect(outro).toHaveBeenCalledWith(
       "Every listed record is already verified."
     );
+
     expect(multiselect).not.toHaveBeenCalled();
   });
 
@@ -473,6 +505,7 @@ describe("runInteractive", () => {
       // Given - one record changed, so every prompt is asked, and one cancelled
       repo.write("docs/decisions/a.md", `${draftRecord("A")}\nMore.\n`);
       vi.mocked(select).mockResolvedValue("changed");
+
       vi.mocked({ confirm, multiselect, select }[prompt]).mockResolvedValue(
         CANCEL
       );
@@ -483,6 +516,7 @@ describe("runInteractive", () => {
       // Then - a clean exit with the record untouched
       expect(code).toBe(0);
       expect(cancel).toHaveBeenCalledWith("Nothing changed.");
+
       expect(repo.read("docs/decisions/a.md")).toBe(
         `${draftRecord("A")}\nMore.\n`
       );
@@ -525,15 +559,19 @@ describe("runInteractive", () => {
 
     // Then - files only, and both drafts left edited
     expect(code).toBe(0);
+
     expect(note).toHaveBeenCalledWith(
       "docs/decisions/a.md\ndocs/references/c.md",
       "Files"
     );
+
     expect(confirm).toHaveBeenCalledWith({
       message: "Verify, without committing?",
     });
+
     expect(log.warn).not.toHaveBeenCalled();
     expect(outro).toHaveBeenCalledWith("Verified 2; left uncommitted.");
+
     expect(repo.git("status", "--porcelain")).toBe(
       " M docs/decisions/a.md\n M docs/references/c.md\n"
     );
@@ -552,12 +590,15 @@ describe("runInteractive", () => {
 
     // Then - a failure, and both records as the person left them
     expect(code).toBe(1);
+
     expect(cancel).toHaveBeenCalledWith(
       "docs/decisions/a.md changed on disk since it was read; nothing written."
     );
+
     expect(repo.read("docs/decisions/a.md")).toBe(
       `${draftRecord("A")}\nFixed a typo.\n`
     );
+
     expect(repo.read("docs/references/c.md")).toBe(draftRecord("C"));
   });
 
@@ -567,6 +608,7 @@ describe("runInteractive", () => {
       now: new Date("2026-11-04T05:00:00Z"),
       toFake: ["Date"],
     });
+
     vi.mocked(confirm).mockImplementation(() => {
       vi.setSystemTime(new Date("2026-11-04T05:20:00Z"));
 
@@ -592,9 +634,11 @@ describe("runInteractive", () => {
 
     // Then - a warning naming it before the checklist, and the rest verified
     expect(code).toBe(0);
+
     expect(log.warn).toHaveBeenCalledWith(
       `Skipping docs/references/c.md: ${REFUSAL_REASON}`
     );
+
     expect(repo.read("docs/decisions/a.md")).toContain("status: stable");
   });
 
@@ -607,9 +651,11 @@ describe("runInteractive", () => {
 
     // Then - the hook's output
     expect(code).toBe(1);
+
     expect(cancel).toHaveBeenCalledWith(
       expect.stringContaining("the commit failed:\nhook says no")
     );
+
     expect(repo.read("docs/decisions/a.md")).toContain("status: stable");
   });
 });
@@ -642,6 +688,7 @@ describe("runInteractive, before the confirm", () => {
   test("shows the diff since the sign-off of a record changed since", async () => {
     // Given - b signed, then regenerated with a new body
     const signOff = signB(B_SIGNED);
+
     repo.write(
       "docs/decisions/b.md",
       B_REGENERATED.replace("Body text.", "New body.")
@@ -654,9 +701,11 @@ describe("runInteractive, before the confirm", () => {
     expect(log.step).toHaveBeenCalledWith(
       `docs/decisions/b.md: changes since ${VERIFIED_BY}'s sign-off in ${signOff}`
     );
+
     expect(log.message).toHaveBeenCalledWith(
       expect.stringContaining("-Body text.\n+New body.")
     );
+
     expect(vi.mocked(log.step).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(confirm).mock.invocationCallOrder[0] ?? 0
     );
@@ -673,6 +722,7 @@ describe("runInteractive, before the confirm", () => {
     expect(log.step).toHaveBeenCalledWith(
       `docs/decisions/a.md: never signed off by ${VERIFIED_BY}, so here is the whole record`
     );
+
     expect(log.message).toHaveBeenCalledWith(draftRecord("A").trimEnd());
   });
 
@@ -689,6 +739,7 @@ describe("runInteractive, before the confirm", () => {
     expect(log.step).toHaveBeenCalledWith(
       `docs/decisions/b.md: unchanged since ${VERIFIED_BY}'s sign-off in ${signOff}`
     );
+
     expect(log.message).not.toHaveBeenCalled();
   });
 
@@ -697,6 +748,7 @@ describe("runInteractive, before the confirm", () => {
     signB(B_SIGNED);
     repo.write("docs/decisions/b.md", B_REGENERATED);
     const filePath = path.join(repo.root, "docs/decisions/b.md");
+
     vi.mocked(multiselect).mockImplementation(({ options }) => {
       chmodSync(filePath, 0o000);
 
@@ -714,6 +766,7 @@ describe("runInteractive, before the confirm", () => {
     expect(log.warn).toHaveBeenCalledWith(
       expect.stringMatching(/^Can't show what changed: Couldn't diff /u)
     );
+
     expect(confirm).toHaveBeenCalled();
   });
 });
@@ -732,11 +785,17 @@ describe("runInteractive, when a file or git call fails", () => {
 
     // Then - a failure naming the record, and the other draft untouched
     expect(code).toBe(1);
+
+    const record = String.raw`^docs\/decisions\/a\.md`;
+    const failure = String.raw` can't be read any more: ENOENT[^\n]*`;
+    const outcome = String.raw`\nNo files changed\.$`;
+
     expect(cancel).toHaveBeenCalledWith(
       expect.stringMatching(
-        /^docs\/decisions\/a\.md can't be read any more: ENOENT[^\n]*\nNo files changed\.$/u
+        new RegExp(String.raw`${record}${failure}${outcome}`, "u")
       )
     );
+
     expect(repo.read("docs/references/c.md")).toBe(draftRecord("C"));
   });
 
@@ -752,9 +811,11 @@ describe("runInteractive, when a file or git call fails", () => {
 
       // Then - a failure naming the bundle, before any prompt
       expect(code).toBe(1);
+
       expect(cancel).toHaveBeenCalledWith(
         expect.stringMatching(/^docs\/references can't be listed: EACCES/u)
       );
+
       expect(multiselect).not.toHaveBeenCalled();
     } finally {
       chmodSync(bundle, 0o755);
@@ -770,9 +831,11 @@ describe("runInteractive, when a file or git call fails", () => {
 
     // Then - a failure naming the bundles and git's reason, before any prompt
     expect(code).toBe(1);
+
     expect(cancel).toHaveBeenCalledWith(
       "Couldn't read git status for docs/decisions, docs/references: fatal: .git/index: index file smaller than expected"
     );
+
     expect(multiselect).not.toHaveBeenCalled();
   });
 });

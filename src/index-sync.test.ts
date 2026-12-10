@@ -73,6 +73,7 @@ describe("syncIndex", () => {
       expect(once).toBe(
         "# Decisions\n\n- [Line one line two](a.md) - Folded.\n"
       );
+
       expect(twice).toBe(once);
     });
 

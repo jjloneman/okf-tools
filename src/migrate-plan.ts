@@ -20,14 +20,14 @@
  */
 import path from "node:path";
 
-import type { Edit, FilePlan } from "./migrate-edits.ts";
-
 import { parseFrontmatter, splitFrontmatter } from "./frontmatter/shared.ts";
 import { findBodyStart, maskCode, splitSuffix } from "./markdown.ts";
 import {
   ANCHORS_REFUSAL,
   applyEdits,
   checkFrontmatter,
+  type Edit,
+  type FilePlan,
   hasAnchors,
 } from "./migrate-edits.ts";
 import {

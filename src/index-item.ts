@@ -66,8 +66,12 @@ export const DEFAULT_STYLE = {
  * A top-level list item opening with a link: its indent, marker, link text,
  * target, and the rest of the line.
  */
-const ITEM_LINE =
-  /^(?<indent> {0,3})(?<bullet>[*+-]) \[(?<label>(?:\\.|[^\\\]])*)\]\((?<target><[^<>\n]*>|[^\s()]+)\)(?<rest>.*)$/u;
+const ITEM_LINE = new RegExp(
+  String.raw`^(?<indent> {0,3})(?<bullet>[*+-]) ` +
+    String.raw`\[(?<label>(?:\\.|[^\\\]])*)\]` +
+    String.raw`\((?<target><[^<>\n]*>|[^\s()]+)\)(?<rest>.*)$`,
+  "u"
+);
 
 /** A separator at the start of what follows the link, such as ` - `. */
 const SEPARATOR = /^[\t ]+[:–—-][\t ]+|^:[\t ]+/u;

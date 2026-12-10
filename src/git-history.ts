@@ -126,6 +126,7 @@ export type PathCommit = {
 export function listBranchCommits(params: {
   /** The base commit, as a hash. @example "1a2b3c4d" */
   base: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string[] {
@@ -148,6 +149,7 @@ export function listBranchCommits(params: {
 export function listFileCommits(params: {
   /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+
   /**
    * The commit whose history to read, as a full hash or a revision such as
    * `HEAD`.
@@ -155,6 +157,7 @@ export function listFileCommits(params: {
    * @example "5e6f7a8b…"
    */
   from: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<FileCommit[]> {
@@ -197,8 +200,10 @@ export function listFileCommits(params: {
 export function listPathChanges(params: {
   /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+
   /** Whether the branch has a commit for `git log` to read. @example true */
   hasHead: boolean;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<PathChanges> {
@@ -273,8 +278,10 @@ export function listPathChanges(params: {
 export function listPathChangesTogether(params: {
   /** The files' paths, relative to the repo root. @example ["kb/a.md"] */
   filePaths: readonly string[];
+
   /** Whether the branch has a commit for `git log` to read. @example true */
   hasHead: boolean;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<PathChangesTogether> {

@@ -1,8 +1,8 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-
 import {
+  type CommandFlags,
   findBundleFlagProblem,
   findTextProblem,
+  type ParsedArgs,
   readCommandLine,
 } from "./shared.ts";
 

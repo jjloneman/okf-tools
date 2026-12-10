@@ -2,10 +2,12 @@
   // VS Code offers to install these when the repo is opened; each one serves a
   // tool or file type the repo already uses. Sorted by extension ID.
   "recommendations": [
-    // ESLint - inline errors and fix-on-save from eslint.config.ts
+    // ESLint - inline errors and fix-on-save from eslint.config.ts, jj-kit's
+    // config
     "dbaeumer.vscode-eslint",
 
-    // Prettier - format-on-save with prettier.config.ts and its plugins
+    // Prettier - format-on-save with prettier.config.ts, jj-kit's config and
+    // its plugins
     "esbenp.prettier-vscode",
 
     // GitHub Actions - validates and completes the workflow files

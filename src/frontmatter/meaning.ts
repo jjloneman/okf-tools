@@ -8,17 +8,17 @@
  * - `checkMeaning` refuses an edited result that isn't valid YAML, or
  *   doesn't parse to the original plus the intended changes.
  */
-import type { Document } from "yaml";
 
 import { isDeepStrictEqual } from "node:util";
-import { isNode, isScalar, isSeq, visit, YAMLMap, YAMLSeq } from "yaml";
-
-import type {
-  FindOwnEntryParams,
-  Frontmatter,
-  ResolveAliasParams,
-} from "./shared.ts";
-import type { VerifyRecordParams } from "./types.ts";
+import {
+  type Document,
+  isNode,
+  isScalar,
+  isSeq,
+  visit,
+  YAMLMap,
+  YAMLSeq,
+} from "yaml";
 
 import {
   describeRepeatedAnchor,
@@ -26,13 +26,16 @@ import {
   describeYamlErrors,
   ENTRY_KEYS,
   findOwnEntry,
+  type FindOwnEntryParams,
   findRepeatedAnchor,
   findUnresolvedAlias,
+  type Frontmatter,
   FRONTMATTER_KEYS,
   isNullScalar,
   resolveAlias,
+  type ResolveAliasParams,
 } from "./shared.ts";
-import { RECORD_STATUSES } from "./types.ts";
+import { RECORD_STATUSES, type VerifyRecordParams } from "./types.ts";
 
 /**
  * What a null reads as in the meaning check, so it differs from an empty

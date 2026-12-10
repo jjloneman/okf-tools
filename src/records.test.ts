@@ -3,10 +3,9 @@ import { describe, expect, test } from "vitest";
 import { SIGNED_AT } from "#test/records";
 import { VERIFIED_BY } from "#test/repo";
 
-import type { Candidate } from "./records.ts";
-
 import {
   buildCommitMessage,
+  type Candidate,
   currentTimestamp,
   describeState,
   needsSignOff,
@@ -281,10 +280,12 @@ describe("prepareEdits", () => {
     expect(result.edits.map(({ filePath }) => filePath)).toStrictEqual([
       "docs/decisions/a.md",
     ]);
+
     expect(result.failures).toStrictEqual([
       expect.stringMatching(/^docs\/decisions\/b\.md: /u),
     ]);
   });
+
   test.each([
     { description: "days", expected: "2026-05-01T09:30:00Z", staleIn: "P90D" },
     {

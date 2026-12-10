@@ -1,6 +1,8 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-
-import { readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** What an `okf review-comments` run was given. */
 export type ReviewCommentsOptions = {

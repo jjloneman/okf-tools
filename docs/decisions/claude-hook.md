@@ -31,8 +31,8 @@ sources:
     resource: ../../src/options/hook.ts
     title: src/options/hook.ts, okf hook's usage
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:17:46Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How okf hook checks a record after Claude Code edits it

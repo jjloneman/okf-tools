@@ -6,11 +6,14 @@ import { MOVE_FROM } from "#test/records";
 import { isRoot, record, unwrap, useTestRepo } from "#test/repo";
 
 import type { IndexLister } from "./index-nearest.ts";
-import type { MoveIndexes } from "./mv-index.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { readHeldIndexes } from "./index-command.ts";
-import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
+import {
+  findMoveIndexes,
+  type MoveIndexes,
+  planMoveIndexes,
+} from "./mv-index.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -48,11 +51,13 @@ function makeContext(): BundleContext {
 function planFor(params: {
   /** The texts the move plans, by path. @example `new Map()` */
   texts?: ReadonlyMap<string, string>;
+
   /** Where the record moves. @example "docs/decisions/c.md" */
   to: string;
 }): {
   /** The indexes found. @example `{ after: undefined, before: undefined }` */
   indexes: MoveIndexes;
+
   /** The sync's outcome. @example `{ isOk: true, value: new Map() }` */
   planned: ReturnType<typeof planMoveIndexes>;
 } {
@@ -138,10 +143,12 @@ describe("planMoveIndexes", () => {
     // Given - an index listing the record, its line already rewritten
     repo.write(MOVE_FROM, titled("A"));
     repo.write("docs/decisions/b.md", titled("B"));
+
     repo.write(
       ROOT_INDEX,
       "# Decisions\n\n- [A](a.md) - About A.\n- [B](b.md) - About B.\n"
     );
+
     const texts = new Map([
       [
         ROOT_INDEX,
@@ -168,10 +175,12 @@ describe("planMoveIndexes", () => {
     // Given - a root index listing the record, and a subfolder index
     repo.write(MOVE_FROM, titled("A"));
     repo.write("docs/decisions/b.md", titled("B"));
+
     repo.write(
       ROOT_INDEX,
       "# Decisions\n\n- [A](a.md) - About A.\n- [B](b.md) - About B.\n"
     );
+
     repo.write(SUB_INDEX, "# Sub\n");
 
     // When - planning a move into the subfolder
@@ -179,6 +188,7 @@ describe("planMoveIndexes", () => {
 
     // Then - each index synced as okf index would after the move
     expect(indexes).toStrictEqual({ after: SUB_INDEX, before: ROOT_INDEX });
+
     expect(planned).toStrictEqual({
       isOk: true,
       value: new Map([
@@ -215,10 +225,12 @@ describe("planMoveIndexes", () => {
   test("drops a line naming a record gone from disk, as okf index does", () => {
     // Given - an index listing the record, and one that's gone
     repo.write(MOVE_FROM, titled("A"));
+
     repo.write(
       ROOT_INDEX,
       "# Decisions\n\n- [A](a.md) - About A.\n- [Gone](gone.md) - Gone.\n"
     );
+
     const texts = new Map([
       [
         ROOT_INDEX,
@@ -294,10 +306,15 @@ describe("planMoveIndexes", () => {
     const { planned } = planFor({ to: "docs/decisions/c.md" });
 
     // Then - refused, naming the record that can't be read
+    const index = String.raw`^docs\/decisions\/index\.md`;
+    const syncFailure = String.raw` can't be synced:`;
+    const cause = String.raw` a record it lists can't be read\.`;
+    const record = String.raw` .*docs\/decisions\/bad\.md`;
+
     expect(planned).toStrictEqual({
       isOk: false,
       reason: expect.stringMatching(
-        /^docs\/decisions\/index\.md can't be synced: a record it lists can't be read\. .*docs\/decisions\/bad\.md/u
+        new RegExp(String.raw`${index}${syncFailure}${cause}${record}`, "u")
       ) as unknown,
     });
   });
@@ -305,6 +322,7 @@ describe("planMoveIndexes", () => {
   test("refuses an index whose tag index markers are malformed", () => {
     // Given - an index with two tag index start markers
     repo.write(MOVE_FROM, titled("A"));
+
     repo.write(
       ROOT_INDEX,
       "# Decisions\n\n<!-- tag-index:start -->\n<!-- tag-index:start -->\n<!-- tag-index:end -->\n"

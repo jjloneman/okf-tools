@@ -99,6 +99,7 @@ describe("bin", () => {
       isInteractive: true,
       program: "okf-verify",
     });
+
     expect(process.exitCode).toBe(2);
   });
 

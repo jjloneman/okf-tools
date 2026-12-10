@@ -2,68 +2,16 @@
   "name": "@jjloneman/okf-tools",
   "version": "0.3.0",
   "description": "✅ Tools for Open Knowledge Format bundles, run as okf <command>: okf verify signs records off, marking them stable with a verified entry, interactively or from an agent, and okf status reports where every record stands.",
-  "keywords": [
-    "frontmatter",
-    "knowledge",
-    "okf",
-    "open-knowledge-format",
-    "verify"
-  ],
-  "homepage": "https://github.com/jjloneman/okf-tools#readme",
-  "bugs": {
-    "url": "https://github.com/jjloneman/okf-tools/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/jjloneman/okf-tools.git"
-  },
-  "license": "MIT",
   "author": {
     "name": "JJ Loneman",
     "url": "https://github.com/jjloneman"
   },
-  "type": "module",
-  "imports": {
-    "#test/*": "./test/*.ts"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "types": "./dist/index.d.ts",
   "bin": {
     "okf": "dist/okf-bin.js",
     "okf-verify": "dist/bin.js"
   },
-  "files": [
-    "dist",
-    "CHANGELOG.md"
-  ],
-  "scripts": {
-    "build": "tsdown",
-    "changeset": "changeset",
-    "check": "pnpm lint:fix && pnpm format && pnpm typecheck && pnpm check:agents && pnpm okf:check",
-    "check:agents": "vitest run scripts/agents-size.test.ts",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "lint": "eslint . --cache --cache-strategy content",
-    "lint:fix": "eslint . --fix",
-    "lint:package": "pnpm build && publint && attw --pack --profile esm-only",
-    "okf": "node src/okf-bin.ts",
-    "okf:check": "node src/okf-bin.ts check --strict",
-    "okf:index": "node src/okf-bin.ts index",
-    "okf:verify": "node src/bin.ts",
-    "prepare": "git config core.hooksPath .githooks || true; node src/okf-bin.ts init --git-config-only || true",
-    "prune-branches": "git fetch --prune && git-removed-branches",
-    "prune-branches:force": "git fetch --prune && git-removed-branches --force --prune",
-    "release": "pnpm build && changeset publish",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "test:watch": "vitest",
-    "typecheck": "tsc"
+  "bugs": {
+    "url": "https://github.com/jjloneman/okf-tools/issues"
   },
   "dependencies": {
     "@clack/prompts": "1.8.1",
@@ -77,44 +25,59 @@
     "@arethetypeswrong/cli": "0.18.5",
     "@changesets/cli": "3.0.3",
     "@changesets/config": "4.0.1",
-    "@eslint/js": "10.0.1",
+    "@jjloneman/jj-kit-changesets-changelog": "0.1.1",
+    "@jjloneman/jj-kit-eslint-config": "0.1.0",
+    "@jjloneman/jj-kit-git-hooks": "0.1.0",
+    "@jjloneman/jj-kit-prettier-config": "0.1.0",
+    "@jjloneman/jj-kit-tsconfig": "0.1.0",
     "@types/luxon": "3.7.6",
     "@types/node": "22.20.5",
     "@types/picomatch": "4.0.3",
     "@vitest/coverage-v8": "5.0.4",
     "eslint": "10.12.0",
     "eslint-plugin-jsdoc": "65.5.1",
-    "eslint-plugin-jsonc": "3.4.2",
-    "eslint-plugin-perfectionist": "5.12.1",
-    "eslint-plugin-tsdoc": "0.5.4",
-    "eslint-plugin-yml": "3.9.0",
     "fast-check": "4.10.2",
     "git-removed-branches": "2.3.1",
     "jiti": "2.7.0",
     "prettier": "3.9.10",
-    "prettier-plugin-packagejson": "3.0.2",
-    "prettier-plugin-sh": "0.20.2",
     "publint": "0.3.25",
     "tsdown": "0.23.1",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.70.1",
     "vitest": "5.0.4"
-  },
-  "packageManager": "pnpm@12.22.0",
-  "engines": {
-    "node": ">=22"
   },
   "devEngines": {
     "runtime": {
       "name": "node",
       "onFail": "error",
-      "version": ">=22.18"
+      "version": ">=26"
     }
   },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
+  "engines": {
+    "node": ">=22"
   },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "homepage": "https://github.com/jjloneman/okf-tools#readme",
+  "imports": {
+    "#test/*": "./test/*.ts"
+  },
+  "keywords": [
+    "frontmatter",
+    "knowledge",
+    "okf",
+    "open-knowledge-format",
+    "verify"
+  ],
+  "license": "MIT",
   "okf": {
     "bundles": [
       "docs/decisions",
@@ -133,5 +96,38 @@
       "jjloneman": "human:jjloneman"
     },
     "verifiedBy": "human:jjloneman"
-  }
+  },
+  "packageManager": "pnpm@12.22.0",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjloneman/okf-tools.git"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "changeset": "changeset",
+    "check": "pnpm lint:fix && pnpm format && pnpm typecheck && pnpm check:agents && pnpm okf:check",
+    "check:agents": "vitest run scripts/agents-size.test.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --cache --cache-strategy content",
+    "lint:fix": "eslint . --fix",
+    "lint:package": "pnpm build && publint && attw --pack --profile esm-only",
+    "okf": "node src/okf-bin.ts",
+    "okf:check": "node src/okf-bin.ts check --strict",
+    "okf:index": "node src/okf-bin.ts index",
+    "okf:verify": "node src/bin.ts",
+    "prepare": "git config core.hooksPath .githooks || true; node src/okf-bin.ts init --git-config-only || true",
+    "prune-branches": "git fetch --prune && git-removed-branches",
+    "prune-branches:force": "git fetch --prune && git-removed-branches --force --prune",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "typecheck": "tsc"
+  },
+  "type": "module",
+  "types": "./dist/index.d.ts"
 }

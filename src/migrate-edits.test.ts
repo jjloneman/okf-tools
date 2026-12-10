@@ -20,6 +20,7 @@ describe("planBundle, on a record's path fields", () => {
 
     // Then - refused, leaving it for a person
     expect(plan.state).toBe("refused");
+
     expect(notes).toStrictEqual([
       { filePath: RECORD_PATH, level: "blocked", message: ANCHORS_MESSAGE },
     ]);
@@ -33,6 +34,7 @@ describe("planBundle, on a record's path fields", () => {
 
     // Then - refused, with its other notes dropped
     expect(plan.state).toBe("refused");
+
     expect(notes).toStrictEqual([
       recordNote("blocked")(
         "can't be migrated: the edit wouldn't leave the frontmatter as valid YAML meaning only what's intended"

@@ -3,10 +3,9 @@ import { describe, expect, test } from "vitest";
 import { MAIN_REF } from "#test/sign-off";
 
 import type { GitHubClient, PullHead } from "./github-client.ts";
-import type { RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { toGitBlobId } from "./github-contents.ts";
+import { type RepoFile, toGitBlobId } from "./github-contents.ts";
 import { checkHead, checkSigner } from "./sign-off-checks.ts";
 
 /** An open pull request's head, with its branch in `acme/kb`. */

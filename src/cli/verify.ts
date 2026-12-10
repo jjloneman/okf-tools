@@ -1,13 +1,11 @@
-import type { ExitCode } from "../exit-codes.ts";
 import type { Program } from "../output.ts";
-import type { CommandParams } from "./context.ts";
 
-import { EXIT_CODES } from "../exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "../exit-codes.ts";
 import { runInteractive } from "../interactive.ts";
 import { runNonInteractive } from "../non-interactive.ts";
 import { formatVerifyUsage, parseCliArgs } from "../options/verify.ts";
 import { runRevoke } from "../revoke.ts";
-import { buildContext } from "./context.ts";
+import { buildContext, type CommandParams } from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
 /**

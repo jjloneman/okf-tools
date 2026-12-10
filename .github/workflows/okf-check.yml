@@ -80,25 +80,25 @@ on:
 jobs:
   check:
     name: 🩺 OKF check
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
     outputs:
       drafts: ${{ steps.run.outputs.drafts }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
     steps:
       # The full history, so the base branch exists to diff against: a shallow
       # checkout has no base, and the trust rules' gate would see no change.
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - if: ${{ inputs.okf-version == '' }}
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           cache: true
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ inputs.node-version }}
 
@@ -200,21 +200,27 @@ jobs:
   #   that a sign-off commit starts updates it.
   comments:
     name: 💬 OKF review comments
-    if: ${{ !cancelled() && needs.check.outputs.drafts != '' }}
     needs: check
+    if: ${{ !cancelled() && needs.check.outputs.drafts != '' }}
+    # One run at a time for each pull request, so two never both find no
+    # thread for a draft and post it twice.
+    concurrency:
+      group: >-
+        okf-review-comments-${{ github.repository }}-${{
+        github.event.pull_request.number }}
     runs-on: ubuntu-latest
     steps:
       - if: ${{ inputs.okf-version == '' }}
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - if: ${{ inputs.okf-version == '' }}
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           cache: true
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ inputs.node-version }}
 
@@ -246,9 +252,3 @@ jobs:
           else
             pnpm okf "${args[@]}"
           fi
-    # One run at a time for each pull request, so two never both find no
-    # thread for a draft and post it twice.
-    concurrency:
-      group: >-
-        okf-review-comments-${{ github.repository }}-${{
-        github.event.pull_request.number }}

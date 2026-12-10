@@ -73,6 +73,7 @@ describe("scaffoldRecord", () => {
 
     // Then - each reads back as the text given, with no verified entry
     const frontmatter = text.slice("---\n".length, -"---\n".length);
+
     expect(
       parseDocument(frontmatter, { schema: "failsafe" }).toJS()
     ).toStrictEqual({

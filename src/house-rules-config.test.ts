@@ -2,9 +2,11 @@ import { describe, expect, expectTypeOf, test } from "vitest";
 
 import { ISSUES } from "#test/house-rules";
 
-import type { HouseRuleName, HouseRules } from "./house-rules-config.ts";
-
-import { readHouseRules } from "./house-rules-config.ts";
+import {
+  type HouseRuleName,
+  type HouseRules,
+  readHouseRules,
+} from "./house-rules-config.ts";
 
 /** Why `readHouseRules` refuses `issue-links` without a usable `url`. */
 const ISSUE_LINKS_REASON =

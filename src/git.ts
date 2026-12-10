@@ -11,9 +11,12 @@
  *   readers in `git-paths.ts`, and the readers of a file's text at a commit
  *   in `git-blobs.ts`.
  */
-import type { ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 
-import { execFileSync, spawnSync } from "node:child_process";
+import {
+  execFileSync,
+  type ExecFileSyncOptionsWithStringEncoding,
+  spawnSync,
+} from "node:child_process";
 
 import type { Outcome } from "./outcome.ts";
 
@@ -152,6 +155,7 @@ const UNKNOWN_HASH = "(hash unknown)";
 export function checkCommittable(params: {
   /** The files' paths, relative to the repo root. @example ["kb/a.md"] */
   filePaths: readonly string[];
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<undefined> {
@@ -192,8 +196,10 @@ export function checkCommittable(params: {
 export function commitFiles(params: {
   /** The files' paths, relative to the repo root. @example ["kb/a.md"] */
   filePaths: readonly string[];
+
   /** The commit message. @example "docs: 📝 add a record" */
   message: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): CommitResult {
@@ -345,6 +351,7 @@ export function mergeFile(params: {
       "merge-file",
       "--stdout",
       "--quiet",
+
       // As merge-ort diffs, so a body merges as git's own merge would.
       "--diff-algorithm=histogram",
       `--marker-size=${String(markerSize)}`,
@@ -358,6 +365,7 @@ export function mergeFile(params: {
       basePath,
       theirsPath,
     ],
+
     // Unbounded, as for every other git call: a merge's output is the file.
     { cwd, maxBuffer: Infinity, stdio: ["ignore", "pipe", "pipe"] }
   );
@@ -421,6 +429,7 @@ export function readBaseRef(repoRoot: string): string {
 export function readConfigValue(params: {
   /** The config key. @example "merge.okf.driver" */
   key: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string | undefined {
@@ -509,6 +518,7 @@ export function runGit(params: {
 
   /** What to write to its stdin, closed without it. @example "1a2b3c4d…" */
   input?: string | undefined;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): string {
@@ -555,8 +565,10 @@ export function tryGit(
 export function writeConfigValue(params: {
   /** The config key. @example "merge.okf.driver" */
   key: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
   /** The value to set. @example "okf sign-off stamps" */
   value: string;
 }): Outcome<undefined> {

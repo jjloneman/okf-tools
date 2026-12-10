@@ -55,6 +55,7 @@ describe("runHook when git can't place a source's commits", () => {
 
     // Then - the failure, as a note the agent needn't fix
     expect(answer.isOk).toBe(true);
+
     expect(
       answer.isOk && answer.value !== undefined
         ? (JSON.parse(answer.value) as unknown)

@@ -1,7 +1,11 @@
 import type { Outcome } from "../outcome.ts";
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
-import { findBundleFlagProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findBundleFlagProblem,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** Which records `okf status` lists; with none, it lists them all. */
 export type StatusFilter = (typeof STATUS_FILTERS)[number];

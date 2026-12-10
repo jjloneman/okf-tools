@@ -1,9 +1,8 @@
 import type { ExitCode } from "../exit-codes.ts";
-import type { CommandParams } from "./context.ts";
 
 import { runIndex } from "../index-command.ts";
 import { INDEX_USAGE, parseIndexArgs } from "../options/index-command.ts";
-import { buildBundleContext } from "./context.ts";
+import { buildBundleContext, type CommandParams } from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
 /**

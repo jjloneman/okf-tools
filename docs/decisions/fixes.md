@@ -31,8 +31,8 @@ sources:
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:37Z }
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # What okf check --fix fixes, and how it writes

@@ -10,13 +10,12 @@ import {
   readSubject,
 } from "#test/source-history";
 
-import type { HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
 import { revokeRecord } from "./frontmatter/revoke.ts";
 import { listPathChanges } from "./git-history.ts";
-import { readWorkingTree } from "./git-renames.ts";
+import { type HeadChanges, readWorkingTree } from "./git-renames.ts";
 import { listRestampCommits } from "./restamp-commits.ts";
 import { readSignOffDiff } from "./sign-off-diff.ts";
 import { readSourcePaths } from "./source-rules.ts";
@@ -219,6 +218,7 @@ describe("listRestampCommits", () => {
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
     repo.commitAll("add the record");
+
     repo.write(
       "kb/a.md",
       CITING.replace(
@@ -226,6 +226,7 @@ describe("listRestampCommits", () => {
         "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
       )
     );
+
     repo.commitAll("sign the record off");
 
     // When - listing its re-stamps
@@ -264,9 +265,11 @@ describe("listRestampCommits", () => {
 
     // Then - okf diff's sign-off is the one okf check counts, not the move
     expect(diff).toMatchObject({ isOk: true, value: { kind: "diff" } });
+
     expect(listed.stamps).toStrictEqual(
       new Map([["kb/b.md", ["add the record", "sign the record off"]]])
     );
+
     expect(
       diff.isOk && diff.value.kind === "diff"
         ? readSubject({ hash: diff.value.shortHash, repo })
@@ -298,6 +301,7 @@ describe("listRestampCommits", () => {
 
     // Then - only the commit that added it
     expect(repo.read("kb/a.md")).not.toContain("verified");
+
     expect(listed.stamps).toStrictEqual(
       new Map([["kb/a.md", ["add the record"]]])
     );
@@ -333,10 +337,12 @@ describe("listRestampCommits", () => {
       const verified =
         "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }, { by: human:a, at: 2026-10-03T15:00:00Z }, { by: human:b, at: 2026-10-04T15:00:00Z }]";
       repo.write("src/a.ts", "a\n");
+
       repo.write(
         "kb/a.md",
         CITING.replace("sources:", `${verified}\nsources:`)
       );
+
       repo.commitAll("add the record");
       repo.write("kb/a.md", CITING.replace("sources:", `${edited}\nsources:`));
       repo.commitAll("edit the sign-offs");
@@ -362,6 +368,7 @@ describe("listRestampCommits", () => {
     // Given - a record signed off, then re-stamped and its sign-off taken
     // out in one commit
     repo.write("src/a.ts", "a\n");
+
     repo.write(
       "kb/a.md",
       CITING.replace(
@@ -369,6 +376,7 @@ describe("listRestampCommits", () => {
         "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
       )
     );
+
     repo.commitAll("add the record");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
     repo.commitAll("re-stamp and revoke");
@@ -386,6 +394,7 @@ describe("listRestampCommits", () => {
     // Given - a record signed off, then its sign-off taken out, not
     // committed yet
     repo.write("src/a.ts", "a\n");
+
     repo.write(
       "kb/a.md",
       CITING.replace(
@@ -393,6 +402,7 @@ describe("listRestampCommits", () => {
         "verified: [{ by: human:a, at: 2026-10-02T15:00:00Z }]\nsources:"
       )
     );
+
     repo.commitAll("add the record");
     repo.write("kb/a.md", CITING);
 
@@ -427,6 +437,7 @@ describe("listRestampCommits", () => {
     // Then - only the commit that added it, since the merge gained no
     // sign-off against main
     expect(repo.read("kb/a.md")).toBe(`${CITING}\nMore.\n`);
+
     expect(listed.stamps).toStrictEqual(
       new Map([["kb/a.md", ["add the record"]]])
     );
@@ -452,6 +463,7 @@ describe("listRestampCommits", () => {
 
     // Then - the side branch's re-stamp, since the merge only took it
     expect(repo.read("kb/a.md")).toBe(`${restamped}\nMore.\n`);
+
     expect(listed.stamps).toStrictEqual(
       new Map([["kb/a.md", ["add the record", "re-stamp the record"]]])
     );
@@ -462,18 +474,22 @@ describe("listRestampCommits", () => {
     // only the side's edit to the record
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
+
     commitAtTime({
       at: "2026-10-01T16:00:00Z",
       message: "add the record",
       repo,
     });
+
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
+
     commitAtTime({
       at: "2026-10-03T16:00:00Z",
       message: "re-stamp the record",
       repo,
     });
+
     repo.git("switch", "--quiet", "main");
     repo.write("notes.txt", "main\n");
     commitAtTime({ at: "2026-10-02T15:00:00Z", message: "edit main", repo });
@@ -493,18 +509,22 @@ describe("listRestampCommits", () => {
     // uncommitted and re-stamped again
     repo.write("src/a.ts", "a\n");
     repo.write("kb/a.md", CITING);
+
     commitAtTime({
       at: "2026-10-01T16:00:00Z",
       message: "add the record",
       repo,
     });
+
     repo.git("switch", "--quiet", "-c", "side");
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
+
     commitAtTime({
       at: "2026-10-03T16:00:00Z",
       message: "re-stamp the record",
       repo,
     });
+
     repo.git("switch", "--quiet", "main");
     repo.write("notes.txt", "main\n");
     commitAtTime({ at: "2026-10-02T15:00:00Z", message: "edit main", repo });
@@ -603,6 +623,7 @@ describe("listRestampCommits", () => {
       // Given - a committed record whose stamp can't be read, then edited
       // and left uncommitted
       repo.write("src/a.ts", "export {};\n");
+
       repo.write(
         "kb/a.md",
         record([
@@ -611,11 +632,13 @@ describe("listRestampCommits", () => {
           ...committed,
         ])
       );
+
       commitAtTime({
         at: "2026-10-02T15:00:00Z",
         message: "add the record",
         repo,
       });
+
       repo.write(
         "kb/a.md",
         record([
@@ -643,17 +666,21 @@ describe("listRestampCommits", () => {
     // again with a later generated, left uncommitted
     repo.write("src/a.ts", "export {};\n");
     repo.write("kb/a.md", CITING);
+
     commitAtTime({
       at: "2026-10-02T15:00:00Z",
       message: "add the record",
       repo,
     });
+
     repo.git("rm", "--quiet", "--", "kb/a.md");
+
     commitAtTime({
       at: "2026-10-02T16:00:00Z",
       message: "remove the record",
       repo,
     });
+
     repo.write("kb/a.md", CITING.replace("2026-10-01", "2026-10-03"));
 
     // When - listing its re-stamps

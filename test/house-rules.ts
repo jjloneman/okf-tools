@@ -4,13 +4,15 @@
  */
 import path from "node:path";
 
-import type { CheckReport } from "../src/check-engine.ts";
 import type { HouseRules } from "../src/house-rules-config.ts";
-import type { IndexLister } from "../src/index-nearest.ts";
 
-import { buildCheckReport, readCheckedFile } from "../src/check-engine.ts";
+import {
+  buildCheckReport,
+  type CheckReport,
+  readCheckedFile,
+} from "../src/check-engine.ts";
 import { buildHouseRules } from "../src/house-rules.ts";
-import { buildIndexLister } from "../src/index-nearest.ts";
+import { buildIndexLister, type IndexLister } from "../src/index-nearest.ts";
 import { concept } from "./repo.ts";
 
 /** The issue URL the `issue-links` tests name. */

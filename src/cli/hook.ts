@@ -1,10 +1,7 @@
-import type { ExitCode } from "../exit-codes.ts";
-import type { Output } from "../output.ts";
-
-import { EXIT_CODES } from "../exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "../exit-codes.ts";
 import { runHook } from "../hook.ts";
 import { HOOK_USAGE, parseHookArgs } from "../options/hook.ts";
-import { describeError, toTerminalLine } from "../output.ts";
+import { describeError, type Output, toTerminalLine } from "../output.ts";
 import { answerRefusal } from "./run-command.ts";
 
 /** The process's stdin as a stream of bytes, or a test's stand-in for it. */

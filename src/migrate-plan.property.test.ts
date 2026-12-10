@@ -16,9 +16,7 @@ import fc from "fast-check";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import type { PlannedFile } from "./migrate-plan.ts";
-
-import { planBundle } from "./migrate-plan.ts";
+import { planBundle, type PlannedFile } from "./migrate-plan.ts";
 
 /** A piece of a record's text: kept as it is, or a path the plan may rewrite. */
 type Piece =
@@ -301,15 +299,20 @@ describe("planBundle", () => {
           records,
         });
 
-        // Then - refused only over a path field that names two files, and
-        // otherwise every path names its file from its own folder, all else
-        // kept
-        if (plan.state === "refused") {
-          expect(plan.notes.some((note) => note.level === "blocked")).toBe(
-            true
-          );
-          expect(plan.changes).toStrictEqual([]);
+        /*
+         * Then - refused only over a path field that names two files, and
+         * otherwise every path names its file from its own folder, all else
+         * kept
+         */
+        const isRefused = plan.state === "refused";
 
+        expect(
+          !isRefused || plan.notes.some((note) => note.level === "blocked")
+        ).toBe(true);
+
+        expect(isRefused ? plan.changes : []).toStrictEqual([]);
+
+        if (plan.state === "refused") {
           return;
         }
 
@@ -327,6 +330,7 @@ describe("planBundle", () => {
           expect(read).toMatchObject({ isOk: true });
 
           const fileDir = path.posix.dirname(model.filePath);
+
           // A path that already names a file from its own folder is kept,
           // since it means the same under both versions.
           const targets = model.pieces.flatMap((piece) => {

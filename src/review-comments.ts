@@ -26,23 +26,29 @@ import type {
   CheckSeverity,
   FindingSource,
 } from "./check-engine.ts";
-import type { ExitCode } from "./exit-codes.ts";
-import type { Fetch, GitHubClient, GitHubTarget } from "./github-client.ts";
 import type { ChangedFiles } from "./github-files.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Output } from "./output.ts";
-import type { ReviewAction, ReviewThread } from "./review-plan.ts";
 
 import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
 import { formatAnnotation } from "./check.ts";
 import { listSigners } from "./config.ts";
 import { readDraftFacts } from "./draft-facts.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
-import { createGitHubClient } from "./github-client.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import {
+  createGitHubClient,
+  type Fetch,
+  type GitHubClient,
+  type GitHubTarget,
+} from "./github-client.ts";
 import { readRepoText } from "./github-contents.ts";
 import { readArray, readPath } from "./json.ts";
-import { describeError, toTerminalLine } from "./output.ts";
-import { planReviewComments, readReviewThread } from "./review-plan.ts";
+import { describeError, type Output, toTerminalLine } from "./output.ts";
+import {
+  planReviewComments,
+  readReviewThread,
+  type ReviewAction,
+  type ReviewThread,
+} from "./review-plan.ts";
 import {
   findSignOffComment,
   planSignOffComment,
@@ -288,6 +294,7 @@ async function applyAction(params: {
       `Couldn't post a review comment on ${action.finding.path}, so it's an annotation instead: ${outcome.reason}`
     )
   );
+
   output.data(formatAnnotation(action.finding));
 
   return false;

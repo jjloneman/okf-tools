@@ -1,12 +1,18 @@
 import type { HookInput } from "./cli/hook.ts";
-import type { ExitCode } from "./exit-codes.ts";
-import type { ParsedCommand } from "./options/index.ts";
-import type { Output, Program } from "./output.ts";
 
 import { answerRefusal } from "./cli/run-command.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
-import { OKF_USAGE, parseCommand } from "./options/index.ts";
-import { createOutput, describeError } from "./output.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import {
+  OKF_USAGE,
+  parseCommand,
+  type ParsedCommand,
+} from "./options/index.ts";
+import {
+  createOutput,
+  describeError,
+  type Output,
+  type Program,
+} from "./output.ts";
 import { formatVersion } from "./version.ts";
 
 /** What a run of the CLI is given by the process that starts it. */

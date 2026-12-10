@@ -5,7 +5,6 @@
  * - Split in two, so the interactive mode can show the plan and ask before
  *   anything is written.
  */
-import type { Candidate, RecordEdit } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
 import type { UncommittedSignOffs } from "./uncommitted-sign-offs.ts";
 
@@ -13,8 +12,10 @@ import { checkCommittable, commitFiles, toPathKey } from "./git.ts";
 import { describeError } from "./output.ts";
 import {
   buildCommitMessage,
+  type Candidate,
   currentTimestamp,
   prepareEdits,
+  type RecordEdit,
 } from "./records.ts";
 import { writeRecords } from "./repo-write.ts";
 import { isRecordUnchanged } from "./repo.ts";

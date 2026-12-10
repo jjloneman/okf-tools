@@ -15,12 +15,18 @@
  *   source rules, so a rename with any change, one in a merge, or one git
  *   wasn't told of counts as before: the commit that added the record.
  */
-import type { FileCommit, PathChanges } from "./git-history.ts";
-import type { ExactRename, HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { listFileCommits } from "./git-history.ts";
-import { listCommitRenames } from "./git-renames.ts";
+import {
+  type FileCommit,
+  listFileCommits,
+  type PathChanges,
+} from "./git-history.ts";
+import {
+  type ExactRename,
+  type HeadChanges,
+  listCommitRenames,
+} from "./git-renames.ts";
 
 /** A commit that changed a record, with where the record was. */
 export type LineageCommit = {
@@ -128,15 +134,19 @@ export function readRecordLineages(params: {
     failures.push(
       `Couldn't tell which commits re-stamped or signed off ${record}: ${reason}`
     );
+
     lineages.delete(record);
   };
   const follow = (where: {
     /** The commit to read the path's history from. @example "HEAD" */
     from: string;
+
     /** Where the record's commits go. @example `[]` */
     lineage: LineageCommit[];
+
     /** The path it came from. @example "kb/old/a.md" */
     path: string;
+
     /** The record's path now. @example "kb/a.md" */
     record: string;
   }): Segment[] => {

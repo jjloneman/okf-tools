@@ -5,21 +5,13 @@
 import { DateTime } from "luxon";
 import { isNode, isScalar, isSeq } from "yaml";
 
-import type { Frontmatter } from "./shared.ts";
-import type {
-  RecordStatus,
-  Timestamp,
-  TrustTier,
-  Verification,
-  VerifyRecordParams,
-} from "./types.ts";
-
 import {
   describeYamlErrors,
   ENTRY_KEYS,
   findFenceProblem,
   findLatestIndex,
   findOwnEntry,
+  type Frontmatter,
   FRONTMATTER_KEYS,
   isNullScalar,
   isRecordStatus,
@@ -33,7 +25,14 @@ import {
   splitFrontmatter,
   toSeconds,
 } from "./shared.ts";
-import { TRUST_TIERS } from "./types.ts";
+import {
+  type RecordStatus,
+  type Timestamp,
+  TRUST_TIERS,
+  type TrustTier,
+  type Verification,
+  type VerifyRecordParams,
+} from "./types.ts";
 
 /** What `readRecordSummary` needs: the record, and whose sign-off counts. */
 export type ReadRecordSummaryParams = Pick<

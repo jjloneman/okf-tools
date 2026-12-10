@@ -11,32 +11,34 @@
  * - Nothing here touches the file system; the clock is read only through
  *   `read.ts`, to tell whether another signer's sign-off is still current.
  */
-import type { Document, YAMLSeq } from "yaml";
 
-import { isMap, isScalar, isSeq } from "yaml";
+import { type Document, isMap, isScalar, isSeq, type YAMLSeq } from "yaml";
 
-import type { RecordVerification, TextEdit } from "./edit.ts";
-import type { FieldsPlan } from "./fields.ts";
-import type { Entry } from "./layout.ts";
-import type { Frontmatter, Placed, TextParams } from "./shared.ts";
-
-import { applyEdits, writeScalar } from "./edit.ts";
-import { parseRecord, removeLines } from "./fields.ts";
-import { readEditableLayout, readEntries } from "./layout.ts";
+import {
+  applyEdits,
+  type RecordVerification,
+  type TextEdit,
+  writeScalar,
+} from "./edit.ts";
+import { type FieldsPlan, parseRecord, removeLines } from "./fields.ts";
+import { type Entry, readEditableLayout, readEntries } from "./layout.ts";
 import { compareMeaning, findAmbiguity } from "./meaning.ts";
 import { isHeldSignOff, readLatestByActor, readTrustTimes } from "./read.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
   findLineEnd,
+  type Frontmatter,
   FRONTMATTER_KEYS,
   isPlaced,
   isSignersBy,
   parseFrontmatter,
+  type Placed,
   readContentEnd,
   readLineStart,
   readNodeEnd,
   readString,
   resolveAlias,
+  type TextParams,
 } from "./shared.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS } from "./types.ts";
 

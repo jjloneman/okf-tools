@@ -1,7 +1,11 @@
 import type { MigrateMode } from "../migrate.ts";
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
 
-import { findBundlesProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findBundlesProblem,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** The flags an `okf migrate` run was given. */
 export type MigrateOptions = {

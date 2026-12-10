@@ -378,6 +378,7 @@ function answer(params: {
     query.includes("createCommitOnBranch")
   ) {
     route = COMMIT;
+
     harness.commits.push(
       readPath({ keys: ["variables", "input"], value: parsed })
     );

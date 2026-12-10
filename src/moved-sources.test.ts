@@ -7,10 +7,9 @@ import { useTestRepo } from "#test/repo";
 import { CITING, CITING_NEW } from "#test/source-history";
 
 import type { UnseenCommits } from "./check-engine.ts";
-import type { MoveCandidate } from "./moved-sources.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
-import { markMovedModules } from "./moved-sources.ts";
+import { markMovedModules, type MoveCandidate } from "./moved-sources.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -98,11 +97,13 @@ describe("markMovedModules", () => {
         "[{ resource: ../src/a.ts }, { resource: ../src/b.ts }, { resource: ../src/c.ts }]"
       )
     );
+
     repo.commitAll("add the record");
     mkdirSync(path.join(repo.root, "src/lib"));
 
     for (const name of names) {
       repo.git("mv", `src/${name}.ts`, `src/lib/${name}.ts`);
+
       repo.write(
         `src/lib/${name}.ts`,
         `import { x } from "../x.ts";\n\nexport const ${name} = x;\n`
@@ -118,6 +119,7 @@ describe("markMovedModules", () => {
     expect(renamed.get("kb/a.md")).toStrictEqual(
       names.map((name) => `src/${name}.ts -> src/lib/${name}.ts`)
     );
+
     expect(moved.get("kb/a.md")).toStrictEqual(
       names.map((name) => `src/${name}.ts`)
     );
@@ -214,6 +216,7 @@ describe("markMovedModules", () => {
     repo.write("src/x.ts", "export const x = 1;\n");
     repo.write("src/a.ts", MODULE);
     repo.write("src/b.ts", "export const b = 2;\n");
+
     repo.write(
       "kb/a.md",
       CITING.replace(
@@ -221,6 +224,7 @@ describe("markMovedModules", () => {
         "[{ resource: ../src/a.ts }, { resource: ../src/b.ts }]"
       )
     );
+
     repo.commitAll("add the record");
     mkdirSync(path.join(repo.root, "src/lib"));
     repo.git("mv", "src/a.ts", "src/lib/a.ts");
@@ -236,6 +240,7 @@ describe("markMovedModules", () => {
       "src/a.ts -> src/lib/a.ts",
       "src/b.ts -> src/lib/b.ts",
     ]);
+
     expect(moved.get("kb/a.md")).toStrictEqual(["src/a.ts"]);
   });
 
@@ -246,6 +251,7 @@ describe("markMovedModules", () => {
     repo.write("src/a.ts", MODULE);
     repo.write("src/b.ts", "export const b = 2;\n");
     repo.write("src/z.ts", "export const z = 3;\n");
+
     repo.write(
       "kb/a.md",
       CITING.replace(
@@ -253,6 +259,7 @@ describe("markMovedModules", () => {
         "[{ resource: ../src/a.ts }, { resource: ../src/b.ts }]"
       )
     );
+
     repo.commitAll("add the record");
     mkdirSync(path.join(repo.root, "src/lib"));
     repo.git("mv", "src/a.ts", "src/lib/a.ts");
@@ -270,6 +277,7 @@ describe("markMovedModules", () => {
       "src/a.ts -> src/lib/a.ts",
       "src/b.ts -> src/lib/b.ts",
     ]);
+
     expect(moved.get("kb/a.md")).toStrictEqual(["src/a.ts"]);
   });
 
@@ -282,6 +290,7 @@ describe("markMovedModules", () => {
     repo.commitAll("add the record");
     repo.write("src/n.ts", MODULE);
     repo.commitAll("add n");
+
     repo.write(
       "kb/a.md",
       CITING.replace(
@@ -310,11 +319,17 @@ describe("markMovedModules", () => {
     });
 
     // Then - git's reason, and nothing marked
+    const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
+    const change = String.raw` moved with only their imports changed:`;
+    const cause = String.raw` Couldn't list the files moved since 0{40}:`;
+    const fallback = String.raw` .+; T007 and T008 report them as before\.$`;
+
     expect(failures).toStrictEqual([
       expect.stringMatching(
-        /^Couldn't tell which sources of kb\/a\.md moved with only their imports changed: Couldn't list the files moved since 0{40}: .+; T007 and T008 report them as before\.$/su
+        new RegExp(String.raw`${question}${change}${cause}${fallback}`, "su")
       ),
     ]);
+
     expect(unseen).toStrictEqual(new Map());
   });
 
@@ -340,6 +355,7 @@ describe("markMovedModules", () => {
     expect(failures).toStrictEqual([
       "Couldn't tell which sources of kb/a.md moved with only their imports changed: fatal: broken; T007 and T008 report them as before.",
     ]);
+
     expect(unseen).toStrictEqual(new Map());
   });
 

@@ -3,14 +3,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import type { FakeAnswer, FakeCalls } from "#test/sign-off";
-
 import { useCli } from "#test/cli";
 import { draftRecord } from "#test/repo";
 import {
   COMMIT,
   contentsRoute,
   createFakeFetch,
+  type FakeAnswer,
+  type FakeCalls,
   fileAnswer,
   GRAPHQL,
   MAIN_BRANCH,
@@ -110,6 +110,7 @@ describe("run as okf sign-off", () => {
         sender: { login: "jj" },
       })
     );
+
     vi.stubEnv("GITHUB_API_URL", "https://api.github.com");
     vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
     vi.stubEnv("GITHUB_EVENT_PATH", eventFile);
@@ -127,9 +128,11 @@ describe("run as okf sign-off", () => {
 
     // Then - the record signed off as the signer's actor, in one commit, and the clone untouched
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toContain(
       "[okf] 1 signed off as human:jjloneman in c0ff, 0 refused."
     );
+
     expect(calls.commits).toHaveLength(1);
 
     const additions = readPath({
@@ -144,6 +147,7 @@ describe("run as okf sign-off", () => {
     expect(Buffer.from(String(contents), "base64").toString("utf8")).toContain(
       "verified: { by: human:jjloneman"
     );
+
     expect(repo.git("status", "--porcelain")).toBe("");
   });
 });

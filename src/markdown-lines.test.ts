@@ -31,6 +31,7 @@ describe("readMarkdownLines", () => {
         raw: "Done.",
       },
     ]);
+
     expect(text.slice(26, 35)).toBe("See `#1`.");
   });
 
@@ -96,6 +97,7 @@ describe("readMarkdownLines", () => {
     expect(lines.map(({ inline, raw }) => inline === raw)).toStrictEqual(
       expected.map(() => true)
     );
+
     expect(lines.map(({ isInOpenTag }) => isInOpenTag)).toStrictEqual(expected);
   });
 

@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { DraftFacts } from "./draft-facts.ts";
-
-import { readDraftFacts } from "./draft-facts.ts";
+import { type DraftFacts, readDraftFacts } from "./draft-facts.ts";
 
 /** Every fact `T001` can give, as a drafts file holds them. */
 const FACTS: DraftFacts = {

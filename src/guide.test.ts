@@ -51,6 +51,7 @@ describe("okf guide", () => {
 
     // Then - the usage, prefixed like any other line
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.join("\n")).toBe(
       GUIDE_USAGE.replaceAll(/^/gmu, "[okf] ").replaceAll(/ $/gmu, "")
     );
@@ -63,9 +64,11 @@ describe("okf guide", () => {
     // Then - why, then the usage, on stderr
     expect(code).toBe(EXIT_CODES.failure);
     expect(infos).toStrictEqual([]);
+
     expect(errors.join("\n")).toContain(
       "[okf] okf guide takes no paths, but was given docs."
     );
+
     expect(errors.join("\n")).toContain("[okf] usage: okf guide");
   });
 });
@@ -97,9 +100,11 @@ describe("GUIDE", () => {
     expect(RECORD_RULES).toContain(`changes ${exception}, re-stamp it`);
     expect(RECORD_RULES).toContain("A reorder of `sources` keeps");
     expect(RECORD_RULES).toContain("A reorder of the top-level keys, such as");
+
     expect(RECORD_RULES).toContain(
       "A path in `sources` that follows its file's rename with no change keeps"
     );
+
     expect(TAG_RULES).toContain(`apart from ${RESTAMP_OTHER_EDITS}.`);
     expect(GUIDE).toContain(`one that changes ${exception}, in the same`);
   });

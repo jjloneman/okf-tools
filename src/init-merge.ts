@@ -6,17 +6,16 @@
  * - The lines are planned with the other files, so a refusal writes nothing;
  *   the git config is set after every file is written.
  */
-import type { ExitCode } from "./exit-codes.ts";
-import type { GitattributesProblem } from "./gitattributes.ts";
 import type { MergeSetting } from "./merge-config.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 
 import { readOkfConfig, selectBundleDirs } from "./config.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { writeConfigValue } from "./git.ts";
 import {
   GITATTRIBUTES_PATH,
+  type GitattributesProblem,
   judgeGitattributes,
   writeGitattributes,
 } from "./gitattributes.ts";
@@ -32,6 +31,7 @@ import { resolveBundleDirs } from "./repo-paths.ts";
 export function checkGitattributes(params: {
   /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): boolean {
@@ -119,6 +119,7 @@ export function checkSettings(params: {
       output.info(`This clone's ${key} is up to date.`);
     } else {
       isCurrent = false;
+
       output.error(
         current === undefined
           ? `This clone has no ${key}, so git can't run okf merge-driver; run okf init to set it.`

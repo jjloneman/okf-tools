@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import type { CommandFlags } from "./shared.ts";
-
 import {
+  type CommandFlags,
   findBundleFlagProblem,
   findBundlesProblem,
   findNoPathsProblem,

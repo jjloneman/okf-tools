@@ -88,12 +88,14 @@ describe("readSignOffDiff", () => {
     const signOff = writeAndCommit(
       verifiedRecord({ by: VERIFIED_BY, title: "A" })
     );
+
     writeAndCommit(
       verifiedRecord({ by: VERIFIED_BY, title: "A" }).replace(
         "Body text.",
         "Committed edit."
       )
     );
+
     repo.write(
       FILE_PATH,
       verifiedRecord({ by: VERIFIED_BY, title: "A" }).replace(
@@ -158,10 +160,12 @@ describe("readSignOffDiff", () => {
     repo.git("branch", "edit");
     repo.write(FILE_PATH, signedAt("2026-10-02T13:30:00Z"));
     repo.git("add", "--all");
+
     execFileSync("git", ["commit", "--quiet", "-m", "sign a"], {
       cwd: repo.root,
       env: { ...process.env, GIT_COMMITTER_DATE: "2026-01-01T00:00:00Z" },
     });
+
     const signOff = repo.git("rev-parse", "--short", "HEAD").trim();
     repo.git("checkout", "--quiet", "edit");
     writeAndCommit(draftRecord("A").replace("Body text.", "Branch edit."));
@@ -218,6 +222,7 @@ describe("readSignOffDiff", () => {
     writeAndCommit(signedAt(SIGNED_AT).replace("Body", "Edited"));
     repo.git("mv", FILE_PATH, MOVED_PATH);
     repo.commitAll("move");
+
     repo.write(
       MOVED_PATH,
       repo.read(MOVED_PATH).replace("Edited text.", "Edited text.\n\nMore.")
@@ -228,6 +233,11 @@ describe("readSignOffDiff", () => {
 
     // Then - from the sign-off at the old path, as one rename with both
     // edits
+    const from = String.raw`rename from docs\/decisions\/a\.md\n`;
+    const to = String.raw`rename to docs\/decisions\/c\.md\n`;
+    const removed = String.raw`[\s\S]*-Body text\.\n`;
+    const added = String.raw`\+Edited text\.\n\+\n\+More\.`;
+
     expect(result).toStrictEqual({
       isOk: true,
       value: {
@@ -235,7 +245,7 @@ describe("readSignOffDiff", () => {
         movedFrom: FILE_PATH,
         shortHash: signOff,
         text: expect.stringMatching(
-          /rename from docs\/decisions\/a\.md\nrename to docs\/decisions\/c\.md\n[\s\S]*-Body text\.\n\+Edited text\.\n\+\n\+More\./u
+          new RegExp(String.raw`${from}${to}${removed}${added}`, "u")
         ) as unknown,
       },
     });
@@ -329,11 +339,13 @@ describe("readSignOffDiff", () => {
     // sign-off restored by hand
     writeAndCommit(draftRecord("A"));
     const signOff = writeAndCommit(signedAt(SIGNED_AT));
+
     writeAndCommit(
       draftRecord("A")
         .replace("2026-10-01T15:00:00Z", "2026-10-05T15:00:00Z")
         .replace("Body text.", "Regenerated.")
     );
+
     writeAndCommit(
       regenerated(SIGNED_AT).replace("Body text.", "Regenerated.")
     );
@@ -541,9 +553,11 @@ describe("readSignOffDiff", () => {
   });
 
   test("shows a record whole when a carriage return in it precedes rename from", () => {
-    // Given - a signed record whose body holds a lone carriage return before
-    // "rename from", moved, edited, and out of git's index, so git can't pair
-    // the two paths
+    /*
+     * Given - a signed record whose body holds a lone carriage return before
+     * "rename from", moved, edited, and out of git's index, so git can't pair
+     * the two paths
+     */
     writeAndCommit(draftRecord("A"));
     const signOff = writeAndCommit(
       signedAt(SIGNED_AT).replace("Body text.", "x\rrename from y")
@@ -610,6 +624,7 @@ describe("readSignOffDiff", () => {
     // Given - a signed record whose committed blob is gone
     writeAndCommit(signedAt("2026-10-02T13:30:00Z"));
     const blob = repo.git("rev-parse", `HEAD:${FILE_PATH}`).trim();
+
     rmSync(
       path.join(repo.root, ".git", "objects", blob.slice(0, 2), blob.slice(2)),
       { force: true }
@@ -633,6 +648,7 @@ describe("readSignOffDiff", () => {
     const blob = repo.git("rev-parse", `HEAD:${FILE_PATH}`).trim();
     writeAndCommit(signedAt("2026-10-02T13:30:00Z"));
     const parent = repo.git("rev-parse", "HEAD^").trim();
+
     rmSync(
       path.join(repo.root, ".git", "objects", blob.slice(0, 2), blob.slice(2)),
       { force: true }

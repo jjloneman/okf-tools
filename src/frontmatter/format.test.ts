@@ -2,9 +2,12 @@ import { describe, expect, test } from "vitest";
 
 import { record } from "#test/records";
 
-import type { FormatRecordParams } from "./format.ts";
-
-import { checkFormatted, formatRecord, orderKeyNames } from "./format.ts";
+import {
+  checkFormatted,
+  formatRecord,
+  type FormatRecordParams,
+  orderKeyNames,
+} from "./format.ts";
 import { parseFrontmatter } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";
 

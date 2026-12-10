@@ -9,21 +9,20 @@
 import path from "node:path";
 import { isScalar } from "yaml";
 
-import type {
-  BundleHit,
-  CheckedBundle,
-  CheckedFile,
-  RuleHit,
+import {
+  type BundleHit,
+  type CheckedBundle,
+  type CheckedFile,
+  readNodeLine,
+  type RuleHit,
 } from "./check-engine.ts";
-import type { ParsedFile } from "./spec-readers.ts";
-
-import { readNodeLine } from "./check-engine.ts";
 import { readTimestamp } from "./frontmatter/shared.ts";
 import { decodePath, hasScheme, maskFences, splitLines } from "./markdown.ts";
 import {
   isBlank,
   isDateOnly,
   isValidTimestamp,
+  type ParsedFile,
   readFootnotes,
   readLinkTargets,
   readParsed,
@@ -39,8 +38,24 @@ const ACTOR = /^(?:[^\s/:]+\/\S+|[A-Za-z][\d+.A-Za-z-]*:\S+)$/u;
  * A plain scalar YAML 1.2's core schema reads as a number or a boolean, not
  * text: what §4 asks producers to quote.
  */
-const CORE_NON_STRING =
-  /^(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][-+]?\d+)?|0o[0-7]+|0x[\dA-Fa-f]+|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)|true|True|TRUE|false|False|FALSE)$/u;
+const CORE_NON_STRING = new RegExp(
+  String.raw`^(?:` +
+    [
+      String.raw`[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][-+]?\d+)?`,
+      String.raw`0o[0-7]+`,
+      String.raw`0x[\dA-Fa-f]+`,
+      String.raw`[-+]?\.(?:inf|Inf|INF)`,
+      String.raw`\.(?:nan|NaN|NAN)`,
+      String.raw`true`,
+      String.raw`True`,
+      String.raw`TRUE`,
+      String.raw`false`,
+      String.raw`False`,
+      String.raw`FALSE`,
+    ].join("|") +
+    String.raw`)$`,
+  "u"
+);
 
 /** Warn about an actor in neither of §7's forms. */
 export function checkActor(params: {

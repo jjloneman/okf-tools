@@ -32,6 +32,7 @@ describe("run as okf migrate", () => {
 
     // Then - a usage error, with the usage
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors.join("\n")).toMatch(
       /--check writes nothing[\s\S]*usage: okf migrate/u
     );
@@ -43,11 +44,14 @@ describe("run as okf migrate", () => {
       "docs/decisions/index.md",
       '---\nokf_version: "0.2"\ntitle: D\ndescription: D.\n---\n'
     );
+
     repo.write("docs/decisions/a.md", record(["type: Decision"]));
+
     repo.write(
       "docs/decisions/sub/b.md",
       record(["type: Decision", "resource: a.md"])
     );
+
     repo.write("docs/references/index.md", '---\nokf_version: "0.3"\n---\n');
 
     // When - migrating from a folder in the repo
@@ -56,10 +60,12 @@ describe("run as okf migrate", () => {
     // Then - migrated, as okf
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+
     expect(infos).toStrictEqual([
       "[okf] Migrated docs/decisions from OKF v0.2 to v0.3, changing 2 files.",
       "[okf] docs/references is already on OKF v0.3.",
     ]);
+
     expect(repo.read("docs/decisions/sub/b.md")).toBe(
       record(["type: Decision", "resource: ../a.md"])
     );

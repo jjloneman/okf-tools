@@ -3,13 +3,12 @@ import { describe, expect, test } from "vitest";
 import { draftRecord, record, refusedRecord, verifiedRecord } from "#test/repo";
 
 import type { GitHubClient } from "./github-client.ts";
-import type { RepoFile } from "./github-contents.ts";
-import type { SignOffConfig } from "./sign-off-records.ts";
 
-import { toGitBlobId } from "./github-contents.ts";
+import { type RepoFile, toGitBlobId } from "./github-contents.ts";
 import {
   readRecordFiles,
   readSignOffConfig,
+  type SignOffConfig,
   signRecords,
 } from "./sign-off-records.ts";
 
@@ -68,14 +67,18 @@ describe("signRecords", () => {
 
     // Then - both signed as the actor, at the time, with one message
     expect(signed.refused).toStrictEqual([]);
+
     expect(signed.files.map(({ path }) => path)).toStrictEqual([
       "kb/a.md",
       "kb/b.md",
     ]);
+
     expect(signed.files[0]?.text).toContain("status: stable\n");
+
     expect(signed.files[0]?.text).toContain(
       `verified: { by: human:jj, at: ${AT} }`
     );
+
     expect(signed.message).toBe(
       "docs(kb): 📝 verify 2 decision records\n\n- A (a.md)\n- B (b.md)"
     );
@@ -180,6 +183,7 @@ describe("signRecords", () => {
     // Then - refused, saying why, with nothing to commit
     expect(signed.files).toStrictEqual([]);
     expect(signed.message).toBeUndefined();
+
     expect(signed.refused).toStrictEqual([
       {
         path: filePath ?? "kb/a.md",
@@ -338,6 +342,7 @@ describe("readRecordFiles", () => {
       ],
       files: new Map([["kb/a.md", fileOf("a\n")]]),
     });
+
     expect(refs).toStrictEqual(["4c2a", "4c2a", "4c2a"]);
   });
 

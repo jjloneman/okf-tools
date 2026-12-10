@@ -58,6 +58,7 @@ describe("planConfig", () => {
 
     // Then - both in the new text
     expect(planned.bundleDirs).toStrictEqual(["refs"]);
+
     expect(JSON.parse(planned.text ?? "{}")).toMatchObject({
       okf: { bundles: ["refs"], verifiedBy: "human:someone" },
     });

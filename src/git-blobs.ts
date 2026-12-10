@@ -28,6 +28,7 @@ const RENAME_SIMILARITY = "1%";
 export function diffSince(params: {
   /** The commit to diff from, as a hash. @example "1a2b3c4d" */
   commit: string;
+
   /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
 
@@ -82,6 +83,7 @@ export function diffSince(params: {
 export function readCommittedText(params: {
   /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string | undefined> {
@@ -97,8 +99,10 @@ export function readCommittedText(params: {
 export function readTextAt(params: {
   /** The file's path, relative to the repo root. @example "kb/a.md" */
   filePath: string;
+
   /** The commit or ref to read the file at. @example "HEAD" */
   ref: string;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<string | undefined> {

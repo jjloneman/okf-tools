@@ -84,6 +84,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - no commit named
       expect(code).toBe(0);
+
       expect(infos.slice(1)).toStrictEqual([
         `${prefix} would verify docs/decisions/a.md`,
         `${prefix} Dry run: nothing was written.`,
@@ -118,9 +119,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - the refusal a real run gives, and nothing printed as done
       expect(code).toBe(1);
+
       expect(errors).toStrictEqual([
         `${prefix} A merge is in progress, and git won't commit only some files during one; finish or abort it first.\n${prefix} No files changed.`,
       ]);
+
       expect(infos).toStrictEqual([]);
     });
 
@@ -137,6 +140,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - what it would commit, in the conditional
       expect(code).toBe(0);
+
       expect(infos).toStrictEqual([
         `${prefix} would commit docs/decisions/a.md: already verified, not yet committed`,
         `${prefix} would commit docs/decisions/a.md`,
@@ -189,10 +193,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     test("says it would commit a revocation a rejected commit left on disk", async () => {
       // Given - a revocation whose commit a hook rejected
       mkdirSync(path.join(repo.root, "docs/references"), { recursive: true });
+
       repo.write(
         "docs/decisions/b.md",
         verifiedRecord({ by: "human:jjloneman", title: "B" })
       );
+
       repo.commitAll("add b");
       repo.installFailingHook({ output: "hook says no" });
       await runIn(["--yes", "--revoke", "docs/decisions/b.md"]);
@@ -209,6 +215,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - what it would commit, in the conditional
       expect(code).toBe(0);
+
       expect(infos).toStrictEqual([
         `${prefix} would commit docs/decisions/b.md: sign-off already revoked, not yet committed`,
         `${prefix} would commit docs/decisions/b.md`,
@@ -234,6 +241,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - why nothing would be committed
       expect(code).toBe(0);
+
       expect(infos.slice(-3)).toStrictEqual([
         `${prefix} would revoke docs/decisions/b.md`,
         `${prefix} Nothing to commit: HEAD doesn't hold these sign-offs.`,

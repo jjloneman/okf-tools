@@ -8,7 +8,6 @@ import { record, useTestRepo } from "#test/repo";
 import type { RecordSummary } from "./frontmatter/read.ts";
 import type { Candidate } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
-import type { TagsReport } from "./tags.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import {
@@ -16,6 +15,7 @@ import {
   formatTagsText,
   runTags,
   TAGS_SCHEMA_VERSION,
+  type TagsReport,
 } from "./tags.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -158,14 +158,17 @@ describe("runTags", () => {
       "docs/decisions/a.md",
       record(["type: Decision", "tags:", "  - cli", "  - api"])
     );
+
     repo.write(
       "docs/decisions/b.md",
       record(["type: Decision", "tags: [cli]"])
     );
+
     repo.write(
       "docs/decisions/c.md",
       record(["type: Decision", "tags:", "  [", "    api,", "    cli,", "  ]"])
     );
+
     repo.write("docs/decisions/d.md", "---\ntags: [a\n---\n");
 
     // When - listing them
@@ -173,6 +176,7 @@ describe("runTags", () => {
 
     // Then - each tag counted, the broken record skipped
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos.join("\n").split("\n")).toStrictEqual([
       "api (2)",
       "cli (3)",
@@ -180,6 +184,7 @@ describe("runTags", () => {
       "Skipped (1)",
       expect.stringMatching(/^ {2}docs\/decisions\/d\.md: /u),
     ]);
+
     expect(data).toStrictEqual([]);
   });
 
@@ -196,6 +201,7 @@ describe("runTags", () => {
     // Then - one JSON document, in the public shape
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual([]);
+
     expect(JSON.parse(data.join(""))).toStrictEqual({
       schemaVersion: 1,
       skipped: [],

@@ -1,6 +1,4 @@
-import type { ViteUserConfig } from "vitest/config";
-
-import { defineConfig } from "vitest/config";
+import { defineConfig, type ViteUserConfig } from "vitest/config";
 
 /** The test config: what runs, its timeout, and the coverage gate. */
 const CONFIG: ViteUserConfig = defineConfig({

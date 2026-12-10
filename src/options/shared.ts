@@ -1,6 +1,4 @@
-import type { ParseArgsOptionsConfig } from "node:util";
-
-import { parseArgs } from "node:util";
+import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 
 import type { CliOptions } from "./verify.ts";
 

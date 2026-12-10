@@ -174,6 +174,7 @@ describe("okf-verify in a terminal", () => {
           okf: { bundles: [BUNDLE], verifiedBy: VERIFIED_BY },
         })
       );
+
       repo.write(`${BUNDLE}/a.md`, draftRecord("A"));
       repo.write(`${BUNDLE}/b.md`, draftRecord("B"));
       repo.commitAll("add records");

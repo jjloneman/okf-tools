@@ -3,9 +3,11 @@ import { describe, expect, test } from "vitest";
 import { record } from "#test/repo";
 import { BLOB, COMMAND, DRAFT, FACTS } from "#test/review";
 
-import type { CheckFinding } from "./check-engine.ts";
-
-import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
+import {
+  buildCheckReport,
+  type CheckFinding,
+  readCheckedFile,
+} from "./check-engine.ts";
 import { wordComment } from "./review-wording.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
@@ -243,6 +245,7 @@ describe("wordComment", () => {
       "**What to do next** (pick one):",
       "",
     ]);
+
     expect(body.split("\n")[12]).toBe(
       "- **To sign off again,** check the record against [`src/check.ts`](https://d) and `src/old.ts`, then run `okf verify` and push. The next CI run resolves this thread."
     );
@@ -327,9 +330,11 @@ describe("wordComment", () => {
   ])(
     "keeps a reason split by $description in one bullet, defused",
     ({ ending }) => {
-      // Given - a reason that mentions someone, opens a comment, leaves a
-      // line blank, opens a quote, and ends in a line break, as a block
-      // scalar does
+      /*
+       * Given - a reason that mentions someone, opens a comment, leaves a
+       * line blank, opens a quote, and ends in a line break, as a block
+       * scalar does
+       */
       const reason = ["cc @b <!-- x", "", "> [!CAUTION]", ""].join(ending);
       const finding: CheckFinding = { ...DRAFT, draft: { ...FACTS, reason } };
 
@@ -401,6 +406,7 @@ describe("wordComment, with a /okf verify line", () => {
 
     // Then - the block, indented into the step's bullet, before the draft step
     expect(step).toBeGreaterThan(0);
+
     expect(lines.slice(step + 1, step + 6)).toStrictEqual([
       "",
       "  ```text",
@@ -425,6 +431,7 @@ describe("wordComment, with a /okf verify line", () => {
 
     // Then - the block, not indented
     expect(step).toBeGreaterThan(0);
+
     expect(lines.slice(step + 1, step + 5)).toStrictEqual([
       "",
       "```text",

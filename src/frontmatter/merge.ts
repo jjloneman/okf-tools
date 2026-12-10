@@ -18,14 +18,12 @@
  */
 import { isMap, isScalar } from "yaml";
 
-import type { TextEdit } from "./edit.ts";
-import type { FrontmatterKey } from "./shared.ts";
-
-import { applyEdits } from "./edit.ts";
+import { applyEdits, type TextEdit } from "./edit.ts";
 import { parseRecord } from "./fields.ts";
 import {
   findLineEnd,
   FRONTMATTER_KEYS,
+  type FrontmatterKey,
   isPlaced,
   LF,
   readLineStart,
@@ -241,6 +239,7 @@ export function maskStamps(params: MaskStampsParams): MaskedRecord {
         start,
         text: formatPlaceholder({ anchor: above, token }),
       };
+
       edits.push(run);
     }
 

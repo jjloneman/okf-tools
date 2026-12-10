@@ -1,26 +1,27 @@
-import type { ApplyOutcome, DryRunOutcome } from "./apply.ts";
-import type { ExitCode } from "./exit-codes.ts";
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
-import type { Candidate } from "./records.ts";
 import type { RunContext } from "./run-context.ts";
-import type { UncommittedSignOffs } from "./uncommitted-sign-offs.ts";
 
 import {
+  type ApplyOutcome,
   applyVerification,
   describeDirtyPaths,
+  type DryRunOutcome,
   planVerification,
   previewVerification,
 } from "./apply.ts";
-import { EXIT_CODES } from "./exit-codes.ts";
+import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { listDirtyPaths } from "./git-paths.ts";
 import { toPathKey } from "./git.ts";
-import { describeState, needsSignOff } from "./records.ts";
+import { type Candidate, describeState, needsSignOff } from "./records.ts";
 import { orderRecordPaths, resolveRecordPaths } from "./repo-paths.ts";
 import { listBundleChanges, loadCandidate, loadCandidatesAt } from "./repo.ts";
 import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
-import { findUncommittedSignOffs } from "./uncommitted-sign-offs.ts";
+import {
+  findUncommittedSignOffs,
+  type UncommittedSignOffs,
+} from "./uncommitted-sign-offs.ts";
 
 /** The records a run would consider, or why they can't be loaded. */
 type LoadResult =
@@ -126,6 +127,7 @@ export function reportOutcome(params: {
       printEdited();
       printIndexLines();
       output.error(outcome.message);
+
       output.info(
         "Once the commit can go through, run the same command again to commit it."
       );
@@ -143,6 +145,7 @@ export function reportOutcome(params: {
 
     case "dryRun": {
       printPreviews({ files: outcome.edits, say: output.info });
+
       filePaths.forEach((filePath) => {
         output.info(
           `would ${verb === "verified" ? "verify" : "revoke"} ${filePath}`
@@ -274,6 +277,7 @@ function applySelection(params: {
 
   /** Whether `--dry-run` asked to write nothing. @example true */
   isDryRun: boolean;
+
   /** The records chosen to sign off. @example [] */
   selected: readonly Candidate[];
 
@@ -371,6 +375,7 @@ function loadNamed(params: {
    * @example `{ bundleDirs: ["docs/decisions"], … }`
    */
   context: RunContext;
+
   /** The records named on the command line, as typed. @example ["kb/a.md"] */
   recordPaths: readonly string[];
 }): LoadResult {
@@ -418,6 +423,7 @@ function readChosenStatus(params: {
    * @example `{ bundleDirs: ["docs/decisions"], … }`
    */
   context: RunContext;
+
   /** The records chosen to sign off. @example [] */
   selected: readonly Candidate[];
 

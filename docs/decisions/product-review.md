@@ -19,8 +19,8 @@ sources:
     resource: ../../.claude/skills/product-review/SKILL.md
     title: .claude/skills/product-review/SKILL.md, the product review skill
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:39Z }
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How product ideas are found and decided

@@ -3,9 +3,12 @@ import { describe, expect, test } from "vitest";
 import { BLOB, DRAFT, FACTS, reviewThreadNode } from "#test/review";
 
 import type { CheckFinding } from "./check-engine.ts";
-import type { ReviewThread } from "./review-plan.ts";
 
-import { planReviewComments, readReviewThread } from "./review-plan.ts";
+import {
+  planReviewComments,
+  readReviewThread,
+  type ReviewThread,
+} from "./review-plan.ts";
 import { wordComment } from "./review-wording.ts";
 
 /** The head commit the fabricated run checked. */
@@ -190,10 +193,18 @@ describe("planReviewComments", () => {
       "update",
       "resolve",
     ]);
+
     expect(actions[0]).toMatchObject({ commentId: 8 });
+
+    const banner = String.raw`^> ↪️ \*\*Superseded\*\* at \[`;
+    const sha = "`e8da364`";
+    const host = String.raw`\]\(https:\/\/github\.com\/o\/r`;
+    const commit = String.raw`\/pull\/1\/commits\/e8da3644c0b1\)`;
+    const marker = String.raw`[\s\S]*<!-- okf-check: kb%2Fa\.md T001 0 -->$`;
+
     expect(actions[1]).toMatchObject({
       body: expect.stringMatching(
-        /^> ↪️ \*\*Superseded\*\* at \[`e8da364`\]\(https:\/\/github\.com\/o\/r\/pull\/1\/commits\/e8da3644c0b1\)[\s\S]*<!-- okf-check: kb%2Fa\.md T001 0 -->$/u
+        new RegExp(String.raw`${banner}${sha}${host}${commit}${marker}`, "u")
       ) as unknown,
       threadId: "T1",
     });

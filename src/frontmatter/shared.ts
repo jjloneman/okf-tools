@@ -8,10 +8,11 @@
  * - The frontmatter is sliced out by position, so line endings and a byte
  *   order mark are kept as written.
  */
-import type { Alias, Document, Node, Pair, Range, Scalar, YAMLMap } from "yaml";
 
 import { DateTime } from "luxon";
 import {
+  type Alias,
+  type Document,
   isAlias,
   isCollection,
   isMap,
@@ -19,18 +20,23 @@ import {
   isPair,
   isScalar,
   isSeq,
+  type Node,
+  type Pair,
   parseDocument,
+  type Range,
+  type Scalar,
   visit,
+  type YAMLMap,
 } from "yaml";
 
-import type {
-  EntryStyle,
-  RecordStatus,
-  Timestamp,
-  VerifyRecordParams,
+import {
+  ENTRY_STYLES,
+  type EntryStyle,
+  RECORD_STATUSES,
+  type RecordStatus,
+  type Timestamp,
+  type VerifyRecordParams,
 } from "./types.ts";
-
-import { ENTRY_STYLES, RECORD_STATUSES } from "./types.ts";
 
 /** The keys of one `verified` or `generated` entry. */
 export const ENTRY_KEYS = {
@@ -104,6 +110,24 @@ const ENTRY_STYLE_VALUES: ReadonlySet<unknown> = new Set(
 /** The spaces and tabs that start or end a line, if any. */
 const SURROUNDING_BLANKS = /^[\t ]+|[\t ]+$/gu;
 
+/** A four-digit year, month and day, such as `2026-11-11`. */
+const TIMESTAMP_DATE = String.raw`\d{4}-\d{2}-\d{2}`;
+
+/** An hour from 00 to 23, as luxon reads it. */
+const TIMESTAMP_HOUR = String.raw`(?:[01]\d|2[0-3])`;
+
+/** Minutes or seconds, from 00 to 59. */
+const TIMESTAMP_MINUTE = String.raw`[0-5]\d`;
+
+/** The time of day: hours and minutes, then optional seconds with a fraction. */
+const TIMESTAMP_TIME =
+  String.raw`${TIMESTAMP_HOUR}:${TIMESTAMP_MINUTE}` +
+  String.raw`(?::${TIMESTAMP_MINUTE}(?:\.\d+)?)?`;
+
+/** A zone: `Z`, or a signed hours-and-minutes offset. */
+const TIMESTAMP_OFFSET =
+  String.raw`(?:Z|[+-]${TIMESTAMP_HOUR}:` + String.raw`${TIMESTAMP_MINUTE})`;
+
 /**
  * The shape of a timestamp `verifyRecord` writes: RFC 3339's profile of ISO
  * 8601, a date and a time to the minute or finer, in a stated zone.
@@ -118,8 +142,10 @@ const SURROUNDING_BLANKS = /^[\t ]+|[\t ]+$/gu;
  *   takes a period; hours, minutes, and offsets are range-checked here, since
  *   luxon reads `+99:99` and `24:00`.
  */
-const WRITABLE_TIMESTAMP =
-  /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u;
+const WRITABLE_TIMESTAMP = new RegExp(
+  String.raw`^${TIMESTAMP_DATE}T${TIMESTAMP_TIME}${TIMESTAMP_OFFSET}$`,
+  "u"
+);
 
 /** The run of YAML whitespace and line breaks that ends a string, if any. */
 const YAML_WHITESPACE_END = /[\t\n\r ]+$/u;

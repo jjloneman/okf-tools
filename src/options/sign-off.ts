@@ -1,6 +1,9 @@
-import type { CommandFlags, ParsedArgs } from "./shared.ts";
-
-import { findNoPathsProblem, readCommandLine } from "./shared.ts";
+import {
+  type CommandFlags,
+  findNoPathsProblem,
+  type ParsedArgs,
+  readCommandLine,
+} from "./shared.ts";
 
 /** What an `okf sign-off` run was given: nothing, since its event says all. */
 export type SignOffOptions = Record<string, never>;

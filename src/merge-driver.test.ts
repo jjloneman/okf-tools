@@ -191,11 +191,13 @@ describe("runMergeDriver", () => {
 
     // Then - git's merge, with nothing re-stamped or printed
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(merged).toBe(
       draft(
         BODY.map((line) => line.replace("First", "1st").replace("Last", "End"))
       )
     );
+
     expect(errors).toStrictEqual([]);
   });
 
@@ -244,13 +246,17 @@ describe("runMergeDriver", () => {
 
     // Then - both edits, re-stamped as a draft, and why
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(merged).toContain(
       `status: draft\ngenerated: { by: ${BY}, at: ${AT} }\n`
     );
+
     expect(merged).toContain(
       "verified: { by: human:a, at: 2026-10-05T00:00:00Z }"
     );
+
     expect(merged).toContain("1st paragraph.");
+
     expect(errors).toStrictEqual([
       "Merged docs/decisions/a.md, combining both sides' edits under a sign-off of neither, and re-stamped it as changed; sign it off again.",
     ]);
@@ -281,6 +287,7 @@ describe("runMergeDriver", () => {
     // Then - git's merge as it was, stopping git's merge, and why
     expect(code).toBe(EXIT_CODES.failure);
     expect(merged).not.toContain(BY);
+
     expect(errors).toStrictEqual([
       "Kept git's merge of docs/decisions/a.md, which no sign-off covers, since the merge can't be re-stamped, since `generated` isn't a mapping; edit the record by hand; re-stamp it with okf touch.",
     ]);
@@ -355,6 +362,7 @@ describe("runMergeDriver", () => {
 
     // Then - merged, as a draft
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(merged).toContain(
       `status: draft\ngenerated: { by: ${BY}, at: ${AT} }\n`
     );
@@ -413,6 +421,7 @@ describe("runMergeDriver", () => {
       // Then - git's own merge, with its own exit code, and why
       expect(merged.code).toBe(code);
       expect(merged.merged).not.toContain(BY);
+
       expect(errors).toStrictEqual([
         "Kept git's merge of docs/decisions/a.md, since out of memory.",
       ]);
@@ -437,6 +446,7 @@ describe("runMergeDriver", () => {
 
     // Then - our sign-off kept, set back to draft, and re-stamped with why
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(merged).toBe(
       [
         "---",
@@ -450,6 +460,7 @@ describe("runMergeDriver", () => {
         ...BODY,
       ].join("\n")
     );
+
     expect(errors).toStrictEqual([
       "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps, and re-stamped it as changed; sign it off again.",
     ]);
@@ -472,6 +483,7 @@ describe("runMergeDriver", () => {
 
     // Then - their sign-off kept, and the reason now says why it merged
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(merged).toContain(
       `status: draft\ngenerated: { by: ${BY}, at: ${AT} }\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\nx-okf-restamp-reason: ${MERGE_REASON}\n`
     );
@@ -500,10 +512,18 @@ describe("runMergeDriver", () => {
 
     // Then - git's markers, labelled, and nothing re-stamped
     expect(code).toBe(EXIT_CODES.failure);
+
+    const ourSide = String.raw`^<{9} HEAD\n[\s\S]*Our first paragraph\.\n`;
+    const divider = String.raw`={9}\n`;
+    const theirSide = String.raw`[\s\S]*Their first paragraph\.\n`;
+    const end = String.raw`>{9} side\n`;
+
     expect(merged).toMatch(
-      /^<{9} HEAD\n[\s\S]*Our first paragraph\.\n={9}\n[\s\S]*Their first paragraph\.\n>{9} side\n/mu
+      new RegExp(String.raw`${ourSide}${divider}${theirSide}${end}`, "mu")
     );
+
     expect(merged).not.toContain(BY);
+
     expect(errors).toStrictEqual([
       "Left conflict markers in docs/decisions/a.md: more than its sign-off stamps conflict.",
     ]);
@@ -523,6 +543,7 @@ describe("runMergeDriver", () => {
 
     // Then - still deprecated, with their sign-off, re-stamped
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(merged).toContain(
       `status: deprecated\ngenerated: { by: ${BY}, at: ${AT} }\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\n`
     );
@@ -578,6 +599,7 @@ describe("runMergeDriver", () => {
 
     // Then - merged under our placeholder, with our field and sign-off
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(merged).toContain(
       `description: D\nstatus: draft\ngenerated: { by: ${BY}, at: ${AT} }\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n`
     );
@@ -601,6 +623,7 @@ describe("runMergeDriver", () => {
     // Then - git's markers, and why
     expect(code).toBe(EXIT_CODES.failure);
     expect(merged).toContain("<<<<<<< HEAD\n");
+
     expect(errors).toStrictEqual([
       "Left conflict markers in docs/decisions/a.md: the merge kept no place for its sign-off stamps.",
     ]);
@@ -620,6 +643,7 @@ describe("runMergeDriver", () => {
 
     // Then - git's markers, and why
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors).toStrictEqual([
       "Left conflict markers in docs/decisions/a.md: it holds no sign-off stamps.",
     ]);
@@ -654,6 +678,7 @@ describe("runMergeDriver", () => {
       // Then - git's markers, and why
       expect(code).toBe(EXIT_CODES.failure);
       expect(merged).toContain("<<<<<<< HEAD\n");
+
       expect(errors).toStrictEqual([
         "Left conflict markers in docs/decisions/a.md: it can't be read as a record, since no frontmatter block.",
       ]);
@@ -697,6 +722,7 @@ describe("runMergeDriver", () => {
     // Then - git's markers, and why
     expect(code).toBe(EXIT_CODES.failure);
     expect(merged).toContain("<<<<<<< HEAD\n");
+
     expect(errors.join("\n")).toContain(
       "the merge can't be re-stamped, since `generated` isn't a mapping"
     );
@@ -722,6 +748,7 @@ describe("runMergeDriver", () => {
     // Then - git's markers, and why
     expect(code).toBe(EXIT_CODES.failure);
     expect(merged).toContain("<<<<<<< HEAD\n");
+
     expect(errors).toStrictEqual([
       expect.stringMatching(
         /^Kept git's merge of docs\/decisions\/a\.md, since .*ENOENT/u
@@ -732,9 +759,11 @@ describe("runMergeDriver", () => {
   test("keeps git's markers when the masked merge fails", async () => {
     // Given - conflicting sign-offs, and git failing the second merge
     const actual = await vi.importActual<typeof Git>("./git.ts");
+
     vi.mocked(mergeFile)
       .mockImplementationOnce(actual.mergeFile)
       .mockImplementationOnce(() => ({ isOk: false, reason: "git died" }));
+
     const ours = signOff({
       at: "2026-10-02T00:00:00Z",
       by: "human:a",
@@ -752,6 +781,7 @@ describe("runMergeDriver", () => {
     // Then - git's markers, and why
     expect(code).toBe(EXIT_CODES.failure);
     expect(merged).toContain("<<<<<<< HEAD\n");
+
     expect(errors).toStrictEqual([
       "Left conflict markers in docs/decisions/a.md: git died.",
     ]);
@@ -778,6 +808,7 @@ describe("runMergeDriver", () => {
 
     // Then - a failure, which git reads as a conflict, and why
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors.join("\n")).toContain(
       "Couldn't read docs/decisions/a.md's versions:"
     );
@@ -792,6 +823,7 @@ describe("runMergeDriver", () => {
 
     // Then - a failure, and why
     expect(code).toBe(EXIT_CODES.failure);
+
     expect(errors.join("\n")).toContain(
       "Couldn't merge docs/decisions/a.md: git merge-file failed:"
     );
@@ -846,6 +878,7 @@ describe("runMergeDriver", () => {
     // Then - a failure, our file as it was, and why
     expect(code).toBe(EXIT_CODES.failure);
     expect(readFileSync(oursPath, "utf8")).toBe(ours);
+
     expect(errors.join("\n")).toContain(
       "Couldn't write docs/decisions/a.md's merge:"
     );
@@ -862,6 +895,7 @@ describe("okf merge-driver under git", () => {
       "merge.okf.driver",
       `node ${JSON.stringify(OKF_BIN)} merge-driver --marker-size=%L --base-label=%S --ours-label=%X --theirs-label=%Y -- %O %A %B %P`
     );
+
     repo.write(".gitattributes", "docs/decisions/*.md merge=okf\n");
     repo.write(RECORD, BASE);
     repo.commitAll("add the draft");
@@ -941,8 +975,14 @@ describe("okf merge-driver under git", () => {
 
     // Then - the merge stops, with markers in the record
     expect(isMerged).toBe(false);
+
+    const ourSide = String.raw`^<{7} HEAD\n[\s\S]*Our first paragraph\.\n`;
+    const divider = String.raw`={7}\n`;
+    const theirSide = String.raw`[\s\S]*Their first paragraph\.\n`;
+    const end = String.raw`>{7} side\n`;
+
     expect(repo.read(RECORD)).toMatch(
-      /^<{7} HEAD\n[\s\S]*Our first paragraph\.\n={7}\n[\s\S]*Their first paragraph\.\n>{7} side\n/mu
+      new RegExp(String.raw`${ourSide}${divider}${theirSide}${end}`, "mu")
     );
   });
 

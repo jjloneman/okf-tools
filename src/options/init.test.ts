@@ -73,6 +73,11 @@ describe("parseInitArgs", () => {
     expect(parseInitArgs(args)).toStrictEqual({ kind: "help" });
   });
 
+  const command = String.raw`^--git-config-only sets only`;
+  const scope = String.raw` this clone's git config,`;
+  const refused = String.raw` so it takes no --bundle,`;
+  const others = String.raw` --by, --claude-hook, or --copilot\.$`;
+
   test.each([
     {
       args: ["--bogus"],
@@ -113,8 +118,10 @@ describe("parseInitArgs", () => {
     ].map((flag) => ({
       args: ["--git-config-only", ...flag],
       description: `--git-config-only with ${flag[0] ?? ""}`,
-      message:
-        /^--git-config-only sets only this clone's git config, so it takes no --bundle, --by, --claude-hook, or --copilot\.$/u,
+      message: new RegExp(
+        String.raw`${command}${scope}${refused}${others}`,
+        "u"
+      ),
     })),
   ])("refuses $description", ({ args, message }) => {
     // When - parsing the arguments

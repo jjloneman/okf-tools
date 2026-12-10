@@ -154,8 +154,10 @@ export function listChangedPaths(params: {
 export function listDirtyPaths(params: {
   /** The files' paths, relative to the repo root. @example ["kb/a.md"] */
   filePaths: readonly string[];
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
+
   /** Whether to leave out files `HEAD` doesn't have. @example false */
   shouldSkipNew?: boolean;
 }): Outcome<string[]> {
@@ -274,6 +276,7 @@ export function listWorkingPaths(repoRoot: string): string[] {
 export function readStatusPaths(params: {
   /** The paths to ask `git status` about. @example ["kb/a.md"] */
   pathspecs: readonly string[];
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<StatusPath[]> {

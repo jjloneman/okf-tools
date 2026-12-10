@@ -42,6 +42,7 @@ export function commitAtTime(params: {
   const { at, message, repo } = params;
 
   repo.git("add", "--all");
+
   execFileSync("git", ["commit", "--quiet", "-m", message], {
     cwd: repo.root,
     env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at },

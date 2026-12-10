@@ -184,6 +184,7 @@ describe("runMv", () => {
       // Then - every link and path follows it, each record re-stamped
       expect(code).toBe(EXIT_CODES.ok);
       expect(errors).toStrictEqual([]);
+
       expect(infos).toStrictEqual([
         "Moved docs/decisions/a.md to docs/decisions/sub/a.md.",
         "README.md:3 links to docs/decisions/a.md from outside the bundles; change it by hand.",
@@ -192,23 +193,29 @@ describe("runMv", () => {
         "Rewrote docs/decisions/index.md.",
         "Rewrote docs/decisions/log.md.",
       ]);
+
       expect(exists(MOVE_FROM)).toBe(false);
+
       expect(repo.read("docs/decisions/sub/a.md")).toBe(
         restamped(A)
           .replace("../../src/x.ts", "../../../src/x.ts")
           .replace("[B](b.md)", "[B](../b.md)")
       );
+
       expect(repo.read("docs/decisions/b.md")).toBe(
         restamped(B)
           .replace("superseded_by: a.md", "superseded_by: sub/a.md")
           .replace("[A](a.md#why)", "[A](sub/a.md#why)")
       );
+
       expect(repo.read("docs/decisions/index.md")).toBe(
         `${INDEX.replace("(a.md)", "(sub/a.md)")}- [B](b.md) - About B.\n`
       );
+
       expect(repo.read("docs/decisions/log.md")).toBe(
         LOG.replace("(a.md)", "(sub/a.md)")
       );
+
       expect(repo.read("README.md")).toBe(README);
     });
 
@@ -218,6 +225,7 @@ describe("runMv", () => {
 
       // Then - the signed-off referrer back to draft, its sign-off kept
       expect(code).toBe(EXIT_CODES.ok);
+
       expect(repo.read("docs/decisions/b.md")).toBe(
         restamped(B)
           .replace("status: stable", "status: draft")
@@ -235,6 +243,7 @@ describe("runMv", () => {
 
       // Then - git sees a rename
       expect(code).toBe(EXIT_CODES.ok);
+
       expect(repo.git("status", "--porcelain")).toContain(
         "RM docs/decisions/a.md -> docs/decisions/sub/a.md"
       );
@@ -258,9 +267,12 @@ describe("runMv", () => {
       expect(code).toBe(EXIT_CODES.ok);
       expect(errors).toStrictEqual([]);
       expect(infos).toHaveLength(7);
-      expect(infos[0]).toMatch(
-        /^--- a\/docs\/decisions\/sub\/a\.md\n\+\+\+ b\/docs\/decisions\/sub\/a\.md\n/u
-      );
+
+      const before = String.raw`^--- a\/docs\/decisions\/sub\/a\.md\n`;
+      const after = String.raw`\+\+\+ b\/docs\/decisions\/sub\/a\.md\n`;
+
+      expect(infos[0]).toMatch(new RegExp(String.raw`${before}${after}`, "u"));
+
       expect(
         infos.slice(1, 4).map((diff) => diff.split("\n")[0])
       ).toStrictEqual([
@@ -268,11 +280,13 @@ describe("runMv", () => {
         "--- a/docs/decisions/index.md",
         "--- a/docs/decisions/log.md",
       ]);
+
       expect(infos.slice(4)).toStrictEqual([
         "Would move docs/decisions/a.md to docs/decisions/sub/a.md.",
         "README.md:3 links to docs/decisions/a.md from outside the bundles; change it by hand.",
         "Dry run: nothing was written.",
       ]);
+
       expect(repo.read(MOVE_FROM)).toBe(A);
       expect(repo.read("docs/decisions/b.md")).toBe(B);
       expect(exists("docs/decisions/sub/a.md")).toBe(false);
@@ -284,9 +298,11 @@ describe("runMv", () => {
 
       // Then - at the same name there
       expect(code).toBe(EXIT_CODES.ok);
+
       expect(infos[0]).toBe(
         "Moved docs/decisions/a.md to docs/decisions/sub/a.md."
       );
+
       expect(exists("docs/decisions/sub/a.md")).toBe(true);
     });
   });
@@ -300,9 +316,11 @@ describe("runMv", () => {
 
     // Then - moved, and the index, which the bundle doesn't hold, untouched
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "Moved docs/decisions/a.md to docs/decisions/c.md.",
     ]);
+
     expect(repo.read("docs/decisions/index.md")).toBe(INDEX);
   });
 
@@ -316,6 +334,7 @@ describe("runMv", () => {
 
     // Then - its own links name the same files from there
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(repo.read("docs/decisions/sub/a.md")).toBe(
       restamped(A)
         .replace("[B](b.md)", "[B](../b.md)")
@@ -337,11 +356,14 @@ describe("runMv", () => {
 
     // Then - its text as it was, and only the index line rewritten
     expect(code).toBe(EXIT_CODES.ok);
+
     expect(infos).toStrictEqual([
       "Moved docs/decisions/a.md to docs/decisions/c.md.",
       "Rewrote docs/decisions/index.md.",
     ]);
+
     expect(repo.read("docs/decisions/c.md")).toBe(lone);
+
     expect(repo.read("docs/decisions/index.md")).toBe(
       INDEX.replace("(a.md)", "(c.md)")
     );
@@ -367,12 +389,14 @@ describe("runMv", () => {
 
       // Then - each place listed, and none rewritten
       expect(code).toBe(EXIT_CODES.ok);
+
       expect(infos.filter((line) => line.includes("outside"))).toStrictEqual([
         "README.md:3 links to docs/decisions/a.md from outside the bundles; change it by hand.",
         "docs/decisions/drafts/x.md:3 links to docs/decisions/a.md from outside the bundles; change it by hand.",
         "docs/decisions/drafts/x.md:5 links to docs/decisions/a.md from outside the bundles; change it by hand.",
         "notes/n.md links to docs/decisions/a.md from outside the bundles; change it by hand.",
       ]);
+
       expect(repo.read("README.md")).toBe(README);
       expect(repo.read("docs/decisions/drafts/x.md")).toBe(excluded);
       expect(repo.read("notes/n.md")).toBe(refusing);
@@ -390,6 +414,7 @@ describe("runMv", () => {
 
       // Then - nothing listed, since it doesn't link the record
       expect(code).toBe(EXIT_CODES.ok);
+
       expect(infos.filter((line) => line.includes("outside"))).toStrictEqual(
         []
       );
@@ -408,6 +433,7 @@ describe("runMv", () => {
 
       // Then - only the README listed
       expect(code).toBe(EXIT_CODES.ok);
+
       expect(infos.filter((line) => line.includes("outside"))).toStrictEqual([
         "README.md:3 links to docs/decisions/a.md from outside the bundles; change it by hand.",
       ]);
@@ -594,10 +620,12 @@ describe("runMv", () => {
 
       // Then - why, and nothing moved
       expect(code).toBe(EXIT_CODES.failure);
+
       expect(errors).toStrictEqual([
         expect.stringMatching(/^Couldn't list the files git tracks: /u),
         "Nothing was written.",
       ]);
+
       expect(repo.read(MOVE_FROM)).toBe(A);
     });
   });
@@ -617,11 +645,18 @@ describe("runMv", () => {
 
       // Then - why, and every file as it was
       expect(code).toBe(EXIT_CODES.failure);
+
+      const move = String.raw`^Couldn't move docs\/decisions\/a\.md`;
+      const target = String.raw` to docs\/decisions\/c\.md:`;
+      const lock = String.raw` [\s\S]*index\.lock`;
+      const outcome = String.raw`[\s\S]*\nNothing was written\.$`;
+
       expect(errors).toStrictEqual([
         expect.stringMatching(
-          /^Couldn't move docs\/decisions\/a\.md to docs\/decisions\/c\.md: [\s\S]*index\.lock[\s\S]*\nNothing was written\.$/u
+          new RegExp(String.raw`${move}${target}${lock}${outcome}`, "u")
         ),
       ]);
+
       expect(repo.read(MOVE_FROM)).toBe(A);
       expect(repo.read("docs/decisions/b.md")).toBe(B);
     });
@@ -638,11 +673,18 @@ describe("runMv", () => {
 
         // Then - why, and every file as it was
         expect(code).toBe(EXIT_CODES.failure);
+
+        const move = String.raw`^Couldn't move docs\/decisions\/a\.md`;
+        const target = String.raw` to docs\/decisions\/sub\/a\.md:`;
+        const failure = String.raw` EACCES[^\n]*`;
+        const outcome = String.raw`\nNothing was written\.$`;
+
         expect(errors).toStrictEqual([
           expect.stringMatching(
-            /^Couldn't move docs\/decisions\/a\.md to docs\/decisions\/sub\/a\.md: EACCES[^\n]*\nNothing was written\.$/u
+            new RegExp(String.raw`${move}${target}${failure}${outcome}`, "u")
           ),
         ]);
+
         expect(repo.read(MOVE_FROM)).toBe(A);
         expect(repo.read("docs/decisions/b.md")).toBe(B);
       } finally {
@@ -661,11 +703,22 @@ describe("runMv", () => {
 
         // Then - why, the record back where it was, and nothing changed
         expect(code).toBe(EXIT_CODES.failure);
+
+        const record = String.raw`^Couldn't write docs\/decisions\/b\.md:`;
+        const failure = String.raw` EACCES[^\n]*`;
+        const outcome = String.raw`\nNo files changed\.`;
+        const restored = String.raw`\nThe record is back at `;
+        const original = String.raw`docs\/decisions\/a\.md\.$`;
+
         expect(errors).toStrictEqual([
           expect.stringMatching(
-            /^Couldn't write docs\/decisions\/b\.md: EACCES[^\n]*\nNo files changed\.\nThe record is back at docs\/decisions\/a\.md\.$/u
+            new RegExp(
+              [record, failure, outcome, restored, original].join(""),
+              "u"
+            )
           ),
         ]);
+
         expect(repo.read(MOVE_FROM)).toBe(A);
         expect(exists("docs/decisions/c.md")).toBe(false);
         expect(repo.read("docs/decisions/b.md")).toBe(B);
@@ -689,11 +742,32 @@ describe("runMv", () => {
 
           // Then - both failures, and the record left at its new path
           expect(code).toBe(EXIT_CODES.failure);
+
+          const record = String.raw`^Couldn't write docs\/decisions\/b\.md:`;
+          const failure = String.raw` EACCES[^\n]*`;
+          const outcome = String.raw`\nNo files changed\.`;
+          const move = String.raw`\nCouldn't move docs\/decisions\/c\.md`;
+          const target = String.raw` to docs\/decisions\/a\.md:`;
+          const ioError = String.raw` EIO: i\/o error, rename;`;
+          const leftover = String.raw` it's left at docs\/decisions\/c\.md\.$`;
+
           expect(errors).toStrictEqual([
             expect.stringMatching(
-              /^Couldn't write docs\/decisions\/b\.md: EACCES[^\n]*\nNo files changed\.\nCouldn't move docs\/decisions\/c\.md to docs\/decisions\/a\.md: EIO: i\/o error, rename; it's left at docs\/decisions\/c\.md\.$/u
+              new RegExp(
+                [
+                  record,
+                  failure,
+                  outcome,
+                  move,
+                  target,
+                  ioError,
+                  leftover,
+                ].join(""),
+                "u"
+              )
             ),
           ]);
+
           expect(exists(MOVE_FROM)).toBe(false);
           expect(repo.read("docs/decisions/c.md")).toBe(A);
         } finally {

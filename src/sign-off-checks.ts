@@ -11,11 +11,10 @@
  *   commit, so a push meanwhile can't mix two heads' text.
  */
 import type { GitHubClient, PullHead } from "./github-client.ts";
-import type { RepoFile } from "./github-contents.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { findSigner } from "./config.ts";
-import { readRepoText } from "./github-contents.ts";
+import { readRepoText, type RepoFile } from "./github-contents.ts";
 
 /** The pull request's head, which the run reads and commits on. */
 export type CheckedHead = {

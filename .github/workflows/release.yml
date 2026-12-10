@@ -14,36 +14,70 @@ concurrency:
 permissions: {}
 
 jobs:
+  plan:
+    name: 📦 Plan and pack
+    # Decides whether this run opens the version PR, publishes or does
+    # nothing, and when it publishes, builds and packs the release here, with
+    # no write access, since the build runs every dev dependency's code.
+    outputs:
+      next: ${{ steps.pack.outputs.next }}
+      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      # The tags, so Changesets sees which versions are already tagged.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-tags: true
+          persist-credentials: false
+
+      # Uncached, so the published build never installs from a store another
+      # job saved. jj-kit's own pin form, `# <name>@<version>`, which its
+      # Renovate preset reads; jj-kit/pinned-uses 0.1.0 accepts only
+      # `# vX.Y.Z`.
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
+        with:
+          cache: false
+
+      - id: pack
+        # eslint-disable-next-line jj-kit/pinned-uses
+        uses: jjloneman/jj-kit/actions/pack-release@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # pack-release@0.1.1
+        with:
+          build-script: pnpm build
+
   release:
     name: 🦋 Version PR or publish
-    runs-on: ubuntu-latest
+    needs: plan
+    if: ${{ needs.plan.outputs.next != 'none' }}
     permissions:
       contents: write
       # Trusted publishing: npm trades this OIDC token for a one-off publish
       # token, and the same identity signs the provenance statement.
       id-token: write
       pull-requests: write
+    runs-on: ubuntu-latest
     steps:
-      # changesets/action pushes the version branch, so the checkout keeps its
-      # credentials.
-      - uses: actions/checkout@v7.0.1
-      - uses: ./.github/actions/setup
-
-      # With pending changesets, opens or updates the rolling version PR; with
-      # none (that PR was just merged), builds and publishes whatever version
-      # npm doesn't have yet, and tags it.
-      - id: changesets
-        uses: changesets/action@v2.1.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          commit-message: "chore(release): 🚀 version packages"
-          pr-title: "chore(release): 🚀 version packages"
-          publish-script: pnpm release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
-      # changesets/action has no assignee or label option, so add them here.
-      - if: ${{ steps.changesets.outputs.pr-number != '' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ steps.changesets.outputs.pr-number }}
-        run: gh pr edit "$PR_NUMBER" --add-assignee jjloneman --add-label "🚀 release" --repo "$GITHUB_REPOSITORY"
+      # Uncached, since this job holds write access and an OIDC token; the
+      # whole install, not `install: root`, since the Changesets CLI and the
+      # changelog formatter `version-or-release` runs are dev dependencies.
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
+        with:
+          cache: false
+
+      # With pending changesets, opens or updates the rolling version PR,
+      # assigned and labeled `🚀 release`; once it's merged, publishes the
+      # pack the plan job built, and tags it.
+      # eslint-disable-next-line jj-kit/pinned-uses
+      - uses: jjloneman/jj-kit/actions/version-or-release@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # version-or-release@0.2.1
+        with:
+          assignee: jjloneman
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          next: ${{ needs.plan.outputs.next }}
+          pack-dir-artifact-id: ${{ needs.plan.outputs.pack-dir-artifact-id }}

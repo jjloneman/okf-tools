@@ -10,11 +10,10 @@
  *   API says; a comment asks when it was posted, which its event says.
  */
 import type { Outcome } from "./outcome.ts";
-import type { RequestedPaths } from "./sign-off-plan.ts";
 
 import { readActionsEvent } from "./actions-env.ts";
 import { readPath } from "./json.ts";
-import { readRequestedPaths } from "./sign-off-plan.ts";
+import { readRequestedPaths, type RequestedPaths } from "./sign-off-plan.ts";
 
 /** How a person asked: a manual run, or a comment on the pull request. */
 export type AskedBy =

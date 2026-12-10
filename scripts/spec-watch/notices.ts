@@ -37,8 +37,21 @@ export type NoticeFile = "FOLDER_README" | "README" | "SPEC";
  * - Only lines new since the pin count, since the spec itself defines a
  *   `deprecated` status.
  */
-const NOTICE_PATTERN =
-  /\b(?:archived|deprecated|deprecation|frozen|has moved|moved to|no longer (?:maintained|supported|updated)|now lives)\b/iu;
+const NOTICE_PATTERN = new RegExp(
+  String.raw`\b(?:` +
+    [
+      String.raw`archived`,
+      String.raw`deprecated`,
+      String.raw`deprecation`,
+      String.raw`frozen`,
+      String.raw`has moved`,
+      String.raw`moved to`,
+      String.raw`no longer (?:maintained|supported|updated)`,
+      String.raw`now lives`,
+    ].join("|") +
+    String.raw`)\b`,
+  "iu"
+);
 
 /**
  * A link to a GitHub repo, or to anything inside one.

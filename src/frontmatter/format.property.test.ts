@@ -209,9 +209,11 @@ describe("formatRecord", () => {
 
         expect(after).toStrictEqual({
           ...before,
+
           // The default sort compares by code unit, as `tags-sorted` does.
           tags: model.shouldSortTags ? [...tags].sort() : tags,
         });
+
         expect(result.text.endsWith(`---${lineBreak}${body}`)).toBe(true);
 
         const lines = result.text.split(lineBreak);
@@ -220,21 +222,20 @@ describe("formatRecord", () => {
           expect(lines).toContain(field);
         }
 
-        if (order !== undefined) {
-          const keys = Object.keys(after);
-          const listed = keys.filter((key) => order.includes(key));
+        const keys = Object.keys(after);
+        const known = order ?? keys;
+        const listed = keys.filter((key) => known.includes(key));
 
-          expect(listed).toStrictEqual(
-            order.filter((key) => listed.includes(key))
-          );
-        }
+        expect(listed).toStrictEqual(
+          known.filter((key) => listed.includes(key))
+        );
 
-        if (model.shouldBlockTags) {
-          const doc = parseDocument(result.text.split(/^---\r?$/mu)[1] ?? "");
-          const node = doc.get("tags", true);
+        const doc = parseDocument(result.text.split(/^---\r?$/mu)[1] ?? "");
+        const node = doc.get("tags", true);
 
-          expect(isSeq(node) && node.flow !== true).toBe(true);
-        }
+        expect(
+          !model.shouldBlockTags || (isSeq(node) && node.flow !== true)
+        ).toBe(true);
 
         expect(
           formatRecord({

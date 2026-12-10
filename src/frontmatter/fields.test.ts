@@ -2,9 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { record } from "#test/records";
 
-import type { FieldWrite } from "./fields.ts";
-
-import { removeField, writeFields } from "./fields.ts";
+import { type FieldWrite, removeField, writeFields } from "./fields.ts";
 
 /** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "edit the record by hand";

@@ -5,7 +5,8 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
 ## 🤖 CI
 
 - **`okf-check.yml` is a reusable workflow** that other repos call, pinned by commit SHA, to run `okf check` on their bundles (see the README's "In GitHub Actions").
-  - It runs against the caller's checkout, so it never uses `./.github/actions/setup`, which would name a file in the caller's repo.
+  - It runs against the caller's checkout, so it sets up pnpm and Node itself rather than through jj-kit's `setup` action, which needs the caller's `packageManager` and lockfile.
+  - Every action it uses, like every action in every workflow here, is pinned by full commit SHA with its tag in a comment, since a caller's run never reads this repo's settings (see [How okf-tools pins its actions](decisions/action-pins.md)).
   - `ci.yml`'s `okf` job calls it from this commit, so a change to it runs here first.
   - Its job's name is part of every caller's status check, `<caller's job> / 🩺 OKF check`, so renaming it breaks their required checks: treat it as a breaking change.
   - Its `💬 OKF review comments` job, for `review-comments: true`, is the one job that declares no `permissions`, so it takes the calling job's `contents: write` and `pull-requests: write`, which resolving a thread needs; asking for it would fail every caller that doesn't grant it (see [How okf-check.yml posts drafts as review comments](decisions/review-comments.md)).
@@ -50,16 +51,16 @@ The OKF spec has no releases or tags, so `spec-watch.yml` checks it daily agains
 
 ## 🚀 Releases
 
-- **Changelog lines are built by [scripts/changelog.ts](../scripts/changelog.ts)**, named by `changelog` in `.changeset/config.json`.
+- **Changelog lines are built by `@jjloneman/jj-kit-changesets-changelog`**, named by `changelog` in `.changeset/config.json`.
   - Each line takes the gitmoji and scope from the subject of the commit that added the changeset, which after a squash merge is the PR title: `- ✨ **okf-verify:** <summary> (<short hash>)`.
   - When that commit can't be read, such as a hash from before a squash, the line is the bare summary.
-  - changesets `import()`s the file itself under Node's type stripping, so it uses only erasable syntax (`erasableSyntaxOnly` enforces it) and `.ts` import specifiers.
-  - That needs Node 22.18 or later, which `devEngines` in `package.json` enforces for every `pnpm` script. `engines` stays at `>=22`, since the published package runs on any Node 22.
+  - Developing needs Node 26, the floor of jj-kit's tools, which `devEngines` in `package.json` enforces for every `pnpm` script. `engines` stays at `>=22`, since the published package runs on any Node 22; CI's Node 22 job installs on Node 26, then runs Vitest under Node 22 directly.
   - A breaking change (`feat(cli)!: …`) gets a `**Breaking:**` tag after the scope.
-- **`release.yml`** keeps a rolling `chore(release): 🚀 version packages` PR open while changesets are pending.
+- **`release.yml`** keeps a rolling `chore(release): 🚀 version packages` PR open while changesets are pending, assigned to `jjloneman` and labeled `🚀 release`.
+  - Its `📦 Plan and pack` job, with no write access, runs jj-kit's `pack-release`, which decides what the run does and, to publish, builds and packs the release; its `🦋 Version PR or publish` job runs `version-or-release` with the write access and the OIDC token.
   - Its CI run is started by `github-actions[bot]`, so it waits for approval: approve it on the PR before merging, since `main` requires every check.
   - Squash-merging it bumps `package.json` and writes `CHANGELOG.md`.
-  - The run on that merge publishes the new version to npm and tags it.
+  - The run on that merge publishes the pack the plan job built to npm and tags it.
 - **Publishing uses npm trusted publishing** (OIDC), so no npm token exists; provenance is signed by the same identity.
   - The first version was published by hand, since trusted publishing can only be set up for a package that already exists.
 

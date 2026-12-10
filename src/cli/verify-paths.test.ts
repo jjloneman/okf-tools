@@ -32,6 +32,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       outsideDir = realpathSync(
         mkdtempSync(path.join(tmpdir(), "okf-outside-"))
       );
+
       mkdirSync(path.join(repo.root, "docs/references"), { recursive: true });
     });
 
@@ -61,6 +62,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           `${invocation.prefix} docs/decisions/link.md is a symlink, or inside one, to ${outside}. ${LINK_EXPLANATION}`,
         ],
       });
+
       expect(readFileSync(outside, "utf8")).toBe(draftRecord("Elsewhere"));
     });
 
@@ -94,6 +96,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
             `${invocation.prefix} docs/decisions/link.md is a symlink, or inside one, to ${path.join(repo.root, targetPath)}. ${LINK_EXPLANATION}`,
           ],
         });
+
         expect(repo.git("status", "--porcelain")).toBe("");
       }
     );
@@ -102,6 +105,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Given - a new record that is a symlink to a draft
       repo.write("drafts/real.md", draftRecord("Real"));
       mkdirSync(path.join(repo.root, "docs/decisions"), { recursive: true });
+
       symlinkSync(
         "../../drafts/real.md",
         path.join(repo.root, "docs/decisions/link.md")
@@ -112,9 +116,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       // Then - refused, with the draft left alone
       expect(code).toBe(1);
+
       expect(errors.join("\n")).toContain(
         "docs/decisions/link.md is a symlink, or inside one"
       );
+
       expect(repo.read("drafts/real.md")).toBe(draftRecord("Real"));
     });
 
@@ -135,6 +141,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           `${invocation.prefix} The bundle ${path.join(repo.root, "docs/decisions")} is a symlink, or inside one, to ${path.join(repo.root, "real")}. ${LINK_EXPLANATION}`,
         ],
       });
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
   });
@@ -152,6 +159,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       outsideDir = realpathSync(
         mkdtempSync(path.join(tmpdir(), "okf-outside-"))
       );
+
       mkdirSync(path.join(repo.root, "docs/references"), { recursive: true });
     });
 
@@ -176,6 +184,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - signed and committed at its path in the repo
       expect({ code, errors }).toStrictEqual({ code: 0, errors: [] });
       expect(repo.git("status", "--porcelain")).toBe("");
+
       expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
         "docs/decisions/a.md\n"
       );
@@ -210,6 +219,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
             okf: { bundles: ["docs/Decisions"], verifiedBy: "human:jjloneman" },
           })
         );
+
         repo.commitAll("configure the bundle");
         repo.write("docs/decisions/a.md", draftRecord("A"));
 
@@ -219,6 +229,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // Then - found under git's spelling, signed and committed
         expect({ code, errors }).toStrictEqual({ code: 0, errors: [] });
         expect(repo.git("status", "--porcelain")).toBe("");
+
         expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
           "docs/decisions/a.md\n"
         );
@@ -273,10 +284,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // disk, so git still spells it as configured
         repo.write("docs/decisions/a.md", draftRecord("A"));
         repo.commitAll("add a");
+
         renameSync(
           path.join(repo.root, "docs/decisions"),
           path.join(repo.root, "docs/Decisions")
         );
+
         repo.write("docs/decisions/a.md", `${draftRecord("A")}\nMore.\n`);
 
         // When - verifying every changed record
@@ -284,6 +297,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
         // Then - found, signed and committed under git's spelling
         expect({ code, errors }).toStrictEqual({ code: 0, errors: [] });
+
         expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
           "docs/decisions/a.md\n"
         );
@@ -296,6 +310,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // Given - a committed draft renamed only in case on disk
         repo.write("docs/decisions/a.md", draftRecord("A"));
         repo.commitAll("add a");
+
         renameSync(
           path.join(repo.root, "docs/decisions/a.md"),
           path.join(repo.root, "docs/decisions/A.md")
@@ -307,6 +322,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // Then - signed and committed at the path git knows
         expect({ code, errors }).toStrictEqual({ code: 0, errors: [] });
         expect(repo.git("status", "--porcelain")).toBe("");
+
         expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
           "docs/decisions/a.md\n"
         );
@@ -320,10 +336,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // draft in it
         repo.write("docs/decisions/a.md", draftRecord("A"));
         repo.commitAll("add a");
+
         renameSync(
           path.join(repo.root, "docs/decisions"),
           path.join(repo.root, "docs/Decisions")
         );
+
         repo.write("docs/Decisions/b.md", draftRecord("B"));
 
         // When - naming it as the disk spells it
@@ -332,6 +350,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // Then - signed and committed under git's spelling of the folder
         expect({ code, errors }).toStrictEqual({ code: 0, errors: [] });
         expect(repo.git("status", "--porcelain")).toBe("");
+
         expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
           "docs/decisions/b.md\n"
         );
@@ -345,10 +364,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // draft in it
         repo.write("docs/decisions/a.md", draftRecord("A"));
         repo.commitAll("add a");
+
         renameSync(
           path.join(repo.root, "docs/decisions"),
           path.join(repo.root, "docs/Decisions")
         );
+
         repo.write("docs/Decisions/b.md", draftRecord("B"));
 
         // When - verifying every changed record
@@ -358,6 +379,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         // folder
         expect({ code, errors }).toStrictEqual({ code: 0, errors: [] });
         expect(repo.git("status", "--porcelain")).toBe("");
+
         expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
           "docs/decisions/b.md\n"
         );
@@ -374,6 +396,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
             okf: { bundles: ["docs/caf\u00e9"], verifiedBy: "human:jjloneman" },
           })
         );
+
         repo.commitAll("configure the bundle");
         repo.write("docs/cafe\u0301/a.md", draftRecord("A"));
 
@@ -428,9 +451,11 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - the sign-off is committed as it is, named as git's index
       // spells it, which git on macOS composes
       expect({ code, errors }).toStrictEqual({ code: 0, errors: [] });
+
       expect(infos[0]).toBe(
         `${invocation.prefix} committing ${repo.git("-c", "core.quotePath=false", "ls-files", DECOMPOSED).trim()}: already verified, not yet committed`
       );
+
       expect(repo.git("status", "--porcelain")).toBe("");
     });
   });
