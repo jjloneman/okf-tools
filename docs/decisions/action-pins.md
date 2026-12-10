@@ -25,7 +25,7 @@ sources:
     resource: ../../.github/workflows/okf-sign-off.yml
     title: .github/workflows/okf-sign-off.yml, the reusable sign-off workflow
   - id: pinned-uses
-    resource: https://github.com/jjloneman/jj-kit/blob/90478f63c3309f8be8e9f3b1c6b8637c679b2368/packages/eslint-plugin/docs/rules/pinned-uses.md
+    resource: https://github.com/jjloneman/jj-kit/blob/8b2362fced2dcdab15da6411ab69a84a5f46abff/packages/eslint-plugin/docs/rules/pinned-uses.md
     title: jj-kit, the jj-kit/pinned-uses rule
   - id: release-workflow
     resource: ../../.github/workflows/release.yml
@@ -49,7 +49,7 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 - **Every action is pinned by full commit SHA, with its tag in a comment on the same line:**
   - a third-party action as `@<sha> # vX.Y.Z`, the form `jj-kit/pinned-uses` reads and Renovate updates;
   - a jj-kit action as `@<sha> # <name>@<version>`, the form jj-kit's consumer guide gives and its Renovate preset updates.
-    - `jj-kit/pinned-uses` 0.1.0 accepts only `# vX.Y.Z`, so each kit pin has `# eslint-disable-next-line jj-kit/pinned-uses` on the line above, never on the pin's own line, which would break the preset's match; it goes once the kit's rule accepts its own form.
+    - `jj-kit/pinned-uses` reads that form too, as of `@jjloneman/jj-kit-eslint-plugin` 0.2.0[^pinned-uses]. Until 2026-12-10, its 0.1.0 accepted only `# vX.Y.Z`, so each kit pin had `# eslint-disable-next-line jj-kit/pinned-uses` on the line above; [#324] dropped them once [jj-kit#122] was fixed.
   - Each SHA is the commit its tag points to, peeled for an annotated tag, as `gh api repos/<owner>/<repo>/commits/<tag> -q .sha` prints it.
   - A local reusable workflow, `./.github/workflows/okf-check.yml`, stays a `./` path, which pins it to the running commit.
 - **Rejected: GitHub's workflow lockfile**, `.github/workflows/actions.lock`, with a `🔒 Actions lockfile` check, as jj-kit adopted in [jj-kit#42][^jj-kit-action-pins]:
@@ -73,9 +73,11 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 
 - [#69] — the issue that moved this repo onto jj-kit and asked whether to pin by SHA or adopt the lockfile.
 - [#68] — Renovate for this repo, which will update the pins.
+- [#324] — the jj-kit bump that dropped the `pinned-uses` disables above the kit pins.
 - [jj-kit#42] — jj-kit's move to the workflow lockfile.
+- [jj-kit#122] — `jj-kit/pinned-uses` accepting the kit's own `# <name>@<version>` pin comment.
 
-[^pinned-uses]: jj-kit's `jj-kit/pinned-uses` rule passes a local path, an image pinned by digest, or a full SHA with `# vX.Y.Z` on the same line.
+[^pinned-uses]: jj-kit's `jj-kit/pinned-uses` rule, as of `@jjloneman/jj-kit-eslint-plugin` 0.2.0, passes a local path, an image pinned by digest, or a full SHA with `# vX.Y.Z` on the same line, or `# <name>@<x.y.z>` for one of jj-kit's own actions.
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
@@ -93,4 +95,6 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 
 [#68]: https://github.com/jjloneman/okf-tools/issues/68
 [#69]: https://github.com/jjloneman/okf-tools/issues/69
+[#324]: https://github.com/jjloneman/okf-tools/issues/324
 [jj-kit#42]: https://github.com/jjloneman/jj-kit/issues/42
+[jj-kit#122]: https://github.com/jjloneman/jj-kit/issues/122
