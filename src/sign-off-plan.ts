@@ -11,7 +11,8 @@ import { DateTime } from "luxon";
 import type { Outcome } from "./outcome.ts";
 import type { ReviewThread } from "./review-plan.ts";
 
-import { BOT_LOGINS, formatOwnText } from "./review-plan.ts";
+import { BOT_LOGINS } from "./review-plan.ts";
+import { formatOwnText } from "./review-wording.ts";
 
 /** A record `okf sign-off` won't sign, and why. */
 export type Refusal = {

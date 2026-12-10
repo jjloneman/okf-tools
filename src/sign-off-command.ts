@@ -40,7 +40,8 @@ import { EXIT_CODES } from "./exit-codes.ts";
 import { createGitHubClient } from "./github-client.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
-import { formatOwnText, readReviewThread } from "./review-plan.ts";
+import { readReviewThread } from "./review-plan.ts";
+import { formatOwnText } from "./review-wording.ts";
 import { checkHead, checkSigner } from "./sign-off-checks.ts";
 import {
   listCandidates,
