@@ -35,10 +35,9 @@ sources:
   - id: text-diff
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:37Z }
-verified: { by: human:jjloneman, at: 2026-12-10T03:24:21Z }
-x-okf-restamp-reason: src/cli/context.ts, src/cli/run-command.ts and 2 more cited files changed in the move to jj-kit's lint rules and pins
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How okf-tools lays out its commands

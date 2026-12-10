@@ -44,10 +44,9 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
-verified: { by: human:jjloneman, at: 2026-12-10T06:01:45Z }
-x-okf-restamp-reason: src/config.ts, .github/workflows/okf-sign-off.yml and 6 more cited files changed in the move to jj-kit's lint rules and pins
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How a record is signed off from GitHub

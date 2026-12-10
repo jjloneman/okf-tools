@@ -48,10 +48,9 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:37Z }
-verified: { by: human:jjloneman, at: 2026-12-10T03:24:21Z }
-x-okf-restamp-reason: src/cli/index-command.ts, src/cli/tags.ts and 9 more cited files changed in the move to jj-kit's lint rules and pins
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How okf index keeps an index.md in step with its records

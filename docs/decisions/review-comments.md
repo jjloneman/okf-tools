@@ -39,10 +39,9 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:39Z }
-verified: { by: human:jjloneman, at: 2026-12-10T06:01:45Z }
-x-okf-restamp-reason: .github/workflows/ci.yml, src/github-client.ts and 4 more cited files changed in the move to jj-kit's lint rules and pins
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How okf-check.yml posts drafts as review comments

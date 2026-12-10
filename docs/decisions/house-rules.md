@@ -56,10 +56,9 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:37Z }
-verified: { by: human:jjloneman, at: 2026-12-10T05:00:43Z }
-x-okf-restamp-reason: src/config.ts, src/house-rules.ts and 7 more cited files changed in the move to jj-kit's lint rules and pins
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on

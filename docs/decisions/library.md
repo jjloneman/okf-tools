@@ -29,10 +29,9 @@ sources:
   - id: index
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:38Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
-x-okf-restamp-reason: src/frontmatter/edit.ts, src/frontmatter/read.ts and 2 more cited files changed in the move to jj-kit's lint rules and pins
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # What the library accepts, and how it refuses

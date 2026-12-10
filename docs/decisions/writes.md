@@ -62,10 +62,9 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:41Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:28:23Z }
-x-okf-restamp-reason: src/apply.ts, src/frontmatter/edit.ts and 13 more cited files changed in the move to jj-kit's lint rules and pins
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # How okf-verify writes and commits records

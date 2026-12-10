@@ -18,10 +18,9 @@ sources:
   - id: git-paths
     resource: ../../src/git-paths.ts
     title: src/git-paths.ts, the working tree and index reads
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
-verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
-x-okf-restamp-reason: src/git.ts, src/git-paths.ts changed
+verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
 # What a record counts as changed against
