@@ -25,9 +25,10 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:47:53Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:28:21Z }
 verified: { by: human:jjloneman, at: 2026-12-10T20:52:28Z }
+x-okf-restamp-reason: src/skills.ts changed
 ---
 
 # Which skills okf-tools ships, and how okf init installs them

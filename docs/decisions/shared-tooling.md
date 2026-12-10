@@ -48,8 +48,8 @@ sources:
   - id: tsconfig
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:16:57Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:28:21Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 

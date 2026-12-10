@@ -33,8 +33,8 @@ sources:
   - id: spec-watch-workflow
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:47:53Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:28:21Z }
 verified: { by: human:jjloneman, at: 2026-12-10T20:52:28Z }
 ---
 
