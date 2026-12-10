@@ -3,11 +3,18 @@ import { describe, expect, test } from "vitest";
 import { parseReviewCommentsArgs } from "./review-comments.ts";
 
 describe("parseReviewCommentsArgs", () => {
-  test("reads the drafts file", () => {
-    // When/Then - the file
-    expect(parseReviewCommentsArgs(["drafts.json"])).toStrictEqual({
+  test.each([
+    { args: ["drafts.json"], description: "alone", isSignOffComment: false },
+    {
+      args: ["--sign-off-comment", "drafts.json"],
+      description: "with --sign-off-comment",
+      isSignOffComment: true,
+    },
+  ])("reads the drafts file $description", ({ args, isSignOffComment }) => {
+    // When/Then - the file, and whether to keep the sign-off comment
+    expect(parseReviewCommentsArgs(args)).toStrictEqual({
       kind: "options",
-      options: { draftsFile: "drafts.json" },
+      options: { draftsFile: "drafts.json", isSignOffComment },
     });
   });
 

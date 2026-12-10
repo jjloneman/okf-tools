@@ -48,6 +48,19 @@ on:
           review-comments`.
         required: false
         type: boolean
+      sign-off-comment:
+        default: false
+        description: >-
+          With `review-comments`, keep one comment on the pull request's
+          conversation listing its drafts and how to sign them off, and give
+          each review comment the `/okf verify` line when the default
+          branch's `okf.signers` names anyone. While `okf.signers` names
+          anyone, turn it on only with okf-sign-off.yml's `commands: true`,
+          which answers that line; a fork's pull request gets neither, and
+          okf-tools must be a version with `okf review-comments
+          --sign-off-comment`.
+        required: false
+        type: boolean
       strict:
         default: false
         description: Fail on warnings too, as `--strict` does.
@@ -181,6 +194,10 @@ jobs:
   #
   # - It runs the same okf as the check job: the repo's own, or
   #   `okf-version` from npm.
+  #
+  # - With `sign-off-comment`, it also keeps one comment on the
+  #   conversation listing the drafts, as `github-actions[bot]`, so the run
+  #   that a sign-off commit starts updates it.
   comments:
     name: 💬 OKF review comments
     if: ${{ !cancelled() && needs.check.outputs.drafts != '' }}
@@ -209,18 +226,25 @@ jobs:
       - env:
           DRAFTS: ${{ needs.check.outputs.drafts }}
           GITHUB_TOKEN: ${{ github.token }}
+          IS_SIGN_OFF_COMMENT: ${{ inputs.sign-off-comment }}
           OKF_VERSION: ${{ inputs.okf-version }}
         shell: bash
         run: |
           drafts_file="$RUNNER_TEMP/okf-drafts.json"
           printf '%s\n' "$DRAFTS" > "$drafts_file"
+          args=(review-comments)
+
+          if [[ "$IS_SIGN_OFF_COMMENT" == true ]]; then
+            args+=(--sign-off-comment)
+          fi
+
+          args+=("$drafts_file")
 
           if [[ -n "$OKF_VERSION" ]]; then
             package="@jjloneman/okf-tools@$OKF_VERSION"
-            npm exec --yes --package="$package" -- \
-              okf review-comments "$drafts_file"
+            npm exec --yes --package="$package" -- okf "${args[@]}"
           else
-            pnpm okf review-comments "$drafts_file"
+            pnpm okf "${args[@]}"
           fi
     # One run at a time for each pull request, so two never both find no
     # thread for a draft and post it twice.

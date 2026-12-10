@@ -482,6 +482,7 @@ describe("planReviewComments", () => {
       })
     ).toStrictEqual([
       {
+        blob: BLOB,
         body: wordComment({ blob: BLOB, finding: DRAFT }),
         finding: DRAFT,
         kind: "create",
@@ -546,6 +547,7 @@ describe("planReviewComments", () => {
       })
     ).toStrictEqual([
       {
+        blob: BLOB,
         body: wordComment({ blob: BLOB, finding: DRAFT }),
         commentId: 7,
         finding: DRAFT,

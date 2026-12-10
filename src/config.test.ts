@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { findSigner, readOkfConfig, resolveSettings } from "./config.ts";
+import {
+  findSigner,
+  listSigners,
+  readOkfConfig,
+  resolveSettings,
+} from "./config.ts";
 
 /** The config read when nothing is configured: no rules, every other unset. */
 const EMPTY = {
@@ -154,6 +159,32 @@ describe("readOkfConfig", () => {
   ])("rejects $description", ({ reason, text }) => {
     // When/Then - why it can't be read
     expect(readOkfConfig(text)).toStrictEqual({ isOk: false, reason });
+  });
+});
+
+describe("listSigners", () => {
+  test.each([
+    { description: "no package.json", logins: [], text: undefined },
+    { description: "no signers", logins: [], text: '{"okf":{}}' },
+    {
+      description: "signers beside a key this version can't read",
+      logins: ["ann", "jj"],
+      text: '{"okf":{"style":1,"signers":{"jj":"human:jj","ann":"human:ann"}}}',
+    },
+  ])("lists $description, sorted", ({ logins, text }) => {
+    // When/Then - the logins
+    expect(listSigners(text)).toStrictEqual({ isOk: true, value: logins });
+  });
+
+  test.each([
+    { description: "a package.json that isn't JSON", text: "{" },
+    { description: "signers that aren't a map", text: '{"okf":{"signers":1}}' },
+  ])("says why it can't read $description", ({ text }) => {
+    // When/Then - a reason
+    expect(listSigners(text)).toStrictEqual({
+      isOk: false,
+      reason: expect.any(String) as unknown,
+    });
   });
 });
 

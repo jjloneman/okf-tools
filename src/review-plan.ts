@@ -62,6 +62,9 @@ export type ReviewAction =
       kind: "annotate";
     }
   | {
+      /** The record's blob its marker names. @example "3b18e51…" */
+      blob: string;
+
       /** The comment's new text. @example "**T001 draft** (info) …" */
       body: string;
 
@@ -79,6 +82,9 @@ export type ReviewAction =
       kind: "update";
     }
   | {
+      /** The record's blob its marker names. @example "3b18e51…" */
+      blob: string;
+
       /** The comment's text. @example "**T001 draft** (info) …" */
       body: string;
 
@@ -246,6 +252,14 @@ const STEPS_LEAD = "**What to do";
  *   a comment only on a file in the diff; its thread is left as it is.
  */
 export function planReviewComments(params: {
+  /**
+   * The `/okf verify` line a draft's comment gives for its record, or
+   * nothing when the comment gives only `okf verify`; none, unless given.
+   *
+   * @example `(path) => "/okf verify " + path`
+   */
+  commandFor?: ((path: string) => string | undefined) | undefined;
+
   /** The head commit the run checked. @example "e8da3644c0b1" */
   commitId: string;
 
@@ -271,13 +285,29 @@ export function planReviewComments(params: {
   pullUrl: string;
 
   /**
+   * Whether a thread for the draft's blob keeps its text as it is, since
+   * which sign-off step to give couldn't be read; it doesn't, unless given.
+   *
+   * @example true
+   */
+  shouldKeepText?: boolean | undefined;
+
+  /**
    * The threads earlier runs started.
    *
    * @example `[{ blob: "3b18e51…", code: "T001", … }]`
    */
   threads: readonly ReviewThread[];
 }): ReviewAction[] {
-  const { commitId, drafts, files, pullUrl, threads } = params;
+  const {
+    commandFor = () => undefined,
+    commitId,
+    drafts,
+    files,
+    pullUrl,
+    shouldKeepText = false,
+    threads,
+  } = params;
 
   // GitHub anchors each file of a pull request's diff by its path's SHA-256.
   const diffUrl = (path: string): string | undefined => {
@@ -307,12 +337,19 @@ export function planReviewComments(params: {
       continue;
     }
 
-    const body = wordComment({ blob, diffUrl, finding });
+    const body = wordComment({
+      blob,
+      command: commandFor(finding.path),
+      diffUrl,
+      finding,
+    });
+    const isKept = shouldKeepText && thread?.blob === blob;
 
     if (thread === undefined) {
-      actions.push({ body, finding, kind: "create" });
-    } else if (thread.commentBody !== body) {
+      actions.push({ blob, body, finding, kind: "create" });
+    } else if (thread.commentBody !== body && !isKept) {
       actions.push({
+        blob,
         body,
         commentId: thread.commentId,
         finding,
@@ -430,6 +467,14 @@ export function wordComment(params: {
   blob: string;
 
   /**
+   * The `/okf verify` line the sign-off step gives in a code block, to post
+   * on the conversation, or nothing for `okf verify` alone.
+   *
+   * @example "/okf verify docs/a.md"
+   */
+  command?: string | undefined;
+
+  /**
    * Where a path's file is in the pull request's diff, or nothing when the
    * diff doesn't hold it; nothing is linked, unless given.
    *
@@ -440,7 +485,7 @@ export function wordComment(params: {
   /** The draft's finding. @example `{ code: "T001", path: "docs/a.md", … }` */
   finding: CheckFinding;
 }): string {
-  const { blob, diffUrl = () => undefined, finding } = params;
+  const { blob, command, diffUrl = () => undefined, finding } = params;
   const { draft } = finding;
   const files = (finding.sources ?? []).map(({ path }) => {
     const code = formatOwnText(path);
@@ -459,15 +504,21 @@ export function wordComment(params: {
   ];
   const check =
     files.length === 0 ? "" : `check the record against ${named}, then `;
-  const signOff = `${check}run \`okf verify\` and push. The next CI run resolves this thread.`;
+  const how =
+    command === undefined
+      ? "run `okf verify` and push."
+      : `post the line below as a new comment on the pull request's conversation, not as a reply here, with nothing before it; or run \`okf verify\` and push.`;
+  const signOff = `${check}${how} The next CI run resolves this thread.`;
+  const block = command === undefined ? [] : ["", "```text", command, "```"];
 
   return [
     ...alert.map((line) => (line === "" ? ">" : `> ${line}`)),
     "",
     ...(draft === undefined ? [] : [...wordFacts({ draft, named }), ""]),
     ...(finding.severity === "error"
-      ? [`${ONE_STEP_LEAD}${signOff} ${BLOCKED}`]
+      ? [`${ONE_STEP_LEAD}${signOff} ${BLOCKED}`, ...block]
       : wordSteps({
+          block,
           isNew: draft === undefined,
           isWarning: finding.severity === "warning",
           signOff,
@@ -725,6 +776,14 @@ function wordRelease(params: {
 
 /** Word the two steps that settle a draft a repo doesn't block. */
 function wordSteps(params: {
+  /**
+   * The code block that follows the sign-off step, a blank line first, or
+   * none.
+   *
+   * @example []
+   */
+  block: readonly string[];
+
   /** Whether the draft has no outdated sign-off to renew. @example true */
   isNew: boolean;
 
@@ -734,7 +793,7 @@ function wordSteps(params: {
   /** The sign-off step's text. @example "run `okf verify` and push." */
   signOff: string;
 }): string[] {
-  const { isNew, isWarning, signOff } = params;
+  const { block, isNew, isWarning, signOff } = params;
   const strict = isWarning ? ` ${STRICT}` : "";
   const lead = isNew ? "To sign the record off," : "To sign off again,";
 
@@ -742,6 +801,7 @@ function wordSteps(params: {
     "**What to do next** (pick one):",
     "",
     `- **${lead}** ${signOff}`,
+    ...block.map((line) => (line === "" ? "" : `  ${line}`)),
     `- **To leave the record as a draft,** reply with the line below, adding why if it helps, then resolve this thread. It stays resolved until the record changes again.${strict}`,
     "",
     "  ```text",

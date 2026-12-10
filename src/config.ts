@@ -249,6 +249,31 @@ export function isActor(value: string): boolean {
 }
 
 /**
+ * List the GitHub logins `okf.signers` names in a `package.json`'s text,
+ * sorted, reading only that key, as `findSigner` does; none when it's
+ * missing.
+ */
+export function listSigners(
+  packageJsonText: string | undefined
+): Outcome<string[]> {
+  const block = readOkfBlock(packageJsonText);
+
+  if (!block.isOk) {
+    return block;
+  }
+
+  const signers = block.value?.signers;
+
+  if (signers === undefined) {
+    return { isOk: true, value: [] };
+  }
+
+  return isSignerMap(signers)
+    ? { isOk: true, value: Object.keys(signers).sort() }
+    : { isOk: false, reason: BAD_SIGNERS };
+}
+
+/**
  * Read the `okf` block from the text of a `package.json`.
  *
  * - No text (no `package.json`) or no block reads as an empty config, so flags

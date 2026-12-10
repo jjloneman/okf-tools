@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import path from "node:path";
 
 import type { ExitCode } from "../exit-codes.ts";
@@ -35,6 +36,8 @@ export async function runReviewCommentsCommand(
     draftsFile: path.resolve(cwd, parsed.options.draftsFile),
     env: process.env,
     fetch: globalThis.fetch,
+    isSignOffComment: parsed.options.isSignOffComment,
+    now: DateTime.utc(),
     output,
   });
 }

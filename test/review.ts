@@ -3,6 +3,7 @@
  * of `okf review-comments` and its plan.
  */
 import type { CheckFinding } from "../src/check-engine.ts";
+import type { ReviewThread } from "../src/review-plan.ts";
 
 import { wordComment } from "../src/review-plan.ts";
 
@@ -25,6 +26,33 @@ export const DRAFT: CheckFinding = {
   severity: "info",
 };
 
+/** The fabricated pull request's page. */
+export const PULL_URL = "https://github.com/acme/kb/pull/5";
+
+/**
+ * A draft thread as `readReviewThread` reads it, on the fabricated record
+ * at its blob, open and trusted, with each field given in place of its
+ * default.
+ */
+export function reviewThread(params: Partial<ReviewThread>): ReviewThread {
+  const path = params.path ?? DRAFT.path;
+  const blob = params.blob ?? BLOB;
+
+  return {
+    blob,
+    changedAt: "2026-12-09T10:00:00Z",
+    code: "T001",
+    commentBody: wordComment({ blob, finding: { ...DRAFT, path } }),
+    commentId: 7,
+    editor: undefined,
+    id: `T-${path}`,
+    isResolved: false,
+    path,
+    threadPath: path,
+    ...params,
+  };
+}
+
 /** A review thread node, as GitHub's GraphQL API answers with it. */
 export function reviewThreadNode(params: {
   /** The blob its marker names. @example "aaaa1111" */
@@ -41,6 +69,14 @@ export function reviewThreadNode(params: {
 
   /** Who made its first comment. @example "github-actions" */
   login?: string;
+
+  /**
+   * The file GitHub has it on, which `okf sign-off` trusts only when it's
+   * the record its marker names; none, unless given.
+   *
+   * @example "kb/a.md"
+   */
+  threadPath?: string;
 }): unknown {
   const {
     blob = BLOB,
@@ -48,11 +84,13 @@ export function reviewThreadNode(params: {
     id = "T1",
     isResolved = false,
     login = "github-actions",
+    threadPath,
   } = params;
 
   return {
     comments: { nodes: [{ author: { login }, body, databaseId: 7 }] },
     id,
     isResolved,
+    ...(threadPath === undefined ? {} : { path: threadPath }),
   };
 }

@@ -280,7 +280,25 @@ describe("createGitHubClient", () => {
     expect(requests[1]?.body).toMatchObject({ variables: { id: "T1" } });
   });
 
-  test("reads the head, and every page of files, skipping one with no blob", async () => {
+  test("edits a comment on the conversation", async () => {
+    // Given - a client
+    const { client, requests } = fakeClient([{}]);
+
+    // When - editing
+    const edited = await client.updatePullComment({
+      body: "new",
+      commentId: 7,
+    });
+
+    // Then - a PATCH of the issue comment
+    expect(edited).toStrictEqual({ isOk: true, value: undefined });
+    expect(requests.map(({ line }) => line)).toStrictEqual([
+      "PATCH https://api.github.com/repos/acme/kb/issues/comments/7",
+    ]);
+    expect(requests[0]?.body).toStrictEqual({ body: "new" });
+  });
+
+  test("reads the head, and every page of files, skipping one with no blob, and noting one removed", async () => {
     // Given - a full page of files, then a short one
     const { client, requests } = fakeClient([
       {
@@ -295,19 +313,27 @@ describe("createGitHubClient", () => {
           sha: "dddd",
         })),
       },
-      { body: [{ filename: "kb/big.md", sha: null }] },
+      {
+        body: [
+          { filename: "kb/big.md", sha: null },
+          { filename: "kb/gone.md", sha: "eeee", status: "removed" },
+        ],
+      },
     ]);
 
     // When - reading both
     const head = await client.readPullHead();
     const files = await client.listFiles();
 
-    // Then - a closed head whose repo is gone, a hundred files, and two pages read
+    // Then - a closed head whose repo is gone, 101 files, one removed, and two pages read
     expect(head).toStrictEqual({
       isOk: true,
       value: { branch: "topic", isOpen: false, repo: undefined, sha: "head2" },
     });
-    expect(files.isOk && files.value.size).toBe(100);
+    expect(files.isOk && files.value.blobs.size).toBe(101);
+    expect(files.isOk && [...files.value.removed]).toStrictEqual([
+      "kb/gone.md",
+    ]);
     expect(requests.map(({ line }) => line).slice(1)).toStrictEqual([
       "GET https://api.github.com/repos/acme/kb/pulls/5/files?page=1&per_page=100",
       "GET https://api.github.com/repos/acme/kb/pulls/5/files?page=2&per_page=100",

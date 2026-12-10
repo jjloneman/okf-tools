@@ -11,7 +11,14 @@
  *   every draft when the pull request can't be read, print as annotations
  *   instead, so no draft goes unreported. Only a drafts file it can't read
  *   fails the run.
+ *
+ * - With `--sign-off-comment`, it reads `okf.signers` from the default
+ *   branch, gives each thread the `/okf verify` line when it names anyone,
+ *   then keeps one comment on the conversation listing the drafts, which
+ *   `sign-off-comment.ts` plans.
  */
+import type { DateTime } from "luxon";
+
 import { readFileSync } from "node:fs";
 
 import type {
@@ -21,18 +28,27 @@ import type {
 } from "./check-engine.ts";
 import type { ExitCode } from "./exit-codes.ts";
 import type { Fetch, GitHubClient, GitHubTarget } from "./github-client.ts";
+import type { ChangedFiles } from "./github-files.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
-import type { ReviewAction } from "./review-plan.ts";
+import type { ReviewAction, ReviewThread } from "./review-plan.ts";
 
 import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
 import { formatAnnotation } from "./check.ts";
+import { listSigners } from "./config.ts";
 import { readDraftFacts } from "./draft-facts.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 import { createGitHubClient } from "./github-client.ts";
+import { readRepoText } from "./github-contents.ts";
 import { readArray, readPath } from "./json.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import { planReviewComments, readReviewThread } from "./review-plan.ts";
+import {
+  findSignOffComment,
+  planSignOffComment,
+  settleThreads,
+} from "./sign-off-comment.ts";
+import { formatVerifyCommand } from "./sign-off-request.ts";
 
 /** How the summary words each kind of action, in the order it lists them. */
 const ACTION_VERBS: readonly {
@@ -50,6 +66,14 @@ const ACTION_VERBS: readonly {
 
 /** The pull request a run is for, and how to reach GitHub. */
 type ReviewTarget = {
+  /**
+   * The repo's default branch, which holds `okf.signers`, or `undefined`
+   * when the event doesn't name it.
+   *
+   * @example "main"
+   */
+  defaultBranch: string | undefined;
+
   /**
    * The pull request's page.
    *
@@ -83,10 +107,21 @@ export async function runReviewComments(params: {
   /** The `fetch` to call GitHub with. @example `globalThis.fetch` */
   fetch: Fetch;
 
+  /**
+   * Whether to keep the sign-off comment on the conversation, and give
+   * each thread the `/okf verify` line.
+   *
+   * @example true
+   */
+  isSignOffComment: boolean;
+
+  /** When the run checks, in UTC. @example `DateTime.utc()` */
+  now: DateTime;
+
   /** Where the run prints. @example `createOutput("okf")` */
   output: Output;
 }): Promise<ExitCode> {
-  const { draftsFile, env, fetch, output } = params;
+  const { draftsFile, env, fetch, isSignOffComment, now, output } = params;
   const drafts = readDraftsFile(draftsFile);
 
   if (!drafts.isOk) {
@@ -141,16 +176,37 @@ export async function runReviewComments(params: {
     return annotateAll(files.reason);
   }
 
+  const signers: Outcome<string[]> = isSignOffComment
+    ? await readSigners({ client, defaultBranch: target.value.defaultBranch })
+    : { isOk: true, value: [] };
+
+  if (!signers.isOk) {
+    output.error(
+      toTerminalLine(
+        `Couldn't read okf.signers, so each review comment keeps its sign-off step, and the sign-off comment gives okf verify alone: ${signers.reason}`
+      )
+    );
+  }
+
+  const threads = nodes.value.flatMap((node) => readReviewThread(node) ?? []);
   const actions = planReviewComments({
+    commandFor:
+      signers.isOk && signers.value.length > 0
+        ? formatVerifyCommand
+        : undefined,
     commitId: target.value.commitId,
     drafts: drafts.value,
-    files: files.value,
+    files: files.value.blobs,
     pullUrl: target.value.pullUrl,
-    threads: nodes.value.flatMap((node) => readReviewThread(node) ?? []),
+    shouldKeepText: !signers.isOk,
+    threads,
   });
+  const done: ReviewAction[] = [];
 
   for (const action of actions) {
-    await applyAction({ action, client, output });
+    if (await applyAction({ action, client, output })) {
+      done.push(action);
+    }
   }
 
   const counts = ACTION_VERBS.map(
@@ -159,10 +215,28 @@ export async function runReviewComments(params: {
 
   output.info(`${counts.join(", ")}.`);
 
+  if (isSignOffComment) {
+    await writeSignOffComment({
+      client,
+      drafts: drafts.value,
+      files: files.value,
+      now,
+      output,
+      signers: signers.isOk ? signers.value : [],
+      target: target.value,
+      threads: settleThreads({ actions: done, threads }),
+    });
+  }
+
   return EXIT_CODES.ok;
 }
 
-/** Carry out one action, annotating the draft when GitHub refuses it. */
+/**
+ * Carry out one action, annotating the draft when GitHub refuses it.
+ *
+ * @returns whether GitHub took it, so the sign-off comment sees the threads
+ * as they now stand.
+ */
 async function applyAction(params: {
   /** What to do. @example `{ finding, kind: "annotate" }` */
   action: ReviewAction;
@@ -172,13 +246,13 @@ async function applyAction(params: {
 
   /** Where the run prints. @example `createOutput("okf")` */
   output: Output;
-}): Promise<void> {
+}): Promise<boolean> {
   const { action, client, output } = params;
 
   if (action.kind === "annotate") {
     output.data(formatAnnotation(action.finding));
 
-    return;
+    return false;
   }
 
   if (action.kind === "resolve") {
@@ -195,7 +269,7 @@ async function applyAction(params: {
       );
     }
 
-    return;
+    return resolved.isOk;
   }
 
   const outcome = await (action.kind === "create"
@@ -206,7 +280,7 @@ async function applyAction(params: {
     : client.updateComment(action));
 
   if (outcome.isOk) {
-    return;
+    return true;
   }
 
   output.error(
@@ -215,6 +289,8 @@ async function applyAction(params: {
     )
   );
   output.data(formatAnnotation(action.finding));
+
+  return false;
 }
 
 /** Count the actions of one kind. */
@@ -320,18 +396,66 @@ function readGitHubTarget(params: {
     value: event.value,
   });
 
+  const defaultBranch = readPath({
+    keys: ["repository", "default_branch"],
+    value: event.value,
+  });
+
   return typeof number === "number" && typeof commitId === "string"
     ? {
         isOk: true,
         value: {
           ...repo.value,
           commitId,
+          defaultBranch:
+            typeof defaultBranch === "string" ? defaultBranch : undefined,
           fetch,
           number,
           pullUrl: `${serverUrl === "" ? "https://github.com" : serverUrl}/${repo.value.owner}/${repo.value.repo}/pull/${String(number)}`,
         },
       }
     : { isOk: false, reason: "The run isn't for a pull request" };
+}
+
+/**
+ * Read the logins `okf.signers` names on the default branch, never the pull
+ * request's, so a pull request can't change who the comments name; none
+ * when the branch has no `package.json`.
+ */
+async function readSigners(params: {
+  /** The pull request's client. @example `createGitHubClient(target)` */
+  client: GitHubClient;
+
+  /** The default branch, if the event names it. @example "main" */
+  defaultBranch: string | undefined;
+}): Promise<Outcome<string[]>> {
+  const { client, defaultBranch } = params;
+
+  if (defaultBranch === undefined) {
+    return { isOk: false, reason: "the event doesn't name the default branch" };
+  }
+
+  const commit = await client.readBranchCommit(defaultBranch);
+  const file = commit.isOk
+    ? await client.readFile({ path: "package.json", ref: commit.value })
+    : commit;
+
+  if (!file.isOk) {
+    return file;
+  }
+
+  if (file.value === undefined) {
+    return { isOk: true, value: [] };
+  }
+
+  const text = readRepoText(file.value);
+
+  return text.isOk
+    ? listSigners(text.value)
+    : {
+        isOk: false,
+        reason: `package.json on ${defaultBranch} ${text.reason}`,
+      };
 }
 
 /** Read one source of a finding, or nothing when it isn't one. */
@@ -342,4 +466,85 @@ function readSource(value: unknown): FindingSource[] {
   return typeof path === "string" && typeof resource === "string"
     ? [{ path, resource }]
     : [];
+}
+
+/**
+ * Post or edit the sign-off comment, from the threads as the run left them,
+ * or say why it couldn't; the drafts are already threads or annotations,
+ * so nothing goes unreported.
+ */
+async function writeSignOffComment(params: {
+  /** The pull request's client. @example `createGitHubClient(target)` */
+  client: GitHubClient;
+
+  /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
+  drafts: readonly CheckFinding[];
+
+  /** The changed files. @example `{ blobs: new Map(), removed: new Set() }` */
+  files: ChangedFiles;
+
+  /** When the run checks, in UTC. @example `DateTime.utc()` */
+  now: DateTime;
+
+  /** Where the run prints. @example `createOutput("okf")` */
+  output: Output;
+
+  /** The logins in `okf.signers`. @example ["jjloneman"] */
+  signers: readonly string[];
+
+  /** The pull request. @example `{ commitId: "e8da…", number: 5, … }` */
+  target: ReviewTarget;
+
+  /**
+   * The draft threads as the run left them.
+   *
+   * @example `[{ blob: "3b18e51…", code: "T001", … }]`
+   */
+  threads: readonly ReviewThread[];
+}): Promise<void> {
+  const { client, drafts, files, now, output, signers, target, threads } =
+    params;
+  const fail = (reason: string): void => {
+    output.error(
+      toTerminalLine(`Couldn't update the sign-off comment: ${reason}`)
+    );
+  };
+  const comments = await client.listPullComments();
+
+  if (!comments.isOk) {
+    fail(comments.reason);
+
+    return;
+  }
+
+  const action = planSignOffComment({
+    commitId: target.commitId,
+    drafts,
+    existing: findSignOffComment(comments.value),
+    files,
+    now,
+    pullUrl: target.pullUrl,
+    signers,
+    threads,
+  });
+
+  if (action.kind === "none") {
+    return;
+  }
+
+  const outcome = await (action.kind === "create"
+    ? client.createPullComment(action.body)
+    : client.updatePullComment(action));
+
+  if (!outcome.isOk) {
+    fail(outcome.reason);
+
+    return;
+  }
+
+  output.info(
+    action.kind === "create"
+      ? "Posted the sign-off comment."
+      : "Edited the sign-off comment."
+  );
 }

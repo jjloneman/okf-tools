@@ -6,13 +6,21 @@ import { readCommandLine } from "./shared.ts";
 export type ReviewCommentsOptions = {
   /** The file `okf check --review-file` wrote. @example "drafts.json" */
   draftsFile: string;
+
+  /**
+   * Whether to keep the sign-off comment on the conversation, and give
+   * each review comment the `/okf verify` line, from `--sign-off-comment`.
+   *
+   * @example true
+   */
+  isSignOffComment: boolean;
 };
 
 /**
  * How to call `okf review-comments`, printed for `--help` and after a usage
  * error.
  */
-export const REVIEW_COMMENTS_USAGE = `usage: okf review-comments <file>
+export const REVIEW_COMMENTS_USAGE = `usage: okf review-comments [--sign-off-comment] <file>
 
 Posts each draft in <file>, which okf check --review-file wrote, as a
 review comment on the pull request, so the owner can resolve it to
@@ -31,22 +39,36 @@ acknowledge that the record merges as a draft.
   - every draft, when the pull request can't be read, or a newer push
     has replaced the one checked.
 
+With --sign-off-comment:
+
+- It reads okf.signers from the default branch's package.json.
+
+- When it names anyone, each review comment gives the /okf verify line
+  that signs its record off, to post on the conversation.
+
+- It keeps one comment on the conversation listing the drafts and how to
+  sign them off, posted once a draft is reported, then edited in place,
+  and kept once every record is settled.
+
 It runs in GitHub Actions:
 
 - It reads GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_EVENT_PATH.
 
 - The token needs pull-requests: write to post, and contents: write to
-  resolve.
+  resolve and to read okf.signers.
 
 It exits 1 when <file> can't be read or isn't a list of findings, and 0
 otherwise.
 
 options:
-  --help, -h  print this help`;
+  --sign-off-comment  keep the sign-off comment, and give the /okf verify
+                      line in each review comment
+  --help, -h          print this help`;
 
-/** `okf review-comments`'s flags, which `readCommandLine` reads. */
+/** `okf review-comments`' flags, which `readCommandLine` reads. */
 const REVIEW_COMMENTS_FLAGS = {
   help: { short: "h", type: "boolean" },
+  "sign-off-comment": { type: "boolean" },
 } as const satisfies CommandFlags;
 
 /**
@@ -62,7 +84,7 @@ export function parseReviewCommentsArgs(
     return read;
   }
 
-  const { positionals } = read.line;
+  const { positionals, values } = read.line;
   const [draftsFile] = positionals;
 
   return draftsFile === undefined || positionals.length > 1
@@ -70,5 +92,11 @@ export function parseReviewCommentsArgs(
         kind: "invalid",
         message: "Name one file, as okf check --review-file wrote.",
       }
-    : { kind: "options", options: { draftsFile } };
+    : {
+        kind: "options",
+        options: {
+          draftsFile,
+          isSignOffComment: values["sign-off-comment"] === true,
+        },
+      };
 }
