@@ -1,0 +1,17 @@
+name: probe-295-reply
+
+run-name: "okf-reply ${{ github.event.comment.id }}"
+
+# A throwaway probe for #295: one run per review comment event. Never merged.
+on:
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  dump:
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "probe"
