@@ -1,0 +1,65 @@
+# 🤖 Workflows
+
+What each GitHub Actions workflow in okf-tools does, and the rules for changing it, moved from [AGENTS.md](../AGENTS.md), which keeps the rules every change follows. Read it before changing a workflow, the spec pin, a product review or a release.
+
+## 🤖 CI
+
+- **`okf-check.yml` is a reusable workflow** that other repos call, pinned by commit SHA, to run `okf check` on their bundles (see the README's "In GitHub Actions").
+  - It runs against the caller's checkout, so it never uses `./.github/actions/setup`, which would name a file in the caller's repo.
+  - `ci.yml`'s `okf` job calls it from this commit, so a change to it runs here first.
+  - Its job's name is part of every caller's status check, `<caller's job> / 🩺 OKF check`, so renaming it breaks their required checks: treat it as a breaking change.
+  - Its `💬 OKF review comments` job, for `review-comments: true`, is the one job that declares no `permissions`, so it takes the calling job's `contents: write` and `pull-requests: write`, which resolving a thread needs; asking for it would fail every caller that doesn't grant it (see [How okf-check.yml posts drafts as review comments](decisions/review-comments.md)).
+- **`okf-sign-off.yml` is a reusable workflow** that signs a pull request's drafts off for the person who asked, with `okf sign-off`, which commits through GitHub's API with a GitHub App's token, since a `GITHUB_TOKEN` commit starts no workflow (see the README's "Signing off from GitHub").
+  - Each way to ask is an input, off by default: `manual`, a `workflow_dispatch` run, and `commands`, a new `/okf verify` comment on a pull request's conversation, from `issue_comment`, which runs the default branch's copy of the caller. A reply in a review thread can't ask, since its run's ref isn't the default branch, so the environment refuses it (see [#295]).
+  - It never checks the pull request out, and runs okf-tools from npm at a required `okf-version`, checked with `npm audit signatures`, so it never runs the branch's code, scripts or `.npmrc`; the workflow and `okf sign-off` change together, so a change to either that the other's released version can't run with is a breaking change.
+  - The app's client ID and key are the `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY` secrets of an environment that only the default branch may deploy to, named by the required `environment` input, so a run started from another branch, whose copy of the workflow anyone with write access can change, never gets them. The caller passes both by name, as required `secrets` (see the README's "Signing off from GitHub").
+  - `sign-off.yml` is this repo's caller, run from the Actions tab on `main` or by a `/okf verify` comment, with the `okf-sign-off` environment; it isn't a required check, since it never runs as a pull request's check.
+- `release.yml` runs on every push to `main` (see below).
+- `spec-watch.yml` runs daily and on demand, never on a PR (see [Spec watch](#-spec-watch)).
+- `product-review-reminder.yml` runs weekly and on demand, never on a PR (see [Product review](#-product-review)).
+
+## 🔭 Spec watch
+
+The OKF spec has no releases or tags, so `spec-watch.yml` checks it daily against the pin in `spec/upstream.json`: the watched `repo`, the spec's `path`, the `sha` of the last commit to it that okf-tools follows, its `version`, and the `candidates` that may become its next home.
+
+- **It reports:**
+  - new commits to the spec, a changed `**Version …**` line, and a `(draft)` suffix gained or lost;
+  - the spec's file going missing, and the repo archived, renamed or gone;
+  - new lines that may announce a deprecation or a move, in the root README, the README in the spec's own folder, or the spec;
+  - each repo such a line's paragraph links to that holds a spec with a version line, following each one's own README notices in turn, up to ten repos a run; a repo GitHub won't serve is skipped, and tried again next run;
+  - repos the home's owner created since the pin's commit that hold a spec, from the owner's hundred newest, or any of those when the home is gone or the pin isn't among its last hundred commits;
+  - the home's GitHub releases, and its tags that no release is published from;
+  - open upstream PRs that touch the spec;
+  - candidates that are public, and each one's spec version when it differs from the pin's.
+- **It opens one issue per run**, titled with the short SHA of the newest commit to the spec, listing only what no earlier spec-watch issue reported, open or closed. Each issue records its findings' keys in a `<!-- spec-watch: … -->` marker, so keep that line when editing one.
+- **It sends an ntfy push** to the topic in the `NTFY_TOPIC` Actions secret; without the secret it sends none. The topic is its only access control, so never echo it or write it in the repo.
+- **Try it without writing anything:** run it from the Actions tab with `dry-run`, or locally with `GITHUB_TOKEN=$(gh auth token) GITHUB_REPOSITORY=jjloneman/okf-tools SPEC_WATCH_DRY_RUN=true node scripts/spec-watch/bin.ts`. The `sha` input (`SPEC_WATCH_SHA` locally) compares against an older commit instead of the pin; without `dry-run` that opens a real issue, whose findings later runs count as reported.
+- **GitHub disables a scheduled workflow after 60 days without repo activity**, and emails the owner first; re-enable it from the Actions tab.
+- **The pin's own rules**, for the PR that bumps it and for a move to a new home, are in [AGENTS.md](../AGENTS.md#-spec-watch).
+
+## 💡 Product review
+
+`/product-review`, the skill in `.claude/skills/product-review/`, reads the README, the decision records, the changelog, this repo's issues, the spec's new issues and PRs, and the landscape record, then opens one issue labeled `💡 idea` with at most three ranked ideas and the ones it dropped.
+
+- **`product-review-reminder.yml` says when one is due,** with an ntfy push to the `NTFY_TOPIC` topic (see [Spec watch](#-spec-watch)) every fourth Monday, counted in weeks since the Unix epoch.
+  - Run it from the Actions tab to send one now, such as when GitHub skipped a scheduled run; without the secret it sends none.
+  - GitHub disables it after 60 days without repo activity, like the spec watch; re-enable it from the Actions tab.
+- **Revisit the four-weekly cadence after three reviews** (see [How product ideas are found and decided](decisions/product-review.md)).
+- **The rules for a run and its ideas** are in [AGENTS.md](../AGENTS.md#-product-review).
+
+## 🚀 Releases
+
+- **Changelog lines are built by [scripts/changelog.ts](../scripts/changelog.ts)**, named by `changelog` in `.changeset/config.json`.
+  - Each line takes the gitmoji and scope from the subject of the commit that added the changeset, which after a squash merge is the PR title: `- ✨ **okf-verify:** <summary> (<short hash>)`.
+  - When that commit can't be read, such as a hash from before a squash, the line is the bare summary.
+  - changesets `import()`s the file itself under Node's type stripping, so it uses only erasable syntax (`erasableSyntaxOnly` enforces it) and `.ts` import specifiers.
+  - That needs Node 22.18 or later, which `devEngines` in `package.json` enforces for every `pnpm` script. `engines` stays at `>=22`, since the published package runs on any Node 22.
+  - A breaking change (`feat(cli)!: …`) gets a `**Breaking:**` tag after the scope.
+- **`release.yml`** keeps a rolling `chore(release): 🚀 version packages` PR open while changesets are pending.
+  - Its CI run is started by `github-actions[bot]`, so it waits for approval: approve it on the PR before merging, since `main` requires every check.
+  - Squash-merging it bumps `package.json` and writes `CHANGELOG.md`.
+  - The run on that merge publishes the new version to npm and tags it.
+- **Publishing uses npm trusted publishing** (OIDC), so no npm token exists; provenance is signed by the same identity.
+  - The first version was published by hand, since trusted publishing can only be set up for a package that already exists.
+
+[#295]: https://github.com/jjloneman/okf-tools/issues/295
