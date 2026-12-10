@@ -64,7 +64,8 @@ jobs:
           persist-credentials: false
 
       # Uncached, since this job holds write access and an OIDC token; the
-      # whole install, since this single package's `dependencies` ship.
+      # whole install, not `install: root`, since the Changesets CLI and the
+      # changelog formatter `version-or-release` runs are dev dependencies.
       # eslint-disable-next-line jj-kit/pinned-uses
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
         with:
