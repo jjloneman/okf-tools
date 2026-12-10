@@ -35,8 +35,8 @@ sources:
   - id: text-diff
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:18:13Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T01:13:23Z }
 verified: { by: human:jjloneman, at: 2026-12-09T21:25:54Z }
 ---
 
@@ -73,7 +73,7 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
   - **Rejected:** keeping the context in `src/cli.ts`, as [#222] first planned, since `src/cli.ts` names every runner, and each runner would import it back, a cycle.
   - `okf review-comments` and `okf sign-off` still load their commands with a dynamic `import()`, now from their runners, so no other command loads Octokit.
   - **The steps every runner repeated live in `src/cli/run-command.ts`**[^cli-run-command] (as of 2026-12-09, [#246]), so a change to how a usage error reads, or to how a failure prints, is made once:
-    - `answerRefusal` prints the usage for `--help`, or the problem and the usage for a usage error, for every runner;
+    - `answerRefusal` prints the usage for `--help`, or the problem and the usage for a usage error, for every runner, and, as of 2026-12-10 ([#294]), for `okf guide`, `okf init`, and `run`'s own answer to `okf --help` and to a missing or unknown command, which have no runner;
     - `runParsedCommand` is the whole of each runner that builds a context: it parses, answers a refusal, builds the context, and runs the command, printing why when the context can't be built or anything throws.
     - `okf hook`, `okf merge-driver`, `okf review-comments` and `okf sign-off` build no context, so they call `answerRefusal` alone and keep their own steps after it: `okf hook` refuses a terminal before its `try`, and the other three have no `try`, so a throw still reaches `run`'s `Couldn't run the command:`.
     - A read-only command, such as `okf diff` or `okf status`, leaves `buildContext`'s `shouldCommit` and `staleIn` out, which default to `false` and `undefined`, so it needn't know a sign-off's fields.
@@ -152,6 +152,7 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 - [#237], which made a flag's value of `-h` a usage error rather than a request for help
 - [#246], which moved the steps every runner repeated into `src/cli/run-command.ts`
 - [#249], which made `run` load only the runner of the command that runs
+- [#294], which gave `okf guide`, `okf init` and `run` the same `answerRefusal`
 - [Which repo files a decision record cites in sources](record-sources.md)
 - [Who verifies a record](who-verifies.md)
 - [What `--yes` verifies, and how it exits](yes-selection.md)
@@ -187,3 +188,4 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 [#237]: https://github.com/jjloneman/okf-tools/issues/237
 [#246]: https://github.com/jjloneman/okf-tools/issues/246
 [#249]: https://github.com/jjloneman/okf-tools/issues/249
+[#294]: https://github.com/jjloneman/okf-tools/issues/294
