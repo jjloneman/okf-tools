@@ -34,7 +34,7 @@ sources:
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a relay run asks
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:32:33Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:18:43Z }
 verified: { by: human:jjloneman, at: 2026-12-10T21:53:51Z }
 ---
 
