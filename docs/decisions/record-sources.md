@@ -16,10 +16,9 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:49:14Z }
-verified: { by: human:jjloneman, at: 2026-12-11T01:57:38Z }
-x-okf-restamp-reason: .github/workflows/ci.yml changed
+verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
 ---
 
 # Which repo files a decision record cites in sources

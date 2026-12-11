@@ -36,10 +36,9 @@ sources:
   - id: sign-off-lines
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:49:14Z }
-verified: { by: human:jjloneman, at: 2026-12-11T01:57:38Z }
-x-okf-restamp-reason: .github/workflows/okf-check.yml, okf-sign-off.yml, src/review-comments.ts and src/sign-off-comment-run.ts changed
+verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait
