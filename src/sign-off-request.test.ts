@@ -5,14 +5,14 @@ import { describe, expect, test } from "vitest";
 
 import {
   commentEvent,
+  commentRoutes,
   COMMENTS,
-  GRAPHQL,
   PERMISSION,
   REACTION,
   RUN,
   type RunOptions,
-  threadNode,
-  threadsAnswer,
+  SHOWN_AT,
+  signOffBody,
   useSignOff,
 } from "#test/sign-off";
 
@@ -170,14 +170,10 @@ describe("runSignOff, for a comment", () => {
   ])(
     "signs the current draft for $description, reacting with a thumbs up",
     async ({ body }) => {
-      // Given - only kb/a.md's current draft thread
-      const routes = {
-        [GRAPHQL]: {
-          body: threadsAnswer([
-            threadNode({ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }),
-          ]),
-        },
-      };
+      // Given - a sign-off comment listing only kb/a.md's current draft
+      const routes = commentRoutes({
+        lines: [{ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }],
+      });
 
       // When - the signer asks in a comment
       const code = await runComment({
@@ -248,20 +244,24 @@ describe("runSignOff, for a comment", () => {
     }
   );
 
-  test("refuses a draft whose comment changed after the command, asking to post it again", async () => {
-    // Given - the draft's comment edited after the command was posted
-    const routes = {
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({
-            blob: HARNESS.blob("kb/a.md"),
-            editor: "github-actions",
-            lastEditedAt: "2026-11-30T12:00:01Z",
-            path: "kb/a.md",
-          }),
-        ]),
-      },
-    };
+  test("refuses a draft the sign-off comment listed after the command, asking to post it again", async () => {
+    // Given - the sign-off comment, which listed the draft only after the command was posted
+    const lines = [{ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }];
+    const routes = commentRoutes({
+      lines,
+      revisions: [
+        {
+          diff: signOffBody(lines),
+          editedAt: "2026-11-30T12:00:01Z",
+          editor: { login: "github-actions" },
+        },
+        {
+          diff: signOffBody([]),
+          editedAt: SHOWN_AT,
+          editor: { login: "github-actions" },
+        },
+      ],
+    });
 
     // When - the signer asks for it
     const code = await runComment({

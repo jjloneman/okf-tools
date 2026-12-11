@@ -4,6 +4,7 @@
  */
 import type { CheckFinding } from "../src/check-engine.ts";
 import type { DraftFacts } from "../src/draft-facts.ts";
+import type { ChangedFiles } from "../src/github-files.ts";
 import type { ReviewThread } from "../src/review-plan.ts";
 
 import { type ThreadCommands, wordComment } from "../src/review-wording.ts";
@@ -40,8 +41,28 @@ export const DRAFT: CheckFinding = {
   severity: "info",
 };
 
+/** A draft on the fabricated record that was never signed off. */
+export const NEW_DRAFT: CheckFinding = {
+  code: DRAFT.code,
+  line: DRAFT.line,
+  message: "the record's status is draft",
+  path: DRAFT.path,
+  rule: DRAFT.rule,
+  severity: DRAFT.severity,
+};
+
+/** A fabricated commit ID a later run's comments name. */
+export const NEXT_COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
 /** The fabricated pull request's page. */
 export const PULL_URL = "https://github.com/acme/kb/pull/5";
+
+/** The changed files, with their blobs, none removed. */
+export function changed(
+  entries: readonly (readonly [string, string])[]
+): ChangedFiles {
+  return { blobs: new Map(entries), removed: new Set() };
+}
 
 /**
  * A draft thread as `readReviewThread` reads it, on the fabricated record

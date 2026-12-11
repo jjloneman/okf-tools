@@ -924,7 +924,14 @@ jobs:
     - It never posts one on a pull request that never had a draft.
   - Once nothing is waiting, it says so with a ✅, the commit, and when it checked.
     - A run that would change only that time leaves the comment alone.
-  - It adds to the review threads, never replaces them, since `/okf verify` and `/okf leave-draft` act only on a record with an open review thread at its current text.
+  - It holds a hidden line for each record ready to sign off, naming the record's text and the commit it was first listed at, and one naming the commit the list is as of.
+    - `/okf verify` signs only what those lines show, so `okf-sign-off.yml` needs this comment: a pull request without it signs nothing off from GitHub.
+  - A record's line keeps its commit while the record's text stays the same.
+    - Every other draft in the diff gets a listed line no sign-off reads, so a record whose review thread is resolved, then unresolved, keeps its commit too.
+    - A record left out for length gets no line.
+  - A comment someone other than the bot ever edited is untrusted, by its whole edit history.
+    - A sign-off refuses it, and the next run posts a new comment, keeping the commits of the newest text the bot alone wrote, then empties the old one of its marker.
+  - It adds to the review threads, never replaces them, since `/okf leave-draft` acts only on a record with an open review thread at its current text.
   - It's posted with the workflow's `GITHUB_TOKEN`, as `github-actions[bot]`, so it needs no more permissions than `review-comments` does.
     - A pull request from a fork gets neither.
   - When `okf.signers` can't be read, the comment gives the terminal step alone, and each review thread keeps its text, so a pending `/okf verify` isn't refused because its thread changed.
@@ -994,7 +1001,7 @@ jobs:
     - a thumbs down otherwise, beside a comment that says why.
   - No reaction means it stopped before then, or a newer command of yours replaced it: look at the Actions tab.
   - Deleting the command while its run waits doesn't stop it.
-  - With `sign-off-comment: true` in `okf-check.yml`, a comment on the pull request lists its drafts and gives the line to post, and each review comment gives its record's own line (see [In GitHub Actions](#-in-github-actions)).
+  - It needs `sign-off-comment: true` in `okf-check.yml`, whose comment on the pull request lists its drafts and gives the line to post, while each review comment gives its record's own line (see [In GitHub Actions](#-in-github-actions)).
 - **Or reply in the draft's review thread**, with a first line of `/okf verify` alone, in any case.
   - The lines after it are yours.
   - It signs off that thread's record, at the text the thread shows, and nothing else.
@@ -1049,15 +1056,18 @@ jobs:
     - since a re-run keeps the first run's sender whoever re-runs it.
   - a comment's sender is its author, whom GitHub names, and a relay run is a first attempt that its actor started;
   - the pull request is open, and its branch is in the same repo;
-  - the record has an open draft review comment from `review-comments: true` (see [In GitHub Actions](#-in-github-actions)), on the file its marker names and edited by no one but the bot, whose marker names the record's text at the pull request's head;
-    - so nothing is signed off that changed after the comment.
-  - that comment was posted or last edited before the second the run started, or the command's comment or reply was posted;
+  - the sign-off comment from `sign-off-comment: true` (see [In GitHub Actions](#-in-github-actions)) lists the record as ready to sign off, on a hidden line naming the record's text at the pull request's head, and no one but the bot ever edited that comment;
+    - so nothing is signed off that changed after the comment showed it.
+  - the comment showed that line, unbroken since, from before the second the run started, or the command's comment or reply was posted;
     - so a run that waited in the queue signs nothing its starter couldn't have read.
-  - and every file in the repo the record's `sources` cite is the same at the head as at the commit the comment was written for, which the comment names on a hidden line;
+  - for a reply, its own review thread is also open, edited by no one but the bot, names the record's text at the head, and was posted or last edited before the reply;
+  - no review thread at the record's current text was resolved to leave it as a draft;
+    - `all` skips such a record, and one asked for by name is refused until someone unresolves its thread.
+  - and every file in the repo the record's `sources` cite is the same at the head as at the commit the record's line names, the one the comment first listed it at;
     - so a change to a cited file that the comment never showed isn't signed over.
-    - Check the record against the file, re-stamp it with `okf touch`, and push: the OKF check then writes the comment for the new commit.
-    - A comment from an older OKF check names no commit, so its record is refused until the OKF check runs again; use the same release for `okf-check.yml` and `okf-sign-off.yml`.
-- **It refuses every other record**, and says why in a comment on the pull request, as it does for `all` when there's no open draft review comment.
+    - Check the record against the file, re-stamp it with `okf touch`, and push: the OKF check then lists it for the new commit.
+    - A comment from an older OKF check has no such lines, so a sign-off is refused until the OKF check runs again; use the same release for `okf-check.yml` and `okf-sign-off.yml`.
+- **It refuses every other record**, and says why in a comment on the pull request, as it does for `all` when the comment lists nothing ready to sign off, or when the pull request has no sign-off comment.
   - A run that fails the branch, re-run or signer checks only prints why on the Actions tab, so no one else can make the app comment.
 - **It never checks the pull request out.**
   - It reads each record at the head through GitHub's contents API, and signs it off in memory as `okf verify --yes --by <actor>` would.

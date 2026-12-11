@@ -2,13 +2,17 @@
  * The pure part of `okf sign-off`: which records a person asked to sign off,
  * which of those it signs, and how it words what it refused.
  *
- * - A record is signed only while its draft has an open review thread whose
- *   marker names the record's blob at the pull request's head, so a sign-off
- *   never lands on text that changed after the thread a person read.
+ * - A record is signed only while the sign-off comment's line for it names
+ *   its blob at the pull request's head, and showed before the person
+ *   asked, so a sign-off never lands on text the comment didn't show then.
+ *
+ * - While review threads still post, a record whose thread at that blob was
+ *   resolved, to leave it as a draft, isn't signed.
  */
 import { DateTime } from "luxon";
 
 import type { Outcome } from "./outcome.ts";
+import type { DraftAnchor } from "./sign-off-lines.ts";
 
 import { BOT_LOGINS, type ReviewThread } from "./review-plan.ts";
 import { formatOwnText } from "./review-wording.ts";
@@ -93,10 +97,6 @@ type SignedCommit = {
 /** The code of the finding a draft's review thread is for. */
 const DRAFT_CODE = "T001";
 
-/** Why a record whose comment names no commit isn't signed, as a clause. */
-const OLDER_COMMENT =
-  "has a review comment from an older OKF check, which doesn't say what commit it was written for; run the OKF check on this pull request again, and if that doesn't fix it, update `okf-check.yml` to the release `okf-sign-off.yml` runs";
-
 /** The blob a resolved thread's marker holds. */
 const RESOLVED_BLOB = "0";
 
@@ -124,47 +124,51 @@ export function isOpenDraft(thread: ReviewThread): boolean {
 
 /**
  * List the records a sign-off could sign, so only those are read at the
- * head: each asked for with an open draft thread, by its first thread.
+ * head: each asked for that the sign-off comment has a line for.
  */
 export function listCandidates(params: {
+  /**
+   * The sign-off comment's lines, by path.
+   *
+   * @example `new Map([["docs/a.md", { blob: "3b18…", … }]])`
+   */
+  anchors: ReadonlyMap<string, DraftAnchor>;
+
   /** The records asked for. @example "all" */
   requested: RequestedPaths;
-
-  /** The pull request's review threads okf started. @example [] */
-  threads: readonly ReviewThread[];
 }): string[] {
-  const { requested, threads } = params;
-  const asked = requested === "all" ? undefined : new Set(requested);
-  const paths = threads
-    .filter((thread) => isOpenDraft(thread))
-    .map((thread) => thread.path)
-    .filter((path) => asked?.has(path) ?? true);
+  const { anchors, requested } = params;
 
-  return [...new Set(paths)];
+  return requested === "all"
+    ? [...anchors.keys()]
+    : requested.filter((path) => anchors.has(path));
 }
 
 /**
- * Plan a sign-off: each record asked for is signed when it has an open draft
- * thread whose marker names its blob at the head, and whose comment was last
- * posted or edited before the person asked, and refused otherwise.
+ * Plan a sign-off: each record asked for is signed when the sign-off
+ * comment's line for it names its blob at the head, and showed before the
+ * person asked, and refused otherwise.
  *
- * - `all` asks for every record with an open draft thread.
+ * - `all` asks for every record the comment has a line for.
  *
- * - Of several open threads on one record, the one naming its blob counts.
+ * - A line shown after the person asked, as when a queued run starts later,
+ *   is text they never saw, so its record is refused; so is one shown in
+ *   the same second, since GitHub's times stop at the second.
  *
- * - A comment changed after the person asked, as when a queued run starts
- *   later, shows text they never saw, so its record is refused; so is one
- *   changed in the same second, since GitHub's times stop at the second.
- *
- * - Only a thread on the file its marker names, whose comment no one but the
- *   bot edited, counts, so a forged or edited marker can't pick a record.
+ * - A record whose review thread at that blob was resolved, to leave it as
+ *   a draft, is skipped by `all`, and refused when named, even when someone
+ *   edited that thread, since a veto can only stop a sign-off.
  *
  * - A record that couldn't be read at the head is refused for that.
- *
- * - So is one whose comment names no commit, as an older okf-check writes
- *   it, since its cited files can't be checked against what it showed.
  */
 export function planSignOff(params: {
+  /**
+   * The sign-off comment's lines, by path, from a trusted comment.
+   *
+   * @example `new Map([["docs/a.md", { blob: "3b18…", … }]])`
+   */
+  anchors: ReadonlyMap<string, DraftAnchor>;
+
   /** When the person asked, in ISO 8601. @example "2026-11-30T20:00:00Z" */
   askedAt: string;
 
@@ -195,46 +199,57 @@ export function planSignOff(params: {
    */
   unread: ReadonlyMap<string, string>;
 }): SignOffPlan {
-  const { askedAt, files, requested, retry, threads, unread } = params;
+  const { anchors, askedAt, files, requested, retry, threads, unread } = params;
   const asked = DateTime.fromISO(askedAt);
-  const open = new Map<string, ReviewThread>();
 
-  for (const thread of threads) {
-    const isCurrent = files.get(thread.path) === thread.blob;
-
-    if (isOpenDraft(thread) && (isCurrent || !open.has(thread.path))) {
-      open.set(thread.path, thread);
-    }
-  }
-
-  const paths = requested === "all" ? [...open.keys()] : requested;
+  // Any resolved draft thread at the blob counts, whoever edited it, since
+  // a veto can only stop a sign-off.
+  const isLeft = (path: string): boolean =>
+    threads.some(
+      (thread) =>
+        thread.isResolved &&
+        thread.code === DRAFT_CODE &&
+        thread.path === path &&
+        thread.blob === files.get(path)
+    );
+  const paths =
+    requested === "all"
+      ? [...anchors.keys()].filter((path) => !isLeft(path))
+      : requested;
   const refused: Refusal[] = [];
   const sign = new Map<string, SignTarget>();
 
   for (const path of paths) {
-    const thread = open.get(path);
-    const changed = DateTime.fromISO(thread?.changedAt ?? "");
+    const anchor = anchors.get(path);
+    const shown = DateTime.fromISO(anchor?.shownAt ?? "");
     const unreadReason = unread.get(path);
 
-    if (thread === undefined) {
-      refused.push({ path, reason: "has no open draft review comment" });
+    if (anchor === undefined) {
+      refused.push({
+        path,
+        reason: "isn't listed as ready to sign off in the sign-off comment",
+      });
     } else if (unreadReason !== undefined) {
       refused.push({ path, reason: unreadReason });
-    } else if (files.get(path) !== thread.blob) {
+    } else if (files.get(path) !== anchor.blob) {
       refused.push({
         path,
         reason:
-          "changed after its review comment was posted; try again once the OKF check on the latest commit has run",
+          "changed after the sign-off comment listed it; try again once the OKF check on the latest commit has run",
       });
-    } else if (!changed.isValid || !asked.isValid || changed >= asked) {
+    } else if (isLeft(path)) {
       refused.push({
         path,
-        reason: `has a review comment posted or edited after you asked, so read it, then ${retry}`,
+        reason:
+          "was left as a draft: its review comment is resolved, so unresolve it first to sign it off here",
       });
-    } else if (thread.commit === undefined) {
-      refused.push({ path, reason: OLDER_COMMENT });
+    } else if (!shown.isValid || !asked.isValid || shown >= asked) {
+      refused.push({
+        path,
+        reason: `was listed in the sign-off comment after you asked, so read it, then ${retry}`,
+      });
     } else {
-      sign.set(path, { commit: thread.commit, path });
+      sign.set(path, { commit: anchor.commit, path });
     }
   }
 

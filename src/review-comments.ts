@@ -16,7 +16,8 @@
  *   branch, gives each thread the `/okf verify` and `/okf leave-draft`
  *   lines when it names anyone,
  *   then keeps one comment on the conversation listing the drafts, which
- *   `sign-off-comment.ts` plans. `--thread-replies` has each thread offer
+ *   `sign-off-comment.ts` plans and `sign-off-comment-run.ts` writes.
+ *   `--thread-replies` has each thread offer
  *   a reply with the command too.
  */
 import type { DateTime } from "luxon";
@@ -28,7 +29,6 @@ import type {
   CheckSeverity,
   FindingSource,
 } from "./check-engine.ts";
-import type { ChangedFiles } from "./github-files.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
@@ -49,14 +49,10 @@ import {
   planReviewComments,
   readReviewThread,
   type ReviewAction,
-  type ReviewThread,
 } from "./review-plan.ts";
-import {
-  findSignOffComment,
-  planSignOffComment,
-  settleThreads,
-} from "./sign-off-comment.ts";
+import { writeSignOffComment } from "./sign-off-comment-run.ts";
 import { formatThreadCommands } from "./sign-off-request.ts";
+import { settleThreads } from "./sign-off-states.ts";
 
 /** How the summary words each kind of action, in the order it lists them. */
 const ACTION_VERBS: readonly {
@@ -242,12 +238,13 @@ export async function runReviewComments(params: {
   if (isSignOffComment) {
     await writeSignOffComment({
       client,
+      commitId: target.value.commitId,
       drafts: drafts.value,
       files: files.value,
       now,
       output,
+      pullUrl: target.value.pullUrl,
       signers: signers.isOk ? signers.value : [],
-      target: target.value,
       threads: settleThreads({ actions: done, threads }),
     });
   }
@@ -491,85 +488,4 @@ function readSource(value: unknown): FindingSource[] {
   return typeof path === "string" && typeof resource === "string"
     ? [{ path, resource }]
     : [];
-}
-
-/**
- * Post or edit the sign-off comment, from the threads as the run left them,
- * or say why it couldn't; the drafts are already threads or annotations,
- * so nothing goes unreported.
- */
-async function writeSignOffComment(params: {
-  /** The pull request's client. @example `createGitHubClient(target)` */
-  client: GitHubClient;
-
-  /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
-  drafts: readonly CheckFinding[];
-
-  /** The changed files. @example `{ blobs: new Map(), removed: new Set() }` */
-  files: ChangedFiles;
-
-  /** When the run checks, in UTC. @example `DateTime.utc()` */
-  now: DateTime;
-
-  /** Where the run prints. @example `createOutput("okf")` */
-  output: Output;
-
-  /** The logins in `okf.signers`. @example ["jjloneman"] */
-  signers: readonly string[];
-
-  /** The pull request. @example `{ commitId: "e8da…", number: 5, … }` */
-  target: ReviewTarget;
-
-  /**
-   * The draft threads as the run left them.
-   *
-   * @example `[{ blob: "3b18e51…", code: "T001", … }]`
-   */
-  threads: readonly ReviewThread[];
-}): Promise<void> {
-  const { client, drafts, files, now, output, signers, target, threads } =
-    params;
-  const fail = (reason: string): void => {
-    output.error(
-      toTerminalLine(`Couldn't update the sign-off comment: ${reason}`)
-    );
-  };
-  const comments = await client.listPullComments();
-
-  if (!comments.isOk) {
-    fail(comments.reason);
-
-    return;
-  }
-
-  const action = planSignOffComment({
-    commitId: target.commitId,
-    drafts,
-    existing: findSignOffComment(comments.value),
-    files,
-    now,
-    pullUrl: target.pullUrl,
-    signers,
-    threads,
-  });
-
-  if (action.kind === "none") {
-    return;
-  }
-
-  const outcome = await (action.kind === "create"
-    ? client.createPullComment(action.body)
-    : client.updatePullComment(action));
-
-  if (!outcome.isOk) {
-    fail(outcome.reason);
-
-    return;
-  }
-
-  output.info(
-    action.kind === "create"
-      ? "Posted the sign-off comment."
-      : "Edited the sign-off comment."
-  );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  commentRoutes,
   COMMENTS,
   contentsRoute,
   DISPATCH,
@@ -13,7 +14,6 @@ import {
   PERMISSION,
   PULL,
   RUN,
-  threadsAnswer,
   useSignOff,
 } from "#test/sign-off";
 
@@ -134,10 +134,10 @@ describe("runSignOff's refusals", () => {
       routes: () => ({ [GRAPHQL]: { status: 502 } }),
     },
     {
-      description: "all, with no open draft review comment",
+      description: "all, with no record listed in the sign-off comment",
       env: {},
-      reason: "The pull request has no open draft review comment",
-      routes: () => ({ [GRAPHQL]: { body: threadsAnswer([]) } }),
+      reason: "The sign-off comment lists no record as ready to sign off",
+      routes: () => commentRoutes({ lines: [] }),
     },
   ])("refuses $description", async (row) => {
     // When - run

@@ -8,9 +8,10 @@
  *   first, as for a comment; `sign-off-reply.ts` picks the replies.
  *
  * - Each reply asks for its thread's record, at the time it showed, so each
- *   is planned on its own, by the plans a comment uses, with its thread
- *   alone for a sign-off, so a reply in an older thread never signs the
- *   text a newer one shows.
+ *   is planned on its own, by the plans a comment uses. A sign-off needs its
+ *   thread open at the record's blob, posted before the reply, and then the
+ *   sign-off comment's line for the record, so a reply in an older thread
+ *   never signs the text a newer one shows, and signs only what both show.
  *
  * - Every record to sign goes in one commit, so two replies don't race for
  *   the head; a record two replies ask for is done once, for both.
@@ -23,16 +24,24 @@
  *   conversation, and each reply gets a thumbs up when its record was done,
  *   and a thumbs down otherwise, which also marks it answered.
  */
+import { DateTime } from "luxon";
+
 import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 import type { ReviewThread } from "./review-plan.ts";
+import type { DraftAnchor } from "./sign-off-lines.ts";
 
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { planLeaveDraft, wordLeaveDraftReply } from "./leave-draft-plan.ts";
 import { leaveTarget } from "./leave-draft.ts";
 import { type Output, toTerminalLine } from "./output.ts";
 import { type CheckedHead, checkHead } from "./sign-off-checks.ts";
-import { planSignOff, type SignTarget, sortTargets } from "./sign-off-plan.ts";
+import {
+  isOpenDraft,
+  planSignOff,
+  type SignTarget,
+  sortTargets,
+} from "./sign-off-plan.ts";
 import {
   readRecordFiles,
   readSignOffConfig,
@@ -76,6 +85,13 @@ export const REPLY_RETRY = "reply in the review thread again";
 export async function answerReplies(params: {
   /** Who signs, as `okf.signers` maps them. @example "human:jjloneman" */
   actor: string;
+
+  /**
+   * The sign-off comment's lines, once read.
+   *
+   * @example `{ isOk: true, value: new Map() }`
+   */
+  anchors: Outcome<Map<string, DraftAnchor>>;
 
   /** The replies to answer. @example `[{ command: "verify", … }]` */
   asks: readonly ThreadAsk[];
@@ -162,6 +178,37 @@ export async function answerReplies(params: {
 }
 
 /**
+ * Why a `/okf verify` reply's own thread can't ask for its record, as a
+ * clause, or `undefined` when it can: the thread must be an open draft
+ * thread naming the record's blob at the head, posted or last edited
+ * before the reply, the same second counting as after.
+ */
+function checkReplyThread(params: {
+  /** The reply. @example `{ command: "verify", thread, … }` */
+  ask: ThreadAsk;
+
+  /** The record's blob at the head, if read. @example "3b18e51…" */
+  blob: string | undefined;
+}): string | undefined {
+  const { ask, blob } = params;
+  const { thread } = ask;
+  const changed = DateTime.fromISO(thread.changedAt ?? "");
+  const asked = DateTime.fromISO(ask.askedAt);
+
+  if (!isOpenDraft(thread)) {
+    return "has no open draft review comment";
+  }
+
+  if (blob !== undefined && thread.blob !== blob) {
+    return "changed after its review comment was posted; try again once the OKF check on the latest commit has run";
+  }
+
+  return !changed.isValid || !asked.isValid || changed >= asked
+    ? `has a review comment posted or edited after you asked, so read it, then ${REPLY_RETRY}`
+    : undefined;
+}
+
+/**
  * Do what each reply asks, at the head the run read: plan each one, sign
  * every planned record off in one commit, and leave each record asked.
  *
@@ -170,6 +217,13 @@ export async function answerReplies(params: {
 async function doAsks(params: {
   /** Who signs. @example "human:jjloneman" */
   actor: string;
+
+  /**
+   * The sign-off comment's lines, once read.
+   *
+   * @example `{ isOk: true, value: new Map() }`
+   */
+  anchors: Outcome<Map<string, DraftAnchor>>;
 
   /** The replies to answer. @example `[{ command: "verify", … }]` */
   asks: readonly ThreadAsk[];
@@ -201,7 +255,7 @@ async function doAsks(params: {
     end: ReplyEnd;
   }[]
 > {
-  const { actor, asks, client, head, login, threads } = params;
+  const { actor, anchors, asks, client, head, login, threads } = params;
   const named = asks.filter((ask) => !ask.hasPaths);
   const { failed, files } = await readRecordFiles({
     client,
@@ -250,12 +304,30 @@ async function doAsks(params: {
         },
       });
     } else if (ask.command === "verify") {
+      const threadReason = checkReplyThread({ ask, blob: blobs.get(path) });
+
+      if (threadReason !== undefined) {
+        planned.push({
+          ask,
+          end: { isDone: false, reason: { clause: threadReason, path } },
+        });
+
+        continue;
+      }
+
+      if (!anchors.isOk) {
+        planned.push({ ask, end: { isDone: false, reason: anchors.reason } });
+
+        continue;
+      }
+
       const plan = planSignOff({
+        anchors: anchors.value,
         askedAt: ask.askedAt,
         files: blobs,
         requested: [path],
         retry: REPLY_RETRY,
-        threads: [ask.thread],
+        threads,
         unread,
       });
       const [refused] = plan.refused;

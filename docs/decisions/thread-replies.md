@@ -34,8 +34,8 @@ sources:
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a relay run asks
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T21:48:57Z }
-verified: { by: human:jjloneman, at: 2026-12-10T21:53:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:18:43Z }
+verified: { by: human:jjloneman, at: 2026-12-11T00:21:42Z }
 ---
 
 # How okf-sign-off.yml answers a reply in a review thread
@@ -63,7 +63,9 @@ As of 2026-12-10, from `src/sign-off-request.ts`[^sign-off-request], `src/sign-o
   - The app's reaction marks a reply answered, so a later run never answers it twice; probes on 2026-12-10 showed a reaction and a resolve leave a comment's REST `updated_at` alone, while an edit moves it, and that `lastEditedAt` stays null through a review's submit and a push that outdates the thread; another, during the review of [#295], showed an installation token, as the app's is, reads `viewerHasReacted` true for its own reaction alone.
   - A bot's reply never starts the job, since its relay run's actor is a bot, so the app's own replies start nothing.
   - **Rejected:** the relay's comment ID, which the run can't read without trusting the branch's relay.
-- **A reply asks for its own thread's record alone**, at the text that thread shows: a `/okf verify` reply is planned by the test a comment signs by, with its thread alone, so a reply in an older thread never signs text a newer one shows, and a `/okf leave-draft` reply by the plan a comment leaves by, with every thread on the record[^answer-replies].
+- **A reply asks for its own thread's record alone**, at the text that thread shows: a `/okf leave-draft` reply is planned by the plan a comment leaves by, with every thread on the record[^answer-replies].
+  - As of [#327], a `/okf verify` reply needs its own thread to be an open draft thread, edited by no one but the bot, whose marker names the record's blob at the head and whose comment was posted or last edited before the reply, so a reply in an older thread never signs text a newer one shows; then it's planned by the test a comment signs by, against the sign-off comment's hidden line for the record, so it signs only what both show (see [How a record is signed off from GitHub](sign-off-from-github.md)).
+  - A reply on a pull request with no sign-off comment, or whose comment doesn't list the record, is refused in its thread, saying why.
   - A reply that names records after the command, such as `/okf verify all`, is refused in its thread, so a reply never signs something its thread doesn't show.
   - Every record the replies sign goes in one commit, over the head the run read, so two replies don't race for the head.
   - A `/okf verify` reply's record is refused in its thread when a file it cites changed after its thread's comment was written, as a comment's is, since both go through `signPlanned` (see [How a record is signed off from GitHub](sign-off-from-github.md)).
@@ -83,7 +85,8 @@ As of 2026-12-10, from `src/sign-off-request.ts`[^sign-off-request], `src/sign-o
 ## Consequences
 
 - Every review comment that opens with `/okf ` starts a default-branch run that mints the app's token, as every command comment does on the conversation, which ends quietly when no reply asks anything.
-- A sign-off is tied to the commit its thread was written for too, as [#317] settled, so the thread can still offer the reply for a record the run then refuses, once a file it cites changed.
+- A sign-off is tied to the commit the sign-off comment's line names too, as [#317] settled and [#327] moved, so the thread can still offer the reply for a record the run then refuses, once a file it cites changed.
+- [#326] removes the review threads, and with them the reply; until then a reply needs `sign-off-comment: true` as well.
 - This repo's `sign-off.yml` turns `thread-replies` on now, but runs the latest okf-tools from npm, so replies work here only once a release ships it; `ci.yml`'s `okf-check.yml` call keeps `thread-replies` off until then, so no thread offers a reply that nothing answers.
 
 ## Links
@@ -93,6 +96,8 @@ As of 2026-12-10, from `src/sign-off-request.ts`[^sign-off-request], `src/sign-o
 - [#226] — the `/okf verify` comment a reply reads like, where a reply was first planned.
 - [#303] — the `/okf leave-draft` comment a reply reuses.
 - [#302] — the sign-off comment, whose lines each thread gives.
+- [#326] — removing the review threads, and the reply with them.
+- [#327] — checking a reply against the sign-off comment's line as well as its thread, settled on 2026-12-10.
 - [#210] — the tracker for signing off from GitHub.
 
 [^answer-replies]: `src/answer-replies.ts`, the run that answers the replies.
@@ -117,3 +122,5 @@ As of 2026-12-10, from `src/sign-off-request.ts`[^sign-off-request], `src/sign-o
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#303]: https://github.com/jjloneman/okf-tools/issues/303
 [#317]: https://github.com/jjloneman/okf-tools/issues/317
+[#326]: https://github.com/jjloneman/okf-tools/issues/326
+[#327]: https://github.com/jjloneman/okf-tools/issues/327

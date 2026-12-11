@@ -390,6 +390,65 @@ describe("createGitHubClient", () => {
     expect(requests[1]?.body).toMatchObject({ variables: { cursor: "c1" } });
   });
 
+  test("reads a comment's every page of edit history, newest first", async () => {
+    // Given - two pages, the second with a revision whose fields GitHub left out
+    const page = (nodes: unknown[], cursor?: string): FakeAnswer => ({
+      body: {
+        data: {
+          node: {
+            author: { login: "github-actions" },
+            body: "Now.",
+            createdAt: "2026-12-10T10:00:00Z",
+            userContentEdits: {
+              nodes,
+              pageInfo: {
+                endCursor: cursor ?? null,
+                hasNextPage: cursor !== undefined,
+              },
+            },
+          },
+        },
+      },
+    });
+    const { client, requests } = fakeClient([
+      page(
+        [
+          {
+            diff: "Now.",
+            editedAt: "2026-12-10T11:00:00Z",
+            editor: { login: "github-actions" },
+          },
+        ],
+        "c1"
+      ),
+      page([{ diff: null, editedAt: null, editor: null }]),
+    ]);
+
+    // When - reading it
+    const history = await client.readCommentHistory("IC_1");
+
+    // Then - both revisions, the second page read from the cursor
+    expect(history).toStrictEqual({
+      isOk: true,
+      value: {
+        author: "github-actions",
+        body: "Now.",
+        createdAt: "2026-12-10T10:00:00Z",
+        revisions: [
+          {
+            body: "Now.",
+            editedAt: "2026-12-10T11:00:00Z",
+            editor: "github-actions",
+          },
+          { body: undefined, editedAt: undefined, editor: undefined },
+        ],
+      },
+    });
+
+    expect(requests[0]?.body).toMatchObject({ variables: { id: "IC_1" } });
+    expect(requests[1]?.body).toMatchObject({ variables: { cursor: "c1" } });
+  });
+
   test("reads each object's ID by expression, nothing for a missing one", async () => {
     // Given - a blob, a missing path, and an expression asked for twice
     const { client, requests } = fakeClient([
@@ -519,6 +578,32 @@ describe("createGitHubClient", () => {
       call: (client: GitHubClient) => client.readObjectIds(["c1:a.ts"]),
       description: "an object answer without its ID",
       reason: "GitHub answered without the object for c1:a.ts",
+    },
+    {
+      answers: [{ body: { data: { node: null } } }],
+      call: (client: GitHubClient) => client.readCommentHistory("IC_1"),
+      description: "a comment answer without its history",
+      reason: "GitHub answered without the sign-off comment's edit history",
+    },
+    {
+      answers: [
+        {
+          body: {
+            data: {
+              node: {
+                body: "",
+                userContentEdits: {
+                  nodes: [],
+                  pageInfo: { endCursor: null, hasNextPage: true },
+                },
+              },
+            },
+          },
+        },
+      ],
+      call: (client: GitHubClient) => client.readCommentHistory("IC_1"),
+      description: "a history page that says more follow but not where",
+      reason: "GitHub answered without the sign-off comment's edit history",
     },
     {
       answers: [{ body: { data: { repository: null } } }],

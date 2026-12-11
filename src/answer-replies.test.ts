@@ -3,13 +3,16 @@ import { describe, expect, test } from "vitest";
 import { relayEvent, replyNode, replyReactionRoute } from "#test/relay";
 import { record } from "#test/repo";
 import {
+  commentRoutes,
   COMMIT,
   contentsRoute,
   GRAPHQL,
   HEAD_SHA,
+  HISTORY,
   OBJECT_IDS,
   PERMISSION,
   PULL,
+  PULL_COMMENTS,
   REPLY,
   RESOLVE,
   type RunOptions,
@@ -21,6 +24,7 @@ import {
 import { EXIT_CODES } from "./exit-codes.ts";
 import { toGitBlobId } from "./github-contents.ts";
 import { DRAFT_NOTE } from "./review-wording.ts";
+import { NO_COMMENT } from "./sign-off-anchors.ts";
 
 /** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
@@ -158,6 +162,47 @@ describe("answerReplies, for /okf verify", () => {
     expect(HARNESS.replies[0]?.body).toContain("`kb/a.md`");
   });
 
+  test.each([
+    {
+      description: "someone else edited",
+      node: { editor: "ann" },
+      reason: "has no open draft review comment",
+    },
+    {
+      description: "the bot edited after the reply",
+      node: { editor: "github-actions", lastEditedAt: "2026-11-30T12:00:01Z" },
+      reason:
+        "has a review comment posted or edited after you asked, so read it, then reply in the review thread again",
+    },
+    {
+      description: "GitHub gives no time for",
+      node: { createdAt: null },
+      reason:
+        "has a review comment posted or edited after you asked, so read it, then reply in the review thread again",
+    },
+  ])(
+    "refuses, in its thread, a reply in a thread $description",
+    async ({ node, reason }) => {
+      // Given - a reply in the current draft's thread
+      const nodes = [
+        threadNode({
+          blob: HARNESS.blob("kb/a.md"),
+          path: "kb/a.md",
+          replies: [replyNode({ body: "/okf verify" })],
+          ...node,
+        }),
+      ];
+
+      // When - the relay's run answers it
+      const code = await runReplies({ nodes });
+
+      // Then - nothing committed, and why, in the thread
+      expect(code).toBe(EXIT_CODES.failure);
+      expect(HARNESS.commits).toStrictEqual([]);
+      expect(HARNESS.replies[0]?.body).toContain(reason);
+    }
+  );
+
   test("refuses a record whose cited file changed after its thread's comment, in its thread", async () => {
     // Given - a reply in the thread of a draft citing a file that changed
     const bytes = record([
@@ -183,7 +228,12 @@ describe("answerReplies, for /okf verify", () => {
       nodes,
       options: {
         files: { "kb/a.md": bytes },
-        routes: { [OBJECT_IDS]: { body: { data: { repository: objects } } } },
+        routes: {
+          ...commentRoutes({
+            lines: [{ blob: toGitBlobId(Buffer.from(bytes)), path: "kb/a.md" }],
+          }),
+          [OBJECT_IDS]: { body: { data: { repository: objects } } },
+        },
       },
     });
 
@@ -196,6 +246,34 @@ describe("answerReplies, for /okf verify", () => {
       "cites `src/x.ts`, which changed"
     );
   });
+
+  test.each([
+    {
+      description: "the sign-off comment doesn't list",
+      reason: "isn't listed as ready to sign off in the sign-off comment",
+      routes: commentRoutes({ lines: [] }),
+    },
+    {
+      description: "there's no sign-off comment for",
+      reason: NO_COMMENT,
+      routes: { [PULL_COMMENTS]: { body: [] } },
+    },
+  ])(
+    "refuses, in its thread, a record $description",
+    async ({ reason, routes }) => {
+      // Given - a reply in the current draft's open thread
+      const nodes = [threadA([replyNode({ body: "/okf verify" })])];
+
+      // When - the relay's run answers it
+      const code = await runReplies({ nodes, options: { routes } });
+
+      // Then - nothing committed, and why, in the thread
+      expect(code).toBe(EXIT_CODES.failure);
+      expect(HARNESS.commits).toStrictEqual([]);
+      expect(HARNESS.replyReactions).toStrictEqual(["101 -1"]);
+      expect(HARNESS.replies[0]?.body).toContain(reason);
+    }
+  );
 
   test.each([
     {
@@ -304,6 +382,9 @@ describe("answerReplies, for /okf leave-draft", () => {
     expect(HARNESS.replies).toHaveLength(1);
     expect(HARNESS.replies[0]?.body).toContain("#discussion_r101");
     expect(HARNESS.replyReactions).toStrictEqual(["101 +1", "102 +1"]);
+
+    // Then - and the sign-off comment, which only a sign-off reads, unread
+    expect(HARNESS.requests).not.toContain(HISTORY);
   });
 
   test("does neither to a record one run is asked both to sign and to leave", async () => {

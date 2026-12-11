@@ -15,6 +15,7 @@
 import { Octokit } from "@octokit/core";
 
 import type { Outcome } from "./outcome.ts";
+import type { CommentHistory } from "./sign-off-lines.ts";
 
 import {
   type CommentReaction,
@@ -22,6 +23,7 @@ import {
   createPullComment,
   listPullComments,
   type PullComment,
+  readCommentHistory,
   updatePullComment,
 } from "./github-comments.ts";
 import {
@@ -88,6 +90,13 @@ export type GitHubClient = {
    * @example `client.readBranchCommit("main")`
    */
   readBranchCommit: (branch: string) => Promise<Outcome<string>>;
+
+  /**
+   * Read a conversation comment and its whole edit history, by node ID.
+   *
+   * @example `client.readCommentHistory("IC_kwDOQ")`
+   */
+  readCommentHistory: (nodeId: string) => Promise<Outcome<CommentHistory>>;
 
   /**
    * Read a file at a commit or full ref, or `undefined` when nothing is at
@@ -267,6 +276,8 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
     listPullComments: () => attempt(() => listPullComments(session)),
     readBranchCommit: (branch) =>
       attempt(() => readBranchCommit({ branch, session })),
+    readCommentHistory: (nodeId) =>
+      attempt(() => readCommentHistory({ nodeId, session })),
     readFile: ({ path, ref }) =>
       attempt(() => readRepoFile({ path, ref, session })),
     readObjectIds: (expressions) =>
