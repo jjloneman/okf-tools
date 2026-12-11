@@ -96,7 +96,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 
 ## 🤖 CI
 
-- **Read [docs/workflows.md](docs/workflows.md) before changing a workflow**, the spec pin, a product review or a release: it says what each of `okf-check.yml`, `okf-sign-off.yml`, `sign-off.yml`, `sign-off-relay.yml`, `release.yml`, `spec-watch.yml` and `product-review-reminder.yml` does, and the rules for changing it, such as which changes break their callers.
+- **Read [docs/workflows.md](docs/workflows.md) before changing a workflow**, the spec pin, a product review or a release: it says what each of `okf-check.yml`, `okf-sign-off.yml`, `sign-off.yml`, `sign-off-relay.yml`, `release.yml`, `spec-watch.yml`, `product-review-reminder.yml` and `scorecard.yml` does, and the rules for changing it, such as which changes break their callers.
 - `ci.yml` runs on every PR and push to `main`: lint and format check, typecheck, tests on Node 22 and 26 (coverage on 26), `pnpm lint:package`, and `okf check --strict` on the decision records.
 - On a PR it also runs jj-kit's `require-changeset`, which fails when the PR adds no changeset.
   - It skips the version PR (`changeset-release/main`), which only consumes changesets, and a Renovate PR that changes nothing the package ships.
@@ -104,7 +104,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
   - No inline `actions/github-script` or long `run` blocks: code in YAML isn't linted, typechecked, or tested, and a reviewer reads it without the tests beside it.
   - A reusable workflow such as `okf-check.yml` can't load a file from this repo, since it runs in the caller's checkout, so its logic ships in the package as an `okf` command, such as `okf review-comments`; `spec-watch.yml` runs `scripts/spec-watch/bin.ts`.
 - Every action is pinned to a full commit SHA, its tag in a comment (`@<sha> # vX.Y.Z`, or `# <name>@<version>` for a jj-kit action), since a tag can be moved and the reusable workflows run in callers' repos (see [How okf-tools pins its actions](docs/decisions/action-pins.md)); and every job declares its own `permissions`, but `okf-check.yml`'s review comments job.
-- **Every `ci.yml` job is a required check** in [.github/rulesets/main.json](.github/rulesets/main.json), by its display name; `spec-watch.yml` never runs as a PR's check, and neither do `product-review-reminder.yml` and `sign-off.yml`, while `sign-off-relay.yml` runs only on a review comment, so none is one. Renaming a job or changing the test matrix means updating `required_status_checks` there and reapplying the ruleset, or every PR waits on a check that never reports.
+- **Every `ci.yml` job is a required check** in [.github/rulesets/main.json](.github/rulesets/main.json), by its display name; `spec-watch.yml` never runs as a PR's check, and neither do `product-review-reminder.yml`, `scorecard.yml` and `sign-off.yml`, while `sign-off-relay.yml` runs only on a review comment, so none is one. Renaming a job or changing the test matrix means updating `required_status_checks` there and reapplying the ruleset, or every PR waits on a check that never reports.
 
 ## 🔭 Spec watch
 

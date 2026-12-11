@@ -21,6 +21,7 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
 - `release.yml` runs on every push to `main` (see below).
 - `spec-watch.yml` runs daily and on demand, never on a PR (see [Spec watch](#-spec-watch)).
 - `product-review-reminder.yml` runs weekly and on demand, never on a PR (see [Product review](#-product-review)).
+- `scorecard.yml` runs OpenSSF Scorecard on pushes to `main` and weekly, never on a PR, so it isn't a required check, and publishes the score the README's badge shows; it may hold no `run` step, nor any action but those the publish API allows, and CodeQL runs beside it through GitHub's default setup, with no workflow file (see [How okf-tools scans its own security](decisions/security-scanning.md)).
 
 ## 🔭 Spec watch
 

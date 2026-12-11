@@ -1,0 +1,84 @@
+name: 🛡️ Scorecard
+
+# OpenSSF Scorecard grades the repo's supply-chain practices and publishes the
+# result for the README's badge (see docs/decisions/security-scanning.md).
+#
+# - Adapted from `ossf/scorecard-action`'s `examples/scorecard.yml`, as jj-kit
+#   adapted it; the action supports only `push` and `schedule` on the default
+#   branch, so it never runs on a PR and is never a required check.
+#
+# - `branch_protection_rule`, kept from the example, fires for classic branch
+#   protection rules, and whether it fires for the ruleset on `main` is
+#   unchecked, so the weekly run is what keeps the score current.
+on:
+  branch_protection_rule: {}
+  push:
+    branches: [main]
+  schedule:
+    # Every Sunday at 14:15 UTC, upstream's example time: minute 15, hour 14,
+    # any day of the month, any month, weekday 0 (Sunday).
+    - cron: "15 14 * * 0"
+
+# Blocks all cache access, as upstream's example does; the publish API accepts
+# this key, which its workflow linter would otherwise reject.
+cache-mode: none
+
+# Upstream's example: a newer run on the same ref supersedes an older one,
+# since each run grades the repo as it stands, not one commit.
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+# Nothing by default; the job grants only what it uses.
+permissions: {}
+
+# The publish API rejects results from a workflow that breaks its rules: no
+# top-level `env` or `defaults`, no write permission at the top level, no
+# `run` step, and only checkout, upload-artifact, codeql-action's upload-sarif,
+# scorecard-action and harden-runner in the job, so it can't share `ci.yml`.
+jobs:
+  analysis:
+    name: 🛡️ Scorecard
+    if: ${{ github.event.repository.default_branch == github.ref_name }}
+    permissions:
+      # Signs the results it publishes to api.scorecard.dev.
+      id-token: write
+
+      # Uploads the SARIF to code scanning.
+      security-events: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Publishes the results for the badge, failing on a rejected publish.
+      #
+      # - A network error or a 5xx still only warns.
+      #
+      # - The action runs a Docker image its own `action.yaml` names by tag,
+      #   so this SHA doesn't pin the image's digest.
+      - name: 🛡️ Run the analysis
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          fail_on_publish_error: true
+          publish_results: true
+          results_file: results.sarif
+          results_format: sarif
+
+      # `always()`, as upstream's example has, so a rejected publish still
+      # uploads the results.
+      - name: 📦 Upload the SARIF as an artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SARIF file
+          path: results.sarif
+          retention-days: 5
+
+      - name: 🔍 Upload the SARIF to code scanning
+        if: ${{ always() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: results.sarif
