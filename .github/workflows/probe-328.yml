@@ -1,0 +1,26 @@
+name: 🧪 Probe 328
+
+# A throwaway probe for #328, never merged: posts a commit status with the
+# run's GITHUB_TOKEN on the pull request's head, to check that it satisfies
+# a ruleset's required check pinned to GitHub Actions.
+on:
+  pull_request:
+    branches: [chore/gh-328-probe-base]
+
+permissions: {}
+
+jobs:
+  probe:
+    name: 🧪 Probe 328
+    permissions:
+      statuses: write
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          gh api --method POST
+          "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA"
+          -f state=success -f context="OKF drafts probe"
+          -f description="Posted by the run's GITHUB_TOKEN"
