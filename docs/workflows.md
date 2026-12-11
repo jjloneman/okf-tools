@@ -61,7 +61,7 @@ The OKF spec has no releases or tags, so `spec-watch.yml` checks it daily agains
   - Each line takes the gitmoji and scope from the subject of the commit that added the changeset, which after a squash merge is the PR title: `- ✨ **okf-verify:** <summary> (<short hash>)`.
   - When that commit can't be read, such as a hash from before a squash, the line is the bare summary.
   - Developing needs Node 26, the floor of jj-kit's tools, which `devEngines` in `package.json` enforces for every `pnpm` script. `engines` stays at `>=22`, since the published package runs on any Node 22; CI's Node 22 job installs on Node 26, then runs Vitest under Node 22 directly.
-  - A breaking change (`feat(cli)!: …`) gets a `**Breaking:**` tag after the scope.
+  - A breaking change (`feat(cli)!: …`) gets a `**Breaking:**` tag after the scope, so a changeset's summary never writes it itself, or the line says it twice.
 - **`release.yml`** keeps a rolling `chore(release): 🚀 version packages` PR open while changesets are pending, assigned to `jjloneman` and labeled `🚀 release`.
   - Its `📦 Plan and pack` job, with no write access, runs jj-kit's `pack-release`, which decides what the run does and, to publish, builds and packs the release; its `🦋 Version PR or publish` job runs `version-or-release` with the write access and the OIDC token.
   - Its CI runs are started by `github-actions[bot]`, so they wait for approval: approve them on the PR before merging, since `main` requires every check.
