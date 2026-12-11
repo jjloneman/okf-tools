@@ -8,10 +8,16 @@
  *
  * - The run's own actions are applied to the threads it read, rather than
  *   reading them back, which could miss a thread GitHub hasn't caught up on.
+ *
+ * - A record is left as a draft when the comment's own line for it says
+ *   `left` at its blob, as `/okf leave-draft` writes it, or, until review
+ *   threads go, when its draft thread at that blob is resolved; a repo that
+ *   blocks drafts never counts a `left` line.
  */
 import type { CheckFinding } from "./check-engine.ts";
 import type { ChangedFiles } from "./github-files.ts";
 import type { ReviewAction, ReviewThread } from "./review-plan.ts";
+import type { DraftLine, LeftBy } from "./sign-off-lines.ts";
 
 import { isOpenDraft } from "./sign-off-plan.ts";
 
@@ -30,13 +36,25 @@ export type RecordState = (
     }
   | {
       /**
-       * Where else it stands: it was left as a draft by resolving its
-       * thread, it can't be signed off from the conversation, it's no
-       * longer a draft, or it's no longer in the pull request.
+       * Where else it stands: it can't be signed off from the
+       * conversation, it's no longer a draft, or it's no longer in the pull
+       * request.
        *
-       * @example "draft"
+       * @example "elsewhere"
        */
-      state: "draft" | "elsewhere" | "removed" | "settled";
+      state: "elsewhere" | "removed" | "settled";
+    }
+  | {
+      /**
+       * Who left it as a draft with `/okf leave-draft`, by the comment's
+       * line; absent when its review thread was resolved instead.
+       *
+       * @example `{ commentId: 2_400_000_002, login: "jjloneman" }`
+       */
+      left?: LeftBy;
+
+      /** It was left as a draft at its blob. @example "draft" */
+      state: "draft";
     }
 ) & {
   /**
@@ -84,13 +102,29 @@ export function listRecordStates(params: {
   files: ChangedFiles;
 
   /**
+   * Whether the repo blocks drafts with `okf.drafts: block`, so no `left`
+   * line counts; absent means it doesn't.
+   *
+   * @example true
+   */
+  isBlocked?: boolean;
+
+  /**
+   * Each record's line in the comment, by path, read only from a comment
+   * no one but the bot ever wrote; absent when there's none.
+   *
+   * @example `new Map([["docs/a.md", { blob: "3b18e51…", … }]])`
+   */
+  lines?: ReadonlyMap<string, DraftLine>;
+
+  /**
    * The draft threads, as they stand after the run's own edits.
    *
    * @example `[{ blob: "3b18e51…", code: "T001", … }]`
    */
   threads: readonly ReviewThread[];
 }): RecordState[] {
-  const { drafts, files, threads } = params;
+  const { drafts, files, isBlocked = false, lines, threads } = params;
   const reported = new Map(drafts.map((finding) => [finding.path, finding]));
   const own = threads.filter(({ code }) => code === DRAFT_CODE);
   const paths = new Set([...reported.keys(), ...own.map(({ path }) => path)]);
@@ -112,19 +146,21 @@ export function listRecordStates(params: {
       };
     }
 
+    const left = lines?.get(path)?.left;
+
+    if (left !== undefined && !isBlocked && lines?.get(path)?.blob === blob) {
+      return { isChanged, left, path, state: "draft" };
+    }
+
     const open = current.find((thread) => isOpenDraft(thread));
 
     if (open !== undefined) {
       return { blob: open.blob, isChanged, path, state: "sign-off" };
     }
 
-    return {
-      isChanged,
-      path,
-      state: current.some(({ isResolved }) => isResolved)
-        ? "draft"
-        : "elsewhere",
-    };
+    return current.some(({ isResolved }) => isResolved)
+      ? { isChanged, path, state: "draft" }
+      : { isChanged, path, state: "elsewhere" };
   });
 }
 

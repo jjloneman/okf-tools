@@ -2,23 +2,36 @@
  * Write `okf review-comments --sign-off-comment`'s comment on the
  * conversation, once the run's threads are done: find an earlier run's
  * comment, read its edit history, then post, edit or replace it as
- * `sign-off-comment.ts` plans.
+ * `sign-off-comment.ts` plans, then post the `OKF drafts` status.
  *
  * - A replaced comment is edited only once the new one is up, so a failure
  *   between them leaves the newest, which a sign-off reads, trusted.
  *
- * - A comment it can't read or write prints why and leaves the run passing,
- *   since the drafts are already threads or annotations.
+ * - A comment it can't read or write prints why and posts the status as
+ *   `error`, so a merge never passes on a comment the run couldn't check;
+ *   the drafts are still threads or annotations.
+ *
+ * - The status is posted even when no comment is, as `success` once no
+ *   draft in the diff waits.
  */
 import type { DateTime } from "luxon";
 
 import type { CheckFinding } from "./check-engine.ts";
-import type { GitHubClient } from "./github-client.ts";
+import type { CommitStatus, GitHubClient } from "./github-client.ts";
 import type { ChangedFiles } from "./github-files.ts";
 import type { ReviewThread } from "./review-plan.ts";
 
+import {
+  COUNT_FAILED,
+  DRAFTS_CONTEXT,
+  type DraftsStatus,
+} from "./drafts-status.ts";
 import { type Output, toTerminalLine } from "./output.ts";
-import { findSignOffComment, planSignOffComment } from "./sign-off-comment.ts";
+import {
+  findSignOffComment,
+  planSignOffComment,
+  planSignOffStatus,
+} from "./sign-off-comment.ts";
 
 /** What the run prints once it posted, edited or replaced the comment. */
 const DONE = {
@@ -29,13 +42,60 @@ const DONE = {
 } as const;
 
 /**
+ * Post the `OKF drafts` status on a commit, saying why when GitHub refuses.
+ *
+ * @returns whether GitHub took it.
+ */
+export async function postDraftsStatus(params: {
+  /** The pull request's client. @example `createGitHubClient(target)` */
+  client: Pick<GitHubClient, "createCommitStatus">;
+
+  /** Where the run prints. @example `createOutput("okf")` */
+  output: Output;
+
+  /** The commit it's on. @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da" */
+  sha: string;
+
+  /** The status. @example `{ description: "…", state: "success" }` */
+  status: DraftsStatus;
+
+  /** The page it links to, if any. @example "https://github.com/o/r/pull/1" */
+  targetUrl: string | undefined;
+}): Promise<boolean> {
+  const { client, output, sha, status, targetUrl } = params;
+  const posted = await client.createCommitStatus({
+    ...status,
+    context: DRAFTS_CONTEXT,
+    sha,
+    targetUrl,
+  } satisfies CommitStatus);
+
+  if (!posted.isOk) {
+    output.error(
+      toTerminalLine(
+        `Couldn't post the ${DRAFTS_CONTEXT} status: ${posted.reason}`
+      )
+    );
+
+    return false;
+  }
+
+  output.info(`Posted ${DRAFTS_CONTEXT}: ${status.description}`);
+
+  return true;
+}
+
+/**
  * Post, edit or replace the sign-off comment, from the threads as the run
- * left them, or say why it couldn't.
+ * left them, or say why it couldn't, then post the `OKF drafts` status.
+ *
+ * @returns whether the status was posted.
  */
 export async function writeSignOffComment(params: {
   /** The pull request's client. @example `createGitHubClient(target)` */
   client: Pick<
     GitHubClient,
+    | "createCommitStatus"
     | "createPullComment"
     | "listPullComments"
     | "readCommentHistory"
@@ -69,19 +129,24 @@ export async function writeSignOffComment(params: {
    * @example `[{ blob: "3b18e51…", code: "T001", … }]`
    */
   threads: readonly ReviewThread[];
-}): Promise<void> {
-  const { client, output, ...plan } = params;
-  const fail = (reason: string): void => {
+}): Promise<boolean> {
+  const { client, commitId, output, pullUrl, ...plan } = params;
+  const post = (
+    status: DraftsStatus,
+    targetUrl: string | undefined
+  ): Promise<boolean> =>
+    postDraftsStatus({ client, output, sha: commitId, status, targetUrl });
+  const fail = (reason: string): Promise<boolean> => {
     output.error(
       toTerminalLine(`Couldn't update the sign-off comment: ${reason}`)
     );
+
+    return post(COUNT_FAILED, undefined);
   };
   const comments = await client.listPullComments();
 
   if (!comments.isOk) {
-    fail(comments.reason);
-
-    return;
+    return fail(comments.reason);
   }
 
   const found = findSignOffComment(comments.value);
@@ -93,39 +158,57 @@ export async function writeSignOffComment(params: {
       : await client.readCommentHistory(found.nodeId);
 
   if (history?.isOk === false) {
-    fail(history.reason);
-
-    return;
+    return fail(history.reason);
   }
 
-  const action = planSignOffComment({
-    ...plan,
-    existing:
-      found === undefined || history === undefined
-        ? undefined
-        : { history: history.value, id: found.id },
-  });
+  const existing =
+    found === undefined || history === undefined
+      ? undefined
+      : { history: history.value, id: found.id };
+  const action = planSignOffComment({ ...plan, commitId, existing, pullUrl });
+  const status = planSignOffStatus({ ...plan, existing });
 
   if (action.kind === "none") {
-    return;
+    return post(
+      status,
+      found === undefined
+        ? undefined
+        : `${pullUrl}#issuecomment-${String(found.id)}`
+    );
   }
 
   const outcome = await (action.kind === "update"
     ? client.updatePullComment(action)
     : client.createPullComment(action.body));
+
+  if (!outcome.isOk) {
+    return fail(outcome.reason);
+  }
+
+  // The new comment is up and newest, so a sign-off reads it; the old one
+  // only keeps its marker, which `findSignOffComment` passes over.
   const replaced =
-    outcome.isOk && action.kind === "replace"
+    action.kind === "replace"
       ? await client.updatePullComment({
           body: action.oldBody,
           commentId: action.commentId,
         })
       : outcome;
 
-  if (!replaced.isOk) {
-    fail(replaced.reason);
-
-    return;
+  if (replaced.isOk) {
+    output.info(DONE[action.kind]);
+  } else {
+    output.error(
+      toTerminalLine(
+        `Posted a new sign-off comment, but couldn't mark the old one replaced: ${replaced.reason}`
+      )
+    );
   }
 
-  output.info(DONE[action.kind]);
+  return post(
+    status,
+    action.kind === "update"
+      ? `${pullUrl}#issuecomment-${String(action.commentId)}`
+      : pullUrl
+  );
 }

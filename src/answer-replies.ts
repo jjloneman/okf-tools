@@ -29,7 +29,7 @@ import { DateTime } from "luxon";
 import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 import type { ReviewThread } from "./review-plan.ts";
-import type { DraftAnchor } from "./sign-off-lines.ts";
+import type { DraftAnchor } from "./sign-off-history.ts";
 
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { planLeaveDraft, wordLeaveDraftReply } from "./leave-draft-plan.ts";

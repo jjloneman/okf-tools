@@ -5,7 +5,7 @@
  * reply in a review thread.
  */
 import type { Session } from "./github-client.ts";
-import type { CommentHistory, CommentRevision } from "./sign-off-lines.ts";
+import type { CommentHistory, CommentRevision } from "./sign-off-history.ts";
 
 import { readArray, readPath } from "./json.ts";
 

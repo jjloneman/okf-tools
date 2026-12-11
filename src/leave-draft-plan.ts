@@ -34,6 +34,13 @@ export type LeaveOutcome = {
   left: readonly string[];
 
   /**
+   * A last line for what went wrong beyond the records, as a sentence.
+   *
+   * @example "The OKF drafts status couldn't be posted, …"
+   */
+  note?: string;
+
+  /**
    * The records it didn't leave, refused or failed, and why.
    *
    * @example `[{ path: "docs/b.md", reason: "has no open draft review comment" }]`
@@ -261,11 +268,20 @@ export function wordLeaveDraftComment(params: {
     heading,
     "",
     ...left,
-    "Not left as drafts:",
-    "",
-    ...outcome.notLeft.map(
-      ({ path, reason }) => `- ${formatOwnText(path)} ${reason}.`
-    ),
+    ...(outcome.notLeft.length === 0
+      ? []
+      : [
+          "Not left as drafts:",
+          "",
+          ...outcome.notLeft.map(
+            ({ path, reason }) => `- ${formatOwnText(path)} ${reason}.`
+          ),
+        ]),
+
+    // The records' list ends in a blank line only when nothing was refused.
+    ...(outcome.note === undefined
+      ? []
+      : [...(outcome.notLeft.length === 0 ? [] : [""]), outcome.note]),
   ].join("\n");
 }
 

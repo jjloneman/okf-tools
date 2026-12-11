@@ -9,15 +9,17 @@
  *
  * - A comment it can't post, a draft outside the pull request's diff, and
  *   every draft when the pull request can't be read, print as annotations
- *   instead, so no draft goes unreported. Only a drafts file it can't read
- *   fails the run.
+ *   instead, so no draft goes unreported. A drafts file it can't read fails
+ *   the run, and so does an `OKF drafts` status GitHub refuses.
  *
  * - With `--sign-off-comment`, it reads `okf.signers` from the default
  *   branch, gives each thread the `/okf verify` and `/okf leave-draft`
  *   lines when it names anyone,
  *   then keeps one comment on the conversation listing the drafts, which
- *   `sign-off-comment.ts` plans and `sign-off-comment-run.ts` writes.
- *   `--thread-replies` has each thread offer
+ *   `sign-off-comment.ts` plans and `sign-off-comment-run.ts` writes, and
+ *   posts the `OKF drafts` status on the head: `error` when it couldn't
+ *   read the pull request, and nothing when the head moved on, since the
+ *   newer run posts it. `--thread-replies` has each thread offer
  *   a reply with the command too.
  */
 import type { DateTime } from "luxon";
@@ -35,6 +37,7 @@ import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
 import { formatAnnotation } from "./check.ts";
 import { listSigners } from "./config.ts";
 import { readDraftFacts } from "./draft-facts.ts";
+import { COUNT_FAILED } from "./drafts-status.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import {
   createGitHubClient,
@@ -50,7 +53,10 @@ import {
   readReviewThread,
   type ReviewAction,
 } from "./review-plan.ts";
-import { writeSignOffComment } from "./sign-off-comment-run.ts";
+import {
+  postDraftsStatus,
+  writeSignOffComment,
+} from "./sign-off-comment-run.ts";
 import { formatThreadCommands } from "./sign-off-request.ts";
 import { settleThreads } from "./sign-off-states.ts";
 
@@ -170,12 +176,30 @@ export async function runReviewComments(params: {
 
   const client = createGitHubClient(target.value);
 
+  // A read that fails leaves the status `error`, under the sign-off comment,
+  // so a merge never passes on drafts the run couldn't count.
+  const annotateFailed = async (reason: string): Promise<ExitCode> => {
+    const isPosted =
+      !isSignOffComment ||
+      (await postDraftsStatus({
+        client,
+        output,
+        sha: target.value.commitId,
+        status: COUNT_FAILED,
+        targetUrl: undefined,
+      }));
+
+    annotateAll(reason);
+
+    return isPosted ? EXIT_CODES.ok : EXIT_CODES.failure;
+  };
+
   // A newer push's run posts its own drafts; this one's could tag a comment
   // with a blob its check never saw.
   const head = await client.readPullHead();
 
   if (!head.isOk) {
-    return annotateAll(head.reason);
+    return annotateFailed(head.reason);
   }
 
   if (head.value.sha !== target.value.commitId) {
@@ -187,13 +211,13 @@ export async function runReviewComments(params: {
   const nodes = await client.readReviewThreads();
 
   if (!nodes.isOk) {
-    return annotateAll(nodes.reason);
+    return annotateFailed(nodes.reason);
   }
 
   const files = await client.listFiles();
 
   if (!files.isOk) {
-    return annotateAll(files.reason);
+    return annotateFailed(files.reason);
   }
 
   const signers: Outcome<string[]> = isSignOffComment
@@ -236,7 +260,7 @@ export async function runReviewComments(params: {
   output.info(`${counts.join(", ")}.`);
 
   if (isSignOffComment) {
-    await writeSignOffComment({
+    const isPosted = await writeSignOffComment({
       client,
       commitId: target.value.commitId,
       drafts: drafts.value,
@@ -247,6 +271,9 @@ export async function runReviewComments(params: {
       signers: signers.isOk ? signers.value : [],
       threads: settleThreads({ actions: done, threads }),
     });
+
+    // A status GitHub didn't take would leave a merge waiting with no word.
+    return isPosted ? EXIT_CODES.ok : EXIT_CODES.failure;
   }
 
   return EXIT_CODES.ok;

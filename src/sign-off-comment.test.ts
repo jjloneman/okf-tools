@@ -13,19 +13,24 @@ import {
 import { NOW } from "#test/review-run";
 
 import type { PullComment } from "./github-comments.ts";
-import type { CommentHistory } from "./sign-off-lines.ts";
+import type { CommentHistory } from "./sign-off-history.ts";
 
 import {
   type ExistingComment,
   findSignOffComment,
   planSignOffComment,
+  planSignOffStatus,
 } from "./sign-off-comment.ts";
+import { formatDraftLine } from "./sign-off-lines.ts";
 
 /** The hidden line that ends the comment. */
 const MARKER = "<!-- okf-check: sign-off-comment -->";
 
 /** The hidden line naming the head the comment is as of. */
 const HEAD_LINE = `<!-- okf-head: ${"1234567890abcdef".repeat(2)}12345678 -->`;
+
+/** The line saying no waiting record goes without a line. */
+const UNREACHABLE_LINE = "<!-- okf-unreachable: 0 -->";
 
 /** The hidden line for the fabricated record, written for the head. */
 const A_LINE = `<!-- okf-draft: kb%2Fa.md ${BLOB} ${"1234567890abcdef".repeat(2)}12345678 -->`;
@@ -63,7 +68,7 @@ const COMMAND_STEPS = [
   "",
   "**Who can:** `ann` and `jj`, with write access to this repo.",
   "",
-  "The next CI run, on the next push, updates this comment, so a record left with `/okf leave-draft` shows here then.",
+  "The next CI run updates this comment, and `/okf leave-draft` updates it as soon as it leaves a record.",
 ];
 
 /** The text a planned comment would post or edit, or nothing. */
@@ -177,7 +182,7 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 Draft records",
       "",
-      `**1 draft record**, 1 ready to sign off here, ${AS_OF}.`,
+      `**1 draft record**, 1 waiting for a sign-off, 1 ready to sign off here, ${AS_OF}.`,
       "",
       `- ${LINK} · needs a new sign-off: it changed after its last one.`,
       "",
@@ -185,6 +190,7 @@ describe("planSignOffComment", () => {
       "",
       A_LINE,
       HEAD_LINE,
+      UNREACHABLE_LINE,
       MARKER,
     ]);
   });
@@ -203,7 +209,7 @@ describe("planSignOffComment", () => {
 
     // Then - the terminal step
     expect(bodyOf(action).slice(2, 9)).toStrictEqual([
-      `**2 draft records**, 2 ready to sign off here, ${AS_OF}.`,
+      `**2 draft records**, 2 waiting for a sign-off, 2 ready to sign off here, ${AS_OF}.`,
       "",
       `- ${LINK} · needs a sign-off.`,
       expect.stringMatching(/^- \[`kb\/b\.md`\]\(.*\) · needs a sign-off\.$/u),
@@ -276,13 +282,14 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 Draft records",
       "",
-      `**2 draft records**, 0 ready to sign off here, ${AS_OF}.`,
+      `**2 draft records**, 0 waiting for a sign-off, 0 ready to sign off here, ${AS_OF}.`,
       "",
       `- ${LINK} · left as a draft: its review comment is resolved. To sign it off from here, unresolve that comment first.`,
       "- `kb/z.md` · can't be signed off from this conversation, since it has no current review comment here: run `okf verify` in a terminal and push.",
       "",
       LISTED_LINE,
       HEAD_LINE,
+      UNREACHABLE_LINE,
       MARKER,
     ]);
   });
@@ -312,6 +319,7 @@ describe("planSignOffComment", () => {
       "- `kb/gone.md` · no longer in this pull request.",
       "",
       HEAD_LINE,
+      UNREACHABLE_LINE,
       MARKER,
     ]);
   });
@@ -413,6 +421,7 @@ describe("planSignOffComment", () => {
     expect(body.filter((line) => line.startsWith("<!-- okf-"))).toStrictEqual([
       LISTED_LINE,
       HEAD_LINE,
+      UNREACHABLE_LINE,
       MARKER,
     ]);
   });
@@ -493,5 +502,90 @@ describe("planSignOffComment", () => {
     const hidden = lines.filter((line) => line.startsWith("<!-- okf-draft:"));
 
     expect(hidden).toHaveLength(listed.length);
+  });
+});
+
+describe("planSignOffComment's left lines", () => {
+  /** kb/a.md's line, at its blob, once ann left it. */
+  const LEFT_LINE = formatDraftLine({
+    blob: BLOB,
+    commit: COMMIT,
+    left: { commentId: 7, login: "ann" },
+    path: "kb/a.md",
+  });
+
+  test("keeps a left line from a trusted comment, with its row", () => {
+    // Given - the bot's comment, saying ann left kb/a.md
+    const body = `Draft records.\n${LEFT_LINE}\n${HEAD_LINE}\n${MARKER}`;
+
+    // When - planning, the thread still open
+    const lines = bodyOf(plan({ existing: existing({ body }) }));
+
+    // Then - the line kept, and the row saying who left it
+    expect(lines).toContain(LEFT_LINE);
+
+    expect(lines).toContainEqual(
+      expect.stringContaining(
+        `left as a draft by \`ann\` in [this comment](${PULL_URL}#issuecomment-7).`
+      )
+    );
+  });
+
+  test("drops a left line from a comment someone else edited", () => {
+    // Given - the bot's comment with the line, then someone's edit
+    const body = `Draft records.\n${LEFT_LINE}\n${HEAD_LINE}\n${MARKER}`;
+    const edited = existing({
+      body,
+      revisions: [
+        { body, editedAt: "2026-12-09T17:30:00Z", editor: "mallory" },
+      ],
+    });
+
+    // When - planning
+    const action = plan({ existing: edited });
+
+    // Then - a new comment that needs a sign-off
+    expect(action.kind).toBe("replace");
+    expect(bodyOf(action).join("\n")).not.toContain(" left ann ");
+  });
+});
+
+describe("planSignOffStatus", () => {
+  test.each([
+    {
+      description: "failure while a draft needs a sign-off",
+      drafts: [DRAFT],
+      expected: {
+        description: "1 draft waits for a sign-off or /okf leave-draft.",
+        state: "failure",
+      },
+    },
+    {
+      description: "a blocked failure for a draft that's an error",
+      drafts: [{ ...DRAFT, severity: "error" as const }],
+      expected: {
+        description: "1 draft waits for a sign-off; this repo blocks drafts.",
+        state: "failure",
+      },
+    },
+    {
+      description: "success once no draft is reported",
+      drafts: [],
+      expected: {
+        description: "No draft waits for a sign-off.",
+        state: "success",
+      },
+    },
+  ])("plans $description", ({ drafts, expected }) => {
+    // When - planning from the open thread
+    const status = planSignOffStatus({
+      drafts,
+      existing: undefined,
+      files: changed([["kb/a.md", BLOB]]),
+      threads: [reviewThread({})],
+    });
+
+    // Then - the status
+    expect(status).toStrictEqual(expected);
   });
 });

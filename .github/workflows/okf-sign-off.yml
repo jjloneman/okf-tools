@@ -133,8 +133,13 @@ jobs:
         github.event.workflow_run.actor.id || github.event.sender.id }}-${{
         github.event_name == 'workflow_run' && 'reply' || 'ask' }}
     environment: ${{ inputs.environment }}
-    # It never uses GITHUB_TOKEN, since the app's token does every call.
-    permissions: {}
+    # `GITHUB_TOKEN`, as OKF_ACTIONS_TOKEN, only edits the sign-off comment
+    # and posts the `OKF drafts` status for `/okf leave-draft`, so both stay
+    # `github-actions[bot]`'s, which okf-check trusts and a ruleset can
+    # require; the app's token does every other call.
+    permissions:
+      pull-requests: write
+      statuses: write
     runs-on: ubuntu-latest
     steps:
       # The app's token reads the pull request, its records and when the run
@@ -171,6 +176,7 @@ jobs:
       # that moved on meanwhile refuses the commit.
       - env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          OKF_ACTIONS_TOKEN: ${{ github.token }}
         shell: bash
         working-directory: ${{ runner.temp }}
         run: '"$RUNNER_TEMP/okf/node_modules/.bin/okf" sign-off'

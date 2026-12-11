@@ -45,7 +45,9 @@ commit through GitHub's API, with no checkout.
     at that text, edited by no one but the bot, posted or last edited
     before the reply;
   - no review thread at that text was resolved to leave it as a draft,
-    which all skips.
+    which all skips;
+  - all also skips a record /okf leave-draft left, while naming one
+    signs it, unless it was left at or after the second they asked.
 
 - It refuses every other record, and says why on the pull request, or
   in a reply's own thread, as it does for all when the sign-off comment
@@ -62,13 +64,19 @@ commit through GitHub's API, with no checkout.
   token's owner, signed by GitHub.
 
 - A comment whose first line is /okf leave-draft, then all or records,
-  or a reply of /okf leave-draft alone, leaves records as drafts
-  instead, after the same checks:
-  - a record is left when each open draft review comment on it passes
-    the checks above, and isn't one okf.drafts: block gave;
-  - it replies in each with a note naming the person, then resolves it;
-  - a record whose review comment is already resolved at its text at
-    the head counts as left, and nothing is committed.
+  leaves records as drafts instead, after the same checks:
+  - the sign-off comment must list the drafts as of the pull request's
+    head, and a record is left when its line passes the checks above
+    and isn't one okf.drafts: block gave;
+  - it writes left and the person's login on each record's line in the
+    sign-off comment, in one edit with OKF_ACTIONS_TOKEN, then posts the
+    OKF drafts status: success once nothing is left waiting;
+  - a record whose line already says left counts as left, it still
+    posts the status, and nothing is committed.
+
+- A reply of /okf leave-draft alone, in a draft's review thread, still
+  replies in each open draft review comment on its record with a note
+  naming the person, then resolves it, and posts no status.
 
 - A comment's run reacts to it once the signer is checked: thumbs up
   when every record asked for was done, thumbs down otherwise. A relay
@@ -81,7 +89,7 @@ It runs in GitHub Actions:
 
 - It reads GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_REF,
   GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_RUN_ID and
-  GITHUB_RUN_ATTEMPT.
+  GITHUB_RUN_ATTEMPT, and OKF_ACTIONS_TOKEN for /okf leave-draft.
 
 - The token needs contents: write to read the records, commit and
   resolve review comments, pull-requests: write to comment, reply and
@@ -89,11 +97,15 @@ It runs in GitHub Actions:
   App's token, since a commit made with GITHUB_TOKEN starts no
   workflow.
 
+- OKF_ACTIONS_TOKEN is the job's own GITHUB_TOKEN, with pull-requests:
+  write and statuses: write, so the sign-off comment stays
+  github-actions[bot]'s alone and the status is GitHub Actions'.
+
 - A manual run's inputs are pull-request, its number, and paths, the
   records from the repo root split by commas, or all in any case.
 
-It exits 0 when it signs or leaves any record, or the event asks for
-none, and 1 otherwise.
+It exits 0 when it signs or leaves any record, posting the OKF drafts
+status after a leave, or the event asks for none, and 1 otherwise.
 
 options:
   --help, -h  print this help`;

@@ -1,36 +1,17 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 
+import { A_LINE, bodyOf, EARLIER, HEAD, HEAD_LINE } from "#test/sign-off-lines";
+
 import {
-  type CommentHistory,
-  type CommentRevision,
-  EDITED_COMMENT,
-  findTrustedBody,
   formatDraftLine,
   formatHeadLine,
   formatListedLine,
-  isTrustedHistory,
+  formatUnreachableLine,
   OLDER_COMMENT,
-  readAnchors,
   readDraftLines,
   readListedLines,
 } from "./sign-off-lines.ts";
-
-/** A fabricated head commit. */
-const HEAD = "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da";
-
-/** A fabricated earlier commit. */
-const EARLIER = "0123456789abcdef0123456789abcdef01234567";
-
-/** The head line for `HEAD`. */
-const HEAD_LINE = formatHeadLine(HEAD);
-
-/** The line for `kb/a.md`, written for `EARLIER`. */
-const A_LINE = formatDraftLine({
-  blob: "aaaa",
-  commit: EARLIER,
-  path: "kb/a.md",
-});
 
 /** The listed line for `kb/b.md`, written for `HEAD`. */
 const LISTED_LINE = formatListedLine({
@@ -41,38 +22,6 @@ const LISTED_LINE = formatListedLine({
 
 /** The fixed seed and run count of the round-trip property. */
 const RUN_OPTIONS = { numRuns: 300, seed: 7 };
-
-/** A comment's text of the given lines, after a heading. */
-function bodyOf(lines: readonly string[]): string {
-  return ["## 📝 Draft records", "", ...lines].join("\n");
-}
-
-/** A comment's history, by the bot and never edited unless given. */
-function history(params: Partial<CommentHistory>): CommentHistory {
-  return {
-    author: "github-actions",
-    body: bodyOf([A_LINE, HEAD_LINE]),
-    createdAt: "2026-12-10T10:00:00Z",
-    revisions: [],
-    ...params,
-  };
-}
-
-/** A revision by the bot at a time, holding the given lines. */
-function revision(params: {
-  /** When it was made. @example "2026-12-10T11:00:00Z" */
-  at: string;
-
-  /** Who made it. @example "ann" */
-  editor?: string;
-
-  /** Its lines. @example [A_LINE, HEAD_LINE] */
-  lines: readonly string[];
-}): CommentRevision {
-  const { at, editor = "github-actions", lines } = params;
-
-  return { body: bodyOf(lines), editedAt: at, editor };
-}
 
 describe("readDraftLines", () => {
   test("reads each line and the head, whatever the line breaks", () => {
@@ -93,6 +42,7 @@ describe("readDraftLines", () => {
           ["kb/a.md", { blob: "aaaa", commit: EARLIER, path: "kb/a.md" }],
           ["kb/my b.md", { blob: "bbbb", commit: HEAD, path: "kb/my b.md" }],
         ]),
+        unreachable: undefined,
       },
     });
   });
@@ -115,8 +65,63 @@ describe("readDraftLines", () => {
     // Then - no line
     expect(read).toStrictEqual({
       isOk: true,
-      value: { head: HEAD, lines: new Map() },
+      value: { head: HEAD, lines: new Map(), unreachable: undefined },
     });
+  });
+
+  test("reads a line's blocked and left tokens, and the unreachable count", () => {
+    // Given - a blocked line, a left line and the count
+    const blocked = formatDraftLine({
+      blob: "aaaa",
+      commit: HEAD,
+      isBlocked: true,
+      path: "kb/a.md",
+    });
+    const left = formatDraftLine({
+      blob: "bbbb",
+      commit: HEAD,
+      left: { commentId: 42, login: "dependabot[bot]" },
+      path: "kb/b.md",
+    });
+
+    // When - reading them
+    const read = readDraftLines(
+      bodyOf([blocked, left, HEAD_LINE, formatUnreachableLine(3)])
+    );
+
+    // Then - each token, and the count
+    expect(read).toStrictEqual({
+      isOk: true,
+      value: {
+        head: HEAD,
+        lines: new Map([
+          [
+            "kb/a.md",
+            { blob: "aaaa", commit: HEAD, isBlocked: true, path: "kb/a.md" },
+          ],
+          [
+            "kb/b.md",
+            {
+              blob: "bbbb",
+              commit: HEAD,
+              left: { commentId: 42, login: "dependabot[bot]" },
+              path: "kb/b.md",
+            },
+          ],
+        ]),
+        unreachable: 3,
+      },
+    });
+  });
+
+  test("keeps the first unreachable count it reads", () => {
+    // When - reading two counts
+    const read = readDraftLines(
+      bodyOf([HEAD_LINE, formatUnreachableLine(0), formatUnreachableLine(2)])
+    );
+
+    // Then - the first
+    expect(read.isOk && read.value.unreachable).toBe(0);
   });
 
   test("refuses a comment with no head line, as an older check's", () => {
@@ -139,7 +144,7 @@ describe("readDraftLines", () => {
     expect(readDraftLines(bodyOf([A_LINE, again, HEAD_LINE]))).toStrictEqual({
       isOk: false,
       reason:
-        "The sign-off comment lists kb/a.md twice, so it can't say which line counts; re-run the OKF check, then ask again.",
+        "The sign-off comment lists `kb/a.md` twice, so it can't say which line counts; re-run the OKF check, then ask again.",
     });
   });
 
@@ -147,12 +152,25 @@ describe("readDraftLines", () => {
     // Given - any set of records, with any paths, blobs and commits
     const commit = fc.stringMatching(/^[0-9a-f]{40}$/u);
     const line = fc
-      .record({
-        blob: fc.stringMatching(/^[0-9a-f]{1,64}$/u),
-        commit,
-        path: fc.string({ minLength: 1, unit: "grapheme" }),
-      })
-      .map((each) => ({ ...each }));
+      .record(
+        {
+          blob: fc.stringMatching(/^[0-9a-f]{1,64}$/u),
+          commit,
+          isBlocked: fc.constant(true),
+          left: fc.record({
+            commentId: fc.integer({ max: 2 ** 40, min: 1 }),
+            login: fc.stringMatching(
+              /^[A-Za-z0-9][A-Za-z0-9-]{0,38}(?:\[bot\])?$/u
+            ),
+          }),
+          path: fc.string({ minLength: 1, unit: "grapheme" }),
+        },
+        { requiredKeys: ["blob", "commit", "path"] }
+      )
+      .map(({ left, ...each }) => ({
+        ...each,
+        ...(left === undefined ? {} : { left: { ...left } }),
+      }));
 
     fc.assert(
       fc.property(
@@ -170,72 +188,13 @@ describe("readDraftLines", () => {
             value: {
               head,
               lines: new Map(lines.map((each) => [each.path, each])),
+              unreachable: undefined,
             },
           });
         }
       ),
       RUN_OPTIONS
     );
-  });
-});
-
-describe("findTrustedBody", () => {
-  test.each([
-    {
-      description: "the text now, for a trusted comment",
-      expected: bodyOf([A_LINE, HEAD_LINE]),
-      params: {},
-    },
-    {
-      description: "the bot's newest text before someone else's edit",
-      expected: bodyOf([A_LINE, HEAD_LINE]),
-      params: {
-        body: bodyOf([HEAD_LINE]),
-        revisions: [
-          revision({ at: "2026-12-10T13:00:00Z", lines: [HEAD_LINE] }),
-          revision({ at: "2026-12-10T12:00:00Z", editor: "ann", lines: [] }),
-          revision({ at: "2026-12-10T11:00:00Z", lines: [A_LINE, HEAD_LINE] }),
-          revision({ at: "2026-12-10T10:00:00Z", lines: [HEAD_LINE] }),
-        ],
-      },
-    },
-    {
-      description: "the bot's text past one whose text was deleted",
-      expected: bodyOf([A_LINE, HEAD_LINE]),
-      params: {
-        revisions: [
-          revision({ at: "2026-12-10T12:00:00Z", editor: "ann", lines: [] }),
-          revision({ at: "2026-12-10T11:00:00Z", lines: [A_LINE, HEAD_LINE] }),
-          {
-            body: undefined,
-            editedAt: "2026-12-10T10:00:00Z",
-            editor: "github-actions",
-          },
-        ],
-      },
-    },
-    {
-      description: "nothing, when every text the bot wrote was deleted",
-      expected: undefined,
-      params: {
-        revisions: [
-          revision({ at: "2026-12-10T12:00:00Z", editor: "ann", lines: [] }),
-          {
-            body: undefined,
-            editedAt: "2026-12-10T10:00:00Z",
-            editor: "github-actions",
-          },
-        ],
-      },
-    },
-    {
-      description: "nothing, for a comment someone else posted",
-      expected: undefined,
-      params: { author: "ann" },
-    },
-  ])("finds $description", ({ expected, params }) => {
-    // When/Then - the text
-    expect(findTrustedBody(history(params))).toBe(expected);
   });
 });
 
@@ -258,128 +217,5 @@ describe("readListedLines", () => {
   ])("reads nothing from $description", ({ body }) => {
     // When/Then - nothing
     expect(readListedLines(body)).toStrictEqual(new Map());
-  });
-});
-
-describe("isTrustedHistory", () => {
-  test.each([
-    { description: "never edited", isTrusted: true, params: {} },
-    {
-      description: "edited only by the bot",
-      isTrusted: true,
-      params: {
-        revisions: [
-          revision({ at: "2026-12-10T11:00:00Z", lines: [A_LINE, HEAD_LINE] }),
-        ],
-      },
-    },
-    {
-      description: "posted by someone else",
-      isTrusted: false,
-      params: { author: "ann" },
-    },
-    {
-      description: "posted by a deleted account",
-      isTrusted: false,
-      params: { author: undefined },
-    },
-    {
-      description: "edited by someone else, then by the bot",
-      isTrusted: false,
-      params: {
-        revisions: [
-          revision({ at: "2026-12-10T12:00:00Z", lines: [A_LINE, HEAD_LINE] }),
-          revision({
-            at: "2026-12-10T11:00:00Z",
-            editor: "ann",
-            lines: [A_LINE, HEAD_LINE],
-          }),
-        ],
-      },
-    },
-    {
-      description: "with a revision whose text GitHub didn't send",
-      isTrusted: false,
-      params: {
-        revisions: [
-          {
-            body: undefined,
-            editedAt: "2026-12-10T11:00:00Z",
-            editor: "github-actions",
-          },
-        ],
-      },
-    },
-    {
-      description: "whose newest revision isn't its text now",
-      isTrusted: false,
-      params: {
-        revisions: [
-          revision({ at: "2026-12-10T11:00:00Z", lines: [HEAD_LINE] }),
-        ],
-      },
-    },
-  ])(
-    "says whether a comment $description is trusted",
-    ({ isTrusted, params }) => {
-      // When/Then - the verdict
-      expect(isTrustedHistory(history(params))).toBe(isTrusted);
-    }
-  );
-});
-
-describe("readAnchors", () => {
-  test("dates a line from the comment's post when it was never edited", () => {
-    // When/Then - the line, shown when the comment was posted
-    expect(readAnchors(history({}))).toStrictEqual({
-      isOk: true,
-      value: new Map([
-        [
-          "kb/a.md",
-          {
-            blob: "aaaa",
-            commit: EARLIER,
-            path: "kb/a.md",
-            shownAt: "2026-12-10T10:00:00Z",
-          },
-        ],
-      ]),
-    });
-  });
-
-  test("dates a line from the start of the newest run of revisions that hold it", () => {
-    // Given - a line shown, taken out, then shown again twice
-    const comment = history({
-      revisions: [
-        revision({ at: "2026-12-10T13:00:00Z", lines: [A_LINE, HEAD_LINE] }),
-        revision({ at: "2026-12-10T12:00:00Z", lines: [A_LINE, HEAD_LINE] }),
-        revision({ at: "2026-12-10T11:00:00Z", lines: [HEAD_LINE] }),
-        revision({ at: "2026-12-10T10:00:00Z", lines: [A_LINE, HEAD_LINE] }),
-      ],
-    });
-
-    // When - reading its lines
-    const read = readAnchors(comment);
-
-    // Then - shown from its return
-    expect(read.isOk && read.value.get("kb/a.md")?.shownAt).toBe(
-      "2026-12-10T12:00:00Z"
-    );
-  });
-
-  test("refuses a comment someone else edited", () => {
-    // When/Then - why
-    expect(readAnchors(history({ author: "ann" }))).toStrictEqual({
-      isOk: false,
-      reason: EDITED_COMMENT,
-    });
-  });
-
-  test("refuses a trusted comment it can't read", () => {
-    // When/Then - why
-    expect(readAnchors(history({ body: bodyOf([A_LINE]) }))).toStrictEqual({
-      isOk: false,
-      reason: OLDER_COMMENT,
-    });
   });
 });

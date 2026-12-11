@@ -165,6 +165,75 @@ describe("listRecordStates", () => {
   });
 });
 
+describe("listRecordStates, with the sign-off comment's lines", () => {
+  /** Who left kb/a.md. */
+  const LEFT_BY = { commentId: 9, login: "ann" };
+
+  test.each([
+    {
+      description: "left at its blob, whatever its thread says",
+      expected: {
+        isChanged: true,
+        left: LEFT_BY,
+        path: "kb/a.md",
+        state: "draft",
+      },
+      isBlocked: false,
+      lineBlob: BLOB,
+    },
+    {
+      description: "not left once it changed after",
+      expected: {
+        blob: BLOB,
+        isChanged: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+      isBlocked: false,
+      lineBlob: "bbbb",
+    },
+    {
+      description: "not left in a repo that blocks drafts",
+      expected: {
+        blob: BLOB,
+        isChanged: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+      isBlocked: true,
+      lineBlob: BLOB,
+    },
+  ])(
+    "lists a record whose line says left as $description",
+    ({ expected, isBlocked, lineBlob }) => {
+      // Given - a left line, and an open thread at the record's blob
+      const lines = new Map([
+        [
+          "kb/a.md",
+          {
+            blob: lineBlob,
+            commit: NEXT_COMMIT,
+            left: LEFT_BY,
+            path: "kb/a.md",
+          },
+        ],
+      ]);
+
+      // When - listing
+      const states = listRecordStates({
+        drafts: [DRAFT],
+        files: changed([["kb/a.md", BLOB]]),
+        isBlocked,
+        lines,
+        threads: [reviewThread({})],
+      });
+
+      // Then - its state
+      expect(states).toStrictEqual([expected]);
+    }
+  );
+});
+
 describe("settleThreads", () => {
   test("applies each action GitHub took, without reading the threads back", () => {
     // Given - a thread to edit, one to resolve, one left, and a new draft

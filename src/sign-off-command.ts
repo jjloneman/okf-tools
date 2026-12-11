@@ -19,7 +19,8 @@
  *   refused, since it keeps the first run's sender whoever re-runs it.
  *
  * - A `/okf leave-draft` comment goes through the same checks, then to
- *   `leave-draft.ts`, which resolves the records' threads instead.
+ *   `leave-draft.ts`, which marks the records left in the sign-off comment
+ *   instead.
  *
  * - A relay run's `workflow_run` asks for the person's replies in review
  *   threads: `sign-off-reply.ts` picks them from the threads before the
@@ -34,7 +35,7 @@
  *   every record asked for was done, thumbs down otherwise.
  */
 import type { Outcome } from "./outcome.ts";
-import type { DraftAnchor } from "./sign-off-lines.ts";
+import type { DraftAnchor } from "./sign-off-history.ts";
 
 import { readActionsRepo } from "./actions-env.ts";
 import { answerReplies, REPLY_RETRY } from "./answer-replies.ts";
@@ -45,7 +46,7 @@ import {
   type GitHubClient,
   type PullHead,
 } from "./github-client.ts";
-import { leaveChecked } from "./leave-draft.ts";
+import { leaveChecked, NO_ACTIONS_TOKEN } from "./leave-draft.ts";
 import { type Output, toTerminalLine } from "./output.ts";
 import { readReviewThread } from "./review-plan.ts";
 import { loadAnchors } from "./sign-off-anchors.ts";
@@ -166,7 +167,11 @@ export async function runSignOff(params: {
           value:
             askedBy.kind === "comment" ? askedBy.askedAt : askedBy.runCreatedAt,
         }),
-    client.readReviewThreads(),
+
+    // A leave-draft comment goes by the sign-off comment's lines alone.
+    request.command === "leave-draft"
+      ? Promise.resolve<Outcome<unknown[]>>({ isOk: true, value: [] })
+      : client.readReviewThreads(),
     request.command === "verify"
       ? loadAnchors(client)
       : Promise.resolve(NO_ANCHORS),
@@ -221,9 +226,23 @@ export async function runSignOff(params: {
   const end =
     request.command === "leave-draft"
       ? await leaveChecked({
+          // Made only here, once the signer passed, so the workflow's own
+          // token is never used for anyone else.
+          actions:
+            env.OKF_ACTIONS_TOKEN === undefined || env.OKF_ACTIONS_TOKEN === ""
+              ? { isOk: false, reason: NO_ACTIONS_TOKEN }
+              : {
+                  isOk: true,
+                  value: createGitHubClient({
+                    ...actionsRepo.value,
+                    commitId: "",
+                    fetch,
+                    number,
+                    token: env.OKF_ACTIONS_TOKEN,
+                  }),
+                },
           client,
           fullName,
-          nodes,
           output,
           pull,
           request,
@@ -403,7 +422,7 @@ async function signChecked(params: {
     return refuse(
       anchors.value.size === 0
         ? "The sign-off comment lists no record as ready to sign off, so there's nothing to sign off."
-        : "Every record the sign-off comment lists as ready was left as a draft since, so there's nothing to sign off; unresolve a record's review comment first to sign it off here."
+        : "Every record the sign-off comment lists as ready was left as a draft, so `all` has nothing to sign off; to sign one off anyway, name a record /okf leave-draft left, as in `/okf verify <path>`, or unresolve a record's review comment first."
     );
   }
 

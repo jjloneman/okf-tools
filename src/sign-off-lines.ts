@@ -1,84 +1,20 @@
 /*
  * The hidden lines of the sign-off comment that a GitHub sign-off checks a
  * record against: one per record ready to sign off, naming its blob and the
- * commit it was shown for, and one naming the head the list is as of.
+ * commit it was shown for, and one naming the head the list is as of; how
+ * they're written and read back, while `sign-off-history.ts` says when a
+ * comment's edit history lets them be trusted.
  *
- * - A line is trusted only while no one but the bot ever wrote the comment,
- *   by its whole edit history, so a line someone forged can't pass even
- *   after a later bot edit.
+ * - A line's tokens after its commit, `blocked` and `left <login> <id>`,
+ *   don't change which record or text it names.
  *
- * - When a line was shown is read from GitHub's own times: the start of the
- *   newest unbroken run of revisions that hold it, so a line that left the
- *   comment and came back counts from its return.
+ * - One more line counts the records that wait but have no line of their
+ *   own, cut for length or with no current review comment, so a run that
+ *   reads only the lines still knows whether anything waits.
  */
 import type { Outcome } from "./outcome.ts";
 
-import { BOT_LOGINS } from "./review-plan.ts";
-
-/** The sign-off comment as GitHub keeps it: its text and every revision. */
-export type CommentHistory = {
-  /**
-   * Who posted it, or `undefined` for a deleted account.
-   *
-   * @example "github-actions"
-   */
-  author: string | undefined;
-
-  /** Its text now. @example "## 📝 Draft records…" */
-  body: string;
-
-  /**
-   * When it was posted, in ISO 8601, or `undefined` when GitHub didn't say.
-   *
-   * @example "2026-12-10T22:30:05Z"
-   */
-  createdAt: string | undefined;
-
-  /**
-   * Its revisions, newest first, the oldest being the text first posted;
-   * none while it was never edited.
-   *
-   * @example `[{ body: "…", editedAt: "2026-12-10T22:33:51Z", … }]`
-   */
-  revisions: readonly CommentRevision[];
-};
-
-/** One revision of a comment, as GitHub's edit history lists it. */
-export type CommentRevision = {
-  /**
-   * The comment's whole text at this revision, or `undefined` when GitHub
-   * sent none, as for a deleted revision.
-   *
-   * @example "## 📝 Draft records…"
-   */
-  body: string | undefined;
-
-  /**
-   * When this revision was made, in ISO 8601, or `undefined` when GitHub
-   * didn't say.
-   *
-   * @example "2026-12-10T22:33:51Z"
-   */
-  editedAt: string | undefined;
-
-  /**
-   * Who made it, or `undefined` when GitHub didn't say.
-   *
-   * @example "github-actions"
-   */
-  editor: string | undefined;
-};
-
-/** A record's line, with when the comment first showed it unbroken. */
-export type DraftAnchor = {
-  /**
-   * When the comment first showed the line, in this run of revisions, in
-   * ISO 8601, or `undefined` when GitHub didn't say.
-   *
-   * @example "2026-12-10T22:30:05Z"
-   */
-  shownAt: string | undefined;
-} & DraftLine;
+import { formatOwnText } from "./review-wording.ts";
 
 /** A record the sign-off comment lists as ready to sign off. */
 export type DraftLine = {
@@ -95,6 +31,22 @@ export type DraftLine = {
    * @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da"
    */
   commit: string;
+
+  /**
+   * Whether the repo blocks drafts with `okf.drafts: block`, so the record
+   * can't be left as a draft; absent means it doesn't.
+   *
+   * @example true
+   */
+  isBlocked?: boolean;
+
+  /**
+   * Who left the record as a draft at this blob, and with which comment;
+   * absent while no one has.
+   *
+   * @example `{ commentId: 2_400_000_002, login: "jjloneman" }`
+   */
+  left?: LeftBy;
 
   /** The record, from the repo root. @example "docs/decisions/a.md" */
   path: string;
@@ -115,23 +67,29 @@ export type DraftLines = {
    * @example `new Map([["docs/a.md", { blob: "3b18…", … }]])`
    */
   lines: ReadonlyMap<string, DraftLine>;
+
+  /**
+   * How many records wait with no line of their own, cut for length or
+   * with no current review comment, or `undefined` when the comment doesn't
+   * say, as an older okf-check's doesn't, so nothing reads it as none.
+   *
+   * @example 0
+   */
+  unreachable: number | undefined;
 };
 
-/** A comment no one but the bot ever wrote, each revision's text there. */
-type TrustedHistory = {
+/** Who left a record as a draft, and the command's comment. */
+export type LeftBy = {
   /**
-   * Its revisions, newest first, each with its text.
+   * The `/okf leave-draft` comment's REST ID, which the row links to.
    *
-   * @example `[{ body: "…", editedAt: "2026-12-10T22:33:51Z", … }]`
+   * @example 2_400_000_002
    */
-  revisions: readonly TrustedRevision[];
-} & CommentHistory;
+  commentId: number;
 
-/** A revision of a trusted comment, whose text GitHub sent. */
-type TrustedRevision = {
-  /** The comment's whole text at this revision. @example "## 📝 Draft…" */
-  body: string;
-} & CommentRevision;
+  /** Who asked, by login. @example "jjloneman" */
+  login: string;
+};
 
 /** A full SHA-1 or SHA-256 commit ID, as a pattern's source. */
 const COMMIT_ID = "[0-9a-f]{40}(?:[0-9a-f]{24})?";
@@ -148,9 +106,39 @@ const LINE_COMMIT = `(?<commit>${COMMIT_ID})`;
 /** A record's line's kind: ready to sign off, or only listed. */
 const LINE_KIND = "(?<kind>draft|listed)";
 
+/** A record's line's `blocked` token, as a pattern's source. */
+const LINE_BLOCKED = "(?<blocked> blocked)?";
+
+/**
+ * A `left` token's GitHub login, a bot's with `[bot]`, and an Enterprise
+ * Managed User's with its `_`, as a source.
+ */
+const LEFT_LOGIN = String.raw`(?<login>[A-Za-z0-9][\w-]*(?:\[bot\])?)`;
+
+/** A whole login a `left` token can hold, so a line reads back as written. */
+const LEFT_LOGIN_ONLY = new RegExp(`^${LEFT_LOGIN}$`, "u");
+
+/** A `left` token's command comment ID, as a pattern's source. */
+const LEFT_COMMENT = "(?<commentId>[1-9][0-9]*)";
+
+/** The unreachable line's count, as a pattern's source. */
+const UNREACHABLE_COUNT = "(?<count>0|[1-9][0-9]*)";
+
+/**
+ * A record's line's `left` token: a GitHub login, a bot's with its
+ * `[bot]`, and the command's comment ID, as a pattern's source.
+ */
+const LINE_LEFT = `(?: left ${LEFT_LOGIN} ${LEFT_COMMENT})?`;
+
+/** A record's line's tokens after its commit, as a pattern's source. */
+const LINE_TOKENS = `${LINE_BLOCKED}${LINE_LEFT}`;
+
+/** A record's line's path, blob and commit, as a pattern's source. */
+const LINE_NAMES = `${LINE_PATH} ${LINE_BLOB} ${LINE_COMMIT}`;
+
 /** A record's line, of either kind, matched as a whole line of the comment. */
 const DRAFT_LINE = new RegExp(
-  `^<!-- okf-${LINE_KIND}: ${LINE_PATH} ${LINE_BLOB} ${LINE_COMMIT} -->$`,
+  `^<!-- okf-${LINE_KIND}: ${LINE_NAMES}${LINE_TOKENS} -->$`,
   "u"
 );
 
@@ -160,50 +148,27 @@ const HEAD_LINE = new RegExp(
   "u"
 );
 
-/** Why a comment someone else wrote in can't be trusted, as a sentence. */
-export const EDITED_COMMENT =
-  "The sign-off comment on this pull request was edited by someone other than the OKF check, so it can't be trusted; push a commit or re-run the OKF check, which replaces it, then ask again.";
+/** The line counting the waiting records with no line, matched whole. */
+const UNREACHABLE_LINE = new RegExp(
+  `^<!-- okf-unreachable: ${UNREACHABLE_COUNT} -->$`,
+  "u"
+);
 
 /** Why a comment from an older okf-check can't be read, as a sentence. */
 export const OLDER_COMMENT =
   "The sign-off comment on this pull request is from an older OKF check, which doesn't list what's ready to sign off; re-run the OKF check with this release, then ask again.";
 
 /**
- * The text of the newest revision only the bot ever wrote, so a comment
- * someone else edited still hands on what the bot wrote before: the text
- * now for a trusted comment, or `undefined` when the bot didn't post it.
- *
- * - A bot revision whose text was deleted is passed over, not stopped at,
- *   since each later one the bot made holds its whole text; the newest one
- *   left is what counts, so deleting the bot's text before the edit can
- *   still lose a record's commit.
+ * Whether a login fits a `left` token, so writing it can't make the line
+ * unreadable, which would drop the record from the count.
  */
-export function findTrustedBody(comment: CommentHistory): string | undefined {
-  if (isTrustedHistory(comment)) {
-    return comment.body;
-  }
-
-  if (!isBot(comment.author)) {
-    return undefined;
-  }
-
-  let trusted: string | undefined;
-
-  // Oldest first, stopping at the first revision the bot didn't write.
-  for (const revision of [...comment.revisions].reverse()) {
-    if (!isBot(revision.editor)) {
-      break;
-    }
-
-    trusted = revision.body ?? trusted;
-  }
-
-  return trusted;
+export function canWriteLeft(login: string): boolean {
+  return LEFT_LOGIN_ONLY.test(login);
 }
 
 /** Write a record's line, for a record ready to sign off. */
 export function formatDraftLine(line: DraftLine): string {
-  return `<!-- okf-draft: ${encodeURIComponent(line.path)} ${line.blob} ${line.commit} -->`;
+  return formatLine({ kind: "draft", line });
 }
 
 /** Write the line naming the head the comment's list is as of. */
@@ -216,56 +181,12 @@ export function formatHeadLine(head: string): string {
  * which a sign-off never reads, so a later run still knows its commit.
  */
 export function formatListedLine(line: DraftLine): string {
-  return `<!-- okf-listed: ${encodeURIComponent(line.path)} ${line.blob} ${line.commit} -->`;
+  return formatLine({ kind: "listed", line });
 }
 
-/**
- * Whether no one but the bot ever wrote the comment: it posted it, it made
- * every revision, each revision's text is there, and the newest is the text
- * GitHub shows now.
- */
-export function isTrustedHistory(
-  comment: CommentHistory
-): comment is TrustedHistory {
-  const { author, body, revisions } = comment;
-  const [newest] = revisions;
-
-  return (
-    isBot(author) &&
-    revisions.every(
-      (revision) => isBot(revision.editor) && revision.body !== undefined
-    ) &&
-    (newest === undefined || newest.body === body)
-  );
-}
-
-/**
- * Read each record's line from a trusted comment, with when it was shown,
- * or why the comment can't be read.
- */
-export function readAnchors(
-  comment: CommentHistory
-): Outcome<Map<string, DraftAnchor>> {
-  if (!isTrustedHistory(comment)) {
-    return { isOk: false, reason: EDITED_COMMENT };
-  }
-
-  const read = readDraftLines(comment.body);
-
-  if (!read.isOk) {
-    return read;
-  }
-
-  const anchors = new Map<string, DraftAnchor>();
-
-  for (const [path, line] of read.value.lines) {
-    anchors.set(path, {
-      ...line,
-      shownAt: findShownAt({ comment, text: formatDraftLine(line) }),
-    });
-  }
-
-  return { isOk: true, value: anchors };
+/** Write the line counting the waiting records that have no line. */
+export function formatUnreachableLine(count: number): string {
+  return `<!-- okf-unreachable: ${String(count)} -->`;
 }
 
 /**
@@ -294,6 +215,58 @@ export function readListedLines(
   return read.isOk ? read.value.lines : new Map();
 }
 
+/**
+ * Scan a comment's lines of the kinds given: its head, each record's line,
+ * the first record listed twice, and its count of unreachable records.
+ */
+export function scanLines(params: {
+  /** The comment's text. @example "## 📝 Draft records…" */
+  body: string;
+
+  /** The kinds of line to read. @example ["draft"] */
+  kinds: readonly string[];
+}): {
+  /** The first record with two lines. @example "docs/a.md" */
+  duplicate: string | undefined;
+
+  /** The head the list is as of. @example "e8da3644c0b1…" */
+  head: string | undefined;
+
+  /** Each record's line, by path. @example `new Map()` */
+  lines: Map<string, DraftLine>;
+
+  /** The count of unreachable records. @example 0 */
+  unreachable: number | undefined;
+} {
+  const { body, kinds } = params;
+  let duplicate: string | undefined;
+  let head: string | undefined;
+  const lines = new Map<string, DraftLine>();
+  let unreachable: number | undefined;
+
+  for (const text of splitLines(body)) {
+    head ??= HEAD_LINE.exec(text)?.groups?.head;
+
+    const count = UNREACHABLE_LINE.exec(text)?.groups?.count;
+
+    unreachable ??= count === undefined ? undefined : Number(count);
+
+    const line = readRecordLine({ kinds, text });
+
+    if (line === undefined) {
+      continue;
+    }
+
+    if (lines.has(line.path)) {
+      duplicate ??= line.path;
+    } else {
+      lines.set(line.path, line);
+    }
+  }
+
+  return { duplicate, head, lines, unreachable };
+}
+
 /** Decode a line's path, or nothing when it isn't valid percent-encoding. */
 function decodePath(encoded: string | undefined): string | undefined {
   try {
@@ -303,38 +276,22 @@ function decodePath(encoded: string | undefined): string | undefined {
   }
 }
 
-/**
- * When the comment first showed a line, in the newest unbroken run of
- * revisions that hold it: the oldest such revision's time, or the
- * comment's own when it was never edited.
- *
- * - A line the newest revision doesn't hold was never shown, as far as
- *   GitHub's history says, so it has no time.
- */
-function findShownAt(params: {
-  /** The trusted comment and its revisions. @example `{ body: "…", … }` */
-  comment: TrustedHistory;
+/** Write a record's line of either kind, with its tokens. */
+function formatLine(params: {
+  /** Which kind of line. @example "draft" */
+  kind: "draft" | "listed";
 
-  /** The line, as `formatDraftLine` writes it. @example "okf-draft line" */
-  text: string;
-}): string | undefined {
-  const { comment, text } = params;
-  let shownAt = comment.revisions.length === 0 ? comment.createdAt : undefined;
+  /** The record's line. @example `{ blob: "3b18…", commit: "e8da…", … }` */
+  line: DraftLine;
+}): string {
+  const { kind, line } = params;
+  const blocked = line.isBlocked === true ? " blocked" : "";
+  const left =
+    line.left === undefined
+      ? ""
+      : ` left ${line.left.login} ${String(line.left.commentId)}`;
 
-  for (const revision of comment.revisions) {
-    if (!splitLines(revision.body).includes(text)) {
-      break;
-    }
-
-    shownAt = revision.editedAt;
-  }
-
-  return shownAt;
-}
-
-/** Whether a login is the bot a workflow's token posts as. */
-function isBot(login: string | undefined): boolean {
-  return login !== undefined && BOT_LOGINS.has(login);
+  return `<!-- okf-${kind}: ${encodeURIComponent(line.path)} ${line.blob} ${line.commit}${blocked}${left} -->`;
 }
 
 /** Read a comment's lines of the kinds given, and the head it's as of. */
@@ -345,43 +302,58 @@ function readLines(params: {
   /** The kinds of line to read. @example ["draft"] */
   kinds: readonly string[];
 }): Outcome<DraftLines> {
-  const { body, kinds } = params;
-  let head: string | undefined;
-  const lines = new Map<string, DraftLine>();
+  const { duplicate, head, lines, unreachable } = scanLines(params);
 
-  for (const text of splitLines(body)) {
-    head ??= HEAD_LINE.exec(text)?.groups?.head;
-
-    const {
-      blob,
-      commit,
-      kind = "",
-      path: encoded,
-    } = DRAFT_LINE.exec(text)?.groups ?? {};
-    const path = decodePath(encoded);
-
-    if (
-      blob === undefined ||
-      commit === undefined ||
-      path === undefined ||
-      !kinds.includes(kind)
-    ) {
-      continue;
-    }
-
-    if (lines.has(path)) {
-      return {
-        isOk: false,
-        reason: `The sign-off comment lists ${path} twice, so it can't say which line counts; re-run the OKF check, then ask again.`,
-      };
-    }
-
-    lines.set(path, { blob, commit, path });
+  if (duplicate !== undefined) {
+    return {
+      isOk: false,
+      reason: `The sign-off comment lists ${formatOwnText(duplicate)} twice, so it can't say which line counts; re-run the OKF check, then ask again.`,
+    };
   }
 
   return head === undefined
     ? { isOk: false, reason: OLDER_COMMENT }
-    : { isOk: true, value: { head, lines } };
+    : { isOk: true, value: { head, lines, unreachable } };
+}
+
+/** Read one line's record, or nothing when it isn't a line of those kinds. */
+function readRecordLine(params: {
+  /** The kinds of line to read. @example ["draft"] */
+  kinds: readonly string[];
+
+  /** One line of the comment. @example `"<!-- okf-draft: … -->"` */
+  text: string;
+}): DraftLine | undefined {
+  const { kinds, text } = params;
+  const {
+    blob,
+    blocked,
+    commentId,
+    commit,
+    kind = "",
+    login,
+    path: encoded,
+  } = DRAFT_LINE.exec(text)?.groups ?? {};
+  const path = decodePath(encoded);
+
+  if (
+    blob === undefined ||
+    commit === undefined ||
+    path === undefined ||
+    !kinds.includes(kind)
+  ) {
+    return undefined;
+  }
+
+  return {
+    blob,
+    commit,
+    ...(blocked === undefined ? {} : { isBlocked: true }),
+    ...(login === undefined || commentId === undefined
+      ? {}
+      : { left: { commentId: Number(commentId), login } }),
+    path,
+  };
 }
 
 /** Split text into lines at any of LF, CRLF or a lone CR. */

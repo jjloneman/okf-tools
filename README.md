@@ -897,7 +897,7 @@ jobs:
   - It ends with two steps: sign the record off again with `okf verify` and push, or reply with `📝 Leaving this record as a draft on purpose.` and resolve the thread.
     - The reply is for people to read; resolving the thread is what counts.
     - Under `okf.drafts: block`, the comment gives the first step alone, since the check fails until the record is signed off.
-    - With `sign-off-comment: true` and someone in `okf.signers` on the default branch, the first step also gives the record's `/okf verify <path>` line in a code block, and the second its `/okf leave-draft <path>` line, which replies and resolves the thread for you, each to post as a new comment on the conversation (see [Signing off from GitHub](#️-signing-off-from-github)).
+    - With `sign-off-comment: true` and someone in `okf.signers` on the default branch, the first step also gives the record's `/okf verify <path>` line in a code block, and the second its `/okf leave-draft <path>` line, which marks the record as left in the sign-off comment for you, each to post as a new comment on the conversation (see [Signing off from GitHub](#️-signing-off-from-github)).
     - With `thread-replies: true` too, each step first says to reply `/okf verify` or `/okf leave-draft` in the thread itself, and keeps the line to post as the other way.
     - Turn it on only once `okf-sign-off.yml` answers replies, with `thread-replies: true` and its relay workflow, and with a version of okf-tools that has `okf review-comments --thread-replies`.
   - Each cited file a comment names, by its path from the repo root, links to its file in the pull request's diff, the Files changed tab, when the pull request changes it.
@@ -916,27 +916,36 @@ jobs:
     - With no one in `okf.signers`, or when it can't be read, it says to run `okf verify` and push instead, so a repo without `okf-sign-off.yml` can use it too.
   - Each record links to its file in the diff and says where it stands:
     - ready to sign off here;
-    - left as a draft because its thread is resolved;
+    - left as a draft, by whom and in which `/okf leave-draft` comment, or because its thread is resolved;
     - or not signable from the conversation because it has no current review comment, such as a draft the pull request doesn't change.
   - Its list is as of the commit its summary line links to.
-    - A command's run never edits it, so a record left with `/okf leave-draft` shows as left after the next CI run, on the next push.
+    - `/okf leave-draft` edits it at once, marking each record it leaves, so long as the list is as of the pull request's head; a `/okf verify` run never edits it.
   - The comments job posts it once the pull request has a draft it changes, then edits that same comment on each run, found by a hidden marker and the bot that posted it.
     - It never posts one on a pull request that never had a draft.
   - Once nothing is waiting, it says so with a ✅, the commit, and when it checked.
     - A run that would change only that time leaves the comment alone.
   - It holds a hidden line for each record ready to sign off, naming the record's text and the commit it was first listed at, and one naming the commit the list is as of.
+    - A record's line also says `blocked` under `okf.drafts: block`, and `left`, with the login and the comment, once `/okf leave-draft` leaves it.
+    - Another hidden line counts the records that wait but have no line, such as one left out for length, so the status never counts them as done.
     - `/okf verify` signs only what those lines show, so `okf-sign-off.yml` needs this comment: a pull request without it signs nothing off from GitHub.
   - A record's line keeps its commit while the record's text stays the same.
     - Every other draft in the diff gets a listed line no sign-off reads, so a record whose review thread is resolved, then unresolved, keeps its commit too.
     - A record left out for length gets no line.
   - A comment someone other than the bot ever edited is untrusted, by its whole edit history.
     - A sign-off refuses it, and the next run posts a new comment, keeping the commits of the newest text the bot alone wrote, then empties the old one of its marker.
-  - It adds to the review threads, never replaces them, since `/okf leave-draft` acts only on a record with an open review thread at its current text.
-  - It's posted with the workflow's `GITHUB_TOKEN`, as `github-actions[bot]`, so it needs no more permissions than `review-comments` does.
+  - It adds to the review threads, never replaces them, since a `/okf leave-draft` reply in a review thread still resolves that thread.
+  - It's posted with the workflow's `GITHUB_TOKEN`, as `github-actions[bot]`.
     - A pull request from a fork gets neither.
+- **`sign-off-comment: true` also posts the `OKF drafts` commit status** on the pull request's head, so a ruleset can require it and block the merge while drafts wait.
+  - Grant the calling job `statuses: write` too.
+  - It's `failure` while a draft the pull request changes waits for a sign-off or `/okf leave-draft`, naming how many, and `success` once none does, including on a pull request that never had a draft.
+    - Under `okf.drafts: block`, a left record still counts, since the check fails until it's signed off.
+  - It's `error` when the run couldn't read the pull request or write the comment, saying to re-run the OKF check, and a run whose head moved on posts nothing, leaving it to the newer run.
+  - `/okf leave-draft` posts it too, `success` once its edit leaves nothing waiting.
+  - It's posted with `GITHUB_TOKEN`, so require it from GitHub Actions in the ruleset, which no one else's token can post as.
   - When `okf.signers` can't be read, the comment gives the terminal step alone, and each review thread keeps its text, so a pending `/okf verify` isn't refused because its thread changed.
   - `okf review-comments <file>` posts what `okf check --review-file` wrote, reading `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_EVENT_PATH`, and `GITHUB_SERVER_URL` for the links, as a GitHub Actions job sets them.
-    - It exits `1` only when it can't read the file, or the file isn't a list of findings.
+    - It exits `1` only when it can't read the file, the file isn't a list of findings, or GitHub refuses the `OKF drafts` status.
     - A run whose pull request has moved on to a newer push annotates its drafts instead, leaving them to the newer run.
 
 | Input              | Does                                                                                                                           |
@@ -976,7 +985,9 @@ on:
 jobs:
   sign-off:
     name: ✍️ Sign off
-    permissions: {}
+    permissions:
+      pull-requests: write
+      statuses: write
     secrets:
       OKF_SIGN_OFF_CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
       OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
@@ -1042,11 +1053,17 @@ jobs:
   - With `thread-replies: true` in `okf-check.yml` as well, each review comment says to reply (see [In GitHub Actions](#-in-github-actions)).
 - **Or leave records as drafts the same way**, with a first line of `/okf leave-draft all`, or `/okf leave-draft` and the records, such as `/okf leave-draft docs/a.md`, or a reply of `/okf leave-draft` alone in the record's review thread.
   - The lines after it can say why.
-  - It runs every check below that a sign-off runs, then replies in each of the record's open draft review threads with `📝 Leaving this record as a draft on purpose`, naming who asked and linking their comment, and resolves the thread.
+  - A comment runs every check below that a sign-off runs on the sign-off comment's line, then writes `left` with who asked on each record's line, rewrites its row and the summary, and posts the `OKF drafts` status (see [In GitHub Actions](#-in-github-actions)).
+    - It refuses when the sign-off comment lists the drafts as of an older commit than the pull request's head: wait for the OKF check on the latest commit, then ask again.
+    - It edits the comment once, with the job's own `GITHUB_TOKEN`, so the comment stays `github-actions[bot]`'s alone and a sign-off still trusts it.
+    - It posts `success` only once it reads the comment back at the head with nothing left waiting, and checks once more after, so a CI run that rewrote the comment meanwhile doesn't leave a stale `success`.
+    - It refuses when its edit would make the comment longer than GitHub takes: leave fewer records at once.
+    - It resolves no review thread.
+  - A reply in a review thread still replies in each of the record's open draft review threads with `📝 Leaving this record as a draft on purpose`, naming who asked and linking their reply, and resolves the thread, and posts no status.
+    - A thread that already holds the same person's note, from a run that couldn't resolve it, is only resolved.
   - It commits nothing.
-  - A record whose review comment is already resolved at its current text counts as left, so asking twice does no harm.
-  - A thread that already holds the same person's note, from a run that couldn't resolve it, is only resolved.
-  - It refuses a record whose review comment says the repo blocks drafts with `okf.drafts: block`, since it can't merge as a draft: sign it off instead.
+  - A record already left at its current text counts as left, so asking twice does no harm, and a comment still posts the status.
+  - It refuses a record the repo blocks drafts for with `okf.drafts: block`, since it can't merge as a draft: sign it off instead.
   - Resolving threads needs the app's contents write as well as pull requests write, which the app below already has.
 - **Or run it from the Actions tab, from the default branch,** with the pull request's number, and the records to sign off, split by commas, or `all` in any case.
 - **It signs a record off only when:**
@@ -1063,6 +1080,7 @@ jobs:
   - for a reply, its own review thread is also open, edited by no one but the bot, names the record's text at the head, and was posted or last edited before the reply;
   - no review thread at the record's current text was resolved to leave it as a draft;
     - `all` skips such a record, and one asked for by name is refused until someone unresolves its thread.
+  - `all` also skips a record `/okf leave-draft` left on its line, but naming it signs it, unless it was left at or after the second you asked, so no one overrides a choice they couldn't have seen.
   - and every file in the repo the record's `sources` cite is the same at the head as at the commit the record's line names, the one the comment first listed it at;
     - so a change to a cited file that the comment never showed isn't signed over.
     - Check the record against the file, re-stamp it with `okf touch`, and push: the OKF check then lists it for the new commit.
@@ -1079,7 +1097,7 @@ jobs:
   - It reads `okf.signers` at the default branch's commit when the job runs, found by the branch's exact ref.
     - So no branch or tag named like the default branch can stand in for it.
     - Someone taken out of it while the run waited no longer signs.
-- **The job needs no `GITHUB_TOKEN` permissions,** since the app's token makes every call, so the calling job can grant none, as the example does.
+- **Grant the calling job `pull-requests: write` and `statuses: write`,** as the example does, which the job passes to `okf sign-off` as `OKF_ACTIONS_TOKEN`, so `/okf leave-draft` can edit the sign-off comment and post the `OKF drafts` status as `github-actions[bot]`; the app's token makes every other call.
 - **It commits with a GitHub App's token**, since a commit made with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit.
   - Create an app with read and write access to contents and pull requests, and read access to actions, for when a manual run started, and install it on the repo.
   - Create an environment, such as `okf-sign-off`, that only the default branch may deploy to, and store the app's client ID and private key in it as `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY`.
