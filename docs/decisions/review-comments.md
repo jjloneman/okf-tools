@@ -39,8 +39,8 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:28:21Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:32:33Z }
 verified: { by: human:jjloneman, at: 2026-12-10T22:32:50Z }
 ---
 
@@ -66,7 +66,7 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
   - when every thread for the record is resolved, a changed record gets a new comment, so a resolved thread stays resolved until the record changes again;
   - every other open thread, as when the record was signed off, is resolved, with its marker's blob set to `0`, so if the record comes back as it was, a resolution the owner never made can't stand for theirs;
   - only a marker on a comment by `github-actions` counts, so no one else's comment can stand in for one.
-- **A hidden line right before the marker, `<!-- okf-commit: <sha> -->`, names the commit the comment was written for**, as [#317] settled on 2026-12-10, so a sign-off can refuse a record whose cited files changed since (see [How a record is signed off from GitHub](sign-off-from-github.md))[^review-plan]:
+- **A hidden line right before the marker, `<!-- okf-commit: <sha> -->`, names the commit the comment was written for**, as [#317] settled on 2026-12-10, so a sign-off could refuse a record whose cited files changed since (see [How a record is signed off from GitHub](sign-off-from-github.md))[^review-plan]. As of [#327], a sign-off reads that commit from the sign-off comment's line for the record instead, so this line is no longer read, and [#326] removes the threads with it:
   - a new comment, or an edit for a new blob, names the head the run checked;
   - an edit at the same blob for new wording alone, such as `okf.signers` turning readable or a new release's wording, keeps the commit it named, so a wording edit can't carry it past a cited file's change the comment never showed;
   - a comment an older okf-check wrote names none, so a run adds the line once, naming the head, even where it keeps the comment's text because `okf.signers` can't be read; a resolved thread's marker, whose blob is `0`, names none;
@@ -192,6 +192,8 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 - [#302] — the sign-off comment, and the `/okf verify` line in each thread.
 - [#303] — `/okf leave-draft`, and its line in each thread.
 - [#317] — the commit line before the marker, for a sign-off to check what a record cites.
+- [#326] — removing the review thread for each draft.
+- [#327] — moving the commit a sign-off checks to the sign-off comment.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 
@@ -225,3 +227,5 @@ As of 2026-11-27, from `.github/workflows/okf-check.yml`[^okf-check-yml]:
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#303]: https://github.com/jjloneman/okf-tools/issues/303
 [#317]: https://github.com/jjloneman/okf-tools/issues/317
+[#326]: https://github.com/jjloneman/okf-tools/issues/326
+[#327]: https://github.com/jjloneman/okf-tools/issues/327

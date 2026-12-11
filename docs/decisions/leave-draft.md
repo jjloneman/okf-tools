@@ -30,8 +30,8 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T21:48:57Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:32:33Z }
 verified: { by: human:jjloneman, at: 2026-12-10T21:53:51Z }
 ---
 
@@ -54,7 +54,7 @@ As of 2026-12-10, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-plan
   - **Rejected:** a new input or workflow, which every caller would have to copy, a breaking change for no gain.
 - **Only a signer may ask, by every check a sign-off runs**[^sign-off-command], as the owner chose on [#303]: write access and a line in `okf.signers` on the default branch, a run from the default branch, a first attempt, a comment by its sender, an open pull request in this repo. Leaving a draft is the counterpart of signing it off, so it's the same people's call.
   - **Rejected:** anyone with write access, who can already resolve a thread by hand, since the reply names the person as the one who decided.
-- **A record is left only by the test a sign-off signs by**[^leave-draft-plan]: every open draft thread on it is the bot's, on the file its marker names, and names the record's blob at the head, and each was posted or last edited before the comment was, the same second counting as after.
+- **A record is left only by its review threads**[^leave-draft-plan], the test a sign-off signed by until [#327] moved it to the sign-off comment's lines: every open draft thread on it is the bot's, on the file its marker names, and names the record's blob at the head, and each was posted or last edited before the comment was, the same second counting as after.
   - It refuses a record with an open thread at older text, saying to try again once the OKF check on the latest commit has run, so no one leaves text they couldn't have read.
   - It refuses a record whose thread says the repo blocks drafts with `okf.drafts: block`, read from the thread's own alert[^review-wording], since it can't merge as a draft: sign it off instead. It reads that alert on a resolved thread too, so a thread someone resolved by hand isn't counted as left.
   - It refuses a record the head no longer holds as gone, not as changed.
@@ -88,6 +88,7 @@ As of 2026-12-10, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-plan
 - [#303] — the issue, where the owner chose signers only, the app's token in the same job, the reply naming the person, and the sign-off comment's commit.
 - [#302] — the sign-off comment, which filed this.
 - [#304] — the pull request whose okf-check threads `github-actions[bot]` resolved, read on 2026-12-10.
+- [#327] — moving what a sign-off checks to the sign-off comment, while leaving a draft still goes by its threads.
 - [#295] — a reply in a thread that asks, which reuses this plan.
 - [#226] — the `/okf verify` comment this reads like.
 - [#210] — the tracker for signing off from GitHub.
@@ -112,3 +113,4 @@ As of 2026-12-10, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-plan
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#303]: https://github.com/jjloneman/okf-tools/issues/303
 [#304]: https://github.com/jjloneman/okf-tools/pull/304
+[#327]: https://github.com/jjloneman/okf-tools/issues/327
