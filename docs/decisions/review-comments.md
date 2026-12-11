@@ -39,9 +39,10 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:18:43Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:50:05Z }
 verified: { by: human:jjloneman, at: 2026-12-11T00:21:42Z }
+x-okf-restamp-reason: src/review-comments.ts, src/github-client.ts, okf-check.yml and ci.yml changed
 ---
 
 # How okf-check.yml posts drafts as review comments

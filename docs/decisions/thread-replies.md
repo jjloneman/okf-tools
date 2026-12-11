@@ -33,9 +33,10 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a relay run asks
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:18:43Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:50:05Z }
 verified: { by: human:jjloneman, at: 2026-12-11T00:21:42Z }
+x-okf-restamp-reason: okf-check.yml, okf-sign-off.yml and src/answer-replies.ts changed
 ---
 
 # How okf-sign-off.yml answers a reply in a review thread

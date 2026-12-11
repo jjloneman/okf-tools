@@ -23,8 +23,9 @@ sources:
     title: .github/rulesets/main.json, the ruleset that protects main
 status: deprecated
 superseded_by: /shared-tooling.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:28:21Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:50:05Z }
 verified: { by: human:jjloneman, at: 2026-12-10T22:32:50Z }
+x-okf-restamp-reason: ci.yml changed
 ---
 
 # Why every PR adds a changeset

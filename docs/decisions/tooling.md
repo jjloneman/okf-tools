@@ -22,9 +22,10 @@ sources:
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:28:21Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:50:05Z }
 verified: { by: human:jjloneman, at: 2026-12-10T22:32:50Z }
+x-okf-restamp-reason: ci.yml changed
 ---
 
 # How the repo's own checks catch problems before CI

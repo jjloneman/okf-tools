@@ -37,7 +37,7 @@ sources:
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:55:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:50:05Z }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait
