@@ -18,6 +18,9 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
   - The app's client ID and key are the `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY` secrets of an environment that only the default branch may deploy to, named by the required `environment` input, so a run started from another branch, whose copy of the workflow anyone with write access can change, never gets them. The caller passes both by name, as required `secrets` (see the README's "Signing off from GitHub").
   - `sign-off.yml` is this repo's caller, run from the Actions tab on `main`, by a `/okf verify` or `/okf leave-draft` comment, or by a run of `sign-off-relay.yml`, with the `okf-sign-off` environment; it isn't a required check, since it never runs as a pull request's check.
   - `sign-off-relay.yml` relays a review comment that opens with `/okf ` to `sign-off.yml`'s `workflow_run`. It runs from the merge ref, so it holds no secrets and asks for no permissions; it isn't a required check, and `sign-off.yml` names it by its `name`, which a test checks, so rename both together.
+- **`owner-approval.yml` runs on every PR and every submitted or dismissed review**; its one job, `🔏 Owner approval`, fails the version PR until the owner's account approves its head, and skips every other PR, which counts as passing (see [Why the version PR waits for the owner's approval](decisions/version-pr-owner-approval.md)).
+  - It runs `scripts/owner-approval/bin.ts` from the default branch, with no install, so the script that judges the PR is `main`'s; the workflow file itself comes from the PR.
+  - Its job is a required check, but it runs only on PRs, never on `main`, so a PR that adds or renames a job in it reapplies the ruleset right after it merges, not once the job has reported on `main`.
 - `release.yml` runs on every push to `main` (see below).
 - `spec-watch.yml` runs daily and on demand, never on a PR (see [Spec watch](#-spec-watch)).
 - `product-review-reminder.yml` runs weekly and on demand, never on a PR (see [Product review](#-product-review)).
@@ -61,7 +64,14 @@ The OKF spec has no releases or tags, so `spec-watch.yml` checks it daily agains
   - A breaking change (`feat(cli)!: …`) gets a `**Breaking:**` tag after the scope.
 - **`release.yml`** keeps a rolling `chore(release): 🚀 version packages` PR open while changesets are pending, assigned to `jjloneman` and labeled `🚀 release`.
   - Its `📦 Plan and pack` job, with no write access, runs jj-kit's `pack-release`, which decides what the run does and, to publish, builds and packs the release; its `🦋 Version PR or publish` job runs `version-or-release` with the write access and the OIDC token.
-  - Its CI run is started by `github-actions[bot]`, so it waits for approval: approve it on the PR before merging, since `main` requires every check.
+  - Its CI runs are started by `github-actions[bot]`, so they wait for approval: approve them on the PR before merging, since `main` requires every check.
+  - **It merges only once the owner's account approves its head with a review**, which `🔏 Owner approval` checks on each push and each review; approving its runs alone never satisfies it.
+    - An agent approves the PR or its runs, and merges it, only when the owner says to in that conversation, after reading it (see [AGENTS.md](../AGENTS.md#-versioning--releases)).
+    - Each push to it, such as when another changeset lands on `main`, needs a new approval of the new head.
+    - The PR may still list a failing run of the check from before the review beside the passing one; `gh pr checks <n> --required` and `gh pr view <n> --json mergeStateStatus` say whether it can merge.
+    - If the check still fails or shows as pending after an approval, such as when a run was dropped, or a review by someone outside the repo left a run waiting for approval as the newest one, approve that run or rerun the job.
+    - A PR the owner opens by hand from `changeset-release/main` can never pass, since an author can't approve their own PR; only `release.yml` opens it.
+    - It gates only the version PR: another PR that bumps `version` by hand publishes on merge without it, and AGENTS.md forbids that bump.
   - Squash-merging it bumps `package.json` and writes `CHANGELOG.md`.
   - The run on that merge publishes the pack the plan job built to npm and tags it.
 - **Publishing uses npm trusted publishing** (OIDC), so no npm token exists; provenance is signed by the same identity.

@@ -31,8 +31,8 @@
      */
     "*.config.ts",
 
-    // The spec watch and the `AGENTS.md` size check, outside the published
-    // package.
+    // The spec watch, the owner-approval check and the `AGENTS.md` size
+    // check, outside the published package.
     "scripts",
 
     "src",

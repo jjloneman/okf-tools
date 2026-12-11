@@ -49,6 +49,7 @@ description: okf-tools' design decisions, one record per decision, each saying w
 - [Who owns the spec rules `okf check` runs](spec-rules.md) - okf-tools builds the spec rules into `okf check` itself, on the frontmatter reader `okf verify` uses; a trial of okfit, okf-lint and okf-kit on a fabricated bundle rejected adopting any of them, and adopting one is revisited if v0.3 grows the spec rules well past what okf-tools reads.
 - [Who verifies a record](who-verifies.md) - Verification is the person's call, but not only a terminal prompt may record it; an agent verifies with `--yes` when the person asks, naming the files and signing as the person.
 - [Why every PR adds a changeset](changeset-every-pr.md) - CI's required `🦋 Changeset` check fails a PR without one; a PR that ships nothing adds `pnpm changeset --empty`, and the version PR, which is exempt, has its CI run approved by hand before it merges.
+- [Why the version PR waits for the owner's approval](version-pr-owner-approval.md) - A required `🔏 Owner approval` job, in its own `owner-approval.yml`, fails the version PR until the owner's account, matched by user ID, approves its current head, rerun on each review; its verdict is a tested script run from the default branch with no install, every other PR skips it, and an agent approves or merges the version PR only when the owner says to after reading it.
 
 # About this bundle
 
@@ -105,6 +106,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `agents` — How coding agents use the tool.
 - `aliases` — Other names a command runs under, such as `okf-verify`.
 - `api` — The library's exported functions and types.
+- `approvals` — Who must approve a pull request before it merges, and who may approve it for the owner.
 - `branches` — Which branch a change is judged against.
 - `branding` — How the project looks: its logo, colors and type.
 - `bundles` — What a bundle holds, and which of its files are records.
@@ -207,4 +209,5 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `upstream` — The OKF spec's repositories and where it lives.
 - `validation` — How the tool checks values before using them.
 - `verification` — Who signs a record off, and what that means.
+- `version-pr` — The rolling version PR that `release.yml` keeps open.
 - `yaml` — How YAML is parsed and what it reads back.
