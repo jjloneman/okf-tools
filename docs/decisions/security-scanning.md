@@ -107,11 +107,12 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], the README and the 
 | Security-Policy        | 0      | 0         | fix: [#339]                                                                         |
 | Signed-Releases        | -1     | -1        | leave: the provenance is on npm, not the GitHub releases                            |
 | Token-Permissions      | 10     | 0         | fix: [#338]                                                                         |
-| Vulnerabilities        | 10     | 10        | —                                                                                   |
+| Vulnerabilities        | 10     | 0, likely | fix: [#341]                                                                         |
 
 - **Token-Permissions scores 0** because `okf-check.yml` declares no workflow-wide `permissions` and its review comments job declares none, which Scorecard scores 0 for the whole repo[^scorecard-source].
   - That's on purpose: the job takes the calling job's `contents: write` and `pull-requests: write` (see [How okf-check.yml posts drafts as review comments]), so the fix waits on [#338].
-- **The first score should be about 4.5 out of 10**, by Scorecard's risk weights, which reproduce jj-kit's 4.3 from its rows; about 5.3 once [#338] lands, and higher as SAST, Security-Policy and Maintained clear.
+- **Vulnerabilities likely scores 0**: it reads the lockfile through OSV, and 22 Dependabot alerts were open on `main` on 2026-12-11, all in development dependencies, where jj-kit had none; [#341] fixes them.
+- **The first score should be about 3.7 out of 10**, by Scorecard's risk weights, which reproduce jj-kit's 4.3 from its rows; about 4.5 once [#341] lands, 5.3 with [#338] too, and higher as SAST, Security-Policy and Maintained clear.
 - Scorecard's SARIF opens Security tab alerts for its failing checks, as jj-kit's run left 21 open across eight checks on 2026-12-11; they're left, or dismissed as "won't fix" with a link to this record.
 
 ## Why
@@ -134,11 +135,12 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], the README and the 
 - [#338], which declares top-level permissions in the reusable workflows.
 - [#339], which adds the security policy.
 - [#340], which fixes what CodeQL's first run found.
+- [#341], which fixes the open Dependabot alerts.
 - [#68], which adds Renovate.
 
 [^codeql-default-setup]: GitHub's default setup picks the languages and runs on pushes, PRs and a weekly schedule, with no workflow file in the repo.
 
-[^jj-kit-security-scanning]: jj-kit's record of the same decision, read 2026-12-11, with its check of the publish API's verifier.
+[^jj-kit-security-scanning]: jj-kit's record of the same decision, read 2026-12-11.
 
 [^scorecard-action]: The action's README lists `push` and `schedule` on the default branch as supported triggers, and its Workflow Restrictions and When publishing fails sections give the publish rules.
 
@@ -157,3 +159,4 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], the README and the 
 [#338]: https://github.com/jjloneman/okf-tools/issues/338
 [#339]: https://github.com/jjloneman/okf-tools/issues/339
 [#340]: https://github.com/jjloneman/okf-tools/issues/340
+[#341]: https://github.com/jjloneman/okf-tools/issues/341
