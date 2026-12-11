@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf-tools scans its own security
-description: OpenSSF Scorecard runs in its own SHA-pinned `scorecard.yml` on pushes to `main` and weekly, publishing its score for a shields.io badge in the README, and CodeQL runs through GitHub's default setup with no workflow file; neither is a required check, and the failing Scorecard checks are fixed in issues of their own or accepted, never traded for a score.
+description: OpenSSF Scorecard runs in its own SHA-pinned `scorecard.yml` on pushes to `main` and weekly, publishing its score for a shields.io badge in the README, and CodeQL runs through GitHub's default setup with no workflow file; neither is a required check, and the failing Scorecard checks are fixed in issues of their own or accepted, never traded for a score; a root `SECURITY.md` sends vulnerability reports to GitHub's private vulnerability reporting, turned on for the repo.
 tags:
   - ci
   - code-scanning
@@ -11,13 +11,17 @@ tags:
   - rulesets
   - scorecard
   - security
+  - security-policy
 sources:
   - id: codeql-default-setup
     resource: https://docs.github.com/en/code-security/code-scanning/enabling-code-scanning/configuring-default-setup-for-code-scanning
     title: GitHub Docs, configuring default setup for code scanning
   - id: jj-kit-security-scanning
-    resource: https://github.com/jjloneman/jj-kit/blob/4cee9d7ab2b2d9f515ddb20922a96d8d60aeabd8/docs/decisions/security-scanning.md
+    resource: https://github.com/jjloneman/jj-kit/blob/e9513b4d8357c31060cd3f11f57d6ee85e2fa438/docs/decisions/security-scanning.md
     title: jj-kit, how jj-kit scans its own security
+  - id: private-vulnerability-reporting
+    resource: https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository
+    title: GitHub Docs, configuring private vulnerability reporting for a repository
   - id: scorecard-action
     resource: https://github.com/ossf/scorecard-action
     title: ossf/scorecard-action, README
@@ -33,8 +37,11 @@ sources:
   - id: scorecard-workflow
     resource: ../../.github/workflows/scorecard.yml
     title: .github/workflows/scorecard.yml, the Scorecard workflow
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
+  - id: security-md
+    resource: ../../SECURITY.md
+    title: SECURITY.md, the security policy
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T21:05:32Z }
 verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
@@ -46,7 +53,7 @@ verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 
 ## Decision
 
-As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], the README and the repository's settings that day.
+As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^security-md], the README, the repository's settings and Scorecard's published result that day.
 
 ### OpenSSF Scorecard
 
@@ -79,6 +86,24 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], the README and the 
   - It fills Scorecard's `SAST` check, which counts the code-scanning app's checks on the merged PRs among the last 30 commits on `main`, so it reaches 10 only once those PRs all ran it; `scorecard.yml`'s own `upload-sarif` doesn't count[^scorecard-source].
   - **Rejected: CodeQL advanced setup**, a `codeql.yml`, which is more to pin and maintain for the same two languages.
 
+### Security policy
+
+- **A root `SECURITY.md` names GitHub's private vulnerability reporting form as the one channel**[^security-md], ported from jj-kit's[^jj-kit-security-scanning].
+  - It covers the npm package (the CLI, the library exports and what `okf init` writes, the merge driver and the hook included), the reusable `okf-check.yml` and `okf-sign-off.yml` workflows, and how the package is built and released.
+  - It supports only the latest release, since a solo maintainer doesn't backport fixes, and the reusable workflows at that release's commit, with the same release's package; it names no version, so it never goes stale.
+  - It promises an acknowledgement within 14 days and a fix or a plan within 90, best effort, which a solo maintainer can keep, as jj-kit's does.
+  - A reporter without a GitHub account opens a public issue asking for a private contact, with no details.
+  - The README's Security section links it.
+- **Private vulnerability reporting is a repository setting**[^private-vulnerability-reporting]: it was turned on 2026-12-11 through `private-vulnerability-reporting`, by an agent at the owner's request, before `SECURITY.md` merged, so the form it links works from the start.
+  - `gh api repos/jjloneman/okf-tools/private-vulnerability-reporting` reads `{"enabled":true}`, and a `DELETE` on the same endpoint turns it off.
+  - What a reporter sees at the form can't be checked signed out, since the link redirects to GitHub's login, so it's unchecked.
+- **Scorecard's Security-Policy check reads `SECURITY.md`, `.github/SECURITY.md` or `docs/SECURITY.md` in the repo**, and only with none falls back to the owner's `.github` repo[^scorecard-source].
+  - It scores 6 for a link or an email, 3 for more text than the links take, and 1 for more than one number of up to four digits or the words disclosure or vulnerability; `SECURITY.md` earns all three, as jj-kit's policy of the same shape scored 10 on 2026-12-11.
+- **Rejected: an email address**, which publishes a personal address to spam and keeps reports out of GitHub's advisory workflow; the form's link earns the same points.
+- **Rejected: a policy in a `.github` profile repo**, which would cover the owner's other repos too, a separate decision; Scorecard reads the repo's own file first, and `jjloneman/.github` doesn't exist.
+- **Rejected: a record of its own**: the owner picked this section at [#339]'s plan gate, as jj-kit's record holds its policy, so the topic stays in one record.
+- **Rejected: the owner turning the setting on in Settings**, as jj-kit left it; jj-kit's was still off on 2026-12-11, so its policy's form wasn't offered.
+
 ### Not a required check
 
 - **`🛡️ Scorecard` isn't a required check**: it never runs on a PR, so every PR would wait on it forever, as `spec-watch.yml`'s job would.
@@ -87,33 +112,34 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], the README and the 
 
 ### The Scorecard checks
 
-- **Estimated before the first run**, from jj-kit's first published result, taken on 2026-12-11 by the same Scorecard v5.7.0, and from that version's source where okf-tools differs[^scorecard-source][^scorecard-checks]:
+- **Estimated before the first run**, from jj-kit's first published result, taken on 2026-12-11 by the same Scorecard v5.7.0, and from that version's source where okf-tools differs[^scorecard-source][^scorecard-checks].
+- **The Published column is the result of the run at `4e12c14`**, read from `api.scorecard.dev` on 2026-12-11; Scorecard had first run at `a512670`, and the API keeps only the latest result.
 
-| Check                  | jj-kit | okf-tools | Pick                                                                                |
-| ---------------------- | ------ | --------- | ----------------------------------------------------------------------------------- |
-| Binary-Artifacts       | 10     | 10        | —                                                                                   |
-| Branch-Protection      | 3      | 3         | accept: the ruleset asks for no approvals, since a solo owner can't approve own PRs |
-| CI-Tests               | 10     | 10        | —                                                                                   |
-| CII-Best-Practices     | 0      | 0         | leave: a bestpractices.dev self-assessment is the owner's call                      |
-| Code-Review            | 0      | 0         | accept: a solo maintainer                                                           |
-| Contributors           | 0      | 0         | accept                                                                              |
-| Dangerous-Workflow     | 10     | 10        | —                                                                                   |
-| Dependency-Update-Tool | 0      | 0         | leave: Renovate runs from a central runner, which the check can't see ([#68])       |
-| Fuzzing                | 0      | 10        | — (the `fast-check` property tests count)                                           |
-| License                | 10     | 10        | —                                                                                   |
-| Maintained             | 0      | 0         | leave: the repo is under 90 days old until 2027-02-02                               |
-| Packaging              | -1     | -1        | leave: publishing runs inside jj-kit's `version-or-release` action                  |
-| Pinned-Dependencies    | 0      | 9         | accept: only `okf-sign-off.yml`'s `npm install` counts, an exact version it audits  |
-| SAST                   | 0      | 0, rising | fixed by CodeQL default setup                                                       |
-| Security-Policy        | 0      | 0         | fix: [#339]                                                                         |
-| Signed-Releases        | -1     | -1        | leave: the provenance is on npm, not the GitHub releases                            |
-| Token-Permissions      | 10     | 0         | fix: [#338]                                                                         |
-| Vulnerabilities        | 10     | 0, likely | fix: [#341]                                                                         |
+| Check                  | jj-kit | Estimate  | Published | Pick                                                                                |
+| ---------------------- | ------ | --------- | --------- | ----------------------------------------------------------------------------------- |
+| Binary-Artifacts       | 10     | 10        | 10        | —                                                                                   |
+| Branch-Protection      | 3      | 3         | 3         | accept: the ruleset asks for no approvals, since a solo owner can't approve own PRs |
+| CI-Tests               | 10     | 10        | 10        | —                                                                                   |
+| CII-Best-Practices     | 0      | 0         | 0         | leave: a bestpractices.dev self-assessment is the owner's call                      |
+| Code-Review            | 0      | 0         | 0         | accept: a solo maintainer                                                           |
+| Contributors           | 0      | 0         | 0         | accept                                                                              |
+| Dangerous-Workflow     | 10     | 10        | 10        | —                                                                                   |
+| Dependency-Update-Tool | 0      | 0         | 0         | leave: Renovate runs from a central runner, which the check can't see ([#68])       |
+| Fuzzing                | 0      | 10        | 10        | — (the `fast-check` property tests count)                                           |
+| License                | 10     | 10        | 10        | —                                                                                   |
+| Maintained             | 0      | 0         | 0         | leave: the repo is under 90 days old until 2027-02-02                               |
+| Packaging              | -1     | -1        | -1        | leave: publishing runs inside jj-kit's `version-or-release` action                  |
+| Pinned-Dependencies    | 0      | 9         | 9         | accept: only `okf-sign-off.yml`'s `npm install` counts, an exact version it audits  |
+| SAST                   | 0      | 0, rising | 2         | fixed by CodeQL default setup, rising as PRs run it                                 |
+| Security-Policy        | 0      | 0         | 0         | fixed by `SECURITY.md` ([#339]), expected 10                                        |
+| Signed-Releases        | -1     | -1        | -1        | leave: the provenance is on npm, not the GitHub releases                            |
+| Token-Permissions      | 10     | 0         | 0         | fix: [#338]                                                                         |
+| Vulnerabilities        | 10     | 0, likely | 10        | — (the Dependabot alerts [#341] fixed didn't count)                                 |
 
 - **Token-Permissions scores 0** because `okf-check.yml` declares no workflow-wide `permissions` and its comments job declares none, which Scorecard scores 0 for the whole repo[^scorecard-source].
   - That's on purpose: the job takes the calling job's permissions (see [How okf-check.yml shows drafts on a pull request]), which as of [#329] are `contents: read`, `pull-requests: write` and `statuses: write`, no longer `contents: write`. That unblocks [#338], but doesn't settle it: declaring the two write scopes in the workflow would make every caller grant them, even one without `review-comments`, so [#338] picks between that and a separate reusable workflow for the comment.
-- **Vulnerabilities likely scores 0**: it reads the lockfile through OSV, and 22 Dependabot alerts were open on `main` on 2026-12-11, all in development dependencies, where jj-kit had none; [#341] fixes them.
-- **The first score should be about 3.7 out of 10**, by Scorecard's risk weights, which reproduce jj-kit's 4.3 from its rows; about 4.5 once [#341] lands, 5.3 with [#338] too, and higher as SAST, Security-Policy and Maintained clear.
+- **Vulnerabilities scored 10, not the estimated 0**: the run found "0 existing vulnerabilities" while 22 Dependabot alerts were open on `main`, all in development dependencies; why the two differ is unchecked. [#341] fixed the alerts anyway.
+- **The published score was 3.8 out of 10**, against the 3.7 estimated by Scorecard's risk weights, though the same weights over the Published column give about 4.6; why the two differ is unchecked. Security-Policy at 10 should raise it, and [#338], SAST and Maintained more as they clear.
 - Scorecard's SARIF opens Security tab alerts for its failing checks, as jj-kit's run left 21 open across eight checks on 2026-12-11; they're left, or dismissed as "won't fix" with a link to this record.
 
 ## Why
@@ -121,38 +147,44 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], the README and the 
 - Scorecard grades the practices okf-tools is built around, for free, with no account or token, and its badge shows that work to a reader of the README.
 - CodeQL analyzes the code and the workflows, which Scorecard doesn't, and is what Scorecard's `SAST` check looks for.
 - Default setup needs no file to pin or maintain.
+- A public package a solo maintainer keeps needs a private way in for a vulnerability report, and GitHub's form keeps the report, the fix and the advisory in one place.
 - The checks a solo maintainer can't pass, such as Code-Review, stay failing rather than being gamed, and so does Dependency-Update-Tool, rather than adding a Renovate config only for the detector.
 - At the plan gate, the owner picked fixing none of the failing checks in [#336]: Token-Permissions needs the reusable workflows another change was editing, and Security-Policy is a policy and a setting of its own.
 
 ## Consequences
 
 - A rejected publish fails the run on `main`, and fixing it takes a PR; the badge reads "invalid repo path" meanwhile.
-- After the first run, compare its per-check scores with the table, and update this record where they differ.
+- When a later run's per-check scores differ from the table, update this record.
+- A report reaches the owner only while private vulnerability reporting stays on; turning it off leaves `SECURITY.md` pointing at a form reporters aren't offered.
 - A job added to `scorecard.yml` must keep within the publish rules, or the badge stops updating.
 
 ## Links
 
 - [#336], which adds Scorecard and CodeQL.
 - [#338], which declares top-level permissions in the reusable workflows.
-- [#339], which adds the security policy.
+- [#339], which adds the security policy, `SECURITY.md`, and turns on private vulnerability reporting.
 - [#340], which fixes what CodeQL's first run found.
-- [#341], which fixes the open Dependabot alerts.
+- [#341], which fixed the open Dependabot alerts.
 - [#329], which dropped `contents: write` from the comments job's permissions, unblocking [#338].
 - [#68], which adds Renovate.
 
 [^codeql-default-setup]: GitHub's default setup picks the languages and runs on pushes, PRs and a weekly schedule, with no workflow file in the repo.
 
-[^jj-kit-security-scanning]: jj-kit's record of the same decision, read 2026-12-11.
+[^jj-kit-security-scanning]: jj-kit's record of the same decision, its Security policy section included, read 2026-12-11.
+
+[^private-vulnerability-reporting]: An admin turns it on per repository, in Settings or through the REST API, and a reporter then reaches the form from the repo's Security tab.
 
 [^scorecard-action]: The action's README lists `push` and `schedule` on the default branch as supported triggers, and its Workflow Restrictions and When publishing fails sections give the publish rules.
 
 [^scorecard-checks]: Each check's docs say what it looks for and how it scores; read 2026-12-11.
 
-[^scorecard-source]: Read at tag `v5.7.0` on 2026-12-11: `checks/evaluation/permissions.go`, `checks/raw/shell_download_validate.go`, `checks/raw/fuzzing.go` and `checks/raw/sast.go`.
+[^scorecard-source]: Read at tag `v5.7.0` on 2026-12-11: `checks/evaluation/permissions.go`, `checks/raw/shell_download_validate.go`, `checks/raw/fuzzing.go`, `checks/raw/sast.go`, `checks/raw/security_policy.go`, `checks/evaluation/security_policy.go`, and `probes/securityPolicyContainsText/impl.go` and `probes/securityPolicyContainsVulnerabilityDisclosure/impl.go`.
 
 [^scorecard-verifier]: Read at commit `0e16c86` on 2026-12-11: `imposterCommitError`, "does not belong to", is the only check it runs on a SHA.
 
 [^scorecard-workflow]: The workflow's triggers, permissions, pins and publish inputs.
+
+[^security-md]: What the policy covers, the supported versions, the channel and the response times.
 
 [How okf-check.yml shows drafts on a pull request]: review-comments.md
 [How okf-tools pins its actions]: action-pins.md
