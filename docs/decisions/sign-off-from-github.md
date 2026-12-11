@@ -68,9 +68,9 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
-verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
+verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
 # How a record is signed off from GitHub

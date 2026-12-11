@@ -50,9 +50,9 @@ sources:
   - id: sign-off-states
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
-verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
+verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request

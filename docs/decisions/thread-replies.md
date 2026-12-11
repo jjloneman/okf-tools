@@ -36,7 +36,7 @@ sources:
 status: deprecated
 superseded_by: /review-comments.md
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T17:39:27Z }
-verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
+verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
 # How okf-sign-off.yml answers a reply in a review thread
