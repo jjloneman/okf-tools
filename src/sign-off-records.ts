@@ -19,6 +19,7 @@ import type { CheckedHead } from "./sign-off-checks.ts";
 import type { Refusal, SignTarget } from "./sign-off-plan.ts";
 
 import { readOkfConfig } from "./config.ts";
+import { formatOwnText } from "./draft-wording.ts";
 import { signOffRecord } from "./frontmatter/sign-off.ts";
 import { ENTRY_STYLES } from "./frontmatter/types.ts";
 import {
@@ -34,7 +35,6 @@ import {
   currentTimestamp,
 } from "./records.ts";
 import { isRecordName, matchExcluded } from "./repo-paths.ts";
-import { formatOwnText } from "./review-wording.ts";
 import { checkCitedSources } from "./sign-off-sources.ts";
 
 /** The records read at a commit, and those that couldn't be. */

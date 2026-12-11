@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
-import { BLOB, changed, DRAFT, PULL_URL, reviewThread } from "#test/review";
+import { BLOB, changed, DRAFT, PULL_URL } from "#test/review";
 import { NOW } from "#test/review-run";
 
 import type { CommitStatus } from "./github-client.ts";
@@ -24,7 +24,6 @@ const PARTS = {
   now: NOW,
   pullUrl: PULL_URL,
   signers: ["jj"],
-  threads: [reviewThread({})],
 };
 
 describe("writeSignOffComment", () => {

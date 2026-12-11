@@ -1,0 +1,234 @@
+/*
+ * The words the sign-off comment and `okf sign-off`'s comments use for a
+ * record's own text, and the facts that say why a draft needs a sign-off
+ * again.
+ *
+ * - A record's own text, such as a path, an actor or a reason, reaches the
+ *   comment here, so it's set as code on one line, or quoted so it can't
+ *   mention anyone, open an HTML comment, or forge a hidden line.
+ */
+import type { CheckFinding } from "./check-engine.ts";
+import type { DraftFacts } from "./draft-facts.ts";
+
+import { readTime } from "./frontmatter/shared.ts";
+import { toTerminalLine } from "./output.ts";
+
+/** What follows an `@` so it mentions no one, written as its code point. */
+const ZERO_WIDTH_SPACE = String.fromCodePoint(0x20_0b);
+
+/** How the comment writes a day, in words. */
+const DATE_FORMAT = "LLLL d, yyyy";
+
+/** How it writes a time of day in UTC, to the minute. */
+const MINUTE_FORMAT = "HH:mm 'UTC'";
+
+/** How it writes one to the second, when two times share a minute. */
+const SECOND_FORMAT = "HH:mm:ss 'UTC'";
+
+/** A time written as a day alone, which has no time of day to show. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/** A control or format character other than a line break or a tab. */
+const INVISIBLE = /[^\P{Cc}\n\r\t]|[\p{Cf}\p{Zl}\p{Zp}]/gu;
+
+/** Joins the files a fact names, as "a, b, and c". */
+const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
+
+/** The first line of the folded block of a draft's facts. */
+export const DETAILS_START =
+  "<details><summary>Why it needs a sign-off</summary>";
+
+/** The last line of the folded block of a draft's facts. */
+export const DETAILS_END = "</details>";
+
+/**
+ * Set a record's own text, such as an actor or a path, as code on one
+ * line, since a line break in it would end the bullet it sits in, and a
+ * bidi mark could reorder it.
+ */
+export function formatOwnText(actor: string): string {
+  return formatCode(toTerminalLine(actor).replaceAll(/\s+/gu, " "));
+}
+
+/**
+ * Word a draft's facts as a folded block, or nothing for a draft never
+ * signed off, which has none: its last sign-off, the change that outdated
+ * it, the reason recorded for the change, and whether its text differs
+ * from the base branch's.
+ *
+ * - Each cited file the branch changed reads as code, by its path from the
+ *   repo root, linked to its file in the pull request's diff when it's
+ *   there.
+ *
+ * - The reason is quoted as the record wrote it, apart from what would act
+ *   as markup: a mention, a tag, a checkbox, a link or an image.
+ *
+ * - Its lines are unindented; the comment indents them under the record's
+ *   row.
+ */
+export function wordDraftDetails(params: {
+  /**
+   * Where a path's file is in the pull request's diff, or nothing when the
+   * diff doesn't hold it.
+   *
+   * @example `(path) => "https://github.com/o/r/pull/1/files#diff-…"`
+   */
+  diffUrl: (path: string) => string | undefined;
+
+  /** The draft's finding. @example `{ code: "T001", path: "docs/a.md", … }` */
+  finding: CheckFinding;
+}): string[] {
+  const { diffUrl, finding } = params;
+
+  if (finding.draft === undefined) {
+    return [];
+  }
+
+  const files = (finding.sources ?? []).map(({ path }) => {
+    const code = formatOwnText(path);
+    const url = diffUrl(path);
+
+    return url === undefined ? code : `[${code}](${url})`;
+  });
+
+  return [
+    DETAILS_START,
+    "",
+    ...wordFacts({ draft: finding.draft, named: LIST_FORMAT.format(files) }),
+    "",
+    DETAILS_END,
+  ];
+}
+
+/**
+ * Write text as a bullet, its later lines indented two spaces, so a blank
+ * line in a record's own text keeps the rest in the same bullet.
+ */
+function formatBullet(text: string): string[] {
+  return splitLines(text).map((line, index) => {
+    if (index === 0) {
+      return `- ${line}`;
+    }
+
+    return line === "" ? "" : `  ${line}`;
+  });
+}
+
+/**
+ * Set text as a code span, its fence longer than any run of backticks in
+ * it, so a record's own text can't close it early.
+ */
+function formatCode(text: string): string {
+  const runs = text.match(/`+/gu) ?? [];
+  const fence = "`".repeat(
+    Math.max(0, ...runs.map(({ length }) => length)) + 1
+  );
+  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/**
+ * Write a time in words, as a person reads one, or as the record wrote it
+ * when it can't be read as a time.
+ *
+ * - A day alone is written as one, with no time of day it never had.
+ */
+function formatTime(params: {
+  /** The time, as the record wrote it. @example "2026-10-02T15:00:00Z" */
+  at: string;
+
+  /** How to write its time of day. @example "HH:mm 'UTC'" */
+  format: string;
+}): string {
+  const { at, format } = params;
+  const time = readTime(at).toUTC().setLocale("en-US");
+
+  if (!time.isValid) {
+    return formatOwnText(at);
+  }
+
+  return DATE_ONLY.test(at)
+    ? time.toFormat(DATE_FORMAT)
+    : time.toFormat(`${DATE_FORMAT}, ${format}`);
+}
+
+/**
+ * Split text into its lines at any line ending Markdown reads, so each
+ * line of a record's own text can be kept in its bullet.
+ *
+ * - A line's leading `>`, after at most three spaces, is escaped, so a
+ *   record's own `> [!CAUTION]` can't open a quote or an alert of its own;
+ *   after four, Markdown reads the line as code, and a `\` would show.
+ */
+function splitLines(text: string): string[] {
+  return text
+    .split(/\r\n|\r|\n/u)
+    .map((line) =>
+      line.replace(/^(?<indent> {0,3})>/u, String.raw`$<indent>\>`)
+    );
+}
+
+/**
+ * Word a draft's facts as labeled bullets, in the order they happened: the
+ * sign-off, the change that outdated it, the reason recorded for the
+ * change, and whether the record's text differs from the base branch's.
+ */
+function wordFacts(params: {
+  /** The draft's facts. @example `{ changedAt: "2026-10-03T09:00:00Z", … }` */
+  draft: DraftFacts;
+
+  /** The cited files the branch changed, joined. @example "`src/a.ts`" */
+  named: string;
+}): string[] {
+  const { draft, named } = params;
+  const { change, changedAt, changedBy, reason, signedOffAt, signedOffBy } =
+    draft;
+  const by = changedBy === undefined ? "" : `, by ${formatOwnText(changedBy)}`;
+
+  /*
+   * The reason is the record's own text, in a comment the bot's trust
+   * rests on, so nothing in it may act as markup.
+   *
+   * - A control or format character, such as a bidi override, becomes a
+   *   space, but its line breaks stay.
+   *
+   * - A block scalar ends in a line break, which would put the closing
+   *   quote on a line of its own, so it's trimmed.
+   *
+   * - Backslashes are doubled, then brackets escaped, so it can't show a
+   *   task-list box, a Markdown link or an image; `&` can't spell a
+   *   character, `<` can't open a tag or a comment, and `@` mentions no
+   *   one. A bare URL still links to itself.
+   */
+  const defused = reason
+    ?.replaceAll(INVISIBLE, " ")
+    .trim()
+    .replaceAll("\\", "\\\\")
+    .replaceAll(/[[\]]/gu, String.raw`\$&`)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
+  const cited = named === "" ? "a file it cites" : `${named}, which it cites,`;
+  const texts = {
+    frontmatter: "same as the base branch; only its frontmatter changed",
+    sources: `same as the base branch, but ${cited} changed here`,
+    text: "changed since the base branch",
+  };
+
+  // Two times in the same minute would read as one, and hide which came
+  // first, so both are then written to the second.
+  const isSameMinute =
+    formatTime({ at: signedOffAt, format: MINUTE_FORMAT }) ===
+    formatTime({ at: changedAt, format: MINUTE_FORMAT });
+  const format = isSameMinute ? SECOND_FORMAT : MINUTE_FORMAT;
+
+  return [
+    `- **Last sign-off:** ${formatTime({ at: signedOffAt, format })}, by ${formatOwnText(signedOffBy)}`,
+    `- **Marked as changed:** ${formatTime({ at: changedAt, format })}${by}`,
+    ...(defused === undefined || defused === ""
+      ? []
+      : formatBullet(`**Reason:** "${defused}"`)),
+    ...(change === undefined ? [] : [`- **Text:** ${texts[change]}`]),
+  ];
+}

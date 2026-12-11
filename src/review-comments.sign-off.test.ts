@@ -1,22 +1,21 @@
 import { describe, expect, test } from "vitest";
 
-import { DRAFT, HEAD_COMMIT, reviewThreadNode } from "#test/review";
+import { HEAD_COMMIT } from "#test/review";
 import {
-  COMMAND,
   FILES,
-  LEAVE_DRAFT,
   MAIN,
   MAIN_REF,
   packageJson,
+  postedBody,
   routes,
   STATUS,
   STATUS_ROUTE,
   useSignOffRun,
 } from "#test/review-comments-sign-off";
-import { API, type FakeAnswer, HEAD, threadsPage } from "#test/review-run";
+import { API, type FakeAnswer, HEAD } from "#test/review-run";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { wordComment } from "./review-wording.ts";
+import { formatDraftLine, formatHeadLine } from "./sign-off-lines.ts";
 
 /** The lines each run prints, and the run itself. */
 const { errors, infos, runSignOff } = useSignOffRun();
@@ -55,16 +54,14 @@ function historyPage(params: {
   };
 }
 
-describe("runReviewComments, with --sign-off-comment", () => {
-  test("gives the thread the line, and posts the comment", async () => {
+describe("runReviewComments' sign-off comment", () => {
+  test("posts the comment with the commands when okf.signers names anyone", async () => {
     // Given - a new draft, and a signer on `main`
     const answers: FakeAnswer[] = [
       HEAD,
-      threadsPage({ nodes: [] }),
       FILES,
       MAIN_REF,
       packageJson({ jj: "human:jj" }),
-      { body: { id: 9 } },
       { body: [] },
       { body: { id: 10 } },
       STATUS,
@@ -73,28 +70,19 @@ describe("runReviewComments, with --sign-off-comment", () => {
     // When - running
     const { code, requests } = await runSignOff({ answers });
 
-    // Then - signers read on `main`'s commit, the line, then the comment,
-    // which counts the thread just posted without reading it back
+    // Then - signers read on `main`'s commit, then the comment
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
 
     expect(routes(requests)).toStrictEqual([
       "GET /repos/acme/kb/pulls/5",
-      "POST /graphql",
       "GET /repos/acme/kb/pulls/5/files?page=1&per_page=100",
       "GET /repos/acme/kb/git/ref/heads%2Fmain",
       `GET /repos/acme/kb/contents/package.json?ref=${MAIN}`,
-      "POST /repos/acme/kb/pulls/5/comments",
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       "POST /repos/acme/kb/issues/5/comments",
       STATUS_ROUTE,
     ]);
-
-    expect(requests[5]?.body).toMatchObject({
-      body: expect.stringMatching(
-        new RegExp(String.raw`  ${COMMAND}\n[\s\S]*  ${LEAVE_DRAFT}\n`, "u")
-      ) as unknown,
-    });
 
     const heading = String.raw`^## 📝 Draft records\n\n`;
     const count = String.raw`\*\*1 draft record\*\*,`;
@@ -106,7 +94,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
     const access = String.raw`, with write access`;
     const marker = String.raw`[\s\S]*<!-- okf-check: sign-off-comment -->$`;
 
-    expect(requests[7]?.body).toStrictEqual({
+    expect(requests[5]?.body).toStrictEqual({
       body: expect.stringMatching(
         new RegExp(
           [
@@ -125,7 +113,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
       ) as unknown,
     });
 
-    expect(requests[8]?.body).toStrictEqual({
+    expect(requests[6]?.body).toStrictEqual({
       context: "OKF drafts",
       description: "1 draft waits for a sign-off or /okf leave-draft.",
       state: "failure",
@@ -133,36 +121,33 @@ describe("runReviewComments, with --sign-off-comment", () => {
     });
 
     expect(infos).toStrictEqual([
-      "1 posted, 0 edited, 0 resolved, 0 annotated.",
       "Posted the sign-off comment.",
       "Posted OKF drafts: 1 draft waits for a sign-off or /okf leave-draft.",
     ]);
   });
 
   test("edits its comment on a later page once nothing is waiting", async () => {
-    // Given - a signed-off record, and the comment past the first page
+    // Given - two records its lines named, one settled and one removed, and
+    // the comment past the first page
     const others = Array.from({ length: 100 }, (_, index) => ({
       body: "LGTM",
       id: index + 1,
       user: { login: "ann" },
     }));
+    const old = [
+      "Old.",
+      "",
+      formatDraftLine({ blob: "cccc", commit: HEAD_COMMIT, path: "kb/a.md" }),
+      formatDraftLine({
+        blob: "dddd",
+        commit: HEAD_COMMIT,
+        path: "kb/gone.md",
+      }),
+      formatHeadLine(HEAD_COMMIT),
+      MARKER,
+    ].join("\n");
     const answers: FakeAnswer[] = [
       HEAD,
-      threadsPage({
-        nodes: [
-          reviewThreadNode({ blob: "0", isResolved: true }),
-          reviewThreadNode({
-            body: wordComment({
-              blob: "0",
-              commit: HEAD_COMMIT,
-              finding: { ...DRAFT, path: "kb/gone.md" },
-            }),
-            id: "T2",
-            isResolved: true,
-          }),
-          reviewThreadNode({ body: "A thread someone else started." }),
-        ],
-      }),
       {
         body: [
           { filename: "kb/a.md", sha: "cccc" },
@@ -175,7 +160,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
       {
         body: [
           {
-            body: `Old.\n\n${MARKER}`,
+            body: old,
             id: 177,
             node_id: "IC_177",
             user: { login: "github-actions[bot]" },
@@ -183,7 +168,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
           { body: null, id: 178, user: null },
         ],
       },
-      historyPage({ body: `Old.\n\n${MARKER}` }),
+      historyPage({ body: old }),
       { body: {} },
       STATUS,
     ];
@@ -194,7 +179,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
     // Then - no signers, the second page read, and the comment edited
     expect(errors).toStrictEqual([]);
 
-    expect(routes(requests).slice(5)).toStrictEqual([
+    expect(routes(requests).slice(4)).toStrictEqual([
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       "GET /repos/acme/kb/issues/5/comments?page=2&per_page=100",
       "POST /graphql",
@@ -202,20 +187,25 @@ describe("runReviewComments, with --sign-off-comment", () => {
       STATUS_ROUTE,
     ]);
 
-    const empty = String.raw`✅ \*\*Nothing is waiting for a sign-off\*\* at`;
-    const item = String.raw`[\s\S]*- \[`;
-    const file = "`kb\\/gone\\.md`";
-    const link = String.raw`\]\([^)]+\) · no longer in this pull request\.`;
+    const body = postedBody(requests);
 
-    expect(requests[8]?.body).toMatchObject({
-      body: expect.stringMatching(
-        new RegExp(String.raw`${empty}${item}${file}${link}`, "u")
-      ) as unknown,
-    });
+    expect(body).toContain("✅ **Nothing is waiting for a sign-off** at");
+    expect(body).toContain("`kb/a.md`](");
+    expect(body).toContain(") · ✅ no longer a draft.\n");
+    expect(body).toContain(") · no longer in this pull request.\n");
+
+    // Then - a listed line for each, the removed one at blob `0`
+    expect(body).toContain(
+      `<!-- okf-listed: kb%2Fa.md cccc ${HEAD_COMMIT} -->`
+    );
+
+    expect(body).toContain(
+      `<!-- okf-listed: kb%2Fgone.md 0 ${HEAD_COMMIT} -->`
+    );
 
     expect(infos).toContain("Edited the sign-off comment.");
 
-    expect(requests[9]?.body).toMatchObject({
+    expect(requests.at(-1)?.body).toMatchObject({
       state: "success",
       target_url: "https://github.com/acme/kb/pull/5#issuecomment-177",
     });
@@ -228,11 +218,9 @@ describe("runReviewComments, with --sign-off-comment", () => {
     /** GitHub's answers up to the edited comment's history. */
     const BEFORE: FakeAnswer[] = [
       HEAD,
-      threadsPage({ nodes: [] }),
       FILES,
       MAIN_REF,
       { status: 404 },
-      { body: { id: 9 } },
       {
         body: [
           {
@@ -269,7 +257,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
       // Then - the new comment first, then the old one edited
       expect(errors).toStrictEqual([]);
 
-      expect(routes(requests).slice(6)).toStrictEqual([
+      expect(routes(requests).slice(4)).toStrictEqual([
         "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
         "POST /graphql",
         "POST /repos/acme/kb/issues/5/comments",
@@ -277,11 +265,11 @@ describe("runReviewComments, with --sign-off-comment", () => {
         STATUS_ROUTE,
       ]);
 
-      expect(requests[8]?.body).toMatchObject({
+      expect(requests[6]?.body).toMatchObject({
         body: expect.stringContaining(MARKER) as unknown,
       });
 
-      expect(requests[9]?.body).toMatchObject({
+      expect(requests[7]?.body).toMatchObject({
         body: expect.not.stringContaining(MARKER) as unknown,
       });
 

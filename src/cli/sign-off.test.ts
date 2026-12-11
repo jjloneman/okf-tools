@@ -13,13 +13,11 @@ import {
   type FakeAnswer,
   type FakeCalls,
   fileAnswer,
-  GRAPHQL,
   MAIN_BRANCH,
   MAIN_REF,
   PERMISSION,
   PULL,
   RUN,
-  threadsAnswer,
 } from "#test/sign-off";
 
 import { EXIT_CODES } from "../exit-codes.ts";
@@ -67,10 +65,7 @@ describe("run as okf sign-off", () => {
       comments: [],
       commits: [],
       reactions: [],
-      replies: [],
-      replyReactions: [],
       requests: [],
-      resolved: [],
     };
     const answers: Record<string, FakeAnswer> = {
       [COMMIT]: {
@@ -87,7 +82,6 @@ describe("run as okf sign-off", () => {
       ...commentRoutes({
         lines: [{ blob: toGitBlobId(draft), path: "docs/decisions/a.md" }],
       }),
-      [GRAPHQL]: { body: threadsAnswer([]) },
       [MAIN_BRANCH]: {
         body: {
           object: { sha: MAIN_REF, type: "commit" },

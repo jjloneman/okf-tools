@@ -79,8 +79,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:23:02Z }
-verified: { by: human:jjloneman, at: 2026-12-10T18:35:39Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
+verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -104,16 +104,16 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - **`T001 draft` notes a `status: draft` record, at a severity `okf.drafts` sets:** unset, a notice; `allow`, nothing; `warn`, a warning, which `--strict` fails on; `block`, an error, for a branch that must not merge drafts.
   - **A draft whose every sign-off is older than `generated.at` says why it needs signing off again**, as [#146] asked: it says when the record was marked as changed, names the latest `verified` entry by its time, says that sign-off no longer covers the record, citing §5.3, and that its status is back to draft, and, when the base branch holds a copy to compare, says whether the record's text changed since or only its frontmatter differs. The text is the body, compared as `T006` compares it.
   - **The message runs cause, then step, then conclusion**, as the owner asked on [#203]: marked as changed after the sign-off, so the sign-off no longer covers the record, so its status is back to draft. Before [#203] it opened with the conclusion, "the record is a draft, and … no longer counts", which read backwards.
-  - **The finding carries each fact on its own in `draft`**, as [#203] chose: `signedOffBy`, `signedOffAt`, `changedAt`, and, when they can be read, `changedBy`, `reason` and `change`, so the review comment lays them out without reading them back out of the message.[^trust-rules] A draft never signed off carries none.
+  - **The finding carries each fact on its own in `draft`**, as [#203] chose: `signedOffBy`, `signedOffAt`, `changedAt`, and, when they can be read, `changedBy`, `reason` and `change`, so the sign-off comment lays them out, as the review comment did until [#329], without reading them back out of the message.[^trust-rules] A draft never signed off carries none.
   - Only times in one of §5's forms count, as `I204` reads them[^spec-readers]. A sign-off ahead of the clock, which `T004` names, or a `generated.at` or sign-off time that can't be compared, which `W101` names, gets the plain draft notice.
   - **When only its frontmatter differs, it names the cited sources the branch changed**, as [#154] asked, since a re-stamp with no text change usually follows a change to a cited file: in a commit the merge base doesn't have, or uncommitted, the test `--changed` uses for the records citing a changed file.[^cited-sources] With none, it keeps saying only its frontmatter differs.
     - It names what changed without saying it caused the re-stamp, so check the record still holds against it, since a re-stamp's commit doesn't say why it was made.
     - Every change on the branch counts, even one a sign-off made on the branch already saw, and each file is named once. A committer time can't place a commit before a sign-off, since a merged branch keeps its own and a rebase resets them.
-    - The finding lists the sources it names in `sources`, each with its path from the repo root, so a review comment can link each one to its diff (see [How okf-check.yml posts drafts as review comments](review-comments.md)).
+    - The finding lists the sources it names in `sources`, each with its path from the repo root, so the sign-off comment can link each one to its diff (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
     - It reads the branch's commits rather than `T007`'s findings, which stop once the record is re-stamped, so `okf check` lists them on every run with a base branch, not only under `--changed`.
     - **Rejected, before [#154]:** naming the cited source `T007` reported. `T007` stops reporting it once the record is re-stamped, and the re-stamp's commit doesn't say why it was made, so `T001` can't tell a source change from any other re-stamp. Reading the branch's own changes answers the first point, and wording the clause as what changed, not why, the second.
     - **Deferred, before [#161]:** a reason stored with the re-stamp, such as an `okf touch --reason`, since where it would live is a choice the spec doesn't make.
-  - **It quotes the reason `okf touch --reason` gave for the re-stamp**, as [#161] asked, after the clauses above: `it was re-stamped because "<why>"`, read from the record's `x-okf-restamp-reason`.[^trust-rules] So a re-stamp no cited source explains, such as one after a fact outside the repo changed, can still say why, in the text report, the JSON report's message, and the review comment.
+  - **It quotes the reason `okf touch --reason` gave for the re-stamp**, as [#161] asked, after the clauses above: `it was re-stamped because "<why>"`, read from the record's `x-okf-restamp-reason`.[^trust-rules] So a re-stamp no cited source explains, such as one after a fact outside the repo changed, can still say why, in the text report, the JSON report's message, and the sign-off comment on the pull request.
     - It quotes the reason whatever the text did, since the person who re-stamped it chose to say why; a draft no one signed off yet gets the plain notice, which no reason changes.
     - Where the reason lives, and why a sign-off takes it out, is in [How okf new and okf touch stamp generated](new-and-touch.md).
 - **`T002 verified-draft` warns about a draft with a current sign-off**, which `okf verify` would have set `stable`.
@@ -287,7 +287,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#263] — following a cited module moved with only its imports changed.
 - [#69] — adopting jj-kit's lint rules, which re-stamped 32 records whose cited files changed only in layout and import lines.
 - [#311] — skipping a cited module that changed only in its layout, and an `import type` merged into a value import.
-- [How okf-check.yml posts drafts as review comments](review-comments.md) — the reusable workflow's opt-in review comments.
+- [#329] — removing the review thread for each draft, so `T001`'s facts are laid out in the sign-off comment.
+- [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
 
@@ -357,3 +358,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#263]: https://github.com/jjloneman/okf-tools/issues/263
 [#274]: https://github.com/jjloneman/okf-tools/issues/274
 [#311]: https://github.com/jjloneman/okf-tools/issues/311
+[#329]: https://github.com/jjloneman/okf-tools/issues/329

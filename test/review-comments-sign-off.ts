@@ -40,7 +40,7 @@ export function useSignOffRun(): {
   /** The info lines each run prints. @example ["Nothing to verify."] */
   infos: string[];
 
-  /** Run with `--sign-off-comment` on the default event. @example `await runSignOff({ answers: [HEAD] })` */
+  /** Run on the default event. @example `await runSignOff({ answers: [HEAD] })` */
   runSignOff: (params: {
     /** GitHub's answers, in order. @example `[HEAD]` */
     answers: FakeAnswer[];
@@ -58,8 +58,7 @@ export function useSignOffRun(): {
   return {
     errors,
     infos,
-    runSignOff: (params) =>
-      runAgainst({ event: EVENT, isSignOffComment: true, ...params }),
+    runSignOff: (params) => runAgainst({ event: EVENT, ...params }),
   };
 }
 
@@ -97,6 +96,21 @@ export const LEAVE_DRAFT = "/okf leave-draft kb/a.md";
 /** A `package.json` naming the signers. */
 export function packageJson(signers: unknown): FakeAnswer {
   return fileAnswer(JSON.stringify({ okf: { signers } }));
+}
+
+/**
+ * The text of the comment a run posted or edited last, from the request
+ * before the status's, or `""` when that request sent none.
+ */
+export function postedBody(requests: readonly FakeRequest[]): string {
+  const body = requests.at(-2)?.body;
+
+  return typeof body === "object" &&
+    body !== null &&
+    "body" in body &&
+    typeof body.body === "string"
+    ? body.body
+    : "";
 }
 
 /** Each request as its method and path, from the API root. */

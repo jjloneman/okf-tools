@@ -23,8 +23,8 @@ sources:
     title: .github/rulesets/main.json, the ruleset that protects main
 status: deprecated
 superseded_by: /shared-tooling.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:49:14Z }
-verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
+verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
 # Why every PR adds a changeset

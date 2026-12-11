@@ -27,7 +27,6 @@ describe("planSignOff", () => {
       anchors,
       files: FILES,
       requested: "all",
-      threads: [],
       unread: new Map(),
     });
 
@@ -57,7 +56,6 @@ describe("planSignOff", () => {
       anchors,
       files: FILES,
       requested: ["kb/b.md", "kb/c.md", "kb/a.md"],
-      threads: [],
       unread: new Map(),
     });
 
@@ -84,7 +82,6 @@ describe("planSignOff", () => {
       anchors,
       files: FILES,
       requested: ["kb/b.md", "kb/a.md"],
-      threads: [],
       unread: new Map(),
     });
 
@@ -115,7 +112,6 @@ describe("planSignOff's times", () => {
       anchors,
       files: FILES,
       requested: ["kb/a.md"],
-      threads: [],
       unread: new Map(),
     });
 
@@ -147,7 +143,6 @@ describe("planSignOff's unread records", () => {
       anchors,
       files: FILES,
       requested: ["kb/c.md", "kb/b.md", "kb/a.md"],
-      threads: [],
       unread: new Map([["kb/b.md", "couldn't be read at the head: `500`"]]),
     });
 

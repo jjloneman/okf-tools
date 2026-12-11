@@ -17,12 +17,7 @@ import {
 } from "#test/sign-off";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { readPath } from "./json.ts";
-import {
-  formatThreadCommands,
-  OKF_COMMANDS,
-  readSignOffAsk,
-} from "./sign-off-request.ts";
+import { OKF_COMMANDS, readSignOffAsk } from "./sign-off-request.ts";
 
 /** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
@@ -354,9 +349,7 @@ function readBack(line: string): unknown {
       GITHUB_EVENT_PATH: eventPath,
     });
 
-    return ask.isOk &&
-      ask.value.kind === "request" &&
-      ask.value.request.command !== "reply"
+    return ask.isOk && ask.value.kind === "request"
       ? {
           command: ask.value.request.command,
           requested: ask.value.request.requested,
@@ -381,40 +374,6 @@ describe("readSignOffAsk, for a /okf leave-draft comment", () => {
       command: "leave-draft",
       requested: { isOk: true, value: requested },
     });
-  });
-
-  test("reads the comment's page for the reply to link", async () => {
-    // Given - a command whose event gives its page
-    const folder = mkdtempSync(path.join(tmpdir(), "okf-ask-"));
-    const eventPath = path.join(folder, "event.json");
-    const url = "https://github.com/acme/kb/pull/5#issuecomment-9";
-    const event = commentEvent({ body: "/okf leave-draft all" });
-
-    writeFileSync(
-      eventPath,
-      JSON.stringify({
-        ...(event as Record<string, unknown>),
-        comment: {
-          ...(readPath({ keys: ["comment"], value: event }) as object),
-          html_url: url,
-        },
-      })
-    );
-
-    // When - reading it
-    const ask = readSignOffAsk({
-      GITHUB_EVENT_NAME: "issue_comment",
-      GITHUB_EVENT_PATH: eventPath,
-    });
-
-    rmSync(folder, { force: true, recursive: true });
-
-    // Then - the page, on how they asked
-    expect(ask).toMatchObject({
-      value: { request: { askedBy: { kind: "comment", url } } },
-    });
-
-    await Promise.resolve();
   });
 });
 
@@ -460,56 +419,5 @@ describe("okf-sign-off.yml's job if", () => {
       doesStart ||
         !(typeof read === "object" && read !== null && "command" in read)
     ).toBe(true);
-  });
-});
-
-describe("formatThreadCommands", () => {
-  test.each([
-    "kb/a.md",
-    "kb/My Notes.md",
-    "kb/@ann.md",
-    "kb/ünïcode.md",
-    "kb/all.md",
-  ])("writes lines for %j that read back as it", (record) => {
-    // When - writing the lines
-    const lines = formatThreadCommands({ canReply: false, path: record });
-
-    // Then - each command, which a comment's run reads as that record alone
-    expect(lines).toStrictEqual({
-      canReply: false,
-      leaveDraft: `/okf leave-draft ${record}`,
-      verify: `/okf verify ${record}`,
-    });
-
-    expect(readBack(lines?.verify ?? "")).toStrictEqual({
-      command: "verify",
-      requested: { isOk: true, value: [record] },
-    });
-
-    expect(readBack(lines?.leaveDraft ?? "")).toStrictEqual({
-      command: "leave-draft",
-      requested: { isOk: true, value: [record] },
-    });
-  });
-
-  test.each([
-    { description: "a comma", record: "kb/a,b.md" },
-    { description: "a backtick", record: "kb/a`b.md" },
-    { description: "a line break", record: "kb/a\nb.md" },
-    { description: "a tab", record: "kb/a\tb.md" },
-    { description: "a bidi override", record: "kb/a‮b.md" },
-    { description: "a zero-width space", record: "kb/a​b.md" },
-    { description: "a line separator", record: "kb/a b.md" },
-    { description: "a paragraph separator", record: "kb/a b.md" },
-    { description: "a leading space", record: " kb/a.md" },
-    { description: "a trailing space", record: "kb/a.md " },
-    { description: "a leading ./", record: "./kb/a.md" },
-    { description: "the word all", record: "ALL" },
-    { description: "nothing", record: "" },
-  ])("writes none for a path with $description", ({ record }) => {
-    // When/Then - nothing, since it wouldn't read back as the record
-    expect(
-      formatThreadCommands({ canReply: false, path: record })
-    ).toBeUndefined();
   });
 });

@@ -10,35 +10,38 @@ tags:
   - verification
 sources:
   - id: answer-replies
-    resource: ../../src/answer-replies.ts
+    resource: https://github.com/jjloneman/okf-tools/blob/23326be7c1f656863428d20090830762e5d24da1/src/answer-replies.ts
     title: src/answer-replies.ts, the run that answers the replies
   - id: github-threads
-    resource: ../../src/github-threads.ts
+    resource: https://github.com/jjloneman/okf-tools/blob/23326be7c1f656863428d20090830762e5d24da1/src/github-threads.ts
     title: src/github-threads.ts, the thread query, with each reply
   - id: okf-check-yml
-    resource: ../../.github/workflows/okf-check.yml
+    resource: https://github.com/jjloneman/okf-tools/blob/23326be7c1f656863428d20090830762e5d24da1/.github/workflows/okf-check.yml
     title: .github/workflows/okf-check.yml, its thread-replies input
   - id: okf-sign-off-yml
-    resource: ../../.github/workflows/okf-sign-off.yml
+    resource: https://github.com/jjloneman/okf-tools/blob/23326be7c1f656863428d20090830762e5d24da1/.github/workflows/okf-sign-off.yml
     title: .github/workflows/okf-sign-off.yml, its thread-replies input and job if
   - id: review-wording
-    resource: ../../src/review-wording.ts
+    resource: https://github.com/jjloneman/okf-tools/blob/23326be7c1f656863428d20090830762e5d24da1/src/review-wording.ts
     title: src/review-wording.ts, each review comment's steps
   - id: sign-off-relay-yml
-    resource: ../../.github/workflows/sign-off-relay.yml
+    resource: https://github.com/jjloneman/okf-tools/blob/23326be7c1f656863428d20090830762e5d24da1/.github/workflows/sign-off-relay.yml
     title: .github/workflows/sign-off-relay.yml, this repo's relay
   - id: sign-off-reply
-    resource: ../../src/sign-off-reply.ts
+    resource: https://github.com/jjloneman/okf-tools/blob/23326be7c1f656863428d20090830762e5d24da1/src/sign-off-reply.ts
     title: src/sign-off-reply.ts, which replies a run answers
   - id: sign-off-request
-    resource: ../../src/sign-off-request.ts
+    resource: https://github.com/jjloneman/okf-tools/blob/23326be7c1f656863428d20090830762e5d24da1/src/sign-off-request.ts
     title: src/sign-off-request.ts, what a relay run asks
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:49:15Z }
-verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
+status: deprecated
+superseded_by: /review-comments.md
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T17:39:27Z }
+verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
 # How okf-sign-off.yml answers a reply in a review thread
+
+> **Deprecated as of 2026-12-11:** [#329] removed `okf-check.yml`'s review thread for each draft, and with it the reply, the relay workflow and both `thread-replies` inputs; a draft is signed off or left from the one sign-off comment instead (see [How okf-check.yml shows drafts on a pull request](review-comments.md)). Its sources link to the files as they were at `23326be`, before the removal. The rest of this record is kept as written.
 
 ## Context
 
@@ -99,6 +102,7 @@ As of 2026-12-10, from `src/sign-off-request.ts`[^sign-off-request], `src/sign-o
 - [#326] — removing the review threads, and the reply with them.
 - [#327] — checking a reply against the sign-off comment's line as well as its thread, settled on 2026-12-10.
 - [#210] — the tracker for signing off from GitHub.
+- [#329] — removing the review threads, the reply and the relay, which deprecated this record.
 
 [^answer-replies]: `src/answer-replies.ts`, the run that answers the replies.
 
@@ -124,3 +128,4 @@ As of 2026-12-10, from `src/sign-off-request.ts`[^sign-off-request], `src/sign-o
 [#317]: https://github.com/jjloneman/okf-tools/issues/317
 [#326]: https://github.com/jjloneman/okf-tools/issues/326
 [#327]: https://github.com/jjloneman/okf-tools/issues/327
+[#329]: https://github.com/jjloneman/okf-tools/issues/329

@@ -5,9 +5,6 @@
  * - A record is signed only while the sign-off comment's line for it names
  *   its blob at the pull request's head, and showed before the person
  *   asked, so a sign-off never lands on text the comment didn't show then.
- *
- * - While review threads still post, a record whose thread at that blob was
- *   resolved, to leave it as a draft, isn't signed.
  */
 import { DateTime } from "luxon";
 
@@ -15,15 +12,14 @@ import type { Outcome } from "./outcome.ts";
 import type { DraftAnchor } from "./sign-off-history.ts";
 import type { DraftLine } from "./sign-off-lines.ts";
 
-import { BOT_LOGINS, type ReviewThread } from "./review-plan.ts";
-import { formatOwnText } from "./review-wording.ts";
+import { formatOwnText } from "./draft-wording.ts";
 
 /** A record `okf sign-off` won't sign, and why. */
 export type Refusal = {
   /** The record, from the repo root. @example "docs/decisions/a.md" */
   path: string;
 
-  /** Why, as a clause. @example "has no open draft review comment" */
+  /** Why, as a clause. @example "changed after the sign-off comment listed it" */
   reason: string;
 };
 
@@ -42,7 +38,7 @@ export type SignOffOutcome = {
   /**
    * The records it won't sign, in the order asked for.
    *
-   * @example `[{ path: "docs/b.md", reason: "has no open draft review comment" }]`
+   * @example `[{ path: "docs/b.md", reason: "isn't listed as ready" }]`
    */
   refused: readonly Refusal[];
 
@@ -60,7 +56,7 @@ export type SignOffPlan = {
   /**
    * The records it won't sign, in the order asked for.
    *
-   * @example `[{ path: "docs/b.md", reason: "has no open draft review comment" }]`
+   * @example `[{ path: "docs/b.md", reason: "isn't listed as ready" }]`
    */
   refused: readonly Refusal[];
 
@@ -95,21 +91,6 @@ type SignedCommit = {
   paths: readonly string[];
 };
 
-/** The code of the finding a draft's review thread is for. */
-const DRAFT_CODE = "T001";
-
-/** The blob a resolved thread's marker holds. */
-const RESOLVED_BLOB = "0";
-
-/**
- * Whether a thread is a draft thread someone resolved to leave its record a
- * draft: one `isOpenDraft` would take but for being resolved, which a run
- * never resolves without setting its marker's blob to `0`.
- */
-export function isLeftDraft(thread: ReviewThread): boolean {
-  return isOpenDraft({ ...thread, isResolved: false }) && thread.isResolved;
-}
-
 /**
  * Whether the sign-off comment's line says the record was left as a draft
  * with `/okf leave-draft`, in a repo that doesn't block drafts, so `all`
@@ -117,19 +98,6 @@ export function isLeftDraft(thread: ReviewThread): boolean {
  */
 export function isLeftLine(line: DraftLine): boolean {
   return line.left !== undefined && line.isBlocked !== true;
-}
-
-/**
- * Whether a thread is an open draft thread the bot started on the record
- * its marker names, as a sign-off needs, whatever blob it names.
- */
-export function isOpenDraft(thread: ReviewThread): boolean {
-  return (
-    !thread.isResolved &&
-    thread.code === DRAFT_CODE &&
-    thread.blob !== RESOLVED_BLOB &&
-    isTrusted(thread)
-  );
 }
 
 /**
@@ -167,10 +135,6 @@ export function listCandidates(params: {
  *   is text they never saw, so its record is refused; so is one shown in
  *   the same second, since GitHub's times stop at the second.
  *
- * - A record whose review thread at that blob was resolved, to leave it as
- *   a draft, is skipped by `all`, and refused when named, even when someone
- *   edited that thread, since a veto can only stop a sign-off.
- *
  * - A record whose line says it was left with `/okf leave-draft` is skipped
  *   by `all` too, but signed when named, since naming it asks for exactly
  *   that; it's refused when it was left at or after the person asked, so
@@ -206,9 +170,6 @@ export function planSignOff(params: {
    */
   retry: string;
 
-  /** The pull request's review threads okf started. @example [] */
-  threads: readonly ReviewThread[];
-
   /**
    * Why each record that couldn't be read at the head wasn't, as a clause.
    *
@@ -216,23 +177,10 @@ export function planSignOff(params: {
    */
   unread: ReadonlyMap<string, string>;
 }): SignOffPlan {
-  const { anchors, askedAt, files, requested, retry, threads, unread } = params;
+  const { anchors, askedAt, files, requested, retry, unread } = params;
   const asked = DateTime.fromISO(askedAt);
-
-  // Any resolved draft thread at the blob counts, whoever edited it, since
-  // a veto can only stop a sign-off.
-  const isLeft = (path: string): boolean =>
-    threads.some(
-      (thread) =>
-        thread.isResolved &&
-        thread.code === DRAFT_CODE &&
-        thread.path === path &&
-        thread.blob === files.get(path)
-    );
   const paths =
-    requested === "all"
-      ? listCandidates({ anchors, requested }).filter((path) => !isLeft(path))
-      : requested;
+    requested === "all" ? listCandidates({ anchors, requested }) : requested;
   const refused: Refusal[] = [];
   const sign = new Map<string, SignTarget>();
 
@@ -254,12 +202,6 @@ export function planSignOff(params: {
         path,
         reason:
           "changed after the sign-off comment listed it; try again once the OKF check on the latest commit has run",
-      });
-    } else if (isLeft(path)) {
-      refused.push({
-        path,
-        reason:
-          "was left as a draft: its review comment is resolved, so unresolve it first to sign it off here",
       });
     } else if (
       isLeftLine(anchor) &&
@@ -323,8 +265,8 @@ export function sortTargets(targets: readonly SignTarget[]): SignTarget[] {
  * Word the comment that says what a sign-off refused, and what it signed,
  * for the pull request's conversation.
  *
- * - Each path and the login are set as code on one line, as a review comment
- *   sets them, so a record's name can't break the layout.
+ * - Each path and the login are set as code on one line, as the sign-off
+ *   comment sets them, so a record's name can't break the layout.
  */
 export function wordSignOffComment(params: {
   /** Who asked, by login. @example "jjloneman" */
@@ -362,15 +304,4 @@ export function wordSignOffComment(params: {
   );
 
   return lines.join("\n");
-}
-
-/**
- * Whether a thread is the bot's own on the file its marker names: GitHub put
- * it on that file, and no one but the bot edited its comment.
- */
-function isTrusted(thread: ReviewThread): boolean {
-  return (
-    thread.threadPath === thread.path &&
-    (thread.editor === undefined || BOT_LOGINS.has(thread.editor))
-  );
 }

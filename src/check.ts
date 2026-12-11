@@ -196,7 +196,7 @@ export function runCheck(params: {
 
   /**
    * Where to write each draft's `T001` finding as JSON, for
-   * `okf review-comments`, which posts them instead of the annotations.
+   * `okf review-comments`, which lists them in the sign-off comment.
    *
    * @example "/tmp/okf-drafts.json"
    */
@@ -344,20 +344,18 @@ export function runCheck(params: {
       output.error(toTerminalLine(`Skipped: ${reason}`));
     }
 
-    const drafts = report.findings.filter(isReviewDraft);
-
-    // Written before anything prints, so a write that fails leaves the
-    // drafts as annotations rather than nowhere.
-    const isWritten =
+    isReviewFailed =
       reviewFile !== undefined &&
-      writeReviewFile({ drafts, output, reviewFile });
-
-    isReviewFailed = reviewFile !== undefined && !isWritten;
+      !writeReviewFile({
+        drafts: report.findings.filter(isReviewDraft),
+        output,
+        reviewFile,
+      });
 
     // GitHub shows only so many annotations, and hides an annotation's
     // path in the log, so each finding prints as a line too.
     for (const finding of report.findings) {
-      if (isGitHubActions && !(isWritten && isReviewDraft(finding))) {
+      if (isGitHubActions) {
         output.data(formatAnnotation(finding));
       }
 
@@ -402,7 +400,7 @@ function escapeProperty(text: string): string {
   return escapeData(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
 }
 
-/** Whether a finding is a draft's, which `okf review-comments` posts. */
+/** Whether a finding is a draft's, which `okf review-comments` lists. */
 function isReviewDraft(finding: CheckFinding): boolean {
   return finding.code === "T001";
 }

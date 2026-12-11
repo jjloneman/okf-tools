@@ -8,9 +8,8 @@
  *   counts from the comment's lines, which those states wrote; a test
  *   checks the two agree.
  *
- * - A draft counts while the pull request changes it, whatever its review
- *   thread says, so a draft whose thread failed to post still waits; a
- *   draft outside the diff never counts, as it blocks nothing today.
+ * - A draft counts while the pull request changes it, and one outside the
+ *   diff never counts, as it can't be signed off from the conversation.
  *
  * - A count the comment can't give, as an older okf-check's, is never read
  *   as none, so nothing passes on a comment that doesn't say.
@@ -59,31 +58,21 @@ export function countLinesWaiting(lines: DraftLines): number | undefined {
 
 /**
  * Count the records that wait, from the states the comment is written
- * from: each that needs a sign-off, and each other draft the pull request
- * changes that wasn't left as a draft, or was, in a repo that blocks
- * drafts, where a left draft still can't merge.
+ * from: each that needs a sign-off, and each left as a draft in a repo
+ * that blocks drafts, where a left draft still can't merge.
  */
 export function countStatesWaiting(params: {
-  /**
-   * The blobs of the files the pull request changes, by path.
-   *
-   * @example `new Map([["docs/a.md", "3b18e51…"]])`
-   */
-  files: ReadonlyMap<string, string>;
-
   /** Whether the repo blocks drafts. @example false */
   isBlocked: boolean;
 
   /** Where each record stands. @example `[{ path: "docs/a.md", … }]` */
   states: readonly RecordState[];
 }): number {
-  const { files, isBlocked, states } = params;
+  const { isBlocked, states } = params;
 
   return states.filter(
     (record) =>
-      record.state === "sign-off" ||
-      (record.state === "draft" && isBlocked) ||
-      (record.state === "elsewhere" && files.has(record.path))
+      record.state === "sign-off" || (record.state === "draft" && isBlocked)
   ).length;
 }
 

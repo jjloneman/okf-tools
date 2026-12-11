@@ -27,11 +27,6 @@
  *   `leave-draft.ts`, which marks the records left in the sign-off comment
  *   instead.
  *
- * - A relay run's `workflow_run` asks for the person's replies in review
- *   threads: `sign-off-reply.ts` picks them from the threads before the
- *   signer is judged, so a review comment that holds no command does
- *   nothing and exits `0`, then `answer-replies.ts` answers each one.
- *
  * - A record is signed only from a line of the sign-off comment the person
  *   could have read before they asked, so a queued run can't sign one
  *   posted while it waited; `sign-off-anchors.ts` reads the lines.
@@ -45,7 +40,6 @@ import type { Outcome } from "./outcome.ts";
 import type { DraftAnchor } from "./sign-off-history.ts";
 
 import { readActionsRepo } from "./actions-env.ts";
-import { answerReplies, REPLY_RETRY } from "./answer-replies.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import {
   createGitHubClient,
@@ -55,7 +49,6 @@ import {
 } from "./github-client.ts";
 import { leaveChecked, NO_ACTIONS_TOKEN } from "./leave-draft.ts";
 import { type Output, toTerminalLine } from "./output.ts";
-import { readReviewThread } from "./review-plan.ts";
 import { loadAnchors } from "./sign-off-anchors.ts";
 import { checkHead, checkSigner } from "./sign-off-checks.ts";
 import {
@@ -70,7 +63,6 @@ import {
   type SignOffConfig,
   signPlanned,
 } from "./sign-off-records.ts";
-import { pickReplies } from "./sign-off-reply.ts";
 import {
   type AskedBy,
   type CheckboxRequest,
@@ -83,9 +75,9 @@ import { loadTick, MISSING_TICK, type TickRead } from "./sign-off-tick.ts";
 
 /** Why nothing was signed when every ready record was left, by how asked. */
 const ALL_LEFT = {
-  all: "Every record the sign-off comment lists as ready was left as a draft, so `all` has nothing to sign off; to sign one off anyway, name a record /okf leave-draft left, as in `/okf verify <path>`, or unresolve a record's review comment first.",
+  all: "Every record the sign-off comment lists as ready was left as a draft, so `all` has nothing to sign off; to sign one off anyway, name it, as in `/okf verify <path>`.",
   checkbox:
-    "Every record the sign-off comment lists as ready was left as a draft, so the checkbox has nothing to sign off; to sign one off anyway, post `/okf verify <path>` naming a record /okf leave-draft left.",
+    "Every record the sign-off comment lists as ready was left as a draft, so the checkbox has nothing to sign off; to sign one off anyway, post `/okf verify <path>` naming it.",
 } as const;
 
 /** How a checked run ended: its exit code, and whether it did it all. */
@@ -108,7 +100,6 @@ const RETRY: Readonly<Record<AskedBy["kind"], string>> = {
   checkbox: "untick the checkbox and tick it again, or post `/okf verify all`",
   comment: "post the command again",
   manual: "start a new run",
-  reply: REPLY_RETRY,
 };
 
 /** Sign off the records a person asked for, by the job's environment. */
@@ -175,15 +166,10 @@ export async function runSignOff(params: {
   }
 
   // Independent reads, so they run together; each is judged in turn below.
-  const [signer, pull, asked, nodes] = await Promise.all([
+  const [signer, pull, asked] = await Promise.all([
     checkSigner({ client, defaultBranch, login }),
     client.readPullHead(),
     readAsked({ client, request }),
-
-    // A leave-draft comment goes by the sign-off comment's lines alone.
-    request.command === "leave-draft"
-      ? Promise.resolve<Outcome<unknown[]>>({ isOk: true, value: [] })
-      : client.readReviewThreads(),
   ]);
   const fullName = `${actionsRepo.value.owner}/${actionsRepo.value.repo}`;
 
@@ -193,47 +179,6 @@ export async function runSignOff(params: {
     output.info(asked.reason);
 
     return EXIT_CODES.ok;
-  }
-
-  if (request.command === "reply") {
-    if (!nodes.isOk) {
-      return fail(`Couldn't read the review threads: ${nodes.reason}`);
-    }
-
-    // Before the signer is judged, so a review comment that asks nothing,
-    // anyone's, ends quietly.
-    const asks = pickReplies({
-      actorId: request.askedBy.actorId,
-      nodes: nodes.value,
-      runCreatedAt: request.askedBy.runCreatedAt,
-    });
-
-    if (asks.length === 0) {
-      output.info(
-        `Nothing to do: ${login} has no new /okf verify or /okf leave-draft reply in a review thread okf started.`
-      );
-
-      return EXIT_CODES.ok;
-    }
-
-    if (!signer.isOk) {
-      return fail(signer.reason);
-    }
-
-    // Read only once a reply asks for a sign-off, which alone reads them.
-    return answerReplies({
-      actor: signer.value,
-      anchors: asks.some(({ command }) => command === "verify")
-        ? await loadAnchors(client)
-        : NO_ANCHORS,
-      asks,
-      client,
-      fullName,
-      login,
-      output,
-      pull,
-      threads: nodes.value.flatMap((node) => readReviewThread(node) ?? []),
-    });
   }
 
   if (!signer.isOk) {
@@ -281,7 +226,6 @@ export async function runSignOff(params: {
           askedAt: asked.askedAt,
           client,
           fullName,
-          nodes,
           output,
           pull,
           request,
@@ -291,7 +235,6 @@ export async function runSignOff(params: {
     const reacted = await client.createCommentReaction({
       commentId: askedBy.commentId,
       content: end.isAllDone ? "+1" : "-1",
-      where: "conversation",
     });
 
     if (!reacted.isOk) {
@@ -328,7 +271,7 @@ async function postComment(params: {
 /**
  * Read when the person asked and the sign-off comment's lines, as the run
  * needs them: a tick's from the comment's edit history, a manual run's
- * time from its creation, and a comment's or a reply's from its event.
+ * time from its creation, and a comment's from its event.
  */
 async function readAsked(params: {
   /** The pull request's client. @example `createGitHubClient(target)` */
@@ -349,8 +292,7 @@ async function readAsked(params: {
       ? client.readRunCreatedAt(askedBy.runId)
       : Promise.resolve<Outcome<string>>({
           isOk: true,
-          value:
-            askedBy.kind === "comment" ? askedBy.askedAt : askedBy.runCreatedAt,
+          value: askedBy.askedAt,
         }),
     request.command === "verify"
       ? loadAnchors(client)
@@ -386,9 +328,6 @@ async function signChecked(params: {
   /** The repo the run is in, as `owner/name`. @example "jjloneman/okf-tools" */
   fullName: string;
 
-  /** The review threads, unread. @example `{ isOk: true, value: [] }` */
-  nodes: Outcome<unknown[]>;
-
   /** Where the run prints. @example `createOutput("okf")` */
   output: Output;
 
@@ -398,17 +337,8 @@ async function signChecked(params: {
   /** What the run was asked. @example `{ askedBy: { kind: "manual" }, … }` */
   request: CheckboxRequest | CommentRequest | ManualRequest;
 }): Promise<CheckedEnd> {
-  const {
-    actor,
-    anchors,
-    askedAt,
-    client,
-    fullName,
-    nodes,
-    output,
-    pull,
-    request,
-  } = params;
+  const { actor, anchors, askedAt, client, fullName, output, pull, request } =
+    params;
   const { askedBy, login, requested } = request;
   const retry = RETRY[askedBy.kind];
   const failed: CheckedEnd = { code: EXIT_CODES.failure, isAllDone: false };
@@ -442,15 +372,10 @@ async function signChecked(params: {
     );
   }
 
-  if (!nodes.isOk) {
-    return refuse(`Couldn't read the review threads: ${nodes.reason}`);
-  }
-
   if (!anchors.isOk) {
     return refuse(anchors.reason);
   }
 
-  const threads = nodes.value.flatMap((node) => readReviewThread(node) ?? []);
   const candidates = listCandidates({
     anchors: anchors.value,
     requested: requested.value,
@@ -480,7 +405,6 @@ async function signChecked(params: {
     files: new Map([...files].map(([filePath, file]) => [filePath, file.sha])),
     requested: requested.value,
     retry,
-    threads,
     unread: new Map(unread.map(({ path, reason }) => [path, reason])),
   });
 

@@ -1,8 +1,7 @@
 /*
  * The calls on a pull request's conversation that `okf review-comments` and
  * `okf sign-off` make, over the client's session: a comment, the list of
- * them, an edit, a comment's edit history, and a reaction to one, or to a
- * reply in a review thread.
+ * them, an edit, a comment's edit history, and a reaction to one.
  */
 import type { Session } from "./github-client.ts";
 import type { CommentHistory, CommentRevision } from "./sign-off-history.ts";
@@ -16,14 +15,6 @@ export type CommentReaction = {
 
   /** The reaction: thumbs up or thumbs down. @example "+1" */
   content: "-1" | "+1";
-
-  /**
-   * Where the comment is: the conversation, or a review thread, whose
-   * comments GitHub serves at another route.
-   *
-   * @example "conversation"
-   */
-  where: "conversation" | "thread";
 };
 
 /** A comment on the pull request's conversation, as GitHub lists it. */
@@ -92,7 +83,7 @@ const HISTORY_QUERY = /* GraphQL */ `
 /** The page size GitHub's lists take at most. */
 const PAGE_SIZE = 100;
 
-/** React to a comment on the pull request's conversation or in a thread. */
+/** React to a comment on the pull request's conversation. */
 export async function createCommentReaction(params: {
   /** The reaction. @example `{ commentId: 7, content: "+1", … }` */
   reaction: CommentReaction;
@@ -102,22 +93,16 @@ export async function createCommentReaction(params: {
 }): Promise<void> {
   const { reaction, session } = params;
   const { owner, repo } = session.target;
-  const fields = {
-    comment_id: reaction.commentId,
-    content: reaction.content,
-    owner,
-    repo,
-  };
 
-  await (reaction.where === "thread"
-    ? session.octokit.request(
-        "POST /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions",
-        fields
-      )
-    : session.octokit.request(
-        "POST /repos/{owner}/{repo}/issues/comments/{comment_id}/reactions",
-        fields
-      ));
+  await session.octokit.request(
+    "POST /repos/{owner}/{repo}/issues/comments/{comment_id}/reactions",
+    {
+      comment_id: reaction.commentId,
+      content: reaction.content,
+      owner,
+      repo,
+    }
+  );
 }
 
 /** Post a comment on the pull request's conversation. */

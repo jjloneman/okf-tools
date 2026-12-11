@@ -69,8 +69,8 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:49:13Z }
-verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
+verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
 # How a record is signed off from GitHub
@@ -85,7 +85,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - `manual` is a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`, `all` or records from the repo root split by commas, so a path may hold a space.
   - `commands` is a new comment on a pull request's conversation from the caller's `issue_comment`, as of 2026-12-09, whose first line is `/okf verify all` or `/okf verify` and records read as `paths` is, each path's wrapping backticks dropped[^sign-off-request]; see **Asking with a comment** below.
   - The same input answers `/okf leave-draft`, as of 2026-12-10, which leaves records as drafts by the same checks (see [How a record is left as a draft from GitHub](leave-draft.md)).
-  - `thread-replies` is a `/okf verify` or `/okf leave-draft` reply in a draft's review thread, as of 2026-12-10, from the caller's `workflow_run` on a relay workflow (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
+  - `thread-replies`, a `/okf verify` or `/okf leave-draft` reply in a draft's review thread through a relay workflow, came on 2026-12-10 and went with the threads in [#329] (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
   - `checkbox` is a person's tick of the checkbox in the sign-off comment, as of 2026-12-11, from the caller's `issue_comment` with `edited` in its types, which asks for `all`[^sign-off-checkbox][^sign-off-checkbox-ask][^sign-off-tick]; see **Asking with the checkbox** below. It takes up [#209]'s checkboxes, as [#332].
   - An approve step is [#207], and a dashboard, [#208].
   - Each way is a workflow input, not an `okf` block setting, since the caller lists the matching trigger in the same file.
@@ -107,17 +107,15 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - so a record changed after the comment listed it, before the next OKF check edits the comment, is refused, and the run says to try again once the check has run;
   - and the line must have shown before the second the run was created, read from the run's own `created_at`, so a run that waited in the queue can't sign a draft listed after the person started it; GitHub's times stop at the second, so the same second counts as after;
   - this proves the line was there to read when the person asked, not that they read it.
-  - `all` skips a record whose review thread at that blob was resolved, to leave it as a draft, and a record named is refused until someone unresolves the thread, so a sign-off never undoes a `/okf leave-draft` unasked.
-    - Any resolved draft thread at that blob counts, even one someone other than the bot edited, since a veto can only stop a sign-off, as the review of [#327] found the trust test would otherwise let `all` sign over it.
-    - When every record the comment lists was left, either way, `all` says so, and to name a record to sign it off anyway, rather than that the comment lists nothing.
-  - As of [#328], `all` also skips a record whose line in the sign-off comment says `/okf leave-draft` left it, but naming such a record signs it, since naming it asks for exactly that, unless it was left at or after the second the person asked, read from when the comment first showed that `left`, so no one overrides a choice they couldn't have seen[^sign-off-plan].
+  - As of [#328], `all` skips a record whose line in the sign-off comment says `/okf leave-draft` left it, but naming such a record signs it, since naming it asks for exactly that, unless it was left at or after the second the person asked, read from when the comment first showed that `left`, so no one overrides a choice they couldn't have seen[^sign-off-plan].
     - Under `okf.drafts: block`, a `left` line doesn't count, so `all` still signs it.
-  - A reply in a review thread also needs its own thread open at that blob, edited by no one but the bot, and posted or last edited before the reply, so it signs only what both show (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
-  - A pull request with no sign-off comment signs nothing, saying to turn on `sign-off-comment` or wait for the OKF check, and so does one whose comment has no head line, as an older okf-check wrote it, or lists a record twice.
-  - **Rejected:** the open draft review thread whose marker names the blob, which this record kept until [#327]: [#326] stops okf-check posting a thread for each draft, which the owner found cluttered PR [#325]'s conversation, so the sign-off moved first to the comment that stays.
+    - When every record the comment lists was left, `all` says so, and to name a record to sign it off anyway, rather than that the comment lists nothing.
+    - Until [#329], `all` also skipped a record whose review thread at that blob was resolved, and refused one named until the thread was unresolved; that veto went with the threads, so the line's `left` is the only one.
+  - A pull request with no sign-off comment signs nothing, saying to wait for the OKF check, with `review-comments` on in the `okf-check.yml` call, and so does one whose comment has no head line, as an older okf-check wrote it, or lists a record twice.
+  - **Rejected:** the open draft review thread whose marker names the blob, which this record kept until [#327]: [#326] stops okf-check posting a thread for each draft, which the owner found cluttered PR [#325]'s conversation, so the sign-off moved first to the comment that stays, and [#329] removed the threads on 2026-12-11 (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
   - **Rejected:** trusting the comment's last editor alone, which a person's edit followed by the bot's would pass.
   - **Rejected:** signing any changed record the person names, which could sign text no comment ever showed.
-- **And what it cites is the same as when its comment was written**, as [#317] settled on 2026-12-10, for a comment command, a reply and a manual run alike[^sign-off-sources]:
+- **And what it cites is the same as when its comment was written**, as [#317] settled on 2026-12-10, for a comment command, a tick and a manual run alike[^sign-off-sources]:
   - Tied to the record's text alone, a later change to a file the record cites was signed over unseen: okf-check edits a comment only when its wording changes, which a cited file's change doesn't do after the first, and the sign-off commit, as the record's newest sign-off, then cleared the `T007` warning under `--strict` that was the only sign of it.
   - The sign-off comment's line for each record names the commit the record was first listed at, kept while its blob stays the same, and the sign-off reads the record's `sources` at the head, keeping each path in the repo by the same code `okf check` resolves them with for `T007`.
   - It compares each cited path's git object ID, a blob for a file and a tree for a folder, at that commit and at the head, read through GraphQL's `object(expression: "<commit>:<path>")`, each expression a variable, a hundred to a query[^github-objects]. Probed on 2026-12-10 with a user token: a file gave its blob ID, a folder its tree ID, and a missing path `null`, as `git rev-parse` gives them; the app's token is assumed to read the same, not checked.
@@ -128,10 +126,10 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - `/okf leave-draft` doesn't check, since leaving a record as a draft signs nothing.
   - **Known limitation:** a cited file changed only on the base branch isn't seen, since the sign-off compares the head's trees, while okf-check runs on the merge checkout, where `T007` warns of it.
   - **Known limitation:** a path missing at both commits passes, as for a `resource` whose case differs from git's, as `T008` skips a path that never existed.
-  - **Known limitation:** the sign-off comment and the thread still give the `/okf verify` line for a record whose cited files changed, which the run then refuses.
+  - **Known limitation:** the sign-off comment still lists as ready a record whose cited files changed, which the run then refuses.
   - **Known limitation:** a record citing another record, or a folder holding one, is refused after a sign-off commit changes that record, until it's re-stamped, as `T007` would warn of it.
   - It doesn't match `T007`'s exceptions, such as a change to whitespace alone: any change to a cited path's object refuses the record.
-  - **Rejected:** okf-check also noting the change in the comment and moving the commit itself, so the signer could read the note and ask again from a phone with no terminal. It's a new okf-check path, and each push that changed a cited file would edit the thread, refusing a command pending then; the owner chose the re-stamp `T007` already asks for.
+  - **Rejected:** okf-check also noting the change in the comment and moving the commit itself, so the signer could read the note and ask again from a phone with no terminal. It's a new okf-check path, and each push that changed a cited file would edit the record's thread, as it was then, refusing a command pending then; the owner chose the re-stamp `T007` already asks for.
   - **Rejected:** the commit as a fourth field of the marker. Older okf's marker pattern is anchored at the comment's end, so an older okf-check would post a second thread for each draft, and this repo's released sign-off, which `sign-off.yml` runs from npm while `ci.yml` runs okf-check from the pull request's code, would refuse every record until the release.
   - **Rejected:** refusing unless the sign-off comment's "as of" commit is the head. It guards only until okf-check runs again, after which the sign-off passes and the signer was never told; each sign-off commit moves the head, refusing a second command until okf-check runs again; and anyone with write access can edit the comment.
   - **Rejected:** the head commit in every marker, rewritten on every push, which edits every thread on every push and refuses every pending command.
@@ -160,7 +158,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - The run reacts to the comment once the signer is checked: a thumbs up when every record asked for was signed, a thumbs down otherwise, a partial sign-off included, beside the comment that lists what was refused[^github-comments]. A failed reaction only prints why. A run that ends before the signer check, or that a newer one of the same sender's replaced, reacts nothing.
   - A comment's run and a manual run on the same pull request by the same person share one concurrency group, by the issue's number or the `pull-request` input and the sender's account ID.
   - A command deleted while its run waits still runs, since the run reads the event, not the comment.
-  - A reply `/okf verify` in a draft's review thread runs on `pull_request_review_comment`, whose `GITHUB_REF` is `refs/pull/<n>/merge`, and an environment's branch rule is matched against `GITHUB_REF`, as GitHub's deployments page says, read on 2026-12-09, so the `main`-only environment never gives that run the app's secrets. As of 2026-12-10, a relay hands it to a run from the default branch instead (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
+  - A reply `/okf verify` in a draft's review thread runs on `pull_request_review_comment`, whose `GITHUB_REF` is `refs/pull/<n>/merge`, and an environment's branch rule is matched against `GITHUB_REF`, as GitHub's deployments page says, read on 2026-12-09, so the `main`-only environment never gives that run the app's secrets. A relay handed it to a run from the default branch from 2026-12-10 until [#329] removed the threads and the replies (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
   - **Rejected:** letting `refs/pull/*/merge` deploy, which would hand the secrets to the pull request's own copy of the workflow, which this record rejects above.
   - **Rejected:** a reply to anyone who isn't a signer, which [#226] first planned; it would let anyone make the app comment, as the next bullet rules out.
 - **Asking with the checkbox**[^sign-off-tick][^sign-off-request][^okf-sign-off-yml], as [#332] settled on 2026-12-11:
@@ -175,7 +173,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - It shares a comment's concurrency group, by pull request and sender.
   - **Rejected:** a bot unticking the box after a run, an edit that would race the OKF check's own rewrite.
   - **Rejected:** trusting any edit by a signer, which would let a signer's edit add a line, the gap the whole-history trust closes.
-- **Every record it won't sign is listed in one comment on the pull request**, with why, once the signer is checked; a run that fails the branch, re-run or signer checks only prints why, so no one else can make the app comment on any issue or pull request; a sign-off that refuses nothing posts no comment, since the commit and the resolved threads show it; one that refuses any names the commit it made. `all` when the sign-off comment lists nothing ready is refused the same way, not passed in silence.
+- **Every record it won't sign is listed in one comment on the pull request**, with why, once the signer is checked; a run that fails the branch, re-run or signer checks only prints why, so no one else can make the app comment on any issue or pull request; a sign-off that refuses nothing posts no comment, since the commit and the sign-off comment's next update show it; one that refuses any names the commit it made. `all` when the sign-off comment lists nothing ready is refused the same way, not passed in silence.
 - **Only an open pull request is signed off**, so a run can't commit to a merged pull request's branch.
 - **A GitHub App's token makes the commit**[^okf-sign-off-yml], minted by `actions/create-github-app-token` with only contents and pull requests write.
   - As of [#328], the job also grants its own `GITHUB_TOKEN` `pull-requests: write` and `statuses: write`, passed as `OKF_ACTIONS_TOKEN`, which only `/okf leave-draft` uses, to edit the sign-off comment and post the `OKF drafts` status (see [How a record is left as a draft from GitHub](leave-draft.md)); a sign-off never uses it.
@@ -201,7 +199,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - **One run at a time for each person on each pull request**; the commit goes only over the head the run read, by `expectedHeadOid`, so a branch moved on or force-pushed meanwhile fails the run, which says so on the pull request, listing the records it would have refused anyway, rather than being rewound[^sign-off-command].
   - GitHub keeps only the newest run waiting in a group and cancels the one it replaces, which posts nothing. The README says to start it again.
   - The group is keyed by the sender too, which the review of [#226] added: with one group for the pull request, anyone's command, which starts a job since the `if` doesn't check the signer, would replace a signer's waiting run. Two people's runs may now overlap; each commits only over the head it read, so one whose branch moved on after its read is refused, asking them to try again.
-- **Merging records as drafts with no one there still works as before**: resolve the review thread, as [How okf-check.yml posts drafts as review comments](review-comments.md) says.
+- **Merging records as drafts with no one there**, once the review threads went in [#329], takes `/okf leave-draft`, which writes who left each record on its line in the sign-off comment, and the `OKF drafts` status then passes (see [How a record is left as a draft from GitHub](leave-draft.md)).
 
 ## Why
 
@@ -215,13 +213,13 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - A caller adds a short workflow that passes the app's two secrets by name, a GitHub App, an environment only its default branch may deploy to with those secrets, and `okf.signers` on its default branch. A private repo needs a plan with environments.
 - This repo's caller, `sign-off.yml`[^sign-off-yml], runs the latest okf-tools from npm, so it signs off only from the release that ships `okf sign-off`; the owner kept `latest` over an exact pin in review on [#57], since only this repo's release workflow publishes, and the signature check covers what npm serves.
 - The workflow and `okf sign-off` change together, so a caller pins the workflow's commit and `okf-version` to the same release; [#227]'s change was breaking for that reason, since its workflow no longer pushes and an older `okf sign-off` needs a checkout.
-- The run's independent GitHub reads run together: the signer's access and line, the pull request, the run's start, the review threads, the sign-off comment with its edit history, and then the records, beside the head's `package.json`.
-- The job asks `GITHUB_TOKEN` for nothing, with `permissions: {}`, since the app's token makes every call[^okf-sign-off-yml].
+- The run's independent GitHub reads run together: the signer's access and line, the pull request, the run's start, the sign-off comment with its edit history, and then the records, beside the head's `package.json`.
+- The job asks `GITHUB_TOKEN` only for `pull-requests: write` and `statuses: write`, which `/okf leave-draft` alone uses, since the app's token makes every other call[^okf-sign-off-yml]; as of [#329], the app's token no longer replies in or resolves threads.
 - The run end to end against GitHub itself, rather than a fake, is [#257], which waits for a release.
 - Whether the GitHub mobile app can start a manual run with inputs is unchecked; the comment command covers the phone either way.
 - Every comment on an issue or pull request starts a run of the caller, whose job is skipped unless it's a command, and with `edited` in its types, so does every edit of one, the job skipped unless it ticks the sign-off comment's checkbox; a command from a known account who isn't a signer starts a job that mints the app's token, then only prints why.
 - Between a caller adding `issue_comment` and running an `okf-version` that has the command, a command does nothing: an older `okf sign-off` exits `0` for any event but `workflow_dispatch`.
-- `okf-check.yml`'s `sign-off-comment` input lists a pull request's drafts in one comment, with the `/okf verify` and `/okf leave-draft` lines to post and who can (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)); as of [#327], a caller of this workflow needs it, since a sign-off reads its lines.
+- `okf-check.yml`'s `review-comments` input, which held `sign-off-comment` until [#329], lists a pull request's drafts in one comment, with the `/okf verify` and `/okf leave-draft` lines to post and who can (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)); as of [#327], a caller of this workflow needs it, since a sign-off reads its lines.
 
 ## Links
 
@@ -238,12 +236,12 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#257] — the end-to-end run on a scratch pull request, once a release has the API commit.
 - [#302] — the comment that lists the drafts and the lines to post.
 - [#303] — `/okf leave-draft`, which the same job and input answer.
-- [#295] — a reply in a draft's review thread, moved out of [#226], which a relay answers (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
+- [#295] — a reply in a draft's review thread, moved out of [#226], which a relay answered until [#329] (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
 - [#317] — tying a sign-off to the commit its comment was written for, moved out of [#295], which settled on 2026-12-10 that the sign-off refuses a record whose cited files changed since.
 - [#325] — the pull request whose one review thread per draft the owner found cluttered its conversation.
 - [#326] — removing those threads, the plan [#327] is the first part of.
 - [#327] — checking a sign-off against the sign-off comment's hidden lines and its whole edit history, which settled on 2026-12-10 what a sign-off from GitHub signs.
-- [#329] — the next part of [#326], which must keep `sign-off-checkbox` working when it changes `review-comments`.
+- [#329] — the last part of [#326], which removed the threads, the resolved-thread veto, the replies and the relay, and folded `sign-off-comment` into `review-comments`, keeping `sign-off-checkbox` working, settled on 2026-12-11.
 - [#332] — the checkbox, which settled on 2026-12-11 the one edit a person may make to the sign-off comment.
 - [#328] — the `OKF drafts` status, where `all` learned to skip a record left on its line, and the job's `GITHUB_TOKEN` its two permissions.
 - [Reuse workflows] — GitHub's page on passing secrets to a reusable workflow, read on 2026-12-02.

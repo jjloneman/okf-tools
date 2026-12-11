@@ -1,15 +1,14 @@
 /*
- * Write `okf review-comments --sign-off-comment`'s comment on the
- * conversation, once the run's threads are done: find an earlier run's
- * comment, read its edit history, then post, edit or replace it as
- * `sign-off-comment.ts` plans, then post the `OKF drafts` status.
+ * Write `okf review-comments`' sign-off comment on the conversation: find an
+ * earlier run's comment, read its edit history, then post, edit or replace
+ * it as `sign-off-comment.ts` plans, then post the `OKF drafts` status.
  *
  * - A replaced comment is edited only once the new one is up, so a failure
  *   between them leaves the newest, which a sign-off reads, trusted.
  *
  * - A comment it can't read or write prints why and posts the status as
  *   `error`, so a merge never passes on a comment the run couldn't check;
- *   the drafts are still threads or annotations.
+ *   the drafts are still the check's annotations.
  *
  * - The status is posted even when no comment is, as `success` once no
  *   draft in the diff waits.
@@ -19,7 +18,6 @@ import type { DateTime } from "luxon";
 import type { CheckFinding } from "./check-engine.ts";
 import type { CommitStatus, GitHubClient } from "./github-client.ts";
 import type { ChangedFiles } from "./github-files.ts";
-import type { ReviewThread } from "./review-plan.ts";
 
 import {
   COUNT_FAILED,
@@ -86,8 +84,8 @@ export async function postDraftsStatus(params: {
 }
 
 /**
- * Post, edit or replace the sign-off comment, from the threads as the run
- * left them, or say why it couldn't, then post the `OKF drafts` status.
+ * Post, edit or replace the sign-off comment, or say why it couldn't, then
+ * post the `OKF drafts` status.
  *
  * @returns whether the status was posted.
  */
@@ -129,13 +127,6 @@ export async function writeSignOffComment(params: {
 
   /** The logins in `okf.signers`. @example ["jjloneman"] */
   signers: readonly string[];
-
-  /**
-   * The draft threads as the run left them.
-   *
-   * @example `[{ blob: "3b18e51…", code: "T001", … }]`
-   */
-  threads: readonly ReviewThread[];
 }): Promise<boolean> {
   const { client, commitId, output, pullUrl, ...plan } = params;
   const post = (

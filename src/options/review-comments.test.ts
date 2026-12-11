@@ -4,49 +4,19 @@ import { parseReviewCommentsArgs } from "./review-comments.ts";
 
 describe("parseReviewCommentsArgs", () => {
   test.each([
+    { args: ["drafts.json"], description: "alone", hasCheckbox: false },
     {
-      args: ["drafts.json"],
-      canReplyInThread: false,
-      description: "alone",
-      hasCheckbox: false,
-      isSignOffComment: false,
-    },
-    {
-      args: ["--sign-off-comment", "drafts.json"],
-      canReplyInThread: false,
-      description: "with --sign-off-comment",
-      hasCheckbox: false,
-      isSignOffComment: true,
-    },
-    {
-      args: ["--sign-off-comment", "--thread-replies", "drafts.json"],
-      canReplyInThread: true,
-      description: "with --thread-replies",
-      hasCheckbox: false,
-      isSignOffComment: true,
-    },
-    {
-      args: ["--sign-off-comment", "--sign-off-checkbox", "drafts.json"],
-      canReplyInThread: false,
-      description: "with --sign-off-checkbox",
+      args: ["--sign-off-checkbox", "drafts.json"],
+      description: "with --sign-off-checkbox alone",
       hasCheckbox: true,
-      isSignOffComment: true,
     },
-  ])(
-    "reads the drafts file $description",
-    ({ args, canReplyInThread, hasCheckbox, isSignOffComment }) => {
-      // When/Then - the file, and which lines each thread gives
-      expect(parseReviewCommentsArgs(args)).toStrictEqual({
-        kind: "options",
-        options: {
-          canReplyInThread,
-          draftsFile: "drafts.json",
-          hasCheckbox,
-          isSignOffComment,
-        },
-      });
-    }
-  );
+  ])("reads the drafts file $description", ({ args, hasCheckbox }) => {
+    // When/Then - the file, and whether the comment offers the checkbox
+    expect(parseReviewCommentsArgs(args)).toStrictEqual({
+      kind: "options",
+      options: { draftsFile: "drafts.json", hasCheckbox },
+    });
+  });
 
   test.each([
     { args: ["--help"], description: "--help" },
@@ -71,16 +41,18 @@ describe("parseReviewCommentsArgs", () => {
       message: "Name one file, as okf check --review-file wrote.",
     },
     {
-      args: ["--thread-replies", "drafts.json"],
-      description: "--thread-replies without --sign-off-comment",
-      message:
-        "Pass --thread-replies with --sign-off-comment, whose lines it offers as replies.",
+      args: ["--sign-off-comment", "drafts.json"],
+      description: "the removed --sign-off-comment",
+      message: expect.stringContaining(
+        "Unknown option '--sign-off-comment'"
+      ) as unknown,
     },
     {
-      args: ["--sign-off-checkbox", "drafts.json"],
-      description: "--sign-off-checkbox without --sign-off-comment",
-      message:
-        "Pass --sign-off-checkbox with --sign-off-comment, the comment that holds the checkbox.",
+      args: ["--thread-replies", "drafts.json"],
+      description: "the removed --thread-replies",
+      message: expect.stringContaining(
+        "Unknown option '--thread-replies'"
+      ) as unknown,
     },
     {
       args: ["--check"],

@@ -371,7 +371,7 @@ function checkVerifiedDraft(file: CheckedFile): RuleHit[] {
  *   a sign-off: a merged branch keeps its own, and a rebase resets them.
  *
  * - Each file is named once, by its first `resource`, and returned with
- *   the clause, so a review comment can link each one to its diff.
+ *   the clause, so the sign-off comment can link each one to its diff.
  */
 function describeTextChange(parsed: ParsedFile): TextChange {
   const { file } = parsed;

@@ -11,7 +11,7 @@ import {
 import { answerRefusal } from "./run-command.ts";
 
 /**
- * Run `okf review-comments`: read its argument, then post the drafts with
+ * Run `okf review-comments`: read its argument, then list the drafts with
  * the job's environment and `fetch`.
  */
 export async function runReviewCommentsCommand(
@@ -33,12 +33,10 @@ export async function runReviewCommentsCommand(
   const { runReviewComments } = await import("../review-comments.ts");
 
   return runReviewComments({
-    canReplyInThread: parsed.options.canReplyInThread,
     draftsFile: path.resolve(cwd, parsed.options.draftsFile),
     env: process.env,
     fetch: globalThis.fetch,
     hasCheckbox: parsed.options.hasCheckbox,
-    isSignOffComment: parsed.options.isSignOffComment,
     now: DateTime.utc(),
     output,
   });

@@ -1,7 +1,6 @@
 /*
  * A fake GitHub that answers `okf review-comments` request by request, and
- * a runner over it, for the tests of the command with and without
- * `--sign-off-comment`.
+ * a runner over it, for the tests of the command.
  *
  * - Call `useReviewRun` at the top level of a test file, after
  *   `useOutput()`, so each test gets a fresh scratch folder.
@@ -55,33 +54,6 @@ export const NOW: DateTime = DateTime.fromISO("2026-12-09T18:04:00Z", {
   zone: "utc",
 });
 
-/** A GraphQL answer holding one page of review threads. */
-export function threadsPage(params: {
-  /** The next page's cursor, when there is one. @example "c1" */
-  cursor?: string;
-
-  /** The page's thread nodes. @example `[reviewThreadNode({})]` */
-  nodes: unknown[];
-}): FakeAnswer {
-  return {
-    body: {
-      data: {
-        repository: {
-          pullRequest: {
-            reviewThreads: {
-              nodes: params.nodes,
-              pageInfo: {
-                endCursor: params.cursor ?? null,
-                hasNextPage: params.cursor !== undefined,
-              },
-            },
-          },
-        },
-      },
-    },
-  };
-}
-
 /**
  * Give each test in the calling file a scratch folder, and a runner that
  * runs `okf review-comments` against a fake GitHub, which answers each
@@ -96,9 +68,6 @@ export function useReviewRun(output: Output): {
     /** GitHub's answers, in the order it gets the requests. @example `[HEAD]` */
     answers: FakeAnswer[];
 
-    /** Whether `--thread-replies` is on. @example true */
-    canReplyInThread?: boolean;
-
     /** What the drafts file holds. @example `[DRAFT]` */
     drafts?: unknown;
 
@@ -110,9 +79,6 @@ export function useReviewRun(output: Output): {
 
     /** Whether `--sign-off-checkbox` is on. @example true */
     hasCheckbox?: boolean;
-
-    /** Whether `--sign-off-comment` is on. @example true */
-    isSignOffComment?: boolean;
   }) => Promise<{
     /** The exit code the run returned. @example 0 */
     code: number;
@@ -136,11 +102,9 @@ export function useReviewRun(output: Output): {
     runAgainst: async (params) => {
       const {
         answers,
-        canReplyInThread = false,
         drafts = [DRAFT],
         event = { pull_request: { head: { sha: HEAD_COMMIT }, number: 5 } },
         hasCheckbox = false,
-        isSignOffComment = false,
       } = params;
       const draftsFile = path.join(folder, "drafts.json");
       const eventFile = path.join(folder, "event.json");
@@ -177,7 +141,6 @@ export function useReviewRun(output: Output): {
         );
       };
       const code = await runReviewComments({
-        canReplyInThread,
         draftsFile,
         env: {
           GITHUB_EVENT_PATH: eventFile,
@@ -187,7 +150,6 @@ export function useReviewRun(output: Output): {
         },
         fetch,
         hasCheckbox,
-        isSignOffComment,
         now: NOW,
         output,
       });

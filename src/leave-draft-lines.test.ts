@@ -4,7 +4,11 @@ import { HEAD_COMMIT } from "#test/review";
 
 import type { DraftAnchor } from "./sign-off-history.ts";
 
-import { listLineCandidates, planLineLeave } from "./leave-draft-lines.ts";
+import {
+  listLineCandidates,
+  planLineLeave,
+  wordLeaveDraftComment,
+} from "./leave-draft-lines.ts";
 
 /** When the person asked, after every line was shown by default. */
 const ASKED_AT = "2026-11-30T12:00:00Z";
@@ -177,6 +181,95 @@ describe("planLineLeave", () => {
         reason:
           "isn't at the pull request's head any more, so there's nothing to leave",
       },
+    ]);
+  });
+});
+
+describe("wordLeaveDraftComment", () => {
+  test("words a refusal of the whole run on one line", () => {
+    // When/Then - the heading, then why
+    expect(
+      wordLeaveDraftComment({
+        login: "jj",
+        outcome: "Name the records, or all.",
+      })
+    ).toBe("**OKF leave-draft for `jj`**: refused. Name the records, or all.");
+  });
+
+  test("lists what it left, then what it didn't, each set as code", () => {
+    // When - wording a run that left one and refused one
+    const body = wordLeaveDraftComment({
+      login: "jj",
+      outcome: {
+        left: ["kb/a.md"],
+        notLeft: [{ path: "kb/b.md", reason: "isn't listed as ready" }],
+      },
+    });
+
+    // Then - both lists
+    expect(body.split("\n")).toStrictEqual([
+      "**OKF leave-draft for `jj`**",
+      "",
+      "Left as drafts:",
+      "",
+      "- `kb/a.md`",
+      "",
+      "Not left as drafts:",
+      "",
+      "- `kb/b.md` isn't listed as ready.",
+    ]);
+  });
+
+  test("ends with its note after both lists", () => {
+    // When - wording a run whose status wasn't posted, with a refusal
+    const body = wordLeaveDraftComment({
+      login: "jj",
+      outcome: {
+        left: ["kb/a.md"],
+        note: "The OKF drafts status couldn't be posted.",
+        notLeft: [{ path: "kb/b.md", reason: "is blocked" }],
+      },
+    });
+
+    // Then - the note on its own line, after a blank one
+    expect(body.split("\n").slice(-3)).toStrictEqual([
+      "- `kb/b.md` is blocked.",
+      "",
+      "The OKF drafts status couldn't be posted.",
+    ]);
+  });
+
+  test("leaves out the left list when it left nothing", () => {
+    // When - wording a run that left nothing
+    const body = wordLeaveDraftComment({
+      login: "jj",
+      outcome: {
+        left: [],
+        notLeft: [{ path: "kb/b.md", reason: "isn't listed as ready" }],
+      },
+    });
+
+    // Then - only what it didn't leave
+    expect(body).not.toContain("Left as drafts:");
+    expect(body).toContain("Not left as drafts:");
+  });
+
+  test("ends with its note right after the left list when nothing was refused", () => {
+    // When - wording a run that left one, whose status wasn't posted
+    const body = wordLeaveDraftComment({
+      login: "jj",
+      outcome: {
+        left: ["kb/a.md"],
+        note: "The OKF drafts status couldn't be posted.",
+        notLeft: [],
+      },
+    });
+
+    // Then - the note after the left list's own blank line
+    expect(body.split("\n").slice(-3)).toStrictEqual([
+      "- `kb/a.md`",
+      "",
+      "The OKF drafts status couldn't be posted.",
     ]);
   });
 });

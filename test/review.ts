@@ -1,26 +1,16 @@
 /*
- * A draft finding and the review threads GitHub answers with, for the tests
- * of `okf review-comments` and its plan.
+ * A draft finding and its facts, for the tests of `okf review-comments`,
+ * its plan and its comment.
  */
 import type { CheckFinding } from "../src/check-engine.ts";
 import type { DraftFacts } from "../src/draft-facts.ts";
 import type { ChangedFiles } from "../src/github-files.ts";
-import type { ReviewThread } from "../src/review-plan.ts";
-
-import { type ThreadCommands, wordComment } from "../src/review-wording.ts";
 
 /** A blob the fabricated record holds at the head. */
 export const BLOB = "aaaa1111";
 
 /** A fabricated commit ID: the head the fabricated run checked. */
 export const HEAD_COMMIT = "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da";
-
-/** The lines a comment gives for the fabricated record. */
-export const COMMANDS: ThreadCommands = {
-  canReply: false,
-  leaveDraft: "/okf leave-draft kb/a.md",
-  verify: "/okf verify kb/a.md",
-};
 
 /** The facts of the fabricated record's outdated sign-off. */
 export const FACTS: DraftFacts = {
@@ -62,75 +52,4 @@ export function changed(
   entries: readonly (readonly [string, string])[]
 ): ChangedFiles {
   return { blobs: new Map(entries), removed: new Set() };
-}
-
-/**
- * A draft thread as `readReviewThread` reads it, on the fabricated record
- * at its blob, open and trusted, with each field given in place of its
- * default.
- */
-export function reviewThread(params: Partial<ReviewThread>): ReviewThread {
-  const path = params.path ?? DRAFT.path;
-  const blob = params.blob ?? BLOB;
-
-  return {
-    blob,
-    changedAt: "2026-12-09T10:00:00Z",
-    code: "T001",
-    commentBody: wordComment({
-      blob,
-      commit: HEAD_COMMIT,
-      finding: { ...DRAFT, path },
-    }),
-    commentId: 7,
-    commit: HEAD_COMMIT,
-    editor: undefined,
-    id: `T-${path}`,
-    isResolved: false,
-    path,
-    threadPath: path,
-    ...params,
-  };
-}
-
-/** A review thread node, as GitHub's GraphQL API answers with it. */
-export function reviewThreadNode(params: {
-  /** The blob its marker names. @example "aaaa1111" */
-  blob?: string;
-
-  /** Its first comment's text, when not the draft's. @example "x" */
-  body?: string;
-
-  /** Its node ID. @example "T2" */
-  id?: string;
-
-  /** Whether it's resolved. @example true */
-  isResolved?: boolean;
-
-  /** Who made its first comment. @example "github-actions" */
-  login?: string;
-
-  /**
-   * The file GitHub has it on, which `okf sign-off` trusts only when it's
-   * the record its marker names; none, unless given.
-   *
-   * @example "kb/a.md"
-   */
-  threadPath?: string;
-}): unknown {
-  const {
-    blob = BLOB,
-    body = wordComment({ blob, commit: HEAD_COMMIT, finding: DRAFT }),
-    id = "T1",
-    isResolved = false,
-    login = "github-actions",
-    threadPath,
-  } = params;
-
-  return {
-    comments: { nodes: [{ author: { login }, body, databaseId: 7 }] },
-    id,
-    isResolved,
-    ...(threadPath === undefined ? {} : { path: threadPath }),
-  };
 }

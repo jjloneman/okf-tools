@@ -10,8 +10,8 @@ name: ✍️ OKF sign-off
 #   takes the inputs `pull-request` and `paths`; `commands` is a new
 #   `/okf verify` or `/okf leave-draft` comment on a pull request's
 #   conversation, from the caller's `issue_comment`, which runs the default
-#   branch's copy of the caller. `/okf leave-draft` resolves the records'
-#   review threads instead of signing them off.
+#   branch's copy of the caller. `/okf leave-draft` marks the records left
+#   as drafts in the sign-off comment instead of signing them off.
 #
 # - `checkbox` is a tick of the sign-off comment's checkbox in a web browser,
 #   from the caller's `issue_comment` with `edited` in its types, which
@@ -19,15 +19,6 @@ name: ✍️ OKF sign-off
 #   does. Every edit of a comment the bot wrote, its checkbox ticked, starts
 #   the job; `okf sign-off` finds the sender's tick in the comment's edit
 #   history and ends quietly for any other edit.
-#
-# - `thread-replies` is a `/okf verify` or `/okf leave-draft` reply in a
-#   draft's review thread. GitHub runs a reply's `pull_request_review_comment`
-#   from the pull request's merge ref, which the environment refuses, so the
-#   caller keeps a relay workflow on that trigger that holds no secrets and
-#   does nothing, and lists the relay in its `workflow_run`, which runs the
-#   default branch's copy of the caller once the relay's run ends.
-#   `okf sign-off` reads only what GitHub wrote of the relay's run, never
-#   what it wrote itself, and finds the replies through GitHub's API.
 #
 # - The app's secrets live in the caller's `environment`, which only the
 #   default branch may deploy to, so a run started from another branch, whose
@@ -94,14 +85,6 @@ on:
           together.
         required: true
         type: string
-      thread-replies:
-        default: false
-        description: >-
-          Sign off from a `/okf verify` reply in a draft's review thread, or
-          leave its record as a draft from a `/okf leave-draft` one, from the
-          caller's `workflow_run` on its relay workflow.
-        required: false
-        type: boolean
     # By name, not `secrets: inherit`, which hands over every secret the
     # caller can read; the README's "Signing off from GitHub" says why.
     secrets:
@@ -119,12 +102,9 @@ jobs:
     name: ✍️ OKF sign-off
     # A comment starts the job only when it's a new command on a pull request,
     # so other comments mint no token; `okf sign-off` reads the comment again
-    # and checks the signer itself. A relay's run can't show the reply, so
-    # every person's review comment whose relay succeeded starts the job,
-    # which mints the token, then ends quietly when no reply asks anything;
-    # a bot's never does, so the app's own replies start nothing. An edit
-    # starts it only on the bot's sign-off comment with its checkbox ticked,
-    # by a person; edits made with `GITHUB_TOKEN` start no workflow at all.
+    # and checks the signer itself. An edit starts it only on the bot's
+    # sign-off comment with its checkbox ticked, by a person; edits made with
+    # `GITHUB_TOKEN` start no workflow at all.
     if: >-
       ${{ (inputs.manual && github.event_name == 'workflow_dispatch') ||
       (inputs.commands && github.event_name == 'issue_comment' &&
@@ -136,26 +116,17 @@ jobs:
       github.event.comment.user.type == 'Bot' &&
       github.event.sender.type == 'User' &&
       contains(github.event.comment.body, '<!-- okf-check: sign-off-comment -->') &&
-      contains(github.event.comment.body, '- [x] **Sign off every record listed as ready**')) ||
-      (inputs.thread-replies && github.event_name == 'workflow_run' &&
-      github.event.workflow_run.event == 'pull_request_review_comment' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.actor.type == 'User') }}
+      contains(github.event.comment.body, '- [x] **Sign off every record listed as ready**')) }}
     # One sign-off at a time for each person on each pull request; GitHub
     # keeps only the newest waiting run in a group, and cancels the one it
     # replaces, which posts nothing, so keying it by the sender keeps anyone
     # else's command from cancelling a signer's run. Two people's runs may
-    # overlap, but each commits only over the head it read. Replies have a
-    # group of their own, since a comment's or manual run never answers
-    # them, so only a newer reply's run replaces a reply's, and it answers
-    # the replaced run's reply too.
+    # overlap, but each commits only over the head it read.
     concurrency:
       group: >-
         okf-sign-off-${{ github.repository }}-${{
-        github.event.issue.number || github.event.inputs.pull-request ||
-        github.event.workflow_run.pull_requests[0].number }}-${{
-        github.event.workflow_run.actor.id || github.event.sender.id }}-${{
-        github.event_name == 'workflow_run' && 'reply' || 'ask' }}
+        github.event.issue.number || github.event.inputs.pull-request }}-${{
+        github.event.sender.id }}
     environment: ${{ inputs.environment }}
     # `GITHUB_TOKEN`, as OKF_ACTIONS_TOKEN, only edits the sign-off comment
     # and posts the `OKF drafts` status for `/okf leave-draft`, so both stay
@@ -167,9 +138,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # The app's token reads the pull request, its records and when the run
-      # was created, posts a refusal, reacts to a command, commits, and
-      # replies in and resolves review threads, which needs contents write
-      # too; it holds only what those need.
+      # was created, posts a refusal, reacts to a command, and commits; it
+      # holds only what those need.
       - id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:

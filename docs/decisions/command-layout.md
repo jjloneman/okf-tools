@@ -36,8 +36,8 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:37Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
+verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
 ---
 
 # How okf-tools lays out its commands
@@ -123,7 +123,7 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
   - **Rejected:** printing the diffs unprefixed, as `okf migrate` prints its plan through `output.data`, which would make a dry run's lines the only unprefixed ones in a log beside the command's own; `okf migrate` keeps its plan as it was.
   - **`okf check --dry-run` needs `--fix`**, and `okf verify --dry-run` needs `--yes`; either alone is a usage error, since `okf check` writes nothing without `--fix`, and the prompts already show each record before it's chosen. `--dry-run` with `--review-file` is a usage error too, since a dry run writes nothing.
   - **Rejected:** `--dry-run` as another name for `okf migrate`'s default or for the `--check` flags of `okf init`, `okf index` and `okf migrate`, which already write nothing, and say whether anything needs writing rather than what.
-  - `okf sign-off` takes none: it runs only in a workflow, and its plan is the review threads, which the pull request already shows.
+  - `okf sign-off` takes none: it runs only in a workflow, and its plan is the sign-off comment's list, which the pull request already shows, as of [#329], which removed the review threads it was before.
   - The agent rules don't name it, since an agent may run each command only when it may run it for real.
 
 ## Why
@@ -153,6 +153,7 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 - [#246], which moved the steps every runner repeated into `src/cli/run-command.ts`
 - [#249], which made `run` load only the runner of the command that runs
 - [#294], which gave `okf guide`, `okf init` and `run` the same `answerRefusal`
+- [#329], which removed the review threads, so the sign-off comment is the plan `okf sign-off` shows
 - [Which repo files a decision record cites in sources](record-sources.md)
 - [Who verifies a record](who-verifies.md)
 - [What `--yes` verifies, and how it exits](yes-selection.md)
@@ -189,3 +190,4 @@ As of 2026-12-06, from `src/text-diff.ts`[^text-diff], the commands' options, an
 [#246]: https://github.com/jjloneman/okf-tools/issues/246
 [#249]: https://github.com/jjloneman/okf-tools/issues/249
 [#294]: https://github.com/jjloneman/okf-tools/issues/294
+[#329]: https://github.com/jjloneman/okf-tools/issues/329

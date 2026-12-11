@@ -1,25 +1,18 @@
 /*
  * Where each record stands, as the sign-off comment lists it, read from the
- * draft review threads as the run left them.
+ * drafts the run reported and the comment's own hidden lines.
  *
- * - A record counts as needing a sign-off only when its open draft thread
- *   names its blob at the head, by `isOpenDraft`, so the comment never
- *   offers what a command refuses.
+ * - A reported draft the pull request changes is ready to sign off at its
+ *   blob, unless the comment's line for it says `left` at that blob, as
+ *   `/okf leave-draft` writes it; a repo that blocks drafts never counts a
+ *   `left` line.
  *
- * - The run's own actions are applied to the threads it read, rather than
- *   reading them back, which could miss a thread GitHub hasn't caught up on.
- *
- * - A record is left as a draft when the comment's own line for it says
- *   `left` at its blob, as `/okf leave-draft` writes it, or, until review
- *   threads go, when its draft thread at that blob is resolved; a repo that
- *   blocks drafts never counts a `left` line.
+ * - The comment's lines are its memory of what it listed, so a record that
+ *   was a draft and no longer is keeps its row, as settled or removed.
  */
 import type { CheckFinding } from "./check-engine.ts";
 import type { ChangedFiles } from "./github-files.ts";
-import type { ReviewAction, ReviewThread } from "./review-plan.ts";
 import type { DraftLine, LeftBy } from "./sign-off-lines.ts";
-
-import { isOpenDraft } from "./sign-off-plan.ts";
 
 /** Where a record stands, as the comment lists it. */
 export type RecordState = (
@@ -47,11 +40,11 @@ export type RecordState = (
   | {
       /**
        * Who left it as a draft with `/okf leave-draft`, by the comment's
-       * line; absent when its review thread was resolved instead.
+       * line.
        *
        * @example `{ commentId: 2_400_000_002, login: "jjloneman" }`
        */
-      left?: LeftBy;
+      left: LeftBy;
 
       /** It was left as a draft at its blob. @example "draft" */
       state: "draft";
@@ -69,23 +62,13 @@ export type RecordState = (
   path: string;
 };
 
-/** The code of the finding a draft's review thread is for. */
-const DRAFT_CODE = "T001";
-
-/** The blob a resolved thread's marker names. */
-const RESOLVED_BLOB = "0";
-
-/** The ID a thread this run posted stands under, before GitHub reads it. */
-const POSTED_ID = "posted";
-
 /**
  * List where each record stands, one row per record, sorted by path: each
- * reported draft, and each record a draft thread was ever started on.
+ * reported draft, and each record the comment's lines name.
  *
- * - A reported draft needs a sign-off when it has an open thread
- *   `okf sign-off` trusts, naming its blob at the head; it was left as a
- *   draft when that thread is resolved; anything else, such as a draft
- *   outside the diff, can't be signed off from the conversation.
+ * - A reported draft the pull request changes needs a sign-off, or was left
+ *   as a draft when its line says so at its blob; one it doesn't change
+ *   can't be signed off from the conversation.
  *
  * - A record that's no longer reported is settled while the pull request
  *   still changes it, and removed once it doesn't, or deletes it.
@@ -116,25 +99,15 @@ export function listRecordStates(params: {
    * @example `new Map([["docs/a.md", { blob: "3b18e51…", … }]])`
    */
   lines?: ReadonlyMap<string, DraftLine>;
-
-  /**
-   * The draft threads, as they stand after the run's own edits.
-   *
-   * @example `[{ blob: "3b18e51…", code: "T001", … }]`
-   */
-  threads: readonly ReviewThread[];
 }): RecordState[] {
-  const { drafts, files, isBlocked = false, lines, threads } = params;
+  const { drafts, files, isBlocked = false } = params;
+  const lines = params.lines ?? new Map<string, DraftLine>();
   const reported = new Map(drafts.map((finding) => [finding.path, finding]));
-  const own = threads.filter(({ code }) => code === DRAFT_CODE);
-  const paths = new Set([...reported.keys(), ...own.map(({ path }) => path)]);
+  const paths = new Set([...reported.keys(), ...lines.keys()]);
 
-  return [...paths].sort().map((path) => {
+  return [...paths].sort().map((path): RecordState => {
     const finding = reported.get(path);
     const blob = files.blobs.get(path);
-    const current = own.filter(
-      (thread) => thread.path === path && thread.blob === blob
-    );
     const isChanged = finding?.draft !== undefined;
 
     if (finding === undefined) {
@@ -146,78 +119,14 @@ export function listRecordStates(params: {
       };
     }
 
-    const left = lines?.get(path)?.left;
-
-    if (left !== undefined && !isBlocked && lines?.get(path)?.blob === blob) {
-      return { isChanged, left, path, state: "draft" };
+    if (blob === undefined) {
+      return { isChanged, path, state: "elsewhere" };
     }
 
-    const open = current.find((thread) => isOpenDraft(thread));
+    const line = lines.get(path);
 
-    if (open !== undefined) {
-      return { blob: open.blob, isChanged, path, state: "sign-off" };
-    }
-
-    return current.some(({ isResolved }) => isResolved)
-      ? { isChanged, path, state: "draft" }
-      : { isChanged, path, state: "elsewhere" };
+    return line?.left !== undefined && !isBlocked && line.blob === blob
+      ? { isChanged, left: line.left, path, state: "draft" }
+      : { blob, isChanged, path, state: "sign-off" };
   });
-}
-
-/**
- * The draft threads as they stand once the run's own actions are done,
- * without reading them back, which could miss a thread GitHub hasn't
- * caught up on.
- *
- * - A posted thread is open, trusted, at its blob; an edited one moves to
- *   its blob and is the bot's own again; a resolved one names no blob.
- */
-export function settleThreads(params: {
-  /** The actions GitHub took. @example `[{ kind: "create", … }]` */
-  actions: readonly ReviewAction[];
-
-  /** The threads before the run. @example `[{ blob: "3b18e51…", … }]` */
-  threads: readonly ReviewThread[];
-}): ReviewThread[] {
-  const { actions, threads } = params;
-  const settled = threads.map((thread) => {
-    for (const action of actions) {
-      if (action.kind === "resolve" && action.threadId === thread.id) {
-        return { ...thread, blob: RESOLVED_BLOB, isResolved: true };
-      }
-
-      if (action.kind === "update" && action.commentId === thread.commentId) {
-        return {
-          ...thread,
-          blob: action.blob,
-          commentBody: action.body,
-          commit: action.commit,
-          editor: undefined,
-        };
-      }
-    }
-
-    return thread;
-  });
-  const posted = actions.flatMap((action) =>
-    action.kind === "create"
-      ? [
-          {
-            blob: action.blob,
-            changedAt: undefined,
-            code: action.finding.code,
-            commentBody: action.body,
-            commentId: 0,
-            commit: action.commit,
-            editor: undefined,
-            id: `${POSTED_ID}:${action.finding.path}`,
-            isResolved: false,
-            path: action.finding.path,
-            threadPath: action.finding.path,
-          },
-        ]
-      : []
-  );
-
-  return [...settled, ...posted];
 }

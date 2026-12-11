@@ -85,32 +85,6 @@ function fakeClient(answers: FakeAnswer[]): {
 }
 
 describe("createGitHubClient", () => {
-  test("posts a file-level comment on the head commit", async () => {
-    // Given - a client
-    const { client, requests } = fakeClient([{ status: 201 }]);
-
-    // When - posting
-    const outcome = await client.createFileComment({
-      body: "hi",
-      path: "kb/a.md",
-    });
-
-    // Then - one POST naming the file and the head
-    expect(outcome).toStrictEqual({ isOk: true, value: undefined });
-
-    expect(requests).toStrictEqual([
-      {
-        body: {
-          body: "hi",
-          commit_id: "head1",
-          path: "kb/a.md",
-          subject_type: "file",
-        },
-        line: "POST https://api.github.com/repos/acme/kb/pulls/5/comments",
-      },
-    ]);
-  });
-
   test("posts a comment on the pull request's conversation", async () => {
     // Given - a client
     const { client, requests } = fakeClient([{ status: 201 }]);
@@ -272,23 +246,6 @@ describe("createGitHubClient", () => {
     });
   });
 
-  test("edits a comment and resolves a thread", async () => {
-    // Given - a client
-    const { client, requests } = fakeClient([{}, { body: { data: {} } }]);
-
-    // When - editing, then resolving
-    await client.updateComment({ body: "new", commentId: 7 });
-    await client.resolveThread("T1");
-
-    // Then - a PATCH, then the mutation with the thread's ID
-    expect(requests.map(({ line }) => line)).toStrictEqual([
-      "PATCH https://api.github.com/repos/acme/kb/pulls/comments/7",
-      "POST https://api.github.com/graphql",
-    ]);
-
-    expect(requests[1]?.body).toMatchObject({ variables: { id: "T1" } });
-  });
-
   test("edits a comment on the conversation", async () => {
     // Given - a client
     const { client, requests } = fakeClient([{}]);
@@ -307,6 +264,39 @@ describe("createGitHubClient", () => {
     ]);
 
     expect(requests[0]?.body).toStrictEqual({ body: "new" });
+  });
+
+  test("lists every page of the conversation's comments, with a missing body and author", async () => {
+    // Given - a full page of comments, then one whose body and author GitHub left out
+    const { client, requests } = fakeClient([
+      {
+        body: Array.from({ length: 100 }, (_, index) => ({
+          body: "Hi.",
+          id: index,
+          node_id: `IC_${index}`,
+          user: { login: "ann" },
+        })),
+      },
+      { body: [{ body: null, id: 178, node_id: "IC_178", user: null }] },
+    ]);
+
+    // When - listing them
+    const comments = await client.listPullComments();
+
+    // Then - 101 comments, the last with an empty body and no login, from two pages
+    expect(comments.isOk && comments.value.length).toBe(101);
+
+    expect(comments.isOk && comments.value.at(-1)).toStrictEqual({
+      body: "",
+      id: 178,
+      login: undefined,
+      nodeId: "IC_178",
+    });
+
+    expect(requests.map(({ line }) => line)).toStrictEqual([
+      "GET https://api.github.com/repos/acme/kb/issues/5/comments?page=1&per_page=100",
+      "GET https://api.github.com/repos/acme/kb/issues/5/comments?page=2&per_page=100",
+    ]);
   });
 
   test("reads the head, and every page of files, skipping one with no blob, and noting one removed", async () => {
@@ -352,42 +342,6 @@ describe("createGitHubClient", () => {
       "GET https://api.github.com/repos/acme/kb/pulls/5/files?page=1&per_page=100",
       "GET https://api.github.com/repos/acme/kb/pulls/5/files?page=2&per_page=100",
     ]);
-  });
-
-  test("reads every page of review threads", async () => {
-    // Given - two pages
-    const page = (nodes: unknown[], cursor?: string): FakeAnswer => ({
-      body: {
-        data: {
-          repository: {
-            pullRequest: {
-              reviewThreads: {
-                nodes,
-                pageInfo: {
-                  endCursor: cursor ?? null,
-                  hasNextPage: cursor !== undefined,
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-    const { client, requests } = fakeClient([
-      page([{ id: "T1" }], "c1"),
-      page([{ id: "T2" }]),
-    ]);
-
-    // When - reading them
-    const threads = await client.readReviewThreads();
-
-    // Then - both nodes, the second page read from the cursor
-    expect(threads).toStrictEqual({
-      isOk: true,
-      value: [{ id: "T1" }, { id: "T2" }],
-    });
-
-    expect(requests[1]?.body).toMatchObject({ variables: { cursor: "c1" } });
   });
 
   test("reads a comment's every page of edit history, newest first", async () => {
@@ -530,21 +484,21 @@ describe("createGitHubClient", () => {
     },
     {
       answers: [{ body: { errors: [{ message: "Bad" }, {}] } }],
-      call: (client: GitHubClient) => client.readReviewThreads(),
+      call: (client: GitHubClient) => client.readObjectIds(["c1:a.ts"]),
       description: "a failed query",
       reason: "GraphQL query failed: Bad; an unknown error",
     },
     {
       answers: [{ body: { errors: [{ message: "Resource not accessible" }] } }],
-      call: (client: GitHubClient) => client.resolveThread("T1"),
+      call: (client: GitHubClient) =>
+        client.createCommit({
+          branch: "topic",
+          expectedHeadOid: "4c2a",
+          files: [],
+          message: "m",
+        }),
       description: "a failed mutation",
       reason: "GraphQL mutation failed: Resource not accessible",
-    },
-    {
-      answers: [{ body: { data: { repository: { pullRequest: null } } } }],
-      call: (client: GitHubClient) => client.readReviewThreads(),
-      description: "an answer without the threads",
-      reason: "GitHub answered without the pull request's review threads",
     },
     {
       answers: [{ body: [{ name: "a.md", sha: "s", type: "file" }] }],

@@ -1,13 +1,18 @@
 import fc from "fast-check";
+import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 
-import { HEAD_COMMIT } from "#test/review";
+import { DRAFT, HEAD_COMMIT, NEW_DRAFT } from "#test/review";
 import { COMMENT_CASE_ARB, PULL_URL, wordCase } from "#test/sign-off-text";
 
 import type { RecordState } from "./sign-off-states.ts";
 
 import { formatCheckboxLine, readTicked } from "./sign-off-checkbox.ts";
-import { readPullUrl, rewriteLeft } from "./sign-off-comment-text.ts";
+import {
+  dropDetails,
+  readPullUrl,
+  rewriteLeft,
+} from "./sign-off-comment-text.ts";
 import {
   formatDraftLine,
   formatHeadLine,
@@ -17,6 +22,28 @@ import { listCandidates } from "./sign-off-plan.ts";
 
 /** The fixed seed and run count of the property. */
 const RUN_OPTIONS = { numRuns: 300, seed: 13 };
+
+/** The comment's link to kb/a.md's file in the diff. */
+const LINK = `[\`kb/a.md\`](${PULL_URL}/files#diff-${createHash("sha256").update("kb/a.md").digest("hex")})`;
+
+/** The comment for many records that need a sign-off, each with facts. */
+function wordMany(count: number): string {
+  const paths = Array.from(
+    { length: count },
+    (_unused, index) => `kb/${String(index).padStart(3, "0")}.md`
+  );
+
+  return wordCase({
+    drafts: paths.map((path) => ({ ...DRAFT, path })),
+    files: new Map(paths.map((path) => [path, "aaaa"])),
+    states: paths.map((path) => ({
+      blob: "aaaa",
+      isChanged: true,
+      path,
+      state: "sign-off" as const,
+    })),
+  });
+}
 
 /** Who left a record, and with which comment. */
 const LEFT_BY = { commentId: 9, login: "ann" };
@@ -278,16 +305,13 @@ describe("wordSignOffComment", () => {
   });
 
   test("offers no checkbox when the only ready record is cut for length", () => {
-    // Given - many drafts, then the one ready record, last
+    // Given - many drafts outside the diff, then the one ready record, last
     const drafts = Array.from({ length: 800 }, (_unused, index) => ({
       isChanged: true,
       path: `kb/draft-${String(index)}.md`,
-      state: "draft" as const,
+      state: "elsewhere" as const,
     }));
-    const files = new Map([
-      ...drafts.map(({ path }): [string, string] => [path, "cccc"]),
-      ["kb/a.md", "aaaa"],
-    ]);
+    const files = new Map([["kb/a.md", "aaaa"]]);
 
     // When - the comment is written
     const body = wordCase({
@@ -320,5 +344,161 @@ describe("wordSignOffComment", () => {
     // Then - only the record's own line reads back
     expect(body.split("\n")).not.toContain(forged);
     expect(read.isOk && [...read.value.lines.keys()]).toStrictEqual([path]);
+  });
+
+  test.each<{
+    /** What the row says. @example "needs a sign-off." */
+    expected: string;
+
+    /** The record's state. @example `{ path: "kb/a.md", … }` */
+    record: RecordState;
+  }>([
+    {
+      expected: "needs a sign-off.",
+      record: {
+        blob: "aaaa",
+        isChanged: false,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    },
+    {
+      expected: "needs a new sign-off.",
+      record: {
+        blob: "aaaa",
+        isChanged: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    },
+    {
+      expected: `left as a draft by \`ann\` ([comment](${PULL_URL}#issuecomment-9)). To sign it off anyway: \`/okf verify kb/a.md\`.`,
+      record: {
+        isChanged: true,
+        left: LEFT_BY,
+        path: "kb/a.md",
+        state: "draft",
+      },
+    },
+    {
+      expected:
+        "not changed by this pull request, so sign it off in a terminal: run `okf verify` and push.",
+      record: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
+    },
+    {
+      expected: "✅ no longer a draft.",
+      record: { isChanged: false, path: "kb/a.md", state: "settled" },
+    },
+    {
+      expected: "no longer in this pull request.",
+      record: { isChanged: false, path: "kb/a.md", state: "removed" },
+    },
+  ])("words a $record.state row: $expected", ({ expected, record }) => {
+    // When - the comment for the record, in the diff
+    const body = wordCase({
+      files: new Map([["kb/a.md", "aaaa"]]),
+      states: [record],
+    });
+
+    // Then - its row, linked into the diff
+    expect(body.split("\n")).toContain(`- ${LINK} · ${expected}`);
+  });
+
+  test("folds each draft's facts under its row, indented, and none for a new one", () => {
+    // Given - a draft signed off before, then one never signed off
+    const drafts = [DRAFT, { ...NEW_DRAFT, path: "kb/b.md" }];
+
+    // When - the comment is written
+    const lines = wordCase({
+      drafts,
+      files: new Map([
+        ["kb/a.md", "aaaa"],
+        ["kb/b.md", "bbbb"],
+      ]),
+      states: [
+        { blob: "aaaa", isChanged: true, path: "kb/a.md", state: "sign-off" },
+        { blob: "bbbb", isChanged: false, path: "kb/b.md", state: "sign-off" },
+      ],
+    }).split("\n");
+    const row = lines.findIndex((line) =>
+      line.endsWith("needs a new sign-off.")
+    );
+
+    // Then - the block under the first row, a blank line after, then the
+    // second row with none
+    expect(lines.slice(row + 1, row + 9)).toStrictEqual([
+      "  <details><summary>Why it needs a sign-off</summary>",
+      "",
+      "  - **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "  - **Marked as changed:** October 3, 2026, 09:05 UTC",
+      "",
+      "  </details>",
+      "",
+      expect.stringMatching(/^- \[`kb\/b\.md`\]\(.*\) · needs a sign-off\.$/u),
+    ]);
+
+    expect(lines[row + 9]).toBe("");
+  });
+
+  test("drops every folded block before it leaves out a row", () => {
+    // When - the comment for records whose rows fit, but not with blocks
+    const body = wordMany(200);
+
+    // Then - every row and line, and no block
+    expect(body.length).toBeLessThanOrEqual(60_000);
+    expect(wordMany(2)).toContain("<details>");
+    expect(body).not.toContain("<details>");
+    expect(body).not.toContain("left out for length");
+    expect(body.match(/ · needs a new sign-off\.$/gmu)).toHaveLength(200);
+    expect(body.match(/^<!-- okf-draft: /gmu)).toHaveLength(200);
+  });
+
+  test("leaves out rows once they don't fit even without blocks", () => {
+    // When - the comment for more records than fit
+    const body = wordMany(400);
+    const rows = body.match(/ · needs a new sign-off\.$/gmu) ?? [];
+
+    // Then - no block, and the rows left out counted, each kept with its line
+    expect(body.length).toBeLessThanOrEqual(60_000);
+    expect(body).not.toContain("<details>");
+
+    expect(body).toContain(
+      `- …and ${String(400 - rows.length)} more, left out for length.`
+    );
+
+    expect(body.match(/^<!-- okf-draft: /gmu)).toHaveLength(rows.length);
+  });
+});
+
+describe("dropDetails", () => {
+  test("drops each folded block and the blank line after it, and nothing else", () => {
+    // Given - two rows with blocks, one ending the list, and one row without
+    const block = [
+      "  <details><summary>Why it needs a sign-off</summary>",
+      "",
+      '  - **Reason:** "why"',
+      "",
+      "  </details>",
+    ];
+    const body = [
+      "- `kb/a.md` · needs a new sign-off.",
+      ...block,
+      "",
+      "- `kb/b.md` · needs a sign-off.",
+      "- `kb/c.md` · needs a new sign-off.",
+      ...block,
+      "**To sign off,** …",
+    ].join("\n");
+
+    // When - dropping them
+    const dropped = dropDetails(body);
+
+    // Then - the rows and the steps alone
+    expect(dropped.split("\n")).toStrictEqual([
+      "- `kb/a.md` · needs a new sign-off.",
+      "- `kb/b.md` · needs a sign-off.",
+      "- `kb/c.md` · needs a new sign-off.",
+      "**To sign off,** …",
+    ]);
   });
 });

@@ -10,14 +10,11 @@ import {
   contentsRoute,
   DISPATCH,
   type FakeAnswer,
-  GRAPHQL,
   HEAD_SHA,
   OBJECT_IDS,
   ONLY_A,
   SHOWN_AT,
   signOffBody,
-  threadNode,
-  threadsAnswer,
   useSignOff,
 } from "#test/sign-off";
 
@@ -250,28 +247,6 @@ describe("runSignOff", () => {
     ]);
   });
 
-  test("skips, for all, a record whose thread was resolved to leave it as a draft", async () => {
-    // Given - the current draft's thread, resolved
-    const routes = {
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({
-            blob: HARNESS.blob("kb/a.md"),
-            isResolved: true,
-            path: "kb/a.md",
-          }),
-        ]),
-      },
-    };
-
-    // When - run for all
-    const code = await HARNESS.run({ routes });
-
-    // Then - nothing signs it
-    expect(HARNESS.commits).toStrictEqual([]);
-    expect(code).toBe(EXIT_CODES.failure);
-  });
-
   test("refuses a draft the sign-off comment lists that the head no longer has", async () => {
     // When - run with the current draft gone from the head
     const code = await HARNESS.run({
@@ -492,7 +467,7 @@ describe("runSignOff's check on cited files", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/a.md` cites `src/x.ts`, which changed after its review comment was written"
+        "- `kb/a.md` cites `src/x.ts`, which changed after the sign-off comment listed it"
       ) as unknown,
     ]);
   });

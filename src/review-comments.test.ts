@@ -2,20 +2,27 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
-import { BLOB, DRAFT, HEAD_COMMIT, reviewThreadNode } from "#test/review";
+import { BLOB, DRAFT, HEAD_COMMIT, NEW_DRAFT } from "#test/review";
+import {
+  EVENT,
+  MAIN_REF,
+  packageJson,
+  postedBody,
+  routes,
+  STATUS,
+  STATUS_ROUTE,
+} from "#test/review-comments-sign-off";
 import {
   API,
   type FakeAnswer,
   HEAD,
   NOW,
   PULLS,
-  threadsPage,
   useReviewRun,
 } from "#test/review-run";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runReviewComments } from "./review-comments.ts";
-import { wordComment } from "./review-wording.ts";
 
 /** The lines each run prints, emptied before each test, and their output. */
 const { data, errors, infos, output } = useOutput();
@@ -23,123 +30,111 @@ const { data, errors, infos, output } = useOutput();
 /** The fake GitHub's runner, and each test's scratch folder. */
 const { folder, runAgainst } = useReviewRun(output);
 
+/** GitHub's answers after the files, up to the status, for a new comment. */
+const POSTED: FakeAnswer[] = [
+  MAIN_REF,
+  packageJson({ jj: "human:jj" }),
+  { body: [] },
+  { body: { id: 10 } },
+  STATUS,
+];
+
+/** The pull request's files: the fabricated record alone, at its blob. */
+const ONE_FILE: FakeAnswer = { body: [{ filename: "kb/a.md", sha: BLOB }] };
+
+/** How a missing event's reason begins. */
+const NO_EVENT = String.raw`^Couldn't read the event at GITHUB_EVENT_PATH:`;
+
+/** How every skip's reason ends. */
+const ANNOTATIONS = String.raw` .*; the drafts stay annotations\.$`;
+
 describe("runReviewComments", () => {
-  test("posts, edits and resolves, reading every page", async () => {
-    // Given - two pages of threads: an old one to edit, then a gone one
+  test("posts the comment and the status, reading every page of files", async () => {
+    // Given - two pages of files, the record on the first
     const answers: FakeAnswer[] = [
       HEAD,
-      threadsPage({
-        cursor: "c1",
-        nodes: [reviewThreadNode({ blob: "bbbb" })],
-      }),
-      threadsPage({
-        nodes: [
-          reviewThreadNode({ id: "T2" }),
-          reviewThreadNode({ id: "T3", login: "someone" }),
-        ],
-      }),
       {
         body: [
+          { filename: "kb/a.md", sha: BLOB },
           ...Array.from({ length: 99 }, (_, index) => ({
-            filename: `x/${index}.md`,
+            filename: `x/${String(index)}.md`,
             sha: "dddd",
           })),
-          { filename: "kb/a.md", sha: "eeee" },
         ],
       },
-      {
-        body: [
-          { filename: "kb/b.md", sha: BLOB },
-          { filename: "kb/big.md", sha: null },
-        ],
-      },
-      { body: {} },
-      { body: { id: 9 } },
-      { body: {} },
-      { body: { data: {} } },
+      { body: [{ filename: "kb/big.md", sha: null }] },
+      ...POSTED,
     ];
-    const drafts = [DRAFT, { ...DRAFT, path: "kb/b.md" }];
 
     // When - running
-    const { code, requests } = await runAgainst({ answers, drafts });
+    const { code, requests } = await runAgainst({ answers, event: EVENT });
 
-    // Then - one edit, one new comment, one release and resolve
+    // Then - no review comment or thread: the comment and the status alone
     expect(code).toBe(EXIT_CODES.ok);
     expect(errors).toStrictEqual([]);
+    expect(data).toStrictEqual([]);
 
-    expect(infos).toStrictEqual([
-      "1 posted, 1 edited, 1 resolved, 0 annotated.",
-    ]);
-
-    expect(
-      requests.map(({ method, url }) => `${method} ${url.replace(API, "")}`)
-    ).toStrictEqual([
+    expect(routes(requests)).toStrictEqual([
       "GET /repos/acme/kb/pulls/5",
-      "POST /graphql",
-      "POST /graphql",
       "GET /repos/acme/kb/pulls/5/files?page=1&per_page=100",
       "GET /repos/acme/kb/pulls/5/files?page=2&per_page=100",
-      "PATCH /repos/acme/kb/pulls/comments/7",
-      "POST /repos/acme/kb/pulls/5/comments",
-      "PATCH /repos/acme/kb/pulls/comments/7",
-      "POST /graphql",
+      "GET /repos/acme/kb/git/ref/heads%2Fmain",
+      "GET /repos/acme/kb/contents/package.json?ref=0f1e2d3c",
+      "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
+      "POST /repos/acme/kb/issues/5/comments",
+      STATUS_ROUTE,
     ]);
 
-    expect(requests[2]?.body).toMatchObject({ variables: { cursor: "c1" } });
+    expect(postedBody(requests)).toContain(" · needs a new sign-off.\n");
 
-    expect(requests[6]?.body).toStrictEqual({
-      body: wordComment({
-        blob: BLOB,
-        commit: HEAD_COMMIT,
-        finding: drafts[1] ?? DRAFT,
-      }),
-      commit_id: HEAD_COMMIT,
-      path: "kb/b.md",
-      subject_type: "file",
-    });
-
-    expect(requests[8]?.body).toMatchObject({ variables: { id: "T1" } });
+    expect(infos).toStrictEqual([
+      "Posted the sign-off comment.",
+      "Posted OKF drafts: 1 draft waits for a sign-off or /okf leave-draft.",
+    ]);
   });
 
-  test("words a draft whose facts aren't all there as never signed off", async () => {
-    // Given - a draft whose facts name no signer
-    const drafts = [{ ...DRAFT, draft: { changedAt: "2026-10-03T09:05:00Z" } }];
-    const answers: FakeAnswer[] = [
-      HEAD,
-      threadsPage({ nodes: [] }),
-      { body: [{ filename: "kb/a.md", sha: BLOB }] },
-      { body: { id: 9 } },
-    ];
-
-    // When - running
-    const { requests } = await runAgainst({ answers, drafts });
-
-    // Then - the comment asks for a first sign-off
-    expect(requests[3]?.body).toMatchObject({
-      body: expect.stringContaining(
-        "> **Draft record: needs a sign-off** ·"
-      ) as unknown,
+  test("offers the checkbox with --sign-off-checkbox alone", async () => {
+    // When - running with the checkbox
+    const { requests } = await runAgainst({
+      answers: [HEAD, ONE_FILE, ...POSTED],
+      event: EVENT,
+      hasCheckbox: true,
     });
+
+    // Then - the comment holds the unticked box
+    expect(postedBody(requests)).toContain("\n- [ ] ");
+  });
+
+  test("folds no facts under a draft never signed off", async () => {
+    // When - running on a draft with no facts
+    const { requests } = await runAgainst({
+      answers: [HEAD, ONE_FILE, ...POSTED],
+      drafts: [NEW_DRAFT],
+      event: EVENT,
+    });
+
+    // Then - its row asks for a first sign-off, with no block
+    expect(postedBody(requests)).toContain(" · needs a sign-off.\n");
+    expect(postedBody(requests)).not.toContain("<details>");
   });
 
   test("reads GitHub's URLs from the environment", async () => {
     // Given - an enterprise host
-    const env = {
-      GITHUB_API_URL: "https://ghe.test/api/v3",
-    };
+    const env = { GITHUB_API_URL: "https://ghe.test/api/v3" };
 
-    // When - running with no drafts
+    // When - running with no drafts, and no default branch to read
     const { requests } = await runAgainst({
-      answers: [HEAD, threadsPage({ nodes: [] }), { body: [] }],
+      answers: [HEAD, { body: [] }, { body: [] }, STATUS],
       drafts: [],
       env,
     });
 
-    // Then - both hosts used
+    // Then - every request on that host
     expect(requests.map(({ url }) => url)).toStrictEqual([
       "https://ghe.test/api/v3/repos/acme/kb/pulls/5",
-      "https://ghe.test/api/graphql",
       "https://ghe.test/api/v3/repos/acme/kb/pulls/5/files?page=1&per_page=100",
+      "https://ghe.test/api/v3/repos/acme/kb/issues/5/comments?page=1&per_page=100",
+      `https://ghe.test/api/v3/repos/acme/kb/statuses/${HEAD_COMMIT}`,
     ]);
   });
 
@@ -170,14 +165,13 @@ describe("runReviewComments", () => {
       ];
       const answers: FakeAnswer[] = [
         HEAD,
-        threadsPage({ nodes: [] }),
         {
           body: [
             { filename: "kb/a.md", sha: BLOB },
             { filename: "src/a.ts", sha: "cccc", status },
           ],
         },
-        { body: { id: 9 } },
+        ...POSTED,
       ];
 
       // When - running
@@ -185,122 +179,52 @@ describe("runReviewComments", () => {
         answers,
         drafts,
         env: { GITHUB_SERVER_URL: serverUrl },
+        event: EVENT,
       });
 
-      // Then - the source linked by its path's SHA-256, the other dropped
-      expect(requests[3]?.body).toMatchObject({
-        body: expect.stringContaining(
-          `- **Record text:** unchanged since the base branch; [\`src/a.ts\`](${host}/acme/kb/pull/5/files#diff-072fc23b941d05af2383888f292b78e406e0e82a4a3f8ee698113dd9bcc79e5f), which the record cites, changed on this branch`
-        ) as unknown,
-      });
+      // Then - the source linked by its path's SHA-256, the other dropped,
+      // in the block under the row
+      expect(postedBody(requests)).toContain(
+        `\n  - **Text:** same as the base branch, but [\`src/a.ts\`](${host}/acme/kb/pull/5/files#diff-072fc23b941d05af2383888f292b78e406e0e82a4a3f8ee698113dd9bcc79e5f), which it cites, changed here\n`
+      );
     }
   );
 
-  test("annotates a draft whose comment GitHub refuses", async () => {
-    // Given - a refused comment
-    const answers: FakeAnswer[] = [
-      HEAD,
-      threadsPage({ nodes: [] }),
-      { body: [{ filename: "kb/a.md", sha: BLOB }] },
-      { body: { message: "Validation Failed" }, status: 422 },
-    ];
-
-    // When - running
-    const { code } = await runAgainst({ answers });
-
-    // Then - why, and the annotation
-    expect(code).toBe(EXIT_CODES.ok);
-
-    expect(errors).toStrictEqual([
-      `Couldn't post a review comment on kb/a.md, so it's an annotation instead: POST ${PULLS}/5/comments answered 422: Validation Failed`,
-    ]);
-
-    expect(data).toStrictEqual([
-      expect.stringMatching(
-        /^::notice file=kb\/a\.md,line=3,title=T001 draft::/u
-      ),
-    ]);
-  });
-
-  test("annotates a draft whose edit GitHub refuses", async () => {
-    // Given - an open thread for an older blob, whose edit fails
-    const answers: FakeAnswer[] = [
-      HEAD,
-      threadsPage({ nodes: [reviewThreadNode({ blob: "bbbb" })] }),
-      { body: [{ filename: "kb/a.md", sha: BLOB }] },
-      { status: 404 },
-    ];
-
-    // When - running
-    await runAgainst({ answers });
-
-    // Then - why, and the annotation
-    expect(errors).toStrictEqual([
-      `Couldn't post a review comment on kb/a.md, so it's an annotation instead: PATCH ${PULLS}/comments/7 answered 404`,
-    ]);
-
-    expect(data).toHaveLength(1);
-  });
-
-  test("annotates a draft outside the diff", async () => {
+  test("posts no comment for a draft outside the diff", async () => {
     // When - the pull request doesn't change the record
-    await runAgainst({
-      answers: [HEAD, threadsPage({ nodes: [] }), { body: [] }],
+    const { requests } = await runAgainst({
+      answers: [
+        HEAD,
+        { body: [] },
+        MAIN_REF,
+        packageJson({}),
+        { body: [] },
+        STATUS,
+      ],
+      event: EVENT,
     });
 
-    // Then - the annotation alone
+    // Then - no comment, and nothing waits
     expect(errors).toStrictEqual([]);
-    expect(data).toHaveLength(1);
 
-    expect(infos).toStrictEqual([
-      "0 posted, 0 edited, 0 resolved, 1 annotated.",
+    expect(routes(requests).slice(-2)).toStrictEqual([
+      "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
+      STATUS_ROUTE,
     ]);
+
+    expect(requests.at(-1)?.body).toMatchObject({ state: "success" });
   });
 
   test.each([
     {
-      answers: [
-        HEAD,
-        threadsPage({ nodes: [reviewThreadNode({})] }),
-        { body: [] },
-        { status: 500 },
-      ],
-      description: "the edit that releases it fails",
-      reason: `PATCH ${PULLS}/comments/7 answered 500`,
-    },
-    {
-      answers: [
-        HEAD,
-        threadsPage({ nodes: [reviewThreadNode({})] }),
-        { body: [] },
-        {},
-        { body: { errors: [{ message: "Resource not accessible" }] } },
-      ],
-      description: "GitHub refuses to resolve it",
-      reason: "GraphQL mutation failed: Resource not accessible",
-    },
-  ])("says so when $description", async ({ answers, reason }) => {
-    // When - a gone draft's thread can't be resolved
-    const { code } = await runAgainst({ answers, drafts: [] });
-
-    // Then - why, and still a pass
-    expect(code).toBe(EXIT_CODES.ok);
-
-    expect(errors).toStrictEqual([
-      `Couldn't resolve the review thread on kb/a.md: ${reason}`,
-    ]);
-  });
-
-  test.each([
-    {
-      answers: [HEAD, new Error("socket hang up")],
+      answers: [new Error("socket hang up")],
       description: "a network failure",
-      reason: `POST ${API}/graphql failed: socket hang up`,
+      reason: `GET ${PULLS}/5 failed: socket hang up`,
     },
     {
-      answers: [HEAD, { body: { message: "Bad credentials" }, status: 401 }],
-      description: "a refused query",
-      reason: `POST ${API}/graphql answered 401: Bad credentials`,
+      answers: [{ body: { message: "Bad credentials" }, status: 401 }],
+      description: "a refused read",
+      reason: `GET ${PULLS}/5 answered 401: Bad credentials`,
     },
     {
       answers: [{ body: "<html>Bad gateway</html>", status: 502 }],
@@ -308,83 +232,76 @@ describe("runReviewComments", () => {
       reason: `GET ${PULLS}/5 answered 502`,
     },
     {
-      answers: [{ body: { head: { sha: "head2" } } }],
-      description: "a head that moved on",
-      reason: `The pull request's head moved on from ${HEAD_COMMIT}, so a newer run posts its drafts`,
-    },
-    {
-      answers: [
-        HEAD,
-        { body: { data: { repository: { pullRequest: null } } } },
-      ],
-      description: "an answer without the threads",
-      reason: "GitHub answered without the pull request's review threads",
-    },
-    {
-      answers: [HEAD, { body: { errors: [{}] } }],
-      description: "a GraphQL error with no message",
-      reason: "GraphQL query failed: an unknown error",
-    },
-    {
-      answers: [HEAD, threadsPage({ nodes: [] }), { status: 403 }],
+      answers: [HEAD, { status: 403 }],
       description: "files it can't list",
       reason: `GET ${PULLS}/5/files?page=1&per_page=100 answered 403`,
     },
-  ])("annotates every draft on $description", async ({ answers, reason }) => {
-    // When - the pull request can't be read
-    const { code } = await runAgainst({ answers });
+  ])(
+    "posts an error status and says why on $description",
+    async ({ answers, reason }) => {
+      // When - the pull request can't be read
+      const { code, requests } = await runAgainst({
+        answers: [...answers, STATUS],
+      });
 
-    // Then - why, and the annotation
+      // Then - why, and the status says the run couldn't check
+      expect(code).toBe(EXIT_CODES.ok);
+      expect(errors).toStrictEqual([`${reason}; the drafts stay annotations.`]);
+      expect(requests.at(-1)?.body).toMatchObject({ state: "error" });
+    }
+  );
+
+  test("posts nothing when the head moved on", async () => {
+    // When - the pull request's head is another commit
+    const { code, requests } = await runAgainst({
+      answers: [{ body: { head: { sha: "head2" } } }],
+    });
+
+    // Then - why, and no status, which the newer run posts
     expect(code).toBe(EXIT_CODES.ok);
+    expect(routes(requests)).toStrictEqual([`GET ${PULLS.replace(API, "")}/5`]);
 
     expect(errors).toStrictEqual([
-      typeof reason === "string"
-        ? `${reason}; each draft is an annotation instead.`
-        : reason,
+      `The pull request's head moved on from ${HEAD_COMMIT}, so a newer run lists its drafts; the drafts stay annotations.`,
     ]);
-
-    expect(data).toHaveLength(1);
   });
-
-  const failure = String.raw`^Couldn't read the event at GITHUB_EVENT_PATH:`;
-  const fallback = String.raw` .*; each draft is an annotation instead\.$`;
 
   test.each([
     {
       description: "no token",
       env: { GITHUB_TOKEN: undefined },
       reason:
-        "GITHUB_TOKEN and GITHUB_REPOSITORY must be set; each draft is an annotation instead.",
+        "GITHUB_TOKEN and GITHUB_REPOSITORY must be set; the drafts stay annotations.",
     },
     {
       description: "no repository",
       env: { GITHUB_REPOSITORY: undefined },
       reason:
-        "GITHUB_TOKEN and GITHUB_REPOSITORY must be set; each draft is an annotation instead.",
+        "GITHUB_TOKEN and GITHUB_REPOSITORY must be set; the drafts stay annotations.",
     },
     {
       description: "no event",
       env: { GITHUB_EVENT_PATH: undefined },
       reason: expect.stringMatching(
-        new RegExp(String.raw`${failure}${fallback}`, "u")
+        new RegExp(String.raw`${NO_EVENT}${ANNOTATIONS}`, "u")
       ) as unknown,
     },
     {
       description: "an event for no pull request",
       env: {},
       event: { push: {} },
-      reason:
-        "The run isn't for a pull request; each draft is an annotation instead.",
+      reason: "The run isn't for a pull request; the drafts stay annotations.",
     },
-  ])("annotates every draft with $description", async (row) => {
+  ])("says why and posts nothing with $description", async (row) => {
     // When - the run can't reach the pull request
-    const { requests } = await runAgainst({
+    const { code, requests } = await runAgainst({
       answers: [],
       env: row.env,
       event: row.event,
     });
 
     // Then - no request, and why
+    expect(code).toBe(EXIT_CODES.ok);
     expect(requests).toStrictEqual([]);
     expect(errors).toStrictEqual([row.reason]);
   });
@@ -408,12 +325,10 @@ describe("runReviewComments", () => {
   test("fails on a drafts file it can't read", async () => {
     // When - naming a file that doesn't exist
     const code = await runReviewComments({
-      canReplyInThread: false,
       draftsFile: path.join(folder(), "missing.json"),
       env: {},
       fetch: () => Promise.reject(new Error("unused")),
       hasCheckbox: false,
-      isSignOffComment: false,
       now: NOW,
       output,
     });

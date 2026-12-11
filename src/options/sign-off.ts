@@ -28,37 +28,23 @@ commit through GitHub's API, with no checkout.
   - an edit that does anything else, or of another comment, does
     nothing, and the run reacts to nothing.
 
-- Or with a reply in a draft's review thread whose first line is
-  /okf verify alone, which a relay workflow's run hands on:
-  - it answers each of the person's replies in okf-check.yml's
-    threads, unedited, shown in the ten minutes before the relay's run
-    was created, that it hasn't reacted to yet;
-  - each reply asks for its own thread's record alone, and one that
-    names records is refused.
-
 - It signs a record only when:
   - the person has write access, and okf.signers on the default
     branch maps their login, whatever its case, to the actor they
     sign as;
   - the run started from the default branch, and is a first attempt,
-    not a re-run, a comment's sender is its author, and a relay run
-    is a first attempt that its actor started;
+    not a re-run, and a comment's sender is its author;
   - the pull request is open, and its branch is in this repo;
-  - the sign-off comment from okf-check.yml's sign-off-comment, which
+  - the sign-off comment from okf-check.yml's review-comments, which
     no one but the bot ever edited, but to tick or untick its checkbox,
     lists the record on a hidden line naming its text at the head,
     shown unbroken since before the second the run started, or the
-    command's comment or reply was posted, or the checkbox was ticked;
-  - for a reply, its own thread is also an open draft review comment
-    at that text, edited by no one but the bot, posted or last edited
-    before the reply;
-  - no review thread at that text was resolved to leave it as a draft,
-    which all skips;
-  - all also skips a record /okf leave-draft left, while naming one
+    command's comment was posted, or the checkbox was ticked;
+  - all skips a record /okf leave-draft left, while naming one
     signs it, unless it was left at or after the second they asked.
 
-- It refuses every other record, and says why on the pull request, or
-  in a reply's own thread, as it does for all when the sign-off comment
+- It refuses every other record, and says why on the pull request,
+  as it does for all when the sign-off comment
   lists nothing ready, or there's no sign-off comment;
   before the signer is checked, it only prints why, so no one else
   can make it comment.
@@ -82,17 +68,12 @@ commit through GitHub's API, with no checkout.
   - a record whose line already says left counts as left, it still
     posts the status, and nothing is committed.
 
-- A reply of /okf leave-draft alone, in a draft's review thread, still
-  replies in each open draft review comment on its record with a note
-  naming the person, then resolves it, and posts no status.
-
 - A comment's run reacts to it once the signer is checked: thumbs up
-  when every record asked for was done, thumbs down otherwise. A relay
-  run reacts to each reply the same way, for its own record.
+  when every record asked for was done, thumbs down otherwise.
 
 - Any other event, a comment that isn't a new command on a pull
-  request, an edit that doesn't leave the sign-off comment's checkbox
-  ticked, or a relay run with no new reply that asks, does nothing.
+  request, or an edit that doesn't leave the sign-off comment's
+  checkbox ticked, does nothing.
 
 It runs in GitHub Actions:
 
@@ -100,9 +81,9 @@ It runs in GitHub Actions:
   GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_RUN_ID and
   GITHUB_RUN_ATTEMPT, and OKF_ACTIONS_TOKEN for /okf leave-draft.
 
-- The token needs contents: write to read the records, commit and
-  resolve review comments, pull-requests: write to comment, reply and
-  react, and actions: read to see when a manual run started. A GitHub
+- The token needs contents: write to read the records and commit,
+  pull-requests: write to comment and react, and actions: read to see
+  when a manual run started. A GitHub
   App's token, since a commit made with GITHUB_TOKEN starts no
   workflow.
 

@@ -5,11 +5,13 @@
  *
  * - Each case is the record states a comments job writes the comment from,
  *   and the changed files' blobs, as the job would see them: a record that
- *   needs a sign-off is in the diff at its blob, as its review thread is.
+ *   needs a sign-off is in the diff at its blob, as `listRecordStates`
+ *   puts it.
  */
 import fc from "fast-check";
 import { DateTime } from "luxon";
 
+import type { CheckFinding } from "../src/check-engine.ts";
 import type { RecordState } from "../src/sign-off-states.ts";
 
 import { wordSignOffComment } from "../src/sign-off-comment-text.ts";
@@ -38,13 +40,10 @@ const RECORD_ARB = fc.record({
   blob: fc.stringMatching(/^[0-9a-f]{4}$/u),
   isChanged: fc.boolean(),
   isInDiff: fc.boolean(),
-  left: fc.option(
-    fc.record({
-      commentId: fc.integer({ max: 999_999, min: 1 }),
-      login: fc.constantFrom("ann", "jj", "mona_acme", "renovate[bot]"),
-    }),
-    { nil: undefined }
-  ),
+  left: fc.record({
+    commentId: fc.integer({ max: 999_999, min: 1 }),
+    login: fc.constantFrom("ann", "jj", "mona_acme", "renovate[bot]"),
+  }),
   state: fc.constantFrom(
     "draft",
     "elsewhere",
@@ -71,9 +70,7 @@ export const COMMENT_CASE_ARB: fc.Arbitrary<CommentCase> = fc
 
       switch (record.state) {
         case "draft": {
-          return record.left === undefined
-            ? { ...base, state: "draft" }
-            : { ...base, left: { ...record.left }, state: "draft" };
+          return { ...base, left: { ...record.left }, state: "draft" };
         }
 
         case "sign-off": {
@@ -98,6 +95,13 @@ export function wordCase(
     /** The head the comment is as of. @example "4c2a9f0e…" */
     commitId?: string;
 
+    /**
+     * The drafts `okf check` reported, whose facts each row folds under it.
+     *
+     * @example `[{ code: "T001", path: "kb/a.md", … }]`
+     */
+    drafts?: readonly CheckFinding[];
+
     /** Whether to offer the checkbox. @example true */
     hasCheckbox?: boolean;
 
@@ -110,6 +114,7 @@ export function wordCase(
 ): string {
   const {
     commitId = HEAD_COMMIT,
+    drafts = [],
     hasCheckbox = false,
     isBlocked = false,
     signers = ["jj"],
@@ -117,6 +122,7 @@ export function wordCase(
 
   return wordSignOffComment({
     commitId,
+    drafts,
     files: params.files,
     hasCheckbox,
     isBlocked,
