@@ -1,83 +1,84 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  COMMENT_URL,
-  commentEvent,
+  COMMENT_PAGE,
+  EDITED_AT,
+  HARNESS,
+  leave,
+  liveComment,
+  onlyA,
+  ready,
+} from "#test/leave-draft";
+import {
   COMMENTS,
   contentsRoute,
-  type FakeAnswer,
-  GRAPHQL,
   HEAD_SHA,
+  HISTORY,
+  historyAnswer,
   PULL,
-  REPLY,
-  RESOLVE,
-  threadNode,
-  threadsAnswer,
-  useSignOff,
+  PULL_COMMENTS,
 } from "#test/sign-off";
+import { PULL_URL } from "#test/sign-off-text";
 
-import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
-
-/** The fake GitHub each test runs against. */
-const HARNESS = useSignOff();
-
-/** A comment run's environment. */
-const COMMENT_ENV = { GITHUB_EVENT_NAME: "issue_comment" };
-
-/** The reply a run posts for `jj`, by the comment `COMMENT_URL`. */
-const REPLY_TEXT = [
-  `📝 Leaving this record as a draft on purpose, as \`jj\` asked in [this comment](${COMMENT_URL}).`,
-  "",
-  "The list of drafts on the conversation, if there is one, shows it after the next CI run.",
-].join("\n");
-
-/** Run a `/okf leave-draft` comment, over the given routes. */
-function leave(params: {
-  /** The comment's text. @example "/okf leave-draft all" */
-  body: string;
-
-  /** The event, when not a plain comment's. @example `commentEvent(…)` */
-  event?: unknown;
-
-  /** Answers by route, over the defaults. @example `{}` */
-  routes?: Record<string, FakeAnswer>;
-}): Promise<ExitCode> {
-  const { body, event = commentEvent({ body }), routes = {} } = params;
-
-  return HARNESS.run({ env: COMMENT_ENV, event, routes });
-}
-
-/** The threads route, answering with the given nodes. */
-function threads(...nodes: unknown[]): Record<string, FakeAnswer> {
-  return { [GRAPHQL]: { body: threadsAnswer(nodes) } };
-}
+import { EXIT_CODES } from "./exit-codes.ts";
+import { leaveChecked, NO_ACTIONS_TOKEN } from "./leave-draft.ts";
+import { NO_COMMENT } from "./sign-off-anchors.ts";
+import { EDITED_COMMENT } from "./sign-off-history.ts";
 
 describe("runSignOff, for /okf leave-draft", () => {
-  test("replies in a record's thread and resolves it, reacting with a thumbs up", async () => {
+  test("marks a record left in the sign-off comment, and posts the count", async () => {
+    // Given - two records that need a sign-off
+    const comment = liveComment({});
+
     // When - the signer leaves kb/a.md
-    const code = await leave({ body: "/okf leave-draft kb/a.md" });
+    const code = await leave({ body: "/okf leave-draft kb/a.md", comment });
 
-    // Then - one reply naming them, the thread resolved, nothing committed
+    // Then - one edit marking it left by the asking comment, and the count of the other
     expect(code).toBe(EXIT_CODES.ok);
+    expect(comment.edits).toHaveLength(1);
 
-    expect(HARNESS.replies).toStrictEqual([
-      { body: REPLY_TEXT, threadId: "T-kb/a.md" },
+    expect(comment.edits[0]).toContain(
+      `<!-- okf-draft: kb%2Fa.md ${HARNESS.blob("kb/a.md")} ${HEAD_SHA} left jj 9 -->`
+    );
+
+    expect(comment.edits[0]).toContain(
+      `left as a draft by \`jj\` in [this comment](${PULL_URL}#issuecomment-9).`
+    );
+
+    expect(comment.statuses).toStrictEqual([
+      {
+        context: "OKF drafts",
+        description: "1 draft waits for a sign-off or /okf leave-draft.",
+        state: "failure",
+        target_url: COMMENT_PAGE,
+      },
     ]);
 
-    expect(HARNESS.resolved).toStrictEqual(["T-kb/a.md"]);
     expect(HARNESS.commits).toStrictEqual([]);
     expect(HARNESS.comments).toStrictEqual([]);
     expect(HARNESS.reactions).toStrictEqual(["+1"]);
-    expect(HARNESS.infos).toStrictEqual(["1 left as drafts for jj, 0 not."]);
+
+    expect(HARNESS.infos).toStrictEqual([
+      "Posted OKF drafts: 1 draft waits for a sign-off or /okf leave-draft.",
+      "1 left as drafts for jj, 0 not.",
+    ]);
   });
 
   test("leaves part of all, saying on the pull request what it didn't", async () => {
-    // When - all is asked for, with kb/b.md outdated
-    const code = await leave({ body: "/okf leave-draft all" });
+    // Given - kb/b.md's line names a blob the head no longer has
+    const comment = liveComment({
+      states: [
+        ready("kb/a.md"),
+        { blob: "eeee", isChanged: false, path: "kb/b.md", state: "sign-off" },
+      ],
+    });
+
+    // When - all is asked for
+    const code = await leave({ body: "/okf leave-draft all", comment });
 
     // Then - kb/a.md left, the refusal posted, and a thumbs down
     expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.resolved).toStrictEqual(["T-kb/a.md"]);
+    expect(comment.edits).toHaveLength(1);
 
     expect(HARNESS.comments).toStrictEqual([
       [
@@ -89,73 +90,94 @@ describe("runSignOff, for /okf leave-draft", () => {
         "",
         "Not left as drafts:",
         "",
-        "- `kb/b.md` changed after its review comment was posted; try again once the OKF check on the latest commit has run.",
+        "- `kb/b.md` changed after the sign-off comment listed it; try again once the OKF check on the latest commit has run.",
       ].join("\n"),
     ]);
 
     expect(HARNESS.reactions).toStrictEqual(["-1"]);
   });
 
-  test("only resolves a thread that already holds the note", async () => {
-    // Given - kb/a.md's thread, replied in by a run that couldn't resolve it
-    const routes = threads(
-      threadNode({
-        blob: HARNESS.blob("kb/a.md"),
-        lastBody: REPLY_TEXT,
-        path: "kb/a.md",
-      })
-    );
+  test.each([
+    {
+      body: () =>
+        onlyA().replace(
+          "## 📝 Draft records\n",
+          `## 📝 Draft records\n\n${"x".repeat(66_000)}\n`
+        ),
+      description: "the comment would grow past what GitHub takes",
+      editAnswer: undefined,
+      reason:
+        "couldn't be marked in the sign-off comment, which would grow past what GitHub takes; leave fewer records at once.",
+    },
+    {
+      body: () => onlyA().replace("needs a sign-off", "needs a look"),
+      description: "the comment's row isn't as the check wrote it",
+      editAnswer: undefined,
+      reason:
+        "couldn't be marked in the sign-off comment, which isn't as the OKF check wrote it; post the command again once the OKF check has run again.",
+    },
+    {
+      body: () => onlyA(),
+      description: "GitHub refuses the edit",
+      editAnswer: { status: 500 },
+      reason: "couldn't be marked in the sign-off comment: ",
+    },
+  ])(
+    "leaves nothing when $description",
+    async ({ body, editAnswer, reason }) => {
+      // Given - the comment
+      const comment = liveComment({
+        body: body(),
+        ...(editAnswer === undefined ? {} : { editAnswer }),
+      });
 
-    // When - the signer asks again
-    const code = await leave({ body: "/okf leave-draft kb/a.md", routes });
+      // When - kb/a.md is asked for
+      const code = await leave({ body: "/okf leave-draft kb/a.md", comment });
 
-    // Then - no second reply, and the thread resolved
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.replies).toStrictEqual([]);
-    expect(HARNESS.resolved).toStrictEqual(["T-kb/a.md"]);
-  });
+      // Then - not left, no status, and why
+      expect(code).toBe(EXIT_CODES.failure);
+      expect(comment.edits).toStrictEqual([]);
+      expect(comment.statuses).toStrictEqual([]);
+      expect(HARNESS.comments[0]).toContain(`- \`kb/a.md\` ${reason}`);
+      expect(HARNESS.reactions).toStrictEqual(["-1"]);
+    }
+  );
 
-  test("counts a record already left as done, touching nothing", async () => {
-    // Given - kb/a.md's thread at its blob, resolved
-    const routes = threads(
-      threadNode({
-        blob: HARNESS.blob("kb/a.md"),
-        isResolved: true,
-        path: "kb/a.md",
-      })
-    );
+  test.each([
+    {
+      comment: () =>
+        liveComment({
+          revisions: [
+            {
+              diff: onlyA(),
+              editedAt: EDITED_AT,
+              editor: { login: "github-actions" },
+            },
+          ],
+          states: [ready("kb/a.md")],
+        }),
+      description: "a line shown after the person asked",
+      reason:
+        "was listed in the sign-off comment after you asked, so read it, then post the command again.",
+    },
+    {
+      comment: () => liveComment({ isBlocked: true }),
+      description: "a record in a repo that blocks drafts",
+      reason:
+        "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; sign it off instead.",
+    },
+  ])("refuses $description", async ({ comment: make, reason }) => {
+    // Given - the comment
+    const comment = make();
 
-    // When - the signer asks for it
-    const code = await leave({ body: "/okf leave-draft kb/a.md", routes });
+    // When - kb/a.md is asked for
+    const code = await leave({ body: "/okf leave-draft kb/a.md", comment });
 
-    // Then - left, with no call to GitHub's threads
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.replies).toStrictEqual([]);
-    expect(HARNESS.resolved).toStrictEqual([]);
-    expect(HARNESS.reactions).toStrictEqual(["+1"]);
-  });
-
-  test("says on the conversation when the event gives no link to the comment", async () => {
-    // Given - a comment whose event has no page
-    const event = commentEvent({
-      body: "/okf leave-draft kb/a.md",
-      overrides: {
-        comment: {
-          body: "/okf leave-draft kb/a.md",
-          created_at: "2026-11-30T12:00:00Z",
-          id: 9,
-          user: { id: 42, login: "jj" },
-        },
-      },
-    });
-
-    // When - the signer asks
-    await leave({ body: "", event });
-
-    // Then - the reply says where without a link
-    expect(HARNESS.replies[0]?.body).toContain(
-      "as `jj` asked on the conversation."
-    );
+    // Then - refused, with no edit or status
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(comment.edits).toStrictEqual([]);
+    expect(comment.statuses).toStrictEqual([]);
+    expect(HARNESS.comments[0]).toContain(`- \`kb/a.md\` ${reason}`);
   });
 
   test.each([
@@ -163,7 +185,6 @@ describe("runSignOff, for /okf leave-draft", () => {
       body: "/okf leave-draft",
       description: "no records",
       reason: "Name the records, or all.",
-      routes: {},
     },
     {
       body: "/okf leave-draft all",
@@ -184,18 +205,48 @@ describe("runSignOff, for /okf leave-draft", () => {
     },
     {
       body: "/okf leave-draft all",
-      description: "no open draft review comment",
+      description: "a run with no workflow token",
+      env: { OKF_ACTIONS_TOKEN: "" },
+      reason: NO_ACTIONS_TOKEN,
+    },
+    {
+      body: "/okf leave-draft all",
+      description: "a pull request with no sign-off comment",
+      reason: NO_COMMENT,
+      routes: { [PULL_COMMENTS]: { body: [] } },
+    },
+    {
+      body: "/okf leave-draft all",
+      description: "a sign-off comment someone else edited",
+      reason: EDITED_COMMENT,
+      routes: {
+        [HISTORY]: historyAnswer({ author: "ann", body: onlyA() }),
+      },
+    },
+    {
+      body: "/okf leave-draft all",
+      comment: () => liveComment({ commitId: "f".repeat(40) }),
+      description: "a sign-off comment as of an older head",
       reason:
-        "The pull request has no open draft review comment, so there's nothing to leave as a draft.",
-      routes: threads(),
+        "The sign-off comment lists the drafts as of an older commit than the pull request's head, so nothing was left as a draft; post the command again once the OKF check on the latest commit has run, or re-run that check if it already has.",
+    },
+    {
+      body: "/okf leave-draft all",
+      comment: () => liveComment({ states: [] }),
+      description: "a sign-off comment with no draft ready",
+      reason:
+        "The sign-off comment lists no draft ready to leave, so there's nothing to leave as a draft.",
     },
   ])(
     "refuses $description on the pull request",
-    async ({ body, reason, routes }) => {
-      // When - the signer posts the command
-      const code = await leave({ body, routes });
+    async ({ body, comment: make, env = {}, reason, routes = {} }) => {
+      // Given - the comment
+      const comment = make?.() ?? liveComment({});
 
-      // Then - why, posted and printed, with a thumbs down
+      // When - the signer posts the command
+      const code = await leave({ body, comment, env, routes });
+
+      // Then - why, posted and printed, with a thumbs down and no edit
       expect(code).toBe(EXIT_CODES.failure);
 
       expect(HARNESS.comments).toStrictEqual([
@@ -204,22 +255,22 @@ describe("runSignOff, for /okf leave-draft", () => {
 
       expect(HARNESS.errors).toStrictEqual([reason]);
       expect(HARNESS.reactions).toStrictEqual(["-1"]);
-      expect(HARNESS.resolved).toStrictEqual([]);
+      expect(comment.edits).toStrictEqual([]);
     }
   );
 
-  test("refuses when the review threads can't be read", async () => {
-    // When - GitHub fails the threads query
+  test("refuses when the conversation can't be read", async () => {
+    // When - GitHub fails the conversation
     const code = await leave({
       body: "/okf leave-draft all",
-      routes: { [GRAPHQL]: { status: 500 } },
+      routes: { [PULL_COMMENTS]: { status: 500 } },
     });
 
     // Then - why, posted
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(HARNESS.comments[0]).toContain(
-      "refused. Couldn't read the review threads: "
+      "refused. Couldn't read the sign-off comment: "
     );
   });
 
@@ -232,54 +283,95 @@ describe("runSignOff, for /okf leave-draft", () => {
       },
     });
 
-    // Then - refused, with nothing resolved
+    // Then - refused
     expect(code).toBe(EXIT_CODES.failure);
-    expect(HARNESS.resolved).toStrictEqual([]);
     expect(HARNESS.comments[0]).toContain("- `kb/a.md` couldn't be read");
   });
 
-  test.each([
-    {
-      description: "the reply",
-      expected: "- `kb/a.md` couldn't be replied to in its review comment: ",
-      resolved: [],
-      routes: { [REPLY]: { status: 500 } },
-    },
-    {
-      description: "the resolve",
-      expected:
-        "- `kb/a.md` got the note, but its review comment couldn't be resolved: ",
-      resolved: ["T-kb/a.md"],
-      routes: { [RESOLVE]: { status: 500 } },
-    },
-  ])(
-    "says to ask again when GitHub fails $description",
-    async ({ expected, resolved, routes }) => {
-      // When - GitHub fails the call
-      const code = await leave({ body: "/okf leave-draft kb/a.md", routes });
-
-      // Then - not left, saying to post the command again
-      expect(code).toBe(EXIT_CODES.failure);
-      expect(HARNESS.resolved).toStrictEqual(resolved);
-      expect(HARNESS.comments[0]).toContain(expected);
-      expect(HARNESS.comments[0]).toMatch(/; post the command again\.$/u);
-      expect(HARNESS.reactions).toStrictEqual(["-1"]);
-    }
-  );
-
   test("prints why when it can't comment, and keeps the outcome", async () => {
+    // Given - kb/b.md outdated
+    const comment = liveComment({
+      states: [
+        ready("kb/a.md"),
+        { blob: "eeee", isChanged: false, path: "kb/b.md", state: "sign-off" },
+      ],
+    });
+
     // When - GitHub refuses the comment on a partial run
     const code = await leave({
       body: "/okf leave-draft all",
+      comment,
       routes: { [COMMENTS]: { status: 403 } },
     });
 
     // Then - kb/a.md still left, with why printed
     expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.resolved).toStrictEqual(["T-kb/a.md"]);
+    expect(comment.edits).toHaveLength(1);
 
     expect(HARNESS.errors).toStrictEqual([
       expect.stringMatching(/^Couldn't comment on the pull request: /u),
+    ]);
+  });
+});
+
+describe("leaveChecked", () => {
+  test("refuses a login a record's line can't hold, touching nothing", async () => {
+    // Given - a login with a space, which no line reads back
+    const posted: string[] = [];
+    const client = {
+      createPullComment: (body: string) => {
+        posted.push(body);
+
+        return Promise.resolve({ isOk: true as const, value: undefined });
+      },
+      listPullComments: () => Promise.reject(new Error("not read")),
+      readCommentHistory: () => Promise.reject(new Error("not read")),
+      readFile: () => Promise.reject(new Error("not read")),
+    };
+
+    // When - it's asked to leave all
+    const end = await leaveChecked({
+      actions: {
+        isOk: true,
+        value: {
+          createCommitStatus: () => Promise.reject(new Error("not posted")),
+          listPullComments: () => Promise.reject(new Error("not read")),
+          readCommentHistory: () => Promise.reject(new Error("not read")),
+          updatePullComment: () => Promise.reject(new Error("not edited")),
+        },
+      },
+      client,
+      fullName: "acme/kb",
+      output: {
+        data: () => undefined,
+        error: () => undefined,
+        info: () => undefined,
+      },
+      pull: {
+        isOk: true,
+        value: { branch: "b", isOpen: true, repo: "acme/kb", sha: HEAD_SHA },
+      },
+      request: {
+        askedBy: {
+          askedAt: "2026-12-09T20:00:00Z",
+          commentId: 9,
+          kind: "comment",
+          url: undefined,
+        },
+        command: "leave-draft",
+        defaultBranch: "main",
+        login: "j j",
+        number: 5,
+        requested: { isOk: true, value: "all" },
+      },
+      retry: "post the command again",
+    });
+
+    // Then - refused on the pull request, with nothing read or edited
+    expect(end).toStrictEqual({ code: EXIT_CODES.failure, isAllDone: false });
+
+    expect(posted).toStrictEqual([
+      "**OKF leave-draft for `j j`**: refused. The login `j j` can't be written on a record's line in the sign-off comment, so nothing was left as a draft; run `okf verify` in a terminal, or merge the drafts another way.",
     ]);
   });
 });

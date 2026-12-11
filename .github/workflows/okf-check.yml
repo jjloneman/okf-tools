@@ -59,7 +59,10 @@ on:
           `commands: true`, which answers those lines and signs only what
           this comment's hidden lines show, so okf-sign-off.yml needs it; a
           fork's pull request gets neither, and okf-tools must be a version
-          with `okf review-comments --sign-off-comment`.
+          with `okf review-comments --sign-off-comment`. It also posts the
+          `OKF drafts` commit status on the head, `failure` while a draft
+          waits, to require in a ruleset, so the calling job grants
+          `statuses: write` too.
         required: false
         type: boolean
       strict:
@@ -84,7 +87,8 @@ on:
 # - A called job that asks for more than its caller grants fails the whole
 #   run before it starts, even when its `if` is false, so asking here for
 #   `contents: write` and `pull-requests: write`, which resolving a thread
-#   needs, would break every caller that doesn't grant them.
+#   needs, or `statuses: write`, which the `OKF drafts` status needs, would
+#   break every caller that doesn't grant them.
 #
 # - The check job still declares only what it uses.
 
@@ -200,8 +204,8 @@ jobs:
   # `okf review-comments` (see its `--help`).
   #
   # - No `permissions`, so it gets the calling job's, which must include
-  #   `contents: write` and `pull-requests: write` (see the note above
-  #   `jobs`).
+  #   `contents: write` and `pull-requests: write`, and `statuses: write`
+  #   with `sign-off-comment` (see the note above `jobs`).
   #
   # - It runs the same okf as the check job: the repo's own, or
   #   `okf-version` from npm.
@@ -209,7 +213,9 @@ jobs:
   # - With `sign-off-comment`, it also keeps one comment on the
   #   conversation listing the drafts, as `github-actions[bot]`, so the run
   #   that a sign-off commit starts updates it, and a sign-off can trust
-  #   its hidden lines only while that bot alone ever edited it.
+  #   its hidden lines only while that bot alone ever edited it; and it
+  #   posts the `OKF drafts` status with `GITHUB_TOKEN`, so a ruleset can
+  #   require it from GitHub Actions alone.
   comments:
     name: 💬 OKF review comments
     needs: check

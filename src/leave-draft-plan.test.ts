@@ -323,6 +323,25 @@ describe("wordLeaveDraftComment", () => {
     ]);
   });
 
+  test("ends with its note after both lists", () => {
+    // When - wording a run whose status wasn't posted, with a refusal
+    const body = wordLeaveDraftComment({
+      login: "jj",
+      outcome: {
+        left: ["kb/a.md"],
+        note: "The OKF drafts status couldn't be posted.",
+        notLeft: [{ path: "kb/b.md", reason: "is blocked" }],
+      },
+    });
+
+    // Then - the note on its own line, after a blank one
+    expect(body.split("\n").slice(-3)).toStrictEqual([
+      "- `kb/b.md` is blocked.",
+      "",
+      "The OKF drafts status couldn't be posted.",
+    ]);
+  });
+
   test("leaves out the left list when it left nothing", () => {
     // When - wording a run that left nothing
     const body = wordLeaveDraftComment({

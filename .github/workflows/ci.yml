@@ -72,7 +72,8 @@ jobs:
     #   owner has acknowledged it.
     #
     # - `contents: write` reaches only the review comments job, which takes
-    #   these permissions, since resolving a thread needs it; the check job
+    #   these permissions, since resolving a thread needs it, and so does
+    #   `statuses: write`, which the `OKF drafts` status needs; the check job
     #   declares `contents: read` itself.
     #
     # - Node 26, which `devEngines` requires for the install, rather than the
@@ -80,6 +81,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      statuses: write
     uses: ./.github/workflows/okf-check.yml
     with:
       node-version: "26"

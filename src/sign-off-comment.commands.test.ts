@@ -7,7 +7,7 @@ import type { ReviewThread } from "./review-plan.ts";
 
 import { planLeaveDraft } from "./leave-draft-plan.ts";
 import { planSignOffComment } from "./sign-off-comment.ts";
-import { readAnchors } from "./sign-off-lines.ts";
+import { readAnchors } from "./sign-off-history.ts";
 import { planSignOff } from "./sign-off-plan.ts";
 import { listRecordStates } from "./sign-off-states.ts";
 

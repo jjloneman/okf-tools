@@ -1,0 +1,121 @@
+/*
+ * Generated sign-off comments, imported as `#test/sign-off-text`, for the
+ * property tests that check the comments job and a `/okf leave-draft` run
+ * agree on the comment and its count.
+ *
+ * - Each case is the record states a comments job writes the comment from,
+ *   and the changed files' blobs, as the job would see them: a record that
+ *   needs a sign-off is in the diff at its blob, as its review thread is.
+ */
+import fc from "fast-check";
+import { DateTime } from "luxon";
+
+import type { RecordState } from "../src/sign-off-states.ts";
+
+import { wordSignOffComment } from "../src/sign-off-comment-text.ts";
+import { HEAD_COMMIT } from "./review.ts";
+
+/** One generated comment's input. */
+export type CommentCase = {
+  /** The changed files' blobs, by path. @example `new Map()` */
+  files: ReadonlyMap<string, string>;
+
+  /** Whether the repo blocks drafts. @example false */
+  isBlocked: boolean;
+
+  /** Each record's state, one per path. @example [] */
+  states: readonly RecordState[];
+};
+
+/** The fabricated pull request's page. */
+export const PULL_URL = "https://github.com/acme/kb/pull/5";
+
+/** The time the generated comments were checked at. */
+const NOW = DateTime.fromISO("2026-12-09T18:04:00Z", { zone: "utc" });
+
+/** One record's state and whether the diff holds it. */
+const RECORD_ARB = fc.record({
+  blob: fc.stringMatching(/^[0-9a-f]{4}$/u),
+  isChanged: fc.boolean(),
+  isInDiff: fc.boolean(),
+  left: fc.option(
+    fc.record({
+      commentId: fc.integer({ max: 999_999, min: 1 }),
+      login: fc.constantFrom("ann", "jj", "mona_acme", "renovate[bot]"),
+    }),
+    { nil: undefined }
+  ),
+  state: fc.constantFrom(
+    "draft",
+    "elsewhere",
+    "removed",
+    "settled",
+    "sign-off"
+  ),
+});
+
+/** A comment's records, each at its own path, and the diff's blobs. */
+export const COMMENT_CASE_ARB: fc.Arbitrary<CommentCase> = fc
+  .tuple(fc.array(RECORD_ARB, { maxLength: 8 }), fc.boolean())
+  .map(([records, isBlocked]) => {
+    const files = new Map<string, string>();
+    const states = records.map((record, index): RecordState => {
+      const path = `kb/r${String(index)} x.md`;
+      const isInDiff = record.isInDiff || record.state === "sign-off";
+
+      if (isInDiff) {
+        files.set(path, record.blob);
+      }
+
+      const base = { isChanged: record.isChanged, path };
+
+      switch (record.state) {
+        case "draft": {
+          return record.left === undefined
+            ? { ...base, state: "draft" }
+            : { ...base, left: { ...record.left }, state: "draft" };
+        }
+
+        case "sign-off": {
+          return { ...base, blob: record.blob, state: "sign-off" };
+        }
+
+        default: {
+          return { ...base, state: record.state };
+        }
+      }
+    });
+
+    return { files, isBlocked, states };
+  });
+
+/**
+ * Word a case's comment as the comments job would, at `HEAD_COMMIT` unless
+ * given, in a repo that blocks drafts only when it says so.
+ */
+export function wordCase(
+  params: {
+    /** The head the comment is as of. @example "4c2a9f0e…" */
+    commitId?: string;
+
+    /** Whether the repo blocks drafts. @example true */
+    isBlocked?: boolean;
+  } & Omit<CommentCase, "isBlocked">
+): string {
+  const { commitId = HEAD_COMMIT, isBlocked = false } = params;
+
+  return wordSignOffComment({
+    commitId,
+    files: params.files,
+    isBlocked,
+    lineFor: (record) => ({
+      ...record,
+      commit: commitId,
+      ...(isBlocked ? { isBlocked } : {}),
+    }),
+    now: NOW,
+    pullUrl: PULL_URL,
+    signers: ["jj"],
+    states: params.states,
+  });
+}

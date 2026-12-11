@@ -15,7 +15,7 @@ import {
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { NO_COMMENT } from "./sign-off-anchors.ts";
-import { EDITED_COMMENT } from "./sign-off-lines.ts";
+import { EDITED_COMMENT } from "./sign-off-history.ts";
 
 /** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
@@ -113,7 +113,7 @@ describe("runSignOff's sign-off comment", () => {
     ]);
   });
 
-  test("says so when every record the comment lists was left as a draft since", async () => {
+  test("says so when every record the comment lists was left as a draft", async () => {
     // Given - a comment listing only the current draft, whose thread is now resolved
     const routes = {
       ...commentRoutes({
@@ -138,7 +138,7 @@ describe("runSignOff's sign-off comment", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "Every record the sign-off comment lists as ready was left as a draft since"
+        "Every record the sign-off comment lists as ready was left as a draft, so `all` has nothing to sign off"
       ) as unknown,
     ]);
   });

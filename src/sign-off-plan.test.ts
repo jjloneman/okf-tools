@@ -1,9 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { HEAD_COMMIT } from "#test/review";
-
-import type { ReviewThread } from "./review-plan.ts";
-import type { DraftAnchor } from "./sign-off-lines.ts";
+import { anchor, FILES, TIMES } from "#test/sign-off-plan";
 
 import {
   listCandidates,
@@ -12,68 +10,8 @@ import {
   wordSignOffComment,
 } from "./sign-off-plan.ts";
 
-/** Each changed file's blob at the head. */
-const FILES: ReadonlyMap<string, string> = new Map([
-  ["kb/a.md", "aaaa"],
-  ["kb/b.md", "bbbb"],
-  ["kb/c.md", "cccc"],
-  ["kb/d.md", "dddd"],
-]);
-
-/** When the run started, after every line was shown by default, and how to ask again. */
-const TIMES = { askedAt: "2026-11-30T12:00:00Z", retry: "start a new run" };
-
 /** Why a record the sign-off comment doesn't list is refused. */
 const NOT_LISTED = "isn't listed as ready to sign off in the sign-off comment";
-
-/** The sign-off comment's line for a record, at the given blob. */
-function anchor(params: {
-  /** The blob it names. @example "aaaa" */
-  blob: string;
-
-  /** The commit it names. @example HEAD_COMMIT */
-  commit?: string;
-
-  /** The record. @example "kb/a.md" */
-  path: string;
-
-  /** When it was shown. @example "2026-11-30T10:00:00Z" */
-  shownAt?: string | undefined;
-}): [string, DraftAnchor] {
-  const {
-    blob,
-    commit = HEAD_COMMIT,
-    path,
-    shownAt = "2026-11-30T10:00:00Z",
-  } = params;
-
-  return [path, { blob, commit, path, shownAt }];
-}
-
-/** A resolved draft thread on a record, as leaving it as a draft leaves it. */
-function leftThread(params: {
-  /** The blob its marker names. @example "aaaa" */
-  blob: string;
-
-  /** The record. @example "kb/a.md" */
-  path: string;
-}): ReviewThread {
-  const { blob, path } = params;
-
-  return {
-    blob,
-    changedAt: "2026-11-30T10:00:00Z",
-    code: "T001",
-    commentBody: "",
-    commentId: 1,
-    commit: HEAD_COMMIT,
-    editor: undefined,
-    id: `T-${path}`,
-    isResolved: true,
-    path,
-    threadPath: path,
-  };
-}
 
 describe("planSignOff", () => {
   test("signs every record whose line is current, for all", () => {
@@ -195,96 +133,6 @@ describe("planSignOff's times", () => {
   });
 });
 
-describe("planSignOff's left drafts", () => {
-  test("skips, for all, a record whose thread at its blob was resolved", () => {
-    // Given - two current lines, one record left as a draft, and an old resolved thread on the other
-    const anchors = new Map([
-      anchor({ blob: "aaaa", path: "kb/a.md" }),
-      anchor({ blob: "bbbb", path: "kb/b.md" }),
-    ]);
-    const threads = [
-      leftThread({ blob: "aaaa", path: "kb/a.md" }),
-      leftThread({ blob: "old", path: "kb/b.md" }),
-    ];
-
-    // When - asked for all
-    const plan = planSignOff({
-      ...TIMES,
-      anchors,
-      files: FILES,
-      requested: "all",
-      threads,
-      unread: new Map(),
-    });
-
-    // Then - only the other signed
-    expect(plan).toStrictEqual({
-      refused: [],
-      sign: [{ commit: HEAD_COMMIT, path: "kb/b.md" }],
-    });
-  });
-
-  test.each([
-    {
-      description: "skips a record whose resolved thread someone edited",
-      sign: [],
-      thread: { editor: "ann" },
-    },
-    {
-      description: "signs a record whose resolved thread isn't a draft's",
-      sign: [{ commit: HEAD_COMMIT, path: "kb/a.md" }],
-      thread: { code: "T002" },
-    },
-  ])("$description, for all", ({ sign, thread }) => {
-    // Given - a current line, and a resolved thread at its blob
-    const anchors = new Map([anchor({ blob: "aaaa", path: "kb/a.md" })]);
-    const threads = [
-      { ...leftThread({ blob: "aaaa", path: "kb/a.md" }), ...thread },
-    ];
-
-    // When - asked for all
-    const plan = planSignOff({
-      ...TIMES,
-      anchors,
-      files: FILES,
-      requested: "all",
-      threads,
-      unread: new Map(),
-    });
-
-    // Then - signed only when no draft thread was resolved
-    expect(plan).toStrictEqual({ refused: [], sign });
-  });
-
-  test("refuses a named record left as a draft", () => {
-    // Given - a current line, on a record left as a draft
-    const anchors = new Map([anchor({ blob: "aaaa", path: "kb/a.md" })]);
-    const threads = [leftThread({ blob: "aaaa", path: "kb/a.md" })];
-
-    // When - asked for it
-    const plan = planSignOff({
-      ...TIMES,
-      anchors,
-      files: FILES,
-      requested: ["kb/a.md"],
-      threads,
-      unread: new Map(),
-    });
-
-    // Then - refused, saying how to sign it
-    expect(plan).toStrictEqual({
-      refused: [
-        {
-          path: "kb/a.md",
-          reason:
-            "was left as a draft: its review comment is resolved, so unresolve it first to sign it off here",
-        },
-      ],
-      sign: [],
-    });
-  });
-});
-
 describe("planSignOff's unread records", () => {
   test("refuses a record it couldn't read for that, in the order asked for", () => {
     // Given - two current lines, one on a record that couldn't be read
@@ -326,11 +174,21 @@ describe("listCandidates", () => {
       expected: ["kb/b.md"],
       requested: ["kb/b.md", "kb/z.md"],
     },
+    {
+      description: "a left record, when named",
+      expected: ["kb/c.md"],
+      requested: ["kb/c.md"],
+    },
   ])("lists $description", ({ expected, requested }) => {
-    // Given - lines for two records
+    // Given - lines for two records, and one left
     const anchors = new Map([
       anchor({ blob: "aaaa", path: "kb/a.md" }),
       anchor({ blob: "bbbb", path: "kb/b.md" }),
+      anchor({
+        blob: "cccc",
+        leftAt: "2026-11-30T11:00:00Z",
+        path: "kb/c.md",
+      }),
     ]);
 
     // When/Then - the records a sign-off could sign

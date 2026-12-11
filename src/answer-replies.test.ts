@@ -6,6 +6,7 @@ import {
   commentRoutes,
   COMMIT,
   contentsRoute,
+  type FakeRoute,
   GRAPHQL,
   HEAD_SHA,
   HISTORY,
@@ -34,6 +35,17 @@ const RELAY_ENV = { GITHUB_EVENT_NAME: "workflow_run" };
 
 /** The thread on `kb/b.md`, whose blob the head no longer holds. */
 const OUTDATED_BLOB = "eeee";
+
+/** A route GitHub refuses the first time, and answers after. */
+function failFirst(): FakeRoute {
+  let calls = 0;
+
+  return () => {
+    calls += 1;
+
+    return calls === 1 ? { status: 500 } : { body: { data: {} } };
+  };
+}
 
 /** Run `okf sign-off` for a relay run, over the threads given. */
 function runReplies(params: {
@@ -415,6 +427,26 @@ describe("answerReplies, for /okf leave-draft", () => {
     );
   });
 
+  test("only resolves a thread that already holds the note", async () => {
+    // Given - an open thread a run replied in but couldn't resolve
+    const nodes = [
+      threadNode({
+        blob: HARNESS.blob("kb/a.md"),
+        lastBody: `${DRAFT_NOTE}, as \`jj\` asked in an earlier reply.`,
+        path: "kb/a.md",
+        replies: [replyNode({ body: "/okf leave-draft" })],
+      }),
+    ];
+
+    // When - the relay's run answers the reply
+    const code = await runReplies({ nodes });
+
+    // Then - no second note, and the thread resolved
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(HARNESS.replies).toStrictEqual([]);
+    expect(HARNESS.resolved).toStrictEqual(["T-kb/a.md"]);
+  });
+
   test("counts a record already left as done", async () => {
     // Given - a resolved thread with the note, and a reply in it
     const nodes = [
@@ -454,6 +486,12 @@ describe("answerReplies, for /okf leave-draft", () => {
       nodes: () => [threadA([replyNode({ body: "/okf leave-draft" })])],
       options: { routes: { [RESOLVE]: { status: 500 } } },
       pattern: /couldn't be resolved/u,
+    },
+    {
+      description: "a thread GitHub won't take the note in",
+      nodes: () => [threadA([replyNode({ body: "/okf leave-draft" })])],
+      options: { routes: { [REPLY]: failFirst() } },
+      pattern: /couldn't be replied to in its review comment/u,
     },
   ])("refuses $description, in its thread", async (row) => {
     // When - the relay's run answers the reply

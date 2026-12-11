@@ -40,8 +40,8 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:09:17Z }
-verified: { by: human:jjloneman, at: 2026-12-11T01:16:26Z }
+generated: { by: okf-tools/0.4.0, at: 2026-12-11T01:50:16Z }
+verified: { by: human:jjloneman, at: 2026-12-11T01:57:38Z }
 ---
 
 # How okf-check.yml posts drafts as review comments

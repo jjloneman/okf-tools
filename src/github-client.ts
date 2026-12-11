@@ -15,7 +15,7 @@
 import { Octokit } from "@octokit/core";
 
 import type { Outcome } from "./outcome.ts";
-import type { CommentHistory } from "./sign-off-lines.ts";
+import type { CommentHistory } from "./sign-off-history.ts";
 
 import {
   type CommentReaction,
@@ -44,6 +44,32 @@ import {
 import { readArray, readPath } from "./json.ts";
 import { describeError } from "./output.ts";
 
+/** A commit status to post. */
+export type CommitStatus = {
+  /** The status's name, which a ruleset requires. @example "OKF drafts" */
+  context: string;
+
+  /**
+   * What it says, under GitHub's 140-character cap.
+   *
+   * @example "2 drafts wait for a sign-off or /okf leave-draft."
+   */
+  description: string;
+
+  /** The commit it's on. @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da" */
+  sha: string;
+
+  /** GitHub's state for it. @example "failure" */
+  state: "error" | "failure" | "success";
+
+  /**
+   * The page it links to, or `undefined` for none.
+   *
+   * @example "https://github.com/o/r/pull/1#issuecomment-9"
+   */
+  targetUrl: string | undefined;
+};
+
 /** The `fetch` the client calls GitHub with, injected so tests can answer. */
 export type Fetch = typeof globalThis.fetch;
 
@@ -63,6 +89,13 @@ export type GitHubClient = {
    * @example `client.createCommit({ branch: "topic", … })`
    */
   createCommit: (commit: BranchCommit) => Promise<Outcome<string>>;
+
+  /**
+   * Post a commit status on a commit, such as the pull request's head.
+   *
+   * @example `client.createCommitStatus({ context: "OKF drafts", … })`
+   */
+  createCommitStatus: (status: CommitStatus) => Promise<Outcome<void>>;
 
   /**
    * Post a file-level review comment on the pull request's head.
@@ -268,6 +301,8 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
       attempt(() => createCommentReaction({ reaction, session })),
     createCommit: (commit) =>
       attempt(() => createBranchCommit({ commit, session })),
+    createCommitStatus: (status) =>
+      attempt(() => createCommitStatus({ session, status })),
     createFileComment: (comment) =>
       attempt(() => createFileComment({ comment, session })),
     createPullComment: (body) =>
@@ -304,6 +339,28 @@ async function attempt<T>(call: () => Promise<T>): Promise<Outcome<T>> {
   } catch (error) {
     return { isOk: false, reason: describeGitHubError(error) };
   }
+}
+
+/** Post a commit status, on the commit it names. */
+async function createCommitStatus(params: {
+  /** The client and pull request. @example `{ octokit, target }` */
+  session: Session;
+
+  /** The status. @example `{ context: "OKF drafts", state: "success", … }` */
+  status: CommitStatus;
+}): Promise<void> {
+  const { session, status } = params;
+  const { owner, repo } = session.target;
+
+  await session.octokit.request("POST /repos/{owner}/{repo}/statuses/{sha}", {
+    context: status.context,
+    description: status.description,
+    owner,
+    repo,
+    sha: status.sha,
+    state: status.state,
+    ...(status.targetUrl === undefined ? {} : { target_url: status.targetUrl }),
+  });
 }
 
 /** Post a file-level comment on the pull request's head. */

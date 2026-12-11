@@ -12,7 +12,8 @@
 import { DateTime } from "luxon";
 
 import type { Outcome } from "./outcome.ts";
-import type { DraftAnchor } from "./sign-off-lines.ts";
+import type { DraftAnchor } from "./sign-off-history.ts";
+import type { DraftLine } from "./sign-off-lines.ts";
 
 import { BOT_LOGINS, type ReviewThread } from "./review-plan.ts";
 import { formatOwnText } from "./review-wording.ts";
@@ -110,6 +111,15 @@ export function isLeftDraft(thread: ReviewThread): boolean {
 }
 
 /**
+ * Whether the sign-off comment's line says the record was left as a draft
+ * with `/okf leave-draft`, in a repo that doesn't block drafts, so `all`
+ * passes it over.
+ */
+export function isLeftLine(line: DraftLine): boolean {
+  return line.left !== undefined && line.isBlocked !== true;
+}
+
+/**
  * Whether a thread is an open draft thread the bot started on the record
  * its marker names, as a sign-off needs, whatever blob it names.
  */
@@ -140,7 +150,9 @@ export function listCandidates(params: {
   const { anchors, requested } = params;
 
   return requested === "all"
-    ? [...anchors.keys()]
+    ? [...anchors.values()]
+        .filter((anchor) => !isLeftLine(anchor))
+        .map(({ path }) => path)
     : requested.filter((path) => anchors.has(path));
 }
 
@@ -158,6 +170,11 @@ export function listCandidates(params: {
  * - A record whose review thread at that blob was resolved, to leave it as
  *   a draft, is skipped by `all`, and refused when named, even when someone
  *   edited that thread, since a veto can only stop a sign-off.
+ *
+ * - A record whose line says it was left with `/okf leave-draft` is skipped
+ *   by `all` too, but signed when named, since naming it asks for exactly
+ *   that; it's refused when it was left at or after the person asked, so
+ *   no one overrides a choice they couldn't have seen.
  *
  * - A record that couldn't be read at the head is refused for that.
  */
@@ -214,7 +231,7 @@ export function planSignOff(params: {
     );
   const paths =
     requested === "all"
-      ? [...anchors.keys()].filter((path) => !isLeft(path))
+      ? listCandidates({ anchors, requested }).filter((path) => !isLeft(path))
       : requested;
   const refused: Refusal[] = [];
   const sign = new Map<string, SignTarget>();
@@ -222,6 +239,7 @@ export function planSignOff(params: {
   for (const path of paths) {
     const anchor = anchors.get(path);
     const shown = DateTime.fromISO(anchor?.shownAt ?? "");
+    const leftAt = DateTime.fromISO(anchor?.leftAt ?? "");
     const unreadReason = unread.get(path);
 
     if (anchor === undefined) {
@@ -242,6 +260,14 @@ export function planSignOff(params: {
         path,
         reason:
           "was left as a draft: its review comment is resolved, so unresolve it first to sign it off here",
+      });
+    } else if (
+      isLeftLine(anchor) &&
+      (!leftAt.isValid || !asked.isValid || leftAt >= asked)
+    ) {
+      refused.push({
+        path,
+        reason: `was left as a draft after you asked, so read the sign-off comment, then ${retry}`,
       });
     } else if (!shown.isValid || !asked.isValid || shown >= asked) {
       refused.push({

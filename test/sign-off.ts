@@ -31,7 +31,7 @@ import type { Output } from "../src/output.ts";
 import { toGitBlobId } from "../src/github-contents.ts";
 import { readPath } from "../src/json.ts";
 import { runSignOff } from "../src/sign-off-command.ts";
-import { MARKER } from "../src/sign-off-comment.ts";
+import { MARKER } from "../src/sign-off-comment-text.ts";
 import { formatDraftLine, formatHeadLine } from "../src/sign-off-lines.ts";
 import { readReplyReactionId } from "./relay.ts";
 import { draftRecord } from "./repo.ts";
@@ -57,6 +57,12 @@ export type FakeAnswer =
     }
   | Error;
 
+/**
+ * How the fake answers one route: an answer, or a function of the
+ * request's parsed body that gives one, for a route whose answer changes.
+ */
+export type FakeRoute = ((requestBody: unknown) => FakeAnswer) | FakeAnswer;
+
 /** What a test passes to one run, each over the defaults. */
 export type RunOptions = {
   /** The job's environment, over a dispatch run's. @example `{}` */
@@ -78,7 +84,7 @@ export type RunOptions = {
   files?: Record<string, Buffer | string | undefined>;
 
   /** Answers by route, over the defaults. @example `{ [PULL]: { status: 404 } }` */
-  routes?: Record<string, FakeAnswer>;
+  routes?: Record<string, FakeRoute>;
 };
 
 /** What a test reads after a run. */
@@ -168,8 +174,8 @@ export const COMMIT_OID = "c0ffee00";
 /** The route of the GraphQL API, which answers the review threads. */
 export const GRAPHQL = "POST /graphql";
 
-/** The commit the fake pull request's head is at. */
-export const HEAD_SHA = "4c2a9f0e8b1d";
+/** The commit the fake pull request's head is at, in full. */
+export const HEAD_SHA = "4c2a9f0e8b1d4c2a9f0e8b1d4c2a9f0e8b1d4c2a";
 
 /** The route of the signer's access. */
 export const PERMISSION = "GET /repos/acme/kb/collaborators/jj/permission";
@@ -313,7 +319,7 @@ export function createFakeFetch(params: {
   calls: FakeCalls;
 
   /** The answers by route. @example `{ [PULL]: { status: 404 } }` */
-  routes: Readonly<Record<string, FakeAnswer>>;
+  routes: Readonly<Record<string, FakeRoute>>;
 }): Fetch {
   const { calls, routes } = params;
 
@@ -549,7 +555,7 @@ function answer(params: {
   route: string;
 
   /** The answers by route. @example `{}` */
-  routes: Readonly<Record<string, FakeAnswer>>;
+  routes: Readonly<Record<string, FakeRoute>>;
 }): Promise<Response> {
   const { harness, requestBody, routes } = params;
   const parsed: unknown =
@@ -577,8 +583,10 @@ function answer(params: {
     route = readMutation({ harness, parsed, query });
   }
 
+  const given = routes[route];
+
   // A reply's reaction succeeds unless a test says otherwise.
-  const found = routes[route] ??
+  const found = (typeof given === "function" ? given(parsed) : given) ??
     (route === OBJECT_IDS ? answerObjectIds(parsed) : undefined) ?? {
       status: replyId === undefined ? 404 : 201,
     };
@@ -702,7 +710,7 @@ async function runAgainst(params: {
 }): Promise<ExitCode> {
   const { harness, options } = params;
   const eventFile = path.join(harness.folder, "event.json");
-  const routes: Record<string, FakeAnswer> = {
+  const routes: Record<string, FakeRoute> = {
     ...commentRoutes({
       lines: [
         { blob: harness.blob("kb/a.md"), path: "kb/a.md" },

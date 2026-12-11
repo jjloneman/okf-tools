@@ -62,6 +62,11 @@ With --sign-off-comment:
   sign them off, posted once a draft is reported, then edited in place,
   and kept once every record is settled.
 
+- It posts the OKF drafts commit status on the head: failure while a
+  draft waits for a sign-off or /okf leave-draft, success once none
+  does, and error when it couldn't read the pull request; nothing when
+  a newer push replaced the one checked, whose own run posts it.
+
 - With --thread-replies too, each review comment also says to reply
   /okf verify or /okf leave-draft in its thread, which the caller's relay
   workflow and okf-sign-off.yml's thread-replies answer.
@@ -71,10 +76,11 @@ It runs in GitHub Actions:
 - It reads GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_EVENT_PATH.
 
 - The token needs pull-requests: write to post, and contents: write to
-  resolve and to read okf.signers.
+  resolve and to read okf.signers, and with --sign-off-comment,
+  statuses: write for the OKF drafts status.
 
-It exits 1 when <file> can't be read or isn't a list of findings, and 0
-otherwise.
+It exits 1 when <file> can't be read or isn't a list of findings, or
+GitHub refuses the OKF drafts status, and 0 otherwise.
 
 options:
   --sign-off-comment  keep the sign-off comment, and give the /okf verify
