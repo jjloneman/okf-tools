@@ -1,5 +1,17 @@
 # @jjloneman/okf-tools
 
+## 0.5.0
+
+### Minor Changes
+
+- ✨ **sign-off:** **Breaking:** A sign-off from GitHub now checks each record against the sign-off comment that `okf-check.yml`'s `review-comments: true` keeps. The comment gains a hidden line for each record ready to sign off, naming its text and the commit it was first listed at, and a sign-off signs only what a line shows, from before the person asked. It trusts the comment only while no one but the OKF check ever edited it, by its whole edit history, except for an edit that only ticks or unticks the sign-off checkbox; the next OKF check replaces a comment someone else edited. Update `okf-check.yml` to the same release as `okf-sign-off.yml`, then run the OKF check on each open pull request: a comment from an older OKF check has no lines, so it signs nothing until then. (92484c4)
+- ✨ **okf-check:** **Breaking:** With `review-comments: true`, `okf-check.yml` now posts an `OKF drafts` commit status on the pull request's head: `failure` while a draft waits for a sign-off or `/okf leave-draft`, `success` once none does, and `error` when the run couldn't count. Require it from GitHub Actions in a ruleset to block a merge while drafts wait. A `/okf leave-draft` comment now writes who left each record on its line in the sign-off comment, and posts the status at once; `/okf verify all` skips a record left that way, while naming it signs it. Grant the job that calls `okf-check.yml` `statuses: write`, and the one that calls `okf-sign-off.yml` `pull-requests: write` and `statuses: write`, or their runs fail. (bab4852)
+- ✨ **okf-check:** **Breaking:** `okf-check.yml` no longer posts a review comment on each draft record, and `okf-sign-off.yml` no longer answers a reply in a review thread: with `review-comments: true`, one sign-off comment on the pull request lists every draft, with why each needs a sign-off folded under its row, and the `OKF drafts` status blocks the merge while one waits. Drafts also show as annotations, as they do without `review-comments`. Remove `sign-off-comment` and `thread-replies` from the `okf-check.yml` caller, `thread-replies` from the `okf-sign-off.yml` caller, and the caller's relay workflow and its `workflow_run` trigger, since passing an input a workflow no longer has fails the whole run before any job starts. Grant the job that calls `okf-check.yml` `contents: read` instead of `contents: write`, with `pull-requests: write` and `statuses: write`, which a caller that never turned on `sign-off-comment` may lack. When the default branch's `okf.signers` names anyone, the comment gives `/okf verify` and `/okf leave-draft` lines, which only `okf-sign-off.yml` with `commands: true` answers. Move the SHA you pin both workflows by and their `okf-version` to this release together. Review threads left open by an older OKF check stay as they are; resolve them by hand. (7932e92)
+
+### Patch Changes
+
+- ✨ **sign-off:** The sign-off comment can offer a checkbox that signs off every record it lists as ready, as `/okf verify all` does, when a signer ticks it in a web browser. Turn it on with `sign-off-checkbox: true` in `okf-check.yml` and `checkbox: true` in `okf-sign-off.yml`, and add `edited` to the caller's `issue_comment` types. The GitHub mobile app can't tick a checkbox, so post `/okf verify all` from a phone. The comment's trust now allows anyone's edit that only ticks or unticks the box. (23326be)
+
 ## 0.4.0
 
 ### Minor Changes
