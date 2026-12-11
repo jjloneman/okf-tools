@@ -190,18 +190,20 @@ function wordFacts(params: {
    * The reason is the record's own text, in a comment the bot's trust
    * rests on, so nothing in it may act as markup.
    *
-   * - A block scalar ends in a line break, which would put the closing
-   *   quote on a line of its own, so it's trimmed.
-   *
    * - A control or format character, such as a bidi override, becomes a
    *   space, but its line breaks stay.
    *
-   * - Brackets are escaped, so it can't show a task-list box, a link or an
-   *   image; `<` can't open a tag or a comment, and `@` mentions no one.
+   * - A block scalar ends in a line break, which would put the closing
+   *   quote on a line of its own, so it's trimmed.
+   *
+   * - Backslashes are doubled, then brackets escaped, so it can't show a
+   *   task-list box, a Markdown link or an image; `<` can't open a tag or a
+   *   comment, and `@` mentions no one. A bare URL still links to itself.
    */
   const defused = reason
-    ?.trim()
-    .replaceAll(INVISIBLE, " ")
+    ?.replaceAll(INVISIBLE, " ")
+    .trim()
+    .replaceAll("\\", "\\\\")
     .replaceAll(/[[\]]/gu, String.raw`\$&`)
     .replaceAll("<", "&lt;")
     .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
