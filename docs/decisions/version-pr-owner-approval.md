@@ -24,9 +24,9 @@ sources:
   - id: verdict
     resource: ../../scripts/owner-approval/verdict.ts
     title: scripts/owner-approval/verdict.ts, which judges the reviews
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T21:01:16Z }
-verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
+verified: { by: human:jjloneman, at: 2026-12-11T21:11:35Z }
 ---
 
 # Why the version PR waits for the owner's approval
