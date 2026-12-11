@@ -81,22 +81,12 @@ describe("countLinesWaiting", () => {
 });
 
 describe("countStatesWaiting", () => {
-  test("counts each record that needs a sign-off, and each other in the diff", () => {
-    // Given - one of each state, all but one in the diff
-    const files = new Map([
-      ["kb/a.md", "aaaa"],
-      ["kb/b.md", "bbbb"],
-      ["kb/c.md", "cccc"],
-      ["kb/d.md", "dddd"],
-    ]);
-
-    // When - counting
+  test("counts only each record that needs a sign-off", () => {
+    // When - counting one of each state
     const waiting = countStatesWaiting({
-      files,
       isBlocked: false,
       states: [
         { blob: "aaaa", isChanged: false, path: "kb/a.md", state: "sign-off" },
-        { isChanged: false, path: "kb/b.md", state: "elsewhere" },
         { isChanged: false, path: "kb/out.md", state: "elsewhere" },
         {
           isChanged: false,
@@ -108,8 +98,8 @@ describe("countStatesWaiting", () => {
       ],
     });
 
-    // Then - the sign-off and the one elsewhere in the diff
-    expect(waiting).toBe(2);
+    // Then - the sign-off alone
+    expect(waiting).toBe(1);
   });
 
   test("agrees with the comment's summary and its lines, whatever the records", () => {

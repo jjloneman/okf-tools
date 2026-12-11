@@ -58,31 +58,21 @@ export function countLinesWaiting(lines: DraftLines): number | undefined {
 
 /**
  * Count the records that wait, from the states the comment is written
- * from: each that needs a sign-off, and each other draft the pull request
- * changes that wasn't left as a draft, or was, in a repo that blocks
- * drafts, where a left draft still can't merge.
+ * from: each that needs a sign-off, and each left as a draft in a repo
+ * that blocks drafts, where a left draft still can't merge.
  */
 export function countStatesWaiting(params: {
-  /**
-   * The blobs of the files the pull request changes, by path.
-   *
-   * @example `new Map([["docs/a.md", "3b18e51…"]])`
-   */
-  files: ReadonlyMap<string, string>;
-
   /** Whether the repo blocks drafts. @example false */
   isBlocked: boolean;
 
   /** Where each record stands. @example `[{ path: "docs/a.md", … }]` */
   states: readonly RecordState[];
 }): number {
-  const { files, isBlocked, states } = params;
+  const { isBlocked, states } = params;
 
   return states.filter(
     (record) =>
-      record.state === "sign-off" ||
-      (record.state === "draft" && isBlocked) ||
-      (record.state === "elsewhere" && files.has(record.path))
+      record.state === "sign-off" || (record.state === "draft" && isBlocked)
   ).length;
 }
 

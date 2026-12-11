@@ -8,7 +8,11 @@ import { COMMENT_CASE_ARB, PULL_URL, wordCase } from "#test/sign-off-text";
 import type { RecordState } from "./sign-off-states.ts";
 
 import { formatCheckboxLine, readTicked } from "./sign-off-checkbox.ts";
-import { readPullUrl, rewriteLeft } from "./sign-off-comment-text.ts";
+import {
+  dropDetails,
+  readPullUrl,
+  rewriteLeft,
+} from "./sign-off-comment-text.ts";
 import {
   formatDraftLine,
   formatHeadLine,
@@ -463,5 +467,38 @@ describe("wordSignOffComment", () => {
     );
 
     expect(body.match(/^<!-- okf-draft: /gmu)).toHaveLength(rows.length);
+  });
+});
+
+describe("dropDetails", () => {
+  test("drops each folded block and the blank line after it, and nothing else", () => {
+    // Given - two rows with blocks, one ending the list, and one row without
+    const block = [
+      "  <details><summary>Why it needs a sign-off</summary>",
+      "",
+      '  - **Reason:** "why"',
+      "",
+      "  </details>",
+    ];
+    const body = [
+      "- `kb/a.md` · needs a new sign-off.",
+      ...block,
+      "",
+      "- `kb/b.md` · needs a sign-off.",
+      "- `kb/c.md` · needs a new sign-off.",
+      ...block,
+      "**To sign off,** …",
+    ].join("\n");
+
+    // When - dropping them
+    const dropped = dropDetails(body);
+
+    // Then - the rows and the steps alone
+    expect(dropped.split("\n")).toStrictEqual([
+      "- `kb/a.md` · needs a new sign-off.",
+      "- `kb/b.md` · needs a sign-off.",
+      "- `kb/c.md` · needs a new sign-off.",
+      "**To sign off,** …",
+    ]);
   });
 });

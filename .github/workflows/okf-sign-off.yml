@@ -102,8 +102,9 @@ jobs:
     name: ✍️ OKF sign-off
     # A comment starts the job only when it's a new command on a pull request,
     # so other comments mint no token; `okf sign-off` reads the comment again
-    # and checks the signer itself. An edit starts it only on the bot's sign-off comment with its checkbox ticked,
-    # by a person; edits made with `GITHUB_TOKEN` start no workflow at all.
+    # and checks the signer itself. An edit starts it only on the bot's
+    # sign-off comment with its checkbox ticked, by a person; edits made with
+    # `GITHUB_TOKEN` start no workflow at all.
     if: >-
       ${{ (inputs.manual && github.event_name == 'workflow_dispatch') ||
       (inputs.commands && github.event_name == 'issue_comment' &&

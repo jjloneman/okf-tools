@@ -43,6 +43,7 @@ import { loadSignOffComment } from "./sign-off-anchors.ts";
 import { checkHead } from "./sign-off-checks.ts";
 import { postDraftsStatus } from "./sign-off-comment-run.ts";
 import {
+  dropDetails,
   GITHUB_COMMENT_LIMIT,
   readPullUrl,
   rewriteLeft,
@@ -398,7 +399,14 @@ async function writeLeft(params: {
     };
   }
 
-  if (rewritten.length > GITHUB_COMMENT_LIMIT) {
+  // The folded blocks go before any record is refused, as they do when the
+  // OKF check writes the comment.
+  const fitted =
+    rewritten.length > GITHUB_COMMENT_LIMIT
+      ? dropDetails(rewritten)
+      : rewritten;
+
+  if (fitted.length > GITHUB_COMMENT_LIMIT) {
     return {
       isOk: false,
       reason:
@@ -407,7 +415,7 @@ async function writeLeft(params: {
   }
 
   const edited = await actions.updatePullComment({
-    body: rewritten,
+    body: fitted,
     commentId,
   });
 

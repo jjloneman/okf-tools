@@ -270,11 +270,7 @@ export function planSignOffStatus(params: {
 
   return planDraftsStatus({
     isBlocked,
-    waiting: countStatesWaiting({
-      files: params.files.blobs,
-      isBlocked,
-      states,
-    }),
+    waiting: countStatesWaiting({ isBlocked, states }),
   });
 }
 

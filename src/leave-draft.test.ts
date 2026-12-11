@@ -143,6 +143,34 @@ describe("runSignOff, for /okf leave-draft", () => {
     }
   );
 
+  test("drops the folded blocks when only they keep the edit too long", async () => {
+    // Given - a block under kb/a.md's row that fills the comment
+    const block = [
+      "  <details><summary>Why it needs a sign-off</summary>",
+      "",
+      `  - **Reason:** "${"x".repeat(66_000)}"`,
+      "",
+      "  </details>",
+      "",
+    ].join("\n");
+    const body = onlyA().replace(
+      /(?<row>^- .*needs a sign-off\.$)/mu,
+      `$<row>\n${block}`
+    );
+    const comment = liveComment({ body });
+
+    expect(body).toContain(block);
+
+    // When - kb/a.md is asked for
+    const code = await leave({ body: "/okf leave-draft kb/a.md", comment });
+
+    // Then - left, in an edit without the block
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(comment.edits).toHaveLength(1);
+    expect(comment.edits[0]).not.toContain("<details>");
+    expect(comment.edits[0]).toContain("left as a draft by `jj`");
+  });
+
   test.each([
     {
       comment: () =>

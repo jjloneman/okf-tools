@@ -22,7 +22,12 @@ import { createHash } from "node:crypto";
 import type { CheckFinding } from "./check-engine.ts";
 import type { RecordState } from "./sign-off-states.ts";
 
-import { formatOwnText, wordDraftDetails } from "./draft-wording.ts";
+import {
+  DETAILS_END,
+  DETAILS_START,
+  formatOwnText,
+  wordDraftDetails,
+} from "./draft-wording.ts";
 import { countLinesWaiting, countStatesWaiting } from "./drafts-status.ts";
 import { formatCheckboxLine, isCheckboxToggle } from "./sign-off-checkbox.ts";
 import {
@@ -84,6 +89,38 @@ export const GITHUB_COMMENT_LIMIT = 65_536;
 
 /** The hidden line that ends the comment, by which a later run finds it. */
 export const MARKER = "<!-- okf-check: sign-off-comment -->";
+
+/**
+ * A comment's text without the folded blocks under its rows, each with the
+ * blank line after it, for a `/okf leave-draft` edit that would otherwise
+ * grow past what GitHub takes.
+ *
+ * - A record's own text can't forge the block's last line, since the
+ *   reason's `<` is escaped and its lines are indented deeper.
+ */
+export function dropDetails(body: string): string {
+  const start = `  ${DETAILS_START}`;
+  const end = `  ${DETAILS_END}`;
+  const kept: string[] = [];
+  let isInside = false;
+  let isAfter = false;
+
+  for (const text of body.split("\n")) {
+    if (text === start) {
+      isInside = true;
+    } else if (isInside) {
+      isInside = text !== end;
+      isAfter = !isInside;
+    } else if (isAfter && text === "") {
+      isAfter = false;
+    } else {
+      isAfter = false;
+      kept.push(text);
+    }
+  }
+
+  return kept.join("\n");
+}
 
 /**
  * Read the pull request's page from the summary's link to the head, or
@@ -249,7 +286,7 @@ export function wordSignOffComment(params: {
   const isReady = (record: RecordState): boolean =>
     record.state === "sign-off" || record.state === "draft";
   const signable = states.filter(isReady).length;
-  const waiting = countStatesWaiting({ files, isBlocked, states });
+  const waiting = countStatesWaiting({ isBlocked, states });
   const at = `[\`${commitId.slice(0, 7)}\`](${pullUrl}/commits/${commitId})`;
   const time = now.toUTC().setLocale("en-US").toFormat(TIME_FORMAT);
   const summary =

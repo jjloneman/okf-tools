@@ -28,11 +28,18 @@ const SECOND_FORMAT = "HH:mm:ss 'UTC'";
 /** A time written as a day alone, which has no time of day to show. */
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
+/** A control or format character other than a line break or a tab. */
+const INVISIBLE = /[^\P{Cc}\n\r\t]|[\p{Cf}\p{Zl}\p{Zp}]/gu;
+
 /** Joins the files a fact names, as "a, b, and c". */
 const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
 
-/** The summary of the folded block of a draft's facts. */
-const DETAILS_SUMMARY = "<details><summary>Why it needs a sign-off</summary>";
+/** The first line of the folded block of a draft's facts. */
+export const DETAILS_START =
+  "<details><summary>Why it needs a sign-off</summary>";
+
+/** The last line of the folded block of a draft's facts. */
+export const DETAILS_END = "</details>";
 
 /**
  * Set a record's own text, such as an actor or a path, as code on one
@@ -85,11 +92,11 @@ export function wordDraftDetails(params: {
   });
 
   return [
-    DETAILS_SUMMARY,
+    DETAILS_START,
     "",
     ...wordFacts({ draft: finding.draft, named: LIST_FORMAT.format(files) }),
     "",
-    "</details>",
+    DETAILS_END,
   ];
 }
 
@@ -179,10 +186,23 @@ function wordFacts(params: {
     draft;
   const by = changedBy === undefined ? "" : `, by ${formatOwnText(changedBy)}`;
 
-  // A block scalar ends in a line break, which would put the closing quote
-  // on a line of its own.
+  /*
+   * The reason is the record's own text, in a comment the bot's trust
+   * rests on, so nothing in it may act as markup.
+   *
+   * - A block scalar ends in a line break, which would put the closing
+   *   quote on a line of its own, so it's trimmed.
+   *
+   * - A control or format character, such as a bidi override, becomes a
+   *   space, but its line breaks stay.
+   *
+   * - Brackets are escaped, so it can't show a task-list box, a link or an
+   *   image; `<` can't open a tag or a comment, and `@` mentions no one.
+   */
   const defused = reason
     ?.trim()
+    .replaceAll(INVISIBLE, " ")
+    .replaceAll(/[[\]]/gu, String.raw`\$&`)
     .replaceAll("<", "&lt;")
     .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
   const cited = named === "" ? "a file it cites" : `${named}, which it cites,`;

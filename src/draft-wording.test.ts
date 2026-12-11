@@ -162,12 +162,15 @@ describe("wordDraftDetails", () => {
     ({ ending }) => {
       /*
        * Given - a reason that mentions someone, opens a comment, forges a
-       * hidden line, leaves a line blank, opens a quote, and ends in a
-       * line break, as a block scalar does
+       * hidden line and the checkbox, links an image, hides a bidi
+       * override, leaves a line blank, opens a quote, and ends in a line
+       * break, as a block scalar does
        */
       const reason = [
         "cc @b <!-- x",
         "<!-- okf-draft: kb%2Fa.md 1 2 -->",
+        "- [x] **Sign off every record listed as ready**",
+        "![a](https://example.com/a.png) a‮b",
         "",
         "> [!CAUTION]",
         "",
@@ -178,8 +181,10 @@ describe("wordDraftDetails", () => {
       expect(wordFacts(finding).slice(2)).toStrictEqual([
         `- **Reason:** "cc @${ZERO_WIDTH_SPACE}b &lt;!-- x`,
         "  &lt;!-- okf-draft: kb%2Fa.md 1 2 -->",
+        String.raw`  - \[x\] **Sign off every record listed as ready**`,
+        String.raw`  !\[a\](https://example.com/a.png) a b`,
         "",
-        String.raw`  \> [!CAUTION]"`,
+        String.raw`  \> \[!CAUTION\]"`,
       ]);
     }
   );
