@@ -44,6 +44,9 @@ export const ENTRY_KEYS = {
   by: "by",
 } as const;
 
+/** The spaces and tabs a line's blanks are made of, for `trimBlanks`. */
+const BLANKS: ReadonlySet<string> = new Set(["\t", " "]);
+
 /** The byte order mark some Windows editors write before the first line. */
 const BYTE_ORDER_MARK = "\uFEFF";
 
@@ -106,9 +109,6 @@ export const ENTRY_STYLE_NAMES: string = Object.values(ENTRY_STYLES).join(", ");
 const ENTRY_STYLE_VALUES: ReadonlySet<unknown> = new Set(
   Object.values(ENTRY_STYLES)
 );
-
-/** The spaces and tabs that start or end a line, if any. */
-const SURROUNDING_BLANKS = /^[\t ]+|[\t ]+$/gu;
 
 /** A four-digit year, month and day, such as `2026-11-11`. */
 const TIMESTAMP_DATE = String.raw`\d{4}-\d{2}-\d{2}`;
@@ -369,7 +369,7 @@ export function findFenceProblem(text: string): string | undefined {
   const lines = (
     text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text
   ).split(LINE_BREAK);
-  const trimmed = lines.map((line) => line.replace(SURROUNDING_BLANKS, ""));
+  const trimmed = lines.map((line) => trimBlanks(line));
   const openingIndex = trimmed.findIndex((line) => line !== "");
   const opening = lines[openingIndex] ?? "";
 
@@ -767,4 +767,29 @@ export function toSeconds(time: DateTime): number {
 /** Find how far a position sits from the start of its line. */
 function readColumn(params: PositionParams): number {
   return params.index - readLineStart(params);
+}
+
+/**
+ * Strip the spaces and tabs that start or end a line, and nothing else.
+ *
+ * - It walks in from each end, in linear time, since a regex such as
+ *   `[\t ]+$` backtracks in quadratic time on a long run of blanks inside a
+ *   line, as CodeQL's `js/polynomial-redos` warns.
+ *
+ * - `trim` won't do, since it also strips other whitespace, such as a
+ *   no-break space.
+ */
+function trimBlanks(line: string): string {
+  let start = 0;
+  let end = line.length;
+
+  while (start < end && BLANKS.has(line.charAt(start))) {
+    start += 1;
+  }
+
+  while (end > start && BLANKS.has(line.charAt(end - 1))) {
+    end -= 1;
+  }
+
+  return line.slice(start, end);
 }

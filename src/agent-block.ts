@@ -100,6 +100,15 @@ export const BLOCK_START = "<!-- okf:start -->";
 /** The line that closes the block. */
 export const BLOCK_END = "<!-- okf:end -->";
 
+/** What opens a marker in a shell-style comment, such as `# okf:start`. */
+const HASH_COMMENT_START = "#";
+
+/** What closes a marker in an HTML comment, such as `<!-- okf:start -->`. */
+const HTML_COMMENT_END = "-->";
+
+/** What opens a marker in an HTML comment, such as `<!-- okf:start -->`. */
+const HTML_COMMENT_START = "<!--";
+
 /**
  * The lines between the markers, with `\n` line breaks.
  *
@@ -365,9 +374,19 @@ function findMarkerLines(params: {
 /**
  * Name a marker by the text inside its comment: `okf:start` for
  * `<!-- okf:start -->` or `# okf:start`.
+ *
+ * - It slices the comment's ends off rather than matching them with a
+ *   regex, which CodeQL's `js/bad-tag-filter` takes for an HTML filter.
+ *
+ * - Every marker is a constant that is either a whole HTML comment or opens
+ *   with `#`, so one that opens with `<!--` always ends with `-->`.
  */
 function nameMarker(marker: string): string {
-  return marker.replace(/^(?:<!--|#)\s*/u, "").replace(/\s*-->$/u, "");
+  const inside = marker.startsWith(HTML_COMMENT_START)
+    ? marker.slice(HTML_COMMENT_START.length, -HTML_COMMENT_END.length)
+    : marker.slice(HASH_COMMENT_START.length);
+
+  return inside.trim();
 }
 
 /** Put "a" or "an" before a marker's name, by the sound of its first letter. */
