@@ -3,8 +3,8 @@ import { describe, expect, test } from "vitest";
 import { findFenceProblem } from "./shared.ts";
 
 /**
- * How many blanks a hostile line holds, the count CodeQL's probe in #340
- * timed the regex this replaced at, about 16 seconds.
+ * How many blanks a hostile line holds, the count the probe in #340 timed
+ * the regex this replaced at, about 16 seconds.
  */
 const BLANK_COUNT = 100_000;
 
@@ -21,7 +21,7 @@ describe("findFenceProblem", () => {
   ])(
     "checks a line with a long run of $description inside it in linear time",
     ({ blank }) => {
-      // Given - CodeQL's probe, and the same line in a block with no close
+      // Given - #340's probe, and the same line in a block with no close
       const line = `a${blank.repeat(BLANK_COUNT)}a`;
       const texts = [`---\n${line}\n---\n`, `---\n${line}\n`];
 
@@ -30,7 +30,13 @@ describe("findFenceProblem", () => {
       const problems = texts.map((text) => findFenceProblem(text));
       const elapsed = performance.now() - started;
 
-      // Then - the problems it finds called on its own, well inside the budget
+      /*
+       * Then - the same problems as ever, well inside the budget.
+       *
+       * - Its callers pass only text `splitFrontmatter` found no block in, so
+       *   on the probe, whose fences read clean, it falls through to the
+       *   lone carriage return.
+       */
       expect(problems).toStrictEqual([
         "a line in the frontmatter or its fences ends in a lone carriage return; only LF and CRLF line breaks are read",
         "the frontmatter has no closing `---` line",

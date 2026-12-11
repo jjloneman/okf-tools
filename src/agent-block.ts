@@ -377,6 +377,9 @@ function findMarkerLines(params: {
  *
  * - It slices the comment's ends off rather than matching them with a
  *   regex, which CodeQL's `js/bad-tag-filter` takes for an HTML filter.
+ *
+ * - Every marker is a constant that is either a whole HTML comment or opens
+ *   with `#`, so one that opens with `<!--` always ends with `-->`.
  */
 function nameMarker(marker: string): string {
   const inside = marker.startsWith(HTML_COMMENT_START)
