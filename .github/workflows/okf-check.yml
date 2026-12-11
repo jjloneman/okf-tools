@@ -56,9 +56,10 @@ on:
           each review comment the `/okf verify` and `/okf leave-draft` lines
           when the default branch's `okf.signers` names anyone. While
           `okf.signers` names anyone, turn it on only with okf-sign-off.yml's
-          `commands: true`, which answers those lines; a fork's pull request
-          gets neither, and okf-tools must be a version with `okf
-          review-comments --sign-off-comment`.
+          `commands: true`, which answers those lines and signs only what
+          this comment's hidden lines show, so okf-sign-off.yml needs it; a
+          fork's pull request gets neither, and okf-tools must be a version
+          with `okf review-comments --sign-off-comment`.
         required: false
         type: boolean
       strict:
@@ -207,7 +208,8 @@ jobs:
   #
   # - With `sign-off-comment`, it also keeps one comment on the
   #   conversation listing the drafts, as `github-actions[bot]`, so the run
-  #   that a sign-off commit starts updates it.
+  #   that a sign-off commit starts updates it, and a sign-off can trust
+  #   its hidden lines only while that bot alone ever edited it.
   comments:
     name: 💬 OKF review comments
     needs: check

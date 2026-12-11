@@ -48,6 +48,37 @@ const COMMAND = "/okf verify kb/a.md";
 /** The line a comment gives to leave the fabricated record a draft. */
 const LEAVE_DRAFT = "/okf leave-draft kb/a.md";
 
+/** GitHub's answer for a comment's edit history, the bot's alone unless given. */
+function historyPage(params: {
+  /** Its text now. @example "Old." */
+  body: string;
+
+  /**
+   * Its revisions, newest first, as GitHub's nodes.
+   *
+   * @example `[{ diff: "…", editedAt: "…", editor: { login: "ann" } }]`
+   */
+  revisions?: readonly unknown[];
+}): FakeAnswer {
+  const { body, revisions = [] } = params;
+
+  return {
+    body: {
+      data: {
+        node: {
+          author: { login: "github-actions" },
+          body,
+          createdAt: "2026-12-09T17:00:00Z",
+          userContentEdits: {
+            nodes: revisions,
+            pageInfo: { endCursor: null, hasNextPage: false },
+          },
+        },
+      },
+    },
+  };
+}
+
 /** A `package.json` naming the signers. */
 function packageJson(signers: unknown): FakeAnswer {
   return fileAnswer(JSON.stringify({ okf: { signers } }));
@@ -182,11 +213,13 @@ describe("runReviewComments, with --sign-off-comment", () => {
           {
             body: `Old.\n\n${MARKER}`,
             id: 177,
+            node_id: "IC_177",
             user: { login: "github-actions[bot]" },
           },
           { body: null, id: 178, user: null },
         ],
       },
+      historyPage({ body: `Old.\n\n${MARKER}` }),
       { body: {} },
     ];
 
@@ -199,6 +232,7 @@ describe("runReviewComments, with --sign-off-comment", () => {
     expect(routes(requests).slice(5)).toStrictEqual([
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       "GET /repos/acme/kb/issues/5/comments?page=2&per_page=100",
+      "POST /graphql",
       "PATCH /repos/acme/kb/issues/comments/177",
     ]);
 
@@ -207,13 +241,110 @@ describe("runReviewComments, with --sign-off-comment", () => {
     const file = "`kb\\/gone\\.md`";
     const link = String.raw`\]\([^)]+\) · no longer in this pull request\.`;
 
-    expect(requests[7]?.body).toMatchObject({
+    expect(requests[8]?.body).toMatchObject({
       body: expect.stringMatching(
         new RegExp(String.raw`${empty}${item}${file}${link}`, "u")
       ) as unknown,
     });
 
     expect(infos).toContain("Edited the sign-off comment.");
+  });
+
+  describe("with a comment someone else edited", () => {
+    /** The edited comment's text. */
+    const BODY = `Mine now.\n\n${MARKER}`;
+
+    /** GitHub's answers up to the edited comment's history. */
+    const BEFORE: FakeAnswer[] = [
+      HEAD,
+      threadsPage({ nodes: [] }),
+      FILES,
+      MAIN_REF,
+      { status: 404 },
+      { body: { id: 9 } },
+      {
+        body: [
+          {
+            body: BODY,
+            id: 177,
+            node_id: "IC_177",
+            user: { login: "github-actions[bot]" },
+          },
+        ],
+      },
+      historyPage({
+        body: BODY,
+        revisions: [
+          {
+            diff: BODY,
+            editedAt: "2026-12-09T17:30:00Z",
+            editor: { login: "ann" },
+          },
+          {
+            diff: `Old.\n\n${MARKER}`,
+            editedAt: "2026-12-09T17:00:00Z",
+            editor: { login: "github-actions" },
+          },
+        ],
+      }),
+    ];
+
+    test("posts a new comment, then empties the old one of its marker", async () => {
+      // When - running with a draft
+      const { requests } = await runSignOff({
+        answers: [...BEFORE, { body: { id: 200 } }, { body: {} }],
+      });
+
+      // Then - the new comment first, then the old one edited
+      expect(errors).toStrictEqual([]);
+
+      expect(routes(requests).slice(6)).toStrictEqual([
+        "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
+        "POST /graphql",
+        "POST /repos/acme/kb/issues/5/comments",
+        "PATCH /repos/acme/kb/issues/comments/177",
+      ]);
+
+      expect(requests[8]?.body).toMatchObject({
+        body: expect.stringContaining(MARKER) as unknown,
+      });
+
+      expect(requests[9]?.body).toMatchObject({
+        body: expect.not.stringContaining(MARKER) as unknown,
+      });
+
+      expect(infos).toContain(
+        "Replaced the sign-off comment, which someone else had edited, with a new one."
+      );
+    });
+
+    test.each([
+      {
+        answers: [...BEFORE, { body: { id: 200 } }, { status: 403 }],
+        description: "the old one can't be edited",
+        reason: `PATCH ${API}/repos/acme/kb/issues/comments/177 answered 403`,
+      },
+      {
+        answers: [...BEFORE, { status: 403 }],
+        description: "the new one can't be posted",
+        reason: `POST ${API}/repos/acme/kb/issues/5/comments answered 403`,
+      },
+      {
+        answers: [...BEFORE.slice(0, -1), { status: 502 }],
+        description: "its history can't be read",
+        reason: `POST ${API}/graphql answered 502`,
+      },
+    ])("says so when $description", async ({ answers, reason }) => {
+      // When - running with a draft
+      await runSignOff({ answers });
+
+      // Then - why, and the run goes on
+      expect(errors).toStrictEqual([
+        expect.stringContaining(
+          `Couldn't update the sign-off comment: ${reason}`
+        ) as unknown,
+      ]);
+    });
   });
 
   test("posts no comment on a pull request that never had a draft", async () => {

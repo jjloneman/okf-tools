@@ -1,39 +1,40 @@
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 
-import { BLOB, DRAFT, PULL_URL, reviewThread } from "#test/review";
+import {
+  BLOB,
+  changed,
+  DRAFT,
+  NEW_DRAFT,
+  NEXT_COMMIT,
+  PULL_URL,
+  reviewThread,
+} from "#test/review";
 import { NOW } from "#test/review-run";
 
-import type { CheckFinding } from "./check-engine.ts";
 import type { PullComment } from "./github-comments.ts";
-import type { ChangedFiles } from "./github-files.ts";
+import type { CommentHistory } from "./sign-off-lines.ts";
 
 import {
+  type ExistingComment,
   findSignOffComment,
-  listRecordStates,
   planSignOffComment,
-  type RecordState,
-  settleThreads,
 } from "./sign-off-comment.ts";
 
 /** The hidden line that ends the comment. */
 const MARKER = "<!-- okf-check: sign-off-comment -->";
 
+/** The hidden line naming the head the comment is as of. */
+const HEAD_LINE = `<!-- okf-head: ${"1234567890abcdef".repeat(2)}12345678 -->`;
+
+/** The hidden line for the fabricated record, written for the head. */
+const A_LINE = `<!-- okf-draft: kb%2Fa.md ${BLOB} ${"1234567890abcdef".repeat(2)}12345678 -->`;
+
+/** The listed line for the fabricated record, written for the head. */
+const LISTED_LINE = `<!-- okf-listed: kb%2Fa.md ${BLOB} ${"1234567890abcdef".repeat(2)}12345678 -->`;
+
 /** The head commit the run checked. */
-const COMMIT = "1234567890abcdef";
-
-/** A fabricated commit ID a later run's comments name. */
-const NEXT_COMMIT = "0123456789abcdef0123456789abcdef01234567";
-
-/** A draft on the fabricated record that was never signed off. */
-const NEW_DRAFT: CheckFinding = {
-  code: DRAFT.code,
-  line: DRAFT.line,
-  message: "the record's status is draft",
-  path: DRAFT.path,
-  rule: DRAFT.rule,
-  severity: DRAFT.severity,
-};
+const COMMIT = "1234567890abcdef1234567890abcdef12345678";
 
 /** The fabricated record's link into the diff. */
 const LINK = `[\`kb/a.md\`](${PULL_URL}/files#diff-${createHash("sha256").update("kb/a.md").digest("hex")})`;
@@ -70,18 +71,42 @@ function bodyOf(action: ReturnType<typeof planSignOffComment>): string[] {
   return action.kind === "none" ? [] : action.body.split("\n");
 }
 
-/** The changed files, with their blobs, none removed. */
-function changed(entries: readonly [string, string][]): ChangedFiles {
-  return { blobs: new Map(entries), removed: new Set() };
-}
-
 /** A comment on the conversation, by the bot unless given. */
 function comment(params: Partial<PullComment>): PullComment {
   return {
     body: `Draft records.\n\n${MARKER}`,
     id: 1,
     login: "github-actions[bot]",
+    nodeId: "IC_1",
     ...params,
+  };
+}
+
+/** An earlier run's comment, with its history: the bot's alone unless given. */
+function existing(params: {
+  /** Its text now. @example "Draft records…" */
+  body?: string;
+
+  /** Its ID. @example 4 */
+  id?: number;
+
+  /** Its revisions, newest first. @example [] */
+  revisions?: CommentHistory["revisions"];
+}): ExistingComment {
+  const {
+    body = `Draft records.\n\n${HEAD_LINE}\n${MARKER}`,
+    id = 1,
+    revisions = [],
+  } = params;
+
+  return {
+    history: {
+      author: "github-actions",
+      body,
+      createdAt: "2026-12-09T17:00:00Z",
+      revisions,
+    },
+    id,
   };
 }
 
@@ -124,144 +149,6 @@ describe("findSignOffComment", () => {
   });
 });
 
-describe("listRecordStates", () => {
-  test.each<{
-    /** What the row lists. @example "a draft outside the diff" */
-    description: string;
-
-    /** The drafts reported. @example `[DRAFT]` */
-    drafts: CheckFinding[];
-
-    /** The changed files and their blobs. @example `[["kb/a.md", BLOB]]` */
-    files: [string, string][];
-
-    /** The row listed, or none. @example `{ path: "kb/a.md", … }` */
-    state: RecordState | undefined;
-
-    /** The draft threads. @example `[reviewThread({})]` */
-    threads: ReturnType<typeof reviewThread>[];
-  }>([
-    {
-      description: "a changed draft with an open thread at its blob",
-      drafts: [DRAFT],
-      files: [["kb/a.md", BLOB]],
-      state: { isChanged: true, path: "kb/a.md", state: "sign-off" },
-      threads: [reviewThread({})],
-    },
-    {
-      description: "a new draft with an open thread at its blob",
-      drafts: [NEW_DRAFT],
-      files: [["kb/a.md", BLOB]],
-      state: { isChanged: false, path: "kb/a.md", state: "sign-off" },
-      threads: [reviewThread({})],
-    },
-    {
-      description: "a draft whose thread at its blob a person resolved",
-      drafts: [DRAFT],
-      files: [["kb/a.md", BLOB]],
-      state: { isChanged: true, path: "kb/a.md", state: "draft" },
-      threads: [reviewThread({ isResolved: true })],
-    },
-    {
-      description: "a draft outside the diff",
-      drafts: [DRAFT],
-      files: [],
-      state: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
-      threads: [],
-    },
-    {
-      description: "a draft whose only thread names an older blob",
-      drafts: [DRAFT],
-      files: [["kb/a.md", BLOB]],
-      state: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
-      threads: [reviewThread({ blob: "bbbb" })],
-    },
-    {
-      description: "a draft whose thread someone else edited",
-      drafts: [DRAFT],
-      files: [["kb/a.md", BLOB]],
-      state: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
-      threads: [reviewThread({ editor: "ann" })],
-    },
-    {
-      description: "a record no longer reported, still changed",
-      drafts: [],
-      files: [["kb/a.md", "cccc"]],
-      state: { isChanged: false, path: "kb/a.md", state: "settled" },
-      threads: [reviewThread({ blob: "0", isResolved: true })],
-    },
-    {
-      description: "a record no longer in the pull request",
-      drafts: [],
-      files: [],
-      state: { isChanged: false, path: "kb/a.md", state: "removed" },
-      threads: [reviewThread({ blob: "0", isResolved: true })],
-    },
-    {
-      description: "a thread for another code",
-      drafts: [],
-      files: [["kb/a.md", BLOB]],
-      state: undefined,
-      threads: [reviewThread({ code: "W001" })],
-    },
-  ])("lists $description", ({ drafts, files, state, threads }) => {
-    // When - listing
-    const states = listRecordStates({
-      drafts,
-      files: changed(files),
-      threads,
-    });
-
-    // Then - the one row, or none
-    expect(states).toStrictEqual(state === undefined ? [] : [state]);
-  });
-
-  test("lists a record the pull request deletes as no longer in it", () => {
-    // Given - the deleted record, with the base's blob GitHub lists for it
-    const files = changed([["kb/a.md", BLOB]]);
-
-    files.removed.add("kb/a.md");
-
-    // When - listing
-    const states = listRecordStates({
-      drafts: [],
-      files,
-      threads: [reviewThread({ blob: "0", isResolved: true })],
-    });
-
-    // Then - removed, not settled
-    expect(states).toStrictEqual([
-      { isChanged: false, path: "kb/a.md", state: "removed" },
-    ]);
-  });
-
-  test("lists one row per record, sorted by path", () => {
-    // Given - two records, one with a superseded thread beside its own
-    const drafts = [{ ...DRAFT, path: "kb/b.md" }, DRAFT];
-    const threads = [
-      reviewThread({ blob: "0", isResolved: true }),
-      reviewThread({}),
-      reviewThread({ path: "kb/b.md" }),
-    ];
-
-    // When - listing
-    const states = listRecordStates({
-      drafts,
-      files: changed([
-        ["kb/a.md", BLOB],
-        ["kb/b.md", BLOB],
-      ]),
-      threads,
-    });
-
-    // Then - each once, in order
-    expect(states.map(({ path, state }) => `${path} ${state}`)).toStrictEqual([
-      "kb/a.md sign-off",
-      "kb/b.md sign-off",
-    ]);
-  });
-});
-
 describe("planSignOffComment", () => {
   test("posts nothing on a pull request that never had a draft", () => {
     // When/Then - nothing
@@ -296,6 +183,8 @@ describe("planSignOffComment", () => {
       "",
       ...COMMAND_STEPS,
       "",
+      A_LINE,
+      HEAD_LINE,
       MARKER,
     ]);
   });
@@ -392,18 +281,18 @@ describe("planSignOffComment", () => {
       `- ${LINK} · left as a draft: its review comment is resolved. To sign it off from here, unresolve that comment first.`,
       "- `kb/z.md` · can't be signed off from this conversation, since it has no current review comment here: run `okf verify` in a terminal and push.",
       "",
+      LISTED_LINE,
+      HEAD_LINE,
       MARKER,
     ]);
   });
 
   test("says when nothing is waiting any more, keeping the rows", () => {
     // Given - the record signed off, and one removed
-    const existing = comment({ id: 4 });
-
     // When - planning
     const action = plan({
       drafts: [],
-      existing,
+      existing: existing({ id: 4 }),
       files: changed([["kb/a.md", "cccc"]]),
       threads: [
         reviewThread({ blob: "0", isResolved: true }),
@@ -422,6 +311,7 @@ describe("planSignOffComment", () => {
       `- ${LINK} · ✅ no longer a draft.`,
       "- `kb/gone.md` · no longer in this pull request.",
       "",
+      HEAD_LINE,
       MARKER,
     ]);
   });
@@ -435,13 +325,15 @@ describe("planSignOffComment", () => {
     };
     const earlier = plan({
       ...settled,
-      existing: comment({}),
+      existing: existing({}),
       now: NOW.minus({ hours: 1 }),
     });
-    const existing = comment({ body: bodyOf(earlier).join("\n") });
 
     // When - planning again
-    const action = plan({ ...settled, existing });
+    const action = plan({
+      ...settled,
+      existing: existing({ body: bodyOf(earlier).join("\n") }),
+    });
 
     // Then - nothing to edit
     expect(earlier.kind).toBe("update");
@@ -456,10 +348,13 @@ describe("planSignOffComment", () => {
       threads: [reviewThread({ path })],
     };
     const earlier = plan({ ...parts, drafts: [{ ...NEW_DRAFT, path }] });
-    const existing = comment({ body: bodyOf(earlier).join("\n") });
 
     // When - the record now needs a new sign-off
-    const action = plan({ ...parts, drafts: [{ ...DRAFT, path }], existing });
+    const action = plan({
+      ...parts,
+      drafts: [{ ...DRAFT, path }],
+      existing: existing({ body: bodyOf(earlier).join("\n") }),
+    });
 
     // Then - the row is edited
     expect(action.kind).toBe("update");
@@ -468,6 +363,106 @@ describe("planSignOffComment", () => {
       expect.stringContaining("needs a new sign-off")
     );
   });
+
+  test.each([
+    {
+      blob: BLOB,
+      description:
+        "keeps the commit an earlier line names while the blob is the same",
+      expected: NEXT_COMMIT,
+      kind: "draft",
+    },
+    {
+      blob: BLOB,
+      description:
+        "keeps the commit an earlier listed line names, as once its thread is unresolved",
+      expected: NEXT_COMMIT,
+      kind: "listed",
+    },
+    {
+      blob: "ffff",
+      description: "moves the commit to the head once the blob changed",
+      expected: COMMIT,
+      kind: "draft",
+    },
+  ])("$description", ({ blob, expected, kind }) => {
+    // Given - an earlier run's line for the record, written for a later-named commit
+    const body = [
+      "Draft records.",
+      `<!-- okf-${kind}: kb%2Fa.md ${blob} ${NEXT_COMMIT} -->`,
+      HEAD_LINE,
+      MARKER,
+    ].join("\n");
+
+    // When - planning at the head
+    const action = plan({ existing: existing({ body }) });
+
+    // Then - the line names the expected commit
+    expect(bodyOf(action)).toContain(
+      `<!-- okf-draft: kb%2Fa.md ${BLOB} ${expected} -->`
+    );
+  });
+
+  test("writes only a listed line for a record that can't be signed off here", () => {
+    // When - the record left as a draft
+    const body = bodyOf(
+      plan({ threads: [reviewThread({ isResolved: true })] })
+    );
+
+    // Then - a listed line, which no sign-off reads, and the head line
+    expect(body.filter((line) => line.startsWith("<!-- okf-"))).toStrictEqual([
+      LISTED_LINE,
+      HEAD_LINE,
+      MARKER,
+    ]);
+  });
+
+  test.each([
+    {
+      description: "the bot's earlier text",
+      expected: `<!-- okf-draft: kb%2Fa.md ${BLOB} ${NEXT_COMMIT} -->`,
+      original: `<!-- okf-listed: kb%2Fa.md ${BLOB} ${NEXT_COMMIT} -->`,
+    },
+    {
+      description: "nothing, when the bot's text had no line",
+      expected: A_LINE,
+      original: "",
+    },
+  ])(
+    "replaces a comment someone else edited, keeping commits from $description",
+    ({ expected, original }) => {
+      // Given - the bot's comment, which ann edited to name a commit of her own
+      const body = [
+        "Draft records.",
+        `<!-- okf-draft: kb%2Fa.md ${BLOB} ${"ab".repeat(20)} -->`,
+        HEAD_LINE,
+        MARKER,
+      ].join("\n");
+      const edited = existing({
+        body,
+        id: 6,
+        revisions: [
+          { body, editedAt: "2026-12-09T17:30:00Z", editor: "ann" },
+          {
+            body: `Draft records.\n${original}\n${HEAD_LINE}\n${MARKER}`,
+            editedAt: "2026-12-09T17:00:00Z",
+            editor: "github-actions",
+          },
+        ],
+      });
+
+      // When - planning
+      const action = plan({ existing: edited });
+
+      // Then - a new comment, never with ann's commit, and the old one emptied of its marker
+      expect(action).toMatchObject({ commentId: 6, kind: "replace" });
+      expect(bodyOf(action)).toContain(expected);
+
+      expect(action.kind === "replace" ? action.oldBody : "").not.toContain(
+        MARKER
+      );
+    }
+  );
 
   test("leaves out rows past what GitHub takes, keeping the marker", () => {
     // Given - more long records than fit
@@ -492,82 +487,11 @@ describe("planSignOffComment", () => {
     );
 
     expect(lines.at(-1)).toBe(MARKER);
-  });
-});
 
-describe("settleThreads", () => {
-  test("applies each action GitHub took, without reading the threads back", () => {
-    // Given - a thread to edit, one to resolve, one left, and a new draft
-    const edited = reviewThread({ blob: "bbbb", editor: "ann" });
-    const resolved = reviewThread({ commentId: 8, path: "kb/b.md" });
-    const left = reviewThread({ commentId: 9, path: "kb/c.md" });
-    const posted = { ...DRAFT, path: "kb/d.md" };
+    // Then - a line for each listed record, and none for one left out
+    const listed = lines.filter((line) => line.startsWith("- [`kb/"));
+    const hidden = lines.filter((line) => line.startsWith("<!-- okf-draft:"));
 
-    // When - settling
-    const threads = settleThreads({
-      actions: [
-        {
-          blob: BLOB,
-          body: "new",
-          commentId: 7,
-          commit: NEXT_COMMIT,
-          finding: DRAFT,
-          kind: "update",
-        },
-        {
-          body: "done",
-          commentId: 8,
-          kind: "resolve",
-          path: "kb/b.md",
-          threadId: resolved.id,
-        },
-        {
-          blob: BLOB,
-          body: "posted",
-          commit: NEXT_COMMIT,
-          finding: posted,
-          kind: "create",
-        },
-        { finding: DRAFT, kind: "annotate" },
-      ],
-      threads: [edited, resolved, left],
-    });
-
-    // Then - each as GitHub now holds it, and the new one open at its blob
-    expect(threads).toStrictEqual([
-      {
-        ...edited,
-        blob: BLOB,
-        commentBody: "new",
-        commit: NEXT_COMMIT,
-        editor: undefined,
-      },
-      { ...resolved, blob: "0", isResolved: true },
-      left,
-      {
-        blob: BLOB,
-        changedAt: undefined,
-        code: "T001",
-        commentBody: "posted",
-        commentId: 0,
-        commit: NEXT_COMMIT,
-        editor: undefined,
-        id: "posted:kb/d.md",
-        isResolved: false,
-        path: "kb/d.md",
-        threadPath: "kb/d.md",
-      },
-    ]);
-
-    expect(
-      listRecordStates({
-        drafts: [DRAFT, posted],
-        files: changed([
-          ["kb/a.md", BLOB],
-          ["kb/d.md", BLOB],
-        ]),
-        threads,
-      }).map(({ state }) => state)
-    ).toStrictEqual(["sign-off", "removed", "removed", "sign-off"]);
+    expect(hidden).toHaveLength(listed.length);
   });
 });

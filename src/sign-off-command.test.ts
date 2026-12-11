@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { record, verifiedRecord } from "#test/repo";
 import { HEAD_COMMIT } from "#test/review";
 import {
+  commentRoutes,
   COMMENTS,
   COMMIT,
   COMMIT_OID,
@@ -12,6 +13,9 @@ import {
   GRAPHQL,
   HEAD_SHA,
   OBJECT_IDS,
+  ONLY_A,
+  SHOWN_AT,
+  signOffBody,
   threadNode,
   threadsAnswer,
   useSignOff,
@@ -35,25 +39,17 @@ const CITING = record([
   "    resource: ../src/x.ts",
 ]);
 
-/** The thread on `kb/a.md` at `CITING`'s blob, and the object IDs given. */
+/** The line for `kb/a.md` at `CITING`'s blob, and the object IDs given. */
 function citingRoutes(
   objects: Record<string, unknown>
 ): Record<string, FakeAnswer> {
   return {
-    [GRAPHQL]: {
-      body: threadsAnswer([
-        threadNode({ blob: toGitBlobId(Buffer.from(CITING)), path: "kb/a.md" }),
-      ]),
-    },
+    ...commentRoutes({
+      lines: [{ blob: toGitBlobId(Buffer.from(CITING)), path: "kb/a.md" }],
+    }),
     [OBJECT_IDS]: { body: { data: { repository: objects } } },
   };
 }
-
-/** A dispatch for `kb/a.md` alone. */
-const ONLY_A = {
-  ...DISPATCH,
-  inputs: { ...DISPATCH.inputs, paths: "kb/a.md" },
-};
 
 /** Read the one commit the run made, its files' text decoded. */
 function readCommit(): {
@@ -132,7 +128,7 @@ describe("runSignOff", () => {
         new RegExp(
           [
             `Signed off in ${COMMIT_OID}:\\n\\n- \`kb/a.md\`[\\s\\S]*`,
-            "- `kb/b.md` changed after its review comment",
+            "- `kb/b.md` changed after the sign-off comment listed it",
           ].join(""),
           "u"
         )
@@ -170,19 +166,24 @@ describe("runSignOff", () => {
     ]);
   });
 
-  test("refuses a record whose comment changed after the run was started", async () => {
-    // Given - the current draft's comment edited after the run's creation
-    const routes = {
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({
-            blob: HARNESS.blob("kb/a.md"),
-            lastEditedAt: "2026-11-30T12:00:01Z",
-            path: "kb/a.md",
-          }),
-        ]),
-      },
-    };
+  test("refuses a record the sign-off comment listed after the run was started", async () => {
+    // Given - the comment, which listed the current draft only after the run's creation
+    const lines = [{ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }];
+    const routes = commentRoutes({
+      lines,
+      revisions: [
+        {
+          diff: signOffBody(lines),
+          editedAt: "2026-11-30T12:00:01Z",
+          editor: { login: "github-actions" },
+        },
+        {
+          diff: signOffBody([]),
+          editedAt: SHOWN_AT,
+          editor: { login: "github-actions" },
+        },
+      ],
+    });
 
     // When - run
     const code = await HARNESS.run({ routes });
@@ -192,7 +193,7 @@ describe("runSignOff", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/a.md` has a review comment posted or edited after you asked"
+        "- `kb/a.md` was listed in the sign-off comment after you asked"
       ) as unknown,
     ]);
   });
@@ -200,17 +201,12 @@ describe("runSignOff", () => {
   test("refuses a record okf verify would skip, and commits the rest", async () => {
     // Given - one current draft, and one record already signed off
     const signed = verifiedRecord({ by: "human:jj", title: "B" });
-    const routes = {
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }),
-          threadNode({
-            blob: toGitBlobId(Buffer.from(signed)),
-            path: "kb/b.md",
-          }),
-        ]),
-      },
-    };
+    const routes = commentRoutes({
+      lines: [
+        { blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" },
+        { blob: toGitBlobId(Buffer.from(signed)), path: "kb/b.md" },
+      ],
+    });
 
     // When - run
     const code = await HARNESS.run({ files: { "kb/b.md": signed }, routes });
@@ -232,13 +228,9 @@ describe("runSignOff", () => {
   test("fails, committing nothing, when every planned record is refused", async () => {
     // Given - the current draft's text, which isn't a record
     const text = "no frontmatter\n";
-    const routes = {
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({ blob: toGitBlobId(Buffer.from(text)), path: "kb/a.md" }),
-        ]),
-      },
-    };
+    const routes = commentRoutes({
+      lines: [{ blob: toGitBlobId(Buffer.from(text)), path: "kb/a.md" }],
+    });
 
     // When - run for it alone
     const code = await HARNESS.run({
@@ -258,74 +250,41 @@ describe("runSignOff", () => {
     ]);
   });
 
-  test.each([
-    {
-      description: "is on another file than its marker names",
-      node: { threadPath: "kb/other.md" },
-    },
-    { description: "someone else edited", node: { editor: "ann" } },
-  ])("ignores a thread that $description", async ({ node }) => {
-    // Given - the current draft's only thread
+  test("skips, for all, a record whose thread was resolved to leave it as a draft", async () => {
+    // Given - the current draft's thread, resolved
     const routes = {
       [GRAPHQL]: {
         body: threadsAnswer([
           threadNode({
             blob: HARNESS.blob("kb/a.md"),
-            path: "kb/a.md",
-            ...node,
-          }),
-        ]),
-      },
-    };
-
-    // When - run
-    const code = await HARNESS.run({ event: ONLY_A, routes });
-
-    // Then - refused as having no open draft review comment
-    expect(code).toBe(EXIT_CODES.failure);
-
-    expect(HARNESS.comments).toStrictEqual([
-      expect.stringContaining(
-        "- `kb/a.md` has no open draft review comment"
-      ) as unknown,
-    ]);
-  });
-
-  test("trusts a thread the bot itself edited", async () => {
-    // Given - the current draft's comment, edited by the bot
-    const routes = {
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({
-            blob: HARNESS.blob("kb/a.md"),
-            editor: "github-actions",
+            isResolved: true,
             path: "kb/a.md",
           }),
         ]),
       },
     };
 
-    // When - run
+    // When - run for all
     const code = await HARNESS.run({ routes });
 
-    // Then - committed
-    expect(code).toBe(EXIT_CODES.ok);
-    expect(HARNESS.commits).toHaveLength(1);
+    // Then - nothing signs it
+    expect(HARNESS.commits).toStrictEqual([]);
+    expect(code).toBe(EXIT_CODES.failure);
   });
 
-  test("refuses a draft its thread names that the head no longer has", async () => {
+  test("refuses a draft the sign-off comment lists that the head no longer has", async () => {
     // When - run with the current draft gone from the head
     const code = await HARNESS.run({
       event: ONLY_A,
       files: { "kb/a.md": undefined },
     });
 
-    // Then - refused as changed after its comment
+    // Then - refused as changed after the comment listed it
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/a.md` changed after its review comment"
+        "- `kb/a.md` changed after the sign-off comment listed it"
       ) as unknown,
     ]);
   });
@@ -548,18 +507,12 @@ describe("runSignOff's check on cited files", () => {
     };
     const routes = {
       ...citingRoutes(objects),
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({
-            blob: toGitBlobId(Buffer.from(CITING)),
-            path: "kb/a.md",
-          }),
-          threadNode({
-            blob: toGitBlobId(Buffer.from(signed)),
-            path: "kb/b.md",
-          }),
-        ]),
-      },
+      ...commentRoutes({
+        lines: [
+          { blob: toGitBlobId(Buffer.from(CITING)), path: "kb/a.md" },
+          { blob: toGitBlobId(Buffer.from(signed)), path: "kb/b.md" },
+        ],
+      }),
     };
 
     // When - run for all

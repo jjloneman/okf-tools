@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { useCli } from "#test/cli";
 import { draftRecord } from "#test/repo";
 import {
+  commentRoutes,
   COMMIT,
   contentsRoute,
   createFakeFetch,
@@ -18,7 +19,6 @@ import {
   PERMISSION,
   PULL,
   RUN,
-  threadNode,
   threadsAnswer,
 } from "#test/sign-off";
 
@@ -84,11 +84,10 @@ describe("run as okf sign-off", () => {
       [contentsRoute({ path: "package.json", ref: MAIN_REF })]: fileAnswer(
         JSON.stringify({ okf: { signers: { jj: "human:jjloneman" } } })
       ),
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({ blob: toGitBlobId(draft), path: "docs/decisions/a.md" }),
-        ]),
-      },
+      ...commentRoutes({
+        lines: [{ blob: toGitBlobId(draft), path: "docs/decisions/a.md" }],
+      }),
+      [GRAPHQL]: { body: threadsAnswer([]) },
       [MAIN_BRANCH]: {
         body: {
           object: { sha: MAIN_REF, type: "commit" },

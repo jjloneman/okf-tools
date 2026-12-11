@@ -37,15 +37,19 @@ commit through GitHub's API, with no checkout.
     not a re-run, a comment's sender is its author, and a relay run
     is a first attempt that its actor started;
   - the pull request is open, and its branch is in this repo;
-  - the record has an open draft review comment from okf-check.yml,
-    on the file its marker names and edited by no one but the bot,
-    whose marker names the record's text at the head, posted or last
-    edited before the second the run started, or the command's comment
-    or reply was posted.
+  - the sign-off comment from okf-check.yml's sign-off-comment, which
+    no one but the bot ever edited, lists the record on a hidden line
+    naming its text at the head, shown unbroken since before the second
+    the run started, or the command's comment or reply was posted;
+  - for a reply, its own thread is also an open draft review comment
+    at that text, edited by no one but the bot, posted or last edited
+    before the reply;
+  - no review thread at that text was resolved to leave it as a draft,
+    which all skips.
 
 - It refuses every other record, and says why on the pull request, or
-  in a reply's own thread, as it does when there's no open draft
-  review comment for all;
+  in a reply's own thread, as it does for all when the sign-off comment
+  lists nothing ready, or there's no sign-off comment;
   before the signer is checked, it only prints why, so no one else
   can make it comment.
 

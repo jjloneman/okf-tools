@@ -3,14 +3,23 @@
  * the pull request's conversation listing its draft records and how to sign
  * them off, found again by a hidden marker and edited in place.
  *
- * - It sums up the review threads, which stay: a record counts as needing a
- *   sign-off only when `okf sign-off` would sign it, by `isOpenDraft` and
- *   the blob at the head, so the comment never offers what a command
- *   refuses.
+ * - It sums up the review threads, which stay, by where `sign-off-states.ts`
+ *   says each record stands.
  *
  * - It's created only once a draft in the diff is reported, and kept once
  *   every record is settled, saying when, so the pull request keeps the
  *   trace.
+ *
+ * - Each record ready to sign off gets a hidden line, which `okf sign-off`
+ *   checks it against (see `sign-off-lines.ts`), written with its row, so
+ *   a row and its line are kept or cut together.
+ *
+ * - Every other draft in the diff gets a listed line, which no sign-off
+ *   reads, so its commit outlives a resolved thread.
+ *
+ * - A comment someone else edited can never be trusted again, since GitHub
+ *   keeps the edit, so it's replaced by a new one, which keeps the commits
+ *   of the newest text the bot alone wrote.
  */
 import type { DateTime } from "luxon";
 
@@ -20,36 +29,27 @@ import type { CheckFinding } from "./check-engine.ts";
 import type { PullComment } from "./github-comments.ts";
 import type { ChangedFiles } from "./github-files.ts";
 
-import {
-  BOT_LOGINS,
-  type ReviewAction,
-  type ReviewThread,
-} from "./review-plan.ts";
+import { BOT_LOGINS, type ReviewThread } from "./review-plan.ts";
 import { formatOwnText } from "./review-wording.ts";
-import { isOpenDraft } from "./sign-off-plan.ts";
+import {
+  type CommentHistory,
+  type DraftLine,
+  findTrustedBody,
+  formatDraftLine,
+  formatHeadLine,
+  formatListedLine,
+  isTrustedHistory,
+  readListedLines,
+} from "./sign-off-lines.ts";
+import { listRecordStates, type RecordState } from "./sign-off-states.ts";
 
-/** Where a record stands, as the comment lists it. */
-export type RecordState = {
-  /**
-   * Whether the record was signed off before and changed since, for a
-   * record that needs a sign-off.
-   *
-   * @example true
-   */
-  isChanged: boolean;
+/** The comment an earlier run posted, as GitHub keeps it. */
+export type ExistingComment = {
+  /** Its text and edit history. @example `{ body: "…", revisions: [] }` */
+  history: CommentHistory;
 
-  /** The record, from the repo root. @example "docs/decisions/a.md" */
-  path: string;
-
-  /**
-   * Where it stands: it needs a sign-off a comment can make, it was left
-   * as a draft by resolving its thread, it can't be signed off from the
-   * conversation, it's no longer a draft, or it's no longer in the pull
-   * request.
-   *
-   * @example "sign-off"
-   */
-  state: "draft" | "elsewhere" | "removed" | "settled" | "sign-off";
+  /** Its REST ID. @example 2_400_000_001 */
+  id: number;
 };
 
 /** What a run does with the comment: post it, edit it, or leave it. */
@@ -74,10 +74,25 @@ export type SignOffCommentAction =
 
       /** Edit the comment an earlier run posted. @example "update" */
       kind: "update";
-    };
+    }
+  | {
+      /** The new comment's text. @example "## 📝 Draft records…" */
+      body: string;
 
-/** The code of the finding a draft's review thread is for. */
-const DRAFT_CODE = "T001";
+      /** The comment someone else edited. @example 2_400_000_001 */
+      commentId: number;
+
+      /**
+       * Post a new comment, and edit the one someone else edited to drop its
+       * marker and say it was replaced.
+       *
+       * @example "replace"
+       */
+      kind: "replace";
+
+      /** The old comment's new text. @example "~~Draft records~~ …" */
+      oldBody: string;
+    };
 
 /** How the comment writes the time it saw every record settled. */
 const TIME_FORMAT = "LLLL d, yyyy, HH:mm 'UTC'";
@@ -86,7 +101,7 @@ const TIME_FORMAT = "LLLL d, yyyy, HH:mm 'UTC'";
 const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
 
 /** The hidden line that ends the comment, by which a later run finds it. */
-const MARKER = "<!-- okf-check: sign-off-comment -->";
+export const MARKER = "<!-- okf-check: sign-off-comment -->";
 
 /**
  * The most a comment's text holds before rows are left out, under GitHub's
@@ -101,11 +116,9 @@ const MAX_BODY_LENGTH = 60_000;
 const CHECKED_AT =
   /(?<=^✅ \*\*Nothing is waiting for a sign-off\*\* at \S+), checked [^\n]*$/mu;
 
-/** The blob a resolved thread's marker names. */
-const RESOLVED_BLOB = "0";
-
-/** The ID a thread this run posted stands under, before GitHub reads it. */
-const POSTED_ID = "posted";
+/** What a comment someone else edited says once a new one replaces it. */
+const REPLACED_BODY =
+  "**Replaced:** someone other than the OKF check edited this sign-off comment, so it can't be trusted, and a new one below lists the draft records.";
 
 /**
  * Find the comment an earlier run posted: the newest one a workflow's token
@@ -129,72 +142,6 @@ export function findSignOffComment(
 }
 
 /**
- * List where each record stands, one row per record, sorted by path: each
- * reported draft, and each record a draft thread was ever started on.
- *
- * - A reported draft needs a sign-off when it has an open thread
- *   `okf sign-off` trusts, naming its blob at the head; it was left as a
- *   draft when that thread is resolved; anything else, such as a draft
- *   outside the diff, can't be signed off from the conversation.
- *
- * - A record that's no longer reported is settled while the pull request
- *   still changes it, and removed once it doesn't, or deletes it.
- */
-export function listRecordStates(params: {
-  /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
-  drafts: readonly CheckFinding[];
-
-  /**
-   * The files the pull request changes, with their blobs.
-   *
-   * @example `{ blobs: new Map([["docs/a.md", "3b18e51…"]]), removed: … }`
-   */
-  files: ChangedFiles;
-
-  /**
-   * The draft threads, as they stand after the run's own edits.
-   *
-   * @example `[{ blob: "3b18e51…", code: "T001", … }]`
-   */
-  threads: readonly ReviewThread[];
-}): RecordState[] {
-  const { drafts, files, threads } = params;
-  const reported = new Map(drafts.map((finding) => [finding.path, finding]));
-  const own = threads.filter(({ code }) => code === DRAFT_CODE);
-  const paths = new Set([...reported.keys(), ...own.map(({ path }) => path)]);
-
-  return [...paths].sort().map((path) => {
-    const finding = reported.get(path);
-    const blob = files.blobs.get(path);
-    const current = own.filter(
-      (thread) => thread.path === path && thread.blob === blob
-    );
-    const isChanged = finding?.draft !== undefined;
-
-    if (finding === undefined) {
-      return {
-        isChanged,
-        path,
-        state:
-          blob === undefined || files.removed.has(path) ? "removed" : "settled",
-      };
-    }
-
-    if (current.some((thread) => isOpenDraft(thread))) {
-      return { isChanged, path, state: "sign-off" };
-    }
-
-    return {
-      isChanged,
-      path,
-      state: current.some(({ isResolved }) => isResolved)
-        ? "draft"
-        : "elsewhere",
-    };
-  });
-}
-
-/**
  * Plan what a run does with the comment: post it once a draft in the diff
  * is reported, edit it when its text changed, and otherwise leave it.
  *
@@ -203,6 +150,13 @@ export function listRecordStates(params: {
  *
  * - A comment that differs only in when every record was seen settled is
  *   left, so the time stays the first run's that saw it.
+ *
+ * - A record's line keeps the commit an earlier line of either kind names
+ *   while its blob is the same, so the commit moves only with the record's
+ *   text.
+ *
+ * - A comment someone else edited is replaced, keeping only the commits of
+ *   the newest text the bot alone wrote, never a line someone else wrote.
  */
 export function planSignOffComment(params: {
   /** The head commit the run checked. @example "e8da3644c0b1" */
@@ -214,9 +168,9 @@ export function planSignOffComment(params: {
   /**
    * The comment an earlier run posted, if any.
    *
-   * @example `{ body: "…", id: 7, login: "github-actions[bot]" }`
+   * @example `{ history: { body: "…", … }, id: 7 }`
    */
-  existing: PullComment | undefined;
+  existing: ExistingComment | undefined;
 
   /**
    * The files the pull request changes, with their blobs.
@@ -250,7 +204,7 @@ export function planSignOffComment(params: {
    */
   threads: readonly ReviewThread[];
 }): SignOffCommentAction {
-  const { drafts, existing, files, threads } = params;
+  const { commitId, drafts, existing, files, threads } = params;
 
   if (
     existing === undefined &&
@@ -259,10 +213,24 @@ export function planSignOffComment(params: {
     return { kind: "none" };
   }
 
+  const isTrusted =
+    existing === undefined || isTrustedHistory(existing.history);
+  const earlier = readListedLines(
+    existing === undefined ? undefined : findTrustedBody(existing.history)
+  );
   const body = wordSignOffComment({
     ...params,
     files: files.blobs,
     isBlocked: drafts.some(({ severity }) => severity === "error"),
+    lineFor: ({ blob, path }) => {
+      const line = earlier.get(path);
+
+      return {
+        blob,
+        commit: line?.blob === blob ? line.commit : commitId,
+        path,
+      };
+    },
     states: listRecordStates({ drafts, files, threads }),
   });
 
@@ -270,67 +238,19 @@ export function planSignOffComment(params: {
     return { body, kind: "create" };
   }
 
-  return existing.body.replace(CHECKED_AT, "") === body.replace(CHECKED_AT, "")
+  if (!isTrusted) {
+    return {
+      body,
+      commentId: existing.id,
+      kind: "replace",
+      oldBody: REPLACED_BODY,
+    };
+  }
+
+  return existing.history.body.replace(CHECKED_AT, "") ===
+    body.replace(CHECKED_AT, "")
     ? { kind: "none" }
     : { body, commentId: existing.id, kind: "update" };
-}
-
-/**
- * The draft threads as they stand once the run's own actions are done,
- * without reading them back, which could miss a thread GitHub hasn't
- * caught up on.
- *
- * - A posted thread is open, trusted, at its blob; an edited one moves to
- *   its blob and is the bot's own again; a resolved one names no blob.
- */
-export function settleThreads(params: {
-  /** The actions GitHub took. @example `[{ kind: "create", … }]` */
-  actions: readonly ReviewAction[];
-
-  /** The threads before the run. @example `[{ blob: "3b18e51…", … }]` */
-  threads: readonly ReviewThread[];
-}): ReviewThread[] {
-  const { actions, threads } = params;
-  const settled = threads.map((thread) => {
-    for (const action of actions) {
-      if (action.kind === "resolve" && action.threadId === thread.id) {
-        return { ...thread, blob: RESOLVED_BLOB, isResolved: true };
-      }
-
-      if (action.kind === "update" && action.commentId === thread.commentId) {
-        return {
-          ...thread,
-          blob: action.blob,
-          commentBody: action.body,
-          commit: action.commit,
-          editor: undefined,
-        };
-      }
-    }
-
-    return thread;
-  });
-  const posted = actions.flatMap((action) =>
-    action.kind === "create"
-      ? [
-          {
-            blob: action.blob,
-            changedAt: undefined,
-            code: action.finding.code,
-            commentBody: action.body,
-            commentId: 0,
-            commit: action.commit,
-            editor: undefined,
-            id: `${POSTED_ID}:${action.finding.path}`,
-            isResolved: false,
-            path: action.finding.path,
-            threadPath: action.finding.path,
-          },
-        ]
-      : []
-  );
-
-  return [...settled, ...posted];
 }
 
 /** Link a record to its file in the pull request's diff, when it's there. */
@@ -351,6 +271,28 @@ function linkRecord(params: {
   const hash = createHash("sha256").update(path).digest("hex");
 
   return files.has(path) ? `[${code}](${pullUrl}/files#diff-${hash})` : code;
+}
+
+/**
+ * The blob a record's hidden line names: a ready record's, a draft's in
+ * the diff, or none for a record that's no longer a draft, or outside it.
+ */
+function readLineBlob(params: {
+  /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
+  files: ReadonlyMap<string, string>;
+
+  /** The record's state. @example `{ path: "docs/a.md", state: "draft", … }` */
+  record: RecordState;
+}): string | undefined {
+  const { files, record } = params;
+
+  if (record.state === "sign-off") {
+    return record.blob;
+  }
+
+  return record.state === "draft" || record.state === "elsewhere"
+    ? files.get(record.path)
+    : undefined;
 }
 
 /** Word one record's row: its path, then where it stands. */
@@ -387,9 +329,10 @@ function wordRow(params: {
 
 /**
  * Word the comment: a heading, where things stand, a row per record, how
- * to sign off when a record needs it, and the marker.
+ * to sign off when a record needs it, the hidden lines, and the marker.
  *
- * - Rows past what GitHub takes are left out, and counted.
+ * - Records past what GitHub takes are left out, row and line together,
+ *   and counted, so no line names a record the comment doesn't list.
  */
 function wordSignOffComment(params: {
   /** The head commit the run checked. @example "e8da3644c0b1" */
@@ -400,6 +343,14 @@ function wordSignOffComment(params: {
 
   /** Whether the repo blocks drafts. @example false */
   isBlocked: boolean;
+
+  /**
+   * The line for a draft in the diff, at its blob: an `okf-draft` line for
+   * one ready to sign off, and an `okf-listed` one otherwise.
+   *
+   * @example `({ blob, path }) => ({ blob, commit: "e8da…", path })`
+   */
+  lineFor: (record: Omit<DraftLine, "commit">) => DraftLine;
 
   /** When the run checked, in UTC. @example `DateTime.utc()` */
   now: DateTime;
@@ -413,7 +364,8 @@ function wordSignOffComment(params: {
   /** Each record's state. @example `[{ path: "docs/a.md", … }]` */
   states: readonly RecordState[];
 }): string {
-  const { commitId, isBlocked, now, pullUrl, signers, states } = params;
+  const { commitId, isBlocked, lineFor, now, pullUrl, signers, states } =
+    params;
   const count = (state: RecordState["state"]): number =>
     states.filter((record) => record.state === state).length;
   const signable = count("sign-off");
@@ -426,11 +378,18 @@ function wordSignOffComment(params: {
       : `**${String(waiting)} draft ${waiting === 1 ? "record" : "records"}**, ${String(signable)} ready to sign off here, as of ${at}.`;
   const steps =
     signable === 0 ? [] : ["", ...wordSignOffSteps({ isBlocked, signers })];
-  const rows = states.map((record) =>
-    wordRow({ files: params.files, isBlocked, pullUrl, record })
-  );
-  const compose = (kept: readonly string[]): string => {
-    const left = rows.length - kept.length;
+  const records = states.map((record) => {
+    const { path, state } = record;
+    const blob = readLineBlob({ files: params.files, record });
+    const format = state === "sign-off" ? formatDraftLine : formatListedLine;
+
+    return {
+      line: blob === undefined ? undefined : format(lineFor({ blob, path })),
+      row: wordRow({ files: params.files, isBlocked, pullUrl, record }),
+    };
+  });
+  const compose = (kept: typeof records): string => {
+    const left = records.length - kept.length;
     const more =
       left === 0 ? [] : [`- …and ${String(left)} more, left out for length.`];
 
@@ -439,28 +398,33 @@ function wordSignOffComment(params: {
       "",
       summary,
       "",
-      ...kept,
+      ...kept.map(({ row }) => row),
       ...more,
       ...steps,
       "",
+      ...kept.flatMap(({ line }) => line ?? []),
+      formatHeadLine(commitId),
       MARKER,
     ].join("\n");
   };
 
-  // Room for the rows beside the rest, its count of rows left out as long
-  // as it can be; each row adds its line break.
+  // Room for the records beside the rest, its count of those left out as
+  // long as it can be; each row and line adds its line break.
   const room = MAX_BODY_LENGTH - compose([]).length;
-  const kept: string[] = [];
+  const kept: typeof records = [];
   let used = 0;
 
-  for (const row of rows) {
-    used += row.length + 1;
+  for (const record of records) {
+    used +=
+      record.row.length +
+      1 +
+      (record.line === undefined ? 0 : record.line.length + 1);
 
     if (used > room) {
       break;
     }
 
-    kept.push(row);
+    kept.push(record);
   }
 
   return compose(kept);

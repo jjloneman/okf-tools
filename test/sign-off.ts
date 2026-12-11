@@ -4,7 +4,7 @@
  * - The fake answers by route, over defaults for a signer with write
  *   access, an open pull request at `HEAD_SHA`, a run started after every
  *   comment, a current draft thread on `kb/a.md`, and an outdated one on
- *   `kb/b.md`.
+ *   `kb/b.md`, and a sign-off comment whose lines match those threads.
  *
  * - It serves files through the contents API from two trees: the default
  *   branch's, whose `package.json` lists `jj` in `okf.signers`, and the
@@ -31,9 +31,20 @@ import type { Output } from "../src/output.ts";
 import { toGitBlobId } from "../src/github-contents.ts";
 import { readPath } from "../src/json.ts";
 import { runSignOff } from "../src/sign-off-command.ts";
+import { MARKER } from "../src/sign-off-comment.ts";
+import { formatDraftLine, formatHeadLine } from "../src/sign-off-lines.ts";
 import { readReplyReactionId } from "./relay.ts";
 import { draftRecord } from "./repo.ts";
 import { HEAD_COMMIT } from "./review.ts";
+
+/** A record the fake sign-off comment lists, at a blob. */
+export type CommentLine = {
+  /** The blob its line names. @example "aaaa" */
+  blob: string;
+
+  /** The record. @example "kb/a.md" */
+  path: string;
+};
 
 /** How the fake answers one route: a status and a body, or a throw. */
 export type FakeAnswer =
@@ -176,6 +187,12 @@ export const DISPATCH = {
   sender: { login: "jj" },
 };
 
+/** A dispatch for `kb/a.md` alone. */
+export const ONLY_A: typeof DISPATCH = {
+  ...DISPATCH,
+  inputs: { ...DISPATCH.inputs, paths: "kb/a.md" },
+};
+
 /** The default branch's commit now, which `okf.signers` is read at. */
 export const MAIN_REF = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c";
 
@@ -184,6 +201,16 @@ export const MAIN_BRANCH = "GET /repos/acme/kb/git/ref/heads%2Fmain";
 
 /** The route of the query that reads git objects' IDs, through GraphQL. */
 export const OBJECT_IDS = "POST /graphql ObjectIds";
+
+/** The pseudo-route of the query that reads a comment's edit history. */
+export const HISTORY = "POST /graphql CommentHistory";
+
+/** The route of the first page of the pull request's conversation. */
+export const PULL_COMMENTS =
+  "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100";
+
+/** When the fake sign-off comment was posted, before the run started. */
+export const SHOWN_AT = "2026-11-30T10:00:00Z";
 
 /** The head's files by default. */
 const HEAD_FILES: Readonly<Record<string, string>> = {
@@ -235,6 +262,32 @@ export function commentEvent(params: {
     repository: { default_branch: "main" },
     sender: { id: 42, login: "jj" },
     ...overrides,
+  };
+}
+
+/**
+ * The routes of a sign-off comment holding a line for each record, by
+ * `signOffBody`, and its history, by `historyAnswer`.
+ */
+export function commentRoutes(params: {
+  /** Who posted it. @example "ann" */
+  author?: string;
+
+  /** Its records' lines. @example `[{ blob: "aaaa", path: "kb/a.md" }]` */
+  lines: readonly CommentLine[];
+
+  /**
+   * Its revisions, newest first, as GitHub's `userContentEdits` nodes.
+   *
+   * @example `[{ diff: "…", editedAt: "…", editor: { login: "ann" } }]`
+   */
+  revisions?: readonly unknown[];
+}): Record<string, FakeAnswer> {
+  const body = signOffBody(params.lines);
+
+  return {
+    [HISTORY]: historyAnswer({ ...params, body }),
+    [PULL_COMMENTS]: pullCommentsAnswer(body),
   };
 }
 
@@ -290,6 +343,71 @@ export function fileAnswer(bytes: Buffer | string): FakeAnswer {
   };
 }
 
+/**
+ * GitHub's answer for the sign-off comment's edit history, posted by the
+ * bot at `SHOWN_AT` and never edited, unless given.
+ */
+export function historyAnswer(params: {
+  /** Who posted it. @example "ann" */
+  author?: string;
+
+  /** Its text now. @example `signOffBody([])` */
+  body: string;
+
+  /**
+   * Its revisions, newest first, as GitHub's `userContentEdits` nodes.
+   *
+   * @example `[{ diff: "…", editedAt: "…", editor: { login: "ann" } }]`
+   */
+  revisions?: readonly unknown[];
+}): FakeAnswer {
+  const { author = "github-actions", body, revisions = [] } = params;
+
+  return {
+    body: {
+      data: {
+        node: {
+          author: { login: author },
+          body,
+          createdAt: SHOWN_AT,
+          userContentEdits: {
+            nodes: revisions,
+            pageInfo: { endCursor: null, hasNextPage: false },
+          },
+        },
+      },
+    },
+  };
+}
+
+/** GitHub's answer for a conversation holding only the sign-off comment. */
+export function pullCommentsAnswer(body: string): FakeAnswer {
+  return {
+    body: [
+      {
+        body,
+        id: 11,
+        node_id: "IC_11",
+        user: { login: "github-actions[bot]" },
+      },
+    ],
+  };
+}
+
+/**
+ * A sign-off comment's text holding a line for each record, written for
+ * `HEAD_COMMIT`, and the head line.
+ */
+export function signOffBody(lines: readonly CommentLine[]): string {
+  return [
+    "## 📝 Draft records",
+    "",
+    ...lines.map((line) => formatDraftLine({ ...line, commit: HEAD_COMMIT })),
+    formatHeadLine(HEAD_COMMIT),
+    MARKER,
+  ].join("\n");
+}
+
 /** A thread node okf-check posted on a record, at a blob, at a time. */
 export function threadNode(params: {
   /** The blob its marker names. @example "aaaa" */
@@ -303,8 +421,12 @@ export function threadNode(params: {
    */
   commit?: null | string;
 
-  /** When its comment was posted. @example "2026-11-30T10:00:00Z" */
-  createdAt?: string;
+  /**
+   * When its comment was posted, or `null` when GitHub doesn't say.
+   *
+   * @example "2026-11-30T10:00:00Z"
+   */
+  createdAt?: null | string;
 
   /** Who last edited its comment, if anyone. @example "ann" */
   editor?: null | string;
@@ -563,6 +685,10 @@ function readMutation(params: {
     return OBJECT_IDS;
   }
 
+  if (query.includes("query CommentHistory")) {
+    return HISTORY;
+  }
+
   return GRAPHQL;
 }
 
@@ -577,6 +703,12 @@ async function runAgainst(params: {
   const { harness, options } = params;
   const eventFile = path.join(harness.folder, "event.json");
   const routes: Record<string, FakeAnswer> = {
+    ...commentRoutes({
+      lines: [
+        { blob: harness.blob("kb/a.md"), path: "kb/a.md" },
+        { blob: "eeee", path: "kb/b.md" },
+      ],
+    }),
     ...listFileRoutes(options.files ?? {}),
     [COMMENTS]: { status: 201 },
     [COMMIT]: {

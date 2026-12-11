@@ -26,14 +26,15 @@
  *   signer is judged, so a review comment that holds no command does
  *   nothing and exits `0`, then `answer-replies.ts` answers each one.
  *
- * - A record is signed only from a review comment the person could have
- *   read before they asked, so a queued run can't sign one posted while it
- *   waited.
+ * - A record is signed only from a line of the sign-off comment the person
+ *   could have read before they asked, so a queued run can't sign one
+ *   posted while it waited; `sign-off-anchors.ts` reads the lines.
  *
  * - A comment's run reacts to it once the signer is checked: thumbs up when
  *   every record asked for was done, thumbs down otherwise.
  */
 import type { Outcome } from "./outcome.ts";
+import type { DraftAnchor } from "./sign-off-lines.ts";
 
 import { readActionsRepo } from "./actions-env.ts";
 import { answerReplies, REPLY_RETRY } from "./answer-replies.ts";
@@ -47,6 +48,7 @@ import {
 import { leaveChecked } from "./leave-draft.ts";
 import { type Output, toTerminalLine } from "./output.ts";
 import { readReviewThread } from "./review-plan.ts";
+import { loadAnchors } from "./sign-off-anchors.ts";
 import { checkHead, checkSigner } from "./sign-off-checks.ts";
 import {
   listCandidates,
@@ -75,6 +77,12 @@ export type CheckedEnd = {
 
   /** Whether every record asked for was done. @example true */
   isAllDone: boolean;
+};
+
+/** The sign-off comment's lines for a run that never reads them. */
+const NO_ANCHORS: Outcome<Map<string, DraftAnchor>> = {
+  isOk: true,
+  value: new Map(),
 };
 
 /** How to ask again, as a clause, by how the person asked. */
@@ -148,7 +156,7 @@ export async function runSignOff(params: {
   }
 
   // Independent reads, so they run together; each is judged in turn below.
-  const [signer, pull, askedAt, nodes] = await Promise.all([
+  const [signer, pull, askedAt, nodes, anchors] = await Promise.all([
     checkSigner({ client, defaultBranch, login }),
     client.readPullHead(),
     askedBy.kind === "manual"
@@ -159,6 +167,9 @@ export async function runSignOff(params: {
             askedBy.kind === "comment" ? askedBy.askedAt : askedBy.runCreatedAt,
         }),
     client.readReviewThreads(),
+    request.command === "verify"
+      ? loadAnchors(client)
+      : Promise.resolve(NO_ANCHORS),
   ]);
   const fullName = `${actionsRepo.value.owner}/${actionsRepo.value.repo}`;
 
@@ -183,18 +194,24 @@ export async function runSignOff(params: {
       return EXIT_CODES.ok;
     }
 
-    return signer.isOk
-      ? answerReplies({
-          actor: signer.value,
-          asks,
-          client,
-          fullName,
-          login,
-          output,
-          pull,
-          threads: nodes.value.flatMap((node) => readReviewThread(node) ?? []),
-        })
-      : fail(signer.reason);
+    if (!signer.isOk) {
+      return fail(signer.reason);
+    }
+
+    // Read only once a reply asks for a sign-off, which alone reads them.
+    return answerReplies({
+      actor: signer.value,
+      anchors: asks.some(({ command }) => command === "verify")
+        ? await loadAnchors(client)
+        : NO_ANCHORS,
+      asks,
+      client,
+      fullName,
+      login,
+      output,
+      pull,
+      threads: nodes.value.flatMap((node) => readReviewThread(node) ?? []),
+    });
   }
 
   if (!signer.isOk) {
@@ -214,6 +231,7 @@ export async function runSignOff(params: {
         })
       : await signChecked({
           actor: signer.value,
+          anchors,
           askedAt,
           client,
           fullName,
@@ -271,6 +289,13 @@ async function signChecked(params: {
   /** Who signs, as `okf.signers` maps them. @example "human:jjloneman" */
   actor: string;
 
+  /**
+   * The sign-off comment's lines, once read.
+   *
+   * @example `{ isOk: true, value: new Map() }`
+   */
+  anchors: Outcome<Map<string, DraftAnchor>>;
+
   /** When they asked, once read. @example `{ isOk: true, value: "…" }` */
   askedAt: Outcome<string>;
 
@@ -292,8 +317,17 @@ async function signChecked(params: {
   /** What the run was asked. @example `{ askedBy: { kind: "manual" }, … }` */
   request: CommentRequest | ManualRequest;
 }): Promise<CheckedEnd> {
-  const { actor, askedAt, client, fullName, nodes, output, pull, request } =
-    params;
+  const {
+    actor,
+    anchors,
+    askedAt,
+    client,
+    fullName,
+    nodes,
+    output,
+    pull,
+    request,
+  } = params;
   const { askedBy, login, requested } = request;
   const retry = RETRY[askedBy.kind];
   const failed: CheckedEnd = { code: EXIT_CODES.failure, isAllDone: false };
@@ -327,14 +361,21 @@ async function signChecked(params: {
     return refuse(`Couldn't read the review threads: ${nodes.reason}`);
   }
 
+  if (!anchors.isOk) {
+    return refuse(anchors.reason);
+  }
+
   const threads = nodes.value.flatMap((node) => readReviewThread(node) ?? []);
-  const candidates = listCandidates({ requested: requested.value, threads });
+  const candidates = listCandidates({
+    anchors: anchors.value,
+    requested: requested.value,
+  });
 
   /*
    * Only what a sign-off could need is read, at the same head.
    *
    * - Only the records the plan could sign, so a pull request with many
-   *   threads costs no more reads than the records asked for.
+   *   drafts costs no more reads than the records asked for.
    *
    * - The config only when there's a record to read, alongside them; it's
    *   awaited only when there's one to sign.
@@ -349,6 +390,7 @@ async function signChecked(params: {
     ref: head.value.sha,
   });
   const plan: SignOffPlan = planSignOff({
+    anchors: anchors.value,
     askedAt: askedAt.value,
     files: new Map([...files].map(([filePath, file]) => [filePath, file.sha])),
     requested: requested.value,
@@ -359,7 +401,9 @@ async function signChecked(params: {
 
   if (plan.sign.length === 0 && plan.refused.length === 0) {
     return refuse(
-      "The pull request has no open draft review comment, so there's nothing to sign off."
+      anchors.value.size === 0
+        ? "The sign-off comment lists no record as ready to sign off, so there's nothing to sign off."
+        : "Every record the sign-off comment lists as ready was left as a draft since, so there's nothing to sign off; unresolve a record's review comment first to sign it off here."
     );
   }
 
