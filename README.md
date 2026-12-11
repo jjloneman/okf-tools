@@ -74,6 +74,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - [🔢 Listing tags](#-listing-tags)
 - [📚 Library](#-library)
 - [🛠️ Development](#️-development)
+- [🔐 Security](#-security)
 - [📄 License](#-license)
 
 ## 🎯 Why
@@ -1512,6 +1513,11 @@ import {
   - what it knows of other OKF tools is a second, in [docs/references/](docs/references/index.md).
 
 See [AGENTS.md](AGENTS.md) for the conventions.
+
+## 🔐 Security
+
+- **Report a vulnerability privately**, through GitHub's private vulnerability reporting, as [SECURITY.md](SECURITY.md) says, never with its details in a public issue.
+- [SECURITY.md](SECURITY.md) also says what's covered, which versions are supported, and when to expect a reply.
 
 ## 📄 License
 
