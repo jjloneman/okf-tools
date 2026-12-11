@@ -1,3 +1,4 @@
+import { formatCheckboxLine } from "../src/sign-off-checkbox.ts";
 import { formatDraftLine, formatHeadLine } from "../src/sign-off-lines.ts";
 
 /** A fabricated head commit. */
@@ -19,4 +20,20 @@ export const A_LINE: string = formatDraftLine({
 /** A comment's text of the given lines, after a heading. */
 export function bodyOf(lines: readonly string[]): string {
   return ["## 📝 Draft records", "", ...lines].join("\n");
+}
+
+/**
+ * A comment's text holding the checkbox, ticked or not, then the given
+ * lines, after a heading.
+ */
+export function checkboxBodyOf(params: {
+  /** Whether the checkbox is ticked. @example true */
+  isTicked: boolean;
+
+  /** The lines after it. @example [A_LINE, HEAD_LINE] */
+  lines: readonly string[];
+}): string {
+  const { isTicked, lines } = params;
+
+  return bodyOf([formatCheckboxLine(isTicked), "", ...lines]);
 }

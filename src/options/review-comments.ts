@@ -18,6 +18,14 @@ export type ReviewCommentsOptions = {
   draftsFile: string;
 
   /**
+   * Whether the sign-off comment offers the checkbox that signs off every
+   * ready record, from `--sign-off-checkbox`.
+   *
+   * @example true
+   */
+  hasCheckbox: boolean;
+
+  /**
    * Whether to keep the sign-off comment on the conversation, and give
    * each review comment the `/okf verify` and `/okf leave-draft` lines,
    * from `--sign-off-comment`.
@@ -31,7 +39,8 @@ export type ReviewCommentsOptions = {
  * How to call `okf review-comments`, printed for `--help` and after a usage
  * error.
  */
-export const REVIEW_COMMENTS_USAGE = `usage: okf review-comments [--sign-off-comment [--thread-replies]] <file>
+export const REVIEW_COMMENTS_USAGE = `usage: okf review-comments [--sign-off-comment [--thread-replies]
+                            [--sign-off-checkbox]] <file>
 
 Posts each draft in <file>, which okf check --review-file wrote, as a
 review comment on the pull request, so the owner can resolve it to
@@ -71,6 +80,10 @@ With --sign-off-comment:
   /okf verify or /okf leave-draft in its thread, which the caller's relay
   workflow and okf-sign-off.yml's thread-replies answer.
 
+- With --sign-off-checkbox too, the comment offers a checkbox that signs
+  off every record it lists as ready when a signer ticks it in a web
+  browser, which okf-sign-off.yml's checkbox answers.
+
 It runs in GitHub Actions:
 
 - It reads GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_EVENT_PATH.
@@ -87,11 +100,14 @@ options:
                       and /okf leave-draft lines in each review comment
   --thread-replies    say to reply with those commands in each review
                       comment too; needs --sign-off-comment
+  --sign-off-checkbox offer the checkbox that signs off every ready
+                      record; needs --sign-off-comment
   --help, -h          print this help`;
 
 /** `okf review-comments`' flags, which `readCommandLine` reads. */
 const REVIEW_COMMENTS_FLAGS = {
   help: { short: "h", type: "boolean" },
+  "sign-off-checkbox": { type: "boolean" },
   "sign-off-comment": { type: "boolean" },
   "thread-replies": { type: "boolean" },
 } as const satisfies CommandFlags;
@@ -113,12 +129,21 @@ export function parseReviewCommentsArgs(
   const [draftsFile] = positionals;
   const isSignOffComment = values["sign-off-comment"] === true;
   const canReplyInThread = values["thread-replies"] === true;
+  const hasCheckbox = values["sign-off-checkbox"] === true;
 
   if (canReplyInThread && !isSignOffComment) {
     return {
       kind: "invalid",
       message:
         "Pass --thread-replies with --sign-off-comment, whose lines it offers as replies.",
+    };
+  }
+
+  if (hasCheckbox && !isSignOffComment) {
+    return {
+      kind: "invalid",
+      message:
+        "Pass --sign-off-checkbox with --sign-off-comment, the comment that holds the checkbox.",
     };
   }
 
@@ -129,6 +154,11 @@ export function parseReviewCommentsArgs(
       }
     : {
         kind: "options",
-        options: { canReplyInThread, draftsFile, isSignOffComment },
+        options: {
+          canReplyInThread,
+          draftsFile,
+          hasCheckbox,
+          isSignOffComment,
+        },
       };
 }

@@ -6,12 +6,14 @@ import { COMMENT_CASE_ARB, PULL_URL, wordCase } from "#test/sign-off-text";
 
 import type { RecordState } from "./sign-off-states.ts";
 
+import { formatCheckboxLine, readTicked } from "./sign-off-checkbox.ts";
 import { readPullUrl, rewriteLeft } from "./sign-off-comment-text.ts";
 import {
   formatDraftLine,
   formatHeadLine,
   readDraftLines,
 } from "./sign-off-lines.ts";
+import { listCandidates } from "./sign-off-plan.ts";
 
 /** The fixed seed and run count of the property. */
 const RUN_OPTIONS = { numRuns: 300, seed: 13 };
@@ -68,7 +70,10 @@ describe("rewriteLeft", () => {
       fc.property(
         COMMENT_CASE_ARB,
         fc.infiniteStream(fc.boolean()),
-        (comment, picks) => {
+        fc.boolean(),
+        (cases, picks, hasCheckbox) => {
+          const comment = { ...cases, hasCheckbox };
+
           // Given - some of the records that need a sign-off, to leave
           const chosen = new Set(
             comment.states
@@ -105,6 +110,73 @@ describe("rewriteLeft", () => {
       ),
       RUN_OPTIONS
     );
+  });
+
+  test.each([
+    { description: "unticked", isTicked: false },
+    { description: "ticked", isTicked: true },
+  ])(
+    "keeps the checkbox $description while a record is left to sign",
+    ({ isTicked }) => {
+      // Given - the comment with its checkbox, as someone left it
+      const body = wordCase({ ...READY, hasCheckbox: true }).replace(
+        formatCheckboxLine(false),
+        formatCheckboxLine(isTicked)
+      );
+
+      // When - one record is left
+      const rewritten = rewriteLeft({
+        body,
+        left: new Map([["kb/b.md", LEFT_BY]]),
+      });
+
+      // Then - the checkbox as it was
+      expect(rewritten === undefined ? undefined : readTicked(rewritten)).toBe(
+        isTicked
+      );
+    }
+  );
+
+  test("drops a ticked checkbox once every record is left", () => {
+    // Given - the comment with its checkbox ticked
+    const body = wordCase({ ...READY, hasCheckbox: true }).replace(
+      formatCheckboxLine(false),
+      formatCheckboxLine(true)
+    );
+
+    // When - both records are left
+    const rewritten = rewriteLeft({
+      body,
+      left: new Map([
+        ["kb/a.md", LEFT_BY],
+        ["kb/b.md", LEFT_BY],
+      ]),
+    });
+
+    // Then - no checkbox, and nothing else of it
+    expect(rewritten).toBeDefined();
+    expect(readTicked(rewritten ?? "")).toBeUndefined();
+    expect(rewritten).not.toContain("in one step");
+  });
+
+  test("leaves a comment alone whose checkbox step was changed", () => {
+    // Given - the comment with its checkbox's note reworded
+    const body = wordCase({ ...READY, hasCheckbox: true }).replace(
+      formatCheckboxLine(false),
+      "- [ ] Something else"
+    );
+
+    // When - both records are left
+    const rewritten = rewriteLeft({
+      body,
+      left: new Map([
+        ["kb/a.md", LEFT_BY],
+        ["kb/b.md", LEFT_BY],
+      ]),
+    });
+
+    // Then - the changed line kept, as it was
+    expect(rewritten).toContain("- [ ] Something else");
   });
 
   test.each([
@@ -170,6 +242,68 @@ describe("readPullUrl", () => {
 });
 
 describe("wordSignOffComment", () => {
+  test("offers the checkbox exactly when /okf verify all would sign a line", () => {
+    fc.assert(
+      fc.property(COMMENT_CASE_ARB, fc.boolean(), (comment, hasCheckbox) => {
+        // Given - the comment the states write, with or without the option
+        const body = wordCase({ ...comment, hasCheckbox });
+        const read = readDraftLines(body);
+        const anchors = new Map(
+          [...(read.isOk ? read.value.lines : [])].map(([path, line]) => [
+            path,
+            { ...line, leftAt: undefined, shownAt: undefined },
+          ])
+        );
+
+        // When - what `all` would ask for from its lines
+        const candidates = listCandidates({ anchors, requested: "all" });
+
+        // Then - the checkbox, only with the option and while `all` signs one
+        expect(readTicked(body) === false).toBe(
+          hasCheckbox && candidates.length > 0
+        );
+      }),
+      RUN_OPTIONS
+    );
+  });
+
+  test.each([
+    { description: "without the option", hasCheckbox: false, signers: ["jj"] },
+    { description: "with no signer", hasCheckbox: true, signers: [] },
+  ])("offers no checkbox $description", ({ hasCheckbox, signers }) => {
+    // When/Then - no checkbox
+    expect(
+      readTicked(wordCase({ ...READY, hasCheckbox, signers }))
+    ).toBeUndefined();
+  });
+
+  test("offers no checkbox when the only ready record is cut for length", () => {
+    // Given - many drafts, then the one ready record, last
+    const drafts = Array.from({ length: 800 }, (_unused, index) => ({
+      isChanged: true,
+      path: `kb/draft-${String(index)}.md`,
+      state: "draft" as const,
+    }));
+    const files = new Map([
+      ...drafts.map(({ path }): [string, string] => [path, "cccc"]),
+      ["kb/a.md", "aaaa"],
+    ]);
+
+    // When - the comment is written
+    const body = wordCase({
+      files,
+      hasCheckbox: true,
+      states: [
+        ...drafts,
+        { blob: "aaaa", isChanged: false, path: "kb/a.md", state: "sign-off" },
+      ],
+    });
+
+    // Then - the record cut, with no checkbox
+    expect(body).toContain("left out for length");
+    expect(readTicked(body)).toBeUndefined();
+  });
+
   test("keeps a left record's path on its row, so it can't add a line", () => {
     // Given - a left record whose path holds a forged line
     const forged =

@@ -111,6 +111,13 @@ export async function writeSignOffComment(params: {
   /** The changed files. @example `{ blobs: new Map(), removed: new Set() }` */
   files: ChangedFiles;
 
+  /**
+   * Whether to offer the checkbox that signs off every ready record.
+   *
+   * @example true
+   */
+  hasCheckbox: boolean;
+
   /** When the run checks, in UTC. @example `DateTime.utc()` */
   now: DateTime;
 

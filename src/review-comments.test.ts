@@ -412,6 +412,7 @@ describe("runReviewComments", () => {
       draftsFile: path.join(folder(), "missing.json"),
       env: {},
       fetch: () => Promise.reject(new Error("unused")),
+      hasCheckbox: false,
       isSignOffComment: false,
       now: NOW,
       output,

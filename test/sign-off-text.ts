@@ -98,15 +98,27 @@ export function wordCase(
     /** The head the comment is as of. @example "4c2a9f0e…" */
     commitId?: string;
 
+    /** Whether to offer the checkbox. @example true */
+    hasCheckbox?: boolean;
+
     /** Whether the repo blocks drafts. @example true */
     isBlocked?: boolean;
+
+    /** The logins in `okf.signers`. @example ["jj"] */
+    signers?: readonly string[];
   } & Omit<CommentCase, "isBlocked">
 ): string {
-  const { commitId = HEAD_COMMIT, isBlocked = false } = params;
+  const {
+    commitId = HEAD_COMMIT,
+    hasCheckbox = false,
+    isBlocked = false,
+    signers = ["jj"],
+  } = params;
 
   return wordSignOffComment({
     commitId,
     files: params.files,
+    hasCheckbox,
     isBlocked,
     lineFor: (record) => ({
       ...record,
@@ -115,7 +127,7 @@ export function wordCase(
     }),
     now: NOW,
     pullUrl: PULL_URL,
-    signers: ["jj"],
+    signers,
     states: params.states,
   });
 }

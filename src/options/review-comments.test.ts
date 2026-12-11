@@ -8,29 +8,40 @@ describe("parseReviewCommentsArgs", () => {
       args: ["drafts.json"],
       canReplyInThread: false,
       description: "alone",
+      hasCheckbox: false,
       isSignOffComment: false,
     },
     {
       args: ["--sign-off-comment", "drafts.json"],
       canReplyInThread: false,
       description: "with --sign-off-comment",
+      hasCheckbox: false,
       isSignOffComment: true,
     },
     {
       args: ["--sign-off-comment", "--thread-replies", "drafts.json"],
       canReplyInThread: true,
       description: "with --thread-replies",
+      hasCheckbox: false,
+      isSignOffComment: true,
+    },
+    {
+      args: ["--sign-off-comment", "--sign-off-checkbox", "drafts.json"],
+      canReplyInThread: false,
+      description: "with --sign-off-checkbox",
+      hasCheckbox: true,
       isSignOffComment: true,
     },
   ])(
     "reads the drafts file $description",
-    ({ args, canReplyInThread, isSignOffComment }) => {
+    ({ args, canReplyInThread, hasCheckbox, isSignOffComment }) => {
       // When/Then - the file, and which lines each thread gives
       expect(parseReviewCommentsArgs(args)).toStrictEqual({
         kind: "options",
         options: {
           canReplyInThread,
           draftsFile: "drafts.json",
+          hasCheckbox,
           isSignOffComment,
         },
       });
@@ -64,6 +75,12 @@ describe("parseReviewCommentsArgs", () => {
       description: "--thread-replies without --sign-off-comment",
       message:
         "Pass --thread-replies with --sign-off-comment, whose lines it offers as replies.",
+    },
+    {
+      args: ["--sign-off-checkbox", "drafts.json"],
+      description: "--sign-off-checkbox without --sign-off-comment",
+      message:
+        "Pass --sign-off-checkbox with --sign-off-comment, the comment that holds the checkbox.",
     },
     {
       args: ["--check"],

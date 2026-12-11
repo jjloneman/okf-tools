@@ -124,6 +124,7 @@ function plan(
     drafts: [DRAFT],
     existing: undefined,
     files: changed([["kb/a.md", BLOB]]),
+    hasCheckbox: false,
     now: NOW,
     pullUrl: PULL_URL,
     signers: ["ann", "jj"],

@@ -20,6 +20,7 @@ const PARTS = {
   commitId: COMMIT,
   drafts: [DRAFT],
   files: changed([["kb/a.md", BLOB]]),
+  hasCheckbox: false,
   now: NOW,
   pullUrl: PULL_URL,
   signers: ["jj"],

@@ -52,6 +52,7 @@ function readPostedAnchors(): ReturnType<typeof readAnchors> {
     drafts: DRAFTS,
     existing: undefined,
     files: FILES,
+    hasCheckbox: false,
     now: NOW,
     pullUrl: PULL_URL,
     signers: ["jj"],

@@ -13,6 +13,13 @@ name: ✍️ OKF sign-off
 #   branch's copy of the caller. `/okf leave-draft` resolves the records'
 #   review threads instead of signing them off.
 #
+# - `checkbox` is a tick of the sign-off comment's checkbox in a web browser,
+#   from the caller's `issue_comment` with `edited` in its types, which
+#   signs off every record the comment lists as ready, as `/okf verify all`
+#   does. Every edit of a comment the bot wrote, its checkbox ticked, starts
+#   the job; `okf sign-off` finds the sender's tick in the comment's edit
+#   history and ends quietly for any other edit.
+#
 # - `thread-replies` is a `/okf verify` or `/okf leave-draft` reply in a
 #   draft's review thread. GitHub runs a reply's `pull_request_review_comment`
 #   from the pull request's merge ref, which the environment refuses, so the
@@ -43,6 +50,15 @@ name: ✍️ OKF sign-off
 on:
   workflow_call:
     inputs:
+      checkbox:
+        default: false
+        description: >-
+          Sign off every record the sign-off comment lists as ready when a
+          signer ticks its checkbox, from the caller's `issue_comment` with
+          `edited` in its types; okf-check.yml's `sign-off-checkbox` shows
+          the box.
+        required: false
+        type: boolean
       commands:
         default: false
         description: >-
@@ -106,13 +122,21 @@ jobs:
     # and checks the signer itself. A relay's run can't show the reply, so
     # every person's review comment whose relay succeeded starts the job,
     # which mints the token, then ends quietly when no reply asks anything;
-    # a bot's never does, so the app's own replies start nothing.
+    # a bot's never does, so the app's own replies start nothing. An edit
+    # starts it only on the bot's sign-off comment with its checkbox ticked,
+    # by a person; edits made with `GITHUB_TOKEN` start no workflow at all.
     if: >-
       ${{ (inputs.manual && github.event_name == 'workflow_dispatch') ||
       (inputs.commands && github.event_name == 'issue_comment' &&
       github.event.action == 'created' && github.event.issue.pull_request &&
       (startsWith(github.event.comment.body, '/okf verify') ||
       startsWith(github.event.comment.body, '/okf leave-draft'))) ||
+      (inputs.checkbox && github.event_name == 'issue_comment' &&
+      github.event.action == 'edited' && github.event.issue.pull_request &&
+      github.event.comment.user.type == 'Bot' &&
+      github.event.sender.type == 'User' &&
+      contains(github.event.comment.body, '<!-- okf-check: sign-off-comment -->') &&
+      contains(github.event.comment.body, '- [x] **Sign off every record listed as ready**')) ||
       (inputs.thread-replies && github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request_review_comment' &&
       github.event.workflow_run.conclusion == 'success' &&

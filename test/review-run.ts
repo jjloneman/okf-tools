@@ -108,6 +108,9 @@ export function useReviewRun(output: Output): {
     /** The event the run is for. @example `{ push: {} }` */
     event?: unknown;
 
+    /** Whether `--sign-off-checkbox` is on. @example true */
+    hasCheckbox?: boolean;
+
     /** Whether `--sign-off-comment` is on. @example true */
     isSignOffComment?: boolean;
   }) => Promise<{
@@ -136,6 +139,7 @@ export function useReviewRun(output: Output): {
         canReplyInThread = false,
         drafts = [DRAFT],
         event = { pull_request: { head: { sha: HEAD_COMMIT }, number: 5 } },
+        hasCheckbox = false,
         isSignOffComment = false,
       } = params;
       const draftsFile = path.join(folder, "drafts.json");
@@ -182,6 +186,7 @@ export function useReviewRun(output: Output): {
           ...params.env,
         },
         fetch,
+        hasCheckbox,
         isSignOffComment,
         now: NOW,
         output,

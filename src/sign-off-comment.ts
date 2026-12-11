@@ -17,9 +17,9 @@
  * - Every other draft in the diff gets a listed line, which no sign-off
  *   reads, so its commit outlives a resolved thread.
  *
- * - A comment someone else edited can never be trusted again, since GitHub
- *   keeps the edit, so it's replaced by a new one, which keeps the commits
- *   of the newest text the bot alone wrote.
+ * - A comment someone else edited, but to toggle its checkbox, can never be
+ *   trusted again, since GitHub keeps the edit, so it's replaced by a new
+ *   one, which keeps the commits of the newest text the bot alone wrote.
  *
  * - The `OKF drafts` status is planned from the same record states as the
  *   comment, so the two never disagree on what waits; `sign-off-comment-
@@ -167,6 +167,13 @@ export function planSignOffComment(params: {
    * @example `{ blobs: new Map([["docs/a.md", "3b18e51…"]]), removed: … }`
    */
   files: ChangedFiles;
+
+  /**
+   * Whether to offer the checkbox that signs off every ready record.
+   *
+   * @example true
+   */
+  hasCheckbox: boolean;
 
   /** When the run checked, in UTC. @example `DateTime.utc()` */
   now: DateTime;
