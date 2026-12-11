@@ -34,7 +34,7 @@ sources:
     resource: ../../.github/workflows/scorecard.yml
     title: .github/workflows/scorecard.yml, the Scorecard workflow
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:34:57Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:41:36Z }
 ---
 
 # How okf-tools scans its own security
