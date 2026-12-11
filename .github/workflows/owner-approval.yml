@@ -1,0 +1,65 @@
+name: 🔏 Owner approval
+
+# A review reruns the check, so the version PR's verdict follows the owner's
+# latest review; see docs/decisions/version-pr-owner-approval.md.
+#
+# - No `edited` review type: editing a review changes only its body, never its
+#   state or commit, so the verdict can't change.
+on:
+  pull_request: {}
+  pull_request_review:
+    types: [dismissed, submitted]
+
+# Nothing by default; each job grants only what it uses.
+permissions: {}
+
+# The job's `name` is a required status check in `.github/rulesets/main.json`,
+# so renaming it means updating the ruleset in the same PR.
+#
+# - No `concurrency` group: the job reads the reviews live, so any run's
+#   verdict is current, and a cancel could leave a cancelled run as the
+#   newest check suite, the only one a required check reads.
+jobs:
+  owner-approval:
+    name: 🔏 Owner approval
+    # Fails the version PR until the owner approves its head commit; every
+    # other PR skips the job, which counts as passing.
+    #
+    # - `github.head_ref` isn't set on `pull_request_review`, so the condition
+    #   reads the event's PR.
+    #
+    # - It keys on the branch and the repo alone, unlike `ci.yml`'s
+    #   `🦋 Changeset` and `require-changeset`, which also check the author, so
+    #   a PR opened by hand from that branch waits for the owner too;
+    #   `scripts/owner-approval/workflow.test.ts` keeps the branch and repo in
+    #   step with `ci.yml`.
+    #
+    # - Such a PR opened with the owner's own account can never pass, since an
+    #   author can't approve their own PR, so it fails closed, as intended.
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'changeset-release/main' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    steps:
+      # The default branch, not the PR's merge ref, so the script that judges
+      # the PR is `main`'s, and a version PR that conflicts with `main` still
+      # runs it; this file itself still comes from the PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+
+      # The script imports nothing from node_modules, so there is no install;
+      # Node 26 runs TypeScript under type stripping.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+
+      # Passes only when the owner's latest deciding review approves the PR's
+      # current head; the event's values pass through `env`, never into the
+      # script's text.
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/owner-approval/bin.ts

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { API, createFakeFetch, type FakeRoute } from "#test/spec-watch";
+import { API, createFakeFetch, type FakeRoute } from "#test/github";
 
 import { createGitHubClient, encodePath } from "./github.ts";
 
@@ -73,7 +73,7 @@ describe("createGitHubClient", () => {
           headers: {
             accept: "application/vnd.github+json",
             authorization: `Bearer ${TOKEN}`,
-            "user-agent": "okf-tools-spec-watch",
+            "user-agent": "okf-tools-scripts",
             "x-github-api-version": "2022-11-28",
           },
           method: "GET",

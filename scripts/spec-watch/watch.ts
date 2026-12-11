@@ -13,7 +13,7 @@ import {
   type Failure,
   type Fetch,
   type GitHubClient,
-} from "./github.ts";
+} from "../github.ts";
 import { readField, readNumber, readString } from "./json.ts";
 import { sendPush } from "./ntfy.ts";
 import { isFullSha, isRepoName, parsePin, type SpecPin } from "./pin.ts";

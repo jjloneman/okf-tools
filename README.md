@@ -2,6 +2,7 @@
 
 [![CI status on main](https://img.shields.io/github/actions/workflow/status/jjloneman/okf-tools/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/jjloneman/okf-tools/actions/workflows/ci.yml?query=branch%3Amain)
 [![Test coverage, enforced at 100%](https://img.shields.io/badge/coverage-100%25-brightgreen?logo=vitest&logoColor=white)](https://github.com/jjloneman/okf-tools/actions/workflows/ci.yml?query=branch%3Amain)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/jjloneman/okf-tools?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/jjloneman/okf-tools)
 [![npm version](https://img.shields.io/npm/v/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
 [![npm downloads per month](https://img.shields.io/npm/dm/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
 [![Last published](https://img.shields.io/npm/last-update/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)

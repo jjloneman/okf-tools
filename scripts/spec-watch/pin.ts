@@ -2,7 +2,7 @@
  * The pin in `spec/upstream.json`: which upstream spec okf-tools was written
  * against, and where its next home may appear.
  */
-import type { Failure } from "./github.ts";
+import type { Failure } from "../github.ts";
 
 import { describeError } from "../../src/output.ts";
 import { isJsonObject } from "./json.ts";

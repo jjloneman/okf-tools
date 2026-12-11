@@ -15,7 +15,7 @@ import {
 
 import type { SpecPin } from "./pin.ts";
 
-import { createGitHubClient } from "./github.ts";
+import { createGitHubClient } from "../github.ts";
 import { readUpstream } from "./upstream.ts";
 
 /** The URL of the commits list the watch reads. */
