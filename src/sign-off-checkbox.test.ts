@@ -1,0 +1,159 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+
+import { A_LINE, checkboxBodyOf, HEAD_LINE } from "#test/sign-off-lines";
+
+import {
+  formatCheckboxLine,
+  isCheckboxTick,
+  isCheckboxToggle,
+  readTicked,
+} from "./sign-off-checkbox.ts";
+import { MARKER } from "./sign-off-comment-text.ts";
+
+/** The comment's text with the checkbox unticked. */
+const UNTICKED = checkboxBodyOf({
+  isTicked: false,
+  lines: [A_LINE, HEAD_LINE],
+});
+
+/** The comment's text with the checkbox ticked. */
+const TICKED = checkboxBodyOf({ isTicked: true, lines: [A_LINE, HEAD_LINE] });
+
+describe("formatCheckboxLine", () => {
+  test.each([
+    {
+      description: "unticked",
+      expected: "- [ ] **Sign off every record listed as ready**",
+      isTicked: false,
+    },
+    {
+      description: "ticked",
+      expected: "- [x] **Sign off every record listed as ready**",
+      isTicked: true,
+    },
+  ])("writes the checkbox $description", ({ expected, isTicked }) => {
+    // When/Then - the line, as GitHub's web page ticks it
+    expect(formatCheckboxLine(isTicked)).toBe(expected);
+  });
+});
+
+describe("okf-sign-off.yml's job if", () => {
+  /** The workflow's text. */
+  const WORKFLOW = readFileSync(
+    new URL("../.github/workflows/okf-sign-off.yml", import.meta.url),
+    "utf8"
+  );
+
+  test.each([
+    { description: "the ticked checkbox", text: formatCheckboxLine(true) },
+    { description: "the sign-off comment's marker", text: MARKER },
+  ])("starts for an edit whose comment holds $description", ({ text }) => {
+    // Then - the same text, whole on one line of the `if`
+    expect(WORKFLOW).toContain(
+      `contains(github.event.comment.body, '${text}')`
+    );
+  });
+});
+
+describe("isCheckboxToggle", () => {
+  test.each([
+    {
+      after: UNTICKED,
+      before: UNTICKED,
+      description: "the same text",
+      isToggle: true,
+    },
+    { after: TICKED, before: UNTICKED, description: "a tick", isToggle: true },
+    {
+      after: UNTICKED,
+      before: TICKED,
+      description: "an untick",
+      isToggle: true,
+    },
+    {
+      after: TICKED.replace("[x]", "[X]"),
+      before: UNTICKED,
+      description: "a tick with a capital X",
+      isToggle: true,
+    },
+    {
+      after: TICKED.replace("## 📝", "## ✅"),
+      before: UNTICKED,
+      description: "a tick and another change",
+      isToggle: false,
+    },
+    {
+      after: UNTICKED.replace("aaaa", "bbbb"),
+      before: UNTICKED,
+      description: "a change to a hidden line",
+      isToggle: false,
+    },
+    {
+      after: UNTICKED.replace("- [ ] **Sign", "- [x] **Sign").replace(
+        "ready**",
+        "ready now**"
+      ),
+      before: UNTICKED,
+      description: "a tick of a box that says something else",
+      isToggle: false,
+    },
+    {
+      after: `${UNTICKED}\n- [x] Another box`,
+      before: `${UNTICKED}\n- [ ] Another box`,
+      description: "a tick of another box",
+      isToggle: false,
+    },
+    {
+      after: TICKED.replaceAll("\n", "\r\n"),
+      before: UNTICKED,
+      description: "a tick that rewrites the line endings",
+      isToggle: false,
+    },
+  ])("says whether $description is a toggle", ({ after, before, isToggle }) => {
+    // When/Then - the verdict
+    expect(isCheckboxToggle({ after, before })).toBe(isToggle);
+  });
+});
+
+describe("isCheckboxTick", () => {
+  test.each([
+    { after: TICKED, before: UNTICKED, description: "a tick", isTick: true },
+    {
+      after: UNTICKED,
+      before: TICKED,
+      description: "an untick",
+      isTick: false,
+    },
+    {
+      after: TICKED,
+      before: TICKED,
+      description: "an edit of a ticked box",
+      isTick: false,
+    },
+    {
+      after: `${TICKED}\nmore`,
+      before: UNTICKED,
+      description: "a tick and another change",
+      isTick: false,
+    },
+  ])("says whether $description is a tick", ({ after, before, isTick }) => {
+    // When/Then - the verdict
+    expect(isCheckboxTick({ after, before })).toBe(isTick);
+  });
+});
+
+describe("readTicked", () => {
+  test.each([
+    { description: "ticked", expected: true, text: TICKED },
+    { description: "unticked", expected: false, text: UNTICKED },
+    {
+      description: "with no checkbox",
+      expected: undefined,
+      text: "## 📝 Draft records\n\n- [x] Something else",
+    },
+  ])("reads a text $description", ({ expected, text }) => {
+    // When/Then - whether its checkbox is ticked
+    expect(readTicked(text)).toBe(expected);
+  });
+});

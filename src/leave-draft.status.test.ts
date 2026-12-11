@@ -70,10 +70,14 @@ describe("runSignOff, for /okf leave-draft's status", () => {
   });
 
   test("posts a count it doesn't know when someone else edited the comment meanwhile", async () => {
-    // Given - someone who edits the comment once the status is up
+    // Given - someone who rewrites the comment once the status is up
     const comment = liveComment({
       afterStatus: (state) => {
-        revise({ body: state.body, comment: state, editor: "ann" });
+        revise({
+          body: state.body.replace("## 📝 Draft records", "## Ann's list"),
+          comment: state,
+          editor: "ann",
+        });
       },
       states: [ready("kb/a.md")],
     });

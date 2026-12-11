@@ -6,6 +6,10 @@
  *   by its whole edit history, so a line someone forged can't pass even
  *   after a later bot edit.
  *
+ * - The one edit anyone else may make is to toggle the checkbox, or save the
+ *   text unchanged, since neither can change a hidden line; who ticked it is
+ *   checked where the tick asks for a sign-off, not here.
+ *
  * - When a line was shown is read from GitHub's own times: the start of the
  *   newest unbroken run of revisions that hold it, so a line that left the
  *   comment and came back counts from its return.
@@ -15,9 +19,12 @@
  *   from when its path, blob and commit were; when it was left counts from
  *   when its `left` token was.
  */
+import { DateTime } from "luxon";
+
 import type { Outcome } from "./outcome.ts";
 
 import { BOT_LOGINS } from "./review-plan.ts";
+import { isCheckboxTick, isCheckboxToggle } from "./sign-off-checkbox.ts";
 import {
   type DraftLine,
   type DraftLines,
@@ -120,9 +127,51 @@ export const EDITED_COMMENT =
   "The sign-off comment on this pull request was edited by someone other than the OKF check, so it can't be trusted; push a commit or re-run the OKF check, which replaces it, then ask again.";
 
 /**
- * The text of the newest revision only the bot ever wrote, so a comment
- * someone else edited still hands on what the bot wrote before: the text
- * now for a trusted comment, or `undefined` when the bot didn't post it.
+ * When a person ticked the comment's checkbox, by the revision they made at
+ * the time the edit's event names, which ticks it from the revision before
+ * and changes nothing else, or `undefined` when the history holds no such
+ * revision, as for an untick, someone else's edit, or a history that
+ * hasn't caught up with the event.
+ */
+export function findTick(params: {
+  /** The comment, with its revisions. @example `{ body: "…", … }` */
+  comment: CommentHistory;
+
+  /**
+   * When the edit's event says the comment was edited, in ISO 8601.
+   *
+   * @example "2026-12-11T03:05:47Z"
+   */
+  editedAt: string;
+
+  /** Who the event says edited it. @example "jjloneman" */
+  login: string;
+}): string | undefined {
+  const { comment, editedAt, login } = params;
+  const { revisions } = comment;
+  const at = DateTime.fromISO(editedAt);
+
+  // Logins match whatever their case, as GitHub's do.
+  const isTick = (revision: CommentRevision, index: number): boolean => {
+    const before = revisions[index + 1]?.body;
+
+    return (
+      revision.editor?.toLowerCase() === login.toLowerCase() &&
+      DateTime.fromISO(revision.editedAt ?? "").equals(at) &&
+      revision.body !== undefined &&
+      before !== undefined &&
+      isCheckboxTick({ after: revision.body, before })
+    );
+  };
+
+  return revisions.find(isTick)?.editedAt;
+}
+
+/**
+ * The text of the newest revision only the bot ever wrote, or someone only
+ * toggled the checkbox in, so a comment someone else edited still hands on
+ * what the bot wrote before: the text now for a trusted comment, or
+ * `undefined` when the bot didn't post it.
  *
  * - A bot revision whose text was deleted is passed over, not stopped at,
  *   since each later one the bot made holds its whole text; the newest one
@@ -138,11 +187,12 @@ export function findTrustedBody(comment: CommentHistory): string | undefined {
     return undefined;
   }
 
+  const oldestFirst = [...comment.revisions].reverse();
   let trusted: string | undefined;
 
-  // Oldest first, stopping at the first revision the bot didn't write.
-  for (const revision of [...comment.revisions].reverse()) {
-    if (!isBot(revision.editor)) {
+  // Oldest first, stopping at the first revision that isn't a safe edit.
+  for (const [index, revision] of oldestFirst.entries()) {
+    if (!isSafeRevision({ previous: oldestFirst[index - 1], revision })) {
       break;
     }
 
@@ -153,9 +203,10 @@ export function findTrustedBody(comment: CommentHistory): string | undefined {
 }
 
 /**
- * Whether no one but the bot ever wrote the comment: it posted it, it made
- * every revision, each revision's text is there, and the newest is the text
- * GitHub shows now.
+ * Whether no one but the bot ever wrote the comment, but to toggle its
+ * checkbox: it posted it, each revision is its own or a toggle of the one
+ * before, each revision's text is there, and the newest is the text GitHub
+ * shows now.
  */
 export function isTrustedHistory(
   comment: CommentHistory
@@ -166,7 +217,9 @@ export function isTrustedHistory(
   return (
     isBot(author) &&
     revisions.every(
-      (revision) => isBot(revision.editor) && revision.body !== undefined
+      (revision, index) =>
+        revision.body !== undefined &&
+        isSafeRevision({ previous: revisions[index + 1], revision })
     ) &&
     (newest === undefined || newest.body === body)
   );
@@ -272,6 +325,35 @@ function findShownAt(params: {
 /** Whether a login is the bot a workflow's token posts as. */
 function isBot(login: string | undefined): boolean {
   return login !== undefined && BOT_LOGINS.has(login);
+}
+
+/**
+ * Whether a revision leaves the comment as the bot would have it: the bot's
+ * own, or someone's that changes nothing but the checkbox from the revision
+ * before, whose text is there too, so it can't change a hidden line.
+ */
+function isSafeRevision(params: {
+  /**
+   * The revision before it, or `undefined` for the first, the post.
+   *
+   * @example `{ body: "…", editedAt: "2026-12-10T22:30:05Z", … }`
+   */
+  previous: CommentRevision | undefined;
+
+  /** The revision. @example `{ body: "…", editor: "jjloneman", … }` */
+  revision: CommentRevision;
+}): boolean {
+  const { previous, revision } = params;
+
+  if (isBot(revision.editor)) {
+    return true;
+  }
+
+  return (
+    revision.body !== undefined &&
+    previous?.body !== undefined &&
+    isCheckboxToggle({ after: revision.body, before: previous.body })
+  );
 }
 
 /** Whether two lines name the same record, blob and commit. */

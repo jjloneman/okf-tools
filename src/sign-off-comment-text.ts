@@ -18,6 +18,7 @@ import type { RecordState } from "./sign-off-states.ts";
 
 import { countLinesWaiting, countStatesWaiting } from "./drafts-status.ts";
 import { formatOwnText } from "./review-wording.ts";
+import { formatCheckboxLine, isCheckboxToggle } from "./sign-off-checkbox.ts";
 import {
   type DraftLine,
   formatDraftLine,
@@ -27,6 +28,7 @@ import {
   type LeftBy,
   readDraftLines,
 } from "./sign-off-lines.ts";
+import { isLeftLine } from "./sign-off-plan.ts";
 
 /** How the comment writes the time it saw every record settled. */
 const TIME_FORMAT = "LLLL d, yyyy, HH:mm 'UTC'";
@@ -55,6 +57,18 @@ const SUMMARY_LINK = new RegExp(
   String.raw`^${SUMMARY_LEAD}.*\]\((?<url>\S+)\/commits\/[0-9a-f]+\)\.$`,
   "mu"
 );
+
+/** What the checkbox step says before the box. */
+const CHECKBOX_NOTE =
+  "**To sign off every record listed as ready in one step,** tick this box in a web browser. The GitHub mobile app can't tick it, so post `/okf verify all` there instead.";
+
+/** The checkbox step, unticked, with the blank line before it. */
+const CHECKBOX_STEP: readonly string[] = [
+  "",
+  CHECKBOX_NOTE,
+  "",
+  formatCheckboxLine(false),
+];
 
 /** The most characters GitHub takes in a comment's text. */
 export const GITHUB_COMMENT_LIMIT = 65_536;
@@ -147,8 +161,12 @@ export function rewriteLeft(params: {
     return undefined;
   }
 
-  return texts
-    .map((text) => replacements.get(text) ?? text)
+  const rewritten = texts.map((text) => replacements.get(text) ?? text);
+
+  // The checkbox goes once `/okf verify all` has nothing left to sign.
+  return (
+    [...lines.values()].every(isLeftLine) ? dropCheckbox(rewritten) : rewritten
+  )
     .join("\n")
     .replace(
       SUMMARY_WAITING,
@@ -169,6 +187,15 @@ export function wordSignOffComment(params: {
 
   /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
   files: ReadonlyMap<string, string>;
+
+  /**
+   * Whether to offer the checkbox that signs off every record listed as
+   * ready, from `--sign-off-checkbox`; it shows only while someone can sign
+   * and `/okf verify all` would sign a record the comment lists.
+   *
+   * @example true
+   */
+  hasCheckbox: boolean;
 
   /** Whether the repo blocks drafts. @example false */
   isBlocked: boolean;
@@ -194,8 +221,9 @@ export function wordSignOffComment(params: {
   /** Each record's state. @example `[{ path: "docs/a.md", … }]` */
   states: readonly RecordState[];
 }): string {
-  const { commitId, files, isBlocked, lineFor, now, pullUrl, signers } = params;
-  const { states } = params;
+  const { commitId, files, hasCheckbox, isBlocked, lineFor, now } = params;
+  const { pullUrl, signers, states } = params;
+  const canTick = hasCheckbox && signers.length > 0;
   const total = states.filter(({ state }) =>
     ["draft", "elsewhere", "sign-off"].includes(state)
   ).length;
@@ -234,7 +262,11 @@ export function wordSignOffComment(params: {
     const more =
       cut === 0 ? [] : [`- …and ${String(cut)} more, left out for length.`];
 
-    // The lines `countLinesWaiting` counts, so the two counts add up.
+    /*
+     * The lines `countLinesWaiting` counts, so the two counts add up; they
+     * are also the lines `/okf verify all` signs, so the checkbox shows
+     * only while it would sign one.
+     */
     const lined = kept.filter(
       ({ line, record }) =>
         line !== undefined &&
@@ -249,6 +281,7 @@ export function wordSignOffComment(params: {
       "",
       ...kept.map(({ row }) => row),
       ...more,
+      ...(canTick && lined > 0 ? CHECKBOX_STEP : []),
       ...steps,
       "",
       ...kept.flatMap(({ line }) => line ?? []),
@@ -258,9 +291,15 @@ export function wordSignOffComment(params: {
     ].join("\n");
   };
 
-  // Room for the records beside the rest, its count of those left out as
-  // long as it can be; each row and line adds its line break.
-  const room = MAX_BODY_LENGTH - compose([]).length;
+  /*
+   * Room for the records beside the rest, its count of those left out and
+   * the checkbox as long as they can be; each row and line adds its line
+   * break.
+   */
+  const room =
+    MAX_BODY_LENGTH -
+    compose([]).length -
+    (canTick ? CHECKBOX_STEP.join("\n").length + 1 : 0);
   const kept: typeof records = [];
   let used = 0;
 
@@ -278,6 +317,21 @@ export function wordSignOffComment(params: {
   }
 
   return compose(kept);
+}
+
+/** A comment's lines without its checkbox step, ticked or not. */
+function dropCheckbox(texts: readonly string[]): readonly string[] {
+  const start =
+    texts.indexOf(CHECKBOX_NOTE) - CHECKBOX_STEP.indexOf(CHECKBOX_NOTE);
+  const end = start + CHECKBOX_STEP.length;
+
+  return texts.includes(CHECKBOX_NOTE) &&
+    isCheckboxToggle({
+      after: texts.slice(start, end).join("\n"),
+      before: CHECKBOX_STEP.join("\n"),
+    })
+    ? [...texts.slice(0, start), ...texts.slice(end)]
+    : texts;
 }
 
 /** Link a record to its file in the pull request's diff, when it's there. */

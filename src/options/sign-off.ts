@@ -21,6 +21,13 @@ commit through GitHub's API, with no checkout.
   request whose first line is /okf verify all, or /okf verify and
   records from the repo root split by commas.
 
+- Or by ticking the sign-off comment's checkbox in a web browser,
+  which asks for all, as the edit's sender:
+  - it finds that person's tick in the comment's edit history, at the
+    time the edit's event names, and refuses when it isn't there yet;
+  - an edit that does anything else, or of another comment, does
+    nothing, and the run reacts to nothing.
+
 - Or with a reply in a draft's review thread whose first line is
   /okf verify alone, which a relay workflow's run hands on:
   - it answers each of the person's replies in okf-check.yml's
@@ -38,9 +45,10 @@ commit through GitHub's API, with no checkout.
     is a first attempt that its actor started;
   - the pull request is open, and its branch is in this repo;
   - the sign-off comment from okf-check.yml's sign-off-comment, which
-    no one but the bot ever edited, lists the record on a hidden line
-    naming its text at the head, shown unbroken since before the second
-    the run started, or the command's comment or reply was posted;
+    no one but the bot ever edited, but to tick or untick its checkbox,
+    lists the record on a hidden line naming its text at the head,
+    shown unbroken since before the second the run started, or the
+    command's comment or reply was posted, or the checkbox was ticked;
   - for a reply, its own thread is also an open draft review comment
     at that text, edited by no one but the bot, posted or last edited
     before the reply;
@@ -83,7 +91,8 @@ commit through GitHub's API, with no checkout.
   run reacts to each reply the same way, for its own record.
 
 - Any other event, a comment that isn't a new command on a pull
-  request, or a relay run with no new reply that asks, does nothing.
+  request, an edit that doesn't leave the sign-off comment's checkbox
+  ticked, or a relay run with no new reply that asks, does nothing.
 
 It runs in GitHub Actions:
 

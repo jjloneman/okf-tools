@@ -1,12 +1,14 @@
 /*
  * What an `okf sign-off` run was asked, read from the event that started
  * it: a manual run's inputs, a `/okf verify` or `/okf leave-draft` comment
- * on a pull request, or a relay run a review comment started.
+ * on a pull request, a tick of the sign-off comment's checkbox, or a relay
+ * run a review comment started.
  *
  * - Who asks is always one GitHub names: the event's `sender`, or a relay
  *   run's `actor`; a comment's author must be the same account, by ID, and
  *   only a new comment counts, since someone else, such as an admin, can
- *   edit a comment.
+ *   edit a comment; an edit of the bot's sign-off comment counts only as a
+ *   tick of its checkbox, read by `sign-off-checkbox-ask.ts`.
  *
  * - When a manual run asks is when the run was created, which only GitHub's
  *   API says; a comment asks when it was posted, which its event says.
@@ -26,13 +28,24 @@ import type { ThreadCommands } from "./review-wording.ts";
 
 import { readActionsEvent } from "./actions-env.ts";
 import { readPath } from "./json.ts";
+import { type CheckboxAsk, readCheckboxAsk } from "./sign-off-checkbox-ask.ts";
 import { readRequestedPaths, type RequestedPaths } from "./sign-off-plan.ts";
 
 /**
- * How a person asked: a manual run, a comment on the pull request, or a
- * reply in a review thread.
+ * How a person asked: a manual run, a comment on the pull request, a tick
+ * of the sign-off comment's checkbox, or a reply in a review thread.
  */
-export type AskedBy = CommentAsk | ManualAsk | ReplyAsk;
+export type AskedBy = CheckboxAsk | CommentAsk | ManualAsk | ReplyAsk;
+
+/** A tick's request, which signs off every record listed as ready. */
+export type CheckboxRequest = {
+  /** How they asked. @example `{ kind: "checkbox", … }` */
+  askedBy: CheckboxAsk;
+
+  /** A tick signs off. @example "verify" */
+  command: "verify";
+} & AskedPaths &
+  RequestFields;
 
 /** A comment command on the pull request's conversation. */
 export type CommentAsk = {
@@ -145,7 +158,8 @@ export type SignOffAsk =
  * What a run was asked, read from its event: a comment asks for either
  * command, a manual run only signs off, and replies say each their own.
  */
-export type SignOffRequest = CommentRequest | ManualRequest | ReplyRequest;
+export type SignOffRequest =
+  CheckboxRequest | CommentRequest | ManualRequest | ReplyRequest;
 
 /** The records a comment or a manual run names. */
 type AskedPaths = {
@@ -336,6 +350,14 @@ function readCommand(line: string):
 function readCommentAsk(event: unknown): Outcome<SignOffAsk> {
   const read = (keys: readonly string[]): unknown =>
     readPath({ keys, value: event });
+
+  if (
+    read(["action"]) === "edited" &&
+    read(["comment", "user", "type"]) === "Bot"
+  ) {
+    return readCheckboxAsk(event);
+  }
+
   const body = read(["comment", "body"]);
   const [firstLine = ""] =
     typeof body === "string" ? body.split(/\r\n?|\n/u) : [];

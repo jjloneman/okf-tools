@@ -126,6 +126,15 @@ export async function runReviewComments(params: {
   fetch: Fetch;
 
   /**
+   * Whether the sign-off comment offers the checkbox that signs off every
+   * ready record, from `--sign-off-checkbox`, which only words the comment
+   * under `isSignOffComment`.
+   *
+   * @example true
+   */
+  hasCheckbox: boolean;
+
+  /**
    * Whether to keep the sign-off comment on the conversation, and give
    * each thread the `/okf verify` and `/okf leave-draft` lines.
    *
@@ -144,6 +153,7 @@ export async function runReviewComments(params: {
     draftsFile,
     env,
     fetch,
+    hasCheckbox,
     isSignOffComment,
     now,
     output,
@@ -265,6 +275,7 @@ export async function runReviewComments(params: {
       commitId: target.value.commitId,
       drafts: drafts.value,
       files: files.value,
+      hasCheckbox,
       now,
       output,
       pullUrl: target.value.pullUrl,

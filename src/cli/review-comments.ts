@@ -37,6 +37,7 @@ export async function runReviewCommentsCommand(
     draftsFile: path.resolve(cwd, parsed.options.draftsFile),
     env: process.env,
     fetch: globalThis.fetch,
+    hasCheckbox: parsed.options.hasCheckbox,
     isSignOffComment: parsed.options.isSignOffComment,
     now: DateTime.utc(),
     output,

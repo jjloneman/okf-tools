@@ -48,6 +48,18 @@ on:
           review-comments`.
         required: false
         type: boolean
+      sign-off-checkbox:
+        default: false
+        description: >-
+          With `sign-off-comment`, have the comment offer a checkbox that
+          signs off every record it lists as ready when a signer ticks it in
+          a web browser, as `/okf verify all` does. Turn it on only with
+          okf-sign-off.yml's `checkbox: true` and `edited` in the caller's
+          `issue_comment` types, which answer the tick, or the box does
+          nothing; okf-tools must be a version with `okf review-comments
+          --sign-off-checkbox`.
+        required: false
+        type: boolean
       sign-off-comment:
         default: false
         description: >-
@@ -250,6 +262,7 @@ jobs:
       - env:
           DRAFTS: ${{ needs.check.outputs.drafts }}
           GITHUB_TOKEN: ${{ github.token }}
+          HAS_CHECKBOX: ${{ inputs.sign-off-checkbox }}
           IS_SIGN_OFF_COMMENT: ${{ inputs.sign-off-comment }}
           IS_THREAD_REPLIES: ${{ inputs.thread-replies }}
           OKF_VERSION: ${{ inputs.okf-version }}
@@ -264,6 +277,10 @@ jobs:
 
             if [[ "$IS_THREAD_REPLIES" == true ]]; then
               args+=(--thread-replies)
+            fi
+
+            if [[ "$HAS_CHECKBOX" == true ]]; then
+              args+=(--sign-off-checkbox)
             fi
           fi
 

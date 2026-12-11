@@ -932,7 +932,11 @@ jobs:
   - A record's line keeps its commit while the record's text stays the same.
     - Every other draft in the diff gets a listed line no sign-off reads, so a record whose review thread is resolved, then unresolved, keeps its commit too.
     - A record left out for length gets no line.
+  - With `sign-off-checkbox: true` too, it offers a checkbox after the records' rows, before the steps, that signs off every record it lists as ready, as `/okf verify all` would, when ticked in a web browser (see [Signing off from GitHub](#️-signing-off-from-github)).
+    - It shows only while someone is in `okf.signers` and a record is ready to sign off here that `/okf leave-draft` hasn't left.
+    - Each OKF check run writes it unticked, while `/okf leave-draft` keeps it as it was.
   - A comment someone other than the bot ever edited is untrusted, by its whole edit history.
+    - The one exception is an edit that only ticks or unticks the checkbox, or saves the text unchanged, which GitHub records as an edit too.
     - A sign-off refuses it, and the next run posts a new comment, keeping the commits of the newest text the bot alone wrote, then empties the old one of its marker.
   - It adds to the review threads, never replaces them, since a `/okf leave-draft` reply in a review thread still resolves that thread.
   - It's posted with the workflow's `GITHUB_TOKEN`, as `github-actions[bot]`.
@@ -949,25 +953,26 @@ jobs:
     - It exits `1` only when it can't read the file, the file isn't a list of findings, or GitHub refuses the `OKF drafts` status.
     - A run whose pull request has moved on to a newer push annotates its drafts instead, leaving them to the newer run.
 
-| Input              | Does                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `bundles`          | Bundle directories to check, one per line. Empty, the default, reads `okf.bundles` from `package.json`.                        |
-| `changed`          | Report only on the files the branch changed, as `--changed` does. `true` by default.                                           |
-| `node-version`     | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                              |
-| `okf-version`      | A version of `@jjloneman/okf-tools` to run from npm. Empty, the default, runs the repo's own.                                  |
-| `review-comments`  | Post each draft's `T001` as a pull request review comment, instead of an annotation. `false` by default.                       |
-| `sign-off-comment` | Keep one comment on the pull request listing its drafts and how to sign them off. Needs `review-comments`. `false` by default. |
-| `strict`           | Fail on warnings too, as `--strict` does. `false` by default.                                                                  |
-| `thread-replies`   | Have each review comment also say to reply with its command in the thread. Needs `sign-off-comment`. `false` by default.       |
+| Input               | Does                                                                                                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bundles`           | Bundle directories to check, one per line. Empty, the default, reads `okf.bundles` from `package.json`.                                                                     |
+| `changed`           | Report only on the files the branch changed, as `--changed` does. `true` by default.                                                                                        |
+| `node-version`      | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                                                           |
+| `okf-version`       | A version of `@jjloneman/okf-tools` to run from npm. Empty, the default, runs the repo's own.                                                                               |
+| `review-comments`   | Post each draft's `T001` as a pull request review comment, instead of an annotation. `false` by default.                                                                    |
+| `sign-off-checkbox` | Offer a checkbox in the sign-off comment that signs off every ready record when ticked. Needs `sign-off-comment`, and `checkbox` in `okf-sign-off.yml`. `false` by default. |
+| `sign-off-comment`  | Keep one comment on the pull request listing its drafts and how to sign them off. Needs `review-comments`. `false` by default.                                              |
+| `strict`            | Fail on warnings too, as `--strict` does. `false` by default.                                                                                                               |
+| `thread-replies`    | Have each review comment also say to reply with its command in the thread. Needs `sign-off-comment`. `false` by default.                                                    |
 
 ### ✍️ Signing off from GitHub
 
-A second reusable workflow signs a pull request's drafts off for the person who asks, from a comment on the pull request, a reply in a draft's review thread, or a run on the Actions tab, so signing off needs no terminal:
+A second reusable workflow signs a pull request's drafts off for the person who asks, from a comment on the pull request, a tick of the sign-off comment's checkbox, a reply in a draft's review thread, or a run on the Actions tab, so signing off needs no terminal:
 
 ```yaml
 on:
   issue_comment:
-    types: [created]
+    types: [created, edited]
   workflow_dispatch:
     inputs:
       paths:
@@ -994,6 +999,7 @@ jobs:
       OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
     uses: jjloneman/okf-tools/.github/workflows/okf-sign-off.yml@<commit SHA> # <release tag>
     with:
+      checkbox: true
       commands: true
       environment: okf-sign-off
       manual: true
@@ -1014,6 +1020,15 @@ jobs:
   - No reaction means it stopped before then, or a newer command of yours replaced it: look at the Actions tab.
   - Deleting the command while its run waits doesn't stop it.
   - It needs `sign-off-comment: true` in `okf-check.yml`, whose comment on the pull request lists its drafts and gives the line to post, while each review comment gives its record's own line (see [In GitHub Actions](#-in-github-actions)).
+- **Or tick the checkbox in the sign-off comment**, in a web browser, to sign off every record it lists as ready, as `/okf verify all` would.
+  - The GitHub mobile app can't tick it, so post `/okf verify all` there instead.
+  - It needs `sign-off-checkbox: true` in `okf-check.yml`, `checkbox: true` here, and `edited` in the caller's `issue_comment` types, as the example has.
+  - The run reads the comment's edit history for your tick, at the time GitHub's event names, so it signs only for the person who ticked.
+    - An edit that changes anything else, or unticks it, does nothing.
+    - If the history doesn't show the tick yet, it says so on the pull request: untick the box and tick it again.
+  - It reacts to nothing, since the comment is the bot's, and says why on the pull request when it refuses a record, as a comment's run does.
+  - The box stays ticked until the next OKF check rewrites the comment, such as the one the sign-off commit starts; to ask again before then, untick it and tick it again.
+  - It ends quietly for an edit of any comment but the one the OKF check keeps now; for anyone `okf.signers` doesn't name, the run fails, saying why only on the Actions tab.
 - **Or reply in the draft's review thread**, with a first line of `/okf verify` alone, in any case.
   - The lines after it are yours.
   - It signs off that thread's record, at the text the thread shows, and nothing else.
@@ -1074,9 +1089,9 @@ jobs:
     - since a re-run keeps the first run's sender whoever re-runs it.
   - a comment's sender is its author, whom GitHub names, and a relay run is a first attempt that its actor started;
   - the pull request is open, and its branch is in the same repo;
-  - the sign-off comment from `sign-off-comment: true` (see [In GitHub Actions](#-in-github-actions)) lists the record as ready to sign off, on a hidden line naming the record's text at the pull request's head, and no one but the bot ever edited that comment;
+  - the sign-off comment from `sign-off-comment: true` (see [In GitHub Actions](#-in-github-actions)) lists the record as ready to sign off, on a hidden line naming the record's text at the pull request's head, and no one but the bot ever edited that comment, but to tick or untick its checkbox;
     - so nothing is signed off that changed after the comment showed it.
-  - the comment showed that line, unbroken since, from before the second the run started, or the command's comment or reply was posted;
+  - the comment showed that line, unbroken since, from before the second the run started, or the command's comment or reply was posted, or the checkbox was ticked;
     - so a run that waited in the queue signs nothing its starter couldn't have read.
   - for a reply, its own review thread is also open, edited by no one but the bot, names the record's text at the head, and was posted or last edited before the reply;
   - no review thread at the record's current text was resolved to leave it as a draft;
@@ -1121,6 +1136,7 @@ jobs:
     - So the comment command works only once that copy lists the trigger and its `okf-version` has the command.
     - A reply works only once the relay is on the default branch too.
   - Every comment on an issue or pull request starts a run of the caller, whose job is skipped unless it's a command.
+    - With `edited` in its types, every edit of one does too, and the job runs only for a person's edit of the bot's sign-off comment that leaves its checkbox ticked.
   - A review comment that opens with `/okf ` starts a relay run and then the job, which ends quietly when no reply asks anything.
 - **One run at a time signs each pull request for each person** from a comment or a manual run, and one from replies.
   - GitHub keeps only the newest run waiting behind each, and cancels the one it replaces, which posts nothing: ask again.
@@ -1131,6 +1147,7 @@ jobs:
 
 | Input            | Does                                                                                                                                                                                  |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkbox`       | Sign off every ready record when someone ticks the sign-off comment's checkbox, from the caller's `issue_comment` with `edited` in its types. `false` by default.                     |
 | `commands`       | Sign off from a new `/okf verify` comment on a pull request, or leave drafts from a `/okf leave-draft` one, from the caller's `issue_comment`. `false` by default.                    |
 | `environment`    | The environment that holds the app's secrets, which only the default branch may deploy to. Required.                                                                                  |
 | `manual`         | Sign off from a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`. `false` by default.                                                              |
