@@ -71,8 +71,8 @@ on:
         required: false
         type: boolean
 
-# No workflow-wide `permissions`, so a job that declares none, the review
-# comments job, gets what the calling job grants.
+# No workflow-wide `permissions`, so a job that declares none, the sign-off
+# comment job, gets what the calling job grants.
 #
 # - A called job that asks for more than its caller grants fails the whole
 #   run before it starts, even when its `if` is false, so asking here for

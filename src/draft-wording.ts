@@ -60,8 +60,8 @@ export function formatOwnText(actor: string): string {
  *   repo root, linked to its file in the pull request's diff when it's
  *   there.
  *
- * - The reason is quoted as the record wrote it, apart from what would
- *   mention someone or open an HTML comment.
+ * - The reason is quoted as the record wrote it, apart from what would act
+ *   as markup: a mention, a tag, a checkbox, a link or an image.
  *
  * - Its lines are unindented; the comment indents them under the record's
  *   row.
@@ -197,14 +197,16 @@ function wordFacts(params: {
    *   quote on a line of its own, so it's trimmed.
    *
    * - Backslashes are doubled, then brackets escaped, so it can't show a
-   *   task-list box, a Markdown link or an image; `<` can't open a tag or a
-   *   comment, and `@` mentions no one. A bare URL still links to itself.
+   *   task-list box, a Markdown link or an image; `&` can't spell a
+   *   character, `<` can't open a tag or a comment, and `@` mentions no
+   *   one. A bare URL still links to itself.
    */
   const defused = reason
     ?.replaceAll(INVISIBLE, " ")
     .trim()
     .replaceAll("\\", "\\\\")
     .replaceAll(/[[\]]/gu, String.raw`\$&`)
+    .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
   const cited = named === "" ? "a file it cites" : `${named}, which it cites,`;
