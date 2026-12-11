@@ -896,7 +896,7 @@ jobs:
   - Grant the calling job `pull-requests: write` and `statuses: write` too, beside `contents: read`.
     - The comment's job, `💬 OKF sign-off comment`, takes the calling job's permissions, and the check job still reads only.
   - Drafts still print as annotations.
-  - A pull request from a fork, or any other event, gets the annotations alone.
+  - A pull request from a fork, or any other event, gets the annotations alone, with no comment and no `OKF drafts` status.
   - The check job runs `okf check --review-file`, and the comment's job `okf review-comments`, from the same okf: the repo's own, or `okf-version`.
   - Review threads an older OKF check posted stay as they are; resolve them by hand.
 - **The sign-off comment lists each draft record**, linking its file in the diff, and says where it stands:
@@ -936,6 +936,14 @@ jobs:
   - It's `error` when the run couldn't read the pull request or write the comment, saying to re-run the OKF check, and a run whose head moved on posts nothing, leaving it to the newer run.
   - `/okf leave-draft` posts it too, `success` once its edit leaves nothing waiting.
   - It's posted with `GITHUB_TOKEN`, so require it from GitHub Actions in the ruleset, which no one else's token can post as.
+- **A pull request from a fork never gets the `OKF drafts` status**, since a fork's token can't post one, so a ruleset that requires it blocks every pull request from a fork.
+  - Require it only in a repo that takes no pull requests from forks, or whose maintainers move each one in.
+  - To move one in, a maintainer reads its diff first, since its code then runs in this repo's CI with a token that can write, and then:
+    - runs `gh pr checkout <number>`;
+    - pushes it to a branch of this repo, such as `git push origin HEAD:<branch>`;
+    - opens a pull request from that branch, which gets the comment and the status;
+    - closes the fork's pull request with a link to the new one.
+  - The commits keep their author.
 - **`okf review-comments <file>` writes the comment and the status** from what `okf check --review-file` wrote, reading `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_EVENT_PATH`, and `GITHUB_SERVER_URL` for the links, as a GitHub Actions job sets them.
   - It exits `1` only when it can't read the file, the file isn't a list of findings, or GitHub refuses the `OKF drafts` status.
   - A run whose pull request has moved on to a newer push leaves the comment and the status to the newer run.
