@@ -27,6 +27,7 @@ description: okf-tools' design decisions, one record per decision, each saying w
 - [How okf-tools is distributed](distribution.md) - A public package on the npm registry, installed as an exact-pinned dev dependency; not a private package, GitHub Packages, a git dependency, or a global CLI.
 - [How okf-tools lays out its commands](command-layout.md) - One `okf` binary takes the command as its first argument, starting with `okf verify`; `okf-verify` stays as an alias that runs `okf verify` and prints under its own name; each command's flags and its runner live in their own files, and a source file a change grows past 600 lines is split.
 - [How okf-tools pins its actions](action-pins.md) - Every action in every okf-tools workflow is pinned by full commit SHA with its tag in a comment, since okf-check.yml and okf-sign-off.yml run in their callers' repos, where no lockfile of this repo applies; GitHub's workflow lockfile, which jj-kit adopted, was rejected, since its tool rewrites those SHA pins to tags.
+- [How okf-tools scans its own security](security-scanning.md) - OpenSSF Scorecard runs in its own SHA-pinned `scorecard.yml` on pushes to `main` and weekly, publishing its score for a shields.io badge in the README, and CodeQL runs through GitHub's default setup with no workflow file; neither is a required check, and the failing Scorecard checks are fixed in issues of their own or accepted, never traded for a score.
 - [How okf-tools takes its tooling from jj-kit](shared-tooling.md) - okf-tools' lint, format, tsconfig, git hooks, changelog formatter and CI setup, changeset check and release come from the owner's shared jj-kit, as exact-pinned packages and SHA-pinned actions, keeping only what this repo needs beyond them; developing needs Node 26, while the published package and its Node 22 test job stay on Node 22.
 - [How okf-verify writes and commits records](writes.md) - Edits only an allowlist of layouts, writing a new entry in the record's own style, never through a symlink; all or nothing; each record is re-read just before writing and the time re-stamped at confirmation, a commit git would refuse writes nothing, a failed write rolls back the others, the commit names only the verified files and is unstaged if rejected, and it never pushes or skips hooks.
 - [How product ideas are found and decided](product-review.md) - A `/product-review` skill, run only on the owner's go-ahead, opens one `💡 idea` issue of at most three ranked ideas; an ntfy push every fourth Monday says one is due, and a rejected idea gets a one-line reason, closing its issue as not planned when no idea was taken.
@@ -115,6 +116,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `ci` — CI jobs and required checks.
 - `claude-code` — Claude Code, where the installed skills are found, and the hook `okf init` adds.
 - `cli` — The command line: flags, selections, and output.
+- `code-scanning` — Code scanning: CodeQL, and the SARIF results other tools upload to the Security tab.
 - `commands` — How the tool's commands are laid out and named.
 - `comments` — Comments on a pull request: the review comments okf-check posts, and the commands a person posts.
 - `commits` — The git commits the tool or the release flow makes.
@@ -172,6 +174,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `output` — What the tool prints, and its `[okf]` prefix.
 - `package-json` — How the tool reads and writes `package.json`.
 - `paths` — How record paths are resolved and matched.
+- `permissions` — The `GITHUB_TOKEN` permissions each workflow and job grants.
 - `pinning` — Pinning the spec to one commit.
 - `prettier` — Prettier, and keeping records stable under it.
 - `pull-requests` — What every pull request must carry.
@@ -182,7 +185,9 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `rollback` — Undoing a partial write.
 - `rulesets` — The branch rules that protect `main`.
 - `safety` — Guards against half-written records or unintended commits.
+- `scorecard` — OpenSSF Scorecard, its checks and its README badge.
 - `scripts` — Repo scripts that are tested but never published.
+- `security` — How the repo is scanned for vulnerabilities and graded on its supply-chain practices.
 - `selection` — Which records a run acts on.
 - `skills` — The Agent Skills `okf init` installs, and what each may do.
 - `social-preview` — The card GitHub shows when the repo's link is shared.
