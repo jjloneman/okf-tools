@@ -37,7 +37,7 @@ sources:
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:50:05Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:49:13Z }
 verified: { by: human:jjloneman, at: 2026-12-11T01:57:38Z }
 ---
 
