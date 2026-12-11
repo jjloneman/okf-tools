@@ -4,7 +4,7 @@ import { API, createFakeFetch, type FakeRoute, PIN } from "#test/spec-watch";
 
 import type { SpecPin } from "./pin.ts";
 
-import { createGitHubClient } from "./github.ts";
+import { createGitHubClient } from "../github.ts";
 import { readSpecFile, readVersion } from "./spec-file.ts";
 
 /** The URL of a file in the fabricated other repo. */

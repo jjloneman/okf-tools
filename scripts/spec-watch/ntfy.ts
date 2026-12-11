@@ -4,7 +4,7 @@
  * - The topic is the only thing guarding it, so it never appears in a reason
  *   or a log line.
  */
-import type { Failure, Fetch } from "./github.ts";
+import type { Failure, Fetch } from "../github.ts";
 
 import { describeError } from "../../src/output.ts";
 

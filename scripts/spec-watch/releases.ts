@@ -2,7 +2,7 @@
  * Read the home repo's GitHub releases and tags, since a release may be how a
  * new spec version is announced.
  */
-import type { Failure, GitHubClient } from "./github.ts";
+import type { Failure, GitHubClient } from "../github.ts";
 
 import { readString } from "./json.ts";
 

@@ -1,13 +1,15 @@
 /*
- * A small GitHub REST client over `fetch`, for the spec watch.
+ * A small GitHub REST client over `fetch`, for the scripts the workflows run
+ * with no install, unlike `src/github-client.ts`, which needs Octokit.
  *
  * - It never throws: a network failure, an unexpected status, or a body that
  *   isn't JSON becomes a reason.
  *
- * - A `404` is an answer, not a failure, since the watch asks about repos and
- *   files that may not exist.
+ * - A `404` is an answer, not a failure, since the spec watch asks about repos
+ *   and files that may not exist; a caller that needs the resource checks for
+ *   `undefined` itself.
  */
-import { describeError } from "../../src/output.ts";
+import { describeError } from "../src/output.ts";
 
 /** A failed step, with the reason to print. */
 export type Failure = {
@@ -29,7 +31,7 @@ export type Failure = {
 /** The `fetch` the client calls, injected so tests can answer for GitHub. */
 export type Fetch = typeof fetch;
 
-/** The calls the spec watch makes to GitHub. */
+/** The calls the scripts make to GitHub. */
 export type GitHubClient = {
   /**
    * Read a JSON resource; `json` is `undefined` when GitHub answers `404`.
@@ -156,7 +158,7 @@ type RawAnswer = {
 const API_ROOT = "https://api.github.com";
 
 /** The page size `listAll` asks for, which is GitHub's largest. */
-const PAGE_SIZE = 100;
+export const PAGE_SIZE = 100;
 
 /**
  * The most pages `listAll` reads before it fails rather than answer with part
@@ -203,7 +205,7 @@ export function createGitHubClient({
         headers: {
           accept,
           authorization: `Bearer ${token}`,
-          "user-agent": "okf-tools-spec-watch",
+          "user-agent": "okf-tools-scripts",
           "x-github-api-version": "2022-11-28",
         },
         method,
