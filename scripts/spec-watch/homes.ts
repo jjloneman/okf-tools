@@ -5,7 +5,7 @@
  * - Each repo counts only when it holds a spec with a version line (see
  *   `readSpecFile`), so a link to anything else is never reported.
  */
-import type { Failure, GitHubClient } from "./github.ts";
+import type { Failure, GitHubClient } from "../github.ts";
 import type { SpecPin } from "./pin.ts";
 
 import { readBoolean, readString } from "./json.ts";

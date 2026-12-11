@@ -8,7 +8,7 @@ import {
   TAGS_URL,
 } from "#test/spec-watch";
 
-import { createGitHubClient } from "./github.ts";
+import { createGitHubClient } from "../github.ts";
 import { readReleases } from "./releases.ts";
 
 /** Read the fabricated repo's releases through a fake `fetch`. */

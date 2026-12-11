@@ -10,7 +10,7 @@ import {
 
 import type { Notice } from "./notices.ts";
 
-import { createGitHubClient, type GitHubClient } from "./github.ts";
+import { createGitHubClient, type GitHubClient } from "../github.ts";
 import {
   readLinkedHomes,
   readPublicCandidates,

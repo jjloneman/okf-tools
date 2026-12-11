@@ -4,7 +4,7 @@
  */
 import type { SpecPin } from "./pin.ts";
 
-import { encodePath, type Failure, type GitHubClient } from "./github.ts";
+import { encodePath, type Failure, type GitHubClient } from "../github.ts";
 import {
   type CandidateHome,
   type FoundHome,
