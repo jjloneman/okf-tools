@@ -1,21 +1,37 @@
 import { describe, expect, test } from "vitest";
 
-import {
-  BLOB,
-  changed,
-  DRAFT,
-  NEW_DRAFT,
-  NEXT_COMMIT,
-  reviewThread,
-} from "#test/review";
+import { BLOB, changed, DRAFT, NEW_DRAFT, NEXT_COMMIT } from "#test/review";
 
 import type { CheckFinding } from "./check-engine.ts";
+import type { DraftLine, LeftBy } from "./sign-off-lines.ts";
 
-import {
-  listRecordStates,
-  type RecordState,
-  settleThreads,
-} from "./sign-off-states.ts";
+import { listRecordStates, type RecordState } from "./sign-off-states.ts";
+
+/** Who left kb/a.md. */
+const LEFT_BY: LeftBy = { commentId: 9, login: "ann" };
+
+/** The comment's line for kb/a.md, at the blob given, left as given. */
+function lineFor(params: {
+  /** The blob it names. @example "aaaa1111" */
+  blob: string;
+
+  /** Who left it, if anyone. @example `{ commentId: 9, login: "ann" }` */
+  left?: LeftBy;
+}): ReadonlyMap<string, DraftLine> {
+  const { blob, left } = params;
+
+  return new Map([
+    [
+      "kb/a.md",
+      {
+        blob,
+        commit: NEXT_COMMIT,
+        ...(left === undefined ? {} : { left }),
+        path: "kb/a.md",
+      },
+    ],
+  ]);
+}
 
 describe("listRecordStates", () => {
   test.each<{
@@ -28,14 +44,14 @@ describe("listRecordStates", () => {
     /** The changed files and their blobs. @example `[["kb/a.md", BLOB]]` */
     files: [string, string][];
 
-    /** The row listed, or none. @example `{ path: "kb/a.md", … }` */
-    state: RecordState | undefined;
+    /** The comment's lines, if any. @example `lineFor({ blob: BLOB })` */
+    lines?: ReadonlyMap<string, DraftLine>;
 
-    /** The draft threads. @example `[reviewThread({})]` */
-    threads: ReturnType<typeof reviewThread>[];
+    /** The row listed. @example `{ path: "kb/a.md", … }` */
+    state: RecordState;
   }>([
     {
-      description: "a changed draft with an open thread at its blob",
+      description: "a changed draft in the diff, with no line",
       drafts: [DRAFT],
       files: [["kb/a.md", BLOB]],
       state: {
@@ -44,79 +60,57 @@ describe("listRecordStates", () => {
         path: "kb/a.md",
         state: "sign-off",
       },
-      threads: [reviewThread({})],
     },
     {
-      description: "a new draft with an open thread at its blob",
+      description: "a new draft in the diff, whose line isn't left",
       drafts: [NEW_DRAFT],
       files: [["kb/a.md", BLOB]],
+      lines: lineFor({ blob: BLOB }),
       state: {
         blob: BLOB,
         isChanged: false,
         path: "kb/a.md",
         state: "sign-off",
       },
-      threads: [reviewThread({})],
     },
     {
-      description: "a draft whose thread at its blob a person resolved",
-      drafts: [DRAFT],
-      files: [["kb/a.md", BLOB]],
-      state: { isChanged: true, path: "kb/a.md", state: "draft" },
-      threads: [reviewThread({ isResolved: true })],
-    },
-    {
-      description: "a draft outside the diff",
+      description: "a draft outside the diff, whatever its line says",
       drafts: [DRAFT],
       files: [],
+      lines: lineFor({ blob: BLOB, left: LEFT_BY }),
       state: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
-      threads: [],
     },
     {
-      description: "a draft whose only thread names an older blob",
-      drafts: [DRAFT],
-      files: [["kb/a.md", BLOB]],
-      state: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
-      threads: [reviewThread({ blob: "bbbb" })],
-    },
-    {
-      description: "a draft whose thread someone else edited",
-      drafts: [DRAFT],
-      files: [["kb/a.md", BLOB]],
-      state: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
-      threads: [reviewThread({ editor: "ann" })],
-    },
-    {
-      description: "a record no longer reported, still changed",
+      description: "a record its line named, no longer a draft but changed",
       drafts: [],
       files: [["kb/a.md", "cccc"]],
+      lines: lineFor({ blob: BLOB }),
       state: { isChanged: false, path: "kb/a.md", state: "settled" },
-      threads: [reviewThread({ blob: "0", isResolved: true })],
     },
     {
-      description: "a record no longer in the pull request",
+      description: "a record its line named, no longer in the pull request",
       drafts: [],
       files: [],
+      lines: lineFor({ blob: "0" }),
       state: { isChanged: false, path: "kb/a.md", state: "removed" },
-      threads: [reviewThread({ blob: "0", isResolved: true })],
     },
-    {
-      description: "a thread for another code",
-      drafts: [],
-      files: [["kb/a.md", BLOB]],
-      state: undefined,
-      threads: [reviewThread({ code: "W001" })],
-    },
-  ])("lists $description", ({ drafts, files, state, threads }) => {
+  ])("lists $description", ({ drafts, files, lines, state }) => {
     // When - listing
     const states = listRecordStates({
       drafts,
       files: changed(files),
-      threads,
+      ...(lines === undefined ? {} : { lines }),
     });
 
-    // Then - the one row, or none
-    expect(states).toStrictEqual(state === undefined ? [] : [state]);
+    // Then - the one row
+    expect(states).toStrictEqual([state]);
+  });
+
+  test("lists nothing for a changed file no draft or line names", () => {
+    // When/Then - no row
+    expect(
+      listRecordStates({ drafts: [], files: changed([["kb/a.md", BLOB]]) })
+    ).toStrictEqual([]);
   });
 
   test("lists a record the pull request deletes as no longer in it", () => {
@@ -125,11 +119,11 @@ describe("listRecordStates", () => {
 
     files.removed.add("kb/a.md");
 
-    // When - listing
+    // When - listing, from its line
     const states = listRecordStates({
       drafts: [],
       files,
-      threads: [reviewThread({ blob: "0", isResolved: true })],
+      lines: lineFor({ blob: BLOB }),
     });
 
     // Then - removed, not settled
@@ -139,13 +133,8 @@ describe("listRecordStates", () => {
   });
 
   test("lists one row per record, sorted by path", () => {
-    // Given - two records, one with a superseded thread beside its own
+    // Given - two drafts, and a line for one of them
     const drafts = [{ ...DRAFT, path: "kb/b.md" }, DRAFT];
-    const threads = [
-      reviewThread({ blob: "0", isResolved: true }),
-      reviewThread({}),
-      reviewThread({ path: "kb/b.md" }),
-    ];
 
     // When - listing
     const states = listRecordStates({
@@ -154,7 +143,7 @@ describe("listRecordStates", () => {
         ["kb/a.md", BLOB],
         ["kb/b.md", BLOB],
       ]),
-      threads,
+      lines: lineFor({ blob: BLOB }),
     });
 
     // Then - each once, in order
@@ -165,13 +154,10 @@ describe("listRecordStates", () => {
   });
 });
 
-describe("listRecordStates, with the sign-off comment's lines", () => {
-  /** Who left kb/a.md. */
-  const LEFT_BY = { commentId: 9, login: "ann" };
-
+describe("listRecordStates, with a left line", () => {
   test.each([
     {
-      description: "left at its blob, whatever its thread says",
+      description: "left at its blob",
       expected: {
         isChanged: true,
         left: LEFT_BY,
@@ -206,107 +192,16 @@ describe("listRecordStates, with the sign-off comment's lines", () => {
   ])(
     "lists a record whose line says left as $description",
     ({ expected, isBlocked, lineBlob }) => {
-      // Given - a left line, and an open thread at the record's blob
-      const lines = new Map([
-        [
-          "kb/a.md",
-          {
-            blob: lineBlob,
-            commit: NEXT_COMMIT,
-            left: LEFT_BY,
-            path: "kb/a.md",
-          },
-        ],
-      ]);
-
-      // When - listing
+      // When - listing, its line left by ann
       const states = listRecordStates({
         drafts: [DRAFT],
         files: changed([["kb/a.md", BLOB]]),
         isBlocked,
-        lines,
-        threads: [reviewThread({})],
+        lines: lineFor({ blob: lineBlob, left: LEFT_BY }),
       });
 
       // Then - its state
       expect(states).toStrictEqual([expected]);
     }
   );
-});
-
-describe("settleThreads", () => {
-  test("applies each action GitHub took, without reading the threads back", () => {
-    // Given - a thread to edit, one to resolve, one left, and a new draft
-    const edited = reviewThread({ blob: "bbbb", editor: "ann" });
-    const resolved = reviewThread({ commentId: 8, path: "kb/b.md" });
-    const left = reviewThread({ commentId: 9, path: "kb/c.md" });
-    const posted = { ...DRAFT, path: "kb/d.md" };
-
-    // When - settling
-    const threads = settleThreads({
-      actions: [
-        {
-          blob: BLOB,
-          body: "new",
-          commentId: 7,
-          commit: NEXT_COMMIT,
-          finding: DRAFT,
-          kind: "update",
-        },
-        {
-          body: "done",
-          commentId: 8,
-          kind: "resolve",
-          path: "kb/b.md",
-          threadId: resolved.id,
-        },
-        {
-          blob: BLOB,
-          body: "posted",
-          commit: NEXT_COMMIT,
-          finding: posted,
-          kind: "create",
-        },
-        { finding: DRAFT, kind: "annotate" },
-      ],
-      threads: [edited, resolved, left],
-    });
-
-    // Then - each as GitHub now holds it, and the new one open at its blob
-    expect(threads).toStrictEqual([
-      {
-        ...edited,
-        blob: BLOB,
-        commentBody: "new",
-        commit: NEXT_COMMIT,
-        editor: undefined,
-      },
-      { ...resolved, blob: "0", isResolved: true },
-      left,
-      {
-        blob: BLOB,
-        changedAt: undefined,
-        code: "T001",
-        commentBody: "posted",
-        commentId: 0,
-        commit: NEXT_COMMIT,
-        editor: undefined,
-        id: "posted:kb/d.md",
-        isResolved: false,
-        path: "kb/d.md",
-        threadPath: "kb/d.md",
-      },
-    ]);
-
-    expect(
-      listRecordStates({
-        drafts: [DRAFT, posted],
-        files: changed([
-          ["kb/a.md", BLOB],
-          ["kb/d.md", BLOB],
-        ]),
-        threads,
-      }).map(({ state }) => state)
-    ).toStrictEqual(["sign-off", "removed", "removed", "sign-off"]);
-  });
 });

@@ -41,17 +41,22 @@ on:
       review-comments:
         default: false
         description: >-
-          On a pull request from the same repo, post each draft record's T001
-          finding as a review comment the owner resolves, instead of an
-          annotation; the calling job grants `contents: write` and
-          `pull-requests: write`, and okf-tools must be a version with `okf
-          review-comments`.
+          On a pull request from the same repo, keep one comment on its
+          conversation listing its drafts and how to sign them off, and post
+          the `OKF drafts` commit status on the head, `failure` while a draft
+          waits, to require in a ruleset. When the default branch's
+          `okf.signers` names anyone, the comment gives `/okf verify` and
+          `/okf leave-draft` to post, which okf-sign-off.yml's `commands:
+          true` answers, signing only what this comment's hidden lines show.
+          The calling job grants `contents: read`, `pull-requests: write` and
+          `statuses: write`; okf-tools must be a version whose `okf
+          review-comments` keeps the sign-off comment alone.
         required: false
         type: boolean
       sign-off-checkbox:
         default: false
         description: >-
-          With `sign-off-comment`, have the comment offer a checkbox that
+          With `review-comments`, have the comment offer a checkbox that
           signs off every record it lists as ready when a signer ticks it in
           a web browser, as `/okf verify all` does. Turn it on only with
           okf-sign-off.yml's `checkbox: true` and `edited` in the caller's
@@ -60,36 +65,9 @@ on:
           --sign-off-checkbox`.
         required: false
         type: boolean
-      sign-off-comment:
-        default: false
-        description: >-
-          With `review-comments`, keep one comment on the pull request's
-          conversation listing its drafts and how to sign them off, and give
-          each review comment the `/okf verify` and `/okf leave-draft` lines
-          when the default branch's `okf.signers` names anyone. While
-          `okf.signers` names anyone, turn it on only with okf-sign-off.yml's
-          `commands: true`, which answers those lines and signs only what
-          this comment's hidden lines show, so okf-sign-off.yml needs it; a
-          fork's pull request gets neither, and okf-tools must be a version
-          with `okf review-comments --sign-off-comment`. It also posts the
-          `OKF drafts` commit status on the head, `failure` while a draft
-          waits, to require in a ruleset, so the calling job grants
-          `statuses: write` too.
-        required: false
-        type: boolean
       strict:
         default: false
         description: Fail on warnings too, as `--strict` does.
-        required: false
-        type: boolean
-      thread-replies:
-        default: false
-        description: >-
-          With `sign-off-comment`, have each review comment also say to reply
-          `/okf verify` or `/okf leave-draft` in its thread. Turn it on only
-          with okf-sign-off.yml's `thread-replies: true` and its relay
-          workflow, which answer those replies, and okf-tools must be a
-          version with `okf review-comments --thread-replies`.
         required: false
         type: boolean
 
@@ -98,9 +76,9 @@ on:
 #
 # - A called job that asks for more than its caller grants fails the whole
 #   run before it starts, even when its `if` is false, so asking here for
-#   `contents: write` and `pull-requests: write`, which resolving a thread
-#   needs, or `statuses: write`, which the `OKF drafts` status needs, would
-#   break every caller that doesn't grant them.
+#   `pull-requests: write`, which the comment needs, or `statuses: write`,
+#   which the `OKF drafts` status needs, would break every caller that
+#   doesn't grant them.
 #
 # - The check job still declares only what it uses.
 
@@ -151,11 +129,12 @@ jobs:
       # The inputs reach the shell only through the environment, never spliced
       # into the script, so no value can run as code.
       #
-      # - Review comments need a pull request whose token can write, which a
-      #   fork's never can, so anywhere else the drafts stay annotations.
+      # - The sign-off comment needs a pull request whose token can write,
+      #   which a fork's never can, so anywhere else the drafts are only
+      #   annotations.
       #
-      # - For review comments, `--review-file` writes the drafts for the
-      #   comments job, and leaves them out of the annotations.
+      # - For the comment, `--review-file` writes the drafts for the
+      #   comments job; they stay annotations too.
       - id: run
         env:
           BUNDLES: ${{ inputs.bundles }}
@@ -211,29 +190,28 @@ jobs:
 
           exit "$status"
 
-  # Posts each draft's `T001` as a file-level review comment, which the owner
-  # resolves to acknowledge that the record merges as a draft, with
-  # `okf review-comments` (see its `--help`).
+  # Keeps one comment on the conversation listing the drafts and how to sign
+  # them off, and posts the `OKF drafts` status, with `okf review-comments`
+  # (see its `--help`).
   #
   # - No `permissions`, so it gets the calling job's, which must include
-  #   `contents: write` and `pull-requests: write`, and `statuses: write`
-  #   with `sign-off-comment` (see the note above `jobs`).
+  #   `contents: read`, `pull-requests: write` and `statuses: write` (see
+  #   the note above `jobs`).
   #
   # - It runs the same okf as the check job: the repo's own, or
   #   `okf-version` from npm.
   #
-  # - With `sign-off-comment`, it also keeps one comment on the
-  #   conversation listing the drafts, as `github-actions[bot]`, so the run
-  #   that a sign-off commit starts updates it, and a sign-off can trust
-  #   its hidden lines only while that bot alone ever edited it; and it
-  #   posts the `OKF drafts` status with `GITHUB_TOKEN`, so a ruleset can
-  #   require it from GitHub Actions alone.
+  # - It writes the comment as `github-actions[bot]`, so the run that a
+  #   sign-off commit starts updates it, and a sign-off can trust its hidden
+  #   lines only while that bot alone ever edited it; and it posts the
+  #   `OKF drafts` status with `GITHUB_TOKEN`, so a ruleset can require it
+  #   from GitHub Actions alone.
   comments:
-    name: 💬 OKF review comments
+    name: 💬 OKF sign-off comment
     needs: check
     if: ${{ !cancelled() && needs.check.outputs.drafts != '' }}
     # One run at a time for each pull request, so two never both find no
-    # thread for a draft and post it twice.
+    # sign-off comment and post it twice.
     concurrency:
       group: >-
         okf-review-comments-${{ github.repository }}-${{
@@ -263,8 +241,6 @@ jobs:
           DRAFTS: ${{ needs.check.outputs.drafts }}
           GITHUB_TOKEN: ${{ github.token }}
           HAS_CHECKBOX: ${{ inputs.sign-off-checkbox }}
-          IS_SIGN_OFF_COMMENT: ${{ inputs.sign-off-comment }}
-          IS_THREAD_REPLIES: ${{ inputs.thread-replies }}
           OKF_VERSION: ${{ inputs.okf-version }}
         shell: bash
         run: |
@@ -272,16 +248,8 @@ jobs:
           printf '%s\n' "$DRAFTS" > "$drafts_file"
           args=(review-comments)
 
-          if [[ "$IS_SIGN_OFF_COMMENT" == true ]]; then
-            args+=(--sign-off-comment)
-
-            if [[ "$IS_THREAD_REPLIES" == true ]]; then
-              args+=(--thread-replies)
-            fi
-
-            if [[ "$HAS_CHECKBOX" == true ]]; then
-              args+=(--sign-off-checkbox)
-            fi
+          if [[ "$HAS_CHECKBOX" == true ]]; then
+            args+=(--sign-off-checkbox)
           fi
 
           args+=("$drafts_file")

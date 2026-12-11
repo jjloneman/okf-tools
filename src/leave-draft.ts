@@ -18,9 +18,6 @@
  *
  * - It commits nothing, so it never needs the head to stay where it was; a
  *   push meanwhile is the next OKF check's to report.
- *
- * - `leaveTarget` keeps the thread-based way a reply in a review thread
- *   still asks for, until review threads go.
  */
 import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
@@ -28,20 +25,20 @@ import type { CheckedEnd } from "./sign-off-command.ts";
 import type { Refusal } from "./sign-off-plan.ts";
 import type { CommentRequest } from "./sign-off-request.ts";
 
+import { formatOwnText } from "./draft-wording.ts";
 import {
   countLinesWaiting,
   type DraftsStatus,
   planDraftsStatus,
 } from "./drafts-status.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
-import { listLineCandidates, planLineLeave } from "./leave-draft-lines.ts";
 import {
   type LeaveOutcome,
-  type LeaveTarget,
+  listLineCandidates,
+  planLineLeave,
   wordLeaveDraftComment,
-} from "./leave-draft-plan.ts";
+} from "./leave-draft-lines.ts";
 import { type Output, toTerminalLine } from "./output.ts";
-import { formatOwnText } from "./review-wording.ts";
 import { loadSignOffComment } from "./sign-off-anchors.ts";
 import { checkHead } from "./sign-off-checks.ts";
 import { postDraftsStatus } from "./sign-off-comment-run.ts";
@@ -98,8 +95,7 @@ export async function leaveChecked(params: {
   pull: Outcome<PullHead>;
 
   /**
-   * What the run was asked, by a comment, since only one asks this here; a
-   * reply goes to `answer-replies.ts`.
+   * What the run was asked, by a comment, since only a comment asks this.
    *
    * @example `{ askedBy: { kind: "comment", … }, command: "leave-draft", … }`
    */
@@ -248,56 +244,6 @@ export async function leaveChecked(params: {
     code: left.length > 0 && isPosted ? EXIT_CODES.ok : EXIT_CODES.failure,
     isAllDone: left.length > 0 && notLeft.length === 0 && isPosted,
   };
-}
-
-/**
- * Leave one record as a draft by its review threads: reply in each one that
- * doesn't hold the note yet, then resolve it, stopping at the first failure,
- * as a reply in a review thread still asks until review threads go.
- *
- * @returns nothing, or why the record wasn't left, as a clause.
- */
-export async function leaveTarget(params: {
-  /** The pull request's client. @example `createGitHubClient(target)` */
-  client: Pick<GitHubClient, "replyToThread" | "resolveThread">;
-
-  /** The reply's text. @example "📝 Leaving this record as a draft…" */
-  reply: string;
-
-  /** How to ask again, as a clause. @example "post the command again" */
-  retry: string;
-
-  /** The record and its threads. @example `{ path: "docs/a.md", … }` */
-  target: LeaveTarget;
-}): Promise<Outcome<void>> {
-  const { client, reply, retry, target } = params;
-
-  for (const thread of target.threads) {
-    if (!thread.isNoted) {
-      const replied = await client.replyToThread({
-        body: reply,
-        threadId: thread.id,
-      });
-
-      if (!replied.isOk) {
-        return {
-          isOk: false,
-          reason: `couldn't be replied to in its review comment: ${formatOwnText(replied.reason)}; ${retry}`,
-        };
-      }
-    }
-
-    const resolved = await client.resolveThread(thread.id);
-
-    if (!resolved.isOk) {
-      return {
-        isOk: false,
-        reason: `got the note, but its review comment couldn't be resolved: ${formatOwnText(resolved.reason)}; ${retry}`,
-      };
-    }
-  }
-
-  return { isOk: true, value: undefined };
 }
 
 /**

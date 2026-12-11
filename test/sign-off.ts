@@ -3,8 +3,8 @@
  *
  * - The fake answers by route, over defaults for a signer with write
  *   access, an open pull request at `HEAD_SHA`, a run started after every
- *   comment, a current draft thread on `kb/a.md`, and an outdated one on
- *   `kb/b.md`, and a sign-off comment whose lines match those threads.
+ *   comment, and a sign-off comment with a current line for `kb/a.md` and
+ *   an outdated one for `kb/b.md`.
  *
  * - It serves files through the contents API from two trees: the default
  *   branch's, whose `package.json` lists `jj` in `okf.signers`, and the
@@ -12,11 +12,7 @@
  *   drafts.
  *
  * - It records each `createCommitOnBranch` input, and answers it with
- *   `COMMIT_OID`, each reaction to the comment `COMMENT_ID` or to a reply
- *   in a thread, and each thread reply and resolve.
- *
- * - `#test/relay` makes a relay run's event, the replies its run reads
- *   from the threads, and the route of a reaction to one.
+ *   `COMMIT_OID`, and each reaction to the comment `COMMENT_ID`.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,15 +21,17 @@ import { afterEach, beforeEach } from "vitest";
 
 import type { ExitCode } from "../src/exit-codes.ts";
 import type { Fetch } from "../src/github-client.ts";
-import type { ThreadReply } from "../src/github-threads.ts";
 import type { Output } from "../src/output.ts";
 
 import { toGitBlobId } from "../src/github-contents.ts";
 import { readPath } from "../src/json.ts";
 import { runSignOff } from "../src/sign-off-command.ts";
 import { MARKER } from "../src/sign-off-comment-text.ts";
-import { formatDraftLine, formatHeadLine } from "../src/sign-off-lines.ts";
-import { readReplyReactionId } from "./relay.ts";
+import {
+  formatDraftLine,
+  formatHeadLine,
+  type LeftBy,
+} from "../src/sign-off-lines.ts";
 import { draftRecord } from "./repo.ts";
 import { HEAD_COMMIT } from "./review.ts";
 
@@ -41,6 +39,13 @@ import { HEAD_COMMIT } from "./review.ts";
 export type CommentLine = {
   /** The blob its line names. @example "aaaa" */
   blob: string;
+
+  /**
+   * Who left it with `/okf leave-draft`, if anyone.
+   *
+   * @example `{ commentId: 9, login: "jj" }`
+   */
+  left?: LeftBy;
 
   /** The record. @example "kb/a.md" */
   path: string;
@@ -119,29 +124,11 @@ export type SignOffHarness = {
   reactions: string[];
 
   /**
-   * Each thread reply the fake GitHub received.
-   *
-   * @example `[{ body: "📝 …", threadId: "T-kb/a.md" }]`
-   */
-  replies: ThreadReply[];
-
-  /**
-   * The reactions to replies in threads the fake GitHub received, each as
-   * `<comment ID> <content>`.
-   *
-   * @example ["101 +1"]
-   */
-  replyReactions: string[];
-
-  /**
    * Each request's route, in the order the run made them.
    *
    * @example ["GET /repos/acme/kb/pulls/5"]
    */
   requests: string[];
-
-  /** The threads the fake GitHub resolved, by ID. @example ["T-kb/a.md"] */
-  resolved: string[];
 
   /** Run `okf sign-off` against the fake GitHub. @example `run({})` */
   run: (options?: RunOptions) => Promise<ExitCode>;
@@ -162,17 +149,11 @@ export const COMMENTS = "POST /repos/acme/kb/issues/5/comments";
 /** The pseudo-route of the `createCommitOnBranch` mutation. */
 export const COMMIT = "POST /graphql createCommitOnBranch";
 
-/** The pseudo-route of the `addPullRequestReviewThreadReply` mutation. */
-export const REPLY = "POST /graphql addPullRequestReviewThreadReply";
-
-/** The pseudo-route of the `resolveReviewThread` mutation. */
-export const RESOLVE = "POST /graphql resolveReviewThread";
-
 /** The commit the fake `createCommitOnBranch` answers with. */
 export const COMMIT_OID = "c0ffee00";
 
-/** The route of the GraphQL API, which answers the review threads. */
-export const GRAPHQL = "POST /graphql";
+/** The route of the GraphQL API, for a query the fake doesn't name. */
+const GRAPHQL = "POST /graphql";
 
 /** The commit the fake pull request's head is at, in full. */
 export const HEAD_SHA = "4c2a9f0e8b1d4c2a9f0e8b1d4c2a9f0e8b1d4c2a";
@@ -233,13 +214,7 @@ const MAIN_FILES: Readonly<Record<string, string>> = {
 /** What a fake GitHub records of the requests it answers. */
 export type FakeCalls = Pick<
   SignOffHarness,
-  | "comments"
-  | "commits"
-  | "reactions"
-  | "replies"
-  | "replyReactions"
-  | "requests"
-  | "resolved"
+  "comments" | "commits" | "reactions" | "requests"
 >;
 
 /**
@@ -414,98 +389,6 @@ export function signOffBody(lines: readonly CommentLine[]): string {
   ].join("\n");
 }
 
-/** A thread node okf-check posted on a record, at a blob, at a time. */
-export function threadNode(params: {
-  /** The blob its marker names. @example "aaaa" */
-  blob: string;
-
-  /**
-   * The commit its comment names, or `null` for a comment that names none,
-   * as an older okf wrote it; the fabricated head's, unless given.
-   *
-   * @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da"
-   */
-  commit?: null | string;
-
-  /**
-   * When its comment was posted, or `null` when GitHub doesn't say.
-   *
-   * @example "2026-11-30T10:00:00Z"
-   */
-  createdAt?: null | string;
-
-  /** Who last edited its comment, if anyone. @example "ann" */
-  editor?: null | string;
-
-  /** Whether someone resolved it. @example true */
-  isResolved?: boolean;
-
-  /** Its last comment's text, when someone replied. @example "📝 …" */
-  lastBody?: string;
-
-  /** When its comment was last edited, if ever. @example null */
-  lastEditedAt?: null | string;
-
-  /** The record its marker names. @example "kb/a.md" */
-  path: string;
-
-  /** Its replies, newest last. @example `[replyNode({ body: "/okf verify" })]` */
-  replies?: readonly unknown[];
-
-  /** The file GitHub has the thread on, when not the record. @example "kb/x.md" */
-  threadPath?: string;
-}): unknown {
-  const {
-    blob,
-    commit = HEAD_COMMIT,
-    createdAt = "2026-11-30T10:00:00Z",
-    editor = null,
-    isResolved = false,
-    lastBody,
-    lastEditedAt = null,
-    replies = [],
-    threadPath = params.path,
-  } = params;
-  const commitLine = commit === null ? "" : `<!-- okf-commit: ${commit} -->\n`;
-  const first = `Draft.\n\n${commitLine}<!-- okf-check: ${encodeURIComponent(params.path)} T001 ${blob} -->`;
-
-  return {
-    comments: {
-      nodes: [
-        {
-          author: { login: "github-actions" },
-          body: first,
-          createdAt,
-          databaseId: 1,
-          editor: editor === null ? null : { login: editor },
-          lastEditedAt,
-        },
-      ],
-    },
-    id: `T-${params.path}`,
-    isResolved,
-    last: { nodes: [{ body: lastBody ?? first }] },
-    path: threadPath,
-    replies: { nodes: replies },
-  };
-}
-
-/** GitHub's answer for a page of review threads holding the given nodes. */
-export function threadsAnswer(nodes: readonly unknown[]): unknown {
-  return {
-    data: {
-      repository: {
-        pullRequest: {
-          reviewThreads: {
-            nodes,
-            pageInfo: { endCursor: null, hasNextPage: false },
-          },
-        },
-      },
-    },
-  };
-}
-
 /** Give each test in the calling file a fresh fake GitHub and event folder. */
 export function useSignOff(): SignOffHarness {
   const harness: SignOffHarness = {
@@ -516,10 +399,7 @@ export function useSignOff(): SignOffHarness {
     folder: "",
     infos: [],
     reactions: [],
-    replies: [],
-    replyReactions: [],
     requests: [],
-    resolved: [],
     run: (options = {}) => runAgainst({ harness, options }),
   };
 
@@ -530,10 +410,7 @@ export function useSignOff(): SignOffHarness {
     harness.folder = mkdtempSync(path.join(tmpdir(), "okf-sign-off-"));
     harness.infos = [];
     harness.reactions = [];
-    harness.replies = [];
-    harness.replyReactions = [];
     harness.requests = [];
-    harness.resolved = [];
   });
 
   afterEach(() => {
@@ -563,7 +440,6 @@ function answer(params: {
   const query = readPath({ keys: ["query"], value: parsed });
   const content = String(readPath({ keys: ["content"], value: parsed }));
   let { route } = params;
-  const replyId = readReplyReactionId(route);
 
   harness.requests.push(route);
 
@@ -575,20 +451,15 @@ function answer(params: {
     harness.reactions.push(content);
   }
 
-  if (replyId !== undefined) {
-    harness.replyReactions.push(`${replyId} ${content}`);
-  }
-
   if (route === GRAPHQL && typeof query === "string") {
     route = readMutation({ harness, parsed, query });
   }
 
   const given = routes[route];
 
-  // A reply's reaction succeeds unless a test says otherwise.
   const found = (typeof given === "function" ? given(parsed) : given) ??
     (route === OBJECT_IDS ? answerObjectIds(parsed) : undefined) ?? {
-      status: replyId === undefined ? 404 : 201,
+      status: 404,
     };
 
   if (found instanceof Error) {
@@ -666,8 +537,6 @@ function readMutation(params: {
   query: string;
 }): string {
   const { harness, parsed, query } = params;
-  const variable = (key: string): string =>
-    String(readPath({ keys: ["variables", key], value: parsed }));
 
   if (query.includes("createCommitOnBranch")) {
     harness.commits.push(
@@ -675,18 +544,6 @@ function readMutation(params: {
     );
 
     return COMMIT;
-  }
-
-  if (query.includes("addPullRequestReviewThreadReply")) {
-    harness.replies.push({ body: variable("body"), threadId: variable("id") });
-
-    return REPLY;
-  }
-
-  if (query.includes("resolveReviewThread")) {
-    harness.resolved.push(variable("id"));
-
-    return RESOLVE;
   }
 
   if (query.includes("query ObjectIds")) {
@@ -722,21 +579,6 @@ async function runAgainst(params: {
     [COMMIT]: {
       body: { data: { createCommitOnBranch: { commit: { oid: COMMIT_OID } } } },
     },
-    [GRAPHQL]: {
-      body: threadsAnswer([
-        threadNode({ blob: harness.blob("kb/a.md"), path: "kb/a.md" }),
-        threadNode({ blob: "eeee", path: "kb/b.md" }),
-        {
-          comments: {
-            nodes: [
-              { author: { login: "ann" }, body: "A note.", databaseId: 2 },
-            ],
-          },
-          id: "T-note",
-          isResolved: false,
-        },
-      ]),
-    },
     [MAIN_BRANCH]: {
       body: {
         object: { sha: MAIN_REF, type: "commit" },
@@ -751,8 +593,6 @@ async function runAgainst(params: {
       },
     },
     [REACTION]: { status: 201 },
-    [REPLY]: { body: { data: {} } },
-    [RESOLVE]: { body: { data: {} } },
     [RUN]: { body: { created_at: "2026-11-30T12:00:00Z" } },
     ...options.routes,
   };

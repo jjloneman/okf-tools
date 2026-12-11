@@ -10,15 +10,33 @@
  * - A line that already says `left` is left already, so asking again does
  *   no harm and still posts the status; a `blocked` line is refused, since
  *   that repo's drafts can't merge as drafts.
- *
- * - `leave-draft-plan.ts` keeps the thread-based plan a reply in a review
- *   thread still uses, until review threads go.
  */
 import { DateTime } from "luxon";
 
-import type { LeavePlan } from "./leave-draft-plan.ts";
 import type { DraftAnchor } from "./sign-off-history.ts";
 import type { Refusal, RequestedPaths } from "./sign-off-plan.ts";
+
+import { formatOwnText } from "./draft-wording.ts";
+
+/** What a leave-draft run did, for its comment on the conversation. */
+export type LeaveOutcome = {
+  /** The records left as drafts, already left ones too. @example ["a.md"] */
+  left: readonly string[];
+
+  /**
+   * A last line for what went wrong beyond the records, as a sentence.
+   *
+   * @example "The OKF drafts status couldn't be posted, …"
+   */
+  note?: string;
+
+  /**
+   * The records it didn't leave, refused or failed, and why.
+   *
+   * @example `[{ path: "docs/b.md", reason: "isn't listed as ready" }]`
+   */
+  notLeft: readonly Refusal[];
+};
 
 /** What `/okf leave-draft` leaves by the comment's lines, and refuses. */
 export type LineLeavePlan = {
@@ -27,7 +45,14 @@ export type LineLeavePlan = {
 
   /** The records to leave, sorted. @example ["docs/a.md"] */
   leave: readonly string[];
-} & Pick<LeavePlan, "refused">;
+
+  /**
+   * The records it won't leave, in the order asked for.
+   *
+   * @example `[{ path: "docs/b.md", reason: "isn't listed as ready" }]`
+   */
+  refused: readonly Refusal[];
+};
 
 /** Why a record a repo blocks isn't left. */
 const BLOCKED =
@@ -145,4 +170,56 @@ export function planLineLeave(params: {
     leave: leave.sort((a, b) => a.localeCompare(b)),
     refused,
   };
+}
+
+/**
+ * Word the comment that says what a leave-draft run didn't leave, and what
+ * it left, for the pull request's conversation.
+ *
+ * - Each path and the login are set as code on one line, so a record's name
+ *   can't break the layout.
+ */
+export function wordLeaveDraftComment(params: {
+  /** Who asked, by login. @example "jjloneman" */
+  login: string;
+
+  /** What the run did, or why it did nothing. @example "…" */
+  outcome: LeaveOutcome | string;
+}): string {
+  const { login, outcome } = params;
+  const heading = `**OKF leave-draft for ${formatOwnText(login)}**`;
+
+  if (typeof outcome === "string") {
+    return `${heading}: refused. ${outcome}`;
+  }
+
+  const left =
+    outcome.left.length === 0
+      ? []
+      : [
+          "Left as drafts:",
+          "",
+          ...outcome.left.map((path) => `- ${formatOwnText(path)}`),
+          "",
+        ];
+
+  return [
+    heading,
+    "",
+    ...left,
+    ...(outcome.notLeft.length === 0
+      ? []
+      : [
+          "Not left as drafts:",
+          "",
+          ...outcome.notLeft.map(
+            ({ path, reason }) => `- ${formatOwnText(path)} ${reason}.`
+          ),
+        ]),
+
+    // The records' list ends in a blank line only when nothing was refused.
+    ...(outcome.note === undefined
+      ? []
+      : [...(outcome.notLeft.length === 0 ? [] : [""]), outcome.note]),
+  ].join("\n");
 }

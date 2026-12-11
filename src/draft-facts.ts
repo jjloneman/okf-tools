@@ -1,7 +1,7 @@
 /*
  * The facts `T001` gives about a draft signed off before, each on its own.
  *
- * - The review comment lays them out, so it needn't read them back out of
+ * - The sign-off comment lays them out, so it needn't read them back out of
  *   the finding's message.
  */
 import { readPath } from "./json.ts";

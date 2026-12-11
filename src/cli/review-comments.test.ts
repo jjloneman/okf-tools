@@ -29,7 +29,7 @@ describe("run as okf review-comments", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos.join("\n")).toContain(
-      "[okf] usage: okf review-comments [--sign-off-comment [--thread-replies]\n[okf]                             [--sign-off-checkbox]] <file>"
+      "[okf] usage: okf review-comments [--sign-off-checkbox] <file>"
     );
   });
 
@@ -45,18 +45,18 @@ describe("run as okf review-comments", () => {
     );
   });
 
-  test("annotates the drafts outside GitHub Actions", async () => {
+  test("leaves the drafts as annotations outside GitHub Actions", async () => {
     // Given - a drafts file, and no token
     repo.write("drafts.json", "[]\n");
 
-    // When - posting them
+    // When - listing them
     const code = await runReviewComments(["drafts.json"]);
 
-    // Then - it says why it can't post, and passes
+    // Then - it says why it can't list them, and passes
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(errors).toStrictEqual([
-      "[okf] GITHUB_TOKEN and GITHUB_REPOSITORY must be set; each draft is an annotation instead.",
+      "[okf] GITHUB_TOKEN and GITHUB_REPOSITORY must be set; the drafts stay annotations.",
     ]);
   });
 });

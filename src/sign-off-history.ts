@@ -23,7 +23,6 @@ import { DateTime } from "luxon";
 
 import type { Outcome } from "./outcome.ts";
 
-import { BOT_LOGINS } from "./review-plan.ts";
 import { isCheckboxTick, isCheckboxToggle } from "./sign-off-checkbox.ts";
 import {
   type DraftLine,
@@ -121,6 +120,12 @@ type TrustedRevision = {
   /** The comment's whole text at this revision. @example "## 📝 Draft…" */
   body: string;
 } & CommentRevision;
+
+/** The logins a comment made with a workflow's `GITHUB_TOKEN` shows. */
+export const BOT_LOGINS: ReadonlySet<string> = new Set([
+  "github-actions",
+  "github-actions[bot]",
+]);
 
 /** Why a comment someone else wrote in can't be trusted, as a sentence. */
 export const EDITED_COMMENT =

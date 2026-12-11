@@ -8,9 +8,8 @@
  *   counts from the comment's lines, which those states wrote; a test
  *   checks the two agree.
  *
- * - A draft counts while the pull request changes it, whatever its review
- *   thread says, so a draft whose thread failed to post still waits; a
- *   draft outside the diff never counts, as it blocks nothing today.
+ * - A draft counts while the pull request changes it, and one outside the
+ *   diff never counts, as it can't be signed off from the conversation.
  *
  * - A count the comment can't give, as an older okf-check's, is never read
  *   as none, so nothing passes on a comment that doesn't say.

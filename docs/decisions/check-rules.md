@@ -78,8 +78,8 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - **It reads every Markdown file git would track in the bundles**, records, `index.md` and `log.md` alike, skipping dot-paths, `okf.exclude`, and symlinks that lead out of the bundle (§3.2).
 - **Exit codes:** `1` on an error, or a file it can't read, and under `--strict` on a warning too; otherwise `0`. `--strict` is upstream's flag name.
 - **Output:** a line a finding, `path:line: severity code rule: message`, then a summary; `--format json` prints a versioned report; in GitHub Actions, text findings print as workflow annotations too, `info` as a notice, and still as lines, since GitHub shows only so many annotations.
-  - Under `--review-file`, each draft's `T001` is written to that file as JSON for `okf review-comments` instead of annotated, and still prints as a line; a write that fails leaves it annotated, and fails the run (see [How okf-check.yml posts drafts as review comments](review-comments.md)).
-  - Version 3 added `draft` to `T001`'s finding on a draft signed off before: who signed it off and when, when it was marked as changed and by whom, the recorded reason, and what the branch changed, for the review comment to lay out, as #203 chose.
+  - Under `--review-file`, each draft's `T001` is also written to that file as JSON, for `okf review-comments` to list in the sign-off comment, and is still annotated and printed as a line, as of [#329], which stopped leaving it out of the annotations when the review threads went; a write that fails fails the run (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
+  - Version 3 added `draft` to `T001`'s finding on a draft signed off before: who signed it off and when, when it was marked as changed and by whom, the recorded reason, and what the branch changed, for the review comment to lay out, as [#203] chose; as of [#329], the sign-off comment lays them out under each draft's row.
 
 ## Why
 
@@ -91,7 +91,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 
 - When the pin moves, `SPEC_RULES` and the checks it calls in `src/spec-checks.ts` move to that commit's `validate.py` in the same PR, as AGENTS.md's spec watch section says.
 - A change to the JSON report's shape bumps `CHECK_SCHEMA_VERSION`, and is a breaking change.
-  - Version 2 added `sources` to a finding that names cited sources, as `T001` does, for a review comment to link each one to its diff (see [How okf-check.yml posts drafts as review comments](review-comments.md)).
+  - Version 2 added `sources` to a finding that names cited sources, as `T001` does, for a review comment to link each one to its diff, and as of [#329] the sign-off comment (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
 
 ## Links
 
@@ -103,6 +103,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - [#164] — an alias before its anchor, reported as `E002`.
 - [#169] — an anchor set twice, reported as `E002`, and which of several problems is reported.
 - [#203] — `draft` on `T001`'s finding, for the review comment.
+- [#329] — annotating every draft under `--review-file` too, once the review threads went.
 - [#177] — refusing an anchor set twice before an edit, as `okf check` now reports it.
 - [#186] — placing an anchor set twice at its own `&`, not at a comment naming it.
 - [#220] — the split of `src/spec-rules.ts`, which moved the checks `SPEC_RULES` calls to `src/spec-checks.ts`.
@@ -132,3 +133,4 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#203]: https://github.com/jjloneman/okf-tools/issues/203
 [#220]: https://github.com/jjloneman/okf-tools/issues/220
+[#329]: https://github.com/jjloneman/okf-tools/issues/329

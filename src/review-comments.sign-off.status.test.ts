@@ -1,38 +1,29 @@
 import { describe, expect, test } from "vitest";
 
-import { BLOB, DRAFT, HEAD_COMMIT, reviewThreadNode } from "#test/review";
+import { HEAD_COMMIT } from "#test/review";
 import {
-  COMMAND,
   EVENT,
   FILES,
-  LEAVE_DRAFT,
   MAIN_REF,
   packageJson,
+  postedBody,
   routes,
   STATUS,
   STATUS_ROUTE,
   useSignOffRun,
 } from "#test/review-comments-sign-off";
-import {
-  API,
-  type FakeAnswer,
-  HEAD,
-  PULLS,
-  threadsPage,
-} from "#test/review-run";
+import { API, type FakeAnswer, HEAD } from "#test/review-run";
 
 import { EXIT_CODES } from "./exit-codes.ts";
-import { wordComment } from "./review-wording.ts";
 
 /** The lines each run prints, and the run itself. */
 const { errors, runSignOff } = useSignOffRun();
 
-describe("runReviewComments, with --sign-off-comment, when nothing posts or a read fails", () => {
+describe("runReviewComments, when nothing posts or a read fails", () => {
   test("posts no comment on a pull request that never had a draft", async () => {
-    // Given - no drafts, threads or files
+    // Given - no drafts or files
     const answers: FakeAnswer[] = [
       HEAD,
-      threadsPage({ nodes: [] }),
       { body: [] },
       MAIN_REF,
       packageJson({ jj: "human:jj" }),
@@ -44,12 +35,12 @@ describe("runReviewComments, with --sign-off-comment, when nothing posts or a re
     const { requests } = await runSignOff({ answers, drafts: [] });
 
     // Then - no comment, but a passing status with no link
-    expect(routes(requests).slice(5)).toStrictEqual([
+    expect(routes(requests).slice(4)).toStrictEqual([
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       STATUS_ROUTE,
     ]);
 
-    expect(requests[6]?.body).toStrictEqual({
+    expect(requests[5]?.body).toStrictEqual({
       context: "OKF drafts",
       description: "No draft waits for a sign-off.",
       state: "success",
@@ -95,28 +86,12 @@ describe("runReviewComments, with --sign-off-comment, when nothing posts or a re
       reason: "the event doesn't name the default branch",
     },
   ])(
-    "keeps each thread's text when $description",
+    "gives okf verify alone when $description",
     async ({ answers, event, reason }) => {
-      // Given - a thread for the draft's blob, in another wording
-      const thread = reviewThreadNode({
-        body: wordComment({
-          blob: BLOB,
-          commands: {
-            canReply: false,
-            leaveDraft: LEAVE_DRAFT,
-            verify: COMMAND,
-          },
-          commit: HEAD_COMMIT,
-          finding: DRAFT,
-        }),
-        threadPath: "kb/a.md",
-      });
-
       // When - running, the signers unreadable
       const { requests } = await runSignOff({
         answers: [
           HEAD,
-          threadsPage({ nodes: [thread] }),
           FILES,
           ...answers,
           { body: [] },
@@ -126,20 +101,14 @@ describe("runReviewComments, with --sign-off-comment, when nothing posts or a re
         event,
       });
 
-      // Then - why, no thread edited, and the comment gives okf verify alone
+      // Then - why, and the comment gives okf verify alone
       expect(errors).toStrictEqual([
-        `Couldn't read okf.signers, so each review comment keeps its steps, and the sign-off comment gives okf verify alone: ${reason}`,
+        `Couldn't read okf.signers, so the sign-off comment gives okf verify alone: ${reason}`,
       ]);
 
-      expect(routes(requests)).not.toContain(
-        "PATCH /repos/acme/kb/pulls/comments/7"
+      expect(postedBody(requests)).toContain(
+        "**To sign off,** run `okf verify` in a terminal and push."
       );
-
-      expect(requests.at(-2)?.body).toMatchObject({
-        body: expect.stringContaining(
-          "**To sign off,** run `okf verify` in a terminal and push."
-        ) as unknown,
-      });
     }
   );
 
@@ -158,18 +127,9 @@ describe("runReviewComments, with --sign-off-comment, when nothing posts or a re
       reason: `POST ${API}/repos/acme/kb/issues/5/comments answered 403: Resource not accessible`,
     },
   ])("says so when $description", async ({ answers, reason }) => {
-    // When - running, a draft whose thread GitHub took
+    // When - running on a draft
     const { code } = await runSignOff({
-      answers: [
-        HEAD,
-        threadsPage({ nodes: [] }),
-        FILES,
-        MAIN_REF,
-        packageJson({}),
-        { body: { id: 9 } },
-        ...answers,
-        STATUS,
-      ],
+      answers: [HEAD, FILES, MAIN_REF, packageJson({}), ...answers, STATUS],
     });
 
     // Then - why, and still a pass
@@ -188,11 +148,6 @@ describe("runReviewComments, with --sign-off-comment, when nothing posts or a re
     },
     {
       answers: [HEAD, { status: 502 }],
-      description: "the review threads can't be read",
-      route: "POST /graphql",
-    },
-    {
-      answers: [HEAD, threadsPage({ nodes: [] }), { status: 502 }],
       description: "the files can't be read",
       route: "GET /repos/acme/kb/pulls/5/files?page=1&per_page=100",
     },
@@ -202,7 +157,7 @@ describe("runReviewComments, with --sign-off-comment, when nothing posts or a re
       answers: [...answers, STATUS],
     });
 
-    // Then - the drafts annotated, and the status says it couldn't check
+    // Then - the status says it couldn't check
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(routes(requests).slice(-2)).toStrictEqual([route, STATUS_ROUTE]);
@@ -229,11 +184,9 @@ describe("runReviewComments, with --sign-off-comment, when nothing posts or a re
     const { code } = await runSignOff({
       answers: [
         HEAD,
-        threadsPage({ nodes: [] }),
         FILES,
         MAIN_REF,
         packageJson({}),
-        { body: { id: 9 } },
         { body: [] },
         { body: { id: 10 } },
         { status: 403 },
@@ -242,15 +195,5 @@ describe("runReviewComments, with --sign-off-comment, when nothing posts or a re
 
     // Then - a failure
     expect(code).toBe(EXIT_CODES.failure);
-  });
-
-  test("leaves the comment to a newer run when the head moved on", async () => {
-    // When - the pull request's head is another commit
-    const { requests } = await runSignOff({
-      answers: [{ body: { head: { sha: "head2" } } }],
-    });
-
-    // Then - nothing more read or written
-    expect(routes(requests)).toStrictEqual([`GET ${PULLS.replace(API, "")}/5`]);
   });
 });

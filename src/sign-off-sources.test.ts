@@ -228,7 +228,7 @@ describe("checkCitedSources", () => {
         {
           path: "docs/a.md",
           reason:
-            "cites `src/a.ts`, which changed after its review comment was written; check the record against it, re-stamp it with `okf touch`, and push, then post the command again once the OKF check has run",
+            "cites `src/a.ts`, which changed after the sign-off comment listed it; check the record against it, re-stamp it with `okf touch`, and push, then post the command again once the OKF check has run",
         },
       ],
       unchanged: ["docs/b.md"],
@@ -260,7 +260,7 @@ describe("checkCitedSources", () => {
 
     // Then - three named, one counted, the files called "them"
     expect(checked.refused[0]?.reason).toBe(
-      "cites `src/a.ts`, `src/b.ts`, `src/c.ts`, and 1 more file, which changed after its review comment was written; check the record against them, re-stamp it with `okf touch`, and push, then post the command again once the OKF check has run"
+      "cites `src/a.ts`, `src/b.ts`, `src/c.ts`, and 1 more file, which changed after the sign-off comment listed it; check the record against them, re-stamp it with `okf touch`, and push, then post the command again once the OKF check has run"
     );
   });
 
@@ -319,7 +319,7 @@ describe("checkCitedSources", () => {
         {
           path: "docs/a.md",
           reason:
-            "has a review comment written for commit ccccccc, which GitHub no longer has, as after a force-push, so the files it cites can't be checked against it; check the record against them, re-stamp it with `okf touch`, and push, then post the command again once the OKF check has run",
+            "has a line in the sign-off comment written for commit ccccccc, which GitHub no longer has, as after a force-push, so the files it cites can't be checked against it; check the record against them, re-stamp it with `okf touch`, and push, then post the command again once the OKF check has run",
         },
       ],
       unchanged: [],
@@ -346,7 +346,7 @@ describe("checkCitedSources", () => {
         {
           path: "docs/a.md",
           reason:
-            "couldn't have the files it cites checked against its review comment: `rate limited`; post the command again",
+            "couldn't have the files it cites checked against its line in the sign-off comment: `rate limited`; post the command again",
         },
       ],
       unchanged: [],

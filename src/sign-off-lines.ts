@@ -9,12 +9,12 @@
  *   don't change which record or text it names.
  *
  * - One more line counts the records that wait but have no line of their
- *   own, cut for length or with no current review comment, so a run that
- *   reads only the lines still knows whether anything waits.
+ *   own, cut for length, so a run that reads only the lines still knows
+ *   whether anything waits.
  */
 import type { Outcome } from "./outcome.ts";
 
-import { formatOwnText } from "./review-wording.ts";
+import { formatOwnText } from "./draft-wording.ts";
 
 /** A record the sign-off comment lists as ready to sign off. */
 export type DraftLine = {
@@ -69,9 +69,9 @@ export type DraftLines = {
   lines: ReadonlyMap<string, DraftLine>;
 
   /**
-   * How many records wait with no line of their own, cut for length or
-   * with no current review comment, or `undefined` when the comment doesn't
-   * say, as an older okf-check's doesn't, so nothing reads it as none.
+   * How many records wait with no line of their own, cut for length, or
+   * `undefined` when the comment doesn't say, as an older okf-check's
+   * doesn't, so nothing reads it as none.
    *
    * @example 0
    */

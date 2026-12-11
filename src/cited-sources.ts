@@ -47,7 +47,7 @@ export type CitedSource = {
 
 /**
  * Name a record's sources as a phrase, such as "its sources a and b", for
- * `T001`'s message and for the review comment that links each one.
+ * `T001`'s message and for the sign-off comment that links each one.
  */
 export function nameSources(names: readonly string[]): string {
   const noun = names.length === 1 ? "source" : "sources";

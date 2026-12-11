@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { A_LINE, bodyOf, EARLIER, HEAD, HEAD_LINE } from "#test/sign-off-lines";
 
 import {
+  canWriteLeft,
   formatDraftLine,
   formatHeadLine,
   formatListedLine,
@@ -217,5 +218,17 @@ describe("readListedLines", () => {
   ])("reads nothing from $description", ({ body }) => {
     // When/Then - nothing
     expect(readListedLines(body)).toStrictEqual(new Map());
+  });
+});
+
+describe("canWriteLeft", () => {
+  test.each([
+    { description: "a login", expected: true, login: "mona-acme" },
+    { description: "a bot's login", expected: true, login: "renovate[bot]" },
+    { description: "a login with a space", expected: false, login: "a b" },
+    { description: "a login that ends a line", expected: false, login: "a-->" },
+  ])("reads $description as writable: $expected", ({ expected, login }) => {
+    // When/Then - only a login that fits the token
+    expect(canWriteLeft(login)).toBe(expected);
   });
 });

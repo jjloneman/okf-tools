@@ -1,10 +1,10 @@
 /*
- * The pure part of `okf review-comments --sign-off-comment`: one comment on
- * the pull request's conversation listing its draft records and how to sign
- * them off, found again by a hidden marker and edited in place.
+ * The pure part of `okf review-comments`: one comment on the pull request's
+ * conversation listing its draft records and how to sign them off, found
+ * again by a hidden marker and edited in place.
  *
- * - It sums up the review threads, which stay, by where `sign-off-states.ts`
- *   says each record stands.
+ * - It lists each draft by where `sign-off-states.ts` says it stands, with
+ *   why it needs a sign-off folded under its row.
  *
  * - It's created only once a draft in the diff is reported, and kept once
  *   every record is settled, saying when, so the pull request keeps the
@@ -14,8 +14,8 @@
  *   checks it against (see `sign-off-lines.ts`), written with its row, so
  *   a row and its line are kept or cut together.
  *
- * - Every other draft in the diff gets a listed line, which no sign-off
- *   reads, so its commit outlives a resolved thread.
+ * - Every other record it lists gets a listed line, which no sign-off
+ *   reads, so a later run still knows its commit and keeps its row.
  *
  * - A comment someone else edited, but to toggle its checkbox, can never be
  *   trusted again, since GitHub keeps the edit, so it's replaced by a new
@@ -36,9 +36,9 @@ import {
   type DraftsStatus,
   planDraftsStatus,
 } from "./drafts-status.ts";
-import { BOT_LOGINS, type ReviewThread } from "./review-plan.ts";
 import { MARKER, wordSignOffComment } from "./sign-off-comment-text.ts";
 import {
+  BOT_LOGINS,
   type CommentHistory,
   findTrustedBody,
   isTrustedHistory,
@@ -192,15 +192,8 @@ export function planSignOffComment(params: {
    * @example ["jjloneman"]
    */
   signers: readonly string[];
-
-  /**
-   * The draft threads, as they stand after the run's own edits.
-   *
-   * @example `[{ blob: "3b18e51…", code: "T001", … }]`
-   */
-  threads: readonly ReviewThread[];
 }): SignOffCommentAction {
-  const { commitId, drafts, existing, files, threads } = params;
+  const { commitId, drafts, existing, files } = params;
 
   if (
     existing === undefined &&
@@ -213,7 +206,6 @@ export function planSignOffComment(params: {
     drafts,
     existing,
     files,
-    threads,
   });
   const body = wordSignOffComment({
     ...params,
@@ -273,13 +265,6 @@ export function planSignOffStatus(params: {
    * @example `{ blobs: new Map([["docs/a.md", "3b18e51…"]]), removed: … }`
    */
   files: ChangedFiles;
-
-  /**
-   * The draft threads, as they stand after the run's own edits.
-   *
-   * @example `[{ blob: "3b18e51…", code: "T001", … }]`
-   */
-  threads: readonly ReviewThread[];
 }): DraftsStatus {
   const { isBlocked, states } = readCommentStates(params);
 
@@ -291,6 +276,18 @@ export function planSignOffStatus(params: {
       states,
     }),
   });
+}
+
+/**
+ * The lines of a comment someone else edited, without any `left`, so its
+ * records keep their rows but go back to waiting, never to signed.
+ */
+function dropLeft(
+  lines: ReadonlyMap<string, DraftLine>
+): ReadonlyMap<string, DraftLine> {
+  return new Map(
+    [...lines].map(([path, { left: _left, ...line }]) => [path, line])
+  );
 }
 
 /**
@@ -307,9 +304,6 @@ function readCommentStates(params: {
 
   /** The files the pull request changes. @example `{ blobs: …, removed: … }` */
   files: ChangedFiles;
-
-  /** The draft threads as the run left them. @example `[{ … }]` */
-  threads: readonly ReviewThread[];
 }): {
   /** Each earlier line, by path, for its commit. @example `new Map()` */
   earlier: ReadonlyMap<string, DraftLine>;
@@ -323,7 +317,7 @@ function readCommentStates(params: {
   /** Where each record stands. @example `[{ path: "docs/a.md", … }]` */
   states: RecordState[];
 } {
-  const { drafts, existing, files, threads } = params;
+  const { drafts, existing, files } = params;
   const isTrusted =
     existing === undefined || isTrustedHistory(existing.history);
   const earlier = readListedLines(
@@ -339,8 +333,7 @@ function readCommentStates(params: {
       drafts,
       files,
       isBlocked,
-      ...(isTrusted ? { lines: earlier } : {}),
-      threads,
+      lines: isTrusted ? earlier : dropLeft(earlier),
     }),
   };
 }

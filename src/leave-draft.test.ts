@@ -42,7 +42,7 @@ describe("runSignOff, for /okf leave-draft", () => {
     );
 
     expect(comment.edits[0]).toContain(
-      `left as a draft by \`jj\` in [this comment](${PULL_URL}#issuecomment-9).`
+      `left as a draft by \`jj\` ([comment](${PULL_URL}#issuecomment-9)). To sign it off anyway: \`/okf verify kb/a.md\`.`
     );
 
     expect(comment.statuses).toStrictEqual([
@@ -356,7 +356,6 @@ describe("leaveChecked", () => {
           askedAt: "2026-12-09T20:00:00Z",
           commentId: 9,
           kind: "comment",
-          url: undefined,
         },
         command: "leave-draft",
         defaultBranch: "main",

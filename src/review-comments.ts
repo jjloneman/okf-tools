@@ -1,26 +1,18 @@
 /*
- * `okf review-comments`: post each draft's `T001` finding, from
- * `okf check --review-file`, as a file-level review comment on the pull
- * request a GitHub Actions run is for, which the owner resolves to
- * acknowledge that the record merges as a draft.
+ * `okf review-comments`: keep one sign-off comment on the conversation of
+ * the pull request a GitHub Actions run is for, listing its drafts from
+ * `okf check --review-file`, and post the `OKF drafts` status on its head.
  *
- * - `review-plan.ts` decides what to post, edit, or resolve, and
- *   `github-client.ts` makes the calls.
+ * - It reads `okf.signers` from the default branch, never the pull
+ *   request's, and the comment gives the `/okf verify` and
+ *   `/okf leave-draft` lines when it names anyone; `sign-off-comment.ts`
+ *   plans the comment and `sign-off-comment-run.ts` writes it.
  *
- * - A comment it can't post, a draft outside the pull request's diff, and
- *   every draft when the pull request can't be read, print as annotations
- *   instead, so no draft goes unreported. A drafts file it can't read fails
- *   the run, and so does an `OKF drafts` status GitHub refuses.
- *
- * - With `--sign-off-comment`, it reads `okf.signers` from the default
- *   branch, gives each thread the `/okf verify` and `/okf leave-draft`
- *   lines when it names anyone,
- *   then keeps one comment on the conversation listing the drafts, which
- *   `sign-off-comment.ts` plans and `sign-off-comment-run.ts` writes, and
- *   posts the `OKF drafts` status on the head: `error` when it couldn't
- *   read the pull request, and nothing when the head moved on, since the
- *   newer run posts it. `--thread-replies` has each thread offer
- *   a reply with the command too.
+ * - The check job annotates every draft, so a run that can't reach the pull
+ *   request only says why. A read that fails posts the status as `error`;
+ *   a head that moved on posts nothing, since the newer run posts it. A
+ *   drafts file it can't read fails the run, and so does a status GitHub
+ *   refuses.
  */
 import type { DateTime } from "luxon";
 
@@ -34,7 +26,6 @@ import type {
 import type { Outcome } from "./outcome.ts";
 
 import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
-import { formatAnnotation } from "./check.ts";
 import { listSigners } from "./config.ts";
 import { readDraftFacts } from "./draft-facts.ts";
 import { COUNT_FAILED } from "./drafts-status.ts";
@@ -49,30 +40,9 @@ import { readRepoText } from "./github-contents.ts";
 import { readArray, readPath } from "./json.ts";
 import { describeError, type Output, toTerminalLine } from "./output.ts";
 import {
-  planReviewComments,
-  readReviewThread,
-  type ReviewAction,
-} from "./review-plan.ts";
-import {
   postDraftsStatus,
   writeSignOffComment,
 } from "./sign-off-comment-run.ts";
-import { formatThreadCommands } from "./sign-off-request.ts";
-import { settleThreads } from "./sign-off-states.ts";
-
-/** How the summary words each kind of action, in the order it lists them. */
-const ACTION_VERBS: readonly {
-  /** The kind of action. @example "create" */
-  kind: ReviewAction["kind"];
-
-  /** What the summary says was done. @example "posted" */
-  verb: string;
-}[] = [
-  { kind: "create", verb: "posted" },
-  { kind: "update", verb: "edited" },
-  { kind: "resolve", verb: "resolved" },
-  { kind: "annotate", verb: "annotated" },
-];
 
 /** The pull request a run is for, and how to reach GitHub. */
 type ReviewTarget = {
@@ -96,18 +66,10 @@ type ReviewTarget = {
 const SEVERITIES: readonly CheckSeverity[] = ["error", "info", "warning"];
 
 /**
- * Run `okf review-comments`: read the drafts, then post, edit and resolve
- * their review comments, or annotate them where it can't.
+ * Run `okf review-comments`: read the drafts, then keep the sign-off comment
+ * on the pull request and post the `OKF drafts` status.
  */
 export async function runReviewComments(params: {
-  /**
-   * Whether each thread offers a reply too, from `--thread-replies`, which
-   * only words the threads under `isSignOffComment`.
-   *
-   * @example true
-   */
-  canReplyInThread: boolean;
-
   /**
    * The file `okf check --review-file` wrote.
    *
@@ -126,21 +88,12 @@ export async function runReviewComments(params: {
   fetch: Fetch;
 
   /**
-   * Whether the sign-off comment offers the checkbox that signs off every
-   * ready record, from `--sign-off-checkbox`, which only words the comment
-   * under `isSignOffComment`.
+   * Whether the comment offers the checkbox that signs off every ready
+   * record, from `--sign-off-checkbox`.
    *
    * @example true
    */
   hasCheckbox: boolean;
-
-  /**
-   * Whether to keep the sign-off comment on the conversation, and give
-   * each thread the `/okf verify` and `/okf leave-draft` lines.
-   *
-   * @example true
-   */
-  isSignOffComment: boolean;
 
   /** When the run checks, in UTC. @example `DateTime.utc()` */
   now: DateTime;
@@ -148,16 +101,7 @@ export async function runReviewComments(params: {
   /** Where the run prints. @example `createOutput("okf")` */
   output: Output;
 }): Promise<ExitCode> {
-  const {
-    canReplyInThread,
-    draftsFile,
-    env,
-    fetch,
-    hasCheckbox,
-    isSignOffComment,
-    now,
-    output,
-  } = params;
+  const { draftsFile, env, fetch, hasCheckbox, now, output } = params;
   const drafts = readDraftsFile(draftsFile);
 
   if (!drafts.isOk) {
@@ -166,14 +110,9 @@ export async function runReviewComments(params: {
     return EXIT_CODES.failure;
   }
 
-  const annotateAll = (reason: string): ExitCode => {
-    output.error(
-      toTerminalLine(`${reason}; each draft is an annotation instead.`)
-    );
-
-    for (const finding of drafts.value) {
-      output.data(formatAnnotation(finding));
-    }
+  // The check's own annotations still show each draft.
+  const skip = (reason: string): ExitCode => {
+    output.error(toTerminalLine(`${reason}; the drafts stay annotations.`));
 
     return EXIT_CODES.ok;
   };
@@ -181,187 +120,74 @@ export async function runReviewComments(params: {
   const target = readGitHubTarget({ env, fetch });
 
   if (!target.isOk) {
-    return annotateAll(target.reason);
+    return skip(target.reason);
   }
 
   const client = createGitHubClient(target.value);
 
-  // A read that fails leaves the status `error`, under the sign-off comment,
-  // so a merge never passes on drafts the run couldn't count.
-  const annotateFailed = async (reason: string): Promise<ExitCode> => {
-    const isPosted =
-      !isSignOffComment ||
-      (await postDraftsStatus({
-        client,
-        output,
-        sha: target.value.commitId,
-        status: COUNT_FAILED,
-        targetUrl: undefined,
-      }));
+  // A read that fails leaves the status `error`, so a merge never passes on
+  // drafts the run couldn't count.
+  const fail = async (reason: string): Promise<ExitCode> => {
+    const isPosted = await postDraftsStatus({
+      client,
+      output,
+      sha: target.value.commitId,
+      status: COUNT_FAILED,
+      targetUrl: undefined,
+    });
 
-    annotateAll(reason);
+    skip(reason);
 
     return isPosted ? EXIT_CODES.ok : EXIT_CODES.failure;
   };
 
-  // A newer push's run posts its own drafts; this one's could tag a comment
-  // with a blob its check never saw.
+  // A newer push's run lists its own drafts; this one's could name a blob
+  // its check never saw.
   const head = await client.readPullHead();
 
   if (!head.isOk) {
-    return annotateFailed(head.reason);
+    return fail(head.reason);
   }
 
   if (head.value.sha !== target.value.commitId) {
-    return annotateAll(
-      `The pull request's head moved on from ${target.value.commitId}, so a newer run posts its drafts`
+    return skip(
+      `The pull request's head moved on from ${target.value.commitId}, so a newer run lists its drafts`
     );
-  }
-
-  const nodes = await client.readReviewThreads();
-
-  if (!nodes.isOk) {
-    return annotateFailed(nodes.reason);
   }
 
   const files = await client.listFiles();
 
   if (!files.isOk) {
-    return annotateFailed(files.reason);
+    return fail(files.reason);
   }
 
-  const signers: Outcome<string[]> = isSignOffComment
-    ? await readSigners({ client, defaultBranch: target.value.defaultBranch })
-    : { isOk: true, value: [] };
+  const signers = await readSigners({
+    client,
+    defaultBranch: target.value.defaultBranch,
+  });
 
   if (!signers.isOk) {
     output.error(
       toTerminalLine(
-        `Couldn't read okf.signers, so each review comment keeps its steps, and the sign-off comment gives okf verify alone: ${signers.reason}`
+        `Couldn't read okf.signers, so the sign-off comment gives okf verify alone: ${signers.reason}`
       )
     );
   }
 
-  const threads = nodes.value.flatMap((node) => readReviewThread(node) ?? []);
-  const actions = planReviewComments({
-    commandFor:
-      signers.isOk && signers.value.length > 0
-        ? (path) => formatThreadCommands({ canReply: canReplyInThread, path })
-        : undefined,
+  const isPosted = await writeSignOffComment({
+    client,
     commitId: target.value.commitId,
     drafts: drafts.value,
-    files: files.value.blobs,
+    files: files.value,
+    hasCheckbox,
+    now,
+    output,
     pullUrl: target.value.pullUrl,
-    shouldKeepText: !signers.isOk,
-    threads,
+    signers: signers.isOk ? signers.value : [],
   });
-  const done: ReviewAction[] = [];
 
-  for (const action of actions) {
-    if (await applyAction({ action, client, output })) {
-      done.push(action);
-    }
-  }
-
-  const counts = ACTION_VERBS.map(
-    ({ kind, verb }) => `${countActions({ actions, kind })} ${verb}`
-  );
-
-  output.info(`${counts.join(", ")}.`);
-
-  if (isSignOffComment) {
-    const isPosted = await writeSignOffComment({
-      client,
-      commitId: target.value.commitId,
-      drafts: drafts.value,
-      files: files.value,
-      hasCheckbox,
-      now,
-      output,
-      pullUrl: target.value.pullUrl,
-      signers: signers.isOk ? signers.value : [],
-      threads: settleThreads({ actions: done, threads }),
-    });
-
-    // A status GitHub didn't take would leave a merge waiting with no word.
-    return isPosted ? EXIT_CODES.ok : EXIT_CODES.failure;
-  }
-
-  return EXIT_CODES.ok;
-}
-
-/**
- * Carry out one action, annotating the draft when GitHub refuses it.
- *
- * @returns whether GitHub took it, so the sign-off comment sees the threads
- * as they now stand.
- */
-async function applyAction(params: {
-  /** What to do. @example `{ finding, kind: "annotate" }` */
-  action: ReviewAction;
-
-  /** The pull request's client. @example `createGitHubClient(target)` */
-  client: GitHubClient;
-
-  /** Where the run prints. @example `createOutput("okf")` */
-  output: Output;
-}): Promise<boolean> {
-  const { action, client, output } = params;
-
-  if (action.kind === "annotate") {
-    output.data(formatAnnotation(action.finding));
-
-    return false;
-  }
-
-  if (action.kind === "resolve") {
-    const edited = await client.updateComment(action);
-    const resolved = edited.isOk
-      ? await client.resolveThread(action.threadId)
-      : edited;
-
-    if (!resolved.isOk) {
-      output.error(
-        toTerminalLine(
-          `Couldn't resolve the review thread on ${action.path}: ${resolved.reason}`
-        )
-      );
-    }
-
-    return resolved.isOk;
-  }
-
-  const outcome = await (action.kind === "create"
-    ? client.createFileComment({
-        body: action.body,
-        path: action.finding.path,
-      })
-    : client.updateComment(action));
-
-  if (outcome.isOk) {
-    return true;
-  }
-
-  output.error(
-    toTerminalLine(
-      `Couldn't post a review comment on ${action.finding.path}, so it's an annotation instead: ${outcome.reason}`
-    )
-  );
-
-  output.data(formatAnnotation(action.finding));
-
-  return false;
-}
-
-/** Count the actions of one kind. */
-function countActions(params: {
-  /** The run's actions. @example `[{ finding, kind: "annotate" }]` */
-  actions: readonly ReviewAction[];
-
-  /** The kind to count. @example "create" */
-  kind: ReviewAction["kind"];
-}): number {
-  return params.actions.filter(({ kind }) => kind === params.kind).length;
+  // A status GitHub didn't take would leave a merge waiting with no word.
+  return isPosted ? EXIT_CODES.ok : EXIT_CODES.failure;
 }
 
 /** Read and check the drafts `okf check --review-file` wrote. */

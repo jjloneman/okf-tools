@@ -2,14 +2,11 @@ import { describe, expect, test } from "vitest";
 
 import {
   commentRoutes,
-  GRAPHQL,
   HISTORY,
   ONLY_A,
   PULL_COMMENTS,
   SHOWN_AT,
   signOffBody,
-  threadNode,
-  threadsAnswer,
   useSignOff,
 } from "#test/sign-off";
 
@@ -114,21 +111,16 @@ describe("runSignOff's sign-off comment", () => {
   });
 
   test("says so when every record the comment lists was left as a draft", async () => {
-    // Given - a comment listing only the current draft, whose thread is now resolved
-    const routes = {
-      ...commentRoutes({
-        lines: [{ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }],
-      }),
-      [GRAPHQL]: {
-        body: threadsAnswer([
-          threadNode({
-            blob: HARNESS.blob("kb/a.md"),
-            isResolved: true,
-            path: "kb/a.md",
-          }),
-        ]),
-      },
-    };
+    // Given - a comment listing only the current draft, left by /okf leave-draft
+    const routes = commentRoutes({
+      lines: [
+        {
+          blob: HARNESS.blob("kb/a.md"),
+          left: { commentId: 9, login: "jj" },
+          path: "kb/a.md",
+        },
+      ],
+    });
 
     // When - run for all
     const code = await HARNESS.run({ routes });
@@ -138,7 +130,7 @@ describe("runSignOff's sign-off comment", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "Every record the sign-off comment lists as ready was left as a draft, so `all` has nothing to sign off"
+        "Every record the sign-off comment lists as ready was left as a draft, so `all` has nothing to sign off; to sign one off anyway, name it, as in `/okf verify <path>`."
       ) as unknown,
     ]);
   });

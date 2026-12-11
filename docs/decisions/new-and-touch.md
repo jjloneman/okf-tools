@@ -63,7 +63,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
   - `okf touch` without `--reason`, and `okf deprecate`, take out any reason an earlier re-stamp wrote, since a reason explains only the stamp it came with.
   - The reason must be one line, and not blank.
   - **Rejected:** writing it after `generated`, which it explains. The `key-order` house rule puts a key it doesn't list after every one it does, so a repo that lists `verified` would get a finding after every re-stamp with a reason.
-  - **Rejected:** the re-stamp's commit message, read from the record's last stamp commit. An uncommitted re-stamp has no commit yet, so `okf check`, a pre-commit hook and the review comments couldn't show it, and a squash merge folds it into the pull request's message.
+  - **Rejected:** the re-stamp's commit message, read from the record's last stamp commit. An uncommitted re-stamp has no commit yet, so `okf check`, a pre-commit hook and okf-check's comment on the pull request couldn't show it, and a squash merge folds it into the pull request's message.
   - **Rejected:** keeping a reason through later re-stamps until a sign-off. A later re-stamp is for a later change, which the old reason may not explain, and a reviewer would read it as this stamp's.
 - **Neither takes a time**: there is no `--at`, since a typed time is the mistake they exist to stop.
 - **Neither adds or changes `verified`, and neither commits**, since signing off stays the person's call (see [Who verifies a record](who-verifies.md)).
@@ -90,7 +90,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - Tags help a reader find a record, while a sign-off confirms what the record says against its sources, which a tag can't change.
   - As of 2026-11-25, upstream's okf-generate skill re-stamps `generated.at` only for a change in meaning, and keeps it for a move, which changes how a record is found but not what it says; a retag is the same kind of change.
   - The CLI needed no change for it: a sign-off is judged by `generated.at`, and `okf check`'s `T006` gate compares only the body.
-- A reason in the frontmatter is there before any commit, so `okf check`, a pre-commit hook and the review comments can quote it, and taking it out on sign-off means a reason is only ever read beside the stamp it explains.
+- A reason in the frontmatter is there before any commit, so `okf check`, a pre-commit hook and the sign-off comment on the pull request, as of [#329], can quote it, and taking it out on sign-off means a reason is only ever read beside the stamp it explains.
 - All-or-nothing writes match `okf verify`'s (see [How okf-verify writes and commits records](writes.md)).
 
 ## Links
@@ -103,6 +103,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [#242], which named the exception for a `sources` path that follows its file's rename
 - [#263], which widened it to a module moved with only its imports changed
 - [#265], which widened it to the same path in the entry's `title`
+- [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How a record's tags are laid out](tags-layout.md)
 - [What the library accepts, and how it refuses](library.md)
@@ -133,3 +134,4 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
 [#263]: https://github.com/jjloneman/okf-tools/issues/263
 [#265]: https://github.com/jjloneman/okf-tools/issues/265
+[#329]: https://github.com/jjloneman/okf-tools/issues/329

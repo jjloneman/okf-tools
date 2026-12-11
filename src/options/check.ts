@@ -59,8 +59,7 @@ export type CheckOptions = {
 
   /**
    * Where `--review-file` asked to write each draft's `T001` finding, for
-   * `okf review-comments`, from where the command was run; those findings
-   * then print as lines but not as annotations.
+   * `okf review-comments`, from where the command was run.
    *
    * @example "/tmp/okf-drafts.json"
    */
@@ -112,8 +111,7 @@ options:
   --format <format>  text (the default) or json
   --review-file <file>
                      write each draft's T001 finding to <file> as JSON,
-                     for okf review-comments, and leave it out of the
-                     annotations; text format only
+                     for okf review-comments; text format only
   --strict           fail on warnings too
   --help, -h         print this help`;
 

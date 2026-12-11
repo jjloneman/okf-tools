@@ -67,19 +67,18 @@ jobs:
     # This repo's own reusable workflow, called on its decision records, so
     # every change to it runs on this repo first. `./` pins it to this commit.
     #
-    # - Review comments make each draft a thread to resolve, which the
-    #   ruleset requires before a merge, so a draft merges only once the
-    #   owner has acknowledged it.
+    # - The sign-off comment lists each draft, and the `OKF drafts` status
+    #   fails while one waits, so once the ruleset requires it, a draft
+    #   merges only after the owner signs it off or leaves it as a draft.
     #
-    # - `contents: write` reaches only the review comments job, which takes
-    #   these permissions, since resolving a thread needs it, and so does
-    #   `statuses: write`, which the `OKF drafts` status needs; the check job
-    #   declares `contents: read` itself.
+    # - `pull-requests: write` and `statuses: write` reach only the sign-off
+    #   comment job, which takes these permissions; the check job declares
+    #   `contents: read` itself.
     #
     # - Node 26, which `devEngines` requires for the install, rather than the
     #   workflow's `lts/*` default.
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
       statuses: write
     uses: ./.github/workflows/okf-check.yml
@@ -87,7 +86,6 @@ jobs:
       node-version: "26"
       review-comments: true
       sign-off-checkbox: true
-      sign-off-comment: true
       strict: true
 
   package:

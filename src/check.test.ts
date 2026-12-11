@@ -215,7 +215,7 @@ describe("runCheck", () => {
     ]);
   });
 
-  test("writes the drafts to --review-file instead of annotating them", () => {
+  test("writes the drafts to --review-file, and annotates them too", () => {
     // Given - a draft beside a log with a bad heading
     repo.write("kb/index.md", ROOT_INDEX);
     repo.write("kb/a.md", record(["type: Decision", "status: draft"]));
@@ -225,7 +225,7 @@ describe("runCheck", () => {
     // When - checking it in GitHub Actions with a review file
     const code = check({ isGitHubActions: true, reviewFile });
 
-    // Then - the draft in the file and as a line, but not as an annotation
+    // Then - the draft in the file, as an annotation and as a line
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(JSON.parse(readFileSync(reviewFile, "utf8"))).toStrictEqual([
@@ -241,6 +241,7 @@ describe("runCheck", () => {
     ]);
 
     expect(data).toStrictEqual([
+      "::notice file=kb/a.md,line=3,title=T001 draft::the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
       '::error file=kb/log.md,line=3,title=E005 log-date-heading::a log.md date heading must be YYYY-MM-DD (§9); found "May 1"',
     ]);
 

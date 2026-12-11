@@ -98,7 +98,12 @@ describe("countStatesWaiting", () => {
         { blob: "aaaa", isChanged: false, path: "kb/a.md", state: "sign-off" },
         { isChanged: false, path: "kb/b.md", state: "elsewhere" },
         { isChanged: false, path: "kb/out.md", state: "elsewhere" },
-        { isChanged: false, path: "kb/c.md", state: "draft" },
+        {
+          isChanged: false,
+          left: { commentId: 9, login: "ann" },
+          path: "kb/c.md",
+          state: "draft",
+        },
         { isChanged: false, path: "kb/d.md", state: "settled" },
       ],
     });
@@ -239,9 +244,7 @@ describe("a comment's round trip to /okf leave-draft", () => {
           already: comment.states
             .filter(
               (record) =>
-                record.state === "draft" &&
-                record.left !== undefined &&
-                comment.files.has(record.path)
+                record.state === "draft" && comment.files.has(record.path)
             )
             .map(({ path }) => path),
           leave: comment.states

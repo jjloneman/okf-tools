@@ -7,7 +7,6 @@ import {
   DISPATCH,
   type FakeAnswer,
   fileAnswer,
-  GRAPHQL,
   HEAD_SHA,
   MAIN_BRANCH,
   MAIN_REF,
@@ -126,12 +125,6 @@ describe("runSignOff's refusals", () => {
       env: {},
       reason: "Couldn't read when this run started:",
       routes: () => ({ [RUN]: { status: 404 } }),
-    },
-    {
-      description: "review threads it can't read",
-      env: {},
-      reason: "Couldn't read the review threads:",
-      routes: () => ({ [GRAPHQL]: { status: 502 } }),
     },
     {
       description: "all, with no record listed in the sign-off comment",

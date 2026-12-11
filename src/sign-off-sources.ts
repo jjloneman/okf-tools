@@ -24,9 +24,9 @@ import type { Refusal, SignTarget } from "./sign-off-plan.ts";
 
 import { readCheckedFile } from "./check-engine.ts";
 import { readCitedSources } from "./cited-sources.ts";
+import { formatOwnText } from "./draft-wording.ts";
 import { readRepoText, type RepoFile } from "./github-contents.ts";
 import { findOwningBundle } from "./repo-paths.ts";
-import { formatOwnText } from "./review-wording.ts";
 import { readParsed } from "./spec-readers.ts";
 
 /** What the check let through, and what it refused. */
@@ -116,12 +116,12 @@ export async function checkCitedSources(params: {
     } else if (!read.isOk) {
       refused.push({
         path,
-        reason: `couldn't have the files it cites checked against its review comment: ${formatOwnText(read.reason)}; ${retry}`,
+        reason: `couldn't have the files it cites checked against its line in the sign-off comment: ${formatOwnText(read.reason)}; ${retry}`,
       });
     } else if (read.value.get(commit) === undefined) {
       refused.push({
         path,
-        reason: `has a review comment written for commit ${commit.slice(0, 7)}, which GitHub no longer has, as after a force-push, so the files it cites can't be checked against it; check the record against them, re-stamp it with \`okf touch\`, and push, then ${retry} once the OKF check has run`,
+        reason: `has a line in the sign-off comment written for commit ${commit.slice(0, 7)}, which GitHub no longer has, as after a force-push, so the files it cites can't be checked against it; check the record against them, re-stamp it with \`okf touch\`, and push, then ${retry} once the OKF check has run`,
       });
     } else {
       const changed = paths.filter(
@@ -135,7 +135,7 @@ export async function checkCitedSources(params: {
       } else {
         refused.push({
           path,
-          reason: `cites ${nameChanged(changed)} after its review comment was written; check the record against ${changed.length === 1 ? "it" : "them"}, re-stamp it with \`okf touch\`, and push, then ${retry} once the OKF check has run`,
+          reason: `cites ${nameChanged(changed)} after the sign-off comment listed it; check the record against ${changed.length === 1 ? "it" : "them"}, re-stamp it with \`okf touch\`, and push, then ${retry} once the OKF check has run`,
         });
       }
     }
