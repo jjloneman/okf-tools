@@ -24,8 +24,7 @@ sources:
 status: deprecated
 superseded_by: /shared-tooling.md
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:09:17Z }
-verified: { by: human:jjloneman, at: 2026-12-10T22:32:50Z }
-x-okf-restamp-reason: .github/rulesets/main.json changed
+verified: { by: human:jjloneman, at: 2026-12-11T01:16:26Z }
 ---
 
 # Why every PR adds a changeset
