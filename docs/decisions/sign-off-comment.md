@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf-check.yml keeps a sign-off comment on the pull request
-description: "With `sign-off-comment: true`, `okf review-comments --sign-off-comment` keeps one comment on a same-repo pull request's conversation, posted by the workflow's `GITHUB_TOKEN`, that lists each draft record with where it stands and gives `/okf verify all` and `/okf leave-draft all` to post, with who can, read from `okf.signers` on the default branch, as of the commit it names, with a hidden line for each record ready to sign off that a sign-off from GitHub checks, trusted only while no one but the bot ever edited the comment, and replaced once someone did; it records a /okf leave-draft on the record's line, posts the OKF drafts status with it, adds to the review threads, and each thread gives its record's own lines."
+description: "With `sign-off-comment: true`, `okf review-comments --sign-off-comment` keeps one comment on a same-repo pull request's conversation, posted by the workflow's `GITHUB_TOKEN`, that lists each draft record with where it stands and gives `/okf verify all` and `/okf leave-draft all` to post, with who can, read from `okf.signers` on the default branch, as of the commit it names, with a hidden line for each record ready to sign off that a sign-off from GitHub checks, trusted only while no one but the bot ever edited the comment but to toggle its checkbox, and replaced once someone did; it records a /okf leave-draft on the record's line, posts the OKF drafts status with it, adds to the review threads, and each thread gives its record's own lines."
 tags:
   - comments
   - github-actions
@@ -29,6 +29,9 @@ sources:
   - id: review-wording
     resource: ../../src/review-wording.ts
     title: src/review-wording.ts, each review comment's text
+  - id: sign-off-checkbox
+    resource: ../../src/sign-off-checkbox.ts
+    title: src/sign-off-checkbox.ts, the checkbox and the edit that only toggles it
   - id: sign-off-comment
     resource: ../../src/sign-off-comment.ts
     title: src/sign-off-comment.ts, the comment's plan and text
@@ -53,7 +56,7 @@ sources:
   - id: sign-off-states
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the threads
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T01:50:05Z }
 verified: { by: human:jjloneman, at: 2026-12-11T01:57:38Z }
 ---
@@ -80,9 +83,15 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
     - **Rejected:** letting the commit move to the head, which steps past the check [#317] added.
   - The rows and the lines come from one function, so no line names a record the comment doesn't list, and a record past the size cut loses both; one that comes back names the head, a limit accepted since the cut takes hundreds of records.
   - Only whole lines are read, so a record named like a line can't pass for one.
-  - The sign-off trusts the comment only while no one but the bot ever wrote it, by its whole edit history (see [How a record is signed off from GitHub](sign-off-from-github.md)). **A comment someone else edited is replaced**: the next run posts a new one, then edits the old one to say it was replaced, dropping its marker, so a failure between the two leaves the newest, trusted one for the next run to find[^sign-off-comment-run].
+  - The sign-off trusts the comment only while no one but the bot ever wrote it, by its whole edit history, but for anyone's edit that only ticks or unticks the checkbox, or saves the text unchanged, as of [#332] (see [How a record is signed off from GitHub](sign-off-from-github.md)). **A comment someone else edited is replaced**: the next run posts a new one, then edits the old one to say it was replaced, dropping its marker, so a failure between the two leaves the newest, trusted one for the next run to find[^sign-off-comment-run].
     - The new one keeps the commits of the newest revision only the bot wrote, before the first edit by anyone else, never a line someone else wrote, passing over a revision of the bot's whose text was deleted, so an edit alone can't move a record's commit to the head; deleting the text of the bot's revisions before the edit still can, when the newest one left doesn't list the record, a limit the review of [#327] accepted, since what was deleted can't be read[^sign-off-history].
   - **Rejected:** editing an untrusted comment back, whose history would still hold the other person's edit, so no sign-off would ever trust it again.
+- **With `sign-off-checkbox: true`, it offers a checkbox that signs off every record listed as ready**, as of [#332], ticked in a web browser, which `okf-sign-off.yml`'s `checkbox` answers[^sign-off-checkbox][^sign-off-comment-text].
+  - It goes after the records' rows, before the steps, with a line saying the GitHub mobile app can't tick it, so post `/okf verify all` there instead.
+  - It shows only while someone is in `okf.signers` and the comment keeps a ready line `all` would sign, one not left by `/okf leave-draft`, unless the repo blocks drafts, so a box never shows that would sign nothing; its length counts against GitHub's limit like the steps.
+  - The OKF check always writes it unticked, so each of its runs clears a tick, the sign-off commit's included.
+  - `/okf leave-draft` keeps it as the person left it, ticked or not, and drops it once every ready line is left, matching what the next run would write.
+  - It's opt-in, apart from `sign-off-comment`, since a caller must also add `edited` to its `issue_comment` types, or the box would do nothing.
 - **A record's line carries two tokens after its commit, as of [#328]**[^sign-off-lines]: `blocked`, under `okf.drafts: block`, and `left <login> <comment ID>`, once `/okf leave-draft` leaves it, which that run writes with the job's own `GITHUB_TOKEN`, so the comment stays the bot's alone (see [How a record is left as a draft from GitHub](leave-draft.md)).
   - A run keeps a `left` from the comment's text only while the comment is trusted and the record's blob is the same, so a push that changes the record asks again, and a replaced comment starts with none.
   - A `left` record's row says who left it, linking their command, and that naming it with `/okf verify <path>` signs it anyway, and its line stays, so a sign-off can still check it.
@@ -142,6 +151,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#317] — the sign-off's check on what a record cites, which this list doesn't make.
 - [#326] — removing the review thread for each draft, which made this comment what a sign-off checks.
 - [#327] — the hidden lines and the trust in the comment's edit history, settled on 2026-12-10.
+- [#332] — the checkbox, and the one edit by someone else the comment's trust allows.
 - [#328] — the `OKF drafts` status, the `blocked` and `left` tokens, the unreachable count, and `/okf leave-draft` editing the comment.
 - [#208] — a dashboard of drafts across pull requests, out of scope here.
 - [How a record is signed off from GitHub](sign-off-from-github.md) — what `/okf verify` signs.
@@ -157,6 +167,8 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [^sign-off-comment-run]: `src/sign-off-comment-run.ts`, which posts, edits or replaces the comment.
 
 [^sign-off-comment-text]: `src/sign-off-comment-text.ts`, the comment's rows, summary and lines.
+
+[^sign-off-checkbox]: `src/sign-off-checkbox.ts`, the checkbox and the edit that only toggles it.
 
 [^sign-off-plan]: `src/sign-off-plan.ts`, which records a run signs.
 
@@ -186,3 +198,4 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#326]: https://github.com/jjloneman/okf-tools/issues/326
 [#327]: https://github.com/jjloneman/okf-tools/issues/327
 [#328]: https://github.com/jjloneman/okf-tools/issues/328
+[#332]: https://github.com/jjloneman/okf-tools/issues/332
