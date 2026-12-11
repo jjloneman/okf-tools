@@ -48,10 +48,9 @@ sources:
   - id: tsconfig
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
-status: draft
+status: stable
 generated: { by: okf-tools/0.4.0, at: 2026-12-11T01:50:15Z }
-verified: { by: human:jjloneman, at: 2026-12-10T22:32:50Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-11T01:57:38Z }
 ---
 
 # How okf-tools takes its tooling from jj-kit
