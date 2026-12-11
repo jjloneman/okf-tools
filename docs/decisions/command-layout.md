@@ -35,8 +35,8 @@ sources:
   - id: text-diff
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:37Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 

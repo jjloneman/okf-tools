@@ -48,9 +48,10 @@ sources:
   - id: tsconfig
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:49:14Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
 verified: { by: human:jjloneman, at: 2026-12-11T04:53:20Z }
+x-okf-restamp-reason: .github/workflows/ci.yml changed
 ---
 
 # How okf-tools takes its tooling from jj-kit

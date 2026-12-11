@@ -35,8 +35,8 @@ sources:
   - id: touch
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:39Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
 ---
 
