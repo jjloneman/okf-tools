@@ -1,5 +1,17 @@
 # @jjloneman/okf-tools
 
+## 0.6.0
+
+### Minor Changes
+
+- ✨ **sign-off:** **Breaking:** Reword the sign-off comment by the new wording rules in `docs/writing.md`: one verb, "verify", a heading that says how many drafts wait, who must verify them and why the `OKF drafts` check fails, a reason on each row (new, edited, or changed since it was verified), and a box labeled `Verify every draft marked "not verified"`; drop the lines saying the GitHub mobile app can't check the box, since it can. **Breaking:** `okf-sign-off.yml` starts a sign-off only from the new box's label, so update its pin and the `okf-version` it runs together; an older `okf-sign-off.yml` with this version never starts a job from the box, and this one never starts a job from an older comment's box, which keeps its trust until the next CI run rewrites the comment with the new box. (3daef84)
+- 🤖 **workflows:** **Breaking:** `okf-check.yml` and `okf-sign-off.yml` declare `permissions: {}` at the top, and `okf-check.yml`'s `💬 OKF sign-off comment` job asks for `contents: read`, `pull-requests: write` and `statuses: write` itself, so OpenSSF Scorecard's Token-Permissions check can score them. Declare all three on the job that calls `okf-check.yml`, even without `review-comments`: GitHub fails the whole run before it starts when a called job asks for more than its caller grants, even a job that would be skipped. The writes reach only the comment's job, which runs only with `review-comments`, on a same-repo pull request. Callers of `okf-sign-off.yml` change nothing. (1eb9b7f)
+
+### Patch Changes
+
+- 🔧 **frontmatter:** A record whose frontmatter fences can't be read no longer slows `okf check`, `okf verify` and the other commands that explain it when a line holds a long run of spaces or tabs: the blanks around each line are now trimmed in linear time, where a record with 100,000 tabs on one line took about 16 seconds. (70ea6aa)
+- 🔧 **frontmatter:** A long run of blanks in a record or a cited source file no longer slows `okf touch`, `okf verify`, `okf verify --revoke`, `okf format` and `okf check`: four end-anchored regexes that backtracked in quadratic time are now linear scans. With 50,000 blanks, each regex took 3 to 4 seconds, and a whole command 4 to 9 seconds: blank lines between two frontmatter keys, blank lines inside a body, blanks inside an inline `verified` list, or spaces inside a cited file's import. (5701945)
+
 ## 0.5.0
 
 ### Minor Changes
