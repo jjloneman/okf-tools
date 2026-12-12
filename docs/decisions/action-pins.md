@@ -33,10 +33,9 @@ sources:
   - id: spec-watch-workflow
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:28Z }
-verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
-x-okf-restamp-reason: okf-check.yml and okf-sign-off.yml changed
+verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
 
 # How okf-tools pins its actions
