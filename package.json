@@ -65,7 +65,10 @@
   },
   "files": [
     "dist",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "spec/LICENSE.md",
+    "spec/README.md",
+    "spec/SPEC.md"
   ],
   "homepage": "https://github.com/jjloneman/okf-tools#readme",
   "imports": {

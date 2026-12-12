@@ -3,3 +3,7 @@
 docs/decisions/**/*.md merge=okf
 docs/references/**/*.md merge=okf
 # okf:end
+
+# The OKF spec's verbatim copy, whose bytes a test hashes against the pin.
+spec/SPEC.md -text
+spec/LICENSE.md -text

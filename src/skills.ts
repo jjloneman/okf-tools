@@ -70,13 +70,13 @@ const OKF_GENERATE_URL =
 
 /** How to run a command, shared by every skill. */
 const RUN_LINE =
-  "Run every `okf` command through the repo's package manager, such as `pnpm exec okf status`. `okf guide` prints every command and when you may run each, from the installed version.";
+  "Run every `okf` command through the repo's package manager, such as `pnpm exec okf status`. `okf guide` prints every command and when you may run each, from the installed version. Before you reason about an OKF field or what it means, read its section of the spec with `okf spec --section <id>`, such as `okf spec --section 7` for actors, and cite it.";
 
 /** The record skill: the trust workflow around writing a record. */
 const RECORD_BODY = [
   "# Draft an OKF record",
   "",
-  `This skill is the trust workflow okf-tools owns in this repo: who stamps a record, when it's a draft, and who signs it off. For what goes in a record, such as its sources, footnotes, type, links, and index lines, follow upstream's [okf-generate](${OKF_GENERATE_URL}) skill for OKF v0.3, or the [spec](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) when it isn't installed. Where the two differ, this skill wins in this repo.`,
+  `This skill is the trust workflow okf-tools owns in this repo: who stamps a record, when it's a draft, and who signs it off. For what goes in a record, such as its sources, footnotes, type, links, and index lines, follow upstream's [okf-generate](${OKF_GENERATE_URL}) skill for OKF v0.3, or the [spec](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md), which \`okf spec\` prints, when it isn't installed. Where the two differ, this skill wins in this repo.`,
   "",
   RUN_LINE,
   "",

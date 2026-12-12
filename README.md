@@ -69,6 +69,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 - [🧭 Agents](#-agents)
   - [🧩 Skills](#-skills)
   - [🪝 Claude Code hook](#-claude-code-hook)
+  - [📜 Spec](#-spec)
 - [🏷️ Writing tags](#️-writing-tags)
   - [🎯 Choosing tags](#-choosing-tags)
   - [🔢 Listing tags](#-listing-tags)
@@ -202,6 +203,7 @@ verified:
   - `okf migrate --help`, the ones in [Migrate](#-migrate).
 - **`okf --version` prints the installed version and the OKF version it follows**, such as `okf-tools 0.1.0 (OKF v0.3)`.
 - **`okf guide` prints the guidance for agents** (see [Agents](#-agents)).
+- **`okf spec` prints the OKF spec okf-tools follows**, or one section of it (see [Spec](#-spec)).
 - **`okf` with no command, or one it doesn't know, prints the command list** and exits `1`.
 - **Options follow the command:** `okf verify --yes --changed`, not `okf --yes verify --changed`.
 - **`okf-verify <args>` runs as `okf verify <args>` does**, with the same exit codes.
@@ -1389,6 +1391,24 @@ The full reasoning is in [Which skills okf-tools ships, and how okf init install
 
 The full reasoning is in [How okf hook checks a record after Claude Code edits it](docs/decisions/claude-hook.md).
 
+### 📜 Spec
+
+`okf spec` prints the [OKF spec](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) okf-tools follows, the v0.3 text at the commit it pins, from a copy the package ships, so an agent reads the exact text with no network call.
+
+```sh
+pnpm exec okf spec --section 7
+```
+
+- **`--section <id>` prints one section and its subsections**: a number, such as `7` or `5.2`, or an appendix letter, such as `A`.
+  - `§7`, `7.` and `Appendix A` work too, so a reference copied from the spec works as it is.
+  - A section the spec doesn't have exits `1` and lists the ones it does.
+- **`--path` prints where the copy is on disk**, such as `node_modules/@jjloneman/okf-tools/spec/SPEC.md`, for a tool that reads files.
+- **Without a flag it prints the whole spec**, byte for byte, so `okf spec > SPEC.md` writes the same file.
+- **It reads nothing else and writes nothing**, and runs outside a repo too.
+- **`okf guide` and the okf skills tell an agent to read the section** before it reasons about an OKF field, such as an actor in `verified`, and to cite it.
+
+The full reasoning is in [How okf-tools ships the spec it follows](docs/decisions/vendored-spec.md).
+
 ## 🏷️ Writing tags
 
 Write a record's `tags` as a block list, one tag per line:
@@ -1529,4 +1549,5 @@ See [AGENTS.md](AGENTS.md) for the conventions.
 
 ## 📄 License
 
-[MIT](LICENSE)
+- **okf-tools is [MIT](LICENSE).**
+- **The OKF spec's copy in [spec/](spec/README.md)**, which the package ships for `okf spec`, is the OKF project's, under the [Apache License 2.0](spec/LICENSE.md), unchanged.

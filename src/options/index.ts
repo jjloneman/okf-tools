@@ -66,6 +66,7 @@ export const OKF_COMMANDS = [
   "new",
   "review-comments",
   "sign-off",
+  "spec",
   "status",
   "tags",
   "touch",
@@ -110,7 +111,8 @@ commands:
   sign-off
           sign records off on behalf of the person who asked, in a
           GitHub Actions run
-  status  list every record's trust state, writing nothing
+  spec    print the OKF spec okf-tools follows, or one section of it
+  status list every record's trust state, writing nothing
   tags    list every tag in the bundles with its record count
   touch   re-stamp records' \`generated\` from the clock after an edit
   verify  mark records \`status: stable\` with a \`verified\` entry, then

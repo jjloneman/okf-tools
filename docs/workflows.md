@@ -28,7 +28,7 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
 
 ## 🔭 Spec watch
 
-The OKF spec has no releases or tags, so `spec-watch.yml` checks it daily against the pin in `spec/upstream.json`: the watched `repo`, the spec's `path`, the `sha` of the last commit to it that okf-tools follows, its `version`, and the `candidates` that may become its next home.
+The OKF spec has no releases or tags, so `spec-watch.yml` checks it daily against the pin in `spec/upstream.json`: the watched `repo`, the spec's `path`, the `sha` of the last commit to it that okf-tools follows, its `version`, the `blob` SHA of the copy in `spec/SPEC.md`, and the `candidates` that may become its next home.
 
 - **It reports:**
   - new commits to the spec, a changed `**Version …**` line, and a `(draft)` suffix gained or lost;
