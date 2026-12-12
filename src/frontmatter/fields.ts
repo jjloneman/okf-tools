@@ -21,25 +21,29 @@ import {
   type TextEdit,
   writeScalar,
 } from "./edit.ts";
+import {
+  findFenceProblem,
+  type FrontmatterBlock,
+  splitFrontmatter,
+} from "./fence.ts";
 import { findAmbiguity } from "./meaning.ts";
+import {
+  findLineEnd,
+  readIndent,
+  readLineBreak,
+  readLineStart,
+} from "./position.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
-  findFenceProblem,
-  findLineEnd,
   findPair,
   type Frontmatter,
-  type FrontmatterBlock,
   type FrontmatterKey,
   isPlaced,
   parseFrontmatter,
   type Placed,
-  readIndent,
-  readLineBreak,
-  readLineStart,
   readNodeEnd,
   readString,
-  splitFrontmatter,
   type TextParams,
 } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";

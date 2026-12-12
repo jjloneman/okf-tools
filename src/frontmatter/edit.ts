@@ -21,6 +21,7 @@ import {
   type YAMLSeq,
 } from "yaml";
 
+import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import {
   type EditableLayout,
   type Entry,
@@ -33,30 +34,30 @@ import {
   findAmbiguity,
   type FormatEntryParams,
 } from "./meaning.ts";
+import {
+  findLineEnd,
+  LF,
+  readContentEnd,
+  readIndent,
+  readLineBreak,
+  readLineStart,
+} from "./position.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
   ENTRY_KEYS,
   ENTRY_STYLE_NAMES,
-  findFenceProblem,
   findLatestIndex,
-  findLineEnd,
   findPair,
   FRONTMATTER_KEYS,
   isEntryStyle,
   isNullScalar,
   isSignersBy,
   isWritableTimestamp,
-  LF,
   parseFrontmatter,
   type Placed,
-  readContentEnd,
-  readIndent,
-  readLineBreak,
-  readLineStart,
   readNodeEnd,
   readTimestamp,
-  splitFrontmatter,
   type TextParams,
 } from "./shared.ts";
 import {

@@ -16,6 +16,7 @@ import {
   type YAMLSeq,
 } from "yaml";
 
+import { readLineStart } from "./position.ts";
 import {
   ENTRY_KEYS,
   type EntryKey,
@@ -28,7 +29,6 @@ import {
   isSignersBy,
   type KeyedPair,
   type Placed,
-  readLineStart,
   readString,
   resolveAlias,
   type TextParams,

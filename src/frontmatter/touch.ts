@@ -26,14 +26,14 @@ import {
   type TextEdit,
   writeScalar,
 } from "./edit.ts";
+import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { removeField, writeFields } from "./fields.ts";
 import { createEntry, findAmbiguity } from "./meaning.ts";
+import { findLineEnd, readIndent, readLineBreak } from "./position.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
   ENTRY_KEYS,
-  findFenceProblem,
-  findLineEnd,
   findPair,
   type Frontmatter,
   FRONTMATTER_KEYS,
@@ -42,11 +42,8 @@ import {
   isWritableTimestamp,
   parseFrontmatter,
   type Placed,
-  readIndent,
-  readLineBreak,
   readNodeEnd,
   readString,
-  splitFrontmatter,
 } from "./shared.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
 

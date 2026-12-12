@@ -20,6 +20,9 @@ sources:
   - id: frontmatter-edit
     resource: ../../src/frontmatter/edit.ts
     title: src/frontmatter/edit.ts, verifyRecord's position-based edits
+  - id: frontmatter-fence
+    resource: ../../src/frontmatter/fence.ts
+    title: src/frontmatter/fence.ts, the frontmatter sliced out between its fences by position
   - id: frontmatter-fields
     resource: ../../src/frontmatter/fields.ts
     title: src/frontmatter/fields.ts, which takes out a re-stamp's reason
@@ -29,12 +32,15 @@ sources:
   - id: frontmatter-meaning
     resource: ../../src/frontmatter/meaning.ts
     title: src/frontmatter/meaning.ts, the checks that an edit keeps its meaning
+  - id: frontmatter-position
+    resource: ../../src/frontmatter/position.ts
+    title: src/frontmatter/position.ts, the positions the edits share
   - id: frontmatter-read
     resource: ../../src/frontmatter/read.ts
     title: src/frontmatter/read.ts, the field reads
   - id: frontmatter-shared
     resource: ../../src/frontmatter/shared.ts
-    title: src/frontmatter/shared.ts, the failsafe-schema parse and the positions the edits share
+    title: src/frontmatter/shared.ts, the failsafe-schema parse and the anchor finder
   - id: frontmatter-sign-off
     resource: ../../src/frontmatter/sign-off.ts
     title: src/frontmatter/sign-off.ts, the sign-off and its listing check
@@ -62,8 +68,8 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T01:21:48Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:09Z }
 verified: { by: human:jjloneman, at: 2026-12-12T03:21:04Z }
 ---
 
@@ -73,7 +79,7 @@ Between listing records and committing them, the interactive mode waits on a per
 
 ## Decision
 
-As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontmatter-edit], `meaning.ts`[^frontmatter-meaning], `layout.ts`[^frontmatter-layout], `read.ts`[^frontmatter-read], `shared.ts`[^frontmatter-shared], `src/git.ts`[^git], `src/git-blobs.ts`[^git-blobs], `src/git-paths.ts`[^git-paths], `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], and `src/repo-write.ts`[^repo-write]:
+As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontmatter-edit], `meaning.ts`[^frontmatter-meaning], `layout.ts`[^frontmatter-layout], `read.ts`[^frontmatter-read], `shared.ts`[^frontmatter-shared], `position.ts`[^frontmatter-position], `fence.ts`[^frontmatter-fence], `src/git.ts`[^git], `src/git-blobs.ts`[^git-blobs], `src/git-paths.ts`[^git-paths], `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], and `src/repo-write.ts`[^repo-write]:
 
 - **Targeted edits, never a YAML round-trip:** `status: draft` becomes `stable` (any other status is left alone), and the signer's `verified` entry is added or renewed. Nothing else in the record is reformatted.
   - As of 2026-11-12, fields are read with the `yaml` package's failsafe schema, and an edit replaces only the characters it changes, at the positions the parser reports.
@@ -102,7 +108,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
   - A sign-off left on disk is recognized by redoing it in every style, so one written before `okf.style` changed still counts as a sign-off on the re-run[^uncommitted-sign-offs]. One written unquoted by an earlier okf-tools, in a record whose timestamps are quoted, doesn't, and is committed with a warning that it has other changes.
   - The meaning check tells a null from an empty string, though the failsafe schema reads both as `""`.
   - A status other than `draft`, and other people's `at`, are never edited, so they may take any form.
-  - The frontmatter is sliced out of the record by position, after any byte order mark, so no line ending outside an edit is rewritten, and a line an edit adds takes the line break of the line it follows.
+  - The frontmatter is sliced out of the record by position, after any byte order mark, so no line ending outside an edit is rewritten, and a line an edit adds takes the line break of the line it follows.[^frontmatter-fence]
   - Only an unquoted `~`, `null`, `Null`, `NULL`, or empty value is null, for the reads and the edits alike; a quoted `"null"` is text.
 - **Strict UTF-8 reads:** as of 2026-11-25, a record is read as bytes and decoded only when it's valid UTF-8, keeping any byte order mark, so its text re-encodes to exactly the bytes on disk (issue [#27]).
   - A record that isn't valid UTF-8 can't be read: it's skipped in the checklist and fails a `--yes` run, with a line naming it.
@@ -181,7 +187,11 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 
 [^frontmatter-read]: `src/frontmatter/read.ts`, the field reads.
 
-[^frontmatter-shared]: `src/frontmatter/shared.ts`, the failsafe-schema parse and the positions the edits share.
+[^frontmatter-shared]: `src/frontmatter/shared.ts`, the failsafe-schema parse and the anchor finder.
+
+[^frontmatter-position]: `src/frontmatter/position.ts`, the positions the edits share.
+
+[^frontmatter-fence]: `src/frontmatter/fence.ts`, the frontmatter sliced out between its fences by position.
 
 [^git]: `src/git.ts`, running git, its config and base ref, and commits.
 

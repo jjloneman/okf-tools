@@ -8,11 +8,11 @@ import { isMap, isScalar } from "yaml";
 import type { MigrateNote } from "./migrate-plan.ts";
 import type { Outcome } from "./outcome.ts";
 
+import { splitFrontmatter } from "./frontmatter/fence.ts";
 import {
   describeYamlErrors,
   isPlaced,
   parseFrontmatter,
-  splitFrontmatter,
 } from "./frontmatter/shared.ts";
 import {
   findBodyStart,
