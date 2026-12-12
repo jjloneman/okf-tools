@@ -40,9 +40,9 @@ sources:
   - id: security-md
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:46Z }
-verified: { by: human:jjloneman, at: 2026-12-11T21:13:20Z }
+verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
 ---
 
 # How okf-tools scans its own security
