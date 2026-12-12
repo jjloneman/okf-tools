@@ -37,8 +37,8 @@ sources:
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T21:11:18Z }
-verified: { by: human:jjloneman, at: 2026-12-11T21:16:46Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:46Z }
+verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait
@@ -61,7 +61,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
   - A run whose head moved on posts nothing, since the newer run posts its own.
   - A status GitHub refuses fails the job, since a merge would otherwise wait with no word of why.
 - **It's posted with the workflow's `GITHUB_TOKEN`**, so it comes from GitHub Actions, whose integration a ruleset can require it from, and no one's own token can post as it, as probed on PR [#337] on 2026-12-11: a ruleset on a scratch branch requiring the status from GitHub Actions left the pull request mergeable with the status a `pull_request` run posted, and blocked it with the same status posted by a person's token.
-  - The comments job takes its caller's permissions, so the calling job grants `statuses: write`[^okf-check-yml]; a caller that doesn't sees the job fail, a breaking change.
+  - The comments job declares `statuses: write`, as of [#338] on 2026-12-12, so every calling job grants it[^okf-check-yml]; a caller that doesn't sees the whole run fail before it starts, a breaking change (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
   - **Rejected:** the sign-off app's token, which only `okf-sign-off.yml`'s environment holds.
 - **`/okf leave-draft` posts it too, once it records the choice on the record's line in the sign-off comment**[^leave-draft], as the owner chose on [#328] (see [How a record is left as a draft from GitHub](leave-draft.md)):
   - it edits the comment and posts the status with the job's own `GITHUB_TOKEN`, as `OKF_ACTIONS_TOKEN`[^okf-sign-off-yml], so the comment stays `github-actions[bot]`'s alone and the status is GitHub Actions';
@@ -79,7 +79,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 
 ## Consequences
 
-- A caller of `okf-check.yml` with `review-comments: true` grants `statuses: write`, as of [#329] beside `contents: read` and `pull-requests: write`, and a caller of `okf-sign-off.yml` grants `pull-requests: write` and `statuses: write`, both breaking changes.
+- A caller of `okf-check.yml` grants `statuses: write`, as of [#329] beside `contents: read` and `pull-requests: write`, and as of [#338] with `review-comments` or without, and a caller of `okf-sign-off.yml` grants `pull-requests: write` and `statuses: write`, both breaking changes.
 - The status blocks nothing until a ruleset requires `OKF drafts` from GitHub Actions; this repo's ruleset lists it as of [#329], applied once 0.5.0 is on npm, since `sign-off.yml` runs the released okf, which can't clear a draft from GitHub before then.
 - **A pull request from a fork never gets the status**, since the comments job runs only on a same-repo pull request[^okf-check-yml] and a fork's token can't post a status, so a ruleset that requires it blocks every pull request from a fork. The owner chose on [#350], on 2026-12-11, to document that, as on [#302] for the comment: the README says to require it only where no fork opens pull requests or a maintainer moves each one into a branch of the repo.
   - **Rejected:** a `pull_request_target` job that posts the status from the changed paths alone, running the default branch's code. Here it passes only a fork's pull request that changes no record and no file a record cites, since this repo's CI runs `okf check --strict`, where a cited file's change needs its record re-stamped, and as of 2026-12-11 records cite 168 of the 197 non-test files under `src/`, `.github/` and `scripts/`; any other still needs moving in, and the job would hold a write token on an event a fork opens.
@@ -98,6 +98,8 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 - [#337] — the probe pull request, closed on 2026-12-11.
 - [#350] — a fork's pull request never getting the status, where the owner chose to document it.
 - [#302] — the sign-off comment, where the owner chose to document that a fork gets none.
+- [#338] — the comments job declaring `statuses: write` itself, so every caller grants it.
+- [How okf-check.yml shows drafts on a pull request](review-comments.md) — the comments job's permissions.
 - [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md) — the comment it counts.
 
 [^drafts-status]: `src/drafts-status.ts`, the count and the status's words.
@@ -123,4 +125,5 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 [#328]: https://github.com/jjloneman/okf-tools/issues/328
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#337]: https://github.com/jjloneman/okf-tools/pull/337
+[#338]: https://github.com/jjloneman/okf-tools/issues/338
 [#350]: https://github.com/jjloneman/okf-tools/issues/350

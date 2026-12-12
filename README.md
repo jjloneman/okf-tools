@@ -880,6 +880,8 @@ jobs:
     name: 📚 OKF records
     permissions:
       contents: read
+      pull-requests: write
+      statuses: write
     uses: jjloneman/okf-tools/.github/workflows/okf-check.yml@<commit SHA> # <release tag>
 ```
 
@@ -889,13 +891,13 @@ jobs:
 - **By default it runs the `okf` the repo's own pnpm lockfile installs**, so the version that checks CI is the one that signs records off locally.
   - It reads the pnpm version from `packageManager` in `package.json`, which that path needs.
   - Set `okf-version` to run a version from npm instead, for a repo without pnpm or without okf-tools in its dependencies.
-- **Grant the calling job `contents: read`;** the workflow asks for nothing more, unless `review-comments` is on.
+- **Declare `contents: read`, `pull-requests: write` and `statuses: write` on the calling job**, as the example does, even without `review-comments`.
+  - GitHub fails the whole run before it starts when a called job asks for more than its caller grants, even a job that would be skipped.
+  - The check job reads only. The comment's job, `💬 OKF sign-off comment`, asks for all three, and runs only with `review-comments`, on a same-repo pull request, so anywhere else no job gets the writes.
 - **Its status check is named `<calling job's name> / 🩺 OKF check`**, such as `📚 OKF records / 🩺 OKF check`; a required check names it that way.
 - **Findings print as annotations** on the pull request's diff, as `okf check` does in any GitHub Actions run.
   - GitHub shows annotations only on the Files changed tab and the check's page, never on the conversation.
 - **`review-comments: true` also keeps one comment on the pull request's conversation** that lists its draft records and how to sign them off, and posts the `OKF drafts` commit status on its head.
-  - Grant the calling job `pull-requests: write` and `statuses: write` too, beside `contents: read`.
-    - The comment's job, `💬 OKF sign-off comment`, takes the calling job's permissions, and the check job still reads only.
   - Drafts still print as annotations.
   - A pull request from a fork, or any other event, gets the annotations alone, with no comment and no `OKF drafts` status.
   - The check job runs `okf check --review-file`, and the comment's job `okf review-comments`, from the same okf: the repo's own, or `okf-version`.
