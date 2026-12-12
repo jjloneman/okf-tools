@@ -23,9 +23,10 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:39Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:11Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+x-okf-restamp-reason: src/mv-plan.ts changed
 ---
 
 # How okf mv moves a record and fixes the links to it

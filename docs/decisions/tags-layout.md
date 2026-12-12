@@ -30,9 +30,10 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:41Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:12Z }
 verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+x-okf-restamp-reason: src/frontmatter/format.ts changed
 ---
 
 # How a record's tags are laid out

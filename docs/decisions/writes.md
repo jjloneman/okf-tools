@@ -68,8 +68,8 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T01:21:48Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:09Z }
 verified: { by: human:jjloneman, at: 2026-12-12T03:21:04Z }
 ---
 
