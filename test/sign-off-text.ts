@@ -27,6 +27,13 @@ export type CommentCase = {
 
   /** Each record's state, one per path. @example [] */
   states: readonly RecordState[];
+
+  /**
+   * Each record's title, by path, for those that have one.
+   *
+   * @example `new Map([["kb/a.md", "A"]])`
+   */
+  titles?: ReadonlyMap<string, string>;
 };
 
 /** The fabricated pull request's page. */
@@ -51,6 +58,18 @@ const RECORD_ARB = fc.record({
     "settled",
     "sign-off"
   ),
+  title: fc.option(
+    fc.oneof(
+      fc.string(),
+      fc.constantFrom(
+        "A [b] `c` \\ d",
+        "x](u) · `kb/r0 x.md` · not verified: ",
+        "@ann <!-- & -->",
+        "  \n  "
+      )
+    ),
+    { nil: undefined }
+  ),
 });
 
 /** A comment's records, each at its own path, and the diff's blobs. */
@@ -58,9 +77,14 @@ export const COMMENT_CASE_ARB: fc.Arbitrary<CommentCase> = fc
   .tuple(fc.array(RECORD_ARB, { maxLength: 8 }), fc.boolean())
   .map(([records, isBlocked]) => {
     const files = new Map<string, string>();
+    const titles = new Map<string, string>();
     const states = records.map((record, index): RecordState => {
       const path = `kb/r${String(index)} x.md`;
       const isInDiff = record.isInDiff || record.state === "sign-off";
+
+      if (record.title !== undefined) {
+        titles.set(path, record.title);
+      }
 
       if (isInDiff) {
         files.set(path, record.blob);
@@ -88,7 +112,7 @@ export const COMMENT_CASE_ARB: fc.Arbitrary<CommentCase> = fc
       }
     });
 
-    return { files, isBlocked, states };
+    return { files, isBlocked, states, titles };
   });
 
 /**
@@ -140,5 +164,6 @@ export function wordCase(
     pullUrl: PULL_URL,
     signers,
     states: params.states,
+    titles: params.titles ?? new Map(),
   });
 }

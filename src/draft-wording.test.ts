@@ -8,7 +8,12 @@ import {
   type CheckFinding,
   readCheckedFile,
 } from "./check-engine.ts";
-import { formatDay, formatOwnText, wordDraftDetails } from "./draft-wording.ts";
+import {
+  formatDay,
+  formatOwnText,
+  formatOwnTitle,
+  wordDraftDetails,
+} from "./draft-wording.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
 /** What a block puts after an `@`, so it mentions no one. */
@@ -66,6 +71,71 @@ describe("formatOwnText", () => {
   ])("sets $description as code", ({ expected, text }) => {
     // When/Then - one code span it can't close
     expect(formatOwnText(text)).toBe(expected);
+  });
+});
+
+describe("formatOwnTitle", () => {
+  test.each([
+    {
+      description: "plain text",
+      expected: "How rows work",
+      title: "How rows work",
+    },
+    {
+      description: "line breaks and a bidi mark",
+      expected: "a b c",
+      title: " a\n\nb\u202E c ",
+    },
+    {
+      description: "markup",
+      expected: `${String.raw`\[x\](u) \`c\` \\ &amp;lt; &lt;!-- @`}${ZERO_WIDTH_SPACE}ann`,
+      title: "[x](u) `c` \\ &lt; <!-- @ann",
+    },
+  ])("sets $description as a link's text", ({ expected, title }) => {
+    // When/Then - one line nothing in which acts as markup
+    expect(formatOwnTitle(title)).toBe(expected);
+  });
+
+  test("sets nothing for a title that's only white space", () => {
+    // When/Then - no title
+    expect(formatOwnTitle(" \n\u200B ")).toBeUndefined();
+  });
+
+  test("cuts a long title by character, before escaping it", () => {
+    // Given - 190 letters, a family emoji, then a backslash past the cut
+    const family = "👨\u200D👩\u200D👧";
+    const title = `${"a".repeat(190)}${family}bb\\c`;
+
+    // When - setting it
+    const set = formatOwnTitle(title);
+
+    // Then - up to 200, the emoji whole, then the ellipsis
+    expect(set).toBe(`${"a".repeat(190)}${family}bb…`);
+  });
+
+  test.each([
+    {
+      description: "200 letters, each stacked with combining marks",
+      title: `a${"\u0301".repeat(400)}`.repeat(200),
+    },
+    {
+      description: "one character past 200",
+      title: `a${"\u0301".repeat(200)}`,
+    },
+  ])("sets at most 200 of $description", ({ title }) => {
+    // When - setting it
+    const set = formatOwnTitle(title);
+
+    // Then - nothing past 200, and nothing when the first character is
+    expect(set).toBeUndefined();
+  });
+
+  test("cuts letters stacked with marks between characters", () => {
+    // Given - two letters with a mark, then one that runs past 200
+    const title = `a\u0301b\u0301c${"\u0301".repeat(400)}`;
+
+    // When/Then - the first two, then the ellipsis
+    expect(formatOwnTitle(title)).toBe("a\u0301b\u0301…");
   });
 });
 

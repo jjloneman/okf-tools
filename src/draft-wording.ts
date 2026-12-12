@@ -31,8 +31,26 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 /** A control or format character other than a line break or a tab. */
 const INVISIBLE = /[^\P{Cc}\n\r\t]|[\p{Cf}\p{Zl}\p{Zp}]/gu;
 
+/**
+ * A control or format character but for the joiners, which hold an emoji
+ * or a script's letters together and can't reorder text.
+ */
+const INVISIBLE_IN_TITLE =
+  /[^\P{Cc}\n\r\t]|[^\P{Cf}\u200C\u200D]|[\p{Zl}\p{Zp}]/gu;
+
+/** Splits text into what a reader sees as one character each. */
+const GRAPHEMES = new Intl.Segmenter("en-US", { granularity: "grapheme" });
+
 /** Joins the files a fact names, as "a, b, and c". */
 const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
+
+/**
+ * The most UTF-16 code units of a record's title a row shows, as
+ * JavaScript counts a string's length, so one long title can't push the
+ * other rows out of the comment; chosen to keep a row to a line or two,
+ * not from any limit of GitHub's.
+ */
+const MAX_TITLE_LENGTH = 200;
 
 /** The first line of the folded block of a draft's facts. */
 export const DETAILS_START =
@@ -58,6 +76,43 @@ export function formatDay(at: string): string {
  */
 export function formatOwnText(actor: string): string {
   return formatCode(toTerminalLine(actor).replaceAll(/\s+/gu, " "));
+}
+
+/**
+ * Set a record's title as a link's text on one line, or nothing when it's
+ * blank, so a row can name what the record is about.
+ *
+ * - A control or format character but a joiner becomes a space, then
+ *   every run of white space one space, so it can't end the bullet or
+ *   reorder it.
+ *
+ * - A title past 200 UTF-16 code units is cut before the first character,
+ *   as a reader sees one, that would take it past them, and before anything is
+ *   escaped, so the cut never splits an escape, an emoji or an accented
+ *   letter; one whose first character is that long has none.
+ *
+ * - Nothing in it acts as markup, as `defuseMarkup` says, and a backtick
+ *   is escaped too, so it can't open a code span that hides the link's
+ *   end.
+ */
+export function formatOwnTitle(title: string): string | undefined {
+  const line = title
+    .replaceAll(INVISIBLE_IN_TITLE, " ")
+    .replaceAll(/\s+/gu, " ")
+    .trim();
+  let kept = "";
+
+  for (const { segment } of GRAPHEMES.segment(line)) {
+    if (kept.length + segment.length > MAX_TITLE_LENGTH) {
+      kept = kept === "" ? "" : `${kept.trimEnd()}…`;
+
+      break;
+    }
+
+    kept += segment;
+  }
+
+  return kept === "" ? undefined : defuseMarkup(kept).replaceAll("`", "\\`");
 }
 
 /**
@@ -108,6 +163,25 @@ export function wordDraftDetails(params: {
     "",
     DETAILS_END,
   ];
+}
+
+/**
+ * Escape a record's own text so nothing in it acts as markup in a comment
+ * the bot's trust rests on.
+ *
+ * - Backslashes are doubled, then brackets escaped, so it can't show a
+ *   task-list box, a Markdown link or an image.
+ *
+ * - `&` can't spell a character, `<` can't open a tag or a comment, and
+ *   `@` mentions no one.
+ */
+function defuseMarkup(text: string): string {
+  return text
+    .replaceAll("\\", "\\\\")
+    .replaceAll(/[[\]]/gu, String.raw`\$&`)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
 }
 
 /**
@@ -206,19 +280,13 @@ function wordFacts(params: {
    * - A block scalar ends in a line break, which would put the closing
    *   quote on a line of its own, so it's trimmed.
    *
-   * - Backslashes are doubled, then brackets escaped, so it can't show a
-   *   task-list box, a Markdown link or an image; `&` can't spell a
-   *   character, `<` can't open a tag or a comment, and `@` mentions no
-   *   one. A bare URL still links to itself.
+   * - Nothing in it then acts as markup, as `defuseMarkup` says; a bare
+   *   URL still links to itself.
    */
-  const defused = reason
-    ?.replaceAll(INVISIBLE, " ")
-    .trim()
-    .replaceAll("\\", "\\\\")
-    .replaceAll(/[[\]]/gu, String.raw`\$&`)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
+  const defused =
+    reason === undefined
+      ? undefined
+      : defuseMarkup(reason.replaceAll(INVISIBLE, " ").trim());
   const cited = named === "" ? "a file it cites" : `${named}, which it cites,`;
   const texts = {
     frontmatter: "same as the base branch; only its frontmatter changed",

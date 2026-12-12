@@ -12,6 +12,12 @@
  *
  * - The status is posted even when no comment is, as `success` once no
  *   draft in the diff waits.
+ *
+ * - Each record the comment links is read at the head for its `title`, a
+ *   few at a time, up to 100; a read GitHub fails fails the comment as any
+ *   other read does, so a row never loses its title to a passing error,
+ *   while a file it can't use, such as one with no frontmatter or one over
+ *   1 megabyte, gives the row its path alone.
  */
 import type { DateTime } from "luxon";
 
@@ -24,12 +30,28 @@ import {
   DRAFTS_CONTEXT,
   type DraftsStatus,
 } from "./drafts-status.ts";
+import { readRecordSummary } from "./frontmatter/read.ts";
+import { readRepoText, type RepoFile } from "./github-contents.ts";
+import { NO_SIGNER } from "./index-command.ts";
 import { type Output, toTerminalLine } from "./output.ts";
 import {
   findSignOffComment,
+  listTitledPaths,
   planSignOffComment,
   planSignOffStatus,
 } from "./sign-off-comment.ts";
+import { readRecordFiles } from "./sign-off-records.ts";
+
+/**
+ * The most records a run reads for their titles, sorted by path, so a pull
+ * request with many drafts spends at most a tenth of the 1,000 requests an
+ * hour GitHub gives a repo's `GITHUB_TOKEN`, as its REST docs say; the
+ * rest are listed by path.
+ */
+const MAX_TITLE_READS = 100;
+
+/** A YAML null, as the frontmatter reader gives one back as text. */
+const NULL_TEXT = /^(?:~|null|Null|NULL)?$/u;
 
 /** What the run prints once it posted, edited or replaced the comment. */
 const DONE = {
@@ -97,6 +119,7 @@ export async function writeSignOffComment(params: {
     | "createPullComment"
     | "listPullComments"
     | "readCommentHistory"
+    | "readFile"
     | "updatePullComment"
   >;
 
@@ -163,7 +186,24 @@ export async function writeSignOffComment(params: {
     found === undefined || history === undefined
       ? undefined
       : { history: history.value, id: found.id };
-  const action = planSignOffComment({ ...plan, commitId, existing, pullUrl });
+  const read = await readRecordFiles({
+    client,
+    paths: listTitledPaths({ ...plan, existing }).slice(0, MAX_TITLE_READS),
+    ref: commitId,
+  });
+  const [failed] = read.failed;
+
+  if (failed !== undefined) {
+    return fail(`${failed.path} ${failed.reason}`);
+  }
+
+  const action = planSignOffComment({
+    ...plan,
+    commitId,
+    existing,
+    pullUrl,
+    titles: readTitles(read.files),
+  });
   const status = planSignOffStatus({ ...plan, existing });
 
   if (action.kind === "none") {
@@ -209,4 +249,28 @@ export async function writeSignOffComment(params: {
       ? `${pullUrl}#issuecomment-${String(action.commentId)}`
       : pullUrl
   );
+}
+
+/**
+ * Read each record's `title` from its file, leaving out one whose text or
+ * frontmatter can't be read, or that has no title.
+ *
+ * - The frontmatter reader gives a null `title` back as its text, such as
+ *   `~`, so that text counts as none, a title quoted as `"null"` with it.
+ */
+function readTitles(files: ReadonlyMap<string, RepoFile>): Map<string, string> {
+  const titles = new Map<string, string>();
+
+  for (const [path, file] of files) {
+    const text = readRepoText(file);
+    const title = text.isOk
+      ? readRecordSummary({ text: text.value, verifiedBy: NO_SIGNER })?.title
+      : undefined;
+
+    if (title !== undefined && !NULL_TEXT.test(title)) {
+      titles.set(path, title);
+    }
+  }
+
+  return titles;
 }
