@@ -23,20 +23,22 @@ import {
 import { type FieldsPlan, parseRecord, removeLines } from "./fields.ts";
 import { type Entry, readEditableLayout, readEntries } from "./layout.ts";
 import { compareMeaning, findAmbiguity } from "./meaning.ts";
-import { isHeldSignOff, readLatestByActor, readTrustTimes } from "./read.ts";
-import { refuseLayout } from "./refuse.ts";
 import {
   BLANKS,
   findLineEnd,
   findRunStart,
+  readContentEnd,
+  readLineStart,
+} from "./position.ts";
+import { isHeldSignOff, readLatestByActor, readTrustTimes } from "./read.ts";
+import { refuseLayout } from "./refuse.ts";
+import {
   type Frontmatter,
   FRONTMATTER_KEYS,
   isPlaced,
   isSignersBy,
   parseFrontmatter,
   type Placed,
-  readContentEnd,
-  readLineStart,
   readNodeEnd,
   readString,
   resolveAlias,

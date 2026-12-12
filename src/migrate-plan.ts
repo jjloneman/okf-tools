@@ -20,7 +20,8 @@
  */
 import path from "node:path";
 
-import { parseFrontmatter, splitFrontmatter } from "./frontmatter/shared.ts";
+import { splitFrontmatter } from "./frontmatter/fence.ts";
+import { parseFrontmatter } from "./frontmatter/shared.ts";
 import { findBodyStart, maskCode, splitSuffix } from "./markdown.ts";
 import {
   ANCHORS_REFUSAL,

@@ -25,15 +25,14 @@ import {
 
 import type { DraftFacts } from "./draft-facts.ts";
 
+import { findFenceProblem, splitFrontmatter } from "./frontmatter/fence.ts";
 import {
   describeRepeatedAnchor,
   describeUnresolvedAlias,
-  findFenceProblem,
   findRepeatedAnchor,
   findUnresolvedAlias,
   isPlaced,
   parseFrontmatter,
-  splitFrontmatter,
 } from "./frontmatter/shared.ts";
 
 /** What a bundle-wide rule found, with the file it's about. */

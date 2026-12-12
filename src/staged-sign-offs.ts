@@ -12,12 +12,9 @@
 import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 
+import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { revokeRecord } from "./frontmatter/revoke.ts";
-import {
-  findOwnEntry,
-  parseFrontmatter,
-  splitFrontmatter,
-} from "./frontmatter/shared.ts";
+import { findOwnEntry, parseFrontmatter } from "./frontmatter/shared.ts";
 import { readTextsAt } from "./git-blobs.ts";
 import { describeGitFailure, runGit, toPathKey, tryGit } from "./git.ts";
 
