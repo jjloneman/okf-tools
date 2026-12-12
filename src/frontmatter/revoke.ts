@@ -26,7 +26,9 @@ import { compareMeaning, findAmbiguity } from "./meaning.ts";
 import { isHeldSignOff, readLatestByActor, readTrustTimes } from "./read.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
+  BLANKS,
   findLineEnd,
+  findRunStart,
   type Frontmatter,
   FRONTMATTER_KEYS,
   isPlaced,
@@ -325,7 +327,9 @@ function planItemRemoval(
       0,
       inside.length - inside.replace(/^[ \t]*/u, "").length
     );
-    const after = inside.slice(inside.replace(/[ \t]*$/u, "").length);
+    const after = inside.slice(
+      findRunStart({ characters: BLANKS, index: inside.length, text: inside })
+    );
     const items = kept
       .map(({ node }) => text.slice(node.range[0], readNodeEnd(node)))
       .join(", ");

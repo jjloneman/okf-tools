@@ -281,7 +281,7 @@ function appendDefinitions(params: {
 }): string {
   const { definitions, text } = params;
   const ending = text.includes("\r\n") ? "\r\n" : "\n";
-  const kept = text.replace(/(?:\r?\n)+$/u, "");
+  const kept = text.slice(0, findLineBreaksStart(text));
 
   return `${kept}${ending.repeat(2)}${definitions.join(ending)}${ending}`;
 }
@@ -297,6 +297,24 @@ function compareLabels(left: string, right: string): number {
  */
 function countBrackets(text: string): number {
   return text.split("[").length - text.split("]").length;
+}
+
+/**
+ * Find where the LF and CRLF line breaks that end a text start; a lone CR is
+ * the text's, so it stays.
+ *
+ * - It walks back in linear time, since a regex such as `(?:\r?\n)+$`
+ *   backtracks in quadratic time on a long run of blank lines inside a
+ *   record, as CodeQL's `js/polynomial-redos` warns.
+ */
+function findLineBreaksStart(text: string): number {
+  let index = text.length;
+
+  while (text.charAt(index - 1) === "\n") {
+    index -= text.charAt(index - 2) === "\r" ? 2 : 1;
+  }
+
+  return index;
 }
 
 /**

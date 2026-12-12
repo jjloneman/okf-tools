@@ -44,8 +44,8 @@ export const ENTRY_KEYS = {
   by: "by",
 } as const;
 
-/** The spaces and tabs a line's blanks are made of, for `trimBlanks`. */
-const BLANKS: ReadonlySet<string> = new Set(["\t", " "]);
+/** The spaces and tabs a line's blanks are made of. */
+export const BLANKS: ReadonlySet<string> = new Set(["\t", " "]);
 
 /** The byte order mark some Windows editors write before the first line. */
 const BYTE_ORDER_MARK = "\uFEFF";
@@ -147,8 +147,8 @@ const WRITABLE_TIMESTAMP = new RegExp(
   "u"
 );
 
-/** The run of YAML whitespace and line breaks that ends a string, if any. */
-const YAML_WHITESPACE_END = /[\t\n\r ]+$/u;
+/** YAML's whitespace and line breaks, which `readContentEnd` skips back over. */
+const YAML_WHITESPACE: ReadonlySet<string> = new Set(["\t", "\n", "\r", " "]);
 
 /** A key of a `verified` or `generated` entry. */
 export type EntryKey = (typeof ENTRY_KEYS)[keyof typeof ENTRY_KEYS];
@@ -524,6 +524,34 @@ export function findRepeatedAnchor(doc: Document): RepeatedAnchor | undefined {
 }
 
 /**
+ * Find where the run of some characters that ends at a position starts, or
+ * the position itself when the character before it isn't one.
+ *
+ * - It walks back in linear time, since a regex of the run anchored at the
+ *   end backtracks in quadratic time on a long run inside a text, as
+ *   CodeQL's `js/polynomial-redos` warns.
+ */
+export function findRunStart(params: {
+  /** The characters the run is made of. @example BLANKS */
+  characters: ReadonlySet<string>;
+
+  /** Where the run ends. @example 4 */
+  index: number;
+
+  /** The text the run is in. @example "a  b" */
+  text: string;
+}): number {
+  const { characters, text } = params;
+  let { index } = params;
+
+  while (index > 0 && characters.has(text.charAt(index - 1))) {
+    index -= 1;
+  }
+
+  return index;
+}
+
+/**
  * Find the first alias whose anchor isn't set before it, which the yaml
  * package parses without an error, though YAML can't load it.
  *
@@ -617,7 +645,7 @@ export function parseFrontmatter(text: string): Frontmatter {
 export function readContentEnd(params: PositionParams): number {
   const { index, text } = params;
 
-  return text.slice(0, index).replace(YAML_WHITESPACE_END, "").length;
+  return findRunStart({ characters: YAML_WHITESPACE, index, text });
 }
 
 /**

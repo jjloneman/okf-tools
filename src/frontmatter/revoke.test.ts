@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { VERIFIED_BY } from "#test/records";
+import { RUN_LENGTH, TIME_BUDGET_MS, timeCall } from "#test/timing";
 
 import { revokeRecord } from "./revoke.ts";
 
@@ -282,6 +283,28 @@ describe("revokeRecord", () => {
 
     // Then - refused, saying why
     expect(result).toMatchObject({ isOk: false, ...expected });
+  });
+
+  test("takes an item out of an inline list with long runs of blanks in linear time", () => {
+    // Given - #352's probe: runs of spaces and tabs inside an inline list
+    const run = " \t".repeat(RUN_LENGTH / 2);
+    const text = withFences([
+      "status: stable",
+      `verified: [ { by: human:a },${run}{ by: ${VERIFIED_BY} }${run}]`,
+    ]);
+
+    // When - revoking the signer's sign-off, timed
+    const { elapsed, result } = timeCall(() =>
+      revokeRecord({ text, verifiedBy: VERIFIED_BY })
+    );
+
+    // Then - the item gone, the blanks around the list kept, inside the budget
+    expect(result).toStrictEqual({
+      isOk: true,
+      text: withFences(["status: draft", `verified: [ { by: human:a }${run}]`]),
+    });
+
+    expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
   });
 
   test("refuses a record with no frontmatter", () => {
