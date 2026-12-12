@@ -17,7 +17,7 @@ sources:
     resource: ../writing.md
     title: docs/writing.md, the wording rules and their sources
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T06:09:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:27Z }
 ---
 
 # How okf-tools words what people read

@@ -69,7 +69,7 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:27Z }
 verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
 ---
 
