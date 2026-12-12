@@ -39,7 +39,7 @@ As of 2026-12-12:
     - **Rejected:** "sign off", which the comment's commands and the record's `verified` key don't use, and which git's `Signed-off-by` uses for another act.
     - **Rejected:** "approve", which reads as a pull request review's approval.
   - **a status heading, "1 draft to verify"**, then who must verify, and that the `OKF drafts` check fails until then.
-  - **no "ready"**: each row starts "not verified", with its reason: new in this pull request, edited in this pull request, or changed since its signer, by login, verified it on a date, the long why folded under that last one.
+  - **no "ready"**: each row starts "not verified", with its reason: new in this pull request, edited in this pull request, or changed since its signer, named by its actor, verified it on a date, the long why folded under that last one.
   - **the box after the rows, labeled `Verify every draft marked "not verified"`**, which points at the rows' own words, since its line is matched word for word and can't hold a count.
     - **Rejected:** a label starting "Check to…", which explains the box, and "waiting drafts", a larger set than the box verifies.
     - **Rejected:** a first-person label, "I read each draft… and I verify it", the hardest to check by mistake but two lines on a phone.
@@ -56,7 +56,7 @@ As of 2026-12-12:
 ## Consequences
 
 - Every change to `--help`, output, the sign-off comment or the README reads `docs/writing.md` first, and a reviewer holds the change to it.
-- The box's new line breaks a tick on a comment written by an older okf-tools until the next OKF check rewrites it, which its first run on the new release does.
+- The new label breaks the box on a comment written by an older okf-tools, which keeps its trust but starts no job until the next OKF check rewrites it; and on the pull request that changes the label, the box starts no job until it merges, since `main`'s `okf-sign-off.yml` still matches the old label, so that pull request is verified in a terminal.
 - `docs/writing.md`'s sources were read on 2026-12-12; a guideline that moves keeps its rule here until someone re-reads it.
 
 ## Links
