@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { ISSUES } from "#test/house-rules";
 import { record, VERIFIED_BY, verifiedRecord } from "#test/repo";
+import { RUN_LENGTH, TIME_BUDGET_MS, timeCall } from "#test/timing";
 
 import { type CheckedFile, readCheckedFile } from "./check-engine.ts";
 import { checkIssueLinks, linkIssues } from "./issue-links.ts";
@@ -347,6 +348,16 @@ describe("linkIssues", () => {
       text: "See #12.\n",
     },
     {
+      description: "an issue before a mix of LF and CRLF blank lines",
+      expected: `See [#12].\r\n\r\n[#12]: ${ISSUES}12\r\n`,
+      text: "See #12.\r\n\n\r\n\n",
+    },
+    {
+      description: "an issue before a lone carriage return, which stays",
+      expected: `See [#12].\r\r\n\r\n[#12]: ${ISSUES}12\r\n`,
+      text: "See #12.\r\r\n",
+    },
+    {
       description: "an issue in a draft re-stamped since its sign-off",
       expected: `${SIGNED_AFTER_EDIT}\nSee [#12].\n\n[#12]: ${ISSUES}12\n`,
       text: `${SIGNED_AFTER_EDIT}\nSee #12.\n`,
@@ -471,6 +482,30 @@ describe("linkIssues", () => {
 
     // Then - why not
     expect(linked).toStrictEqual({ isOk: false, reason });
+  });
+
+  test("links an issue before a long run of blank lines in linear time", () => {
+    /*
+     * Given - #352's probe: 50,000 blank lines inside the body, read first.
+     *
+     * - Half of `RUN_LENGTH`, since linking reads each line, which takes
+     *   about a second on CI at the full length.
+     */
+    const run = "\n".repeat(RUN_LENGTH / 2);
+    const file = readRecord(`${CONCEPT}\nSee #12.${run}More.\n`);
+
+    // When - linking its issues, timed
+    const { elapsed, result } = timeCall(() =>
+      linkIssues({ file, url: ISSUES })
+    );
+
+    // Then - linked, the run inside kept, well inside the budget
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: `${CONCEPT}\nSee [#12].${run}More.\n\n[#12]: ${ISSUES}12\n`,
+    });
+
+    expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
   });
 
   test("leaves a record with nothing to link as it is", () => {

@@ -125,8 +125,8 @@ const IMPORT_TAIL = /;?\s*/uy;
  */
 const NAMED_IMPORT_HEAD = /^import\b[\s\S]*\bfrom\s*$/u;
 
-/** The end of an import's clause: `from` and the whitespace around it. */
-const NAMED_IMPORT_FROM = /\s*\bfrom\s*$/u;
+/** The keyword that ends an import's clause, before its specifier. */
+const FROM_KEYWORD = "from";
 
 /**
  * What stands in the rest for the module an import left in it names, which
@@ -139,6 +139,12 @@ const QUOTED_NAME = /^["']/u;
 
 /** The `type` of a type-only import, before its clause. */
 const TYPE_KEYWORD = /^type\b\s*/u;
+
+/** A whitespace character, as `\s` reads one. */
+const WHITESPACE = /\s/u;
+
+/** A word character, as `\b` tells a word's edge by. */
+const WORD_CHARACTER = /\w/u;
 
 /**
  * Say whether two splits of a module hold the same code apart from where
@@ -207,9 +213,7 @@ export function splitImports(text: string): ImportSplit | undefined {
 
     const specifier = text.slice(entry.start, entry.end);
     const head = text.slice(entry.importStart, entry.start - 1);
-    const clause = head
-      .replace(NAMED_IMPORT_FROM, "")
-      .replace(IMPORT_START, "");
+    const clause = removeFromKeyword(head).replace(IMPORT_START, "");
     const names =
       entry.phase === null && NAMED_IMPORT_HEAD.test(head)
         ? readClause(entry.typeOnly ? clause.replace(TYPE_KEYWORD, "") : clause)
@@ -269,6 +273,30 @@ export function splitImports(text: string): ImportSplit | undefined {
 }
 
 /**
+ * Find where the run of whitespace that ends at a position starts.
+ *
+ * - It walks back in linear time, since a regex such as `\s*\bfrom\s*$`
+ *   backtracks in quadratic time on a long run of whitespace inside an
+ *   import, as CodeQL's `js/polynomial-redos` warns.
+ */
+function findWhitespaceStart(params: {
+  /** Where the run ends. @example 9 */
+  index: number;
+
+  /** The text the run is in. @example "import a from " */
+  text: string;
+}): number {
+  const { text } = params;
+  let { index } = params;
+
+  while (index > 0 && WHITESPACE.test(text.charAt(index - 1))) {
+    index -= 1;
+  }
+
+  return index;
+}
+
+/**
  * Read the names an import clause binds, as `<local>=<imported>`, or say
  * `undefined` when it isn't a clause this reads, such as one with a comment.
  *
@@ -311,4 +339,24 @@ function readClause(clause: string): string[] | undefined {
   }
 
   return names.length === 0 ? undefined : names;
+}
+
+/**
+ * Take `from` and the whitespace around it off the end of an import's text,
+ * or leave the text as it is when it doesn't end in a word `from`.
+ *
+ * @param head - An import's text, up to its specifier's opening quote.
+ */
+function removeFromKeyword(head: string): string {
+  const end = findWhitespaceStart({ index: head.length, text: head });
+  const start = end - FROM_KEYWORD.length;
+
+  if (
+    !head.endsWith(FROM_KEYWORD, end) ||
+    WORD_CHARACTER.test(head.charAt(start - 1))
+  ) {
+    return head;
+  }
+
+  return head.slice(0, findWhitespaceStart({ index: start, text: head }));
 }

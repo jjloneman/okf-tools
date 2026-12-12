@@ -63,8 +63,8 @@ sources:
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T20:55:31Z }
-verified: { by: human:jjloneman, at: 2026-12-11T21:04:04Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T01:21:48Z }
+verified: { by: human:jjloneman, at: 2026-12-12T03:21:04Z }
 ---
 
 # How okf-verify writes and commits records

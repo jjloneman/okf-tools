@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { RUN_LENGTH, TIME_BUDGET_MS, timeCall } from "#test/timing";
+
 import { haveSameCode, splitImports } from "./import-split.ts";
 
 describe("splitImports", () => {
@@ -130,6 +132,24 @@ describe("splitImports", () => {
       text: 'import {} from "./a.ts";\nrun();\n',
       want: { bindings: [], rest: 'import {} from "\u0001";\nrun();\n' },
     },
+    {
+      description: "a named import with Unicode whitespace around `from`",
+      text: 'import { a }\u00A0from\u00A0"./a.ts";\nrun(a);\n',
+      want: { bindings: ["a=a"], rest: "\u0000run(a);\n" },
+    },
+    {
+      description: "an import whose last word only ends in `from`",
+      text: 'import xfrom "./a.ts";\nrun();\n',
+      want: { bindings: [], rest: 'import xfrom "\u0001";\nrun();\n' },
+    },
+    {
+      description: "an import with a comment after `from`",
+      text: 'import { a } from /* c */ "./a.ts";\nrun(a);\n',
+      want: {
+        bindings: [],
+        rest: 'import { a } from /* c */ "\u0001";\nrun(a);\n',
+      },
+    },
   ])("takes out $description, or keeps it", ({ text, want }) => {
     // Given - a module's text
 
@@ -141,6 +161,32 @@ describe("splitImports", () => {
       want
     );
   });
+
+  test.each([
+    {
+      description: "inside its names",
+      text: `import { a,${"\t ".repeat(RUN_LENGTH / 2)}b } from "./a.ts";\n`,
+      want: ["a=a", "b=b"],
+    },
+    {
+      description: "inside a comment after `from`",
+      text: `import { a } from /*${" ".repeat(RUN_LENGTH)}*/ "./a.ts";\n`,
+      want: [],
+    },
+  ])(
+    "splits an import with a long run of whitespace $description in linear time",
+    ({ text, want }) => {
+      // Given - #352's probe, a module whose import holds a long run
+
+      // When - splitting out its named imports, timed
+      const { elapsed, result } = timeCall(() => splitImports(text));
+
+      // Then - the names it can read, well inside the budget
+      expect(result?.bindings).toStrictEqual(want);
+
+      expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
+    }
+  );
 
   test("lists each name's module, and every module in the order it runs", () => {
     // Given - named imports around a side-effect import, one module twice
