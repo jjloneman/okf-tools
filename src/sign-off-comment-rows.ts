@@ -1,23 +1,36 @@
 /*
- * The sign-off comment's rows: one per record, its path linked into the
- * pull request's diff, then where it stands, in words a person acts on.
+ * The sign-off comment's rows: one per record, its title linked into the
+ * pull request's diff, then its path, then where it stands, in words a
+ * person acts on.
+ *
+ * - A record with no title, or one the diff doesn't hold, starts with its
+ *   path alone, linked when the diff holds it, as every row did before
+ *   rows named titles.
  *
  * - A draft waiting to be verified says why: new in the pull request,
  *   edited in it, or changed since someone verified it.
  *
- * - A `/okf leave-draft` run finds a waiting row by its start alone, the
- *   same for each of those reasons, so it can mark the row left without the
- *   facts the reason was worded from.
+ * - A `/okf leave-draft` run finds a waiting row by its start, the same
+ *   for each of those reasons, so it can mark the row left without the
+ *   facts the reason was worded from; it reads the title back from the row,
+ *   since the hidden line doesn't hold it.
  */
 import { createHash } from "node:crypto";
 
 import type { DraftFacts } from "./draft-facts.ts";
 import type { RecordState } from "./sign-off-states.ts";
 
-import { formatDay, formatOwnText } from "./draft-wording.ts";
+import { formatDay, formatOwnText, formatOwnTitle } from "./draft-wording.ts";
 
 /** How a row waiting to be verified says so, before why. */
 const NOT_VERIFIED = "not verified: ";
+
+/**
+ * How a titled row starts, up to the end of its title: the title as
+ * `formatOwnTitle` escapes it, so no `[`, `]` or backtick but an escaped
+ * one, and no other record's text can pass for the rest of the row.
+ */
+const TITLED_START = /^- \[(?:[^\\[\]`]|\\.)*/u;
 
 /**
  * Where a file is in the pull request's diff, or nothing when the diff
@@ -41,7 +54,51 @@ export function linkDiff(params: {
   return files.has(path) ? `${pullUrl}/files#diff-${hash}` : undefined;
 }
 
-/** Word one record's row: its path, then where it stands. */
+/**
+ * Find how a record's row starts, up to why it waits, when a comment's
+ * line is that row while it waits to be verified, whatever the reason and
+ * whether or not it names a title, as a `/okf leave-draft` run finds it.
+ *
+ * @returns the row's start, or `undefined` when the line isn't that row.
+ */
+export function readWaitingRowStart(params: {
+  /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
+  files: ReadonlyMap<string, string>;
+
+  /** The record. @example "docs/a.md" */
+  path: string;
+
+  /** The pull request's page. @example "https://github.com/o/r/pull/1" */
+  pullUrl: string;
+
+  /** The comment's line. @example "- [A](…) · `docs/a.md` · not verified: …" */
+  text: string;
+}): string | undefined {
+  const { files, path, pullUrl, text } = params;
+  const plain = wordRowStart({ files, path, pullUrl });
+
+  if (text.startsWith(`${plain}${NOT_VERIFIED}`)) {
+    return plain;
+  }
+
+  const url = linkDiff({ files, path, pullUrl });
+  const title = TITLED_START.exec(text)?.[0];
+
+  if (url === undefined || title === undefined) {
+    return undefined;
+  }
+
+  const rest = `](${url}) · ${formatOwnText(path)} · `;
+
+  return text.startsWith(`${rest}${NOT_VERIFIED}`, title.length)
+    ? `${title}${rest}`
+    : undefined;
+}
+
+/**
+ * Word one record's row: its title, linked into the diff, and its path, or
+ * its path alone, then where it stands.
+ */
 export function wordRow(params: {
   /**
    * The facts of the record's last sign-off, from its finding, for a draft
@@ -59,54 +116,81 @@ export function wordRow(params: {
 
   /** The record's state. @example `{ path: "docs/a.md", state: "sign-off", … }` */
   record: RecordState;
+
+  /**
+   * The record's `title` at the head, as it wrote it; absent when it has
+   * none or wasn't read.
+   *
+   * @example "How okf-check.yml keeps a sign-off comment"
+   */
+  title?: string;
 }): string {
-  const { draft, files, pullUrl, record } = params;
-  const { path } = record;
-  const start = wordRowStart({ files, path, pullUrl });
+  const { draft, files, pullUrl, record, title } = params;
+  const start = wordRowStart({
+    files,
+    path: record.path,
+    pullUrl,
+    ...(title === undefined ? {} : { title }),
+  });
+
+  const end = wordRowEnd({
+    ...(draft === undefined ? {} : { draft }),
+    pullUrl,
+    record,
+  });
+
+  return `${start}${end}`;
+}
+
+/**
+ * Word where a record stands, after its row's start, which a
+ * `/okf leave-draft` run puts after the start it found.
+ */
+export function wordRowEnd(params: {
+  /**
+   * The facts of the record's last sign-off, for a draft changed since.
+   *
+   * @example `{ signedOffAt: "2026-10-02T15:00:00Z", … }`
+   */
+  draft?: DraftFacts;
+
+  /** The pull request's page. @example "https://github.com/o/r/pull/1" */
+  pullUrl: string;
+
+  /** The record's state. @example `{ path: "docs/a.md", state: "draft", … }` */
+  record: RecordState;
+}): string {
+  const { draft, pullUrl, record } = params;
 
   switch (record.state) {
     case "draft": {
       const { commentId, login } = record.left;
 
-      return `${start}left as a draft by ${formatOwnText(login)} ([comment](${pullUrl}#issuecomment-${String(commentId)})). To verify it anyway: ${formatOwnText(`/okf verify ${path}`)}.`;
+      return `left as a draft by ${formatOwnText(login)} ([comment](${pullUrl}#issuecomment-${String(commentId)})). To verify it anyway: ${formatOwnText(`/okf verify ${record.path}`)}.`;
     }
 
     case "elsewhere": {
-      return `${start}not changed by this pull request, so verify it in a terminal: run \`okf verify\` and push.`;
+      return "not changed by this pull request, so verify it in a terminal: run `okf verify` and push.";
     }
 
     case "removed": {
-      return `${start}no longer in this pull request.`;
+      return "no longer in this pull request.";
     }
 
     case "settled": {
-      return `${start}✅ no longer a draft.`;
+      return "✅ no longer a draft.";
     }
 
     case "sign-off": {
-      return `${start}${NOT_VERIFIED}${wordWhyWaiting({ draft, isNew: record.isNew })}`;
+      return `${NOT_VERIFIED}${wordWhyWaiting({ draft, isNew: record.isNew })}`;
     }
   }
 }
 
 /**
- * How a record's row starts while it waits to be verified, whatever the
- * reason, which a `/okf leave-draft` run finds it by.
+ * How a row starts: its title linked into the diff, then its path, or,
+ * with no title or no link, its path alone, linked when it's there.
  */
-export function wordWaitingRowStart(params: {
-  /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
-  files: ReadonlyMap<string, string>;
-
-  /** The record. @example "docs/a.md" */
-  path: string;
-
-  /** The pull request's page. @example "https://github.com/o/r/pull/1" */
-  pullUrl: string;
-}): string {
-  return `${wordRowStart(params)}${NOT_VERIFIED}`;
-}
-
-/** How every row starts: its path, linked into the diff when it's there. */
 function wordRowStart(params: {
   /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
   files: ReadonlyMap<string, string>;
@@ -116,11 +200,22 @@ function wordRowStart(params: {
 
   /** The pull request's page. @example "https://github.com/o/r/pull/1" */
   pullUrl: string;
+
+  /** The record's `title`, if any. @example "How rows are worded" */
+  title?: string;
 }): string {
   const code = formatOwnText(params.path);
   const url = linkDiff(params);
+  const title =
+    params.title === undefined ? undefined : formatOwnTitle(params.title);
 
-  return `- ${url === undefined ? code : `[${code}](${url})`} · `;
+  if (url === undefined) {
+    return `- ${code} · `;
+  }
+
+  return title === undefined
+    ? `- [${code}](${url}) · `
+    : `- [${title}](${url}) · ${code} · `;
 }
 
 /**

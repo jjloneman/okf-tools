@@ -5,9 +5,13 @@
  * record stands.
  *
  * - The comments job writes it whole; a `/okf leave-draft` run rewrites
- *   only what leaving changes, each record's line and row, the heading's
- *   waiting count and the line under it, with these same writers, so the
- *   two never word it apart.
+ *   only what leaving changes, each record's line and the end of its row,
+ *   the heading's waiting count and the line under it, with these same
+ *   writers, so the two never word it apart.
+ *
+ * - A row keeps the start it was written with, its title included, so a
+ *   row an older okf-check wrote with its path alone is found and kept as
+ *   it is.
  *
  * - A comment an older okf-check wrote, in other words, isn't rewritten:
  *   the run says to ask again once the OKF check has written it anew.
@@ -34,8 +38,9 @@ import { countLinesWaiting, countStatesWaiting } from "./drafts-status.ts";
 import { isCheckboxToggle } from "./sign-off-checkbox.ts";
 import {
   linkDiff,
+  readWaitingRowStart,
   wordRow,
-  wordWaitingRowStart,
+  wordRowEnd,
 } from "./sign-off-comment-rows.ts";
 import {
   CHECKBOX_STEP,
@@ -198,11 +203,14 @@ export function rewriteLeft(params: {
     }
 
     const files = new Map([[path, line.blob]]);
-    const start = wordWaitingRowStart({ files, path, pullUrl });
+    const starts = texts.map((text) =>
+      readWaitingRowStart({ files, path, pullUrl, text })
+    );
     const lineAt = texts.indexOf(formatDraftLine(line));
-    const rowAt = texts.findIndex((text) => text.startsWith(start));
+    const rowAt = starts.findIndex((start) => start !== undefined);
+    const start = starts[rowAt];
 
-    if (lineAt === -1 || rowAt === -1) {
+    if (lineAt === -1 || start === undefined) {
       return undefined;
     }
 
@@ -211,11 +219,11 @@ export function rewriteLeft(params: {
     lines.set(path, leftLine);
     texts[lineAt] = formatDraftLine(leftLine);
 
-    texts[rowAt] = wordRow({
-      files,
+    // The row keeps its start, the title included, which no line holds.
+    texts[rowAt] = `${start}${wordRowEnd({
       pullUrl,
       record: { left: leftBy, path, state: "draft" },
-    });
+    })}`;
   }
 
   const waiting = countLinesWaiting({ ...read.value, lines });
@@ -288,9 +296,17 @@ export function wordSignOffComment(params: {
 
   /** Each record's state. @example `[{ path: "docs/a.md", … }]` */
   states: readonly RecordState[];
+
+  /**
+   * Each record's `title` at the head, by path, for the records the diff
+   * holds that have one; a record with none starts its row with its path.
+   *
+   * @example `new Map([["docs/a.md", "How rows are worded"]])`
+   */
+  titles: ReadonlyMap<string, string>;
 }): string {
   const { commitId, drafts, files, hasCheckbox, isBlocked, lineFor } = params;
-  const { now, pullUrl, signers, states } = params;
+  const { now, pullUrl, signers, states, titles } = params;
   const findings = new Map(drafts.map((finding) => [finding.path, finding]));
   const logins = joinLogins(signers);
   const canTick = hasCheckbox && logins !== undefined;
@@ -314,6 +330,7 @@ export function wordSignOffComment(params: {
     const format = isReady(record) ? formatDraftLine : formatListedLine;
     const left = record.state === "draft" ? record.left : undefined;
     const finding = findings.get(path);
+    const title = titles.get(path);
     const details =
       finding === undefined
         ? []
@@ -338,6 +355,7 @@ export function wordSignOffComment(params: {
         files,
         pullUrl,
         record,
+        ...(title === undefined ? {} : { title }),
       }),
     };
   });

@@ -8,9 +8,11 @@ import {
   MAIN_REF,
   packageJson,
   postedBody,
+  RECORD_ROUTE,
   routes,
   STATUS,
   STATUS_ROUTE,
+  UNTITLED,
 } from "#test/review-comments-sign-off";
 import {
   API,
@@ -20,6 +22,7 @@ import {
   PULLS,
   useReviewRun,
 } from "#test/review-run";
+import { fileAnswer } from "#test/sign-off";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { runReviewComments } from "./review-comments.ts";
@@ -35,6 +38,7 @@ const POSTED: FakeAnswer[] = [
   MAIN_REF,
   packageJson({ jj: "human:jj" }),
   { body: [] },
+  UNTITLED,
   { body: { id: 10 } },
   STATUS,
 ];
@@ -81,6 +85,7 @@ describe("runReviewComments", () => {
       "GET /repos/acme/kb/git/ref/heads%2Fmain",
       "GET /repos/acme/kb/contents/package.json?ref=0f1e2d3c",
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
+      RECORD_ROUTE,
       "POST /repos/acme/kb/issues/5/comments",
       STATUS_ROUTE,
     ]);
@@ -209,6 +214,33 @@ describe("runReviewComments", () => {
       );
     }
   );
+
+  test("links a draft's title, read at the head, into the diff", async () => {
+    // Given - the record at the head, titled
+    const titled = fileAnswer(
+      "---\ntype: Decision\ntitle: How rows work\n---\n"
+    );
+
+    // When - running
+    const { requests } = await runAgainst({
+      answers: [
+        HEAD,
+        ONE_FILE,
+        MAIN_REF,
+        packageJson({ jj: "human:jj" }),
+        { body: [] },
+        titled,
+        { body: { id: 10 } },
+        STATUS,
+      ],
+      event: EVENT,
+    });
+
+    // Then - the title as the row's link, then the path
+    expect(postedBody(requests)).toMatch(
+      /\n- \[How rows work\]\(\S+\) · `kb\/a\.md` · not verified: /u
+    );
+  });
 
   test("posts no comment for a draft outside the diff", async () => {
     // When - the pull request doesn't change the record
