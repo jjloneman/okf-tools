@@ -21,7 +21,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `scripts/` — the spec watch, the owner-approval check and the `AGENTS.md` size check: tested and covered like `src/`, never published.
 - `test/` — the fixtures and helpers several test files share, each imported as `#test/<name>`.
 - `docs/decisions/` and `docs/references/` — the repo's two OKF bundles (see [Design decisions](#-design-decisions) and [References](#-references)).
-- `docs/layout.md` and `docs/workflows.md` — what each file holds, and what each workflow does, with the rules for changing it.
+- `docs/layout.md`, `docs/workflows.md` and `docs/writing.md` — what each file holds, what each workflow does, with the rules for changing it, and how to word what people read.
 - `spec/upstream.json` — the pin: the upstream spec okf-tools supports (see [Spec watch](#-spec-watch)).
 - `assets/` — the logo and the social preview card, as SVG sources and PNG renders.
 - `.changeset/`, `.github/`, `.githooks/` and `.claude/skills/` — changesets, the workflows and the ruleset, git hooks, and the product review skill.
@@ -37,7 +37,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - **Named functions are `function` declarations**; arrows are for callbacks and closures.
 - **Lexicographic ordering** of everything perfectionist's `recommended-alphabetical` preset sorts; module constants are `SCREAMING_SNAKE_CASE`; boolean names read as questions, opening with an auxiliary verb (`are`, `can`, `did`, `does`, `has`, `have`, `is`, `should`, `was`, `were`, `will`): `isYes`, `shouldCommit`, `areAllVerified`.
 - **User-facing text, such as `--help` usage, is bullets and sub-bullets with blank lines between them**, never prose paragraphs.
-- **User-facing text, such as `--help`, review comments and messages, is plain and direct**, written for the reader's next action, as [Nielsen Norman Group](https://www.nngroup.com/articles/plain-language-experts/) and [plainlanguage.gov](https://www.plainlanguage.gov/guidelines/) advise.
+- **User-facing text, such as `--help`, the sign-off comment and messages, is plain and direct**, written for the reader's next action: **read [docs/writing.md](docs/writing.md) before writing or changing any**, which gives the rules and their sources.
 - **A source file a change grows past 600 lines is split where a seam is clear, or flagged in the PR**, with its tests split beside it, and a new file starts under it (see [How okf-tools lays out its commands](docs/decisions/command-layout.md)).
 - **Every output line starts with `[okf]`**, or `[okf-verify]` under the alias, outside the prompts and text printed to be read as it is, such as `okf status --format json` or `okf guide`, which goes through `output.data`; a git call sets `stdio` explicitly, so its stderr never prints over the prompts.
 - **Dates go through luxon.**
