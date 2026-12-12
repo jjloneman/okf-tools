@@ -16,9 +16,10 @@ sources:
   - id: writing
     resource: ../writing.md
     title: docs/writing.md, the wording rules and their sources
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T08:03:29Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:11:17Z }
 verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
+x-okf-restamp-reason: src/sign-off-comment-text.ts changed
 ---
 
 # How okf-tools words what people read

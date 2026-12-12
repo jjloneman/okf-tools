@@ -7,9 +7,11 @@ import {
   MAIN_REF,
   packageJson,
   postedBody,
+  RECORD_ROUTE,
   routes,
   STATUS,
   STATUS_ROUTE,
+  UNTITLED,
   useSignOffRun,
 } from "#test/review-comments-sign-off";
 import { API, type FakeAnswer, HEAD } from "#test/review-run";
@@ -63,6 +65,7 @@ describe("runReviewComments' sign-off comment", () => {
       MAIN_REF,
       packageJson({ jj: "human:jj" }),
       { body: [] },
+      UNTITLED,
       { body: { id: 10 } },
       STATUS,
     ];
@@ -80,6 +83,7 @@ describe("runReviewComments' sign-off comment", () => {
       "GET /repos/acme/kb/git/ref/heads%2Fmain",
       `GET /repos/acme/kb/contents/package.json?ref=${MAIN}`,
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
+      RECORD_ROUTE,
       "POST /repos/acme/kb/issues/5/comments",
       STATUS_ROUTE,
     ]);
@@ -90,13 +94,13 @@ describe("runReviewComments' sign-off comment", () => {
     const asOf = "[\\s\\S]*As of \\[`e8da364`\\]";
     const marker = String.raw`[\s\S]*<!-- okf-check: sign-off-comment -->$`;
 
-    expect(requests[5]?.body).toStrictEqual({
+    expect(requests[6]?.body).toStrictEqual({
       body: expect.stringMatching(
         new RegExp([heading, signer, leaveAll, asOf, marker].join(""), "u")
       ) as unknown,
     });
 
-    expect(requests[6]?.body).toStrictEqual({
+    expect(requests[7]?.body).toStrictEqual({
       context: "OKF drafts",
       description: "1 draft to verify or leave with /okf leave-draft.",
       state: "failure",
@@ -152,6 +156,7 @@ describe("runReviewComments' sign-off comment", () => {
         ],
       },
       historyPage({ body: old }),
+      UNTITLED,
       { body: {} },
       STATUS,
     ];
@@ -166,6 +171,7 @@ describe("runReviewComments' sign-off comment", () => {
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       "GET /repos/acme/kb/issues/5/comments?page=2&per_page=100",
       "POST /graphql",
+      RECORD_ROUTE,
       "PATCH /repos/acme/kb/issues/comments/177",
       STATUS_ROUTE,
     ]);
@@ -234,7 +240,13 @@ describe("runReviewComments' sign-off comment", () => {
     test("posts a new comment, then empties the old one of its marker", async () => {
       // When - running with a draft
       const { requests } = await runSignOff({
-        answers: [...BEFORE, { body: { id: 200 } }, { body: {} }, STATUS],
+        answers: [
+          ...BEFORE,
+          UNTITLED,
+          { body: { id: 200 } },
+          { body: {} },
+          STATUS,
+        ],
       });
 
       // Then - the new comment first, then the old one edited
@@ -243,16 +255,17 @@ describe("runReviewComments' sign-off comment", () => {
       expect(routes(requests).slice(4)).toStrictEqual([
         "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
         "POST /graphql",
+        RECORD_ROUTE,
         "POST /repos/acme/kb/issues/5/comments",
         "PATCH /repos/acme/kb/issues/comments/177",
         STATUS_ROUTE,
       ]);
 
-      expect(requests[6]?.body).toMatchObject({
+      expect(requests[7]?.body).toMatchObject({
         body: expect.stringContaining(MARKER) as unknown,
       });
 
-      expect(requests[7]?.body).toMatchObject({
+      expect(requests[8]?.body).toMatchObject({
         body: expect.not.stringContaining(MARKER) as unknown,
       });
 
@@ -264,7 +277,13 @@ describe("runReviewComments' sign-off comment", () => {
     test("says so when the old one can't be edited, still posting the count", async () => {
       // When - running with a draft, the old comment's edit refused
       const { code, requests } = await runSignOff({
-        answers: [...BEFORE, { body: { id: 200 } }, { status: 403 }, STATUS],
+        answers: [
+          ...BEFORE,
+          UNTITLED,
+          { body: { id: 200 } },
+          { status: 403 },
+          STATUS,
+        ],
       });
 
       // Then - why, and the count, as the new comment is up
@@ -282,7 +301,7 @@ describe("runReviewComments' sign-off comment", () => {
 
     test.each([
       {
-        answers: [...BEFORE, { status: 403 }, STATUS],
+        answers: [...BEFORE, UNTITLED, { status: 403 }, STATUS],
         description: "the new one can't be posted",
         reason: `POST ${API}/repos/acme/kb/issues/5/comments answered 403`,
       },

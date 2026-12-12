@@ -130,6 +130,29 @@ export function findSignOffComment(
 }
 
 /**
+ * List the records whose rows can name a title: each one the comment will
+ * list that the diff holds, and so links, sorted by path.
+ */
+export function listTitledPaths(params: {
+  /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
+  drafts: readonly CheckFinding[];
+
+  /** The comment an earlier run posted, if any. @example `{ id: 7, … }` */
+  existing: ExistingComment | undefined;
+
+  /** The files the pull request changes. @example `{ blobs: …, removed: … }` */
+  files: ChangedFiles;
+}): string[] {
+  const { files } = params;
+
+  return readCommentStates(params)
+    .states.filter(
+      ({ path, state }) => state !== "removed" && files.blobs.has(path)
+    )
+    .map(({ path }) => path);
+}
+
+/**
  * Plan what a run does with the comment: post it once a draft in the diff
  * is reported, edit it when its text changed, and otherwise leave it.
  *
@@ -192,6 +215,14 @@ export function planSignOffComment(params: {
    * @example ["jjloneman"]
    */
   signers: readonly string[];
+
+  /**
+   * Each record's `title` at the head, by path, for the paths
+   * `listTitledPaths` gives that have one.
+   *
+   * @example `new Map([["docs/a.md", "How rows are worded"]])`
+   */
+  titles: ReadonlyMap<string, string>;
 }): SignOffCommentAction {
   const { commitId, drafts, existing, files } = params;
 

@@ -33,8 +33,8 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T08:03:29Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:11:17Z }
 verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
 
@@ -65,7 +65,9 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
   - It refuses the whole run for a login a line can't hold, so writing it never makes the line unreadable and drops the record from the count.
   - A record whose line already says `left` at its current text counts as left, with no edit, so asking twice does no harm, the reaction is still a thumbs up, and the run still posts the status.
 - **It writes `left <login> <comment ID>` on each record's line, in one edit**[^leave-draft][^sign-off-comment-text], with the writers a CI run uses: each record's row becomes "left as a draft by `<login>`", linking the command's comment, then "To verify it anyway:" and `/okf verify <path>`[^sign-off-comment-rows], and the heading's count and the line under it, which names who must verify, drop to match[^sign-off-comment-steps]; until 2026-12-12 and [#257], the row said "To sign it off anyway:", and the summary's waiting count dropped instead.
-  - It finds each waiting row by its start alone, the path then "not verified: ", the same whatever the reason, so it can mark the row without the facts the reason was worded from[^sign-off-comment-rows].
+  - It finds each waiting row by its start alone, the same whatever the reason, so it can mark the row without the facts the reason was worded from[^sign-off-comment-rows]: as of [#364], the record's title linked into the diff, then its path, then "not verified: ", or, for a record with no title, or a row an older okf-check wrote, its linked path then "not verified: ".
+    - The hidden line holds the path and blob, not the title, so the run keeps the row's start as it was, title included, and rewrites only what follows it.
+    - The title must read as the comment escapes one, with no bracket or backtick that isn't escaped, so another record's title or verifier can't hold this row's link and path and pass for it.
   - As of [#332], it keeps the comment's checkbox as someone left it, checked or not, and drops it once every ready line is left, putting "To verify, post a comment:" in place of the box and "Or post a comment:", as the next CI run would write it; until 2026-12-12 the box had a note about the GitHub mobile app, dropped with it.
   - It refuses when the comment isn't as a CI run wrote it, such as one an older okf-check wrote with a summary line in place of the heading and the line under it, as of 2026-12-12, saying to ask again once the OKF check has run again[^sign-off-comment-text], or when its edit would grow the comment past the 65,536 characters GitHub takes even with the folded blocks dropped, which it drops first, as of [#329], saying to leave fewer records at once.
   - It then reads the comment back and posts the `OKF drafts` status: `success` only while the comment is still at the head with nothing left waiting, and the count otherwise. After a `success`, it reads the comment once more, and posts the count again when a CI run rewrote it meanwhile, so a stale `success` never stands.
@@ -94,6 +96,7 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
 - [#332] — the checkbox, whose tick the sign-off comment's trust allows, and which `/okf leave-draft` keeps or drops.
 - [#328] — the `OKF drafts` status, where the owner chose to have a comment's run write `left` on the sign-off comment's line with the job's `GITHUB_TOKEN`, edited at once.
 - [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the sign-off comment with one verb, "verify", which changed the rows and the heading a leave-draft run rewrites, and its refusals.
+- [#364] — the title at the start of each row, which this finds a row by and keeps.
 - [#329] — retiring the review threads and the reply in one, so the sign-off comment's line is the only way to leave a draft, settled on 2026-12-11.
 - [#302] — the sign-off comment, which filed this.
 - [#327] — moving what a sign-off checks to the sign-off comment.
@@ -127,3 +130,4 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
 [#328]: https://github.com/jjloneman/okf-tools/issues/328
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#332]: https://github.com/jjloneman/okf-tools/issues/332
+[#364]: https://github.com/jjloneman/okf-tools/issues/364
