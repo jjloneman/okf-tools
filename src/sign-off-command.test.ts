@@ -93,7 +93,7 @@ describe("runSignOff", () => {
     ]);
   });
 
-  test("commits the current draft signed off as the signer, over the head it read, and refuses the outdated one on the pull request", async () => {
+  test("commits the current draft verified as the signer, over the head it read, and refuses the outdated one on the pull request", async () => {
     // When - asked for all
     const code = await HARNESS.run();
 
@@ -117,14 +117,14 @@ describe("runSignOff", () => {
     expect(texts[0]?.[1]).toMatch(/\nverified: \{ by: human:jj, at: \d{4}-/u);
 
     expect(HARNESS.infos).toStrictEqual([
-      `1 signed off as human:jj in ${COMMIT_OID}, 1 refused.`,
+      `1 verified as human:jj in ${COMMIT_OID}, 1 refused.`,
     ]);
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringMatching(
         new RegExp(
           [
-            `Signed off in ${COMMIT_OID}:\\n\\n- \`kb/a.md\`[\\s\\S]*`,
+            `Verified in ${COMMIT_OID}:\\n\\n- \`kb/a.md\`[\\s\\S]*`,
             "- `kb/b.md` changed after the sign-off comment listed it",
           ].join(""),
           "u"
@@ -158,9 +158,7 @@ describe("runSignOff", () => {
     expect(HARNESS.commits).toStrictEqual([]);
     expect(HARNESS.comments).toHaveLength(1);
 
-    expect(HARNESS.infos).toStrictEqual([
-      "0 signed off as human:jj, 1 refused.",
-    ]);
+    expect(HARNESS.infos).toStrictEqual(["0 verified as human:jj, 1 refused."]);
   });
 
   test("refuses a record the sign-off comment listed after the run was started", async () => {
@@ -217,7 +215,7 @@ describe("runSignOff", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/b.md` is already signed off by human:jj."
+        "- `kb/b.md` is already verified by human:jj."
       ) as unknown,
     ]);
   });
@@ -283,11 +281,11 @@ describe("runSignOff", () => {
 
     expect(HARNESS.errors).toStrictEqual([
       expect.stringContaining(
-        `Couldn't commit the sign-off to \`topic\` over ${HEAD_SHA}: \`GraphQL mutation failed: Expected branch to point to x\`. If the branch moved on`
+        `Couldn't commit the verified records to \`topic\` over ${HEAD_SHA}: \`GraphQL mutation failed: Expected branch to point to x\`. If the branch moved on`
       ) as unknown,
     ]);
 
-    const refusal = String.raw`Nothing was signed off\. Couldn't commit`;
+    const refusal = String.raw`Nothing was verified\. Couldn't commit`;
     const item = String.raw`[\s\S]*- `;
     const file = "`kb\\/b\\.md`";
     const change = String.raw` changed after`;
@@ -311,7 +309,7 @@ describe("runSignOff", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        ": refused. Couldn't commit the sign-off"
+        ": refused. Couldn't commit the verified records"
       ) as unknown,
     ]);
   });
@@ -333,7 +331,7 @@ describe("runSignOff", () => {
     expect(HARNESS.commits).toStrictEqual([]);
 
     expect(HARNESS.errors).toStrictEqual([
-      expect.stringContaining("Couldn't sign the records off:") as unknown,
+      expect.stringContaining("Couldn't verify the records:") as unknown,
     ]);
   });
 
@@ -505,7 +503,7 @@ describe("runSignOff's check on cited files", () => {
         new RegExp(
           [
             String.raw`kb/a\.md. cites .src/x\.ts.[\s\S]*`,
-            String.raw`kb/b\.md. is already signed off`,
+            String.raw`kb/b\.md. is already verified`,
           ].join(""),
           "u"
         )

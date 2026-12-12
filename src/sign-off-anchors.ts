@@ -17,7 +17,7 @@ import { type DraftAnchor, readAnchors } from "./sign-off-history.ts";
 
 /** Why a pull request with no sign-off comment can't sign, as a sentence. */
 export const NO_COMMENT =
-  "There's no sign-off comment on this pull request, which lists what's ready to sign off; turn on `review-comments` in the `okf-check.yml` call, or wait for the OKF check to run, then ask again.";
+  "There's no sign-off comment on this pull request, which lists what's waiting to be verified; turn on `review-comments` in the `okf-check.yml` call, or wait for the OKF check to run, then ask again.";
 
 /** Read each record's line in the sign-off comment, or why it can't be. */
 export async function loadAnchors(

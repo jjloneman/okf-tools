@@ -15,11 +15,8 @@ import { type DraftLine, readDraftLines } from "./sign-off-lines.ts";
 /** The fixed seed and run count of the properties. */
 const RUN_OPTIONS = { numRuns: 300, seed: 11 };
 
-/** The summary's waiting count. */
-const SUMMARY_WAITING = new RegExp(
-  String.raw`^\*\*[0-9]+ draft records?\*\*, (?<count>[0-9]+) waiting`,
-  "mu"
-);
+/** The heading's waiting count. */
+const HEADING_WAITING = /^## 📝 (?<count>[0-9]+) drafts? to verify$/mu;
 
 /** A ready line for a record. */
 function line(params: {
@@ -86,15 +83,19 @@ describe("countStatesWaiting", () => {
     const waiting = countStatesWaiting({
       isBlocked: false,
       states: [
-        { blob: "aaaa", isChanged: false, path: "kb/a.md", state: "sign-off" },
-        { isChanged: false, path: "kb/out.md", state: "elsewhere" },
         {
-          isChanged: false,
+          blob: "aaaa",
+          isNew: false,
+          path: "kb/a.md",
+          state: "sign-off",
+        },
+        { path: "kb/out.md", state: "elsewhere" },
+        {
           left: { commentId: 9, login: "ann" },
           path: "kb/c.md",
           state: "draft",
         },
-        { isChanged: false, path: "kb/d.md", state: "settled" },
+        { path: "kb/d.md", state: "settled" },
       ],
     });
 
@@ -102,18 +103,18 @@ describe("countStatesWaiting", () => {
     expect(waiting).toBe(1);
   });
 
-  test("agrees with the comment's summary and its lines, whatever the records", () => {
+  test("agrees with the comment's heading and its lines, whatever the records", () => {
     fc.assert(
       fc.property(COMMENT_CASE_ARB, (comment) => {
         // When - counting from the states, and from the comment they write
         const body = wordCase(comment);
         const lines = readDraftLines(body);
-        const summary = SUMMARY_WAITING.exec(body)?.groups?.count;
+        const heading = HEADING_WAITING.exec(body)?.groups?.count;
         const waiting = countStatesWaiting(comment);
 
-        // Then - the same count each way, none with no summary of drafts
+        // Then - the same count each way, none with no count in the heading
         expect(lines.isOk && countLinesWaiting(lines.value)).toBe(waiting);
-        expect(Number(summary ?? 0)).toBe(waiting);
+        expect(Number(heading ?? 0)).toBe(waiting);
       }),
       RUN_OPTIONS
     );
@@ -125,7 +126,7 @@ describe("planDraftsStatus", () => {
     {
       description: "none waiting",
       expected: {
-        description: "No draft waits for a sign-off.",
+        description: "No draft is waiting to be verified.",
         state: "success",
       },
       isBlocked: false,
@@ -134,7 +135,7 @@ describe("planDraftsStatus", () => {
     {
       description: "one waiting",
       expected: {
-        description: "1 draft waits for a sign-off or /okf leave-draft.",
+        description: "1 draft to verify or leave with /okf leave-draft.",
         state: "failure",
       },
       isBlocked: false,
@@ -143,7 +144,7 @@ describe("planDraftsStatus", () => {
     {
       description: "several waiting in a repo that blocks drafts",
       expected: {
-        description: "3 drafts wait for a sign-off; this repo blocks drafts.",
+        description: "3 drafts to verify; this repo blocks drafts.",
         state: "failure",
       },
       isBlocked: true,
@@ -152,7 +153,7 @@ describe("planDraftsStatus", () => {
     {
       description: "an unknown count",
       expected: {
-        description: "Drafts wait for a sign-off or /okf leave-draft.",
+        description: "Drafts to verify or leave with /okf leave-draft.",
         state: "failure",
       },
       isBlocked: false,

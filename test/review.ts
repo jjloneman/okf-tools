@@ -47,9 +47,9 @@ export const NEXT_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 /** The fabricated pull request's page. */
 export const PULL_URL = "https://github.com/acme/kb/pull/5";
 
-/** The changed files, with their blobs, none removed. */
+/** The changed files, with their blobs, none added or removed. */
 export function changed(
   entries: readonly (readonly [string, string])[]
 ): ChangedFiles {
-  return { blobs: new Map(entries), removed: new Set() };
+  return { added: new Set(), blobs: new Map(entries), removed: new Set() };
 }

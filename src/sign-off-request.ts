@@ -326,7 +326,7 @@ function readManualAsk(params: {
     return {
       isOk: false,
       reason:
-        "The run needs a pull-request number, the paths to sign off or all, and GITHUB_RUN_ID.",
+        "The run needs a pull-request number, the paths to verify or all, and GITHUB_RUN_ID.",
     };
   }
 

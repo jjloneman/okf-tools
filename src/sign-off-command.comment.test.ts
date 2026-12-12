@@ -32,7 +32,7 @@ describe("runSignOff's sign-off comment", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/a.md` isn't listed as ready to sign off in the sign-off comment"
+        '- `kb/a.md` isn\'t marked "not verified" in the sign-off comment'
       ) as unknown,
     ]);
   });
@@ -130,7 +130,7 @@ describe("runSignOff's sign-off comment", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "Every record the sign-off comment lists as ready was left as a draft, so `all` has nothing to sign off; to sign one off anyway, name it, as in `/okf verify <path>`."
+        "Every draft the sign-off comment lists was left as a draft, so `all` has nothing to verify; to verify one anyway, name it, as in `/okf verify <path>`."
       ) as unknown,
     ]);
   });

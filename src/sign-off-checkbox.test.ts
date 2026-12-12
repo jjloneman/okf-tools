@@ -24,12 +24,12 @@ describe("formatCheckboxLine", () => {
   test.each([
     {
       description: "unticked",
-      expected: "- [ ] **Sign off every record listed as ready**",
+      expected: '- [ ] **Verify every draft marked "not verified"**',
       isTicked: false,
     },
     {
       description: "ticked",
-      expected: "- [x] **Sign off every record listed as ready**",
+      expected: '- [x] **Verify every draft marked "not verified"**',
       isTicked: true,
     },
   ])("writes the checkbox $description", ({ expected, isTicked }) => {
@@ -90,12 +90,33 @@ describe("isCheckboxToggle", () => {
       isToggle: false,
     },
     {
-      after: UNTICKED.replace("- [ ] **Sign", "- [x] **Sign").replace(
-        "ready**",
-        "ready now**"
+      after: UNTICKED.replace("- [ ] **Verify", "- [x] **Verify").replace(
+        'verified"**',
+        'verified" now**'
       ),
       before: UNTICKED,
       description: "a tick of a box that says something else",
+      isToggle: false,
+    },
+    {
+      after: UNTICKED.replace(
+        formatCheckboxLine(false),
+        "- [x] **Sign off every record listed as ready**"
+      ),
+      before: UNTICKED.replace(
+        formatCheckboxLine(false),
+        "- [ ] **Sign off every record listed as ready**"
+      ),
+      description: "a tick of the box an older okf-check worded",
+      isToggle: true,
+    },
+    {
+      after: TICKED,
+      before: UNTICKED.replace(
+        formatCheckboxLine(false),
+        "- [ ] **Sign off every record listed as ready**"
+      ),
+      description: "a swap of the older box for the new one, ticked",
       isToggle: false,
     },
     {

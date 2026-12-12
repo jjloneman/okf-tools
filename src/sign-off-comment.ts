@@ -1,10 +1,10 @@
 /*
  * The pure part of `okf review-comments`: one comment on the pull request's
- * conversation listing its draft records and how to sign them off, found
+ * conversation listing its draft records and how to verify them, found
  * again by a hidden marker and edited in place.
  *
  * - It lists each draft by where `sign-off-states.ts` says it stands, with
- *   why it needs a sign-off folded under its row.
+ *   why it needs verifying again folded under its row.
  *
  * - It's created only once a draft in the diff is reported, and kept once
  *   every record is settled, saying when, so the pull request keeps the
@@ -102,7 +102,7 @@ export type SignOffCommentAction =
  * leaves out when it compares the comment with its own; no row matches.
  */
 const CHECKED_AT =
-  /(?<=^✅ \*\*Nothing is waiting for a sign-off\*\* at \S+), checked [^\n]*$/mu;
+  /(?<=^✅ \*\*Nothing to verify\*\* at \S+), checked [^\n]*$/mu;
 
 /** What a comment someone else edited says once a new one replaces it. */
 const REPLACED_BODY =

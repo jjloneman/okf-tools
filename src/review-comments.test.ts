@@ -85,11 +85,13 @@ describe("runReviewComments", () => {
       STATUS_ROUTE,
     ]);
 
-    expect(postedBody(requests)).toContain(" · needs a new sign-off.\n");
+    expect(postedBody(requests)).toContain(
+      " · not verified: changed since `a` verified it on October 2, 2026\n"
+    );
 
     expect(infos).toStrictEqual([
       "Posted the sign-off comment.",
-      "Posted OKF drafts: 1 draft waits for a sign-off or /okf leave-draft.",
+      "Posted OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
     ]);
   });
 
@@ -105,18 +107,36 @@ describe("runReviewComments", () => {
     expect(postedBody(requests)).toContain("\n- [ ] ");
   });
 
-  test("folds no facts under a draft never signed off", async () => {
-    // When - running on a draft with no facts
-    const { requests } = await runAgainst({
-      answers: [HEAD, ONE_FILE, ...POSTED],
-      drafts: [NEW_DRAFT],
-      event: EVENT,
-    });
+  test.each([
+    {
+      description: "edited, as GitHub lists it modified",
+      expected: " · not verified: edited in this pull request\n",
+      status: "modified",
+    },
+    {
+      description: "new, as GitHub lists it added",
+      expected: " · not verified: new in this pull request\n",
+      status: "added",
+    },
+  ])(
+    "folds no facts under a draft never verified, $description",
+    async ({ expected, status }) => {
+      // When - running on a draft with no facts
+      const { requests } = await runAgainst({
+        answers: [
+          HEAD,
+          { body: [{ filename: "kb/a.md", sha: BLOB, status }] },
+          ...POSTED,
+        ],
+        drafts: [NEW_DRAFT],
+        event: EVENT,
+      });
 
-    // Then - its row asks for a first sign-off, with no block
-    expect(postedBody(requests)).toContain(" · needs a sign-off.\n");
-    expect(postedBody(requests)).not.toContain("<details>");
-  });
+      // Then - its row says why it waits, with no block
+      expect(postedBody(requests)).toContain(expected);
+      expect(postedBody(requests)).not.toContain("<details>");
+    }
+  );
 
   test("reads GitHub's URLs from the environment", async () => {
     // Given - an enterprise host

@@ -74,7 +74,7 @@ describe("runSignOff's refusals", () => {
       env: {},
       isPosted: false,
       reason:
-        "jj has read access, and signing off or leaving drafts needs write.",
+        "jj has read access, and verifying or leaving drafts needs write.",
       routes: () => ({ [PERMISSION]: { body: { permission: "read" } } }),
     },
     {
@@ -90,7 +90,7 @@ describe("runSignOff's refusals", () => {
       env: {},
       isPosted: false,
       reason:
-        "jj has read access, and signing off or leaving drafts needs write.",
+        "jj has read access, and verifying or leaving drafts needs write.",
       routes: () => ({
         [PERMISSION]: { body: { permission: "read" } },
         [PULL]: pullAt({ state: "closed" }),
@@ -129,7 +129,7 @@ describe("runSignOff's refusals", () => {
     {
       description: "all, with no record listed in the sign-off comment",
       env: {},
-      reason: "The sign-off comment lists no record as ready to sign off",
+      reason: 'The sign-off comment marks no draft "not verified"',
       routes: () => commentRoutes({ lines: [] }),
     },
   ])("refuses $description", async (row) => {
@@ -161,7 +161,7 @@ describe("runSignOff's refusals", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(HARNESS.errors).toStrictEqual([
-      "constructor isn't in `okf.signers` on main, so can't sign off or leave drafts from GitHub.",
+      "constructor isn't in `okf.signers` on main, so can't verify or leave drafts from GitHub.",
     ]);
   });
 

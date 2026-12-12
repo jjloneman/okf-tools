@@ -193,7 +193,7 @@ export function planSignOff(params: {
     if (anchor === undefined) {
       refused.push({
         path,
-        reason: "isn't listed as ready to sign off in the sign-off comment",
+        reason: 'isn\'t marked "not verified" in the sign-off comment',
       });
     } else if (unreadReason !== undefined) {
       refused.push({ path, reason: unreadReason });
@@ -276,7 +276,7 @@ export function wordSignOffComment(params: {
   outcome: SignOffOutcome | string;
 }): string {
   const { login, outcome } = params;
-  const heading = `**OKF sign-off for ${formatOwnText(login)}**`;
+  const heading = `**OKF verify for ${formatOwnText(login)}**`;
 
   if (typeof outcome === "string") {
     return `${heading}: refused. ${outcome}`;
@@ -285,13 +285,13 @@ export function wordSignOffComment(params: {
   const lines = [heading, ""];
 
   if (outcome.failure !== undefined) {
-    lines.push(`Nothing was signed off. ${outcome.failure}`, "");
+    lines.push(`Nothing was verified. ${outcome.failure}`, "");
   }
 
   if (outcome.signed !== undefined) {
     const { commit, paths } = outcome.signed;
 
-    lines.push(`Signed off in ${commit}:`, "");
+    lines.push(`Verified in ${commit}:`, "");
     lines.push(...paths.map((path) => `- ${formatOwnText(path)}`), "");
   }
 

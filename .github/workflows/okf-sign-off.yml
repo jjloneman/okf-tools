@@ -13,12 +13,12 @@ name: ✍️ OKF sign-off
 #   branch's copy of the caller. `/okf leave-draft` marks the records left
 #   as drafts in the sign-off comment instead of signing them off.
 #
-# - `checkbox` is a tick of the sign-off comment's checkbox in a web browser,
-#   from the caller's `issue_comment` with `edited` in its types, which
-#   signs off every record the comment lists as ready, as `/okf verify all`
-#   does. Every edit of a comment the bot wrote, its checkbox ticked, starts
-#   the job; `okf sign-off` finds the sender's tick in the comment's edit
-#   history and ends quietly for any other edit.
+# - `checkbox` is a check of the sign-off comment's box, from the caller's
+#   `issue_comment` with `edited` in its types, which verifies every draft
+#   the comment marks "not verified", as `/okf verify all` does. Every
+#   edit of a comment the bot wrote, its box checked, starts the job;
+#   `okf sign-off` finds the sender's check in the comment's edit history
+#   and ends quietly for any other edit.
 #
 # - The app's secrets live in the caller's `environment`, which only the
 #   default branch may deploy to, so a run started from another branch, whose
@@ -44,8 +44,8 @@ on:
       checkbox:
         default: false
         description: >-
-          Sign off every record the sign-off comment lists as ready when a
-          signer ticks its checkbox, from the caller's `issue_comment` with
+          Verify every draft the sign-off comment marks "not verified" when
+          a signer checks its box, from the caller's `issue_comment` with
           `edited` in its types; okf-check.yml's `sign-off-checkbox` shows
           the box.
         required: false
@@ -53,7 +53,7 @@ on:
       commands:
         default: false
         description: >-
-          Sign off from a new `/okf verify all` or `/okf verify <paths>`
+          Verify drafts from a new `/okf verify all` or `/okf verify <paths>`
           comment on a pull request, or leave records as drafts from a
           `/okf leave-draft` one, from the caller's `issue_comment`.
         required: false
@@ -119,7 +119,7 @@ jobs:
       github.event.comment.user.type == 'Bot' &&
       github.event.sender.type == 'User' &&
       contains(github.event.comment.body, '<!-- okf-check: sign-off-comment -->') &&
-      contains(github.event.comment.body, '- [x] **Sign off every record listed as ready**')) }}
+      contains(github.event.comment.body, '- [x] **Verify every draft marked "not verified"**')) }}
     # One sign-off at a time for each person on each pull request; GitHub
     # keeps only the newest waiting run in a group, and cancels the one it
     # replaces, which posts nothing, so keying it by the sender keeps anyone

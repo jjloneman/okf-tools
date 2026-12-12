@@ -60,7 +60,7 @@ export type TickRead =
 
 /** Why a tick the history doesn't show yet can't sign, as a sentence. */
 export const MISSING_TICK =
-  "GitHub's edit history of the sign-off comment doesn't show your tick yet, so untick the checkbox and tick it again.";
+  "GitHub's edit history of the sign-off comment doesn't show your check yet, so uncheck the box and check it again.";
 
 /** Read the tick that started the run, and the comment's lines. */
 export async function loadTick(params: {
@@ -110,7 +110,7 @@ export async function loadTick(params: {
   )
     ? {
         kind: "ignore",
-        reason: `Nothing to do: ${login}'s edit of the sign-off comment doesn't tick its checkbox and change nothing else.`,
+        reason: `Nothing to do: ${login}'s edit of the sign-off comment doesn't check its box and change nothing else.`,
       }
     : { kind: "missing" };
 }

@@ -11,7 +11,7 @@ import {
 } from "./sign-off-plan.ts";
 
 /** Why a record the sign-off comment doesn't list is refused. */
-const NOT_LISTED = "isn't listed as ready to sign off in the sign-off comment";
+const NOT_LISTED = 'isn\'t marked "not verified" in the sign-off comment';
 
 describe("planSignOff", () => {
   test("signs every record whose line is current, for all", () => {
@@ -233,7 +233,7 @@ describe("wordSignOffComment", () => {
   test("words a refusal with a reason", () => {
     // When/Then - one line
     expect(wordSignOffComment({ login: "jj", outcome: "No signers." })).toBe(
-      "**OKF sign-off for `jj`**: refused. No signers."
+      "**OKF verify for `jj`**: refused. No signers."
     );
   });
 
@@ -247,9 +247,9 @@ describe("wordSignOffComment", () => {
     // When/Then - both lists, naming the commit
     expect(wordSignOffComment({ login: "jj", outcome: plan })).toBe(
       [
-        "**OKF sign-off for `jj`**",
+        "**OKF verify for `jj`**",
         "",
-        "Signed off in c0ff:",
+        "Verified in c0ff:",
         "",
         "- `kb/a.md`",
         "",
@@ -271,9 +271,9 @@ describe("wordSignOffComment", () => {
     // When/Then - the failure, then the refusals
     expect(wordSignOffComment({ login: "jj", outcome: plan })).toBe(
       [
-        "**OKF sign-off for `jj`**",
+        "**OKF verify for `jj`**",
         "",
-        "Nothing was signed off. Couldn't commit.",
+        "Nothing was verified. Couldn't commit.",
         "",
         "Refused:",
         "",
@@ -292,7 +292,7 @@ describe("wordSignOffComment", () => {
     // When/Then - the refusals alone
     expect(wordSignOffComment({ login: "jj", outcome: plan })).toBe(
       [
-        "**OKF sign-off for `jj`**",
+        "**OKF verify for `jj`**",
         "",
         "Refused:",
         "",

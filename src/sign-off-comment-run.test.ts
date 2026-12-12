@@ -68,7 +68,7 @@ describe("writeSignOffComment", () => {
     expect(statuses).toStrictEqual([
       {
         context: "OKF drafts",
-        description: "1 draft waits for a sign-off or /okf leave-draft.",
+        description: "1 draft to verify or leave with /okf leave-draft.",
         sha: COMMIT,
         state: "failure",
         targetUrl: `${PULL_URL}#issuecomment-4`,

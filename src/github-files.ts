@@ -7,6 +7,14 @@ import type { Session } from "./github-client.ts";
 /** The files a pull request changes, as `okf review-comments` reads them. */
 export type ChangedFiles = {
   /**
+   * The files the pull request adds, which its base doesn't hold at their
+   * paths, as GitHub's diff says; a renamed file isn't one.
+   *
+   * @example `new Set(["docs/new.md"])`
+   */
+  added: Set<string>;
+
+  /**
    * Each changed file's blob: at the head, or the base's for a file the
    * pull request removes.
    *
@@ -25,8 +33,9 @@ const MAX_FILE_PAGES = 30;
 const PAGE_SIZE = 100;
 
 /**
- * List each file the pull request changes, with its blob, and which it
- * removes, since a removed file's blob is the base's, not one at the head.
+ * List each file the pull request changes, with its blob, which it adds,
+ * and which it removes, since a removed file's blob is the base's, not one
+ * at the head.
  *
  * - GitHub gives no blob for a file it can't diff, such as one too large;
  *   no comment can be made on it either, so it's left out.
@@ -35,7 +44,11 @@ export async function listChangedFiles(
   session: Session
 ): Promise<ChangedFiles> {
   const { number, owner, repo } = session.target;
-  const files: ChangedFiles = { blobs: new Map(), removed: new Set() };
+  const files: ChangedFiles = {
+    added: new Set(),
+    blobs: new Map(),
+    removed: new Set(),
+  };
 
   for (let page = 1; page <= MAX_FILE_PAGES; page += 1) {
     const { data } = await session.octokit.request(
@@ -46,6 +59,10 @@ export async function listChangedFiles(
     for (const { filename, sha, status } of data) {
       if (typeof sha === "string") {
         files.blobs.set(filename, sha);
+      }
+
+      if (status === "added") {
+        files.added.add(filename);
       }
 
       if (status === "removed") {

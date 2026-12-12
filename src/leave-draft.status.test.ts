@@ -31,7 +31,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
     expect(comment.statuses).toStrictEqual([
       {
         context: "OKF drafts",
-        description: "No draft waits for a sign-off.",
+        description: "No draft is waiting to be verified.",
         state: "success",
         target_url: COMMENT_PAGE,
       },
@@ -63,7 +63,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
     expect(comment.statuses).toStrictEqual([
       expect.objectContaining({ state: "success" }),
       expect.objectContaining({
-        description: "1 draft waits for a sign-off or /okf leave-draft.",
+        description: "1 draft to verify or leave with /okf leave-draft.",
         state: "failure",
       }),
     ]);
@@ -90,7 +90,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
       expect.objectContaining({ state: "success" }),
       {
         context: "OKF drafts",
-        description: "Drafts wait for a sign-off or /okf leave-draft.",
+        description: "Drafts to verify or leave with /okf leave-draft.",
         state: "failure",
       },
     ]);
@@ -104,7 +104,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
       description: "the comment can't be read back",
       expected: {
         context: "OKF drafts",
-        description: "Drafts wait for a sign-off or /okf leave-draft.",
+        description: "Drafts to verify or leave with /okf leave-draft.",
         state: "failure",
       },
     },
@@ -118,7 +118,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
       description: "the comment read back has no head line",
       expected: {
         context: "OKF drafts",
-        description: "Drafts wait for a sign-off or /okf leave-draft.",
+        description: "Drafts to verify or leave with /okf leave-draft.",
         state: "failure",
         target_url: COMMENT_PAGE,
       },
@@ -133,7 +133,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
       description: "a comments run settled every record meanwhile",
       expected: {
         context: "OKF drafts",
-        description: "No draft waits for a sign-off.",
+        description: "No draft is waiting to be verified.",
         state: "success",
       },
     },
@@ -174,9 +174,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
   test("counts a record already left as done, still posting the count", async () => {
     // Given - kb/a.md left in an earlier run
     const comment = liveComment({
-      states: [
-        { isChanged: false, left: EARLIER, path: "kb/a.md", state: "draft" },
-      ],
+      states: [{ left: EARLIER, path: "kb/a.md", state: "draft" }],
     });
 
     // When - the signer asks again

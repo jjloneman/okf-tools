@@ -122,11 +122,11 @@ describe("run as okf sign-off", () => {
       rmSync(folder, { force: true, recursive: true });
     });
 
-    // Then - the record signed off as the signer's actor, in one commit, and the clone untouched
+    // Then - the record verified as the signer's actor, in one commit, and the clone untouched
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos).toContain(
-      "[okf] 1 signed off as human:jjloneman in c0ff, 0 refused."
+      "[okf] 1 verified as human:jjloneman in c0ff, 0 refused."
     );
 
     expect(calls.commits).toHaveLength(1);

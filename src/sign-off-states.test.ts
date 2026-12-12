@@ -56,7 +56,7 @@ describe("listRecordStates", () => {
       files: [["kb/a.md", BLOB]],
       state: {
         blob: BLOB,
-        isChanged: true,
+        isNew: false,
         path: "kb/a.md",
         state: "sign-off",
       },
@@ -68,7 +68,7 @@ describe("listRecordStates", () => {
       lines: lineFor({ blob: BLOB }),
       state: {
         blob: BLOB,
-        isChanged: false,
+        isNew: false,
         path: "kb/a.md",
         state: "sign-off",
       },
@@ -78,21 +78,21 @@ describe("listRecordStates", () => {
       drafts: [DRAFT],
       files: [],
       lines: lineFor({ blob: BLOB, left: LEFT_BY }),
-      state: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
+      state: { path: "kb/a.md", state: "elsewhere" },
     },
     {
       description: "a record its line named, no longer a draft but changed",
       drafts: [],
       files: [["kb/a.md", "cccc"]],
       lines: lineFor({ blob: BLOB }),
-      state: { isChanged: false, path: "kb/a.md", state: "settled" },
+      state: { path: "kb/a.md", state: "settled" },
     },
     {
       description: "a record its line named, no longer in the pull request",
       drafts: [],
       files: [],
       lines: lineFor({ blob: "0" }),
-      state: { isChanged: false, path: "kb/a.md", state: "removed" },
+      state: { path: "kb/a.md", state: "removed" },
     },
   ])("lists $description", ({ drafts, files, lines, state }) => {
     // When - listing
@@ -127,8 +127,26 @@ describe("listRecordStates", () => {
     });
 
     // Then - removed, not settled
+    expect(states).toStrictEqual([{ path: "kb/a.md", state: "removed" }]);
+  });
+
+  test("lists a draft the pull request adds as new", () => {
+    // Given - a draft never signed off, which the pull request adds
+    const files = changed([["kb/a.md", BLOB]]);
+
+    files.added.add("kb/a.md");
+
+    // When - listing
+    const states = listRecordStates({ drafts: [NEW_DRAFT], files });
+
+    // Then - new, waiting to be verified
     expect(states).toStrictEqual([
-      { isChanged: false, path: "kb/a.md", state: "removed" },
+      {
+        blob: BLOB,
+        isNew: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
     ]);
   });
 
@@ -159,7 +177,6 @@ describe("listRecordStates, with a left line", () => {
     {
       description: "left at its blob",
       expected: {
-        isChanged: true,
         left: LEFT_BY,
         path: "kb/a.md",
         state: "draft",
@@ -171,7 +188,7 @@ describe("listRecordStates, with a left line", () => {
       description: "not left once it changed after",
       expected: {
         blob: BLOB,
-        isChanged: true,
+        isNew: false,
         path: "kb/a.md",
         state: "sign-off",
       },
@@ -182,7 +199,7 @@ describe("listRecordStates, with a left line", () => {
       description: "not left in a repo that blocks drafts",
       expected: {
         blob: BLOB,
-        isChanged: true,
+        isNew: false,
         path: "kb/a.md",
         state: "sign-off",
       },

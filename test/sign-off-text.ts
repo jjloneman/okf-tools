@@ -5,7 +5,7 @@
  *
  * - Each case is the record states a comments job writes the comment from,
  *   and the changed files' blobs, as the job would see them: a record that
- *   needs a sign-off is in the diff at its blob, as `listRecordStates`
+ *   waits to be verified is in the diff at its blob, as `listRecordStates`
  *   puts it.
  */
 import fc from "fast-check";
@@ -38,8 +38,8 @@ const NOW = DateTime.fromISO("2026-12-09T18:04:00Z", { zone: "utc" });
 /** One record's state and whether the diff holds it. */
 const RECORD_ARB = fc.record({
   blob: fc.stringMatching(/^[0-9a-f]{4}$/u),
-  isChanged: fc.boolean(),
   isInDiff: fc.boolean(),
+  isNew: fc.boolean(),
   left: fc.record({
     commentId: fc.integer({ max: 999_999, min: 1 }),
     login: fc.constantFrom("ann", "jj", "mona_acme", "renovate[bot]"),
@@ -66,7 +66,7 @@ export const COMMENT_CASE_ARB: fc.Arbitrary<CommentCase> = fc
         files.set(path, record.blob);
       }
 
-      const base = { isChanged: record.isChanged, path };
+      const base = { path };
 
       switch (record.state) {
         case "draft": {
@@ -74,7 +74,12 @@ export const COMMENT_CASE_ARB: fc.Arbitrary<CommentCase> = fc
         }
 
         case "sign-off": {
-          return { ...base, blob: record.blob, state: "sign-off" };
+          return {
+            ...base,
+            blob: record.blob,
+            isNew: record.isNew,
+            state: "sign-off",
+          };
         }
 
         default: {

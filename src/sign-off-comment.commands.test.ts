@@ -36,7 +36,11 @@ const DRAFTS = ["kb/a.md", "kb/b.md", "kb/c.md", "kb/d.md"].map((path) => ({
 }));
 
 /** The changed files, none removed. */
-const FILES = { blobs: BLOBS, removed: new Set<string>() };
+const FILES = {
+  added: new Set<string>(),
+  blobs: BLOBS,
+  removed: new Set<string>(),
+};
 
 /**
  * An earlier run's comment: kb/b.md left at its blob, kb/c.md left before

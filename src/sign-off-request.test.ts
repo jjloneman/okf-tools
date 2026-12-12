@@ -231,7 +231,7 @@ describe("runSignOff, for a comment", () => {
       expect(code).toBe(EXIT_CODES.failure);
 
       expect(HARNESS.comments).toStrictEqual([
-        `**OKF sign-off for \`jj\`**: refused. ${reason}`,
+        `**OKF verify for \`jj\`**: refused. ${reason}`,
       ]);
 
       expect(HARNESS.reactions).toStrictEqual(["-1"]);

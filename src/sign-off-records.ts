@@ -159,7 +159,7 @@ export async function readSignOffConfig(params: {
     return {
       isOk: false,
       reason:
-        "The pull request has no package.json, so it names no bundles to sign records off in.",
+        "The pull request has no package.json, so it names no bundles to verify records in.",
     };
   }
 
@@ -191,7 +191,7 @@ export async function readSignOffConfig(params: {
     return {
       isOk: false,
       reason:
-        "The pull request's package.json names no bundles in `okf.bundles`, so no record can be signed off.",
+        "The pull request's package.json names no bundles in `okf.bundles`, so no record can be verified.",
     };
   }
 
@@ -314,7 +314,7 @@ export async function signPlanned(params: {
   } catch (error) {
     return {
       isOk: false,
-      reason: `Couldn't sign the records off: ${formatOwnText(describeError(error))}`,
+      reason: `Couldn't verify the records: ${formatOwnText(describeError(error))}`,
     };
   }
 
@@ -333,7 +333,7 @@ export async function signPlanned(params: {
     ? { isOk: true, value: { commit: commit.value, records } }
     : {
         isOk: false,
-        reason: `Couldn't commit the sign-off to ${formatOwnText(head.branch)} over ${head.sha}: ${formatOwnText(commit.reason)}. If the branch moved on, ${retry} once the OKF check on its latest commit has run.`,
+        reason: `Couldn't commit the verified records to ${formatOwnText(head.branch)} over ${head.sha}: ${formatOwnText(commit.reason)}. If the branch moved on, ${retry} once the OKF check on its latest commit has run.`,
       };
 }
 
@@ -392,7 +392,7 @@ export function signRecords(params: {
     } else {
       refused.push({
         path: filePath,
-        reason: `can't be signed off: ${formatOwnText(result.reason)}`,
+        reason: `can't be verified: ${formatOwnText(result.reason)}`,
       });
     }
   }
@@ -447,7 +447,7 @@ function loadRecord(params: {
     case "invalid": {
       return {
         isOk: false,
-        reason: `can't be signed off: ${formatOwnText(checked.problem)}`,
+        reason: `can't be verified: ${formatOwnText(checked.problem)}`,
       };
     }
 
@@ -457,7 +457,7 @@ function loadRecord(params: {
 
     case "record": {
       return checked.record.state === "verified"
-        ? { isOk: false, reason: `is already signed off by ${actor}` }
+        ? { isOk: false, reason: `is already verified by ${actor}` }
         : { isOk: true, value: checked.record };
     }
   }

@@ -117,7 +117,7 @@ export type SignOffHarness = {
   /** A scratch folder for the event. @example "/tmp/okf-sign-off-x" */
   folder: string;
 
-  /** The run's info lines. @example ["1 signed off as human:jj, 1 refused."] */
+  /** The run's info lines. @example ["1 verified as human:jj, 1 refused."] */
   infos: string[];
 
   /** The reactions the fake GitHub received. @example ["+1"] */

@@ -299,7 +299,7 @@ describe("createGitHubClient", () => {
     ]);
   });
 
-  test("reads the head, and every page of files, skipping one with no blob, and noting one removed", async () => {
+  test("reads the head, and every page of files, skipping one with no blob, and noting one added and one removed", async () => {
     // Given - a full page of files, then a short one
     const { client, requests } = fakeClient([
       {
@@ -318,6 +318,7 @@ describe("createGitHubClient", () => {
         body: [
           { filename: "kb/big.md", sha: null },
           { filename: "kb/gone.md", sha: "eeee", status: "removed" },
+          { filename: "kb/new.md", sha: "ffff", status: "added" },
         ],
       },
     ]);
@@ -326,13 +327,16 @@ describe("createGitHubClient", () => {
     const head = await client.readPullHead();
     const files = await client.listFiles();
 
-    // Then - a closed head whose repo is gone, 101 files, one removed, and two pages read
+    // Then - a closed head whose repo is gone, 102 files, one added, one
+    // removed, and two pages read
     expect(head).toStrictEqual({
       isOk: true,
       value: { branch: "topic", isOpen: false, repo: undefined, sha: "head2" },
     });
 
-    expect(files.isOk && files.value.blobs.size).toBe(101);
+    expect(files.isOk && files.value.blobs.size).toBe(102);
+
+    expect(files.isOk && [...files.value.added]).toStrictEqual(["kb/new.md"]);
 
     expect(files.isOk && [...files.value.removed]).toStrictEqual([
       "kb/gone.md",
