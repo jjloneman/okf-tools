@@ -2,3 +2,7 @@
 # so gitignored paths need no entry here.
 CHANGELOG.md
 pnpm-lock.yaml
+
+# The OKF spec okf-tools follows, copied verbatim, which a test hashes.
+spec/SPEC.md
+spec/LICENSE.md
