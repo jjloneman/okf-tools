@@ -36,7 +36,7 @@ sources:
   - id: sign-off-lines
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:27Z }
 verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
@@ -57,7 +57,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
   - a draft left as a draft with `/okf leave-draft` doesn't wait, as of [#329] the only way to leave one, unless the repo blocks drafts with `okf.drafts: block`, where it still waits, since it can't merge until it's signed off;
   - a pull request that never had a draft gets `success` too, with no comment, so a required status never waits forever;
   - the description says what to do, as of 2026-12-12 and [#257] with the sign-off comment's one verb, "verify" (see [How okf-tools words what people read](writing.md)): "N drafts to verify or leave with /okf leave-draft.", or "N drafts to verify; this repo blocks drafts.", and "No draft is waiting to be verified." for `success`; until then it said "N drafts wait for a sign-off or /okf leave-draft.", "…for a sign-off; this repo blocks drafts." and "No draft waits for a sign-off.".
-- **It's `error` when the run couldn't count**, saying to re-run the OKF check: the pull request or its files couldn't be read, or the comment couldn't be read or written[^review-comments][^sign-off-comment-run].
+- **It's `error` when the run couldn't count**, saying to re-run the OKF check: the pull request or its files couldn't be read, the comment couldn't be read or written, or, as of [#364], GitHub failed the read of a record the comment links, for its title[^review-comments][^sign-off-comment-run].
   - A run whose head moved on posts nothing, since the newer run posts its own.
   - A status GitHub refuses fails the job, since a merge would otherwise wait with no word of why.
 - **It's posted with the workflow's `GITHUB_TOKEN`**, so it comes from GitHub Actions, whose integration a ruleset can require it from, and no one's own token can post as it, as probed on PR [#337] on 2026-12-11: a ruleset on a scratch branch requiring the status from GitHub Actions left the pull request mergeable with the status a `pull_request` run posted, and blocked it with the same status posted by a person's token.
@@ -99,6 +99,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 - [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the status's descriptions, and the sign-off comment's heading it's checked against, with the verb "verify".
 - [#350] — a fork's pull request never getting the status, where the owner chose to document it.
 - [#302] — the sign-off comment, where the owner chose to document that a fork gets none.
+- [#364] — the record titles in the sign-off comment's rows, whose failed read posts `error`.
 - [#338] — the comments job declaring `statuses: write` itself, so every caller grants it.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the comments job's permissions.
 - [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md) — the comment it counts.
@@ -129,3 +130,4 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 [#337]: https://github.com/jjloneman/okf-tools/pull/337
 [#338]: https://github.com/jjloneman/okf-tools/issues/338
 [#350]: https://github.com/jjloneman/okf-tools/issues/350
+[#364]: https://github.com/jjloneman/okf-tools/issues/364

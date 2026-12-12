@@ -14,6 +14,9 @@ sources:
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which lists okf.signers
+  - id: draft-wording
+    resource: ../../src/draft-wording.ts
+    title: src/draft-wording.ts, a record's own text and title set so nothing in it acts as markup
   - id: github-comments
     resource: ../../src/github-comments.ts
     title: src/github-comments.ts, the comments on the conversation
@@ -56,7 +59,7 @@ sources:
   - id: sign-off-states
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T08:03:29Z }
 verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
@@ -100,7 +103,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - Under `okf.drafts: block`, a record left either way still counts as waiting, since it can't merge until it's signed off.
   - **A comment-level line, `<!-- okf-unreachable: <n> -->`, counts the records that wait but have no line**, such as one cut for length, so `/okf leave-draft` never reads the comment as having nothing left waiting while one does.
 - **A pull request from a fork gets no comment**, as it got no review threads, since its token can't write, so its drafts are annotations alone; the owner chose on [#302] to document that rather than work around it.
-- **Each record is listed once, by path, linked to its file in the diff**, and says where it stands[^sign-off-comment][^sign-off-states]:
+- **Each record is listed once, by its title linked to its file in the diff, then its path, or by its path alone, linked, for one with no title**, as of [#364], and says where it stands[^sign-off-comment][^sign-off-states][^sign-off-comment-rows]:
   - **not verified**, when the pull request changes it, at its blob at the head, and only such a record, or one left as a draft, gets a hidden line; as of 2026-12-12 and [#257], the row says why, in the order it happened (see [How okf-tools words what people read](writing.md))[^sign-off-comment-rows]:
     - "not verified: new in this pull request" when GitHub's files API lists the file as `added`[^github-files][^sign-off-states];
     - "not verified: edited in this pull request" for one the base branch holds with no facts of an earlier sign-off, which doesn't claim it was never verified, since a record set back to draft without a re-stamp keeps its `verified` entry;
@@ -111,6 +114,16 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - **left as a draft** when its line says `left` at its blob, as of [#328], naming who, linking their command, and giving `/okf verify <path>` to verify it anyway, since `/okf verify all` skips it;
   - **not changed by this pull request**, so it can't be signed off from the conversation, with the terminal step: run `okf verify` and push;
   - **✅ no longer a draft**, or **no longer in this pull request**, for a record the comment's lines named and the run no longer reports, so the list shows what was done; a record is no longer in the pull request once its diff doesn't hold it, or GitHub lists it as removed, since a removed file's blob is the base branch's[^github-files].
+  - **The title, as of [#364],** is the record's `title` at the head, which OKF §4.1 makes an optional display name for humans, read through GitHub's contents API ten files at a time, for at most the first 100 records by path, so a pull request with many drafts spends at most a tenth of the 1,000 requests an hour GitHub gives a repo's `GITHUB_TOKEN`, the rest listed by path, since the comments job has no checkout of the head: it checks out nothing with `okf-version`, and the merge ref without it[^sign-off-comment-run][^okf-check-yml]:
+    - only a record the diff holds gets one, since the title is the row's link; a record outside the diff, or no longer in the pull request, starts with its path as before, so a title never starts a list item, where a leading `#` or `>` would act as markup;
+    - it's set on one line, cut before the first character, as a reader sees one, that would take it past 200 UTF-16 code units, before it's escaped, so one long title, even one of letters stacked with combining marks, can't push the other rows out and an emoji is never split, and escaped so it can't end the link, open a code span, a tag or a comment, or mention anyone[^draft-wording];
+    - a file the run can't use, with no frontmatter, no title or a null one, such as `title: ~`, over 1 megabyte, a symlink, or not UTF-8, gives the row its path alone; a read GitHub fails fails the comment and posts `OKF drafts` as `error`, as the comment's other reads do, so a passing error never flips a row's start back and forth;
+    - the path stays after the title, since `/okf verify <path>` and `/okf leave-draft <path>` take it;
+    - `/okf leave-draft` reads the title back from the row, since the hidden line doesn't hold it, and finds a row by the title's escaped form, so another record's text can't pass for the row (see [How a record is left as a draft from GitHub](leave-draft.md));
+    - the new start makes the release a `minor`, the breaking change in 0.x: an older okf running `/okf leave-draft`, such as `okf-sign-off.yml` pinned to an older `okf-version` than `okf-check.yml`'s, can't find a titled row, so it says to ask again; a caller moves the two pins together;
+    - **Rejected:** the `description` folded under each row, since descriptions run to hundreds of characters, against GitHub's comment length limit;
+    - **Rejected:** carrying the title in `okf check --review-file`'s drafts, which name only reported drafts, not a settled record's row, and would change the file the two jobs share;
+    - **Rejected:** carrying it in the hidden line, which `okf sign-off` checks a record against, so a new format would break older comments.
   - Under `okf.drafts: block`, the line under the heading adds that the repo blocks drafts, so they can't merge as drafts, as of 2026-12-12; until then a line after the steps said so[^sign-off-comment-steps].
   - A test plans `/okf verify all` from the lines of the comment a run posts, read back as a sign-off reads them, and `/okf leave-draft all` against the comment's own states, across the states a record can be in, and checks they agree, so the comment never offers a record either command would refuse at the commit it lists them at.
   - **A line says the list is as of that commit**, linked, as of 2026-12-10 and [#303]: the list is the comments job's view at that push. As of 2026-12-12 and [#257], it's its own line after the steps, "As of <commit>. Updates on each CI run.", where until then the summary line under the heading ended with it.
@@ -159,6 +172,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#327] — the hidden lines and the trust in the comment's edit history, settled on 2026-12-10.
 - [#332] — the checkbox, and the one edit by someone else the comment's trust allows.
 - [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the comment with one verb, "verify", a status heading, a reason on each row, and the checkbox after the rows.
+- [#364] — each row's title, read at the head and linked into the diff, then its path, settled on 2026-12-12.
 - [#359] — the scratch pull request where the owner checked the box in the GitHub mobile app on 2026-12-12.
 - [#328] — the `OKF drafts` status, the `blocked` and `left` tokens, the unreachable count, and `/okf leave-draft` editing the comment.
 - [#329] — removing the review threads, which made this comment the only list, folded `sign-off-comment` into `review-comments`, and added the folded block under each row, settled on 2026-12-11.
@@ -191,6 +205,8 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 
 [^sign-off-states]: `src/sign-off-states.ts`, where each record stands, from the drafts and the comment's lines.
 
+[^draft-wording]: `src/draft-wording.ts`, a record's own text and title set so nothing in it acts as markup.
+
 [^github-comments]: `src/github-comments.ts`, the comments on the conversation.
 
 [^github-files]: `src/github-files.ts`, the changed files, which are added and which are removed.
@@ -214,3 +230,4 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#332]: https://github.com/jjloneman/okf-tools/issues/332
 [#359]: https://github.com/jjloneman/okf-tools/pull/359
+[#364]: https://github.com/jjloneman/okf-tools/issues/364
