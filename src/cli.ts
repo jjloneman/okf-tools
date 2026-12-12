@@ -78,9 +78,9 @@ type DispatchParams = {
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
  * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf hook`,
  * `okf index`, `okf init`, `okf merge-driver`, `okf migrate`, `okf mv`,
- * `okf new`, `okf review-comments`, `okf sign-off`, `okf status`,
- * `okf tags`, `okf touch`, or `okf verify`; `okf --version` prints the
- * installed version.
+ * `okf new`, `okf review-comments`, `okf sign-off`, `okf spec`,
+ * `okf status`, `okf tags`, `okf touch`, or `okf verify`; `okf --version`
+ * prints the installed version.
  *
  * - `okf-verify <args>` runs as `okf verify <args>` does, printing under its
  *   own name.
@@ -134,6 +134,12 @@ async function dispatch(params: DispatchParams): Promise<ExitCode> {
     const { runGuide } = await import("./guide.ts");
 
     return runGuide({ args: parsed.args, output });
+  }
+
+  if (parsed.kind === "spec") {
+    const { runSpecCommand } = await import("./cli/spec.ts");
+
+    return runSpecCommand({ args: parsed.args, output });
   }
 
   if (parsed.kind === "init") {
