@@ -33,9 +33,9 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:11:17Z }
-verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
+verified: { by: human:jjloneman, at: 2026-12-12T19:49:06Z }
 ---
 
 # How a record is left as a draft from GitHub
