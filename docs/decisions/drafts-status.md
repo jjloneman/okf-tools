@@ -37,7 +37,7 @@ sources:
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:27Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:11:17Z }
 verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
 
