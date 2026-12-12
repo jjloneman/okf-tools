@@ -64,6 +64,7 @@ const SECTION_ID_PATTERN = /^(?:\d+|[A-Z])(?:\.\d+)*$/u;
  * - Drops a leading `§` and `Appendix `, and a trailing dot, and uppercases
  *   an appendix letter, so `§5.2`, `Appendix a` and `7.` all match.
  *
+ * @param value - The value `--section` was given.
  * @returns the id, or `undefined` when it names no section.
  */
 export function normalizeSectionId(value: string): string | undefined {

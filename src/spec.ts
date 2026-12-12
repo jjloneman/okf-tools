@@ -81,7 +81,7 @@ export type SpecTextResult =
       /**
        * Why, as one line for the person who asked.
        *
-       * @example "Couldn't read the spec at /pkg/spec/SPEC.md: ENOENT…"
+       * @example "Couldn't read the spec at /pkg/spec/SPEC.md: ENOENT…; reinstall okf-tools."
        */
       reason: string;
     }
@@ -153,7 +153,7 @@ export function findSpecSection(params: {
 
     return {
       isOk: false,
-      reason: `The spec has no section ${id}; its sections are ${topIds.join(", ")}, each with its subsections, such as 5.2.`,
+      reason: `The spec has no section ${id}; its sections are ${topIds.join(", ")}, and their numbered subsections.`,
     };
   }
 
@@ -174,6 +174,8 @@ export function findSpecSection(params: {
 /**
  * List the spec's numbered and appendix headings, skipping every line inside
  * a fenced code block, whose `# Schema` lines are part of an example.
+ *
+ * @param text - The spec's text.
  */
 export function listHeadings(text: string): SpecHeading[] {
   return maskFences(text)
@@ -188,6 +190,7 @@ export function listHeadings(text: string): SpecHeading[] {
 /**
  * Read the spec's copy.
  *
+ * @param url - The copy's file, the installed package's when left out.
  * @returns its text, or why it couldn't be read.
  */
 export function readSpecText(url: URL = SPEC_URL): SpecTextResult {
@@ -196,7 +199,7 @@ export function readSpecText(url: URL = SPEC_URL): SpecTextResult {
   } catch (error) {
     return {
       isOk: false,
-      reason: `Couldn't read the spec at ${fileURLToPath(url)}: ${describeError(error)}`,
+      reason: `Couldn't read the spec at ${fileURLToPath(url)}: ${describeError(error)}; reinstall okf-tools.`,
     };
   }
 }
@@ -204,6 +207,7 @@ export function readSpecText(url: URL = SPEC_URL): SpecTextResult {
 /**
  * Read a line as a numbered or appendix heading.
  *
+ * @param text - The line, without its line break.
  * @returns its id and level, or `undefined` for any other line.
  */
 function readHeading(text: string): Omit<SpecHeading, "line"> | undefined {

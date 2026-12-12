@@ -121,7 +121,7 @@ describe("findSpecSection", () => {
     expect(section).toStrictEqual({
       isOk: false,
       reason:
-        "The spec has no section 3; its sections are 1, 2, A, each with its subsections, such as 5.2.",
+        "The spec has no section 3; its sections are 1, 2, A, and their numbered subsections.",
     });
   });
 });
@@ -142,13 +142,17 @@ describe("readSpecText", () => {
     // When - reading it
     const result = readSpecText(pathToFileURL(missing));
 
-    // Then - where it looked, and why it failed
-    expect(result.isOk).toBe(false);
+    // Then - where it looked, why it failed, and what to do
+    const reason = result.isOk ? "" : result.reason;
 
-    expect(result).toHaveProperty(
-      "reason",
-      expect.stringContaining(`Couldn't read the spec at ${missing}: `)
+    expect(result.isOk).toBe(false);
+    expect(reason).toMatch(/ENOENT/u);
+
+    expect(reason.startsWith(`Couldn't read the spec at ${missing}: `)).toBe(
+      true
     );
+
+    expect(reason.endsWith("; reinstall okf-tools.")).toBe(true);
   });
 });
 

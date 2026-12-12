@@ -1402,7 +1402,7 @@ pnpm exec okf spec --section 7
 - **`--section <id>` prints one section and its subsections**: a number, such as `7` or `5.2`, or an appendix letter, such as `A`.
   - `§7`, `7.` and `Appendix A` work too, so a reference copied from the spec works as it is.
   - A section the spec doesn't have exits `1` and lists the ones it does.
-- **`--path` prints where the copy is on disk**, such as `node_modules/@jjloneman/okf-tools/spec/SPEC.md`, for a tool that reads files.
+- **`--path` prints the copy's absolute path on disk**, inside the installed package, for a tool that reads files.
 - **Without a flag it prints the whole spec**, byte for byte, so `okf spec > SPEC.md` writes the same file.
 - **It reads nothing else and writes nothing**, and runs outside a repo too.
 - **`okf guide` and the okf skills tell an agent to read the section** before it reasons about an OKF field, such as an actor in `verified`, and to cite it.

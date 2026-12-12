@@ -63,7 +63,7 @@ As of 2026-12-12, from `spec/upstream.json`[^upstream-pin], `spec/README.md`[^sp
 
 - A pinned link still needs the network, and an agent that can't fetch it reasons from memory instead, as on #257; a copy in the installed package is always the text the installed version follows.
 - Printing by section keeps what an agent reads short, and `§7`, as the spec writes it, is the reference an agent has in hand.
-- **Rejected:** a copy of every spec version. okf-tools reads and writes only the pinned one; `okf migrate` already moves a v0.1 or v0.2 bundle to v0.3, and `okf check` says to run it, so the differences that matter live in its code and tests.
+- **Rejected:** a copy of every spec version. okf-tools reads and writes only the pinned one; `okf migrate` already moves a v0.1 or v0.2 bundle to v0.3, so the differences that matter live in its code and tests.
 - **Rejected:** checking `blob` against GitHub in the spec watch. The offline test already ties the copy to `blob` and to the pinned version, and a pin bump is reviewed against upstream.
 
 ## Consequences

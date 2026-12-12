@@ -24,8 +24,8 @@ sources:
   - id: restamp-exceptions
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:27Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:01:19Z }
 verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
 
@@ -39,7 +39,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 
 - **`okf guide` prints, as Markdown, what the records are, the rules for writing and verifying them, then each command and when an agent may run it.**
   - `okf verify --yes` signs as the configured `okf.verifiedBy`, the person, so an agent never passes `--by` with its own name.
-  - Each command's line says when an agent may run it, as of 2026-11-26: the read-only ones (`okf status`, `okf diff`, `okf check`, `okf tags`, `okf index --check`, `okf init --check`, `okf migrate` without `--write`, `okf guide`) whenever it likes; the ones that edit records (`okf new`, `okf touch`, `okf format`, `okf index`, `okf deprecate`, and, as of 2026-12-07, `okf mv`) as part of its own change to them; `okf verify --yes`, `okf init`, and `okf migrate --write` only when the person asks; `okf verify` without `--yes` is the person's; and `okf review-comments`, which posts to GitHub, is the reusable workflow's, never an agent's. As of 2026-11-29, `okf merge-driver` is git's to run during a merge, never an agent's, and an agent sets it up only when the person asks. As of 2026-11-30, `okf sign-off` is the reusable `okf-sign-off.yml` workflow's, never an agent's, since the sign-off it makes is the person's. As of 2026-12-03, `okf hook` is Claude Code's to run after an `Edit` or `Write`, never an agent's; an agent adds it only when the person asks, and fixes what it shows before going on ([#215]; see [How okf hook checks a record after Claude Code edits it](claude-hook.md)).
+  - Each command's line says when an agent may run it, as of 2026-11-26: the read-only ones (`okf status`, `okf diff`, `okf check`, `okf tags`, `okf index --check`, `okf init --check`, `okf migrate` without `--write`, `okf guide`) whenever it likes; the ones that edit records (`okf new`, `okf touch`, `okf format`, `okf index`, `okf deprecate`, and, as of 2026-12-07, `okf mv`) as part of its own change to them; `okf verify --yes`, `okf init`, and `okf migrate --write` only when the person asks; `okf verify` without `--yes` is the person's; and `okf review-comments`, which posts to GitHub, is the reusable workflow's, never an agent's. As of 2026-11-29, `okf merge-driver` is git's to run during a merge, never an agent's, and an agent sets it up only when the person asks. As of 2026-11-30, `okf sign-off` is the reusable `okf-sign-off.yml` workflow's, never an agent's, since the sign-off it makes is the person's. As of 2026-12-03, `okf hook` is Claude Code's to run after an `Edit` or `Write`, never an agent's; an agent adds it only when the person asks, and fixes what it shows before going on ([#215]; see [How okf hook checks a record after Claude Code edits it](claude-hook.md)). As of 2026-12-12, `okf spec`, which only reads the spec's copy, is the agent's to run whenever it likes, and its line says to read a field's section and cite it before reasoning about the field ([#365]; see [How okf-tools ships the spec it follows](vendored-spec.md)).
   - It reads nothing, needs no repo or config, takes no arguments but `--help`, and exits `0`; an argument is a usage error that exits `1`.
   - It ends with each skill `okf init` installs and when to load it, built from the skills' own descriptions (#51); see [Which skills okf-tools ships](skills.md).
 - **The guide prints with no `[okf]` prefix,** like `okf status --format json`, so it reads, and pastes, as the Markdown it is. Its `--help` and usage errors are prefixed like any other line.
@@ -76,6 +76,8 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [Who verifies a record](who-verifies.md)
 - [How okf-tools lays out its commands](command-layout.md)
+- [#365], which added `okf spec` and its line
+- [How okf-tools ships the spec it follows](vendored-spec.md)
 
 [^guide]: `src/guide.ts`, the `okf guide` text and record rules.
 
@@ -92,3 +94,4 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
+[#365]: https://github.com/jjloneman/okf-tools/issues/365
