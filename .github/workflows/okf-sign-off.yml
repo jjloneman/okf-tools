@@ -97,6 +97,9 @@ on:
           The app's private key, stored in `environment`. Pass it by name.
         required: true
 
+# Nothing by default; the job declares only what it uses.
+permissions: {}
+
 jobs:
   sign-off:
     name: ✍️ OKF sign-off

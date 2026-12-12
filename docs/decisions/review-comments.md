@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf-check.yml shows drafts on a pull request
-description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file` and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft signed off before needs a new sign-off folded under its row, and post the `OKF drafts` status, the comments job taking the calling job's `contents: read`, `pull-requests: write` and `statuses: write`; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
+description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file` and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft signed off before needs a new sign-off folded under its row, and post the `OKF drafts` status, the comments job declaring `contents: read`, `pull-requests: write` and `statuses: write`, which every caller grants; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
 tags:
   - ci
   - comments
@@ -82,8 +82,11 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
     - resolving a thread to acknowledge a draft is replaced by `/okf leave-draft`, which writes who left the record on its line in the sign-off comment (see [How a record is left as a draft from GitHub](leave-draft.md)), and by the `OKF drafts` status, which blocks the merge while a draft waits;
     - and a sign-off already checked the comment's lines, not the thread, as of [#327].
   - **Old threads aren't migrated**, as the owner chose on 2026-12-11: no other repo called `okf-check.yml`, as of 2026-12-11, so a thread an older okf-check left open stays as it is, for the owner to resolve by hand. **Rejected:** a release that resolves its own open threads and carries each resolved one over as `left`, which nothing would have used.
-- **The comments job declares no `permissions`, so it takes the calling job's**, which must grant `contents: read`, `pull-requests: write` and `statuses: write`; it no longer needs `contents: write`, which only resolving a thread did[^okf-check-yml].
-  - **Rejected:** asking for these in the workflow. A called job that asks for more than its caller grants fails the whole run before it starts, even when its `if` is false, so every caller that doesn't grant them would break; whether to declare them anyway is [#338]'s choice.
+- **The comments job declares `contents: read`, `pull-requests: write` and `statuses: write`, under a workflow-wide `permissions: {}`**, as the owner chose on [#338] on 2026-12-12, so OpenSSF Scorecard's Token-Permissions check, which scored 0 while the job declared none, can score 10 (see [How okf-tools scans its own security](security-scanning.md)); it no longer needs `contents: write`, which only resolving a thread did[^okf-check-yml].
+  - **Every caller grants all three, with `review-comments` or without:** a called job that asks for more than its caller grants fails the whole run before it starts, even when its `if` is false, as a probe showed on 2026-12-12 (`startup_failure` for a caller granting `contents: read` alone). A caller without comments grants writes no job of theirs uses, but a skipped job gets no token, so nothing holds them; no other repo called `okf-check.yml`, as of 2026-12-11, so the break cost no one.
+  - **Rejected:** declaring no `permissions` on the job, so it took the calling job's, which it did until [#338]: it kept callers without comments at `contents: read`, but scored Token-Permissions 0 for the whole repo.
+  - **Rejected:** moving the comments job to a reusable workflow of its own, which keeps callers without comments at `contents: read` and breaks only callers with comments, but makes each wire a second job with `needs`, `if: ${{ !cancelled() }}` and the same versions, where a missed `!cancelled()` loses the comment whenever the check fails; and running `okf review-comments` as a step of the caller's own job, which copies that logic into every caller.
+  - **Rejected:** granting the three at the workflow's top level, which scores 9.5, since a top-level `statuses: write` costs 0.5, and hands every job the writes.
   - The comments job runs the pull request's own okf, as the check job does, and installs with `--ignore-scripts`, so no dependency's install script runs with the token; a same-repo author can already push to the repo, and a fork never gets here.
   - The check job still declares `contents: read` alone.
 - **One comments run at a time for each pull request**, by a `concurrency` group, so two runs never both find no sign-off comment and post it twice.
@@ -119,8 +122,9 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#327] — moving what a sign-off checks from the thread to the sign-off comment's lines.
 - [#328] — the `OKF drafts` status, and `/okf leave-draft` writing `left` on the comment's line.
 - [#329] — removing the threads and thread replies, adding the folded block, and dropping `contents: write`, settled on 2026-12-11.
-- [#338] — Scorecard's Token-Permissions, which dropping `contents: write` unblocks but doesn't settle.
+- [#338] — the comments job declaring its own permissions, for Scorecard's Token-Permissions, and the options weighed, settled on 2026-12-12.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
+- [How okf-tools scans its own security](security-scanning.md) — Scorecard, whose Token-Permissions check this scores.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
 - [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md) — the replies removed with the threads, deprecated.
 

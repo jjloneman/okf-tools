@@ -48,9 +48,8 @@ on:
           `okf.signers` names anyone, the comment gives `/okf verify` and
           `/okf leave-draft` to post, which okf-sign-off.yml's `commands:
           true` answers, signing only what this comment's hidden lines show.
-          The calling job grants `contents: read`, `pull-requests: write` and
-          `statuses: write`; okf-tools must be a version whose `okf
-          review-comments` keeps the sign-off comment alone.
+          okf-tools must be a version whose `okf review-comments` keeps the
+          sign-off comment alone.
         required: false
         type: boolean
       sign-off-checkbox:
@@ -71,16 +70,17 @@ on:
         required: false
         type: boolean
 
-# No workflow-wide `permissions`, so a job that declares none, the sign-off
-# comment job, gets what the calling job grants.
+# Nothing by default; each job declares only what it uses, so Scorecard's
+# Token-Permissions check can score the workflow.
 #
 # - A called job that asks for more than its caller grants fails the whole
-#   run before it starts, even when its `if` is false, so asking here for
-#   `pull-requests: write`, which the comment needs, or `statuses: write`,
-#   which the `OKF drafts` status needs, would break every caller that
-#   doesn't grant them.
+#   run before it starts, even when its `if` is false, so every caller grants
+#   `contents: read`, `pull-requests: write` and `statuses: write`, with or
+#   without `review-comments`.
 #
-# - The check job still declares only what it uses.
+# - Only the sign-off comment job gets the writes, and only when it runs:
+#   a skipped job gets no token.
+permissions: {}
 
 jobs:
   check:
@@ -194,9 +194,9 @@ jobs:
   # them off, and posts the `OKF drafts` status, with `okf review-comments`
   # (see its `--help`).
   #
-  # - No `permissions`, so it gets the calling job's, which must include
-  #   `contents: read`, `pull-requests: write` and `statuses: write` (see
-  #   the note above `jobs`).
+  # - `contents: read` checks out the repo's own okf; `pull-requests: write`
+  #   keeps the comment, and `statuses: write` posts the status. Every
+  #   caller must grant all three (see the note above `jobs`).
   #
   # - It runs the same okf as the check job: the repo's own, or
   #   `okf-version` from npm.
@@ -216,6 +216,10 @@ jobs:
       group: >-
         okf-review-comments-${{ github.repository }}-${{
         github.event.pull_request.number }}
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
     runs-on: ubuntu-latest
     steps:
       - if: ${{ inputs.okf-version == '' }}

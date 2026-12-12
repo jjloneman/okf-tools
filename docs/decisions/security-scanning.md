@@ -133,11 +133,12 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 | SAST                   | 0      | 0, rising | 2         | fixed by CodeQL default setup, rising as PRs run it                                 |
 | Security-Policy        | 0      | 0         | 0         | fixed by `SECURITY.md` ([#339]), expected 10                                        |
 | Signed-Releases        | -1     | -1        | -1        | leave: the provenance is on npm, not the GitHub releases                            |
-| Token-Permissions      | 10     | 0         | 0         | fix: [#338]                                                                         |
+| Token-Permissions      | 10     | 0         | 0         | fixed by [#338], expected 10                                                        |
 | Vulnerabilities        | 10     | 0, likely | 10        | — (the Dependabot alerts [#341] fixed didn't count)                                 |
 
-- **Token-Permissions scores 0** because `okf-check.yml` declares no workflow-wide `permissions` and its comments job declares none, which Scorecard scores 0 for the whole repo[^scorecard-source].
-  - That's on purpose: the job takes the calling job's permissions (see [How okf-check.yml shows drafts on a pull request]), which as of [#329] are `contents: read`, `pull-requests: write` and `statuses: write`, no longer `contents: write`. That unblocks [#338], but doesn't settle it: declaring the two write scopes in the workflow would make every caller grant them, even one without `review-comments`, so [#338] picks between that and a separate reusable workflow for the comment.
+- **Token-Permissions scored 0** because `okf-check.yml` declared no workflow-wide `permissions` and its comments job declared none, which Scorecard scores 0 for the whole repo[^scorecard-source]; `okf-sign-off.yml`'s missing top-level block cost 0.5 more.
+  - As of [#338], both declare `permissions: {}` at the top, and the comments job declares `contents: read`, `pull-requests: write` and `statuses: write`, so every caller grants them (see [How okf-check.yml shows drafts on a pull request]).
+  - Expected 10, since Scorecard v5.7.0 charges a job-level write nothing once its workflow declares a top-level block, as all nine here do; the job-level writes in `ci.yml`, `okf-check.yml`, `okf-sign-off.yml`, `release.yml` and `sign-off.yml` keep their Security tab warnings, at no cost. The next run on `main` gives the score.
 - **Vulnerabilities scored 10, not the estimated 0**: the run found "0 existing vulnerabilities" while 22 Dependabot alerts were open on `main`, all in development dependencies; why the two differ is unchecked. [#341] fixed the alerts anyway.
 - **The published score was 3.8 out of 10**, against the 3.7 estimated by Scorecard's risk weights, though the same weights over the Published column give about 4.6; why the two differ is unchecked. Security-Policy at 10 should raise it, and [#338], SAST and Maintained more as they clear.
 - Scorecard's SARIF opens Security tab alerts for its failing checks, as jj-kit's run left 21 open across eight checks on 2026-12-11; they're left, or dismissed as "won't fix" with a link to this record.
@@ -161,7 +162,7 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 ## Links
 
 - [#336], which adds Scorecard and CodeQL.
-- [#338], which declares top-level permissions in the reusable workflows.
+- [#338], which declares top-level permissions in the reusable workflows, and the comments job's own, as the owner chose on 2026-12-12.
 - [#339], which adds the security policy, `SECURITY.md`, and turns on private vulnerability reporting.
 - [#340], which fixes what CodeQL's first run found.
 - [#341], which fixed the open Dependabot alerts.
