@@ -31,7 +31,7 @@ sources:
     resource: ../../spec/upstream.json
     title: spec/upstream.json, the pin of the spec okf-tools follows
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:04:27Z }
 ---
 
 # How okf-tools ships the spec it follows

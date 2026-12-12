@@ -26,9 +26,10 @@ sources:
   - id: version
     resource: ../../src/version.ts
     title: src/version.ts, the spec version okf-tools supports
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:04:28Z }
 verified: { by: human:jjloneman, at: 2026-12-09T22:46:26Z }
+x-okf-restamp-reason: spec/upstream.json changed
 ---
 
 # Which OKF spec okf-tools follows
