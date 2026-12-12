@@ -45,7 +45,7 @@ export type CommitStatus = {
   /**
    * What it says, under GitHub's 140-character cap.
    *
-   * @example "2 drafts wait for a sign-off or /okf leave-draft."
+   * @example "2 drafts to verify or leave with /okf leave-draft."
    */
   description: string;
 

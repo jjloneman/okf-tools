@@ -13,7 +13,7 @@ export type SignOffOptions = Record<string, never>;
  */
 export const SIGN_OFF_USAGE = `usage: okf sign-off
 
-Signs a pull request's draft records off on behalf of the person who
+Verifies a pull request's draft records on behalf of the person who
 asked, from a run of the reusable okf-sign-off.yml workflow, in one
 commit through GitHub's API, with no checkout.
 
@@ -21,37 +21,37 @@ commit through GitHub's API, with no checkout.
   request whose first line is /okf verify all, or /okf verify and
   records from the repo root split by commas.
 
-- Or by ticking the sign-off comment's checkbox in a web browser,
-  which asks for all, as the edit's sender:
-  - it finds that person's tick in the comment's edit history, at the
+- Or by checking the sign-off comment's box, which asks for all, as
+  the edit's sender:
+  - it finds that person's check in the comment's edit history, at the
     time the edit's event names, and refuses when it isn't there yet;
   - an edit that does anything else, or of another comment, does
     nothing, and the run reacts to nothing.
 
-- It signs a record only when:
+- It verifies a record only when:
   - the person has write access, and okf.signers on the default
     branch maps their login, whatever its case, to the actor they
-    sign as;
+    verify as;
   - the run started from the default branch, and is a first attempt,
     not a re-run, and a comment's sender is its author;
   - the pull request is open, and its branch is in this repo;
   - the sign-off comment from okf-check.yml's review-comments, which
-    no one but the bot ever edited, but to tick or untick its checkbox,
+    no one but the bot ever edited, but to check or uncheck its box,
     lists the record on a hidden line naming its text at the head,
     shown unbroken since before the second the run started, or the
-    command's comment was posted, or the checkbox was ticked;
+    command's comment was posted, or the box was checked;
   - all skips a record /okf leave-draft left, while naming one
-    signs it, unless it was left at or after the second they asked.
+    verifies it, unless it was left at or after the second they asked.
 
 - It refuses every other record, and says why on the pull request,
   as it does for all when the sign-off comment
-  lists nothing ready, or there's no sign-off comment;
+  marks no draft "not verified", or there's no sign-off comment;
   before the signer is checked, it only prints why, so no one else
   can make it comment.
 
-- It reads each record at the pull request's head, and signs it off as
+- It reads each record at the pull request's head, and verifies it as
   okf verify --yes would, refusing one okf verify would refuse or skip,
-  such as one already signed off, so one doesn't stop the rest.
+  such as one already verified, so one doesn't stop the rest.
 
 - It commits the rest in one commit on the pull request's branch, only
   while the branch is still at the head it read them at, as the
@@ -73,7 +73,7 @@ commit through GitHub's API, with no checkout.
 
 - Any other event, a comment that isn't a new command on a pull
   request, or an edit that doesn't leave the sign-off comment's
-  checkbox ticked, does nothing.
+  box checked, does nothing.
 
 It runs in GitHub Actions:
 
@@ -94,7 +94,7 @@ It runs in GitHub Actions:
 - A manual run's inputs are pull-request, its number, and paths, the
   records from the repo root split by commas, or all in any case.
 
-It exits 0 when it signs or leaves any record, posting the OKF drafts
+It exits 0 when it verifies or leaves any record, posting the OKF drafts
 status after a leave, or the event asks for none, and 1 otherwise.
 
 options:

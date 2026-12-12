@@ -53,7 +53,7 @@ export function readCheckboxAsk(event: unknown): Outcome<SignOffAsk> {
       value: {
         kind: "ignore",
         reason:
-          "Nothing to do: this edit doesn't leave the sign-off comment's checkbox ticked.",
+          "Nothing to do: this edit doesn't leave the sign-off comment's box checked.",
       },
     };
   }

@@ -1,6 +1,6 @@
 /*
  * The words the sign-off comment and `okf sign-off`'s comments use for a
- * record's own text, and the facts that say why a draft needs a sign-off
+ * record's own text, and the facts that say why a draft needs verifying
  * again.
  *
  * - A record's own text, such as a path, an actor or a reason, reaches the
@@ -36,10 +36,20 @@ const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
 
 /** The first line of the folded block of a draft's facts. */
 export const DETAILS_START =
-  "<details><summary>Why it needs a sign-off</summary>";
+  "<details><summary>Why it needs verifying again</summary>";
 
 /** The last line of the folded block of a draft's facts. */
 export const DETAILS_END = "</details>";
+
+/**
+ * Write the day of a time in words, as "October 2, 2026", or the time as
+ * the record wrote it, as code, when it can't be read as one.
+ */
+export function formatDay(at: string): string {
+  const time = readTime(at).toUTC().setLocale("en-US");
+
+  return time.isValid ? time.toFormat(DATE_FORMAT) : formatOwnText(at);
+}
 
 /**
  * Set a record's own text, such as an actor or a path, as code on one
@@ -224,7 +234,7 @@ function wordFacts(params: {
   const format = isSameMinute ? SECOND_FORMAT : MINUTE_FORMAT;
 
   return [
-    `- **Last sign-off:** ${formatTime({ at: signedOffAt, format })}, by ${formatOwnText(signedOffBy)}`,
+    `- **Last verified:** ${formatTime({ at: signedOffAt, format })}, by ${formatOwnText(signedOffBy)}`,
     `- **Marked as changed:** ${formatTime({ at: changedAt, format })}${by}`,
     ...(defused === undefined || defused === ""
       ? []

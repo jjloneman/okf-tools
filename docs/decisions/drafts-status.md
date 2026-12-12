@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How the OKF drafts status blocks a merge while drafts wait
-description: "With review-comments: true, okf review-comments posts an OKF drafts commit status on the pull request's head with the workflow's GITHUB_TOKEN, failure while a draft the pull request changes waits for a sign-off or /okf leave-draft, success once none does, and error when the run couldn't count, so a ruleset that requires it from GitHub Actions blocks the merge while drafts wait; /okf leave-draft posts it too, once its edit to the sign-off comment reads back with nothing waiting."
+description: "With review-comments: true, okf review-comments posts an OKF drafts commit status on the pull request's head with the workflow's GITHUB_TOKEN, failure while a draft the pull request changes waits to be verified or left with /okf leave-draft, success once none does, and error when the run couldn't count, so a ruleset that requires it from GitHub Actions blocks the merge while drafts wait; /okf leave-draft posts it too, once its edit to the sign-off comment reads back with nothing waiting."
 tags:
   - comments
   - github-actions
@@ -37,8 +37,8 @@ sources:
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:46Z }
-verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:27Z }
+verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait
@@ -56,7 +56,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
   - a draft waits while the pull request changes it, which makes it ready to sign off here; one the pull request doesn't change never counts, since it can't be signed off from the conversation;
   - a draft left as a draft with `/okf leave-draft` doesn't wait, as of [#329] the only way to leave one, unless the repo blocks drafts with `okf.drafts: block`, where it still waits, since it can't merge until it's signed off;
   - a pull request that never had a draft gets `success` too, with no comment, so a required status never waits forever;
-  - the description says what to do: "N drafts wait for a sign-off or /okf leave-draft.", or "…for a sign-off; this repo blocks drafts.".
+  - the description says what to do, as of 2026-12-12 and [#257] with the sign-off comment's one verb, "verify" (see [How okf-tools words what people read](writing.md)): "N drafts to verify or leave with /okf leave-draft.", or "N drafts to verify; this repo blocks drafts.", and "No draft is waiting to be verified." for `success`; until then it said "N drafts wait for a sign-off or /okf leave-draft.", "…for a sign-off; this repo blocks drafts." and "No draft waits for a sign-off.".
 - **It's `error` when the run couldn't count**, saying to re-run the OKF check: the pull request or its files couldn't be read, or the comment couldn't be read or written[^review-comments][^sign-off-comment-run].
   - A run whose head moved on posts nothing, since the newer run posts its own.
   - A status GitHub refuses fails the job, since a merge would otherwise wait with no word of why.
@@ -69,7 +69,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
   - it counts from the comment's lines: each ready line not left, plus the comment's `okf-unreachable` count of waiting records with no line, such as one cut for length[^sign-off-lines]; a comment with no such count, from an older okf-check, never reads as nothing waiting;
   - it reads the comment back before it posts, and posts `success` only while the comment is still at the head with nothing waiting; after a `success`, it reads once more and posts the count again when a comments run rewrote the comment meanwhile;
   - **Rejected:** having the comment run alone post the status, as [#303] left the comment to the next CI run, since a merge would then wait on a push no one needs to make.
-- **A differential test checks the comments run's count against the summary's waiting count**, and a round-trip test plans a leave from the lines the comment writes, so the run and `/okf leave-draft` count the same records.
+- **A differential test checks the comments run's count against the count in the comment's heading**, as of 2026-12-12 and [#257], where until then it was the summary's waiting count, and a round-trip test plans a leave from the lines the comment writes, so the run and `/okf leave-draft` count the same records.
 
 ## Why
 
@@ -96,6 +96,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 - [#329] — retiring the threads and thread replies, which made `/okf leave-draft` the only way to leave a draft, and adding `OKF drafts` to this repo's ruleset.
 - [#303] — `/okf leave-draft`, which first left the comment to the next CI run.
 - [#337] — the probe pull request, closed on 2026-12-11.
+- [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the status's descriptions, and the sign-off comment's heading it's checked against, with the verb "verify".
 - [#350] — a fork's pull request never getting the status, where the owner chose to document it.
 - [#302] — the sign-off comment, where the owner chose to document that a fork gets none.
 - [#338] — the comments job declaring `statuses: write` itself, so every caller grants it.
@@ -118,6 +119,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 
 [^sign-off-lines]: `src/sign-off-lines.ts`, the `left`, `blocked` and unreachable lines.
 
+[#257]: https://github.com/jjloneman/okf-tools/issues/257
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#303]: https://github.com/jjloneman/okf-tools/issues/303
 [#326]: https://github.com/jjloneman/okf-tools/issues/326

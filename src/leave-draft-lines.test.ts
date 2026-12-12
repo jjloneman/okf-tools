@@ -118,14 +118,14 @@ describe("planLineLeave", () => {
     {
       anchors: [],
       description: "a record the comment doesn't list",
-      reason: "isn't listed as ready to sign off in the sign-off comment",
+      reason: 'isn\'t marked "not verified" in the sign-off comment',
       unread: new Map<string, string>(),
     },
     {
       anchors: [anchor({ isBlocked: true, path: "kb/a.md" })],
       description: "a record in a repo that blocks drafts",
       reason:
-        "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; sign it off instead",
+        "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; verify it instead",
       unread: new Map<string, string>(),
     },
     {

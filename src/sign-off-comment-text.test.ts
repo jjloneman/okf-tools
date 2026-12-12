@@ -2,9 +2,10 @@ import fc from "fast-check";
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 
-import { DRAFT, HEAD_COMMIT, NEW_DRAFT } from "#test/review";
+import { DRAFT, FACTS, HEAD_COMMIT, NEW_DRAFT } from "#test/review";
 import { COMMENT_CASE_ARB, PULL_URL, wordCase } from "#test/sign-off-text";
 
+import type { CheckFinding } from "./check-engine.ts";
 import type { RecordState } from "./sign-off-states.ts";
 
 import { formatCheckboxLine, readTicked } from "./sign-off-checkbox.ts";
@@ -26,7 +27,7 @@ const RUN_OPTIONS = { numRuns: 300, seed: 13 };
 /** The comment's link to kb/a.md's file in the diff. */
 const LINK = `[\`kb/a.md\`](${PULL_URL}/files#diff-${createHash("sha256").update("kb/a.md").digest("hex")})`;
 
-/** The comment for many records that need a sign-off, each with facts. */
+/** The comment for many drafts changed since verified, each with facts. */
 function wordMany(count: number): string {
   const paths = Array.from(
     { length: count },
@@ -38,7 +39,7 @@ function wordMany(count: number): string {
     files: new Map(paths.map((path) => [path, "aaaa"])),
     states: paths.map((path) => ({
       blob: "aaaa",
-      isChanged: true,
+      isNew: false,
       path,
       state: "sign-off" as const,
     })),
@@ -48,21 +49,52 @@ function wordMany(count: number): string {
 /** Who left a record, and with which comment. */
 const LEFT_BY = { commentId: 9, login: "ann" };
 
-/** Two records that need a sign-off, in the diff at their blobs. */
+/** Two drafts waiting to be verified, in the diff at their blobs. */
 const READY = {
   files: new Map([
     ["kb/a.md", "aaaa"],
     ["kb/b.md", "bbbb"],
   ]),
   states: [
-    { blob: "aaaa", isChanged: false, path: "kb/a.md", state: "sign-off" },
-    { blob: "bbbb", isChanged: true, path: "kb/b.md", state: "sign-off" },
+    {
+      blob: "aaaa",
+      isNew: true,
+      path: "kb/a.md",
+      state: "sign-off",
+    },
+    {
+      blob: "bbbb",
+      isNew: false,
+      path: "kb/b.md",
+      state: "sign-off",
+    },
   ] satisfies RecordState[],
 };
 
+/**
+ * The comment for `READY` as an older okf-check worded it, before
+ * "verify" was the comment's one verb.
+ */
+const OLD_BODY = [
+  "## 📝 Draft records",
+  "",
+  `**2 draft records**, 2 waiting for a sign-off, 2 ready to sign off here, as of [\`e8da364\`](${PULL_URL}/commits/${HEAD_COMMIT}).`,
+  "",
+  `- ${LINK} · needs a sign-off.`,
+  "- `kb/b.md` · needs a new sign-off.",
+  "",
+  "**To sign off,** post this as a new comment, with nothing before it.",
+  "",
+  formatDraftLine({ blob: "aaaa", commit: HEAD_COMMIT, path: "kb/a.md" }),
+  formatDraftLine({ blob: "bbbb", commit: HEAD_COMMIT, path: "kb/b.md" }),
+  formatHeadLine(HEAD_COMMIT),
+  "<!-- okf-unreachable: 0 -->",
+  "<!-- okf-check: sign-off-comment -->",
+].join("\n");
+
 describe("rewriteLeft", () => {
   test("marks each record left, its row, and the waiting count", () => {
-    // Given - the comment for two records that need a sign-off
+    // Given - the comment for two drafts waiting to be verified
     const body = wordCase(READY);
 
     // When - one is left
@@ -78,18 +110,38 @@ describe("rewriteLeft", () => {
         states: [
           {
             blob: "aaaa",
-            isChanged: false,
+            isNew: true,
             path: "kb/a.md",
             state: "sign-off",
           },
-          { isChanged: true, left: LEFT_BY, path: "kb/b.md", state: "draft" },
+          { left: LEFT_BY, path: "kb/b.md", state: "draft" },
         ],
       })
     );
 
-    expect(rewritten).toContain(
-      `**2 draft records**, 1 waiting for a sign-off, 2 ready to sign off here,`
-    );
+    expect(rewritten?.split("\n").slice(0, 3)).toStrictEqual([
+      "## 📝 1 draft to verify",
+      "",
+      "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `OKF drafts` check fails.",
+    ]);
+  });
+
+  test("says nothing waits once every draft is left", () => {
+    // When - both drafts are left
+    const rewritten = rewriteLeft({
+      body: wordCase(READY),
+      left: new Map([
+        ["kb/a.md", LEFT_BY],
+        ["kb/b.md", LEFT_BY],
+      ]),
+    });
+
+    // Then - the heading and the line under it say so
+    expect(rewritten?.split("\n").slice(0, 3)).toStrictEqual([
+      "## 📝 Draft records",
+      "",
+      "✅ **Nothing blocks this pull request from merging.**",
+    ]);
   });
 
   test("writes what the comments job would, whichever records are left", () => {
@@ -98,10 +150,11 @@ describe("rewriteLeft", () => {
         COMMENT_CASE_ARB,
         fc.infiniteStream(fc.boolean()),
         fc.boolean(),
-        (cases, picks, hasCheckbox) => {
-          const comment = { ...cases, hasCheckbox };
+        fc.constantFrom([], ["jj"], ["jj", "ann"], ["jj", "ann", "bo"]),
+        (cases, picks, hasCheckbox, signers) => {
+          const comment = { ...cases, hasCheckbox, signers };
 
-          // Given - some of the records that need a sign-off, to leave
+          // Given - some of the drafts waiting to be verified, to leave
           const chosen = new Set(
             comment.states
               .filter((record) => record.state === "sign-off")
@@ -124,7 +177,6 @@ describe("rewriteLeft", () => {
               states: comment.states.map((record) =>
                 chosen.has(record.path)
                   ? {
-                      isChanged: record.isChanged,
                       left: LEFT_BY,
                       path: record.path,
                       state: "draft",
@@ -164,8 +216,8 @@ describe("rewriteLeft", () => {
     }
   );
 
-  test("drops a ticked checkbox once every record is left", () => {
-    // Given - the comment with its checkbox ticked
+  test("drops a checked checkbox once every record is left", () => {
+    // Given - the comment with its checkbox checked
     const body = wordCase({ ...READY, hasCheckbox: true }).replace(
       formatCheckboxLine(false),
       formatCheckboxLine(true)
@@ -180,10 +232,11 @@ describe("rewriteLeft", () => {
       ]),
     });
 
-    // Then - no checkbox, and nothing else of it
+    // Then - no checkbox, and the plain step in its place
     expect(rewritten).toBeDefined();
     expect(readTicked(rewritten ?? "")).toBeUndefined();
-    expect(rewritten).not.toContain("in one step");
+    expect(rewritten).not.toContain("**Or post a comment:**");
+    expect(rewritten).toContain("**To verify, post a comment:**");
   });
 
   test("leaves a comment alone whose checkbox step was changed", () => {
@@ -214,16 +267,18 @@ describe("rewriteLeft", () => {
     {
       body: () =>
         [
-          "✅ **Nothing is waiting for a sign-off**.",
+          "## 📝 1 draft to verify",
+          "",
+          "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `OKF drafts` check fails.",
           formatDraftLine({
-            blob: "aaaa",
+            blob: "bbbb",
             commit: HEAD_COMMIT,
-            path: "kb/a.md",
+            path: "kb/b.md",
           }),
           formatHeadLine(HEAD_COMMIT),
           "<!-- okf-unreachable: 0 -->",
         ].join("\n"),
-      description: "a comment with no summary to read the page from",
+      description: "a comment with no link to read the page from",
     },
     {
       body: () =>
@@ -235,12 +290,26 @@ describe("rewriteLeft", () => {
       description: "a comment that doesn't count the records with no line",
     },
     {
-      body: () => wordCase(READY).replace(" 2 waiting for a sign-off,", ""),
-      description: "a summary with no waiting count",
+      body: () =>
+        wordCase(READY).replace("## 📝 2 drafts to verify", "## 📝 Drafts"),
+      description: "a heading with no waiting count",
     },
     {
-      body: () => wordCase(READY).replace("needs a new sign-off", "is edited"),
+      body: () =>
+        wordCase(READY).replace("needs to verify them", "should verify them"),
+      description: "a line under the heading that isn't as the check wrote it",
+    },
+    {
+      body: () =>
+        wordCase(READY).replace(
+          "· not verified: edited in this pull request",
+          "· is edited"
+        ),
       description: "a record whose row isn't as the check wrote it",
+    },
+    {
+      body: () => OLD_BODY,
+      description: "a comment an older okf-check worded",
     },
   ])("gives nothing for $description", ({ body }) => {
     // When/Then - nothing to write
@@ -254,12 +323,17 @@ describe("readPullUrl", () => {
   test.each([
     {
       body: wordCase(READY),
-      description: "the page from a summary of drafts",
+      description: "the page from the link to the head it's as of",
       expected: PULL_URL,
     },
     {
       body: wordCase({ files: new Map(), states: [] }),
-      description: "nothing from a summary with no draft",
+      description: "nothing from a comment with no draft",
+      expected: undefined,
+    },
+    {
+      body: OLD_BODY,
+      description: "nothing from a comment an older okf-check worded",
       expected: undefined,
     },
   ])("reads $description", ({ body, expected }) => {
@@ -307,7 +381,6 @@ describe("wordSignOffComment", () => {
   test("offers no checkbox when the only ready record is cut for length", () => {
     // Given - many drafts outside the diff, then the one ready record, last
     const drafts = Array.from({ length: 800 }, (_unused, index) => ({
-      isChanged: true,
       path: `kb/draft-${String(index)}.md`,
       state: "elsewhere" as const,
     }));
@@ -319,7 +392,12 @@ describe("wordSignOffComment", () => {
       hasCheckbox: true,
       states: [
         ...drafts,
-        { blob: "aaaa", isChanged: false, path: "kb/a.md", state: "sign-off" },
+        {
+          blob: "aaaa",
+          isNew: true,
+          path: "kb/a.md",
+          state: "sign-off",
+        },
       ],
     });
 
@@ -337,7 +415,7 @@ describe("wordSignOffComment", () => {
     // When - the comment is written
     const body = wordCase({
       files: new Map([[path, "bbbb"]]),
-      states: [{ isChanged: false, left: LEFT_BY, path, state: "draft" }],
+      states: [{ left: LEFT_BY, path, state: "draft" }],
     });
     const read = readDraftLines(body);
 
@@ -347,34 +425,67 @@ describe("wordSignOffComment", () => {
   });
 
   test.each<{
-    /** What the row says. @example "needs a sign-off." */
+    /** The draft's finding, if any. @example `DRAFT` */
+    draft?: CheckFinding;
+
+    /** What the row says. @example "not verified: new in this pull request" */
     expected: string;
 
     /** The record's state. @example `{ path: "kb/a.md", … }` */
     record: RecordState;
   }>([
     {
-      expected: "needs a sign-off.",
+      expected: "not verified: new in this pull request",
       record: {
         blob: "aaaa",
-        isChanged: false,
+        isNew: true,
         path: "kb/a.md",
         state: "sign-off",
       },
     },
     {
-      expected: "needs a new sign-off.",
+      expected: "not verified: edited in this pull request",
       record: {
         blob: "aaaa",
-        isChanged: true,
+        isNew: false,
         path: "kb/a.md",
         state: "sign-off",
       },
     },
     {
-      expected: `left as a draft by \`ann\` ([comment](${PULL_URL}#issuecomment-9)). To sign it off anyway: \`/okf verify kb/a.md\`.`,
+      draft: DRAFT,
+      expected:
+        "not verified: changed since `human:a` verified it on October 2, 2026",
       record: {
-        isChanged: true,
+        blob: "aaaa",
+        isNew: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    },
+    {
+      draft: { ...DRAFT, draft: { ...FACTS, signedOffBy: "agent:okf" } },
+      expected:
+        "not verified: changed since `agent:okf` verified it on October 2, 2026",
+      record: {
+        blob: "aaaa",
+        isNew: false,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    },
+    {
+      expected: "not verified: edited in this pull request",
+      record: {
+        blob: "aaaa",
+        isNew: false,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    },
+    {
+      expected: `left as a draft by \`ann\` ([comment](${PULL_URL}#issuecomment-9)). To verify it anyway: \`/okf verify kb/a.md\`.`,
+      record: {
         left: LEFT_BY,
         path: "kb/a.md",
         state: "draft",
@@ -382,20 +493,21 @@ describe("wordSignOffComment", () => {
     },
     {
       expected:
-        "not changed by this pull request, so sign it off in a terminal: run `okf verify` and push.",
-      record: { isChanged: true, path: "kb/a.md", state: "elsewhere" },
+        "not changed by this pull request, so verify it in a terminal: run `okf verify` and push.",
+      record: { path: "kb/a.md", state: "elsewhere" },
     },
     {
       expected: "✅ no longer a draft.",
-      record: { isChanged: false, path: "kb/a.md", state: "settled" },
+      record: { path: "kb/a.md", state: "settled" },
     },
     {
       expected: "no longer in this pull request.",
-      record: { isChanged: false, path: "kb/a.md", state: "removed" },
+      record: { path: "kb/a.md", state: "removed" },
     },
-  ])("words a $record.state row: $expected", ({ expected, record }) => {
+  ])("words a $record.state row: $expected", ({ draft, expected, record }) => {
     // When - the comment for the record, in the diff
     const body = wordCase({
+      drafts: draft === undefined ? [] : [draft],
       files: new Map([["kb/a.md", "aaaa"]]),
       states: [record],
     });
@@ -405,7 +517,7 @@ describe("wordSignOffComment", () => {
   });
 
   test("folds each draft's facts under its row, indented, and none for a new one", () => {
-    // Given - a draft signed off before, then one never signed off
+    // Given - a draft verified before, then one never verified
     const drafts = [DRAFT, { ...NEW_DRAFT, path: "kb/b.md" }];
 
     // When - the comment is written
@@ -416,25 +528,37 @@ describe("wordSignOffComment", () => {
         ["kb/b.md", "bbbb"],
       ]),
       states: [
-        { blob: "aaaa", isChanged: true, path: "kb/a.md", state: "sign-off" },
-        { blob: "bbbb", isChanged: false, path: "kb/b.md", state: "sign-off" },
+        {
+          blob: "aaaa",
+          isNew: false,
+          path: "kb/a.md",
+          state: "sign-off",
+        },
+        {
+          blob: "bbbb",
+          isNew: true,
+          path: "kb/b.md",
+          state: "sign-off",
+        },
       ],
     }).split("\n");
     const row = lines.findIndex((line) =>
-      line.endsWith("needs a new sign-off.")
+      line.endsWith("verified it on October 2, 2026")
     );
 
     // Then - the block under the first row, a blank line after, then the
     // second row with none
     expect(lines.slice(row + 1, row + 9)).toStrictEqual([
-      "  <details><summary>Why it needs a sign-off</summary>",
+      "  <details><summary>Why it needs verifying again</summary>",
       "",
-      "  - **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "  - **Last verified:** October 2, 2026, 15:00 UTC, by `human:a`",
       "  - **Marked as changed:** October 3, 2026, 09:05 UTC",
       "",
       "  </details>",
       "",
-      expect.stringMatching(/^- \[`kb\/b\.md`\]\(.*\) · needs a sign-off\.$/u),
+      expect.stringMatching(
+        /^- \[`kb\/b\.md`\]\(.*\) · not verified: new in this pull request$/u
+      ),
     ]);
 
     expect(lines[row + 9]).toBe("");
@@ -449,14 +573,14 @@ describe("wordSignOffComment", () => {
     expect(wordMany(2)).toContain("<details>");
     expect(body).not.toContain("<details>");
     expect(body).not.toContain("left out for length");
-    expect(body.match(/ · needs a new sign-off\.$/gmu)).toHaveLength(200);
+    expect(body.match(/ · not verified: changed since /gmu)).toHaveLength(200);
     expect(body.match(/^<!-- okf-draft: /gmu)).toHaveLength(200);
   });
 
   test("leaves out rows once they don't fit even without blocks", () => {
     // When - the comment for more records than fit
     const body = wordMany(400);
-    const rows = body.match(/ · needs a new sign-off\.$/gmu) ?? [];
+    const rows = body.match(/ · not verified: changed since /gmu) ?? [];
 
     // Then - no block, and the rows left out counted, each kept with its line
     expect(body.length).toBeLessThanOrEqual(60_000);
@@ -470,24 +594,200 @@ describe("wordSignOffComment", () => {
   });
 });
 
+describe("wordSignOffComment's words", () => {
+  /** One new draft, waiting to be verified, in the diff. */
+  const ONE_NEW = {
+    files: new Map([["kb/a.md", "aaaa"]]),
+    states: [
+      {
+        blob: "aaaa",
+        isNew: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    ] satisfies RecordState[],
+  };
+
+  test("words one new draft, with the checkbox, for one signer", () => {
+    // When - the comment for it
+    const body = wordCase({ ...ONE_NEW, hasCheckbox: true });
+
+    // Then - the whole comment
+    expect(body).toBe(
+      [
+        "## 📝 1 draft to verify",
+        "",
+        "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `OKF drafts` check fails.",
+        "",
+        `- ${LINK} · not verified: new in this pull request`,
+        "",
+        "**Verifying says you read it and it's right.** It adds your name to the draft in a commit on this branch.",
+        "",
+        '- [ ] **Verify every draft marked "not verified"**',
+        "",
+        "**Or post a comment:**",
+        "",
+        "```text",
+        "/okf verify all",
+        "```",
+        "",
+        "**To merge it as a draft on purpose,** post this, with why on the next lines:",
+        "",
+        "```text",
+        "/okf leave-draft all",
+        "```",
+        "",
+        "- **For some drafts,** put their paths in place of `all`, split by commas.",
+        "- **In a terminal,** run `okf verify` and push.",
+        "",
+        `As of [\`e8da364\`](${PULL_URL}/commits/${HEAD_COMMIT}). Updates on each CI run.`,
+        "",
+        formatDraftLine({ blob: "aaaa", commit: HEAD_COMMIT, path: "kb/a.md" }),
+        formatHeadLine(HEAD_COMMIT),
+        "<!-- okf-unreachable: 0 -->",
+        "<!-- okf-check: sign-off-comment -->",
+      ].join("\n")
+    );
+  });
+
+  test.each([
+    {
+      description: "several signers, each as code",
+      expected:
+        "`jj`, `ann` or `bo` needs to verify them, or leave them as drafts, before this pull request can merge. Until then the `OKF drafts` check fails.",
+      isBlocked: false,
+      signers: ["jj", "ann", "bo"],
+    },
+    {
+      description: "no signer, in a terminal",
+      expected:
+        "Verify them in a terminal before this pull request can merge. Until then the `OKF drafts` check fails.",
+      isBlocked: false,
+      signers: [],
+    },
+    {
+      description: "a repo that blocks drafts",
+      expected:
+        "`jj` or `ann` needs to verify them before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so they can't merge as drafts. Until then the `OKF drafts` check fails.",
+      isBlocked: true,
+      signers: ["jj", "ann"],
+    },
+  ])(
+    "says who needs to verify, for $description",
+    ({ expected, isBlocked, signers }) => {
+      // When - the comment for two waiting drafts
+      const lines = wordCase({ ...READY, isBlocked, signers }).split("\n");
+
+      // Then - the heading counts them, and the line under it says who
+      expect(lines.slice(0, 3)).toStrictEqual([
+        "## 📝 2 drafts to verify",
+        "",
+        expected,
+      ]);
+    }
+  );
+
+  test("says a blocked draft can't merge as one, alone", () => {
+    // When - the comment for one waiting draft, in a repo that blocks them
+    const lines = wordCase({ ...ONE_NEW, isBlocked: true }).split("\n");
+
+    // Then - the line under the heading, and no way to leave it
+    expect(lines[2]).toBe(
+      "`jj` needs to verify it before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so it can't merge as a draft. Until then the `OKF drafts` check fails."
+    );
+
+    expect(lines).not.toContain("/okf leave-draft all");
+  });
+
+  test.each([
+    {
+      description: "with no signer, only the terminal",
+      expected: [
+        "**Verifying says you read it and it's right.** It adds your name to the draft in a commit on this branch.",
+        "",
+        "**To verify,** run `okf verify` in a terminal and push.",
+        "",
+      ],
+      hasCheckbox: true,
+      signers: [],
+    },
+    {
+      description: "without the checkbox, a comment to post",
+      expected: [
+        "**Verifying says you read it and it's right.** It adds your name to the draft in a commit on this branch.",
+        "",
+        "**To verify, post a comment:**",
+        "",
+      ],
+      hasCheckbox: false,
+      signers: ["jj"],
+    },
+  ])("words the steps $description", ({ expected, hasCheckbox, signers }) => {
+    // When - the comment for one waiting draft
+    const lines = wordCase({ ...ONE_NEW, hasCheckbox, signers }).split("\n");
+    const start = lines.indexOf(expected[0] ?? "");
+
+    // Then - the steps
+    expect(lines.slice(start, start + expected.length)).toStrictEqual(expected);
+  });
+
+  test("says nothing waits while a left draft is listed", () => {
+    // When - the comment for one draft, left
+    const lines = wordCase({
+      files: new Map([["kb/a.md", "aaaa"]]),
+      states: [{ left: LEFT_BY, path: "kb/a.md", state: "draft" }],
+    }).split("\n");
+
+    // Then - the heading, the line under it, and when it's as of
+    expect(lines.slice(0, 3)).toStrictEqual([
+      "## 📝 Draft records",
+      "",
+      "✅ **Nothing blocks this pull request from merging.**",
+    ]);
+
+    expect(lines).toContain(
+      `As of [\`e8da364\`](${PULL_URL}/commits/${HEAD_COMMIT}). Updates on each CI run.`
+    );
+  });
+
+  test("says nothing is left to verify once every draft is settled", () => {
+    // When - the comment for one record, no longer a draft
+    const lines = wordCase({
+      files: new Map([["kb/a.md", "aaaa"]]),
+      states: [{ path: "kb/a.md", state: "settled" }],
+    }).split("\n");
+
+    // Then - the heading and when it was checked, with no steps
+    expect(lines.slice(0, 5)).toStrictEqual([
+      "## 📝 Draft records",
+      "",
+      `✅ **Nothing to verify** at [\`e8da364\`](${PULL_URL}/commits/${HEAD_COMMIT}), checked December 9, 2026, 18:04 UTC.`,
+      "",
+      `- ${LINK} · ✅ no longer a draft.`,
+    ]);
+
+    expect(lines.join("\n")).not.toContain("Verifying says");
+  });
+});
+
 describe("dropDetails", () => {
   test("drops each folded block and the blank line after it, and nothing else", () => {
     // Given - two rows with blocks, one ending the list, and one row without
     const block = [
-      "  <details><summary>Why it needs a sign-off</summary>",
+      "  <details><summary>Why it needs verifying again</summary>",
       "",
       '  - **Reason:** "why"',
       "",
       "  </details>",
     ];
     const body = [
-      "- `kb/a.md` · needs a new sign-off.",
+      "- `kb/a.md` · not verified: changed since …",
       ...block,
       "",
-      "- `kb/b.md` · needs a sign-off.",
-      "- `kb/c.md` · needs a new sign-off.",
+      "- `kb/b.md` · not verified: new in this pull request",
+      "- `kb/c.md` · not verified: changed since …",
       ...block,
-      "**To sign off,** …",
+      "**To verify, post a comment:**",
     ].join("\n");
 
     // When - dropping them
@@ -495,10 +795,10 @@ describe("dropDetails", () => {
 
     // Then - the rows and the steps alone
     expect(dropped.split("\n")).toStrictEqual([
-      "- `kb/a.md` · needs a new sign-off.",
-      "- `kb/b.md` · needs a sign-off.",
-      "- `kb/c.md` · needs a new sign-off.",
-      "**To sign off,** …",
+      "- `kb/a.md` · not verified: changed since …",
+      "- `kb/b.md` · not verified: new in this pull request",
+      "- `kb/c.md` · not verified: changed since …",
+      "**To verify, post a comment:**",
     ]);
   });
 });

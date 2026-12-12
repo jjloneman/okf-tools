@@ -1,7 +1,7 @@
 /*
  * The `OKF drafts` commit status: whether a draft the pull request changes
- * still waits for a sign-off or a `/okf leave-draft`, which a ruleset can
- * require before a merge.
+ * still waits to be verified or left with `/okf leave-draft`, which a
+ * ruleset can require before a merge.
  *
  * - One count serves both runs that post it: the comments job counts from
  *   the record states it writes the comment from, and a leave-draft run
@@ -22,7 +22,7 @@ export type DraftsStatus = {
   /**
    * What it says, under GitHub's 140-character cap.
    *
-   * @example "2 drafts wait for a sign-off or /okf leave-draft."
+   * @example "2 drafts to verify or leave with /okf leave-draft."
    */
   description: string;
 
@@ -95,20 +95,20 @@ export function planDraftsStatus(params: {
 
   if (waiting === 0) {
     return {
-      description: "No draft waits for a sign-off.",
+      description: "No draft is waiting to be verified.",
       state: "success",
     };
   }
 
   const count =
     waiting === undefined
-      ? "Drafts wait"
-      : `${String(waiting)} ${waiting === 1 ? "draft waits" : "drafts wait"}`;
+      ? "Drafts"
+      : `${String(waiting)} ${waiting === 1 ? "draft" : "drafts"}`;
 
   return {
     description: isBlocked
-      ? `${count} for a sign-off; this repo blocks drafts.`
-      : `${count} for a sign-off or /okf leave-draft.`,
+      ? `${count} to verify; this repo blocks drafts.`
+      : `${count} to verify or leave with /okf leave-draft.`,
     state: "failure",
   };
 }

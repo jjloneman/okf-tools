@@ -24,6 +24,14 @@ export type RecordState = (
        */
       blob: string;
 
+      /**
+       * Whether the pull request adds the record, so its base doesn't hold
+       * it at its path, which the row words as new rather than edited.
+       *
+       * @example true
+       */
+      isNew: boolean;
+
       /** It needs a sign-off a comment can make. @example "sign-off" */
       state: "sign-off";
     }
@@ -50,14 +58,6 @@ export type RecordState = (
       state: "draft";
     }
 ) & {
-  /**
-   * Whether the record was signed off before and changed since, for a
-   * record that needs a sign-off.
-   *
-   * @example true
-   */
-  isChanged: boolean;
-
   /** The record, from the repo root. @example "docs/decisions/a.md" */
   path: string;
 };
@@ -108,11 +108,9 @@ export function listRecordStates(params: {
   return [...paths].sort().map((path): RecordState => {
     const finding = reported.get(path);
     const blob = files.blobs.get(path);
-    const isChanged = finding?.draft !== undefined;
 
     if (finding === undefined) {
       return {
-        isChanged,
         path,
         state:
           blob === undefined || files.removed.has(path) ? "removed" : "settled",
@@ -120,13 +118,18 @@ export function listRecordStates(params: {
     }
 
     if (blob === undefined) {
-      return { isChanged, path, state: "elsewhere" };
+      return { path, state: "elsewhere" };
     }
 
     const line = lines.get(path);
 
     return line?.left !== undefined && !isBlocked && line.blob === blob
-      ? { isChanged, left: line.left, path, state: "draft" }
-      : { blob, isChanged, path, state: "sign-off" };
+      ? { left: line.left, path, state: "draft" }
+      : {
+          blob,
+          isNew: files.added.has(path),
+          path,
+          state: "sign-off",
+        };
   });
 }

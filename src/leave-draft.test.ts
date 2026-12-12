@@ -42,13 +42,13 @@ describe("runSignOff, for /okf leave-draft", () => {
     );
 
     expect(comment.edits[0]).toContain(
-      `left as a draft by \`jj\` ([comment](${PULL_URL}#issuecomment-9)). To sign it off anyway: \`/okf verify kb/a.md\`.`
+      `left as a draft by \`jj\` ([comment](${PULL_URL}#issuecomment-9)). To verify it anyway: \`/okf verify kb/a.md\`.`
     );
 
     expect(comment.statuses).toStrictEqual([
       {
         context: "OKF drafts",
-        description: "1 draft waits for a sign-off or /okf leave-draft.",
+        description: "1 draft to verify or leave with /okf leave-draft.",
         state: "failure",
         target_url: COMMENT_PAGE,
       },
@@ -59,7 +59,7 @@ describe("runSignOff, for /okf leave-draft", () => {
     expect(HARNESS.reactions).toStrictEqual(["+1"]);
 
     expect(HARNESS.infos).toStrictEqual([
-      "Posted OKF drafts: 1 draft waits for a sign-off or /okf leave-draft.",
+      "Posted OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
       "1 left as drafts for jj, 0 not.",
     ]);
   });
@@ -69,7 +69,12 @@ describe("runSignOff, for /okf leave-draft", () => {
     const comment = liveComment({
       states: [
         ready("kb/a.md"),
-        { blob: "eeee", isChanged: false, path: "kb/b.md", state: "sign-off" },
+        {
+          blob: "eeee",
+          isNew: false,
+          path: "kb/b.md",
+          state: "sign-off",
+        },
       ],
     });
 
@@ -101,8 +106,8 @@ describe("runSignOff, for /okf leave-draft", () => {
     {
       body: () =>
         onlyA().replace(
-          "## 📝 Draft records\n",
-          `## 📝 Draft records\n\n${"x".repeat(66_000)}\n`
+          "\n**Verifying says",
+          `\n${"x".repeat(66_000)}\n\n**Verifying says`
         ),
       description: "the comment would grow past what GitHub takes",
       editAnswer: undefined,
@@ -110,7 +115,7 @@ describe("runSignOff, for /okf leave-draft", () => {
         "couldn't be marked in the sign-off comment, which would grow past what GitHub takes; leave fewer records at once.",
     },
     {
-      body: () => onlyA().replace("needs a sign-off", "needs a look"),
+      body: () => onlyA().replace("· not verified: ", "· needs a look: "),
       description: "the comment's row isn't as the check wrote it",
       editAnswer: undefined,
       reason:
@@ -146,7 +151,7 @@ describe("runSignOff, for /okf leave-draft", () => {
   test("drops the folded blocks when only they keep the edit too long", async () => {
     // Given - a block under kb/a.md's row that fills the comment
     const block = [
-      "  <details><summary>Why it needs a sign-off</summary>",
+      "  <details><summary>Why it needs verifying again</summary>",
       "",
       `  - **Reason:** "${"x".repeat(66_000)}"`,
       "",
@@ -154,7 +159,7 @@ describe("runSignOff, for /okf leave-draft", () => {
       "",
     ].join("\n");
     const body = onlyA().replace(
-      /(?<row>^- .*needs a sign-off\.$)/mu,
+      /(?<row>^- .* · not verified: .*$)/mu,
       `$<row>\n${block}`
     );
     const comment = liveComment({ body });
@@ -192,7 +197,7 @@ describe("runSignOff, for /okf leave-draft", () => {
       comment: () => liveComment({ isBlocked: true }),
       description: "a record in a repo that blocks drafts",
       reason:
-        "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; sign it off instead.",
+        "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; verify it instead.",
     },
   ])("refuses $description", async ({ comment: make, reason }) => {
     // Given - the comment
@@ -321,7 +326,12 @@ describe("runSignOff, for /okf leave-draft", () => {
     const comment = liveComment({
       states: [
         ready("kb/a.md"),
-        { blob: "eeee", isChanged: false, path: "kb/b.md", state: "sign-off" },
+        {
+          blob: "eeee",
+          isNew: false,
+          path: "kb/b.md",
+          state: "sign-off",
+        },
       ],
     });
 

@@ -42,7 +42,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
 
     expect(requests[5]?.body).toStrictEqual({
       context: "OKF drafts",
-      description: "No draft waits for a sign-off.",
+      description: "No draft is waiting to be verified.",
       state: "success",
     });
 
@@ -107,7 +107,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
       ]);
 
       expect(postedBody(requests)).toContain(
-        "**To sign off,** run `okf verify` in a terminal and push."
+        "**To verify,** run `okf verify` in a terminal and push."
       );
     }
   );

@@ -156,7 +156,7 @@ const UNREACHABLE_LINE = new RegExp(
 
 /** Why a comment from an older okf-check can't be read, as a sentence. */
 export const OLDER_COMMENT =
-  "The sign-off comment on this pull request is from an older OKF check, which doesn't list what's ready to sign off; re-run the OKF check with this release, then ask again.";
+  "The sign-off comment on this pull request is from an older OKF check, which doesn't list what's waiting to be verified; re-run the OKF check with this release, then ask again.";
 
 /**
  * Whether a login fits a `left` token, so writing it can't make the line

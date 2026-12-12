@@ -75,9 +75,9 @@ import { loadTick, MISSING_TICK, type TickRead } from "./sign-off-tick.ts";
 
 /** Why nothing was signed when every ready record was left, by how asked. */
 const ALL_LEFT = {
-  all: "Every record the sign-off comment lists as ready was left as a draft, so `all` has nothing to sign off; to sign one off anyway, name it, as in `/okf verify <path>`.",
+  all: "Every draft the sign-off comment lists was left as a draft, so `all` has nothing to verify; to verify one anyway, name it, as in `/okf verify <path>`.",
   checkbox:
-    "Every record the sign-off comment lists as ready was left as a draft, so the checkbox has nothing to sign off; to sign one off anyway, post `/okf verify <path>` naming it.",
+    "Every draft the sign-off comment lists was left as a draft, so the checkbox has nothing to verify; to verify one anyway, post `/okf verify <path>` naming it.",
 } as const;
 
 /** How a checked run ended: its exit code, and whether it did it all. */
@@ -97,7 +97,7 @@ const NO_ANCHORS: Outcome<Map<string, DraftAnchor>> = {
 
 /** How to ask again, as a clause, by how the person asked. */
 const RETRY: Readonly<Record<AskedBy["kind"], string>> = {
-  checkbox: "untick the checkbox and tick it again, or post `/okf verify all`",
+  checkbox: "uncheck the box and check it again, or post `/okf verify all`",
   comment: "post the command again",
   manual: "start a new run",
 };
@@ -392,7 +392,7 @@ async function signChecked(params: {
    */
   const config: Promise<Outcome<SignOffConfig>> =
     candidates.length === 0
-      ? Promise.resolve({ isOk: false, reason: "There's nothing to sign." })
+      ? Promise.resolve({ isOk: false, reason: "There's nothing to verify." })
       : readSignOffConfig({ client, ref: head.value.sha });
   const { failed: unread, files } = await readRecordFiles({
     client,
@@ -411,7 +411,7 @@ async function signChecked(params: {
   if (plan.sign.length === 0 && plan.refused.length === 0) {
     return refuse(
       anchors.value.size === 0
-        ? "The sign-off comment lists no record as ready to sign off, so there's nothing to sign off."
+        ? 'The sign-off comment marks no draft "not verified", so there\'s nothing to verify.'
         : ALL_LEFT[askedBy.kind === "checkbox" ? "checkbox" : "all"]
     );
   }
@@ -456,7 +456,7 @@ async function signChecked(params: {
   const refused = [...plan.refused, ...records.refused];
 
   output.info(
-    `${String(sign.length)} signed off as ${actor}${commit === undefined ? "" : ` in ${commit}`}, ${String(refused.length)} refused.`
+    `${String(sign.length)} verified as ${actor}${commit === undefined ? "" : ` in ${commit}`}, ${String(refused.length)} refused.`
   );
 
   if (refused.length > 0) {

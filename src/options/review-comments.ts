@@ -10,8 +10,8 @@ export type ReviewCommentsOptions = {
   draftsFile: string;
 
   /**
-   * Whether the sign-off comment offers the checkbox that signs off every
-   * ready record, from `--sign-off-checkbox`.
+   * Whether the sign-off comment offers the checkbox that verifies every
+   * draft marked "not verified", from `--sign-off-checkbox`.
    *
    * @example true
    */
@@ -26,27 +26,30 @@ export const REVIEW_COMMENTS_USAGE = `usage: okf review-comments [--sign-off-che
 
 Keeps one comment on the pull request's conversation that lists the
 drafts in <file>, which okf check --review-file wrote, and says how to
-sign them off.
+verify them.
 
 - It's posted once a draft the pull request changes is reported, then
   edited in place, and kept once every record is settled.
 
-- Each draft signed off before shows why it needs a sign-off again,
-  folded under its row.
+- Its heading counts the drafts to verify, and each row says why a
+  draft isn't verified: new in the pull request, edited and never
+  verified, or changed since someone verified it, with why folded
+  under its row.
 
 - It reads okf.signers from the default branch's package.json. When it
   names anyone, the comment gives /okf verify and /okf leave-draft to
   post; otherwise it says to run okf verify in a terminal.
 
 - It posts the OKF drafts commit status on the head:
-  - failure while a draft waits for a sign-off or /okf leave-draft;
+  - failure while a draft waits to be verified or left with
+    /okf leave-draft;
   - success once none does;
   - error when it couldn't read the pull request;
   - nothing when a newer push replaced the one checked, whose own run
     posts it.
 
 - With --sign-off-checkbox, the comment also offers a checkbox that
-  signs off every ready record when a signer ticks it in a web browser,
+  verifies every draft marked "not verified" when a signer checks it,
   which okf-sign-off.yml's checkbox answers.
 
 It runs in GitHub Actions:
@@ -60,8 +63,8 @@ It exits 1 when <file> can't be read or isn't a list of findings, or
 GitHub refuses the OKF drafts status, and 0 otherwise.
 
 options:
-  --sign-off-checkbox offer the checkbox that signs off every ready
-                      record
+  --sign-off-checkbox offer the checkbox that verifies every draft
+                      marked "not verified"
   --help, -h          print this help`;
 
 /** `okf review-comments`' flags, which `readCommandLine` reads. */

@@ -149,7 +149,7 @@ describe("signRecords", () => {
     {
       description: "frontmatter that isn't valid YAML",
       file: fileOf("---\ntitle: [\n---\n"),
-      reason: "can't be signed off:",
+      reason: "can't be verified:",
     },
     {
       description: "no frontmatter",
@@ -170,12 +170,12 @@ describe("signRecords", () => {
     {
       description: "a record already signed off",
       file: fileOf(verifiedRecord({ by: "human:jj", title: "A" })),
-      reason: "is already signed off by human:jj",
+      reason: "is already verified by human:jj",
     },
     {
       description: "a layout the sign-off refuses",
       file: fileOf(refusedRecord("Decision")),
-      reason: "can't be signed off:",
+      reason: "can't be verified:",
     },
   ])("refuses $description", ({ file, filePath, reason }) => {
     // When - signing it
@@ -300,7 +300,7 @@ describe("signRecords' last check", () => {
       refused: [
         {
           path: "kb/a.md",
-          reason: expect.stringContaining("can't be signed off:") as unknown,
+          reason: expect.stringContaining("can't be verified:") as unknown,
         },
       ],
     });
@@ -338,7 +338,7 @@ describe("signPlanned", () => {
     // Then - a reason, not a throw
     expect(signed).toStrictEqual({
       isOk: false,
-      reason: "Couldn't sign the records off: `socket hang up`",
+      reason: "Couldn't verify the records: `socket hang up`",
     });
   });
 });

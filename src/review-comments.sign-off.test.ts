@@ -84,45 +84,28 @@ describe("runReviewComments' sign-off comment", () => {
       STATUS_ROUTE,
     ]);
 
-    const heading = String.raw`^## 📝 Draft records\n\n`;
-    const count = String.raw`\*\*1 draft record\*\*,`;
-    const waiting = " 1 waiting for a sign-off,";
-    const ready = " 1 ready to sign off here, as of \\[`e8da364`\\]";
+    const heading = String.raw`^## 📝 1 draft to verify\n\n`;
+    const signer = "`jj` needs to verify it, or leave it as a draft,";
     const leaveAll = String.raw`[\s\S]*\/okf leave-draft all`;
-    const whoCan = String.raw`[\s\S]*\*\*Who can:\*\* `;
-    const signer = "`jj`";
-    const access = String.raw`, with write access`;
+    const asOf = "[\\s\\S]*As of \\[`e8da364`\\]";
     const marker = String.raw`[\s\S]*<!-- okf-check: sign-off-comment -->$`;
 
     expect(requests[5]?.body).toStrictEqual({
       body: expect.stringMatching(
-        new RegExp(
-          [
-            heading,
-            count,
-            waiting,
-            ready,
-            leaveAll,
-            whoCan,
-            signer,
-            access,
-            marker,
-          ].join(""),
-          "u"
-        )
+        new RegExp([heading, signer, leaveAll, asOf, marker].join(""), "u")
       ) as unknown,
     });
 
     expect(requests[6]?.body).toStrictEqual({
       context: "OKF drafts",
-      description: "1 draft waits for a sign-off or /okf leave-draft.",
+      description: "1 draft to verify or leave with /okf leave-draft.",
       state: "failure",
       target_url: "https://github.com/acme/kb/pull/5",
     });
 
     expect(infos).toStrictEqual([
       "Posted the sign-off comment.",
-      "Posted OKF drafts: 1 draft waits for a sign-off or /okf leave-draft.",
+      "Posted OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
     ]);
   });
 
@@ -189,7 +172,7 @@ describe("runReviewComments' sign-off comment", () => {
 
     const body = postedBody(requests);
 
-    expect(body).toContain("✅ **Nothing is waiting for a sign-off** at");
+    expect(body).toContain("✅ **Nothing to verify** at");
     expect(body).toContain("`kb/a.md`](");
     expect(body).toContain(") · ✅ no longer a draft.\n");
     expect(body).toContain(") · no longer in this pull request.\n");

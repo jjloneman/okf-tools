@@ -56,7 +56,7 @@ export type LineLeavePlan = {
 
 /** Why a record a repo blocks isn't left. */
 const BLOCKED =
-  "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; sign it off instead";
+  "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; verify it instead";
 
 /**
  * List the records a leave-draft run reads at the head: each named, or each
@@ -135,7 +135,7 @@ export function planLineLeave(params: {
     if (anchor === undefined) {
       refused.push({
         path,
-        reason: "isn't listed as ready to sign off in the sign-off comment",
+        reason: 'isn\'t marked "not verified" in the sign-off comment',
       });
     } else if (anchor.isBlocked === true) {
       refused.push({ path, reason: BLOCKED });

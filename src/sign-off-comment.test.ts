@@ -40,33 +40,51 @@ const COMMIT = "1234567890abcdef1234567890abcdef12345678";
 /** The fabricated record's link into the diff. */
 const LINK = `[\`kb/a.md\`](${PULL_URL}/files#diff-${createHash("sha256").update("kb/a.md").digest("hex")})`;
 
-/** The commit the summary line says its list is as of. */
-const AS_OF = `as of [\`1234567\`](${PULL_URL}/commits/${COMMIT})`;
+/** The line saying which commit the comment's list is as of. */
+const AS_OF = `As of [\`1234567\`](${PULL_URL}/commits/${COMMIT}). Updates on each CI run.`;
 
-/** The steps a comment gives when `okf.signers` names someone. */
+/** The row of kb/b.md, a draft never verified, linked into the diff. */
+const B_EDITED = new RegExp(
+  [
+    String.raw`^- \[.kb\/b\.md.\]\(.*\) · `,
+    "not verified: edited in this pull request$",
+  ].join(""),
+  "u"
+);
+
+/** What verifying says, which opens the steps, for one draft. */
+const VERIFYING =
+  "**Verifying says you read it and it's right.** It adds your name to the draft in a commit on this branch.";
+
+/** What verifying says, for several drafts. */
+const VERIFYING_SEVERAL =
+  "**Verifying says you read them and they're right.** It adds your name to each draft in a commit on this branch.";
+
+/** The steps a comment gives for one draft when `okf.signers` names someone. */
 const COMMAND_STEPS = [
-  "**To sign off,** post this as a new comment, with nothing before it. To sign off some, name them in place of `all`, split by commas, or run `okf verify` in a terminal and push.",
+  VERIFYING,
+  "",
+  "**To verify, post a comment:**",
   "",
   "```text",
   "/okf verify all",
   "```",
   "",
-  "**To leave them as drafts instead,** post this as a new comment, with why on the next lines if it helps. To leave some, name them in place of `all`, split by commas.",
+  "**To merge it as a draft on purpose,** post this, with why on the next lines:",
   "",
   "```text",
   "/okf leave-draft all",
   "```",
   "",
-  "**Who can:** `ann` and `jj`, with write access to this repo.",
-  "",
-  "Each CI run updates this comment, and so does `/okf leave-draft`, right away.",
+  "- **For some drafts,** put their paths in place of `all`, split by commas.",
+  "- **In a terminal,** run `okf verify` and push.",
 ];
 
 /** The block of the fabricated draft's facts, indented under its row. */
 const DETAILS = [
-  "  <details><summary>Why it needs a sign-off</summary>",
+  "  <details><summary>Why it needs verifying again</summary>",
   "",
-  "  - **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+  "  - **Last verified:** October 2, 2026, 15:00 UTC, by `human:a`",
   "  - **Marked as changed:** October 3, 2026, 09:05 UTC",
   "",
   "  </details>",
@@ -181,14 +199,16 @@ describe("planSignOffComment", () => {
     expect(action.kind).toBe("create");
 
     expect(bodyOf(action)).toStrictEqual([
-      "## 📝 Draft records",
+      "## 📝 1 draft to verify",
       "",
-      `**1 draft record**, 1 waiting for a sign-off, 1 ready to sign off here, ${AS_OF}.`,
+      "`ann` or `jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `OKF drafts` check fails.",
       "",
-      `- ${LINK} · needs a new sign-off.`,
+      `- ${LINK} · not verified: changed since \`human:a\` verified it on October 2, 2026`,
       ...DETAILS,
       "",
       ...COMMAND_STEPS,
+      "",
+      AS_OF,
       "",
       A_LINE,
       HEAD_LINE,
@@ -209,13 +229,19 @@ describe("planSignOffComment", () => {
     });
 
     // Then - the terminal step
-    expect(bodyOf(action).slice(2, 9)).toStrictEqual([
-      `**2 draft records**, 2 waiting for a sign-off, 2 ready to sign off here, ${AS_OF}.`,
+    expect(bodyOf(action).slice(0, 13)).toStrictEqual([
+      "## 📝 2 drafts to verify",
       "",
-      `- ${LINK} · needs a sign-off.`,
-      expect.stringMatching(/^- \[`kb\/b\.md`\]\(.*\) · needs a sign-off\.$/u),
+      "Verify them in a terminal before this pull request can merge. Until then the `OKF drafts` check fails.",
       "",
-      "**To sign off,** run `okf verify` in a terminal and push. Each CI run updates this comment.",
+      `- ${LINK} · not verified: edited in this pull request`,
+      expect.stringMatching(B_EDITED),
+      "",
+      VERIFYING_SEVERAL,
+      "",
+      "**To verify,** run `okf verify` in a terminal and push.",
+      "",
+      AS_OF,
       "",
     ]);
   });
@@ -252,21 +278,19 @@ describe("planSignOffComment", () => {
       signers: [],
     });
 
-    // Then - both need a sign-off, and the steps say why
-    expect(bodyOf(action).slice(2, 11)).toStrictEqual([
-      `**2 draft records**, 2 waiting for a sign-off, 2 ready to sign off here, ${AS_OF}.`,
+    // Then - both wait to be verified, and the line under the heading says
+    // why
+    expect(bodyOf(action).slice(0, 6)).toStrictEqual([
+      "## 📝 2 drafts to verify",
       "",
-      `- ${LINK} · needs a sign-off.`,
-      expect.stringMatching(/^- \[`kb\/b\.md`\]\(.*\) · needs a sign-off\.$/u),
+      "Verify them in a terminal before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so they can't merge as drafts. Until then the `OKF drafts` check fails.",
       "",
-      "**To sign off,** run `okf verify` in a terminal and push. Each CI run updates this comment.",
-      "",
-      "This repo blocks drafts with `okf.drafts: block`, so these records can't merge as drafts.",
-      "",
+      `- ${LINK} · not verified: edited in this pull request`,
+      expect.stringMatching(B_EDITED),
     ]);
   });
 
-  test("lists what can't be signed off from the conversation, without steps", () => {
+  test("lists what can't be verified from the conversation, without steps", () => {
     // When - a draft outside the diff, on a comment an earlier run posted
     const action = plan({
       drafts: [{ ...NEW_DRAFT, path: "kb/z.md" }],
@@ -277,9 +301,11 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 Draft records",
       "",
-      `**1 draft record**, 0 waiting for a sign-off, 0 ready to sign off here, ${AS_OF}.`,
+      "✅ **Nothing blocks this pull request from merging.**",
       "",
-      "- `kb/z.md` · not changed by this pull request, so sign it off in a terminal: run `okf verify` and push.",
+      "- `kb/z.md` · not changed by this pull request, so verify it in a terminal: run `okf verify` and push.",
+      "",
+      AS_OF,
       "",
       HEAD_LINE,
       UNREACHABLE_LINE,
@@ -288,7 +314,7 @@ describe("planSignOffComment", () => {
   });
 
   test("says when nothing is waiting any more, keeping the rows", () => {
-    // Given - the comment's lines for the record, now signed off, and one
+    // Given - the comment's lines for the record, now verified, and one
     // removed
     const body = [
       "Draft records.",
@@ -312,7 +338,7 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 Draft records",
       "",
-      `✅ **Nothing is waiting for a sign-off** at [\`1234567\`](${PULL_URL}/commits/${COMMIT}), checked December 9, 2026, 18:04 UTC.`,
+      `✅ **Nothing to verify** at [\`1234567\`](${PULL_URL}/commits/${COMMIT}), checked December 9, 2026, 18:04 UTC.`,
       "",
       `- ${LINK} · ✅ no longer a draft.`,
       "- `kb/gone.md` · no longer in this pull request.",
@@ -351,12 +377,12 @@ describe("planSignOffComment", () => {
   });
 
   test("edits a row whose path reads like when it was checked", () => {
-    // Given - the comment for a record never signed off
+    // Given - the comment for a record never verified
     const path = "kb/has checked x.md";
     const parts = { files: changed([[path, BLOB]]) };
     const earlier = plan({ ...parts, drafts: [{ ...NEW_DRAFT, path }] });
 
-    // When - the record now needs a new sign-off
+    // When - the record now needs verifying again
     const action = plan({
       ...parts,
       drafts: [{ ...DRAFT, path }],
@@ -367,7 +393,7 @@ describe("planSignOffComment", () => {
     expect(action.kind).toBe("update");
 
     expect(bodyOf(action)).toContainEqual(
-      expect.stringContaining("needs a new sign-off")
+      expect.stringContaining("not verified: changed since")
     );
   });
 
@@ -509,7 +535,7 @@ describe("planSignOffComment's left lines", () => {
 
     expect(lines).toContainEqual(
       expect.stringContaining(
-        `· left as a draft by \`ann\` ([comment](${PULL_URL}#issuecomment-7)). To sign it off anyway: \`/okf verify kb/a.md\`.`
+        `· left as a draft by \`ann\` ([comment](${PULL_URL}#issuecomment-7)). To verify it anyway: \`/okf verify kb/a.md\`.`
       )
     );
   });
@@ -537,7 +563,11 @@ describe("planSignOffComment's left lines", () => {
     // Then - a new comment, the record back to waiting at the bot's commit
     expect(action.kind).toBe("replace");
     expect(lines).toContain(A_LINE);
-    expect(lines).toContain(`- ${LINK} · needs a new sign-off.`);
+
+    expect(lines).toContain(
+      `- ${LINK} · not verified: changed since \`human:a\` verified it on October 2, 2026`
+    );
+
     expect(lines.join("\n")).not.toContain(" left ann ");
   });
 });
@@ -548,7 +578,7 @@ describe("planSignOffStatus", () => {
       description: "failure while a draft needs a sign-off",
       drafts: [DRAFT],
       expected: {
-        description: "1 draft waits for a sign-off or /okf leave-draft.",
+        description: "1 draft to verify or leave with /okf leave-draft.",
         state: "failure",
       },
     },
@@ -556,7 +586,7 @@ describe("planSignOffStatus", () => {
       description: "a blocked failure for a draft that's an error",
       drafts: [{ ...DRAFT, severity: "error" as const }],
       expected: {
-        description: "1 draft waits for a sign-off; this repo blocks drafts.",
+        description: "1 draft to verify; this repo blocks drafts.",
         state: "failure",
       },
     },
@@ -564,7 +594,7 @@ describe("planSignOffStatus", () => {
       description: "success once no draft is reported",
       drafts: [],
       expected: {
-        description: "No draft waits for a sign-off.",
+        description: "No draft is waiting to be verified.",
         state: "success",
       },
     },

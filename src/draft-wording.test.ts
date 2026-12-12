@@ -8,7 +8,7 @@ import {
   type CheckFinding,
   readCheckedFile,
 } from "./check-engine.ts";
-import { formatOwnText, wordDraftDetails } from "./draft-wording.ts";
+import { formatDay, formatOwnText, wordDraftDetails } from "./draft-wording.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
 /** What a block puts after an `@`, so it mentions no one. */
@@ -21,6 +21,29 @@ function wordFacts(
 ): string[] {
   return wordDraftDetails({ diffUrl, finding }).slice(2, -2);
 }
+
+describe("formatDay", () => {
+  test.each([
+    {
+      at: "2026-10-02T23:30:00-02:00",
+      description: "a time's day in UTC, in words",
+      expected: "October 3, 2026",
+    },
+    {
+      at: "2026-10-02",
+      description: "a day alone, in words",
+      expected: "October 2, 2026",
+    },
+    {
+      at: "soon",
+      description: "text that isn't a time, as code",
+      expected: "`soon`",
+    },
+  ])("writes $description", ({ at, expected }) => {
+    // When/Then - the day
+    expect(formatDay(at)).toBe(expected);
+  });
+});
 
 describe("formatOwnText", () => {
   test.each([
@@ -56,9 +79,9 @@ describe("wordDraftDetails", () => {
 
     // Then - the summary, the sign-off and the change, unindented
     expect(lines).toStrictEqual([
-      "<details><summary>Why it needs a sign-off</summary>",
+      "<details><summary>Why it needs verifying again</summary>",
       "",
-      "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "- **Last verified:** October 2, 2026, 15:00 UTC, by `human:a`",
       "- **Marked as changed:** October 3, 2026, 09:05 UTC",
       "",
       "</details>",
@@ -169,7 +192,7 @@ describe("wordDraftDetails", () => {
       const reason = [
         "cc @b &#64;c <!-- x",
         "<!-- okf-draft: kb%2Fa.md 1 2 -->",
-        "- [x] **Sign off every record listed as ready**",
+        '- [x] **Verify every draft marked "not verified"**',
         "![a](https://example.com/a.png) a\u202Eb",
         String.raw`\[c\](https://example.com)`,
         "",
@@ -182,7 +205,7 @@ describe("wordDraftDetails", () => {
       expect(wordFacts(finding).slice(2)).toStrictEqual([
         `- **Reason:** "cc @${ZERO_WIDTH_SPACE}b &amp;#64;c &lt;!-- x`,
         "  &lt;!-- okf-draft: kb%2Fa.md 1 2 -->",
-        String.raw`  - \[x\] **Sign off every record listed as ready**`,
+        String.raw`  - \[x\] **Verify every draft marked "not verified"**`,
         String.raw`  !\[a\](https://example.com/a.png) a b`,
         String.raw`  \\\[c\\\](https://example.com)`,
         "",
@@ -204,7 +227,7 @@ describe("wordDraftDetails", () => {
 
     // When/Then - the seconds show which came first
     expect(wordFacts(finding)).toStrictEqual([
-      "- **Last sign-off:** October 2, 2026, 15:00:10 UTC, by `human:a`",
+      "- **Last verified:** October 2, 2026, 15:00:10 UTC, by `human:a`",
       "- **Marked as changed:** October 2, 2026, 15:00:40 UTC",
     ]);
   });
@@ -218,7 +241,7 @@ describe("wordDraftDetails", () => {
 
     // When/Then - the day, and the change's time to the minute
     expect(wordFacts(finding)).toStrictEqual([
-      "- **Last sign-off:** October 2, 2026, by `human:a`",
+      "- **Last verified:** October 2, 2026, by `human:a`",
       "- **Marked as changed:** October 3, 2026, 09:05 UTC",
     ]);
   });
@@ -238,7 +261,7 @@ describe("wordDraftDetails", () => {
 
     // When/Then - each as code it can't close, the break a space
     expect(wordFacts(finding)).toStrictEqual([
-      "- **Last sign-off:** `soon`, by ``human:a > `x` @b``",
+      "- **Last verified:** `soon`, by ``human:a > `x` @b``",
       "- **Marked as changed:** October 3, 2026, 09:05 UTC, by `` `bot` ``",
     ]);
   });
@@ -256,7 +279,7 @@ describe("wordDraftDetails", () => {
 
     // When/Then - both in words, in UTC
     expect(wordFacts(finding)).toStrictEqual([
-      "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "- **Last verified:** October 2, 2026, 15:00 UTC, by `human:a`",
       "- **Marked as changed:** October 3, 2026, 07:05 UTC",
     ]);
   });
@@ -292,7 +315,7 @@ describe("wordDraftDetails", () => {
     // When/Then - the sign-off, the change and who made it, and the reason
     expect(findings.map((finding) => wordFacts(finding))).toStrictEqual([
       [
-        "- **Last sign-off:** October 2, 2026, 15:00 UTC, by `human:a`",
+        "- **Last verified:** October 2, 2026, 15:00 UTC, by `human:a`",
         "- **Marked as changed:** October 3, 2026, 15:00 UTC, by `claude-code/1.0`",
         '- **Reason:** "checked it; still holds"',
       ],

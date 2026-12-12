@@ -42,12 +42,13 @@ on:
         default: false
         description: >-
           On a pull request from the same repo, keep one comment on its
-          conversation listing its drafts and how to sign them off, and post
+          conversation listing its drafts and how to verify them, and post
           the `OKF drafts` commit status on the head, `failure` while a draft
           waits, to require in a ruleset. When the default branch's
           `okf.signers` names anyone, the comment gives `/okf verify` and
           `/okf leave-draft` to post, which okf-sign-off.yml's `commands:
-          true` answers, signing only what this comment's hidden lines show.
+          true` answers, verifying only what this comment's hidden lines
+          show.
           okf-tools must be a version whose `okf review-comments` keeps the
           sign-off comment alone.
         required: false
@@ -56,10 +57,10 @@ on:
         default: false
         description: >-
           With `review-comments`, have the comment offer a checkbox that
-          signs off every record it lists as ready when a signer ticks it in
-          a web browser, as `/okf verify all` does. Turn it on only with
+          verifies every draft it marks "not verified" when a signer checks
+          it, as `/okf verify all` does. Turn it on only with
           okf-sign-off.yml's `checkbox: true` and `edited` in the caller's
-          `issue_comment` types, which answer the tick, or the box does
+          `issue_comment` types, which answer the check, or the box does
           nothing; okf-tools must be a version with `okf review-comments
           --sign-off-checkbox`.
         required: false

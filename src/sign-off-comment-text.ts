@@ -1,11 +1,16 @@
 /*
- * The text of the sign-off comment: its summary, a row per record with why
- * a draft needs a sign-off folded under it, the steps, and the hidden lines,
- * written from where each record stands.
+ * The text of the sign-off comment: its heading and what's waiting, a row
+ * per record with why a draft needs verifying again folded under it, the
+ * steps, when it's as of, and the hidden lines, written from where each
+ * record stands.
  *
  * - The comments job writes it whole; a `/okf leave-draft` run rewrites
- *   only what leaving changes, each record's line and row and the summary's
- *   waiting count, with these same writers, so the two never word it apart.
+ *   only what leaving changes, each record's line and row, the heading's
+ *   waiting count and the line under it, with these same writers, so the
+ *   two never word it apart.
+ *
+ * - A comment an older okf-check wrote, in other words, isn't rewritten:
+ *   the run says to ask again once the OKF check has written it anew.
  *
  * - Every record listed gets a line, so the next run still knows it; one no
  *   longer in the pull request names the blob `0`.
@@ -17,19 +22,33 @@
  */
 import type { DateTime } from "luxon";
 
-import { createHash } from "node:crypto";
-
 import type { CheckFinding } from "./check-engine.ts";
 import type { RecordState } from "./sign-off-states.ts";
 
 import {
   DETAILS_END,
   DETAILS_START,
-  formatOwnText,
   wordDraftDetails,
 } from "./draft-wording.ts";
 import { countLinesWaiting, countStatesWaiting } from "./drafts-status.ts";
-import { formatCheckboxLine, isCheckboxToggle } from "./sign-off-checkbox.ts";
+import { isCheckboxToggle } from "./sign-off-checkbox.ts";
+import {
+  linkDiff,
+  wordRow,
+  wordWaitingRowStart,
+} from "./sign-off-comment-rows.ts";
+import {
+  CHECKBOX_STEP,
+  COMMENT_STEP,
+  joinLogins,
+  NONE_WAITING,
+  OR_COMMENT,
+  readWaitingHeading,
+  readWaitingLogins,
+  wordHeading,
+  wordSteps,
+  wordWaiting,
+} from "./sign-off-comment-steps.ts";
 import {
   type DraftLine,
   formatDraftLine,
@@ -44,9 +63,6 @@ import { isLeftLine } from "./sign-off-plan.ts";
 /** How the comment writes the time it saw every record settled. */
 const TIME_FORMAT = "LLLL d, yyyy, HH:mm 'UTC'";
 
-/** Joins the signers' logins, as "a, b, and c". */
-const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
-
 /**
  * The most a comment's text holds before rows are left out, under GitHub's
  * cap, with room for the lines around the rows and for `/okf leave-draft`
@@ -54,35 +70,23 @@ const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
  */
 const MAX_BODY_LENGTH = 60_000;
 
-/** How the summary of a comment with drafts opens, as a pattern's source. */
-const SUMMARY_LEAD = String.raw`\*\*[0-9]+ draft records?\*\*, `;
+/** What the line that says when the comment is as of says after the link. */
+const AS_OF_TAIL = ". Updates on each CI run.";
 
-/** The summary's waiting count, which a leave-draft run rewrites. */
-const SUMMARY_WAITING = new RegExp(
-  `^(?<lead>${SUMMARY_LEAD})[0-9]+(?<tail> waiting for a sign-off, )`,
+/** The link to the head the comment is as of, as a pattern's source. */
+const AS_OF_HEAD = String.raw`\[\S+\]\((?<url>\S+)\/commits\/[0-9a-f]+\)`;
+
+/** `AS_OF_TAIL`, as a pattern's source. */
+const AS_OF_TAIL_SOURCE = String.raw`\. Updates on each CI run\.`;
+
+/** The line that says when the comment is as of, with the head's link. */
+const AS_OF_LINK = new RegExp(
+  `^As of ${AS_OF_HEAD}${AS_OF_TAIL_SOURCE}$`,
   "mu"
 );
-
-/** The summary's link to the head, whose page is the pull request's. */
-const SUMMARY_LINK = new RegExp(
-  String.raw`^${SUMMARY_LEAD}.*\]\((?<url>\S+)\/commits\/[0-9a-f]+\)\.$`,
-  "mu"
-);
-
-/** What the checkbox step says before the box. */
-const CHECKBOX_NOTE =
-  "**To sign off every ready record,** tick this box in a web browser. The GitHub mobile app can't, so post `/okf verify all` there.";
 
 /** The blob a line names for a record no longer in the pull request. */
 const REMOVED_BLOB = "0";
-
-/** The checkbox step, unticked, with the blank line before it. */
-const CHECKBOX_STEP: readonly string[] = [
-  "",
-  CHECKBOX_NOTE,
-  "",
-  formatCheckboxLine(false),
-];
 
 /** The most characters GitHub takes in a comment's text. */
 export const GITHUB_COMMENT_LIMIT = 65_536;
@@ -123,26 +127,30 @@ export function dropDetails(body: string): string {
 }
 
 /**
- * Read the pull request's page from the summary's link to the head, or
- * `undefined` when the comment has no draft to sum up.
+ * Read the pull request's page from the link to the head the comment is as
+ * of, or `undefined` when it lists no draft, or an older okf-check wrote it.
  */
 export function readPullUrl(body: string): string | undefined {
-  return SUMMARY_LINK.exec(body)?.groups?.url;
+  return AS_OF_LINK.exec(body)?.groups?.url;
 }
 
 /**
  * Rewrite a comment for records a `/okf leave-draft` run left: each one's
  * line gains its `left` token and its row says who left it, and the
- * summary's waiting count drops to match the lines.
+ * heading's waiting count, and the line under it, drop to match the lines.
  *
- * - The pull request's page is read from the summary's link to the head, so
- *   each row is matched as the run that wrote it worded it.
+ * - The pull request's page is read from the link to the head the comment
+ *   is as of, so each row is found as the run that wrote it linked it.
+ *
+ * - The signers are read back from the line under the heading, which must
+ *   be the one this module writes for the heading's count.
  *
  * @returns the new text, or `undefined` when a record's ready line or row,
- * or the summary, isn't there as this module writes them.
+ * the heading or the line under it, isn't there as this module writes them,
+ * as in a comment an older okf-check wrote.
  */
 export function rewriteLeft(params: {
-  /** The comment's text now. @example "## 📝 Draft records…" */
+  /** The comment's text now. @example "## 📝 1 draft to verify…" */
   body: string;
 
   /**
@@ -155,14 +163,32 @@ export function rewriteLeft(params: {
   const { body, left } = params;
   const read = readDraftLines(body);
   const pullUrl = readPullUrl(body);
+  const texts = body.split("\n");
 
-  if (!read.isOk || pullUrl === undefined) {
+  // The heading opens the comment, and the line under it follows a blank
+  // line; a slice reads either as empty when the text is too short.
+  const heading = texts.slice(0, 1).join("");
+  const status = texts.slice(2, 3).join("");
+  const before = readWaitingHeading(heading);
+
+  if (!read.isOk || pullUrl === undefined || before === undefined) {
+    return undefined;
+  }
+
+  const isBlocked = [...read.value.lines.values()].some(
+    (line) => line.isBlocked === true
+  );
+  const logins = readWaitingLogins({
+    isBlocked,
+    text: status,
+    waiting: before,
+  });
+
+  if (logins === false) {
     return undefined;
   }
 
   const lines = new Map(read.value.lines);
-  const replacements = new Map<string, string>();
-  const wanted: (readonly string[])[] = [];
 
   for (const [path, leftBy] of left) {
     const line = lines.get(path);
@@ -172,58 +198,45 @@ export function rewriteLeft(params: {
     }
 
     const files = new Map([[path, line.blob]]);
-    const row = (record: RecordState): string =>
-      wordRow({ files, pullUrl, record });
-    const leftLine = { ...line, left: leftBy };
-    const leftRow = row({
-      isChanged: false,
-      left: leftBy,
-      path,
-      state: "draft",
-    });
+    const start = wordWaitingRowStart({ files, path, pullUrl });
+    const lineAt = texts.indexOf(formatDraftLine(line));
+    const rowAt = texts.findIndex((text) => text.startsWith(start));
 
-    // A ready row reads the same either way but for whether it changed.
-    const rows = [false, true].map((isChanged) =>
-      row({ blob: line.blob, isChanged, path, state: "sign-off" })
-    );
+    if (lineAt === -1 || rowAt === -1) {
+      return undefined;
+    }
+
+    const leftLine = { ...line, left: leftBy };
 
     lines.set(path, leftLine);
-    replacements.set(formatDraftLine(line), formatDraftLine(leftLine));
-    wanted.push([formatDraftLine(line)], rows);
+    texts[lineAt] = formatDraftLine(leftLine);
 
-    for (const text of rows) {
-      replacements.set(text, leftRow);
-    }
+    texts[rowAt] = wordRow({
+      files,
+      pullUrl,
+      record: { left: leftBy, path, state: "draft" },
+    });
   }
 
   const waiting = countLinesWaiting({ ...read.value, lines });
-  const texts = body.split("\n");
 
-  if (
-    waiting === undefined ||
-    !SUMMARY_WAITING.test(body) ||
-    !wanted.every((options) => options.some((text) => texts.includes(text)))
-  ) {
+  if (waiting === undefined) {
     return undefined;
   }
 
-  const rewritten = texts.map((text) => replacements.get(text) ?? text);
+  texts[0] = wordHeading(waiting);
+  texts[2] = wordStatus({ isBlocked, logins, waiting });
 
-  // The checkbox goes once `/okf verify all` has nothing left to sign.
+  // The checkbox goes once `/okf verify all` has nothing left to verify.
   return (
-    [...lines.values()].every(isLeftLine) ? dropCheckbox(rewritten) : rewritten
-  )
-    .join("\n")
-    .replace(
-      SUMMARY_WAITING,
-      (_match, lead: string, tail: string) => `${lead}${String(waiting)}${tail}`
-    );
+    [...lines.values()].every(isLeftLine) ? dropCheckbox(texts) : texts
+  ).join("\n");
 }
 
 /**
- * Word the comment: a heading, where things stand, a row per record with
- * why a draft needs a sign-off folded under it, how to sign off when a
- * record needs it, the hidden lines, and the marker.
+ * Word the comment: a heading and what's waiting, a row per record with
+ * why a draft needs verifying again folded under it, how to verify when a
+ * record needs it, when it's as of, the hidden lines, and the marker.
  *
  * - Past what GitHub takes, every folded block is left out first; then
  *   records are left out, row and line together, and counted, so no line
@@ -244,9 +257,9 @@ export function wordSignOffComment(params: {
   files: ReadonlyMap<string, string>;
 
   /**
-   * Whether to offer the checkbox that signs off every record listed as
-   * ready, from `--sign-off-checkbox`; it shows only while someone can sign
-   * and `/okf verify all` would sign a record the comment lists.
+   * Whether to offer the checkbox that verifies every draft listed as not
+   * verified, from `--sign-off-checkbox`; it shows only while someone can
+   * verify and `/okf verify all` would verify a record the comment lists.
    *
    * @example true
    */
@@ -257,7 +270,7 @@ export function wordSignOffComment(params: {
 
   /**
    * The line for a record, at its blob: an `okf-draft` line for one ready
-   * to sign off or left by `/okf leave-draft`, and an `okf-listed` one
+   * to verify or left by `/okf leave-draft`, and an `okf-listed` one
    * otherwise.
    *
    * @example `({ blob, path }) => ({ blob, commit: "e8da…", path })`
@@ -279,7 +292,8 @@ export function wordSignOffComment(params: {
   const { commitId, drafts, files, hasCheckbox, isBlocked, lineFor } = params;
   const { now, pullUrl, signers, states } = params;
   const findings = new Map(drafts.map((finding) => [finding.path, finding]));
-  const canTick = hasCheckbox && signers.length > 0;
+  const logins = joinLogins(signers);
+  const canTick = hasCheckbox && logins !== undefined;
   const total = states.filter(({ state }) =>
     ["draft", "elsewhere", "sign-off"].includes(state)
   ).length;
@@ -289,12 +303,11 @@ export function wordSignOffComment(params: {
   const waiting = countStatesWaiting({ isBlocked, states });
   const at = `[\`${commitId.slice(0, 7)}\`](${pullUrl}/commits/${commitId})`;
   const time = now.toUTC().setLocale("en-US").toFormat(TIME_FORMAT);
-  const summary =
+  const status =
     total === 0
-      ? `✅ **Nothing is waiting for a sign-off** at ${at}, checked ${time}.`
-      : `**${String(total)} draft ${total === 1 ? "record" : "records"}**, ${String(waiting)} waiting for a sign-off, ${String(signable)} ready to sign off here, as of ${at}.`;
-  const steps =
-    signable === 0 ? [] : ["", ...wordSignOffSteps({ isBlocked, signers })];
+      ? `✅ **Nothing to verify** at ${at}, checked ${time}.`
+      : wordStatus({ isBlocked, logins, waiting });
+  const asOf = total === 0 ? [] : ["", `As of ${at}${AS_OF_TAIL}`];
   const records = states.map((record) => {
     const { path } = record;
     const blob = readLineBlob({ files, record });
@@ -320,7 +333,12 @@ export function wordSignOffComment(params: {
               lineFor({ blob, ...(left === undefined ? {} : { left }), path })
             ),
       record,
-      row: wordRow({ files, pullUrl, record }),
+      row: wordRow({
+        ...(finding?.draft === undefined ? {} : { draft: finding.draft }),
+        files,
+        pullUrl,
+        record,
+      }),
     };
   });
   const rowsOf = (
@@ -337,8 +355,8 @@ export function wordSignOffComment(params: {
 
     /*
      * The lines `countLinesWaiting` counts, so the two counts add up; they
-     * are also the lines `/okf verify all` signs, so the checkbox shows
-     * only while it would sign one.
+     * are also the lines `/okf verify all` verifies, so the checkbox shows
+     * only while it would verify one.
      */
     const lined = kept.filter(
       ({ line, record }) =>
@@ -346,16 +364,25 @@ export function wordSignOffComment(params: {
         isReady(record) &&
         (record.state === "sign-off" || isBlocked)
     ).length;
+    const steps =
+      signable === 0
+        ? []
+        : wordSteps({
+            hasCheckbox: canTick && lined > 0,
+            isBlocked,
+            logins,
+            signable,
+          });
 
     return [
-      "## 📝 Draft records",
+      wordHeading(waiting),
       "",
-      summary,
+      status,
       "",
       ...kept.flatMap((record) => rowsOf(record, hasDetails)),
       ...more,
-      ...(canTick && lined > 0 ? CHECKBOX_STEP : []),
       ...steps,
+      ...asOf,
       "",
       ...kept.flatMap(({ line }) => line ?? []),
       formatHeadLine(commitId),
@@ -366,13 +393,15 @@ export function wordSignOffComment(params: {
 
   /*
    * Room for the records beside the rest, its count of those left out and
-   * the checkbox as long as they can be; each row, block and line adds its
-   * line breaks.
+   * the checkbox in place of the plain step, as long as they can be; each
+   * row, block and line adds its line breaks.
    */
   const room =
     MAX_BODY_LENGTH -
     compose([], false).length -
-    (canTick ? CHECKBOX_STEP.join("\n").length + 1 : 0);
+    (canTick
+      ? CHECKBOX_STEP.join("\n").length - COMMENT_STEP.join("\n").length
+      : 0);
   const fit = (hasDetails: boolean): typeof records => {
     const kept: typeof records = [];
     let used = 0;
@@ -399,58 +428,21 @@ export function wordSignOffComment(params: {
     : compose(fit(false), false);
 }
 
-/** A comment's lines without its checkbox step, ticked or not. */
+/**
+ * A comment's lines with its checkbox step, checked or not, in place of
+ * the plain step to post a comment.
+ */
 function dropCheckbox(texts: readonly string[]): readonly string[] {
-  const start =
-    texts.indexOf(CHECKBOX_NOTE) - CHECKBOX_STEP.indexOf(CHECKBOX_NOTE);
-  const end = start + CHECKBOX_STEP.length;
+  const end = texts.indexOf(OR_COMMENT) + 1;
+  const start = end - CHECKBOX_STEP.length;
 
-  return texts.includes(CHECKBOX_NOTE) &&
+  return start >= 0 &&
     isCheckboxToggle({
       after: texts.slice(start, end).join("\n"),
       before: CHECKBOX_STEP.join("\n"),
     })
-    ? [...texts.slice(0, start), ...texts.slice(end)]
+    ? [...texts.slice(0, start), ...COMMENT_STEP, ...texts.slice(end)]
     : texts;
-}
-
-/**
- * Where a file is in the pull request's diff, or nothing when the diff
- * doesn't hold it.
- */
-function linkDiff(params: {
-  /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
-  files: ReadonlyMap<string, string>;
-
-  /** The file, from the repo root. @example "docs/a.md" */
-  path: string;
-
-  /** The pull request's page. @example "https://github.com/o/r/pull/1" */
-  pullUrl: string;
-}): string | undefined {
-  const { files, path, pullUrl } = params;
-
-  // GitHub anchors each file of a pull request's diff by its path's SHA-256.
-  const hash = createHash("sha256").update(path).digest("hex");
-
-  return files.has(path) ? `${pullUrl}/files#diff-${hash}` : undefined;
-}
-
-/** Link a record to its file in the pull request's diff, when it's there. */
-function linkRecord(params: {
-  /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
-  files: ReadonlyMap<string, string>;
-
-  /** The record. @example "docs/a.md" */
-  path: string;
-
-  /** The pull request's page. @example "https://github.com/o/r/pull/1" */
-  pullUrl: string;
-}): string {
-  const code = formatOwnText(params.path);
-  const url = linkDiff(params);
-
-  return url === undefined ? code : `[${code}](${url})`;
 }
 
 /**
@@ -473,90 +465,19 @@ function readLineBlob(params: {
   return record.state === "removed" ? REMOVED_BLOB : files.get(record.path);
 }
 
-/** Word one record's row: its path, then where it stands. */
-function wordRow(params: {
-  /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
-  files: ReadonlyMap<string, string>;
-
-  /** The pull request's page. @example "https://github.com/o/r/pull/1" */
-  pullUrl: string;
-
-  /** The record's state. @example `{ path: "docs/a.md", state: "sign-off", … }` */
-  record: RecordState;
-}): string {
-  const { files, pullUrl, record } = params;
-  const { path } = record;
-  const left =
-    record.state === "draft"
-      ? `left as a draft by ${formatOwnText(record.left.login)} ([comment](${pullUrl}#issuecomment-${String(record.left.commentId)})). To sign it off anyway: ${formatOwnText(`/okf verify ${path}`)}.`
-      : "";
-  const states: Record<RecordState["state"], string> = {
-    draft: left,
-    elsewhere:
-      "not changed by this pull request, so sign it off in a terminal: run `okf verify` and push.",
-    removed: "no longer in this pull request.",
-    settled: "✅ no longer a draft.",
-    "sign-off": record.isChanged
-      ? "needs a new sign-off."
-      : "needs a sign-off.",
-  };
-
-  return `- ${linkRecord({ files, path, pullUrl })} · ${states[record.state]}`;
-}
-
-/** Word the steps that sign the listed records off, or leave them drafts. */
-function wordSignOffSteps(params: {
+/**
+ * Word the line under the heading of a comment that lists drafts: who
+ * needs to verify the ones waiting, or that none waits.
+ */
+function wordStatus(params: {
   /** Whether the repo blocks drafts. @example false */
   isBlocked: boolean;
 
-  /** The logins in `okf.signers`. @example ["jjloneman"] */
-  signers: readonly string[];
-}): string[] {
-  const { isBlocked, signers } = params;
-  const blocked = isBlocked
-    ? [
-        "",
-        "This repo blocks drafts with `okf.drafts: block`, so these records can't merge as drafts.",
-      ]
-    : [];
+  /** The signers' logins, joined, or none. @example "`jj`" */
+  logins: string | undefined;
 
-  if (signers.length === 0) {
-    return [
-      "**To sign off,** run `okf verify` in a terminal and push. Each CI run updates this comment.",
-      ...blocked,
-    ];
-  }
-
-  const logins = LIST_FORMAT.format(
-    signers.map((login) => formatOwnText(login))
-  );
-
-  // A blocked draft can't merge as a draft, so it gets no way to leave one.
-  const leaveDraft = isBlocked
-    ? []
-    : [
-        "",
-        "**To leave them as drafts instead,** post this as a new comment, with why on the next lines if it helps. To leave some, name them in place of `all`, split by commas.",
-        "",
-        "```text",
-        "/okf leave-draft all",
-        "```",
-      ];
-  const update = isBlocked
-    ? "Each CI run updates this comment."
-    : "Each CI run updates this comment, and so does `/okf leave-draft`, right away.";
-
-  return [
-    "**To sign off,** post this as a new comment, with nothing before it. To sign off some, name them in place of `all`, split by commas, or run `okf verify` in a terminal and push.",
-    "",
-    "```text",
-    "/okf verify all",
-    "```",
-    ...leaveDraft,
-    "",
-    `**Who can:** ${logins}, with write access to this repo.`,
-    "",
-    update,
-    ...blocked,
-  ];
+  /** How many drafts wait. @example 1 */
+  waiting: number;
+}): string {
+  return params.waiting === 0 ? NONE_WAITING : wordWaiting(params);
 }

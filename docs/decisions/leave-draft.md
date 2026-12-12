@@ -21,15 +21,21 @@ sources:
   - id: sign-off-command
     resource: ../../src/sign-off-command.ts
     title: src/sign-off-command.ts, the okf sign-off command
+  - id: sign-off-comment-rows
+    resource: ../../src/sign-off-comment-rows.ts
+    title: src/sign-off-comment-rows.ts, the comment's rows
+  - id: sign-off-comment-steps
+    resource: ../../src/sign-off-comment-steps.ts
+    title: src/sign-off-comment-steps.ts, the comment's heading, the line under it and its steps
   - id: sign-off-comment-text
     resource: ../../src/sign-off-comment-text.ts
-    title: src/sign-off-comment-text.ts, the comment's rows, summary and rewrite
+    title: src/sign-off-comment-text.ts, the comment's text and its rewrite
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:47Z }
-verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T08:03:29Z }
+verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
 
 # How a record is left as a draft from GitHub
@@ -54,13 +60,14 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
   - **Rejected:** anyone with write access, since the record's row names the person as the one who decided.
 - **A comment's record is left by its line in the sign-off comment**[^leave-draft-lines], the anchor a sign-off checks since [#327], as the owner chose on [#328]: the comment is trusted, by its whole edit history, which as of [#332] allows anyone's tick of its checkbox, its line names the record's blob at the head, and the comment showed that line before the command was posted, the same second counting as after.
   - It refuses the whole run when the comment lists the drafts as of an older commit than the pull request's head, saying to try again once the OKF check on the latest commit has run, so no one leaves text they couldn't have read, and no edit lands on a list a newer run is about to replace.
-  - It refuses a record whose line says `blocked`, which the comments run writes under `okf.drafts: block`, since it can't merge as a draft: sign it off instead.
-  - It refuses a record the head no longer holds as gone, not as changed, and one the comment has no ready line for.
+  - It refuses a record whose line says `blocked`, which the comments run writes under `okf.drafts: block`, since it can't merge as a draft, saying "verify it instead", as of 2026-12-12 and [#257], in place of "sign it off instead".
+  - It refuses a record the head no longer holds as gone, not as changed, and one the comment has no ready line for, as one that "isn't marked "not verified" in the sign-off comment", as of 2026-12-12, in place of "isn't listed as ready to sign off".
   - It refuses the whole run for a login a line can't hold, so writing it never makes the line unreadable and drops the record from the count.
   - A record whose line already says `left` at its current text counts as left, with no edit, so asking twice does no harm, the reaction is still a thumbs up, and the run still posts the status.
-- **It writes `left <login> <comment ID>` on each record's line, in one edit**[^leave-draft][^sign-off-comment-text], with the writers a CI run uses: each record's row becomes "left as a draft by `<login>`", linking the command's comment, then "To sign it off anyway:" and `/okf verify <path>`, and the summary's waiting count drops to match.
-  - As of [#332], it keeps the comment's checkbox as someone left it, ticked or not, and drops it with its note once every ready line is left, as the next CI run would write it.
-  - It refuses when the comment isn't as a CI run wrote it, or when its edit would grow the comment past the 65,536 characters GitHub takes even with the folded blocks dropped, which it drops first, as of [#329], saying to leave fewer records at once.
+- **It writes `left <login> <comment ID>` on each record's line, in one edit**[^leave-draft][^sign-off-comment-text], with the writers a CI run uses: each record's row becomes "left as a draft by `<login>`", linking the command's comment, then "To verify it anyway:" and `/okf verify <path>`[^sign-off-comment-rows], and the heading's count and the line under it, which names who must verify, drop to match[^sign-off-comment-steps]; until 2026-12-12 and [#257], the row said "To sign it off anyway:", and the summary's waiting count dropped instead.
+  - It finds each waiting row by its start alone, the path then "not verified: ", the same whatever the reason, so it can mark the row without the facts the reason was worded from[^sign-off-comment-rows].
+  - As of [#332], it keeps the comment's checkbox as someone left it, checked or not, and drops it once every ready line is left, putting "To verify, post a comment:" in place of the box and "Or post a comment:", as the next CI run would write it; until 2026-12-12 the box had a note about the GitHub mobile app, dropped with it.
+  - It refuses when the comment isn't as a CI run wrote it, such as one an older okf-check wrote with a summary line in place of the heading and the line under it, as of 2026-12-12, saying to ask again once the OKF check has run again[^sign-off-comment-text], or when its edit would grow the comment past the 65,536 characters GitHub takes even with the folded blocks dropped, which it drops first, as of [#329], saying to leave fewer records at once.
   - It then reads the comment back and posts the `OKF drafts` status: `success` only while the comment is still at the head with nothing left waiting, and the count otherwise. After a `success`, it reads the comment once more, and posts the count again when a CI run rewrote it meanwhile, so a stale `success` never stands.
   - A status GitHub refuses fails the run: it reacts with a thumbs down and says on the pull request that the merge may still wait on it.
   - **Rejected:** leaving the edit to the next CI run, as [#303] first chose, since a merge blocked by the status would then wait on a push no one needs to make.
@@ -68,7 +75,7 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
 - **It commits nothing**, so it never needs the head to stay where it read it; a push meanwhile gets its own OKF check, and a push that changes a left record's text asks for it again, since its line's `left` holds only at the blob it names.
 - **Its comment and reaction follow a sign-off's**[^leave-draft]: a comment on the pull request lists what was left and what wasn't, with why, only when something wasn't; a request with no records, or both records and `all`, or `all` with no ready line, is refused in one comment; the run reacts with a thumbs up when every record asked for was left and the status posted, a thumbs down otherwise; and it exits `0` when it left any record and posted the status.
 - **`/okf verify all` passes over a record left on its line, while naming it signs it**, unless it was left at or after the second the person asked, so no one overrides a choice they couldn't have seen (see [How a record is signed off from GitHub](sign-off-from-github.md)).
-- **The sign-off comment offers `/okf leave-draft all`**, saying to name records in place of `all` to leave some, only with someone in `okf.signers` and never under `okf.drafts: block`[^sign-off-comment-text].
+- **The sign-off comment offers `/okf leave-draft all`**, as of 2026-12-12 under "To merge it as a draft on purpose," with why on the next lines, and a bullet after it saying to name drafts in place of `all` for some, only with someone in `okf.signers` and never under `okf.drafts: block`[^sign-off-comment-steps].
 
 ## Why
 
@@ -86,6 +93,7 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
 - [#303] — the issue, where the owner chose signers only, the app's token in the same job, the reply naming the person, and the sign-off comment's commit.
 - [#332] — the checkbox, whose tick the sign-off comment's trust allows, and which `/okf leave-draft` keeps or drops.
 - [#328] — the `OKF drafts` status, where the owner chose to have a comment's run write `left` on the sign-off comment's line with the job's `GITHUB_TOKEN`, edited at once.
+- [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the sign-off comment with one verb, "verify", which changed the rows and the heading a leave-draft run rewrites, and its refusals.
 - [#329] — retiring the review threads and the reply in one, so the sign-off comment's line is the only way to leave a draft, settled on 2026-12-11.
 - [#302] — the sign-off comment, which filed this.
 - [#327] — moving what a sign-off checks to the sign-off comment.
@@ -99,7 +107,11 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
 
 [^okf-sign-off-yml]: `.github/workflows/okf-sign-off.yml`, the reusable workflow.
 
-[^sign-off-comment-text]: `src/sign-off-comment-text.ts`, the comment's rows, summary and rewrite.
+[^sign-off-comment-text]: `src/sign-off-comment-text.ts`, the comment's text and its rewrite.
+
+[^sign-off-comment-rows]: `src/sign-off-comment-rows.ts`, the comment's rows.
+
+[^sign-off-comment-steps]: `src/sign-off-comment-steps.ts`, the comment's heading, the line under it and its steps.
 
 [^sign-off-command]: `src/sign-off-command.ts`, the `okf sign-off` command.
 
@@ -107,6 +119,7 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
 
 [#210]: https://github.com/jjloneman/okf-tools/issues/210
 [#226]: https://github.com/jjloneman/okf-tools/issues/226
+[#257]: https://github.com/jjloneman/okf-tools/issues/257
 [#295]: https://github.com/jjloneman/okf-tools/issues/295
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#303]: https://github.com/jjloneman/okf-tools/issues/303

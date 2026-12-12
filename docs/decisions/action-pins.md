@@ -34,8 +34,8 @@ sources:
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:47Z }
-verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:28Z }
+verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
 
 # How okf-tools pins its actions

@@ -189,7 +189,7 @@ export function onlyA(): string {
 export function ready(path: string): RecordState {
   return {
     blob: HARNESS.blob(path),
-    isChanged: false,
+    isNew: false,
     path,
     state: "sign-off",
   };

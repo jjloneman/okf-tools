@@ -28,7 +28,7 @@ const EDIT_ENV = { GITHUB_EVENT_NAME: "issue_comment" };
 
 /** What a run for an edit that doesn't tick the checkbox prints. */
 const NOT_TICKED =
-  "Nothing to do: this edit doesn't leave the sign-off comment's checkbox ticked.";
+  "Nothing to do: this edit doesn't leave the sign-off comment's box checked.";
 
 /** Run `okf sign-off` for an edit of the sign-off comment. */
 function runEdit(
@@ -204,11 +204,11 @@ describe("runSignOff, for a tick of the sign-off comment's checkbox", () => {
     expect(HARNESS.commits).toStrictEqual([]);
 
     expect(HARNESS.comments[0]).toContain(
-      "after you asked, so read it, then untick the checkbox and tick it again, or post `/okf verify all`."
+      "after you asked, so read it, then uncheck the box and check it again, or post `/okf verify all`."
     );
   });
 
-  test("says the checkbox has nothing to sign when every ready record was left", async () => {
+  test("says the checkbox has nothing to verify when every draft was left", async () => {
     // Given - the comment's one ready line left by /okf leave-draft
     const line = { blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" };
     const ready = formatDraftLine({ ...line, commit: HEAD_COMMIT });
@@ -236,7 +236,7 @@ describe("runSignOff, for a tick of the sign-off comment's checkbox", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(HARNESS.comments[0]).toContain(
-      "so the checkbox has nothing to sign off; to sign one off anyway, post `/okf verify <path>`"
+      "so the checkbox has nothing to verify; to verify one anyway, post `/okf verify <path>`"
     );
   });
 
@@ -259,7 +259,7 @@ describe("runSignOff, for a tick of the sign-off comment's checkbox", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(HARNESS.infos).toStrictEqual([
-      "Nothing to do: jj's edit of the sign-off comment doesn't tick its checkbox and change nothing else.",
+      "Nothing to do: jj's edit of the sign-off comment doesn't check its box and change nothing else.",
     ]);
 
     expect(HARNESS.commits).toStrictEqual([]);
@@ -327,7 +327,7 @@ describe("runSignOff, for a tick of the sign-off comment's checkbox", () => {
       expect(code).toBe(EXIT_CODES.failure);
 
       expect(HARNESS.comments).toStrictEqual([
-        `**OKF sign-off for \`jj\`**: refused. ${MISSING_TICK}`,
+        `**OKF verify for \`jj\`**: refused. ${MISSING_TICK}`,
       ]);
 
       expect(HARNESS.errors).toStrictEqual([MISSING_TICK]);
@@ -398,7 +398,7 @@ describe("runSignOff, for a tick of the sign-off comment's checkbox", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(HARNESS.errors).toStrictEqual([
-      "This is a re-run, which keeps the first run's sender whoever re-runs it, so untick the checkbox and tick it again, or post `/okf verify all` instead.",
+      "This is a re-run, which keeps the first run's sender whoever re-runs it, so uncheck the box and check it again, or post `/okf verify all` instead.",
     ]);
   });
 });

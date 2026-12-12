@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf-check.yml keeps a sign-off comment on the pull request
-description: "With `review-comments: true`, `okf review-comments` keeps one comment on a same-repo pull request's conversation, posted by the workflow's `GITHUB_TOKEN`, that lists each draft record with where it stands, folds under the row of one signed off before why it needs a new sign-off, and gives `/okf verify all` and `/okf leave-draft all` to post, with who can, read from `okf.signers` on the default branch, as of the commit it names, with a hidden line for each record ready to sign off that a sign-off from GitHub checks, trusted only while no one but the bot ever edited the comment but to toggle its checkbox, and replaced once someone did; it records a /okf leave-draft on the record's line, posts the OKF drafts status with it, and is the only list of drafts on the conversation, since the review thread for each draft went in 0.5.0."
+description: "With `review-comments: true`, `okf review-comments` keeps one comment on a same-repo pull request's conversation, posted by the workflow's `GITHUB_TOKEN`, that opens with how many drafts there are to verify and who must verify them, lists each draft record with where it stands and why one isn't verified, folds under the row of one verified before why it needs verifying again, and gives `/okf verify all` and `/okf leave-draft all` to post when `okf.signers` on the default branch names anyone, as of the commit it names, with a hidden line for each record ready to sign off that a sign-off from GitHub checks, trusted only while no one but the bot ever edited the comment but to toggle its checkbox, and replaced once someone did; it records a /okf leave-draft on the record's line, posts the OKF drafts status with it, and is the only list of drafts on the conversation, since the review thread for each draft went in 0.5.0."
 tags:
   - comments
   - github-actions
@@ -19,7 +19,7 @@ sources:
     title: src/github-comments.ts, the comments on the conversation
   - id: github-files
     resource: ../../src/github-files.ts
-    title: src/github-files.ts, the changed files and which are removed
+    title: src/github-files.ts, the changed files, which are added and which are removed
   - id: okf-check-yml
     resource: ../../.github/workflows/okf-check.yml
     title: .github/workflows/okf-check.yml, the reusable workflow
@@ -32,12 +32,18 @@ sources:
   - id: sign-off-comment
     resource: ../../src/sign-off-comment.ts
     title: src/sign-off-comment.ts, the comment's plan and text
+  - id: sign-off-comment-rows
+    resource: ../../src/sign-off-comment-rows.ts
+    title: src/sign-off-comment-rows.ts, the comment's rows and why each draft isn't verified
   - id: sign-off-comment-run
     resource: ../../src/sign-off-comment-run.ts
     title: src/sign-off-comment-run.ts, which posts, edits or replaces the comment
+  - id: sign-off-comment-steps
+    resource: ../../src/sign-off-comment-steps.ts
+    title: src/sign-off-comment-steps.ts, the comment's heading, the line under it and its steps
   - id: sign-off-comment-text
     resource: ../../src/sign-off-comment-text.ts
-    title: src/sign-off-comment-text.ts, the comment's rows, folded blocks, summary and lines
+    title: src/sign-off-comment-text.ts, the comment's text, its folded blocks and lines, and the leave-draft rewrite
   - id: sign-off-history
     resource: ../../src/sign-off-history.ts
     title: src/sign-off-history.ts, the trust in the comment's edit history
@@ -51,8 +57,8 @@ sources:
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:47Z }
-verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T08:03:29Z }
+verified: { by: human:jjloneman, at: 2026-12-12T08:23:28Z }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
@@ -77,14 +83,16 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
     - **Rejected:** letting the commit move to the head, which steps past the check [#317] added.
   - The rows and the lines come from one function, so no line names a record the comment doesn't list, and a record past the size cut loses both; one that comes back names the head, a limit accepted since the cut takes hundreds of records.
   - Only whole lines are read, so a record named like a line can't pass for one.
-  - The sign-off trusts the comment only while no one but the bot ever wrote it, by its whole edit history, but for anyone's edit that only ticks or unticks the checkbox, or saves the text unchanged, as of [#332] (see [How a record is signed off from GitHub](sign-off-from-github.md)). **A comment someone else edited is replaced**: the next run posts a new one, then edits the old one to say it was replaced, dropping its marker, so a failure between the two leaves the newest, trusted one for the next run to find[^sign-off-comment-run].
+  - The sign-off trusts the comment only while no one but the bot ever wrote it, by its whole edit history, but for anyone's edit that only checks or unchecks the box, or saves the text unchanged, as of [#332] (see [How a record is signed off from GitHub](sign-off-from-github.md)). **A comment someone else edited is replaced**: the next run posts a new one, then edits the old one to say it was replaced, dropping its marker, so a failure between the two leaves the newest, trusted one for the next run to find[^sign-off-comment-run].
     - The new one keeps the commits of the newest revision only the bot wrote, before the first edit by anyone else, never a line someone else wrote, passing over a revision of the bot's whose text was deleted, so an edit alone can't move a record's commit to the head; deleting the text of the bot's revisions before the edit still can, when the newest one left doesn't list the record, a limit the review of [#327] accepted, since what was deleted can't be read[^sign-off-history].
   - **Rejected:** editing an untrusted comment back, whose history would still hold the other person's edit, so no sign-off would ever trust it again.
-- **With `sign-off-checkbox: true`, it offers a checkbox that signs off every record listed as ready**, as of [#332], ticked in a web browser, which `okf-sign-off.yml`'s `checkbox` answers[^sign-off-checkbox][^sign-off-comment-text].
-  - It goes after the records' rows, before the steps, with a line saying the GitHub mobile app can't tick it, so post `/okf verify all` there instead.
+- **With `sign-off-checkbox: true`, it offers a checkbox that verifies every draft marked "not verified"**, as of [#332], which `okf-sign-off.yml`'s `checkbox` answers[^sign-off-checkbox][^sign-off-comment-steps].
+  - As of 2026-12-12 and [#257], it's labeled `Verify every draft marked "not verified"`, which points at the rows' own words, since `okf-sign-off.yml` matches the line word for word, so it can't hold a count; until then it was labeled `Sign off every record listed as ready`, which still reads as the same box, so checking it in a comment written before an upgrade keeps the comment trusted until the OKF check writes it again, though it starts no sign-off; each line keeps its own label when the trust check compares two versions, so swapping the older box for the new one, checked, is a change, not a check[^sign-off-checkbox].
+    - The new label makes the release a `minor`, the breaking change in 0.x: an older `okf-sign-off.yml` with this version never starts a job from the box, so a caller moves the workflow's pin and its `okf-version` together; and on the pull request that changes the label, the box starts no job until it merges, since `main`'s `okf-sign-off.yml` still matches the old label, so that pull request is verified in a terminal.
+  - It goes after the records' rows and the line saying what verifying does, then "Or post a comment:" and the commands, as of 2026-12-12 and [#257]; until then it went before the steps, with a line saying the GitHub mobile app can't tick it, so post `/okf verify all` there instead. The owner checked it in the GitHub mobile app on 2026-12-12, on [#359], and it signed off end to end, so that line went, and `/okf verify all` is no longer the only way to verify from a phone.
   - It shows only while someone is in `okf.signers` and the comment keeps a ready line `all` would sign, one not left by `/okf leave-draft`, unless the repo blocks drafts, so a box never shows that would sign nothing; its length counts against GitHub's limit like the steps.
-  - The OKF check always writes it unticked, so each of its runs clears a tick, the sign-off commit's included.
-  - `/okf leave-draft` keeps it as the person left it, ticked or not, and drops it once every ready line is left, matching what the next run would write.
+  - The OKF check always writes it unchecked, so each of its runs clears a check, the sign-off commit's included.
+  - `/okf leave-draft` keeps it as the person left it, checked or not, and drops it once every ready line is left, matching what the next run would write.
   - It's opt-in, apart from `review-comments`, since a caller must also add `edited` to its `issue_comment` types, or the box would do nothing.
 - **A record's line carries two tokens after its commit, as of [#328]**[^sign-off-lines]: `blocked`, under `okf.drafts: block`, and `left <login> <comment ID>`, once `/okf leave-draft` leaves it, which that run writes with the job's own `GITHUB_TOKEN`, so the comment stays the bot's alone (see [How a record is left as a draft from GitHub](leave-draft.md)).
   - A run keeps a `left` from the comment's text only while the comment is trusted and the record's blob is the same, so a push that changes the record asks again, and a replaced comment starts with none.
@@ -93,22 +101,31 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - **A comment-level line, `<!-- okf-unreachable: <n> -->`, counts the records that wait but have no line**, such as one cut for length, so `/okf leave-draft` never reads the comment as having nothing left waiting while one does.
 - **A pull request from a fork gets no comment**, as it got no review threads, since its token can't write, so its drafts are annotations alone; the owner chose on [#302] to document that rather than work around it.
 - **Each record is listed once, by path, linked to its file in the diff**, and says where it stands[^sign-off-comment][^sign-off-states]:
-  - **ready to sign off here**, "needs a sign-off", or "needs a new sign-off" for one signed off before, when the pull request changes it, at its blob at the head, and only such a record, or one left as a draft, gets a hidden line;
-    - under the row of one signed off before, a folded `<details>` block, "Why it needs a sign-off", gives its last sign-off, when it was marked as changed and by whom, the recorded reason, and each changed source linked to its diff, as of [#329], the facts its review thread gave (see [How okf-check.yml shows drafts on a pull request](review-comments.md))[^sign-off-comment-text];
-    - it doesn't read the files a record cites, which only the sign-off run compares with the commit its line names, so a record whose cited files changed since is still listed as ready, and the run then refuses it, as [#317] accepted;
-  - **left as a draft** when its line says `left` at its blob, as of [#328], naming who, linking their command, and giving `/okf verify <path>` to sign it off anyway, since `/okf verify all` skips it;
+  - **not verified**, when the pull request changes it, at its blob at the head, and only such a record, or one left as a draft, gets a hidden line; as of 2026-12-12 and [#257], the row says why, in the order it happened (see [How okf-tools words what people read](writing.md))[^sign-off-comment-rows]:
+    - "not verified: new in this pull request" when GitHub's files API lists the file as `added`[^github-files][^sign-off-states];
+    - "not verified: edited in this pull request" for one the base branch holds with no facts of an earlier sign-off, which doesn't claim it was never verified, since a record set back to draft without a re-stamp keeps its `verified` entry;
+    - "not verified: changed since `<actor>` verified it on <date>", the date in words, for one verified before, naming the actor whole, such as `human:jjloneman`, since OKF §7 makes its id an opaque string, not a GitHub login, and its `human:` scheme is what makes the sign-off human-reviewed (§5.3);
+    - until then it said "needs a sign-off", or "needs a new sign-off" for one signed off before;
+    - under the row of one signed off before, a folded `<details>` block, "Why it needs verifying again", named "Why it needs a sign-off" until 2026-12-12, gives its last sign-off, when it was marked as changed and by whom, the recorded reason, and each changed source linked to its diff, as of [#329], the facts its review thread gave (see [How okf-check.yml shows drafts on a pull request](review-comments.md))[^sign-off-comment-text];
+    - it doesn't read the files a record cites, which only the sign-off run compares with the commit its line names, so a record whose cited files changed since is still marked "not verified", and the run then refuses it, as [#317] accepted;
+  - **left as a draft** when its line says `left` at its blob, as of [#328], naming who, linking their command, and giving `/okf verify <path>` to verify it anyway, since `/okf verify all` skips it;
   - **not changed by this pull request**, so it can't be signed off from the conversation, with the terminal step: run `okf verify` and push;
   - **✅ no longer a draft**, or **no longer in this pull request**, for a record the comment's lines named and the run no longer reports, so the list shows what was done; a record is no longer in the pull request once its diff doesn't hold it, or GitHub lists it as removed, since a removed file's blob is the base branch's[^github-files].
-  - A record under `okf.drafts: block` adds that it can't merge until it's signed off.
+  - Under `okf.drafts: block`, the line under the heading adds that the repo blocks drafts, so they can't merge as drafts, as of 2026-12-12; until then a line after the steps said so[^sign-off-comment-steps].
   - A test plans `/okf verify all` from the lines of the comment a run posts, read back as a sign-off reads them, and `/okf leave-draft all` against the comment's own states, across the states a record can be in, and checks they agree, so the comment never offers a record either command would refuse at the commit it lists them at.
-  - **Its summary line says the list is as of that commit**, linked, as of 2026-12-10 and [#303]: the list is the comments job's view at that push.
-    - As of [#328], `/okf leave-draft` edits it between pushes, marking each record it leaves and dropping the summary's waiting count, with the same writers, while a record signed off since shows as it was until the next CI run.
+  - **A line says the list is as of that commit**, linked, as of 2026-12-10 and [#303]: the list is the comments job's view at that push. As of 2026-12-12 and [#257], it's its own line after the steps, "As of <commit>. Updates on each CI run.", where until then the summary line under the heading ended with it.
+    - As of [#328], `/okf leave-draft` edits it between pushes, marking each record it leaves and rewriting the heading's count and the line under it, with the same writers, while a record signed off since shows as it was until the next CI run; until 2026-12-12 it rewrote the summary's waiting count.
+    - As of 2026-12-12, it reads the pull request's page from the "As of" line's link, and the signers back from the line under the heading, and refuses a comment that isn't in this layout, such as one an older okf-check wrote, saying to ask again once the OKF check has run again[^sign-off-comment-text].
     - **Rejected:** keeping every edit to the next CI run, as [#303] chose, since the `OKF drafts` status would then block a merge until a push no one needs to make.
-- **It gives the command to post**, in a code block to copy, only when someone in `okf.signers` on the default branch could post it[^config]:
-  - `/okf verify all`, saying to name records in place of `all`, split by commas, to sign off some, or to run `okf verify` in a terminal and push;
-  - then, as of 2026-12-10, `/okf leave-draft all`, to leave them as drafts instead, with why on the next lines if it helps, and records named the same way; left out under `okf.drafts: block`, since a blocked draft can't merge as one (see [How a record is left as a draft from GitHub](leave-draft.md));
-  - **who can**, each login set as code so no one is mentioned, and that they need write access, for both commands;
-  - a last line saying the next CI run updates the comment, and `/okf leave-draft` as soon as it leaves a record;
+- **It leads with the status, then who acts, then how**, as of 2026-12-12 and [#257], reworded by the rules in `docs/writing.md` with one verb, "verify", the word the person posts and the key the record gains (see [How okf-tools words what people read](writing.md))[^sign-off-comment-steps]:
+  - a heading counting the drafts waiting, "## 📝 1 draft to verify", or "## 📝 Draft records" once none waits, in place of "## 📝 Draft records" and a summary line counting the drafts, those waiting and those ready to sign off here;
+  - under it, who must verify, each login set as code so no one is mentioned, or leave them as drafts, before the pull request can merge, and that the `OKF drafts` check fails until then, such as "`jjloneman` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `OKF drafts` check fails."; until then a **Who can** line after the commands named them, adding that they need write access, which the comment no longer says.
+- **It gives the command to post**, in a code block to copy, only when someone in `okf.signers` on the default branch could post it[^config][^sign-off-comment-steps]:
+  - after the rows, "Verifying says you read it and it's right. It adds your name to the draft in a commit on this branch.", or "you read them and they're right" and "to each draft" for more than one, as of 2026-12-12;
+  - `/okf verify all`, under "To verify, post a comment:", or "Or post a comment:" after the checkbox;
+  - then, as of 2026-12-10, `/okf leave-draft all`, as of 2026-12-12 under "To merge it as a draft on purpose," with why on the next lines; left out under `okf.drafts: block`, since a blocked draft can't merge as one (see [How a record is left as a draft from GitHub](leave-draft.md));
+  - a bullet for some drafts, their paths in place of `all`, split by commas, and one for the terminal, run `okf verify` and push;
+  - until 2026-12-12, a last line said the next CI run updates the comment, and `/okf leave-draft` as soon as it leaves a record; the "As of" line now says only the first;
   - with no one in `okf.signers`, the terminal step alone, since a command no one may post would only be refused.
   - It reads `okf.signers` at the default branch's commit, as `okf sign-off` does, never the pull request's, so a pull request can't change who the comment names.
 - **No record's own command line is given in a thread any more**: from [#302] until [#329], each review thread gave its record's `/okf verify <path>` and, as of 2026-12-10, `/okf leave-draft <path>` lines to post on the conversation, and with `thread-replies: true` a reply to post in the thread (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)); the threads went, and with them those lines.
@@ -141,6 +158,8 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#326] — removing the review thread for each draft, which made this comment what a sign-off checks.
 - [#327] — the hidden lines and the trust in the comment's edit history, settled on 2026-12-10.
 - [#332] — the checkbox, and the one edit by someone else the comment's trust allows.
+- [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the comment with one verb, "verify", a status heading, a reason on each row, and the checkbox after the rows.
+- [#359] — the scratch pull request where the owner checked the box in the GitHub mobile app on 2026-12-12.
 - [#328] — the `OKF drafts` status, the `blocked` and `left` tokens, the unreachable count, and `/okf leave-draft` editing the comment.
 - [#329] — removing the review threads, which made this comment the only list, folded `sign-off-comment` into `review-comments`, and added the folded block under each row, settled on 2026-12-11.
 - [#325] — the pull request whose threads cluttered its conversation.
@@ -148,6 +167,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [How a record is signed off from GitHub](sign-off-from-github.md) — what `/okf verify` signs.
 - [How a record is left as a draft from GitHub](leave-draft.md) — what `/okf leave-draft` leaves.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the annotations beside it, the folded block's layout, and why the threads went.
+- [How okf-tools words what people read](writing.md) — the rules the comment was reworded by.
 
 [^okf-check-yml]: `.github/workflows/okf-check.yml`, the reusable workflow.
 
@@ -157,7 +177,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 
 [^sign-off-comment-run]: `src/sign-off-comment-run.ts`, which posts, edits or replaces the comment.
 
-[^sign-off-comment-text]: `src/sign-off-comment-text.ts`, the comment's rows, folded blocks, summary and lines.
+[^sign-off-comment-text]: `src/sign-off-comment-text.ts`, the comment's text, its folded blocks and lines, and the leave-draft rewrite.
 
 [^sign-off-checkbox]: `src/sign-off-checkbox.ts`, the checkbox and the edit that only toggles it.
 
@@ -173,11 +193,16 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 
 [^github-comments]: `src/github-comments.ts`, the comments on the conversation.
 
-[^github-files]: `src/github-files.ts`, the changed files and which are removed.
+[^github-files]: `src/github-files.ts`, the changed files, which are added and which are removed.
+
+[^sign-off-comment-rows]: `src/sign-off-comment-rows.ts`, the comment's rows and why each draft isn't verified.
+
+[^sign-off-comment-steps]: `src/sign-off-comment-steps.ts`, the comment's heading, the line under it and its steps.
 
 [#207]: https://github.com/jjloneman/okf-tools/issues/207
 [#208]: https://github.com/jjloneman/okf-tools/issues/208
 [#210]: https://github.com/jjloneman/okf-tools/issues/210
+[#257]: https://github.com/jjloneman/okf-tools/issues/257
 [#295]: https://github.com/jjloneman/okf-tools/issues/295
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#303]: https://github.com/jjloneman/okf-tools/issues/303
@@ -188,3 +213,4 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#328]: https://github.com/jjloneman/okf-tools/issues/328
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#332]: https://github.com/jjloneman/okf-tools/issues/332
+[#359]: https://github.com/jjloneman/okf-tools/pull/359
