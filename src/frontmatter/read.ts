@@ -5,10 +5,10 @@
 import { DateTime } from "luxon";
 import { isNode, isScalar, isSeq } from "yaml";
 
+import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import {
   describeYamlErrors,
   ENTRY_KEYS,
-  findFenceProblem,
   findLatestIndex,
   findOwnEntry,
   type Frontmatter,
@@ -22,7 +22,6 @@ import {
   readTime,
   readTimestamp,
   resolveAlias,
-  splitFrontmatter,
   toSeconds,
 } from "./shared.ts";
 import {

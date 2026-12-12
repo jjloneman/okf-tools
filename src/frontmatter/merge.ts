@@ -20,13 +20,11 @@ import { isMap, isScalar } from "yaml";
 
 import { applyEdits, type TextEdit } from "./edit.ts";
 import { parseRecord } from "./fields.ts";
+import { findLineEnd, LF, readLineStart } from "./position.ts";
 import {
-  findLineEnd,
   FRONTMATTER_KEYS,
   type FrontmatterKey,
   isPlaced,
-  LF,
-  readLineStart,
   readNodeEnd,
   readString,
 } from "./shared.ts";

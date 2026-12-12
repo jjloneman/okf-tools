@@ -7,11 +7,11 @@ import { Document, isAlias, visit } from "yaml";
 
 import type { MigrateNote } from "./migrate-plan.ts";
 
+import { splitFrontmatter } from "./frontmatter/fence.ts";
 import {
   describeYamlErrors,
   type Frontmatter,
   parseFrontmatter,
-  splitFrontmatter,
 } from "./frontmatter/shared.ts";
 
 /** One replacement in a file's text, by position. */

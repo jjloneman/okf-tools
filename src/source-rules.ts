@@ -26,11 +26,11 @@ import {
   type RuleHit,
 } from "./check-engine.ts";
 import { readCitedSources, writeSourceResource } from "./cited-sources.ts";
+import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { isGeneratedAhead, isVerifiedAhead } from "./frontmatter/read.ts";
 import {
   parseFrontmatter,
   readTimestamp,
-  splitFrontmatter,
   toSeconds,
 } from "./frontmatter/shared.ts";
 import {

@@ -34,26 +34,27 @@ import {
 import type { Outcome } from "../outcome.ts";
 
 import { applyEdits, type RecordVerification, type TextEdit } from "./edit.ts";
+import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { findAmbiguity } from "./meaning.ts";
+import {
+  findLineEnd,
+  LF,
+  readIndent,
+  readLineBreak,
+  readLineStart,
+} from "./position.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
   describeYamlErrors,
-  findFenceProblem,
-  findLineEnd,
   findPair,
   type Frontmatter,
   FRONTMATTER_KEYS,
   isPlaced,
-  LF,
   parseFrontmatter,
   type Placed,
-  readIndent,
-  readLineBreak,
-  readLineStart,
   readNodeEnd,
   readString,
   readTimestamp,
-  splitFrontmatter,
 } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";
 
