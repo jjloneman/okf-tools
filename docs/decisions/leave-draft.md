@@ -27,9 +27,10 @@ sources:
   - id: sign-off-request
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:47Z }
 verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
+x-okf-restamp-reason: .github/workflows/okf-check.yml and okf-sign-off.yml changed
 ---
 
 # How a record is left as a draft from GitHub
