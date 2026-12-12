@@ -61,7 +61,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
   - A run whose head moved on posts nothing, since the newer run posts its own.
   - A status GitHub refuses fails the job, since a merge would otherwise wait with no word of why.
 - **It's posted with the workflow's `GITHUB_TOKEN`**, so it comes from GitHub Actions, whose integration a ruleset can require it from, and no one's own token can post as it, as probed on PR [#337] on 2026-12-11: a ruleset on a scratch branch requiring the status from GitHub Actions left the pull request mergeable with the status a `pull_request` run posted, and blocked it with the same status posted by a person's token.
-  - The comments job declares `statuses: write`, as of [#338], so every calling job grants it[^okf-check-yml]; a caller that doesn't sees the whole run fail before it starts, a breaking change (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
+  - The comments job declares `statuses: write`, as of [#338] on 2026-12-12, so every calling job grants it[^okf-check-yml]; a caller that doesn't sees the whole run fail before it starts, a breaking change (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
   - **Rejected:** the sign-off app's token, which only `okf-sign-off.yml`'s environment holds.
 - **`/okf leave-draft` posts it too, once it records the choice on the record's line in the sign-off comment**[^leave-draft], as the owner chose on [#328] (see [How a record is left as a draft from GitHub](leave-draft.md)):
   - it edits the comment and posts the status with the job's own `GITHUB_TOKEN`, as `OKF_ACTIONS_TOKEN`[^okf-sign-off-yml], so the comment stays `github-actions[bot]`'s alone and the status is GitHub Actions';

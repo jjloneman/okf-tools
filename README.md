@@ -893,7 +893,7 @@ jobs:
   - Set `okf-version` to run a version from npm instead, for a repo without pnpm or without okf-tools in its dependencies.
 - **Declare `contents: read`, `pull-requests: write` and `statuses: write` on the calling job**, as the example does, even without `review-comments`.
   - GitHub fails the whole run before it starts when a called job asks for more than its caller grants, even a job that would be skipped.
-  - The check job reads only. The comment's job, `💬 OKF sign-off comment`, asks for all three, and runs only with `review-comments`, so without it no job gets the writes.
+  - The check job reads only. The comment's job, `💬 OKF sign-off comment`, asks for all three, and runs only with `review-comments`, on a same-repo pull request, so anywhere else no job gets the writes.
 - **Its status check is named `<calling job's name> / 🩺 OKF check`**, such as `📚 OKF records / 🩺 OKF check`; a required check names it that way.
 - **Findings print as annotations** on the pull request's diff, as `okf check` does in any GitHub Actions run.
   - GitHub shows annotations only on the Files changed tab and the check's page, never on the conversation.
