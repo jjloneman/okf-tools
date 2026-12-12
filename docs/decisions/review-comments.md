@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf-check.yml shows drafts on a pull request
-description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file` and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft signed off before needs a new sign-off folded under its row, and post the `OKF drafts` status, the comments job declaring `contents: read`, `pull-requests: write` and `statuses: write`, which every caller grants; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
+description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file` and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft verified before needs verifying again folded under its row, and post the `OKF drafts` status, the comments job declaring `contents: read`, `pull-requests: write` and `statuses: write`, which every caller grants; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
 tags:
   - ci
   - comments
@@ -22,7 +22,7 @@ sources:
     title: src/draft-facts.ts, the facts T001 gives about a draft
   - id: draft-wording
     resource: ../../src/draft-wording.ts
-    title: src/draft-wording.ts, why a draft needs a sign-off, in words
+    title: src/draft-wording.ts, why a draft needs verifying again, in words
   - id: github-client
     resource: ../../src/github-client.ts
     title: src/github-client.ts, the GitHub calls
@@ -41,7 +41,7 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:46Z }
 verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
 ---
@@ -61,8 +61,8 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - With it on, the check job runs `okf check --review-file`, which writes the drafts as JSON for the comments job, and a write that fails fails the check; then the comments job, `💬 OKF sign-off comment`, runs `okf review-comments`[^okf-check-yml].
 - **`okf review-comments` keeps one sign-off comment on the conversation and posts the `OKF drafts` status on the head**[^review-comments]: the comment lists each draft with where it stands and the commands to post, and the status fails while a draft waits, which a ruleset can require (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md) and [How the OKF drafts status blocks a merge while drafts wait](drafts-status.md)).
   - A run that can't reach the pull request says why and passes, since the annotations still show each draft; a read that fails posts the status as `error`, and a run whose head moved on posts nothing, since the newer push's run posts it[^review-comments].
-- **Under each row of a draft signed off before, a folded `<details>` block, "Why it needs a sign-off"**, gives what the thread used to: its facts, as bullets with a bold lead-in, in the order they happened[^draft-wording][^sign-off-comment-text]:
-  - **Last sign-off**, with its time and who made it;
+- **Under each row of a draft signed off before, a folded `<details>` block, "Why it needs verifying again"**, gives what the thread used to: its facts, as bullets with a bold lead-in, in the order they happened[^draft-wording][^sign-off-comment-text]; as of 2026-12-12 and [#257], it and its first lead-in were renamed from "Why it needs a sign-off" and **Last sign-off**, so the comment uses one verb, "verify" (see [How okf-tools words what people read](writing.md)):
+  - **Last verified**, with its time and who made it;
   - **Marked as changed**, with `generated.at` and `generated.by`, so the two times show the change came after the sign-off;
   - **Reason**, quoting what `okf touch --reason` wrote, when there is one;
   - **Text**, when there's a base copy to compare: changed since the base branch, or unchanged, naming the cited files the branch changed, or saying that only the frontmatter changed.
@@ -116,6 +116,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [PR #162][#162] — where the owner asked for the sources to link to their diffs.
 - [#179] — a line break in a reason kept inside its bullet.
 - [#203] — the five layouts tried, and the one the folded block keeps.
+- [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 renamed the folded block and its **Last verified** lead-in.
 - [#302] — the sign-off comment.
 - [#325] — the pull request where the threads cluttered the conversation.
 - [#326] — the plan to remove the review thread for each draft, and the owner's picks.
@@ -134,7 +135,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 
 [^sign-off-comment-text]: `src/sign-off-comment-text.ts`, the comment's rows and folded blocks.
 
-[^draft-wording]: `src/draft-wording.ts`, why a draft needs a sign-off, in words.
+[^draft-wording]: `src/draft-wording.ts`, why a draft needs verifying again, in words.
 
 [^trust-rules]: `src/trust-rules.ts`, the `T` rules, which word `T001`.
 
@@ -151,6 +152,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#162]: https://github.com/jjloneman/okf-tools/pull/162
 [#179]: https://github.com/jjloneman/okf-tools/issues/179
 [#203]: https://github.com/jjloneman/okf-tools/issues/203
+[#257]: https://github.com/jjloneman/okf-tools/issues/257
 [#302]: https://github.com/jjloneman/okf-tools/issues/302
 [#325]: https://github.com/jjloneman/okf-tools/pull/325
 [#326]: https://github.com/jjloneman/okf-tools/issues/326

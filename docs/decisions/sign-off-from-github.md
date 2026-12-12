@@ -68,7 +68,7 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:47Z }
 verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
 ---
@@ -126,7 +126,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - `/okf leave-draft` doesn't check, since leaving a record as a draft signs nothing.
   - **Known limitation:** a cited file changed only on the base branch isn't seen, since the sign-off compares the head's trees, while okf-check runs on the merge checkout, where `T007` warns of it.
   - **Known limitation:** a path missing at both commits passes, as for a `resource` whose case differs from git's, as `T008` skips a path that never existed.
-  - **Known limitation:** the sign-off comment still lists as ready a record whose cited files changed, which the run then refuses.
+  - **Known limitation:** the sign-off comment still marks "not verified" a record whose cited files changed, which the run then refuses.
   - **Known limitation:** a record citing another record, or a folder holding one, is refused after a sign-off commit changes that record, until it's re-stamped, as `T007` would warn of it.
   - It doesn't match `T007`'s exceptions, such as a change to whitespace alone: any change to a cited path's object refuses the record.
   - **Rejected:** okf-check also noting the change in the comment and moving the commit itself, so the signer could read the note and ask again from a phone with no terminal. It's a new okf-check path, and each push that changed a cited file would edit the record's thread, as it was then, refusing a command pending then; the owner chose the re-stamp `T007` already asks for.
@@ -163,17 +163,18 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - **Rejected:** a reply to anyone who isn't a signer, which [#226] first planned; it would let anyone make the app comment, as the next bullet rules out.
 - **Asking with the checkbox**[^sign-off-tick][^sign-off-request][^okf-sign-off-yml], as [#332] settled on 2026-12-11:
   - With `sign-off-checkbox` in `okf-check.yml`, the sign-off comment shows the box, unticked, while someone is in `okf.signers` and it keeps a line `all` would sign (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)).
-  - GitHub's web page ticks it; the GitHub mobile app can't, as [#332] notes, so `/okf verify all` stays the way to ask from a phone.
+  - GitHub's web page checks it, and so does the GitHub mobile app: [#332] noted the app couldn't, so `/okf verify all` was the way to ask from a phone, until the owner checked the box in the app on 2026-12-12, on [#359], and it signed off end to end; as of 2026-12-12 and [#257], the comment no longer says the app can't, and `/okf verify all` is no longer the only way from a phone[^sign-off-checkbox].
   - The job's `if` starts only for a person's edit, on a pull request, of a bot's comment holding the marker and the ticked line; it's a filter, and a test checks it against the code's own line and marker.
+    - As of 2026-12-12 and [#257], that line is labeled `Verify every draft marked "not verified"`, in place of `Sign off every record listed as ready`; the older label still reads as the same box, so checking it keeps a comment written before an upgrade trusted, but starts no job until the OKF check writes the comment again[^sign-off-checkbox].
   - The edit's sender is who asked, as for a comment. `okf sign-off` reads the comment's edit history and finds that person's revision at the event's `comment.updated_at`, compared as a time, that ticks the box and changes nothing else; that revision's time is when they asked.
-    - Not there, since GitHub's history may lag the event, it refuses on the pull request once the signer is checked, saying to untick and tick again: there's no retry, since the job first installs okf-tools from npm, well after the edit.
+    - Not there, since GitHub's history may lag the event, it refuses on the pull request once the signer is checked, saying to uncheck the box and check it again, as of 2026-12-12, in place of "untick" and "tick": there's no retry, since the job first installs okf-tools from npm, well after the edit.
     - The sender's own edit at that time that changes anything else ends quietly, as does an edit of a comment but the one the OKF check keeps now; a history whose only edit at that time is someone else's is refused as not caught up.
   - It reacts to nothing, since a reaction on the bot's comment would read as the bot's own, and refuses on the pull request as a comment's run does.
-  - The box stays as the person left it until the next OKF check rewrites the comment unticked, such as the one the sign-off commit starts; a refusal leaves it ticked, and the refusal says to untick and tick again, or post `/okf verify all`.
+  - The box stays as the person left it until the next OKF check rewrites the comment unticked, such as the one the sign-off commit starts; a refusal leaves it ticked, and the refusal says to uncheck the box and check it again, or post `/okf verify all`.
   - It shares a comment's concurrency group, by pull request and sender.
   - **Rejected:** a bot unticking the box after a run, an edit that would race the OKF check's own rewrite.
   - **Rejected:** trusting any edit by a signer, which would let a signer's edit add a line, the gap the whole-history trust closes.
-- **Every record it won't sign is listed in one comment on the pull request**, with why, once the signer is checked; a run that fails the branch, re-run or signer checks only prints why, so no one else can make the app comment on any issue or pull request; a sign-off that refuses nothing posts no comment, since the commit and the sign-off comment's next update show it; one that refuses any names the commit it made. `all` when the sign-off comment lists nothing ready is refused the same way, not passed in silence.
+- **Every record it won't sign is listed in one comment on the pull request**, with why, once the signer is checked; a run that fails the branch, re-run or signer checks only prints why, so no one else can make the app comment on any issue or pull request; a sign-off that refuses nothing posts no comment, since the commit and the sign-off comment's next update show it; one that refuses any names the commit it made. `all` when the sign-off comment marks no draft "not verified" is refused the same way, not passed in silence, saying so in those words as of 2026-12-12.
 - **Only an open pull request is signed off**, so a run can't commit to a merged pull request's branch.
 - **A GitHub App's token makes the commit**[^okf-sign-off-yml], minted by `actions/create-github-app-token` with only contents and pull requests write.
   - As of [#328], the job also grants its own `GITHUB_TOKEN` `pull-requests: write` and `statuses: write`, passed as `OKF_ACTIONS_TOKEN`, which only `/okf leave-draft` uses, to edit the sign-off comment and post the `OKF drafts` status (see [How a record is left as a draft from GitHub](leave-draft.md)); a sign-off never uses it.
@@ -219,7 +220,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - Whether the GitHub mobile app can start a manual run with inputs is unchecked; the comment command covers the phone either way.
 - Every comment on an issue or pull request starts a run of the caller, whose job is skipped unless it's a command, and with `edited` in its types, so does every edit of one, the job skipped unless it ticks the sign-off comment's checkbox; a command from a known account who isn't a signer starts a job that mints the app's token, then only prints why.
 - Between a caller adding `issue_comment` and running an `okf-version` that has the command, a command does nothing: an older `okf sign-off` exits `0` for any event but `workflow_dispatch`.
-- `okf-check.yml`'s `review-comments` input, which held `sign-off-comment` until [#329], lists a pull request's drafts in one comment, with the `/okf verify` and `/okf leave-draft` lines to post and who can (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)); as of [#327], a caller of this workflow needs it, since a sign-off reads its lines.
+- `okf-check.yml`'s `review-comments` input, which held `sign-off-comment` until [#329], lists a pull request's drafts in one comment, with the `/okf verify` and `/okf leave-draft` lines to post and who needs to verify them (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)); as of [#327], a caller of this workflow needs it, since a sign-off reads its lines.
 
 ## Links
 
@@ -243,6 +244,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#327] — checking a sign-off against the sign-off comment's hidden lines and its whole edit history, which settled on 2026-12-10 what a sign-off from GitHub signs.
 - [#329] — the last part of [#326], which removed the threads, the resolved-thread veto, the replies and the relay, and folded `sign-off-comment` into `review-comments`, keeping `sign-off-checkbox` working, settled on 2026-12-11.
 - [#332] — the checkbox, which settled on 2026-12-11 the one edit a person may make to the sign-off comment.
+- [#359] — the scratch pull request where the owner checked the sign-off comment's box in the GitHub mobile app on 2026-12-12, and it signed off end to end.
 - [#328] — the `OKF drafts` status, where `all` learned to skip a record left on its line, and the job's `GITHUB_TOKEN` its two permissions.
 - [Reuse workflows] — GitHub's page on passing secrets to a reusable workflow, read on 2026-12-02.
 - [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
@@ -306,5 +308,6 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [#328]: https://github.com/jjloneman/okf-tools/issues/328
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#332]: https://github.com/jjloneman/okf-tools/issues/332
+[#359]: https://github.com/jjloneman/okf-tools/pull/359
 [Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
 [probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716
