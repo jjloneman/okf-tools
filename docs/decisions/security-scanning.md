@@ -40,8 +40,8 @@ sources:
   - id: security-md
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T03:25:46Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:42:28Z }
 verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
 ---
 
@@ -53,7 +53,7 @@ verified: { by: human:jjloneman, at: 2026-12-12T04:22:28Z }
 
 ## Decision
 
-As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^security-md], the README, the repository's settings and Scorecard's published result that day.
+As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^security-md], the README and the repository's settings, and of 2026-12-12 for Scorecard's published result.
 
 ### OpenSSF Scorecard
 
@@ -98,7 +98,7 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
   - `gh api repos/jjloneman/okf-tools/private-vulnerability-reporting` reads `{"enabled":true}`, and a `DELETE` on the same endpoint turns it off.
   - What a reporter sees at the form can't be checked signed out, since the link redirects to GitHub's login, so it's unchecked.
 - **Scorecard's Security-Policy check reads `SECURITY.md`, `.github/SECURITY.md` or `docs/SECURITY.md` in the repo**, and only with none falls back to the owner's `.github` repo[^scorecard-source].
-  - It scores 6 for a link or an email, 3 for more text than the links take, and 1 for more than one number of up to four digits or the words disclosure or vulnerability; `SECURITY.md` earns all three, as jj-kit's policy of the same shape scored 10 on 2026-12-11.
+  - It scores 6 for a link or an email, 3 for more text than the links take, and 1 for more than one number of up to four digits or the words disclosure or vulnerability; `SECURITY.md` earns all three, and scored 10 in the run at `1eb9b7f`, as jj-kit's policy of the same shape did on 2026-12-11.
 - **Rejected: an email address**, which publishes a personal address to spam and keeps reports out of GitHub's advisory workflow; the form's link earns the same points.
 - **Rejected: a policy in a `.github` profile repo**, which would cover the owner's other repos too, a separate decision; Scorecard reads the repo's own file first, and `jjloneman/.github` doesn't exist.
 - **Rejected: a record of its own**: the owner picked this section at [#339]'s plan gate, as jj-kit's record holds its policy, so the topic stays in one record.
@@ -113,7 +113,8 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 ### The Scorecard checks
 
 - **Estimated before the first run**, from jj-kit's first published result, taken on 2026-12-11 by the same Scorecard v5.7.0, and from that version's source where okf-tools differs[^scorecard-source][^scorecard-checks].
-- **The Published column is the result of the run at `4e12c14`**, read from `api.scorecard.dev` on 2026-12-11; Scorecard had first run at `a512670`, and the API keeps only the latest result.
+- **The Published column is the result of the run at `56a676c`**, published at 2026-12-12T08:52:20Z and read from `api.scorecard.dev` on 2026-12-12; Scorecard had first run at `a512670`, and the API keeps only the latest result.
+  - Security-Policy, SAST and Token-Permissions changed since the run at `4e12c14`, read on 2026-12-11, which gave them 0, 2 and 0.
 
 | Check                  | jj-kit | Estimate  | Published | Pick                                                                                |
 | ---------------------- | ------ | --------- | --------- | ----------------------------------------------------------------------------------- |
@@ -130,17 +131,20 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 | Maintained             | 0      | 0         | 0         | leave: the repo is under 90 days old until 2027-02-02                               |
 | Packaging              | -1     | -1        | -1        | leave: publishing runs inside jj-kit's `version-or-release` action                  |
 | Pinned-Dependencies    | 0      | 9         | 9         | accept: only `okf-sign-off.yml`'s `npm install` counts, an exact version it audits  |
-| SAST                   | 0      | 0, rising | 2         | fixed by CodeQL default setup, rising as PRs run it                                 |
-| Security-Policy        | 0      | 0         | 0         | fixed by `SECURITY.md` ([#339]), expected 10                                        |
+| SAST                   | 0      | 0, rising | 5         | fixed by CodeQL default setup, rising as PRs run it                                 |
+| Security-Policy        | 0      | 0         | 10        | fixed by `SECURITY.md` ([#339])                                                     |
 | Signed-Releases        | -1     | -1        | -1        | leave: the provenance is on npm, not the GitHub releases                            |
-| Token-Permissions      | 10     | 0         | 0         | fixed by [#338], expected 10                                                        |
+| Token-Permissions      | 10     | 0         | 10        | fixed by [#338]                                                                     |
 | Vulnerabilities        | 10     | 0, likely | 10        | — (the Dependabot alerts [#341] fixed didn't count)                                 |
 
-- **Token-Permissions scored 0** because `okf-check.yml` declared no workflow-wide `permissions` and its comments job declared none, which Scorecard scores 0 for the whole repo[^scorecard-source]; `okf-sign-off.yml`'s missing top-level block cost 0.5 more.
+- **Token-Permissions scored 0 before [#338]** because `okf-check.yml` declared no workflow-wide `permissions` and its comments job declared none, which Scorecard scores 0 for the whole repo[^scorecard-source]; `okf-sign-off.yml`'s missing top-level block cost 0.5 more.
   - As of [#338], on 2026-12-12, both declare `permissions: {}` at the top, and the comments job declares `contents: read`, `pull-requests: write` and `statuses: write`, so every caller grants them (see [How okf-check.yml shows drafts on a pull request]).
-  - Expected 10, since Scorecard v5.7.0 charges a job-level write nothing once its workflow declares a top-level block, as all nine here do; the job-level `contents`, `statuses` and other writes Scorecard warns on, as of its 2026-12-11 run in `ci.yml`, `okf-sign-off.yml`, `release.yml` and `sign-off.yml`, and now `okf-check.yml`'s comments job too, keep their Security tab warnings, at no cost. The next run on `main` gives the score.
-- **Vulnerabilities scored 10, not the estimated 0**: the run found "0 existing vulnerabilities" while 22 Dependabot alerts were open on `main`, all in development dependencies; why the two differ is unchecked. [#341] fixed the alerts anyway.
-- **The published score was 3.8 out of 10**, against the 3.7 estimated by Scorecard's risk weights, though the same weights over the Published column give about 4.6; why the two differ is unchecked. Security-Policy at 10 should raise it, and [#338], SAST and Maintained more as they clear.
+  - It scored 10 in the first run after [#338], at `1eb9b7f`, published at 2026-12-12T04:25:29Z, as expected, since Scorecard v5.7.0 charges a job-level write nothing once its workflow declares a top-level block, as all nine here do.
+  - The job-level writes it warns on, as of the run at `56a676c`, keep their Security tab warnings, at no cost: `statuses: write` in `ci.yml`, `okf-check.yml`'s comments job, `okf-sign-off.yml` and `sign-off.yml`, and `contents: write` in `release.yml`.
+- **Vulnerabilities scored 10, not the estimated 0**: the run at `4e12c14` found "0 existing vulnerabilities" while 22 Dependabot alerts were open on `main`, all in development dependencies; why the two differ is unchecked. [#341] fixed the alerts anyway.
+- **The published score is 6.1 out of 10**, the same at `1eb9b7f` and `56a676c`, up from 5.3 at `5701945` and 3.8 at `4e12c14`.
+  - Scorecard's risk weights over the Published column give 6.1 too; the run at `4e12c14` published 3.8 where the same weights over its column gave about 4.6, and why the two differed is unchecked.
+  - SAST and Maintained raise it more as they clear.
 - Scorecard's SARIF opens Security tab alerts for its failing checks, as jj-kit's run left 21 open across eight checks on 2026-12-11; they're left, or dismissed as "won't fix" with a link to this record.
 
 ## Why
