@@ -11,6 +11,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - **Verification is the person's call.** An agent runs `--yes` only when the person has asked it to verify those records, naming the files rather than passing `--changed` unless they asked for all of them. Never verify a record as a side effect of drafting or editing it.
 - **It never pushes and never passes `--no-verify`** to git, in either mode.
 - **Spec links are permalinks to commit `527e81a` of `open-knowledge-format/open-knowledge-format`**, the v0.3 text okf-tools follows, which the README names. Never link the spec by branch, since it has moved homes twice; a new pin changes every link at once.
+- **Read the spec's section before any change to an OKF field or its meaning, and cite it:** `okf spec --section <n>`, or `spec/SPEC.md`, the pinned text.
 
 ## 🗂️ Project layout
 
@@ -22,7 +23,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `test/` — the fixtures and helpers several test files share, each imported as `#test/<name>`.
 - `docs/decisions/` and `docs/references/` — the repo's two OKF bundles (see [Design decisions](#-design-decisions) and [References](#-references)).
 - `docs/layout.md`, `docs/workflows.md` and `docs/writing.md` — what each file holds, what each workflow does, with the rules for changing it, and how to word what people read.
-- `spec/upstream.json` — the pin: the upstream spec okf-tools supports (see [Spec watch](#-spec-watch)).
+- `spec/` — the pin, `upstream.json`, and the pinned spec's verbatim copy, `SPEC.md`, with its license, which ship (see [Spec watch](#-spec-watch)).
 - `assets/` — the logo and the social preview card, as SVG sources and PNG renders.
 - `.changeset/`, `.github/`, `.githooks/` and `.claude/skills/` — changesets, the workflows and the ruleset, git hooks, and the product review skill.
 - **The lint, format, tsconfig, hooks, changelog formatter and CI actions come from [jj-kit](https://github.com/jjloneman/jj-kit)**, the owner's shared kit; change one there, and keep here only what this repo needs beyond it (see [How okf-tools takes its tooling from jj-kit](docs/decisions/shared-tooling.md)).
@@ -110,7 +111,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 
 `spec-watch.yml` checks the OKF spec daily against the pin in `spec/upstream.json` and opens an issue for what changed; [docs/workflows.md](docs/workflows.md#-spec-watch) says what it reports and how to try it.
 
-- **The PR that closes its issue bumps the pin:** set `sha` and `version` to the commit okf-tools now follows, `SUPPORTED_SPEC_VERSION` in `src/version.ts` with a new version, re-pin every spec link to the same commit (see [Purpose of this repo](#-purpose-of-this-repo)), and move `SPEC_RULES` in `src/spec-rules.ts`, with the checks it calls in `src/spec-checks.ts`, to that commit's `skills/okf-generate/scripts/validate.py`. To stop watching a candidate, or to watch the spec's new home, edit `candidates` or `repo` and `path`.
+- **The PR that closes its issue bumps the pin:** set `sha` and `version` to the commit okf-tools now follows, and `SUPPORTED_SPEC_VERSION` in `src/version.ts` with a new version; replace `spec/SPEC.md` and `spec/LICENSE.md` with that commit's files, never edited, and set `blob` to `SPEC.md`'s blob SHA; re-pin `spec/README.md` and every spec link to the same commit (see [Purpose of this repo](#-purpose-of-this-repo)), and move `SPEC_RULES` in `src/spec-rules.ts`, with the checks it calls in `src/spec-checks.ts`, to that commit's `skills/okf-generate/scripts/validate.py`. To stop watching a candidate, or to watch the spec's new home, edit `candidates` or `repo` and `path`.
 - **When the spec moves homes, move the pin first, to the same text at the new home**, re-pinning every link; adopting a newer version is a PR of its own (see [Which OKF spec okf-tools follows](docs/decisions/spec-pin.md)).
 
 ## 💡 Product review
