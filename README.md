@@ -906,7 +906,8 @@ jobs:
   - The signers are read from `okf.signers` on the default branch, each as code, as `` `a`, `b` or `c` ``; one of them is enough.
   - Under `okf.drafts: block`, it says the drafts can't merge as drafts.
   - With no one in `okf.signers`, it says to verify them in a terminal.
-- **The sign-off comment lists each draft record**, linking its file in the diff, and says where it stands:
+- **The sign-off comment lists each draft record by its title**, linked to its file in the diff, then its path, and says where it stands:
+  - A record with no title, or one the pull request doesn't change, is listed by its path alone.
   - not verified: new in this pull request, when the pull request adds the file;
   - not verified: edited in this pull request;
   - not verified: changed since someone verified it, naming who and the day;

@@ -10,6 +10,7 @@ import {
   routes,
   STATUS,
   STATUS_ROUTE,
+  UNTITLED,
   useSignOffRun,
 } from "#test/review-comments-sign-off";
 import { API, type FakeAnswer, HEAD } from "#test/review-run";
@@ -95,6 +96,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
           FILES,
           ...answers,
           { body: [] },
+          UNTITLED,
           { body: { id: 10 } },
           STATUS,
         ],
@@ -121,6 +123,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
     {
       answers: [
         { body: [] },
+        UNTITLED,
         { body: { message: "Resource not accessible" }, status: 403 },
       ],
       description: "GitHub refuses the comment",
@@ -188,6 +191,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
         MAIN_REF,
         packageJson({}),
         { body: [] },
+        UNTITLED,
         { body: { id: 10 } },
         { status: 403 },
       ],

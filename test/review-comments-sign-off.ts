@@ -79,6 +79,13 @@ export const MAIN_REF: FakeAnswer = {
 /** The pull request's files: the fabricated record, at its blob. */
 export const FILES: FakeAnswer = { body: [{ filename: "kb/a.md", sha: BLOB }] };
 
+/** GitHub's answer for the fabricated record at the head, with no title. */
+export const UNTITLED: FakeAnswer = fileAnswer("---\ntype: Decision\n---\n");
+
+/** The route the fabricated record is read at the head by, for its title. */
+export const RECORD_ROUTE: string =
+  "GET /repos/acme/kb/contents/kb%2Fa.md?ref=".concat(HEAD_COMMIT);
+
 /** GitHub's answer for a status it took. */
 export const STATUS: FakeAnswer = { body: {}, status: 201 };
 

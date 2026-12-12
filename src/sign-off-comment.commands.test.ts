@@ -95,6 +95,7 @@ function readPostedAnchors(): ReturnType<typeof readAnchors> {
     now: NOW,
     pullUrl: PULL_URL,
     signers: ["jj"],
+    titles: new Map(),
   });
 
   return readAnchors({

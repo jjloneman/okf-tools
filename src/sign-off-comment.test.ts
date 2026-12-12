@@ -148,6 +148,7 @@ function plan(
     now: NOW,
     pullUrl: PULL_URL,
     signers: ["ann", "jj"],
+    titles: new Map(),
     ...params,
   });
 }
