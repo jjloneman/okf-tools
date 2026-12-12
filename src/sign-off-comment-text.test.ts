@@ -455,7 +455,7 @@ describe("wordSignOffComment", () => {
     {
       draft: DRAFT,
       expected:
-        "not verified: changed since `a` verified it on October 2, 2026",
+        "not verified: changed since `human:a` verified it on October 2, 2026",
       record: {
         blob: "aaaa",
         isNew: true,

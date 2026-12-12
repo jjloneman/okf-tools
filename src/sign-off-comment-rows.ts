@@ -16,9 +16,6 @@ import type { RecordState } from "./sign-off-states.ts";
 
 import { formatDay, formatOwnText } from "./draft-wording.ts";
 
-/** How a person's actor starts, as `okf verify` records one. */
-const HUMAN_PREFIX = "human:";
-
 /** How a row waiting to be verified says so, before why. */
 const NOT_VERIFIED = "not verified: ";
 
@@ -109,18 +106,6 @@ export function wordWaitingRowStart(params: {
   return `${wordRowStart(params)}${NOT_VERIFIED}`;
 }
 
-/**
- * Name who verified a record as the reader knows them: a person's login,
- * or any other actor, such as an agent, as the record names it.
- *
- * @example formatSigner("human:jjloneman") // "`jjloneman`"
- */
-function formatSigner(actor: string): string {
-  return formatOwnText(
-    actor.startsWith(HUMAN_PREFIX) ? actor.slice(HUMAN_PREFIX.length) : actor
-  );
-}
-
 /** How every row starts: its path, linked into the diff when it's there. */
 function wordRowStart(params: {
   /** Each changed file's blob. @example `new Map([["docs/a.md", "3b1…"]])` */
@@ -155,7 +140,7 @@ function wordWhyWaiting(params: {
   const { draft, isNew } = params;
 
   if (draft !== undefined) {
-    return `changed since ${formatSigner(draft.signedOffBy)} verified it on ${formatDay(draft.signedOffAt)}`;
+    return `changed since ${formatOwnText(draft.signedOffBy)} verified it on ${formatDay(draft.signedOffAt)}`;
   }
 
   return isNew ? "new in this pull request" : "edited in this pull request";

@@ -86,7 +86,7 @@ describe("runReviewComments", () => {
     ]);
 
     expect(postedBody(requests)).toContain(
-      " · not verified: changed since `a` verified it on October 2, 2026\n"
+      " · not verified: changed since `human:a` verified it on October 2, 2026\n"
     );
 
     expect(infos).toStrictEqual([

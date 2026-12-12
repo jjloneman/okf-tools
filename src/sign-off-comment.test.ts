@@ -203,7 +203,7 @@ describe("planSignOffComment", () => {
       "",
       "`ann` or `jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `OKF drafts` check fails.",
       "",
-      `- ${LINK} · not verified: changed since \`a\` verified it on October 2, 2026`,
+      `- ${LINK} · not verified: changed since \`human:a\` verified it on October 2, 2026`,
       ...DETAILS,
       "",
       ...COMMAND_STEPS,
@@ -565,7 +565,7 @@ describe("planSignOffComment's left lines", () => {
     expect(lines).toContain(A_LINE);
 
     expect(lines).toContain(
-      `- ${LINK} · not verified: changed since \`a\` verified it on October 2, 2026`
+      `- ${LINK} · not verified: changed since \`human:a\` verified it on October 2, 2026`
     );
 
     expect(lines.join("\n")).not.toContain(" left ann ");

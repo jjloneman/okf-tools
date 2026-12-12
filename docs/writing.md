@@ -15,8 +15,8 @@ Each rule names the guideline it comes from. A rule here wins over habit; where 
 ## 🧭 Lead with what the reader needs
 
 - **Say what's going on first, then who acts and why it matters, then how.** The heading or first line is the status, such as "1 draft to verify", not a label, such as "Draft records" ([NN/g, inverted pyramid]; [Microsoft, top 10 tips]).
-- **Write a chain in the order it happened: cause, then what it means, then the conclusion.** "The record changed after `jjloneman` verified it, so it needs verifying again", never the conclusion first with its cause trailing behind.
-- **Say the exact cause for this case, not a generic one.** A row says "changed since `jjloneman` verified it on December 11, 2026", not "needs a new sign-off" ([Baymard]).
+- **Write a chain in the order it happened: cause, then what it means, then the conclusion.** "The record changed after `human:jjloneman` verified it, so it needs verifying again", never the conclusion first with its cause trailing behind.
+- **Say the exact cause for this case, not a generic one.** A row says "changed since `human:jjloneman` verified it on December 11, 2026", not "needs a new sign-off" ([Baymard]).
 - **Say what happens next and what it touches**, such as a commit on the branch, before the reader acts ([NN/g, error messages]).
 - **Match how loud a message is to how much it matters.** Use an alert block only for something the reader must not miss, and never on every run of a routine step ([Primer]; [GitHub, alerts]).
 
