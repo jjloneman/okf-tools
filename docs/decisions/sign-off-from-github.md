@@ -76,7 +76,7 @@ sources:
     title: .github/workflows/sign-off.yml, this repo's caller
 status: draft
 generated: { by: okf-tools/0.6.0, at: 2026-12-13T18:05:12Z }
-verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
