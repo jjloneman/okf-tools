@@ -16,6 +16,9 @@ sources:
   - id: check-engine
     resource: ../../src/check-engine.ts
     title: src/check-engine.ts, the check engine
+  - id: frontmatter-core-schema
+    resource: ../../src/frontmatter/core-schema.ts
+    title: src/frontmatter/core-schema.ts, keys and tags by YAML 1.2's core schema
   - id: frontmatter-shared
     resource: ../../src/frontmatter/shared.ts
     title: src/frontmatter/shared.ts, the frontmatter parse and its alias and anchor checks
@@ -34,7 +37,7 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:53Z }
 verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
@@ -59,7 +62,22 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
       - **Rejected:** the node's own `srcToken`, kept with `keepSourceTokens`. A node's token holds no anchor, which sits in its parent's tokens, so reading it needs a case for each kind of parent, and the root has none.
       - **Rejected:** a forward search that skips comments. It would still have to skip a quoted string or a block scalar that names the anchor, which the tokens already do.
     - An alias needs none of this: it's one token, so its range starts at its own `*`, and a comment beside it never moves it.
-  - **When frontmatter has more than one problem, `okf check` reports the code `validate.py` does** (#169)[^check-engine]. PyYAML reads the whole block before it builds a value, so a syntax error, an alias whose anchor isn't set before it, or an anchor set again is reported first, whichever comes first in the text, as an `E002`; a key given twice is an `E007` only when nothing else is wrong.
+    - As of 2026-12-13, it stays an `E002` once keys and tags follow the core schema (#382): the core schema decides how a scalar resolves, not whether an anchor may be set again, so it doesn't settle this case. Where PyYAML only reads a key or a tag differently, `okf check` follows YAML 1.2, but upstream's checker can't load a record with an anchor set twice at all, so the reasons above still hold.
+  - **Keys and tags are read by YAML 1.2's core schema**, as §4 of the spec[^okf-spec] says frontmatter must parse (#382). The values still read as the text written, by the failsafe schema (see [How okf-verify writes and commits records](writes.md)).
+    - **A key given twice (`E007`) is judged by each key's tag and canonical value**[^frontmatter-core-schema]: `~` beside `null`, `True` beside `true`, or `0x1` beside `1` repeat a key; `1` beside `"1"`, or `1` beside `1.0`, whose tags differ, don't. An alias key is followed to its node, so `*a` repeats `&a x`, as PyYAML reads it.
+      - The parse compares keys this way[^frontmatter-shared], and `okf verify` and the other edits refuse each key `okf check` reports, and also `1` beside `"1"`, which their meaning check would read as one key (see [How okf-verify writes and commits records](writes.md)).
+      - **Rejected:** reading `1` and `1.0` as one key, as PyYAML and JavaScript do. YAML 1.2 tells keys apart by their tag, and §4 lets a consumer reject a repeated key, not merge two.
+      - A collection key is judged by its tag and content, so `[~]` repeats `[null]`, and a mapping key repeats one with the same pairs in any order; an alias inside one reads as the anchor it names, since the parse has no document to follow it in.
+      - **Rejected:** comparing keys as text, as the failsafe schema reads them, which `okf check` did until #382: it flagged `1` beside `"1"`, and missed `~` beside `null`.
+    - **A tag the core schema doesn't define, or one that can't read its value, is an `E002`**[^frontmatter-core-schema], on the line of its `!`: `!foo bar`, `!!int abc`, `!!bool yes`, `!!str` on a mapping, or YAML 1.1's `!!binary`, `!!timestamp`, `!!set`, `!!omap` and `!!pairs`. Only `!!str`, `!!null`, `!!bool`, `!!int`, `!!float`, `!!seq`, `!!map` and the non-specific `!` are read. The finding reads `frontmatter doesn't parse as a YAML mapping: <reason> (§4)`, `validate.py`'s `E002` wording, with the tag and the value in the reason; the edits refuse the same tags before any edit.
+      - The yaml package's own warnings aren't used: under the core schema it refuses `!!float 1`, which YAML 1.2.2 §10.3.2 reads as a float.
+    - **Where `validate.py` reads otherwise, `okf check` follows the spec.** PyYAML reads YAML 1.1, as tried on 2026-12-13 with PyYAML 6.0.3 and `validate.py`'s loader[^validate-py], by the edge-case pass on #382:
+      - It repeats a key with `yes` beside `Yes`, `1` beside `true` or `1.0`, `017` beside `15`, `1_000` beside `1000`, or `! 1` beside `1`; `okf check` doesn't.
+      - It accepts `!!binary`, `!!timestamp`, `!!set`, `!!omap` and `!!pairs`, and reads `!!bool yes` and `!!null a`; `okf check` reports each as `E002`.
+      - On a core tag that can't read its value, such as `!!int abc`, it stops with a Python error rather than an `E002`.
+      - It reports a `<<` or `=` key as `E002`, having no constructor for YAML 1.1's merge and value tags, and stops with a Python error on a collection key; `okf check` reads each as YAML 1.2 does.
+  - **When frontmatter has more than one problem, `okf check` reports the code `validate.py` does** (#169)[^check-engine]. PyYAML reads the whole block before it builds a value, so a syntax error, an alias whose anchor isn't set before it, or an anchor set again is reported first, whichever comes first in the text, as an `E002`.
+    - A key given twice (`E007`) or a tag the core schema can't read (`E002`) is reported only when nothing else is wrong, in the order PyYAML builds the values (#382)[^frontmatter-core-schema]: a level at a time, each mapping's keys, each checked for a repeat as it's built, before its values, and a nested mapping or list only once every node above it is built. A node tagged `!!map` or `!!seq` waits the same way even when it isn't one, since PyYAML checks its kind only as it builds it.
     - Among the `E002`s, the reason and line can still differ from `validate.py`'s, since the yaml package doesn't always place a syntax error where PyYAML gives up.
     - As of 2026-11-28, `okf verify` and the other edits refuse an anchor set twice before any edit, found by the same finder in `src/frontmatter/shared.ts`[^frontmatter-shared], so they never write a record this rule fails (#177; see [How okf-verify writes and commits records](writes.md)).
   - **Rejected:** a missing `type` and a timestamp without an offset as errors, as #44 first planned. v0.3 makes a file without `type` "not a concept", which consumers skip, and keeps the bundle conformant; upstream warns about both.
@@ -107,12 +125,15 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - [#177] — refusing an anchor set twice before an edit, as `okf check` now reports it.
 - [#186] — placing an anchor set twice at its own `&`, not at a comment naming it.
 - [#220] — the split of `src/spec-rules.ts`, which moved the checks `SPEC_RULES` calls to `src/spec-checks.ts`.
+- [#382] — keys and tags read by YAML 1.2's core schema: `E007` by each key's value, and a tag it can't read as `E002`.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
 [^validate-py]: The checker in the spec repo's `okf-generate` skill, Python and PyYAML.
 
 [^check-engine]: `src/check-engine.ts`, the check engine.
+
+[^frontmatter-core-schema]: `src/frontmatter/core-schema.ts`, keys and tags by YAML 1.2's core schema.
 
 [^frontmatter-shared]: `src/frontmatter/shared.ts`, the frontmatter parse and its alias check.
 
@@ -134,3 +155,4 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 [#203]: https://github.com/jjloneman/okf-tools/issues/203
 [#220]: https://github.com/jjloneman/okf-tools/issues/220
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
+[#382]: https://github.com/jjloneman/okf-tools/issues/382

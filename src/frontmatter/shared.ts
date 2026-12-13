@@ -4,6 +4,9 @@
  *
  * - The parser uses YAML's failsafe schema, so every value reads as the text
  *   written, such as a title of `0o17`, and nulls are recognized by spelling.
+ *
+ * - Keys are compared by YAML 1.2's core schema, as OKF reads them, so `~`
+ *   and `null` are one key, and `1` and `"1"` are two.
  */
 
 import { DateTime } from "luxon";
@@ -27,6 +30,7 @@ import {
 } from "yaml";
 
 import { isSameActor } from "../actor.ts";
+import { isSameKey } from "./core-schema.ts";
 import {
   ENTRY_STYLES,
   type EntryStyle,
@@ -447,9 +451,19 @@ export function isWritableTimestamp(value: string): boolean {
   );
 }
 
-/** Parse frontmatter with every value as text, positions included. */
+/**
+ * Parse frontmatter with every value as text, positions included, and keys
+ * compared as YAML 1.2's core schema reads them (§4).
+ *
+ * - A tag outside the core schema, such as `!!binary` or `!!timestamp`,
+ *   leaves its value as text too, rather than a buffer or a date.
+ */
 export function parseFrontmatter(text: string): Frontmatter {
-  return parseDocument(text, { schema: "failsafe" });
+  return parseDocument(text, {
+    resolveKnownTags: false,
+    schema: "failsafe",
+    uniqueKeys: (key, other) => isSameKey({ key, other }),
+  });
 }
 
 /**

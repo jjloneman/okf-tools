@@ -22,6 +22,7 @@ import {
 } from "yaml";
 
 import { normalizeActor } from "../actor.ts";
+import { findUnreadableTag, isSameKey } from "./core-schema.ts";
 import {
   describeRepeatedAnchor,
   describeUnresolvedAlias,
@@ -174,9 +175,12 @@ export function createEntry(params: FormatEntryParams): YAMLMap {
 
 /**
  * Say why a frontmatter's meaning is ambiguous before any edit: an alias
- * whose anchor isn't set before it, an anchor set a second time, or a mapping
- * with two keys that mean the same, such as an alias key repeating another,
- * or `~` beside `null`.
+ * whose anchor isn't set before it, an anchor set a second time, a tag YAML
+ * 1.2's core schema can't read, or a mapping with two keys that mean the
+ * same, such as an alias key repeating another, or `1` beside `"1"`.
+ *
+ * - `okf check` fails a record with any of these but keys that are the same
+ *   only as text, such as `1` beside `"1"`, or `! 1` beside `1`.
  */
 export function findAmbiguity(doc: Document): string | undefined {
   const unresolved = findUnresolvedAlias(doc);
@@ -189,6 +193,12 @@ export function findAmbiguity(doc: Document): string | undefined {
 
   if (repeated !== undefined) {
     return describeRepeatedAnchor(repeated.anchor);
+  }
+
+  const unreadableTag = findUnreadableTag(doc);
+
+  if (unreadableTag !== undefined) {
+    return unreadableTag;
   }
 
   try {
@@ -250,16 +260,32 @@ function addIntendedEntry(params: AddIntendedEntryParams): void {
   }
 }
 
-/** Whether any mapping in a document has two keys that mean the same. */
+/**
+ * Whether any mapping in a document has two keys that mean the same: the
+ * same as the meaning check reads them, as text, or under YAML 1.2's core
+ * schema, as `okf check` does, aliases followed for both.
+ *
+ * - Keys the same as text, such as `1` and `"1"`, would collapse into one in
+ *   the meaning check, so a change to either could go unseen.
+ */
 function hasEqualKeys(doc: Document): boolean {
   let isFound = false;
 
   visit(doc, {
     Map(_key, map) {
-      const keys = map.items.map(({ key }) => readKeyMeaning({ doc, key }));
+      const keys = map.items.map(({ key }) => ({
+        meaning: readKeyMeaning({ doc, key }),
+        resolved: resolveAlias({ doc, node: key }),
+      }));
 
       isFound = keys.some((key, index) =>
-        keys.slice(index + 1).some((other) => isDeepStrictEqual(key, other))
+        keys
+          .slice(index + 1)
+          .some(
+            (other) =>
+              isDeepStrictEqual(key.meaning, other.meaning) ||
+              isSameKey({ key: key.resolved, other: other.resolved })
+          )
       );
 
       return isFound ? visit.BREAK : undefined;
