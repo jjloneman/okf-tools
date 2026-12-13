@@ -24,8 +24,8 @@ describe("touchRecord", () => {
     {
       after: [
         "generated:",
-        `  by: ${STAMP_BY}`,
-        `  at: ${STAMP_AT}`,
+        `  by: "${STAMP_BY}"`,
+        `  at: "${STAMP_AT}"`,
         "type: Decision",
       ],
       before: [
@@ -37,9 +37,10 @@ describe("touchRecord", () => {
       description: "a block generated",
     },
     {
-      after: [`generated: { by: "${STAMP_BY}", at: '${STAMP_AT}' } # kept`],
+      after: [`generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" } # kept`],
       before: ["generated: { by: \"a/1\", at: '2026-10-01T15:00:00Z' } # kept"],
-      description: "quoted values, keeping their quotes and the comment",
+      description:
+        "quoted values, writing both double-quoted and keeping the comment",
     },
     {
       after: ["type: Decision", `generated: ${NEW_STAMP}`, "status: draft"],
@@ -72,32 +73,32 @@ describe("touchRecord", () => {
       description: "indented keys, indenting the new field to match",
     },
     {
-      after: [`generated: { at: ${STAMP_AT}, by: ${STAMP_BY} }`],
+      after: [`generated: { at: "${STAMP_AT}", by: "${STAMP_BY}" }`],
       before: ["generated: { at: 2026-10-01T15:00:00Z }"],
       description: "an inline generated with no by",
     },
     {
-      after: [`generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`],
+      after: [`generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`],
       before: ["generated: { by: a/1 }"],
       description: "an inline generated with no at",
     },
     {
       after: [
         "generated:",
-        `  by: ${STAMP_BY}`,
-        `  at: ${STAMP_AT}`,
+        `  by: "${STAMP_BY}"`,
+        `  at: "${STAMP_AT}"`,
         "type: Decision",
       ],
       before: ["generated:", "  by: a/1", "type: Decision"],
       description: "a block generated with no at",
     },
     {
-      after: [`generated: {by: ${STAMP_BY}, at: ${STAMP_AT}}`],
+      after: [`generated: {by: "${STAMP_BY}", at: "${STAMP_AT}"}`],
       before: ["generated: {}"],
       description: "an empty inline generated",
     },
     {
-      after: [`generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`],
+      after: [`generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`],
       before: ["generated: { }"],
       description: "an empty inline generated with spaces inside",
     },
@@ -234,12 +235,14 @@ describe("touchRecord", () => {
     {
       by: "claude-code\n2.2.0",
       description: "a producer with a line break",
-      reason: "the producer's name holds a line break",
+      reason:
+        "the producer's name holds a character an actor can't, such as a line break",
     },
     {
       by: "claude-code\r2.2.0",
       description: "a producer with a carriage return",
-      reason: "the producer's name holds a line break",
+      reason:
+        "the producer's name holds a character an actor can't, such as a line break",
     },
   ])("refuses $description", ({ by, reason }) => {
     // When - re-stamping a record with it
@@ -394,21 +397,42 @@ describe("touchRecord", () => {
 
   test.each([
     {
-      by: "x, y",
-      description: "a producer that splits an inline mapping",
-      problem: "the new `generated` would be read as something else",
+      description: "generated, aliased elsewhere",
+      lines: [
+        "generated: &g { by: a/1, at: 2026-10-01T15:00:00Z }",
+        "note: *g",
+      ],
     },
     {
-      by: "*a",
-      description: "a producer that reads as an alias with no anchor",
-      problem: "the new `generated` would be read as something else",
+      description: "generated.by's anchor, aliased elsewhere",
+      lines: [
+        "generated: { by: &b a/1, at: 2026-10-01T15:00:00Z }",
+        "note: *b",
+      ],
     },
-    {
-      by: "[",
-      description: "a producer that opens a list",
-      problem: "the new `generated` wouldn't be valid YAML",
-    },
-  ])("refuses $description", ({ by, problem }) => {
+  ])("refuses a re-stamp that would change $description", ({ lines }) => {
+    // When - re-stamping it
+    const result = touchRecord({
+      at: STAMP_AT,
+      by: STAMP_BY,
+      reason: undefined,
+      shouldDraft: false,
+      text: record(lines),
+    });
+
+    // Then - refused, rather than written to mean more
+    expect(result).toStrictEqual({
+      isOk: false,
+      kind: "unsupportedLayout",
+      reason: `the new \`generated\` would be read as something else; ${HAND_EDIT_HINT}`,
+    });
+  });
+
+  test.each([
+    { by: "x, y", description: "a producer that would split a mapping" },
+    { by: "*a", description: "a producer that would read as an alias" },
+    { by: "[", description: "a producer that would open a list" },
+  ])("writes $description double-quoted", ({ by }) => {
     // When - re-stamping a record with it
     const result = touchRecord({
       at: STAMP_AT,
@@ -418,11 +442,12 @@ describe("touchRecord", () => {
       text: record([`generated: ${OLD_STAMP}`]),
     });
 
-    // Then - refused, rather than written to mean more
+    // Then - written so YAML reads it back as given
     expect(result).toStrictEqual({
-      isOk: false,
-      kind: "unsupportedLayout",
-      reason: `${problem}; ${HAND_EDIT_HINT}`,
+      isOk: true,
+      text: record([
+        `generated: { by: ${JSON.stringify(by)}, at: "${STAMP_AT}" }`,
+      ]),
     });
   });
 
@@ -462,8 +487,8 @@ describe("touchRecord", () => {
       {
         after: [
           "generated:",
-          `  by: ${STAMP_BY}`,
-          `  at: ${STAMP_AT}`,
+          `  by: "${STAMP_BY}"`,
+          `  at: "${STAMP_AT}"`,
           "x-okf-restamp-reason: the spec moved",
         ],
         before: [

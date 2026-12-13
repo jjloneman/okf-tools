@@ -38,7 +38,7 @@ const NEW_RECORD = [
   "tags:",
   "  - cli",
   "status: draft",
-  `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+  `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
   "---",
   "",
 ].join("\n");

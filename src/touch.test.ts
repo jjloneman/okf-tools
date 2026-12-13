@@ -74,14 +74,14 @@ describe("runTouch", () => {
       record([
         "type: Decision",
         "status: draft",
-        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+        `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
       ])
     );
 
     expect(repo.read("docs/decisions/b.md")).toContain("status: stable");
 
     expect(repo.read("docs/decisions/b.md")).toContain(
-      `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`
+      `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`
     );
   });
 
@@ -107,7 +107,7 @@ describe("runTouch", () => {
       record([
         "type: Decision",
         "status: draft",
-        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+        `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
       ])
     );
   });
@@ -130,7 +130,7 @@ describe("runTouch", () => {
         "type: Decision",
         'title: "A"',
         "status: draft",
-        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+        `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
         "verified: { by: human:jjloneman, at: 2026-10-02T13:30:00Z }",
       ])
     );
@@ -304,7 +304,7 @@ describe("runTouch", () => {
         "+++ b/docs/decisions/a.md",
         "@@ -4 +4 @@",
         "-generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-        `+generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+        `+generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
       ].join("\n"),
       `Would re-stamp docs/decisions/a.md at ${STAMP_AT}.`,
       "Dry run: nothing was written.",
@@ -320,7 +320,7 @@ describe("runTouch", () => {
       record([
         "type: Decision",
         "status: draft",
-        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+        `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
       ])
     );
   });

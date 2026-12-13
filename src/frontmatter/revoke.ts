@@ -14,6 +14,7 @@
 
 import { type Document, isMap, isScalar, isSeq, type YAMLSeq } from "yaml";
 
+import { isSameActor } from "../actor.ts";
 import {
   applyEdits,
   type RecordVerification,
@@ -292,7 +293,9 @@ function isSignedOffByOthers(params: {
   const { generatedAt, verifications } = readTrustTimes(doc);
 
   return readLatestByActor(
-    verifications.filter(({ by }) => by !== verifiedBy)
+    verifications.filter(
+      ({ by }) => !isSameActor({ actor: by, other: verifiedBy })
+    )
   ).some(({ at }) => isHeldSignOff({ at, generatedAt }));
 }
 

@@ -21,6 +21,11 @@ import { isDeepStrictEqual } from "node:util";
 import { isMap, isScalar, stringify, type YAMLMap } from "yaml";
 
 import {
+  hasUnwritableCharacter,
+  normalizeActor,
+  UNWRITABLE_ACTOR,
+} from "../actor.ts";
+import {
   applyEdits,
   type RecordVerification,
   type TextEdit,
@@ -28,7 +33,7 @@ import {
 } from "./edit.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { removeField, writeFields } from "./fields.ts";
-import { createEntry, findAmbiguity } from "./meaning.ts";
+import { createEntry, findAmbiguity, toQuoted } from "./meaning.ts";
 import { findLineEnd, readIndent, readLineBreak } from "./position.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
@@ -132,6 +137,9 @@ type TouchPlan =
  * each added when it's missing, and `generated` added after `status`, or at
  * the end, when the record has none.
  *
+ * - Both are written double-quoted, `by` composed (NFC), as `createEntry`
+ *   writes a sign-off, whatever quotes they had.
+ *
  * - With `shouldDraft`, a `stable` status becomes `draft`; any other status
  *   is left as it is.
  *
@@ -148,13 +156,14 @@ type TouchPlan =
  *   byte for byte.
  */
 export function touchRecord(params: TouchRecordParams): RecordVerification {
-  const { at, by, reason, shouldDraft, text: recordText } = params;
+  const { at, reason, shouldDraft, text: recordText } = params;
+  const by = normalizeActor(params.by);
 
-  if (/[\n\r]/u.test(by)) {
+  if (hasUnwritableCharacter(by)) {
     return {
       isOk: false,
       kind: REFUSAL_KINDS.invalidParams,
-      reason: "the producer's name holds a line break",
+      reason: `the producer's name ${UNWRITABLE_ACTOR}`,
     };
   }
 
@@ -341,18 +350,10 @@ function checkTouch(params: {
   isDrafted: boolean;
 }): string | undefined {
   const { at, by, doc, edited, isDrafted } = params;
+
+  // Both values are written double-quoted, so the edit always parses; an
+  // anchor on `generated` or its values can still make it mean more.
   const editedDoc = parseFrontmatter(edited);
-
-  if (editedDoc.errors.length > 0) {
-    return "the new `generated` wouldn't be valid YAML";
-  }
-
-  // A `by` such as `*a` reads as an alias, which can't be compared, or even
-  // read, unless it resolves.
-  if (findAmbiguity(editedDoc) !== undefined) {
-    return "the new `generated` would be read as something else";
-  }
-
   const original: unknown = doc.toJS();
   const expected: Record<string, unknown> = isPlainRecord(original)
     ? { ...original }
@@ -405,7 +406,10 @@ function planGeneratedFields(params: {
     const pair = findPair({ key, map });
 
     if (pair === undefined) {
-      missing.push(`${key}: ${value}`);
+      missing.push(
+        `${key}: ${stringify(toQuoted(value), { lineWidth: 0 }).trimEnd()}`
+      );
+
       continue;
     }
 
@@ -416,7 +420,7 @@ function planGeneratedFields(params: {
       };
     }
 
-    edits.push(writeScalar({ node: pair.value, text, value }));
+    edits.push(writeScalar({ isQuoted: true, node: pair.value, text, value }));
   }
 
   if (missing.length > 0) {

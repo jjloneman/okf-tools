@@ -25,7 +25,7 @@ sources:
     title: src/options/mv.ts, okf mv's flags and usage
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:11Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
+verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
 
 # How okf mv moves a record and fixes the links to it
