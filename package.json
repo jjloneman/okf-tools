@@ -114,7 +114,7 @@
     "url": "git+https://github.com/jjloneman/okf-tools.git"
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && node scripts/release-stamp/bin.ts",
     "changeset": "changeset",
     "check": "pnpm lint:fix && pnpm format && pnpm typecheck && pnpm check:agents && pnpm okf:check",
     "check:agents": "vitest run scripts/agents-size.test.ts",
