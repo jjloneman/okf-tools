@@ -38,6 +38,32 @@ describe("verifyRecord", () => {
     });
   });
 
+  test.each([
+    { description: "a null", value: "~" },
+    { description: "an empty double-quoted value", value: '""' },
+    { description: "an empty single-quoted value", value: "''" },
+    { description: "an empty value with a comment", value: '"" # none' },
+  ])(
+    "replaces a verified of $description with an inline entry",
+    ({ value }) => {
+      // Given - a draft whose verified OKF reads as absent (§11.2)
+      const text = record(["status: draft", `verified: ${value}`, "title: T"]);
+
+      // When - verifying it inline
+      const result = verifyRecord({ ...VERIFY_OPTIONS, style: "inline", text });
+
+      // Then - the entry in place of the value, any comment kept
+      expect(result).toStrictEqual({
+        isOk: true,
+        text: record([
+          "status: stable",
+          `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }${value.includes("#") ? " # none" : ""}`,
+          "title: T",
+        ]),
+      });
+    }
+  );
+
   test("adds verified after status when there is no generated line", () => {
     // Given - a draft record with no generated line
     const text = record(["title: T", "status: draft", "type: Decision"]);
@@ -2214,6 +2240,16 @@ describe("verifyRecord's new entry style", () => {
       description: "a commented null after a comment on the key's line",
       expected: ["verified: # key", "   # none"],
       lines: ["verified: # key", "  ~ # none"],
+    },
+    {
+      description: "an empty double-quoted value with a comment",
+      expected: ["verified: # none"],
+      lines: ['verified: "" # none'],
+    },
+    {
+      description: "an empty single-quoted value",
+      expected: ["verified:"],
+      lines: ["verified: ''"],
     },
   ])("replaces $description with a block list", ({ expected, lines }) => {
     // Given - a draft whose verified is null

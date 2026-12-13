@@ -64,20 +64,6 @@ describe("planBundle, on a bundle's root index.md", () => {
         'has an okf_version that isn\'t a single quoted or plain version, such as "0.2"',
     },
     {
-      declared: undefined,
-      description: "an empty okf_version",
-      indexText: '---\nokf_version: ""\n---\n',
-      message:
-        'has an okf_version that isn\'t a single quoted or plain version, such as "0.2"',
-    },
-    {
-      declared: undefined,
-      description: "an okf_version with no value",
-      indexText: "---\nokf_version:\n---\n",
-      message:
-        'has an okf_version that isn\'t a single quoted or plain version, such as "0.2"',
-    },
-    {
       declared: "v0.2",
       description: "an okf_version that isn't <major>.<minor>",
       indexText: "---\nokf_version: v0.2\n---\n",
@@ -290,6 +276,58 @@ describe("planBundle, on a bundle's root index.md", () => {
     );
   });
 
+  test.each([
+    { description: "an empty value", version: "" },
+    { description: "a tilde", version: " ~" },
+    { description: "null", version: " null" },
+    { description: "an empty double-quoted string", version: ' ""' },
+    { description: "an empty single-quoted string", version: " ''" },
+    { description: "nothing before a comment", version: "   # why" },
+  ])(
+    "reads an okf_version of $description as undeclared, and declares v0.3",
+    ({ version }) => {
+      // Given - an index whose okf_version OKF reads as absent (§11.2)
+      const before = INDEX.replace(' "0.2"', version);
+
+      // When - planning it
+      const plan = planIndex(before);
+
+      // Then - migrated from no declared version, the value written in place
+      expect(plan.state).toBe("migrate");
+      expect(plan.declared).toBeUndefined();
+
+      expect(plan.changes[0]?.after).toBe(
+        MIGRATED_INDEX.replace(
+          ' "0.3"',
+          version.includes("#") ? ' "0.3" # why' : ' "0.3"'
+        )
+      );
+    }
+  );
+
+  test("refuses an okf_version written as an empty block scalar", () => {
+    // Given/When - an index whose okf_version is an empty block scalar
+    const plan = planIndex("---\nokf_version: |\n---\n# K\n\nD.\n");
+
+    // Then - refused, since the edit can't replace a value spanning lines
+    expect(plan.state).toBe("refused");
+  });
+
+  test.each([
+    { description: "a tagged null", version: "!!null ~" },
+    { description: "a bare null tag", version: "!!null" },
+    { description: "a tagged empty string", version: '!!str ""' },
+  ])("refuses an okf_version written as $description", ({ version }) => {
+    // Given/When - an index whose okf_version carries a tag
+    const plan = planIndex(
+      `---\nokf_version: ${version}\ntitle: K\ndescription: D\n---\n# K\n\nD.\n`
+    );
+
+    // Then - refused, since a new version would follow the kept tag
+    expect(plan.state).toBe("refused");
+    expect(plan.changes).toStrictEqual([]);
+  });
+
   test("reads an undeclared index as v0.2", () => {
     // Given/When - an index with no frontmatter
     const plan = planIndex("# K\n\nD.\n");
@@ -370,6 +408,24 @@ describe("planBundle, on an index's empty values", () => {
       description: "an empty description",
       indexText:
         '---\nokf_version: "0.2"\ntitle: K\ndescription: ""\n---\n# K\n',
+      key: "description",
+    },
+    {
+      description: "a tilde title",
+      indexText:
+        '---\nokf_version: "0.2"\ntitle: ~\ndescription: D\n---\n# K\n',
+      key: "title",
+    },
+    {
+      description: "a title of only spaces",
+      indexText:
+        '---\nokf_version: "0.2"\ntitle: "  "\ndescription: D\n---\n# K\n',
+      key: "title",
+    },
+    {
+      description: "an empty list description",
+      indexText:
+        '---\nokf_version: "0.2"\ntitle: K\ndescription: []\n---\n# K\n',
       key: "description",
     },
   ])("asks a person to fill in $description", ({ indexText, key }) => {

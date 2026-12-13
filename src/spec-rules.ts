@@ -17,7 +17,7 @@ import { isSeq } from "yaml";
 
 import { type CheckRule, readNodeLine, type RuleHit } from "./check-engine.ts";
 import { getRecordState, isStale } from "./frontmatter/read.ts";
-import { readTimestamp } from "./frontmatter/shared.ts";
+import { isBlank, readTimestamp } from "./frontmatter/values.ts";
 import {
   checkActor,
   checkBundleVersion,
@@ -36,7 +36,6 @@ import {
   withRootIndex,
 } from "./spec-checks.ts";
 import {
-  isBlank,
   isConcept,
   isConceptFile,
   isDateOnly,

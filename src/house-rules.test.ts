@@ -57,6 +57,11 @@ describe("H001 tags-required", () => {
       expected: ["kb/a.md:3 H001"],
       text: concept(["tags: []"]),
     },
+    {
+      description: "a record whose only tags are null",
+      expected: ["kb/a.md:3 H001"],
+      text: concept(["tags: [~, null]"]),
+    },
     { description: "a file that isn't a concept", expected: [], text: "# A\n" },
   ])("checks $description", ({ expected, text }) => {
     // When/Then - what it reports

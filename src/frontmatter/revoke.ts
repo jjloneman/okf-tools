@@ -31,7 +31,7 @@ import {
   readContentEnd,
   readLineStart,
 } from "./position.ts";
-import { isHeldSignOff, readLatestByActor, readTrustTimes } from "./read.ts";
+import { isHeldSignOff, readLatestByActor } from "./read.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
   type Frontmatter,
@@ -41,11 +41,12 @@ import {
   parseFrontmatter,
   type Placed,
   readNodeEnd,
-  readString,
   resolveAlias,
   type TextParams,
 } from "./shared.ts";
+import { readTrustTimes } from "./trust-times.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS } from "./types.ts";
+import { readString } from "./values.ts";
 
 /**
  * What starts the line a block list item's mapping starts on: its `-`, then

@@ -44,6 +44,9 @@ sources:
   - id: frontmatter-sign-off
     resource: ../../src/frontmatter/sign-off.ts
     title: src/frontmatter/sign-off.ts, the sign-off and its listing check
+  - id: frontmatter-values
+    resource: ../../src/frontmatter/values.ts
+    title: src/frontmatter/values.ts, the null and absent-value reads
   - id: git
     resource: ../../src/git.ts
     title: src/git.ts, running git, its config and base ref, and commits
@@ -69,8 +72,8 @@ sources:
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T05:42:41Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T06:08:40Z" }
+verified: { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
 ---
 
 # How okf-verify writes and commits records
@@ -110,6 +113,11 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
   - A status other than `draft`, and other people's `at`, are never edited, so they may take any form.
   - The frontmatter is sliced out of the record by position, after any byte order mark, so no line ending outside an edit is rewritten, and a line an edit adds takes the line break of the line it follows.[^frontmatter-fence]
   - Only an unquoted `~`, `null`, `Null`, `NULL`, or empty value is null, for the reads and the edits alike; a quoted `"null"` is text.
+    - As of 2026-12-13, an explicit tag decides too: `!!null ~` is null, while `!!str null` and `! null` are text, since YAML resolves only an untagged plain scalar, as the owner settled for [#375], for every field the reads judge.[^frontmatter-values]
+    - The edits refuse a tagged null or empty value, such as `generated: !!null ~` or `!!str ""`, rather than replace it, since the tag would stay in front of the new value.
+    - `!!null` with other text, such as `!!null foo`, isn't valid YAML, and is read as its text, as the parser reads it.
+  - As of 2026-12-13, an empty `""` or `''` is replaced as a null is, since OKF reads an empty string as absent (§11.2) ([#379]): a `verified` holding one takes the new entry, and `okf touch` fills a `generated` holding one, both written over the empty quotes, keeping any comment after it.[^frontmatter-values][^frontmatter-layout]
+    - An empty block scalar, `|` or `>`, is still refused, since it spans lines.
 - **Strict UTF-8 reads:** as of 2026-11-25, a record is read as bytes and decoded only when it's valid UTF-8, keeping any byte order mark, so its text re-encodes to exactly the bytes on disk (issue [#27]).
   - A record that isn't valid UTF-8 can't be read: it's skipped in the checklist and fails a `--yes` run, with a line naming it.
   - The rollback writes back the text the record was read as, which is its original bytes.
@@ -176,6 +184,8 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 - [#161] — taking out a re-stamp's reason on sign-off.
 - [#169] — `okf check` reporting an anchor set twice as `E002`.
 - [#177] — refusing an anchor set twice before an edit.
+- [#375] — an explicit `!!str null` read as text, and a null `description` and `type` as none.
+- [#379] — null, empty and single-item values read as OKF v0.3 §11.2 says, an empty `generated` and `verified` edited as a null one.
 - [#386] — where the owner chose to write both values of a new entry double-quoted.
 
 [^apply]: `src/apply.ts`, which writes and commits sign-offs.
@@ -189,6 +199,8 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [^frontmatter-read]: `src/frontmatter/read.ts`, the field reads.
 
 [^frontmatter-shared]: `src/frontmatter/shared.ts`, the failsafe-schema parse and the anchor finder.
+
+[^frontmatter-values]: `src/frontmatter/values.ts`, the null and absent-value reads.
 
 [^frontmatter-position]: `src/frontmatter/position.ts`, the positions the edits share.
 
@@ -227,4 +239,6 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [#161]: https://github.com/jjloneman/okf-tools/issues/161
 [#169]: https://github.com/jjloneman/okf-tools/issues/169
 [#177]: https://github.com/jjloneman/okf-tools/issues/177
+[#375]: https://github.com/jjloneman/okf-tools/issues/375
+[#379]: https://github.com/jjloneman/okf-tools/issues/379
 [#386]: https://github.com/jjloneman/okf-tools/issues/386

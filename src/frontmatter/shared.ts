@@ -35,6 +35,7 @@ import {
   type Timestamp,
   type VerifyRecordParams,
 } from "./types.ts";
+import { isNullScalar, readTimestamp } from "./values.ts";
 
 /** The keys of one `verified` or `generated` entry. */
 export const ENTRY_KEYS = {
@@ -60,14 +61,6 @@ export const FRONTMATTER_KEYS = {
   type: "type",
   verified: "verified",
 } as const;
-
-/** How YAML spells null, other than leaving a value empty. */
-const NULL_SPELLINGS: ReadonlySet<string> = new Set([
-  "~",
-  "null",
-  "Null",
-  "NULL",
-]);
 
 /**
  * The statuses OKF defines, as a set for the type guard to look values up in.
@@ -417,23 +410,6 @@ export function isEntryStyle(value: unknown): value is EntryStyle {
   return ENTRY_STYLE_VALUES.has(value);
 }
 
-/**
- * Whether a scalar is YAML's null: `~`, `null`, `Null`, `NULL`, or nothing,
- * unquoted, as in YAML 1.2's core schema.
- *
- * - The one rule for both the reads and the edits; a quoted `"null"` is the
- *   string `null`.
- */
-export function isNullScalar(node: Scalar): boolean {
-  const value = readString(node);
-
-  return (
-    node.type === "PLAIN" &&
-    value !== undefined &&
-    (value === "" || NULL_SPELLINGS.has(value))
-  );
-}
-
 /** Whether a parsed node carries its position in the text. */
 export function isPlaced<T extends Node>(node: T): node is Placed<T> {
   return Array.isArray(node.range);
@@ -515,39 +491,11 @@ export function readNodeEnd(node: unknown): number {
   );
 }
 
-/** Read a value as text, or `undefined` when it isn't a single value. */
-export function readString(node: unknown): string | undefined {
-  return isScalar(node) && typeof node.value === "string"
-    ? node.value
-    : undefined;
-}
-
-/**
- * Read a single value as text, or `undefined` when it's missing, null, or
- * empty, which OKF reads as absent (§11.2).
- *
- * - A quoted `"null"` is the text `null`, as `isNullScalar` has it.
- */
-export function readText(node: unknown): string | undefined {
-  if (!isScalar(node) || isNullScalar(node)) {
-    return undefined;
-  }
-
-  const value = readString(node);
-
-  return value === "" ? undefined : value;
-}
-
 /** Read a timestamp as ISO 8601, or with a space before the time, in UTC. */
 export function readTime(value: Timestamp): DateTime {
   const iso = DateTime.fromISO(value, { zone: "utc" });
 
   return iso.isValid ? iso : DateTime.fromSQL(value, { zone: "utc" });
-}
-
-/** Read a timestamp, or `undefined` when it's missing, empty, or null. */
-export function readTimestamp(node: unknown): Timestamp | undefined {
-  return readText(node);
 }
 
 /** Follow an alias to the node its anchor names, or return the node as is. */

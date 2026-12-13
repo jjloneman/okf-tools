@@ -33,11 +33,11 @@ import {
   findUnresolvedAlias,
   type Frontmatter,
   FRONTMATTER_KEYS,
-  isNullScalar,
   resolveAlias,
   type ResolveAliasParams,
 } from "./shared.ts";
 import { RECORD_STATUSES, type VerifyRecordParams } from "./types.ts";
+import { isEmptyScalar, isNullScalar } from "./values.ts";
 
 /**
  * What a null reads as in the meaning check, so it differs from an empty
@@ -236,7 +236,7 @@ function addIntendedEntry(params: AddIntendedEntryParams): void {
     verified.add(entry);
   } else if (
     verified === undefined ||
-    (isScalar(verified) && isNullScalar(verified))
+    (isScalar(verified) && isEmptyScalar(verified))
   ) {
     const list = new YAMLSeq();
 

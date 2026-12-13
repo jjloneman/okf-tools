@@ -61,7 +61,6 @@ import {
   parseFrontmatter,
   type Placed,
   readNodeEnd,
-  readTimestamp,
   type TextParams,
 } from "./shared.ts";
 import {
@@ -73,6 +72,7 @@ import {
   type Timestamp,
   type VerifyRecordParams,
 } from "./types.ts";
+import { readTimestamp } from "./values.ts";
 
 /** How far a list written under `verified` is indented past its key. */
 const LIST_INDENT = "  ";
@@ -609,6 +609,19 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
 }
 
 /**
+ * Plan the edit that writes a value, as written, over a scalar that holds
+ * none, such as `~` or `""`, dropping any quotes, as an entry replaces it.
+ */
+export function writeOverEmpty(params: WriteScalarParams): TextEdit {
+  const { node, text, value } = params;
+  const [start, end] = node.range;
+
+  return start === end
+    ? writeScalar(params)
+    : { end: readContentEnd({ index: end, text }), start, text: value };
+}
+
+/**
  * Plan the edit that overwrites a scalar, keeping its quotes unless
  * `isQuoted` asks for double quotes, or fills an empty one after its key.
  */
@@ -890,7 +903,7 @@ function planVerifiedEdit(params: PlanVerifiedEditParams): TextEditResult {
               node: verified.node,
               text,
             })
-          : [writeScalar({ node: verified.node, text, value: entry.text })],
+          : [writeOverEmpty({ node: verified.node, text, value: entry.text })],
         isOk: true,
       };
     }

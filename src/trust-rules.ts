@@ -35,9 +35,10 @@ import {
   findLatestIndex,
   FRONTMATTER_KEYS,
   readTime,
-  readTimestamp,
 } from "./frontmatter/shared.ts";
+import { readTimestamp } from "./frontmatter/values.ts";
 import { findBodyStart } from "./markdown.ts";
+import { readGeneratedAt } from "./spec-checks.ts";
 import {
   type ParsedFile,
   readEvents,
@@ -149,9 +150,14 @@ export function buildTrustRules(drafts: DraftPolicy | undefined): CheckRule[] {
   ];
 }
 
-/** Read a record's last change time, `generated.at`, as its node. */
+/**
+ * Read a record's last change time, `generated.at`, as its node.
+ *
+ * - A `generated` with no `by` is ignored, as OKF ignores a family entry
+ *   missing its required key (§5.2, §11.2), so its `at` judges no sign-off.
+ */
 export function readChangedAt(parsed: ParsedFile): unknown {
-  return parsed.read(parsed.get("generated"), "at");
+  return readGeneratedAt(parsed)[0]?.node;
 }
 
 /**

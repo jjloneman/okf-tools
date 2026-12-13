@@ -16,10 +16,9 @@ import {
   readNodeLine,
   type RuleHit,
 } from "./check-engine.ts";
-import { readTimestamp } from "./frontmatter/shared.ts";
+import { isBlank, readTimestamp } from "./frontmatter/values.ts";
 import { decodePath, hasScheme, maskFences, splitLines } from "./markdown.ts";
 import {
-  isBlank,
   isDateOnly,
   isValidTimestamp,
   type ParsedFile,

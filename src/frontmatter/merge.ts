@@ -26,9 +26,9 @@ import {
   type FrontmatterKey,
   isPlaced,
   readNodeEnd,
-  readString,
 } from "./shared.ts";
 import { RECORD_STATUSES } from "./types.ts";
+import { readString } from "./values.ts";
 
 /** The fields a sign-off or a re-stamp rewrites, which are masked. */
 const STAMP_KEYS: ReadonlySet<string> = new Set<FrontmatterKey>([

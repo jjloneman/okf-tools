@@ -82,8 +82,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
-verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+generated: { by: okf-tools/0.6.0, at: 2026-12-13T05:55:00Z }
+verified: { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -98,6 +98,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - A sign-off ahead of the clock isn't current, as [#92] settled for listings.
   - Only each actor's latest sign-off counts, as `getTrustTier` reads them, since `okf verify` renews only that one.
   - `readChangedAt` alone reads the last change time, `generated.at`, so a spec that moves it to a new key (upstream issue 28) changes one function.
+  - As of 2026-12-13, it reads it only from a `generated` with a `by`, through `readGeneratedAt`, as `I204` does, since OKF ignores a family entry missing its required key (§5.2, §11.2) ([#379]).[^trust-rules]
+    - So a `generated` with no `by`, or a null or empty one, judges no sign-off for `T001`, `T002`, `T003`, `T006` or the source rules, and `okf status` and `okf verify --revoke` read it the same way.
 - **Two of upstream's information findings join the spec rules**, with `validate.py`'s codes and wording[^validate-py]: `I201` for a record past its `stale_after`, and `I204` for one whose every `verified` event is older than `generated.at`. Both are `info` and never fail a run.
   - **`I204` skips a `status: draft` record**, as [#146] asked, a deliberate departure from `validate.py`: `T001` says the same of a draft and why, so a re-stamped draft gets one notice, not two that say much the same.
   - Under `okf.drafts: allow`, which turns `T001` off, nothing reports a re-stamped draft, as `allow` asks.
@@ -301,6 +303,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#69] — adopting jj-kit's lint rules, which re-stamped 32 records whose cited files changed only in layout and import lines.
 - [#311] — skipping a cited module that changed only in its layout, and an `import type` merged into a value import.
 - [#329] — removing the review thread for each draft, so `T001`'s facts are laid out in the sign-off comment.
+- [#379] — a `generated` with no `by` ignored, as OKF v0.3 §11.2 says.
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp, as OKF v0.3 §5.2 defines `generated.at`.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
@@ -376,3 +379,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#311]: https://github.com/jjloneman/okf-tools/issues/311
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#379]: https://github.com/jjloneman/okf-tools/issues/379
