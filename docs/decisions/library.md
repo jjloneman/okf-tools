@@ -31,7 +31,7 @@ sources:
     title: src/index.ts, the library's exports
 status: stable
 generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:13Z }
-verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+verified: { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
 ---
 
 # What the library accepts, and how it refuses
