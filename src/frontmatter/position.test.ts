@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { RUN_LENGTH, TIME_BUDGET_MS, timeCall } from "#test/timing";
+import {
+  GROWTH_FACTOR,
+  MAX_GROWTH_RATIO,
+  measureGrowth,
+  RUN_LENGTH,
+} from "#test/timing";
 
 import { findRunStart, readContentEnd } from "./position.ts";
 
@@ -32,20 +37,27 @@ describe("readContentEnd", () => {
     "skips back over a long run of $description in linear time",
     ({ blank }) => {
       // Given - #352's probe: a long run between two keys, read up to each
-      const run = blank.repeat(RUN_LENGTH / blank.length);
-      const text = `title: A${run}status: draft${run}`;
+      const read = (length: number): number[] => {
+        const text = `title: A${blank.repeat(length)}status: draft${blank.repeat(length)}`;
 
-      // When - where the content before each key, and before the end, ends
-      const { elapsed, result: ends } = timeCall(() =>
-        [text.indexOf("status"), text.length].map((index) =>
+        return [text.indexOf("status"), text.length].map((index) =>
           readContentEnd({ index, text })
-        )
-      );
+        );
+      };
+      const length = RUN_LENGTH / blank.length;
 
-      // Then - right after each value, well inside the budget
-      expect(ends).toStrictEqual([8, 8 + run.length + 13]);
+      // When - where the content before each key, and before the end, ends,
+      // timed at two sizes
+      const ends = read(length);
+      const growth = measureGrowth({
+        call: read,
+        size: length / GROWTH_FACTOR,
+      });
 
-      expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
+      // Then - right after each value, and the time grew with the input
+      expect(ends).toStrictEqual([8, 8 + RUN_LENGTH + 13]);
+
+      expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
     }
   );
 
