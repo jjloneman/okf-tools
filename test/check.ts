@@ -88,6 +88,9 @@ export type CheckParams = {
 
   /** Where to write the drafts' findings. @example "/tmp/drafts.json" */
   reviewFile?: string;
+
+  /** The pull request's head, for the review file. @example "e8da3644…" */
+  reviewHead?: string;
 };
 
 /**
@@ -134,6 +137,7 @@ export function useCheck(): {
       isGitHubActions = false,
       isStrict = false,
       reviewFile,
+      reviewHead,
     } = params;
     const context: BundleContext = {
       bundleDirs,
@@ -158,6 +162,7 @@ export function useCheck(): {
       isGitHubActions,
       isStrict,
       reviewFile,
+      reviewHead,
     });
   };
 

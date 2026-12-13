@@ -43,7 +43,7 @@ Each rule names the guideline it comes from. A rule here wins over habit; where 
 - **State the goal before the action:** "To merge it as a draft on purpose, post this" ([Google, procedures]).
 - **A checkbox's label says what it does, in its checked state**, with no "Check to…" or "Click…", since the reader knows how a box works ([Microsoft, check boxes]; [NN/g, checkboxes]).
 - **A checkbox that acts, such as one that commits, says what it does in the text beside it**, since a box normally changes a setting, not runs a command ([NN/g, checkboxes]; [Microsoft, check boxes]).
-- **A label that must stay fixed, such as one a workflow matches word for word, names no count or person:** it points at words on the rows instead, such as `Verify every draft marked "not verified"`.
+- **A label that must stay fixed, such as one a workflow matches word for word, names no count or person:** it points at words on the rows instead, such as `Verify every record marked "not verified" or "verify again"`.
 - **Give the shortest way first, then the others**, each under a bold lead-in ([Google, procedures]).
 
 ## 📚 Sources

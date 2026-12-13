@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 
 import { record, verifiedRecord } from "#test/repo";
-import { HEAD_COMMIT } from "#test/review";
+import { changed, HEAD_COMMIT, PULL_URL, sourceChanged } from "#test/review";
+import { NOW } from "#test/review-run";
 import {
   commentRoutes,
   COMMENTS,
@@ -11,8 +12,12 @@ import {
   DISPATCH,
   type FakeAnswer,
   HEAD_SHA,
+  HISTORY,
+  historyAnswer,
   OBJECT_IDS,
   ONLY_A,
+  PULL_COMMENTS,
+  pullCommentsAnswer,
   SHOWN_AT,
   signOffBody,
   useSignOff,
@@ -21,6 +26,7 @@ import {
 import { EXIT_CODES } from "./exit-codes.ts";
 import { toGitBlobId } from "./github-contents.ts";
 import { readPath } from "./json.ts";
+import { planSignOffComment } from "./sign-off-comment.ts";
 
 /** The fake GitHub each test runs against. */
 const HARNESS = useSignOff();
@@ -423,6 +429,65 @@ describe("runSignOff", () => {
         "Couldn't comment on the pull request:"
       ) as unknown,
     ]);
+  });
+});
+
+describe("runSignOff's renewals", () => {
+  test.each([
+    { description: "signs it again", isRenewal: true },
+    { description: "refuses it, as already verified", isRenewal: false },
+  ])(
+    "$description when a record's line asks to verify it again: $isRenewal",
+    async ({ isRenewal }) => {
+      // Given - kb/a.md signed off by jj, and the comment's line for it
+      const text = verifiedRecord({ by: "human:jj", title: "A" });
+      const blob = toGitBlobId(Buffer.from(text));
+
+      // When - run for kb/a.md
+      const code = await HARNESS.run({
+        event: ONLY_A,
+        files: { "kb/a.md": text },
+        routes: commentRoutes({
+          lines: [{ blob, isRenewal, path: "kb/a.md" }],
+        }),
+      });
+
+      // Then - signed again as jj, or refused, committing nothing
+      expect(code).toBe(isRenewal ? EXIT_CODES.ok : EXIT_CODES.failure);
+      expect(HARNESS.commits).toHaveLength(isRenewal ? 1 : 0);
+    }
+  );
+
+  test("signs all a planned comment marks to verify again", async () => {
+    // Given - the comment okf-check plans for kb/a.md's T007, as it posts it
+    const text = verifiedRecord({ by: "human:jj", title: "A" });
+    const blob = toGitBlobId(Buffer.from(text));
+    const planned = planSignOffComment({
+      commitId: HEAD_COMMIT,
+      drafts: [sourceChanged({ cited: "src/a.ts", isSignedOff: true })],
+      existing: undefined,
+      files: changed([["kb/a.md", blob]]),
+      hasCheckbox: true,
+      now: NOW,
+      pullUrl: PULL_URL,
+      signers: ["jj"],
+      titles: new Map(),
+    });
+    const body = planned.kind === "create" ? planned.body : "";
+
+    // When - run for all, as `/okf verify all` asks
+    const code = await HARNESS.run({
+      files: { "kb/a.md": text },
+      routes: {
+        [HISTORY]: historyAnswer({ body }),
+        [PULL_COMMENTS]: pullCommentsAnswer(body),
+      },
+    });
+
+    // Then - its renewal line read back, and the record signed again
+    expect(body).toContain(`<!-- okf-renew: kb%2Fa.md ${blob} `);
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(HARNESS.commits).toHaveLength(1);
   });
 });
 

@@ -40,6 +40,7 @@ import {
 import { readTimestamp } from "./frontmatter/values.ts";
 import { toPathKey } from "./git.ts";
 import { isPlainObject } from "./json.ts";
+import { buildSourceChangeFacts } from "./source-facts.ts";
 import {
   isValidTimestamp,
   type ParsedFile,
@@ -267,6 +268,15 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
         {
           line: readNodeLine({ file, node }),
           message: `${describeChange({ change, lastSeen, resource, since })}; ${SOURCE_CHANGED_ADVICE}`,
+          ...(change.commit === undefined
+            ? {}
+            : {
+                sourceChange: buildSourceChangeFacts({
+                  commit: change.commit.hash,
+                  parsed,
+                }),
+              }),
+          sources: [{ path, resource }],
         },
       ];
     });

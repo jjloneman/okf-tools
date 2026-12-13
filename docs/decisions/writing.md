@@ -17,8 +17,8 @@ sources:
     resource: ../writing.md
     title: docs/writing.md, the wording rules and their sources
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:11:17Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:49:06Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
+verified: { by: human:jjloneman, at: 2026-12-13T18:58:12Z }
 ---
 
 # How okf-tools words what people read
@@ -42,6 +42,7 @@ As of 2026-12-12:
   - **a status heading, "1 draft to verify"**, then who must verify, and that the `OKF drafts` check fails until then.
   - **no "ready"**: each row starts "not verified", with its reason: new in this pull request, edited in this pull request, or changed since its signer, named by its actor, verified it on a date, the long why folded under that last one.
   - **the box after the rows, labeled `Verify every draft marked "not verified"`**, which points at the rows' own words, since its line is matched word for word and can't hold a count.
+    - As of [#378], it's labeled `Verify every record marked "not verified" or "verify again"`, still the rows' own words, since the box also signs a record whose row says "verify again", which is no draft.
     - **Rejected:** a label starting "Check to…", which explains the box, and "waiting drafts", a larger set than the box verifies.
     - **Rejected:** a first-person label, "I read each draft… and I verify it", the hardest to check by mistake but two lines on a phone.
     - **Rejected:** the box first, which invites checking before reading the rows.
@@ -65,6 +66,7 @@ As of 2026-12-12:
 - [#203] — the wording spike for a draft's review comment, which gathered the sources on 2026-11-29.
 - [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 led to the rules and the rewording.
 - [#332] — the sign-off comment's checkbox, worded before the rules were written down.
+- [#378] — the box's label, widened to the records it signs again.
 
 [^sign-off-checkbox]: `src/sign-off-checkbox.ts`, which writes and reads the box's line.
 
@@ -75,3 +77,4 @@ As of 2026-12-12:
 [#203]: https://github.com/jjloneman/okf-tools/issues/203
 [#257]: https://github.com/jjloneman/okf-tools/issues/257
 [#332]: https://github.com/jjloneman/okf-tools/issues/332
+[#378]: https://github.com/jjloneman/okf-tools/issues/378

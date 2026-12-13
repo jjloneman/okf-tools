@@ -262,8 +262,11 @@ export function readAnchorLines(comment: CommentHistory): Outcome<{
           ? undefined
           : findShownAt({
               comment,
+
+              // By blob alone, since a cited file's change moves the commit
+              // under a `left` that still holds.
               isHeld: (held) =>
-                isSameLine({ held, line }) &&
+                held.blob === line.blob &&
                 held.left?.login === line.left?.login &&
                 held.left?.commentId === line.left?.commentId,
               path,
@@ -313,9 +316,10 @@ function findShownAt(params: {
   let shownAt = comment.revisions.length === 0 ? comment.createdAt : undefined;
 
   for (const revision of comment.revisions) {
-    const held = scanLines({ body: revision.body, kinds: ["draft"] }).lines.get(
-      path
-    );
+    const held = scanLines({
+      body: revision.body,
+      kinds: ["draft", "renew"],
+    }).lines.get(path);
 
     if (held === undefined || !isHeld(held)) {
       break;
@@ -361,7 +365,10 @@ function isSafeRevision(params: {
   );
 }
 
-/** Whether two lines name the same record, blob and commit. */
+/**
+ * Whether two lines name the same record, blob and commit, as the same
+ * kind, so a draft's line that becomes a renewal's counts from the change.
+ */
 function isSameLine(params: {
   /** A revision's line. @example `{ blob: "3b18…", … }` */
   held: DraftLine;
@@ -371,5 +378,9 @@ function isSameLine(params: {
 }): boolean {
   const { held, line } = params;
 
-  return held.blob === line.blob && held.commit === line.commit;
+  return (
+    held.blob === line.blob &&
+    held.commit === line.commit &&
+    held.isRenewal === line.isRenewal
+  );
 }

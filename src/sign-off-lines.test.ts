@@ -158,6 +158,7 @@ describe("readDraftLines", () => {
           blob: fc.stringMatching(/^[0-9a-f]{1,64}$/u),
           commit,
           isBlocked: fc.constant(true),
+          isRenewal: fc.constant(true),
           left: fc.record({
             commentId: fc.integer({ max: 2 ** 40, min: 1 }),
             login: fc.stringMatching(
@@ -208,6 +209,24 @@ describe("readListedLines", () => {
       new Map([
         ["kb/a.md", { blob: "aaaa", commit: EARLIER, path: "kb/a.md" }],
         ["kb/b.md", { blob: "bbbb", commit: HEAD, path: "kb/b.md" }],
+      ])
+    );
+  });
+
+  test("reads both kinds of renewal line as renewals", () => {
+    // Given - kb/a.md's line to verify it again, and kb/b.md's listed one
+    const renew = { blob: "aaaa", commit: HEAD, isRenewal: true };
+    const lines = [
+      formatDraftLine({ ...renew, path: "kb/a.md" }),
+      formatListedLine({ ...renew, path: "kb/b.md" }),
+      HEAD_LINE,
+    ];
+
+    // When/Then - both, marked as renewals
+    expect(readListedLines(bodyOf(lines))).toStrictEqual(
+      new Map([
+        ["kb/a.md", { ...renew, path: "kb/a.md" }],
+        ["kb/b.md", { ...renew, path: "kb/b.md" }],
       ])
     );
   });

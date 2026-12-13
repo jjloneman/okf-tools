@@ -40,6 +40,9 @@ export type CommentLine = {
   /** The blob its line names. @example "aaaa" */
   blob: string;
 
+  /** Whether it's a line to verify a signed-off record again. @example true */
+  isRenewal?: boolean;
+
   /**
    * Who left it with `/okf leave-draft`, if anyone.
    *

@@ -39,7 +39,9 @@ import {
   listTitledPaths,
   planSignOffComment,
   planSignOffStatus,
+  readEarlierLines,
 } from "./sign-off-comment.ts";
+import { readHeadFacts } from "./sign-off-head-facts.ts";
 import { readRecordFiles } from "./sign-off-records.ts";
 
 /**
@@ -117,6 +119,7 @@ export async function writeSignOffComment(params: {
     | "listPullComments"
     | "readCommentHistory"
     | "readFile"
+    | "readObjectIds"
     | "updatePullComment"
   >;
 
@@ -183,9 +186,24 @@ export async function writeSignOffComment(params: {
     found === undefined || history === undefined
       ? undefined
       : { history: history.value, id: found.id };
+  const facts = await readHeadFacts({
+    client,
+    commitId,
+    drafts: plan.drafts,
+    earlier: readEarlierLines(existing),
+    files: plan.files,
+  });
+
+  if (!facts.isOk) {
+    return fail(facts.reason);
+  }
+
   const read = await readRecordFiles({
     client,
-    paths: listTitledPaths({ ...plan, existing }).slice(0, MAX_TITLE_READS),
+    paths: listTitledPaths({ ...plan, ...facts.value, existing }).slice(
+      0,
+      MAX_TITLE_READS
+    ),
     ref: commitId,
   });
   const [failed] = read.failed;
@@ -196,12 +214,13 @@ export async function writeSignOffComment(params: {
 
   const action = planSignOffComment({
     ...plan,
+    ...facts.value,
     commitId,
     existing,
     pullUrl,
     titles: readTitles(read.files),
   });
-  const status = planSignOffStatus({ ...plan, existing });
+  const status = planSignOffStatus({ ...plan, ...facts.value, existing });
 
   if (action.kind === "none") {
     return post(

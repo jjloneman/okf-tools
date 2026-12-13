@@ -159,7 +159,12 @@ export async function leaveChecked(params: {
     return refuse(read.reason);
   }
 
-  const { anchors, lines } = read.value;
+  const { lines } = read.value;
+
+  // A renewal's record is signed off already, so it's never left as a draft.
+  const anchors = new Map(
+    [...read.value.anchors].filter(([, anchor]) => anchor.isRenewal !== true)
+  );
 
   if (lines.head !== head.value.sha) {
     return refuse(

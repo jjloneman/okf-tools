@@ -292,6 +292,37 @@ describe("runSignOff, for /okf leave-draft", () => {
     }
   );
 
+  test("leaves no record the comment marks to verify again", async () => {
+    // Given - kb/a.md ready, and kb/b.md signed off, to verify again
+    const comment = liveComment({
+      states: [
+        ready("kb/a.md"),
+        {
+          blob: HARNESS.blob("kb/b.md"),
+          cited: ["src/b.ts"],
+          path: "kb/b.md",
+          signedOffAt: "2026-10-02T15:00:00Z",
+          signedOffBy: "human:a",
+          state: "renew",
+        },
+      ],
+    });
+
+    // When - the signer leaves all
+    const code = await leave({ body: "/okf leave-draft all", comment });
+
+    // Then - kb/a.md left, and kb/b.md's line as it was
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(comment.edits[0]).toContain(
+      `<!-- okf-draft: kb%2Fa.md ${HARNESS.blob("kb/a.md")} ${HEAD_SHA} left jj 9 -->`
+    );
+
+    expect(comment.edits[0]).toContain(
+      `<!-- okf-renew: kb%2Fb.md ${HARNESS.blob("kb/b.md")} ${HEAD_SHA} -->`
+    );
+  });
+
   test("refuses when the conversation can't be read", async () => {
     // When - GitHub fails the conversation
     const code = await leave({

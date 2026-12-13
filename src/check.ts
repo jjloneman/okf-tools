@@ -45,6 +45,8 @@ import { applyFixes } from "./fix.ts";
 import { toPathKey } from "./git.ts";
 import { buildHouseRules } from "./house-rules.ts";
 import { describeError, type Output, toTerminalLine } from "./output.ts";
+import { markHeldCommits } from "./review-head.ts";
+import { isReviewFinding } from "./source-facts.ts";
 import { SOURCE_RULES } from "./source-rules.ts";
 import { SPEC_RULES } from "./spec-rules.ts";
 import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
@@ -195,12 +197,21 @@ export function runCheck(params: {
   isStrict: boolean;
 
   /**
-   * Where to write each draft's `T001` finding as JSON, for
-   * `okf review-comments`, which lists them in the sign-off comment.
+   * Where to write each draft's `T001` finding, and each `T007` for a
+   * committed change, as JSON, for `okf review-comments`, which lists them
+   * in the sign-off comment.
    *
    * @example "/tmp/okf-drafts.json"
    */
   reviewFile: string | undefined;
+
+  /**
+   * The pull request's head, when the run is a pull request's, so the review
+   * file says whether it holds each commit `T007` names.
+   *
+   * @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da"
+   */
+  reviewHead: string | undefined;
 }): ExitCode {
   const {
     context,
@@ -213,6 +224,7 @@ export function runCheck(params: {
     isGitHubActions,
     isStrict,
     reviewFile,
+    reviewHead,
   } = params;
   const { output } = context;
   const read = readBundles({
@@ -347,7 +359,11 @@ export function runCheck(params: {
     isReviewFailed =
       reviewFile !== undefined &&
       !writeReviewFile({
-        drafts: report.findings.filter(isReviewDraft),
+        drafts: readReviewFindings({
+          findings: report.findings,
+          head: reviewHead,
+          repoRoot: context.repoRoot,
+        }),
         output,
         reviewFile,
       });
@@ -400,17 +416,38 @@ function escapeProperty(text: string): string {
   return escapeData(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
 }
 
-/** Whether a finding is a draft's, which `okf review-comments` lists. */
-function isReviewDraft(finding: CheckFinding): boolean {
-  return finding.code === "T001";
+/**
+ * The findings the sign-off comment lists, each `T007`'s commit marked held
+ * by the head or not when the run knows the pull request's head.
+ */
+function readReviewFindings(params: {
+  /** Every finding the check reported. @example `[{ code: "T001", … }]` */
+  findings: readonly CheckFinding[];
+
+  /** The pull request's head, if known. @example "e8da3644c0b1…" */
+  head: string | undefined;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): CheckFinding[] {
+  const { head, repoRoot } = params;
+  const findings = params.findings.filter(isReviewFinding);
+
+  return head === undefined
+    ? findings
+    : markHeldCommits({ findings, head, repoRoot });
 }
 
 /**
- * Write the drafts' findings as a JSON list, for `okf review-comments`, and
- * say why when the write fails.
+ * Write the findings the sign-off comment lists as a JSON list, for
+ * `okf review-comments`, and say why when the write fails.
  */
 function writeReviewFile(params: {
-  /** The drafts' findings. @example `[{ code: "T001", … }]` */
+  /**
+   * The drafts' and cited changes' findings.
+   *
+   * @example `[{ code: "T001", … }, { code: "T007", … }]`
+   */
   drafts: readonly CheckFinding[];
 
   /** Where a failed write is said. @example `createOutput("okf")` */

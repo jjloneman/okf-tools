@@ -81,6 +81,7 @@ function check(): {
     isGitHubActions: false,
     isStrict: false,
     reviewFile: undefined,
+    reviewHead: undefined,
   });
 
   return { code, errors, infos };

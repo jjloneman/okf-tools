@@ -23,14 +23,22 @@
 const BOX_END = "- [ ]".length;
 
 /** What the checkbox says, after its box. */
-export const CHECKBOX_LABEL = '**Verify every draft marked "not verified"**';
+export const CHECKBOX_LABEL =
+  '**Verify every record marked "not verified" or "verify again"**';
+
+/**
+ * What the checkbox said before it verified renewals too, which
+ * okf-sign-off.yml's `if` still matches, so a comment an older okf-check
+ * wrote still starts a run.
+ */
+export const DRAFTS_LABEL = '**Verify every draft marked "not verified"**';
 
 /** What the checkbox said before "verify" was the comment's one verb. */
 const OLDER_LABEL = "**Sign off every record listed as ready**";
 
 /** Each way the checkbox line reads, and whether it's ticked. */
 const CHECKBOX_LINES: ReadonlyMap<string, boolean> = new Map(
-  [CHECKBOX_LABEL, OLDER_LABEL].flatMap((label) => [
+  [CHECKBOX_LABEL, DRAFTS_LABEL, OLDER_LABEL].flatMap((label) => [
     [`- [ ] ${label}`, false],
     [`- [X] ${label}`, true],
     [`- [x] ${label}`, true],

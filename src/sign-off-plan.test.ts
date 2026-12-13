@@ -11,7 +11,8 @@ import {
 } from "./sign-off-plan.ts";
 
 /** Why a record the sign-off comment doesn't list is refused. */
-const NOT_LISTED = 'isn\'t marked "not verified" in the sign-off comment';
+const NOT_LISTED =
+  'isn\'t marked "not verified" or "verify again" in the sign-off comment';
 
 describe("planSignOff", () => {
   test("signs every record whose line is current, for all", () => {

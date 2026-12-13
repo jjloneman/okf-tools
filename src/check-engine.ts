@@ -24,6 +24,7 @@ import {
 } from "yaml";
 
 import type { DraftFacts } from "./draft-facts.ts";
+import type { SourceChangeFacts } from "./source-facts.ts";
 
 import { findFenceProblem, splitFrontmatter } from "./frontmatter/fence.ts";
 import {
@@ -214,6 +215,14 @@ export type CheckFinding = {
    * @example "error"
    */
   severity: CheckSeverity;
+
+  /**
+   * The commit that changed the cited file and the sign-off it came after,
+   * on a `T007` for a committed change alone.
+   *
+   * @example `{ commit: "1a2b…", signedOffBy: "human:jjloneman", … }`
+   */
+  sourceChange?: SourceChangeFacts;
 
   /**
    * The cited sources its message names, in the order it names them, when
@@ -475,6 +484,14 @@ export type RuleHit = {
   message: string;
 
   /**
+   * The commit that changed a cited file and the sign-off it came after, as
+   * `T007` adds for a committed change.
+   *
+   * @example `{ commit: "1a2b…", signedOffBy: "human:jjloneman", … }`
+   */
+  sourceChange?: SourceChangeFacts;
+
+  /**
    * The cited sources the message names, when it names any.
    *
    * @example `[{ path: "src/check.ts", resource: "../../src/check.ts" }]`
@@ -600,7 +617,7 @@ type ParseProblem = {
 };
 
 /** The version of the JSON report's shape. */
-export const CHECK_SCHEMA_VERSION = 3;
+export const CHECK_SCHEMA_VERSION = 4;
 
 /** The severities, from most to least serious. */
 export const CHECK_SEVERITIES = ["error", "warning", "info"] as const;

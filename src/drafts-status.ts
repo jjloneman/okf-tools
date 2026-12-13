@@ -49,8 +49,11 @@ export function countLinesWaiting(lines: DraftLines): number | undefined {
     return undefined;
   }
 
+  // A renewal's line never waits: its record is signed off already.
   const ready = [...lines.lines.values()].filter(
-    (line) => line.left === undefined || line.isBlocked === true
+    (line) =>
+      line.isRenewal !== true &&
+      (line.left === undefined || line.isBlocked === true)
   );
 
   return ready.length + lines.unreachable;

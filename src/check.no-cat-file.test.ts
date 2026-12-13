@@ -61,6 +61,7 @@ describe("runCheck when git can't read a record's past frontmatter", () => {
       isGitHubActions: false,
       isStrict: false,
       reviewFile: undefined,
+      reviewHead: undefined,
     });
 
     // Then - the failure on stderr, and no source finding on the record

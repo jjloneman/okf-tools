@@ -102,6 +102,27 @@ describe("signRecords", () => {
     expect(signed.files[0]?.text).toContain(`at: ${AT}`);
   });
 
+  test("signs a verified record again when its line asks to", () => {
+    // Given - a record jj signed off, whose cited file changed since
+    const files = new Map([
+      ["kb/a.md", fileOf(verifiedRecord({ by: "human:jj", title: "A" }))],
+    ]);
+
+    // When - signing it as a renewal
+    const signed = signRecords({
+      actor: "human:ann",
+      at: AT,
+      config: CONFIG,
+      files,
+      paths: ["kb/a.md"],
+      renewals: new Set(["kb/a.md"]),
+    });
+
+    // Then - signed again by ann, at the time
+    expect(signed.refused).toStrictEqual([]);
+    expect(signed.files[0]?.text).toContain(`{ by: "human:ann", at: "${AT}" }`);
+  });
+
   test.each([
     {
       description: "a path in no bundle",

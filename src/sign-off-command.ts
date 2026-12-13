@@ -75,9 +75,9 @@ import { loadTick, MISSING_TICK, type TickRead } from "./sign-off-tick.ts";
 
 /** Why nothing was signed when every ready record was left, by how asked. */
 const ALL_LEFT = {
-  all: "Every draft the sign-off comment lists was left as a draft, so `all` has nothing to verify; to verify one anyway, name it, as in `/okf verify <path>`.",
+  all: 'Every draft the sign-off comment lists was left as a draft, and it marks nothing "verify again", so `all` has nothing to verify; to verify a draft anyway, name it, as in `/okf verify <path>`.',
   checkbox:
-    "Every draft the sign-off comment lists was left as a draft, so the checkbox has nothing to verify; to verify one anyway, post `/okf verify <path>` naming it.",
+    'Every draft the sign-off comment lists was left as a draft, and it marks nothing "verify again", so the checkbox has nothing to verify; to verify a draft anyway, post `/okf verify <path>` naming it.',
 } as const;
 
 /** How a checked run ended: its exit code, and whether it did it all. */
@@ -411,7 +411,7 @@ async function signChecked(params: {
   if (plan.sign.length === 0 && plan.refused.length === 0) {
     return refuse(
       anchors.value.size === 0
-        ? 'The sign-off comment marks no draft "not verified", so there\'s nothing to verify.'
+        ? 'The sign-off comment marks no record "not verified" or "verify again", so there\'s nothing to verify.'
         : ALL_LEFT[askedBy.kind === "checkbox" ? "checkbox" : "all"]
     );
   }

@@ -51,15 +51,24 @@ const UNBLOCKED_ARB = COMMENT_CASE_ARB.map((comment) => ({
 
 describe("countLinesWaiting", () => {
   test("counts each line not left, a blocked one even if left, and the unreachable", () => {
-    // Given - a ready line, a left one, a blocked left one, and two with no line
+    /*
+     * Given - a ready line, a left one, a blocked left one, a renewal's, and
+     * two with no line
+     */
     const entries = [
       line({ path: "kb/a.md" }),
       line({ isLeft: true, path: "kb/b.md" }),
       line({ isBlocked: true, isLeft: true, path: "kb/c.md" }),
     ];
-    const lines = new Map(entries);
+    const lines = new Map([
+      ...entries,
+      [
+        "kb/d.md",
+        { blob: "dddd", commit: HEAD_COMMIT, isRenewal: true, path: "kb/d.md" },
+      ],
+    ]);
 
-    // When/Then - four wait
+    // When/Then - four wait, the renewal not among them
     expect(
       countLinesWaiting({ head: HEAD_COMMIT, lines, unreachable: 2 })
     ).toBe(4);

@@ -35,6 +35,7 @@ import {
   currentTimestamp,
 } from "./records.ts";
 import { isRecordName, matchExcluded } from "./repo-paths.ts";
+import { canRenew } from "./sign-off-renewal.ts";
 import { checkCitedSources } from "./sign-off-sources.ts";
 
 /** The records read at a commit, and those that couldn't be. */
@@ -303,6 +304,11 @@ export async function signPlanned(params: {
       config: read.value,
       files,
       paths: checked.unchanged,
+      renewals: new Set(
+        targets.flatMap(({ isRenewal, path: filePath }) =>
+          isRenewal === true ? [filePath] : []
+        )
+      ),
     });
 
     records = {
@@ -360,8 +366,17 @@ export function signRecords(params: {
 
   /** The records to sign, from the repo root. @example ["kb/a.md"] */
   paths: readonly string[];
+
+  /**
+   * The records whose lines list them to sign off again, which the signer
+   * may have signed off already; absent means none.
+   *
+   * @example new Set(["kb/a.md"])
+   */
+  renewals?: ReadonlySet<string>;
 }): SignedRecords {
   const { actor, at, config, files, paths } = params;
+  const renewals = params.renewals ?? new Set<string>();
   const { bundleDirs, style } = config;
   const isExcluded = matchExcluded(config.excludeGlobs);
   const refused: Refusal[] = [];
@@ -373,6 +388,7 @@ export function signRecords(params: {
       actor,
       file: files.get(filePath),
       isRecord: isRecordName({ bundleDirs, filePath }) && !isExcluded(filePath),
+      isRenewal: renewals.has(filePath),
     });
 
     if (!loaded.isOk) {
@@ -420,8 +436,15 @@ function loadRecord(params: {
 
   /** Whether its path names a record the config doesn't exclude. @example true */
   isRecord: boolean;
+
+  /**
+   * Whether its line in the sign-off comment lists it to sign off again.
+   *
+   * @example true
+   */
+  isRenewal: boolean;
 }): Outcome<Omit<Candidate, "filePath">> {
-  const { actor, file, isRecord } = params;
+  const { actor, file, isRecord, isRenewal } = params;
 
   if (!isRecord) {
     return {
@@ -456,9 +479,9 @@ function loadRecord(params: {
     }
 
     case "record": {
-      return checked.record.state === "verified"
-        ? { isOk: false, reason: `is already verified by ${actor}` }
-        : { isOk: true, value: checked.record };
+      return canRenew({ isRenewal, state: checked.record.state })
+        ? { isOk: true, value: checked.record }
+        : { isOk: false, reason: `is already verified by ${actor}` };
     }
   }
 }

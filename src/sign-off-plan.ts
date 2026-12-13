@@ -78,6 +78,14 @@ export type SignTarget = {
    */
   commit: string;
 
+  /**
+   * Whether its line lists it to sign off again, as a signed-off record a
+   * cited file changed for; absent for a draft.
+   *
+   * @example true
+   */
+  isRenewal?: boolean;
+
   /** The record, from the repo root. @example "docs/decisions/a.md" */
   path: string;
 };
@@ -193,7 +201,8 @@ export function planSignOff(params: {
     if (anchor === undefined) {
       refused.push({
         path,
-        reason: 'isn\'t marked "not verified" in the sign-off comment',
+        reason:
+          'isn\'t marked "not verified" or "verify again" in the sign-off comment',
       });
     } else if (unreadReason !== undefined) {
       refused.push({ path, reason: unreadReason });
@@ -217,7 +226,11 @@ export function planSignOff(params: {
         reason: `was listed in the sign-off comment after you asked, so read it, then ${retry}`,
       });
     } else {
-      sign.set(path, { commit: anchor.commit, path });
+      sign.set(path, {
+        commit: anchor.commit,
+        ...(anchor.isRenewal === true ? { isRenewal: true } : {}),
+        path,
+      });
     }
   }
 
