@@ -29,10 +29,9 @@ sources:
   - id: index
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:50Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
-x-okf-restamp-reason: src/frontmatter/read.ts and src/frontmatter/shared.ts changed
+verified: { by: human:jjloneman, at: 2026-12-13T02:34:24Z }
 ---
 
 # What the library accepts, and how it refuses
