@@ -29,8 +29,8 @@ sources:
   - id: index
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:10Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
 verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
 ---
 
