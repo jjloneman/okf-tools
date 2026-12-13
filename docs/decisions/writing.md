@@ -16,9 +16,9 @@ sources:
   - id: writing
     resource: ../writing.md
     title: docs/writing.md, the wording rules and their sources
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:49:06Z }
+verified: { by: human:jjloneman, at: 2026-12-13T18:58:12Z }
 ---
 
 # How okf-tools words what people read
