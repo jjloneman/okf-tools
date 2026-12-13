@@ -7,7 +7,7 @@
 import type { TouchOptions } from "./options/touch.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { describeBadActor, isActor } from "./config.ts";
+import { describeBadActor, isActor } from "./actor.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { NO_SIGNER } from "./index-command.ts";

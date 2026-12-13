@@ -1,0 +1,5 @@
+---
+"@jjloneman/okf-tools": patch
+---
+
+`--by`, `okf.verifiedBy` and `okf.signers` accept any actor OKF v0.3 §7 allows: an id in any script, with spaces, quotes, `#` and commas, such as `human:José García` or `process:nightly job`. Besides an actor with no `<scheme>:` or `<producer>/`, only an empty id, a control character, a bidirectional override and half of a surrogate pair are refused; an actor with a space, or a scheme outside ASCII letters, digits, `+`, `.` and `-`, still gets `okf check`'s `W103` warning, as upstream's validator gives it, so it fails `okf check --strict`. Every `by` and `at` okf-tools writes is now double-quoted, `{ by: "human:José García", at: "2026-12-12T19:57:42Z" }`, in a new `verified` entry and in `generated` from `okf new`, `okf touch`, `okf mv`, `okf deprecate` and the merge driver, so YAML reads them back as written; a new entry's `at` no longer copies the quoting of the record's other timestamps. Actors are written and compared in Unicode's composed form (NFC), so an accent typed as one character or as two names the same signer.

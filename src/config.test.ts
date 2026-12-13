@@ -274,6 +274,22 @@ describe("resolveSettings", () => {
     });
   });
 
+  test("composes an accent --by types as two characters", () => {
+    // When - resolving a --by whose accent is decomposed
+    const result = resolveSettings({
+      config: configured,
+      cwd: "/repo/docs",
+      options: { bundles: [], by: `human:Jose${String.fromCodePoint(0x3_01)}` },
+      repoRoot: REPO_ROOT,
+    });
+
+    // Then - the signer composed, as a sign-off writes it
+    expect(result).toMatchObject({
+      isOk: true,
+      settings: { verifiedBy: "human:Jos\u00e9" },
+    });
+  });
+
   test("keeps the config's exclusions", () => {
     // When - resolving a config that excludes a folder
     const result = resolveSettings({
@@ -352,7 +368,7 @@ describe("resolveSettings", () => {
         "No one to sign as: pass --by <actor>, or set `okf.verifiedBy` in /repo/package.json.",
     },
     {
-      by: "human:jj loneman",
+      by: "jj loneman",
       config: {
         bundles: ["docs"],
         drafts: undefined,
@@ -361,9 +377,9 @@ describe("resolveSettings", () => {
         style: undefined,
         verifiedBy: undefined,
       },
-      description: "an actor YAML can't hold unquoted",
+      description: "an actor with neither a colon nor a slash",
       reason:
-        '"human:jj loneman" isn\'t an actor a record can hold, such as human:jjloneman.',
+        '"jj loneman" isn\'t an actor a record can hold, such as human:jjloneman.',
     },
     ...[
       "*bot",

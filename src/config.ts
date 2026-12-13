@@ -3,6 +3,7 @@ import path from "node:path";
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 
+import { describeBadActor, isActor, normalizeActor } from "./actor.ts";
 import { ENTRY_STYLE_NAMES, isEntryStyle } from "./frontmatter/shared.ts";
 import { ENTRY_STYLES, type EntryStyle } from "./frontmatter/types.ts";
 import { type HouseRules, readHouseRules } from "./house-rules-config.ts";
@@ -163,21 +164,6 @@ export type SettingsResult =
 export const DRAFT_POLICIES = ["allow", "block", "warn"] as const;
 
 /**
- * An OKF actor the frontmatter can hold unquoted in the inline
- * `{ by: …, at: … }` entry, and that YAML reads back as a string.
- *
- * - It has a kind or a producer: a `:` (`human:jjloneman`) or a `/`
- *   (`claude-code/2.1.316`) somewhere after the first character.
- *
- * - It starts with a letter, so YAML can't read it as a number, a date, a
- *   sexagesimal like `12:30`, or an indicator (`*`, `&`, `!`, `@`, …).
- *
- * - No whitespace, quotes, comment marker, or flow indicators anywhere, and no
- *   trailing `:`, which would read as a key.
- */
-const ACTOR = /^\p{Letter}(?=[^:/]*[:/])[^\s"#'(),[\]{}]*(?<!:)$/u;
-
-/**
  * A GitHub user's login: letters, digits and single hyphens, with no hyphen
  * first or last, and an Enterprise Managed User's `_shortcode` suffix.
  */
@@ -186,11 +172,6 @@ const LOGIN = /^(?!-)(?!.*--)[\dA-Za-z-]{1,39}(?<!-)(?:_[\dA-Za-z]+)?$/u;
 /** Why `okf.signers` can't be read. */
 const BAD_SIGNERS =
   '`okf.signers` in package.json must map each GitHub login, no two the same but for case, to the actor it signs as, such as `{ "jjloneman": "human:jjloneman" }`.';
-
-/** Say why a value can't be a `verified` entry's actor. */
-export function describeBadActor(value: string): string {
-  return `"${value}" isn't an actor a record can hold, such as human:jjloneman.`;
-}
 
 /** Say that no bundles are configured, and how to name one. */
 export function describeNoBundles(packageJsonPath: string): string {
@@ -205,7 +186,8 @@ export function describeNoBundles(packageJsonPath: string): string {
  *
  * - Logins match whatever their case, as GitHub's do.
  *
- * @returns the actor, or `undefined` when the login isn't listed.
+ * @returns the actor, composed (NFC), or `undefined` when the login isn't
+ * listed.
  */
 export function findSigner(params: {
   /** The GitHub login. @example "JJLoneman" */
@@ -232,18 +214,14 @@ export function findSigner(params: {
   }
 
   const key = login.toLowerCase();
+  const actor = Object.entries(signers).find(
+    ([listed]) => listed.toLowerCase() === key
+  )?.[1];
 
   return {
     isOk: true,
-    value: Object.entries(signers).find(
-      ([listed]) => listed.toLowerCase() === key
-    )?.[1],
+    value: actor === undefined ? undefined : normalizeActor(actor),
   };
-}
-
-/** Whether a value is an actor a `verified` entry can name (see `ACTOR`). */
-export function isActor(value: string): boolean {
-  return ACTOR.test(value);
 }
 
 /**
@@ -437,7 +415,7 @@ export function resolveSettings(params: {
       bundleDirs,
       excludeGlobs: config.exclude ?? [],
       style: config.style ?? ENTRY_STYLES.match,
-      verifiedBy,
+      verifiedBy: normalizeActor(verifiedBy),
     },
   };
 }

@@ -29,7 +29,7 @@ describe("signOffRecord", () => {
       text: record([
         "status: stable",
         GENERATED,
-        `verified: { by: ${VERIFIED_BY}, at: ${AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${AT}" }`,
       ]),
     });
   });

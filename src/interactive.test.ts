@@ -621,7 +621,7 @@ describe("runInteractive", () => {
 
     // Then - the later time
     expect(repo.read("docs/decisions/a.md")).toContain(
-      "at: 2026-11-04T05:20:00Z"
+      'at: "2026-11-04T05:20:00Z"'
     );
   });
 

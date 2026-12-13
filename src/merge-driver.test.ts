@@ -248,7 +248,7 @@ describe("runMergeDriver", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(merged).toContain(
-      `status: draft\ngenerated: { by: ${BY}, at: ${AT} }\n`
+      `status: draft\ngenerated: { by: "${BY}", at: "${AT}" }\n`
     );
 
     expect(merged).toContain(
@@ -341,7 +341,7 @@ describe("runMergeDriver", () => {
     const { merged } = merge({ base, ours, theirs });
 
     // Then - re-stamped all the same
-    expect(merged).toContain(`generated: { by: ${BY}, at: ${AT} }`);
+    expect(merged).toContain(`generated: { by: "${BY}", at: "${AT}" }`);
   });
 
   test("merges stamps in a file both sides added", () => {
@@ -364,7 +364,7 @@ describe("runMergeDriver", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(merged).toContain(
-      `status: draft\ngenerated: { by: ${BY}, at: ${AT} }\n`
+      `status: draft\ngenerated: { by: "${BY}", at: "${AT}" }\n`
     );
   });
 
@@ -453,7 +453,7 @@ describe("runMergeDriver", () => {
         "type: Decision",
         "title: Title",
         "status: draft",
-        `generated: { by: ${BY}, at: ${AT} }`,
+        `generated: { by: "${BY}", at: "${AT}" }`,
         "verified: { by: human:a, at: 2026-10-02T00:00:00Z }",
         `x-okf-restamp-reason: ${MERGE_REASON}`,
         "---",
@@ -485,7 +485,7 @@ describe("runMergeDriver", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(merged).toContain(
-      `status: draft\ngenerated: { by: ${BY}, at: ${AT} }\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\nx-okf-restamp-reason: ${MERGE_REASON}\n`
+      `status: draft\ngenerated: { by: "${BY}", at: "${AT}" }\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\nx-okf-restamp-reason: ${MERGE_REASON}\n`
     );
   });
 
@@ -545,7 +545,7 @@ describe("runMergeDriver", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(merged).toContain(
-      `status: deprecated\ngenerated: { by: ${BY}, at: ${AT} }\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\n`
+      `status: deprecated\ngenerated: { by: "${BY}", at: "${AT}" }\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\n`
     );
   });
 
@@ -601,7 +601,7 @@ describe("runMergeDriver", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(merged).toContain(
-      `description: D\nstatus: draft\ngenerated: { by: ${BY}, at: ${AT} }\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n`
+      `description: D\nstatus: draft\ngenerated: { by: "${BY}", at: "${AT}" }\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n`
     );
   });
 

@@ -154,8 +154,8 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - stale_after after the sign-off, 90 days on, committed
       const text = repo.read("docs/decisions/a.md");
       const signedAt =
-        /^verified: \{ by: \S+, at: (?<at>\S+) \}$/mu.exec(text)?.groups?.at ??
-        "";
+        /^verified: \{ by: "\S+", at: "(?<at>[^"]+)" \}$/mu.exec(text)?.groups
+          ?.at ?? "";
       const staleAfter = DateTime.fromISO(signedAt, { zone: "utc" })
         .plus({ days: 90 })
         .toFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
@@ -209,7 +209,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(repo.git("status", "--porcelain")).toBe("");
 
       expect(repo.read("docs/decisions/a.md")).toMatch(
-        /^verified:\n {2}- by: human:jjloneman\n {4}at: \S+\n/mu
+        /^verified:\n {2}- by: "human:jjloneman"\n {4}at: "\S+"\n/mu
       );
 
       expect(infos).toContain(

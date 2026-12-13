@@ -33,7 +33,7 @@ describe("verifyRecord", () => {
         'title: "What every export promises"',
         "status: stable",
         "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -51,7 +51,7 @@ describe("verifyRecord", () => {
       text: record([
         "title: T",
         "status: stable",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "type: Decision",
       ]),
     });
@@ -226,7 +226,7 @@ describe("verifyRecord", () => {
         DRAFT_LINES[3] ?? "",
         "verified:",
         "  - { by: human:someone, at: 2026-09-01T00:00:00Z }",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "tags: [a]",
       ]),
     });
@@ -251,7 +251,7 @@ describe("verifyRecord", () => {
         DRAFT_LINES[3] ?? "",
         "verified:",
         "  - { by: human:someone, at: 2026-09-01T00:00:00Z }",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -279,8 +279,8 @@ describe("verifyRecord", () => {
         "  by: claude-code/model",
         "  at: 2026-10-01T15:00:00Z",
         "verified:",
-        `  - by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
         "tags: [a]",
       ]),
     });
@@ -305,7 +305,7 @@ describe("verifyRecord", () => {
         DRAFT_LINES[3] ?? "",
         "verified:",
         `  - { by: ${VERIFIED_BY}2, at: 2026-09-01T00:00:00Z }`,
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -313,12 +313,12 @@ describe("verifyRecord", () => {
   test.each([
     {
       description: "an empty flow sequence",
-      expected: `[{ by: ${VERIFIED_BY}, at: ${SIGNED_AT} }]`,
+      expected: `[{ by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }]`,
       verified: "[]",
     },
     {
       description: "another person's entry in a flow sequence",
-      expected: `[{ by: human:someone, at: 2026-09-01T00:00:00Z }, { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }]`,
+      expected: `[{ by: human:someone, at: 2026-09-01T00:00:00Z }, { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }]`,
       verified: "[{ by: human:someone, at: 2026-09-01T00:00:00Z }]",
     },
     {
@@ -395,7 +395,7 @@ describe("verifyRecord", () => {
         "verified:",
         "  - by: human:someone",
         "    at: 2026-09-01T00:00:00Z",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "tags: [a]",
       ]),
     });
@@ -476,7 +476,7 @@ describe("verifyRecord", () => {
     expect(result).toMatchObject({
       isOk: true,
       text: expect.stringContaining(
-        `\n- { by: human:someone, at: 2026-09-01T00:00:00Z }\n- { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\n`
+        `\n- { by: human:someone, at: 2026-09-01T00:00:00Z }\n- { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\n`
       ) as string,
     });
   });
@@ -513,7 +513,7 @@ describe("verifyRecord", () => {
     expect(result).toMatchObject({
       isOk: true,
       text: expect.stringContaining(
-        `verified: [{ by: ${VERIFIED_BY}, at: ${SIGNED_AT} }] # none yet\n`
+        `verified: [{ by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }] # none yet\n`
       ) as string,
     });
   });
@@ -550,7 +550,7 @@ describe("verifyRecord", () => {
         ...DRAFT_LINES.slice(0, 2),
         "status: stable",
         DRAFT_LINES[3] ?? "",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]).replaceAll("\n", "\r\n"),
     });
   });
@@ -591,7 +591,7 @@ describe("verifyRecord", () => {
       text: record([
         "type: Decision",
         "title: T",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -631,7 +631,7 @@ describe("verifyRecord", () => {
           ...DRAFT_LINES.slice(0, 2),
           "status: stable",
           DRAFT_LINES[3] ?? "",
-          `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+          `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         ]),
       });
     }
@@ -895,7 +895,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         ...lines,
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -917,7 +917,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         ...lines.slice(0, -1),
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "",
       ]),
     });
@@ -937,8 +937,8 @@ describe("verifyRecord", () => {
       text: record([
         ...lines,
         "verified:",
-        `  - by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
         "title: T",
       ]),
     });
@@ -969,7 +969,7 @@ describe("verifyRecord", () => {
         isOk: true,
         text: record([
           "status: stable",
-          `verified: { by: ${expected}, at: ${SIGNED_AT} }`,
+          `verified: { by: ${expected}, at: "${SIGNED_AT}" }`,
         ]),
       });
 
@@ -1000,7 +1000,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         ...expected,
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "title: T",
       ]),
     });
@@ -1009,13 +1009,13 @@ describe("verifyRecord", () => {
   test.each([
     {
       description: "an empty verified field",
-      expected: [`verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`],
+      expected: [`verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`],
       lines: ["verified:"],
     },
     {
       description: "an empty verified field with a comment",
       expected: [
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} } # none yet`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" } # none yet`,
       ],
       lines: ["verified: # none yet"],
     },
@@ -1024,18 +1024,20 @@ describe("verifyRecord", () => {
       expected: [
         "verified: # theirs",
         "  - { by: human:someone }",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["verified: { by: human:someone } # theirs"],
     },
     {
       description: "a flow sequence holding a single-pair mapping",
-      expected: [`verified: [a: b, { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }]`],
+      expected: [
+        `verified: [a: b, { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }]`,
+      ],
       lines: ["verified: [a: b]"],
     },
     {
       description: "a flow sequence with spaces inside",
-      expected: [`verified: [ { by: ${VERIFIED_BY}, at: ${SIGNED_AT} } ]`],
+      expected: [`verified: [ { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" } ]`],
       lines: ["verified: [ ]"],
     },
   ])("adds the owner's entry to $description", ({ expected, lines }) => {
@@ -1057,20 +1059,20 @@ describe("verifyRecord", () => {
       description: "a frontmatter of only a comment",
       expected: [
         "# nothing yet",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["# nothing yet"],
     },
     {
       description: "a frontmatter of one blank line",
-      expected: ["", `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`],
+      expected: ["", `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`],
       lines: [""],
     },
     {
       description: "an indented mapping with neither status nor generated",
       expected: [
         "  type: T",
-        `  verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["  type: T"],
     },
@@ -1078,7 +1080,7 @@ describe("verifyRecord", () => {
       description: "an indented mapping",
       expected: [
         "  status: stable",
-        `  verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["  status: draft"],
     },
@@ -1279,7 +1281,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         "status: stable",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -1327,7 +1329,7 @@ describe("verifyRecord", () => {
         "    review:",
         `      by: ${VERIFIED_BY}`,
         "      at: 2026-09-28T09:00:00Z",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -1391,7 +1393,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         "status: stable",
-        `verified: { by: ${VERIFIED_BY}, at: ${at} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${at}" }`,
       ]),
     });
   });
@@ -1413,7 +1415,7 @@ describe("verifyRecord", () => {
         isOk: true,
         text: [
           "---",
-          `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+          `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
           "---",
           "# Title",
           "",
@@ -1428,7 +1430,7 @@ describe("verifyRecord", () => {
       expected: [
         "  verified:",
         "  - at:",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "  # a comment",
         "  status: x",
       ],
@@ -1440,8 +1442,8 @@ describe("verifyRecord", () => {
         "  generated:",
         "    at:",
         "  verified:",
-        `    - by: ${VERIFIED_BY}`,
-        `      at: ${SIGNED_AT}`,
+        `    - by: "${VERIFIED_BY}"`,
+        `      at: "${SIGNED_AT}"`,
         "  # a comment",
         "  title: x",
       ],
@@ -1501,7 +1503,7 @@ describe("verifyRecord", () => {
         isOk: true,
         text: record([
           ...lines.slice(0, after),
-          `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+          `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
           ...lines.slice(after),
           "title: T",
         ]),
@@ -1531,7 +1533,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         "status: stable",
-        `verified: [${entry}, { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }]`,
+        `verified: [${entry}, { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }]`,
       ]),
     });
   });
@@ -1549,7 +1551,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         ...lines.slice(0, 3),
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "type: x",
       ]),
     });
@@ -1569,7 +1571,8 @@ describe("verifyRecord", () => {
     expect(result).toStrictEqual({
       isOk: false,
       kind: "invalidParams",
-      reason: "the signer's name holds a line break",
+      reason:
+        "the signer's name holds a character an actor can't, such as a line break",
     });
   });
 
@@ -1585,7 +1588,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: `\uFEFF${record([
         "status: stable",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ])}`,
     });
   });
@@ -1609,7 +1612,7 @@ describe("verifyRecord", () => {
       description: "an anchored first field",
       expected: [
         "&k title: x",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["&k title: x"],
     },
@@ -1618,7 +1621,7 @@ describe("verifyRecord", () => {
       expected: [
         "!!str title: x",
         "status: stable",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["!!str title: x", "status: draft"],
     },
@@ -1729,7 +1732,7 @@ describe("verifyRecord", () => {
         "tags: &t [a, b]",
         "copy: *t",
         "status: stable",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -1802,7 +1805,7 @@ describe("verifyRecord", () => {
         "status: stable",
         "verified:",
         `  - { by: ${by}, at: ${OLD_AT} }`,
-        `  - { by: "${by}", at: ${SIGNED_AT} }`,
+        `  - { by: "${by}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -1819,7 +1822,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         "\uFEFFstatus: stable",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
   });
@@ -1834,24 +1837,24 @@ describe("verifyRecord", () => {
     // Then - only the values changed, every line ending kept
     expect(result).toStrictEqual({
       isOk: true,
-      text: `---\r\nstatus: stable\nverified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\r\n---\nbody\r\n`,
+      text: `---\r\nstatus: stable\nverified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\r\n---\nbody\r\n`,
     });
   });
 
   test.each([
     {
       description: "an LF key line above an entry ending in CRLF",
-      expected: `---\r\nverified:\n  - { by: human:someone }\r\n  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\r\n---\n`,
+      expected: `---\r\nverified:\n  - { by: human:someone }\r\n  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\r\n---\n`,
       text: "---\r\nverified:\n  { by: human:someone }\r\n---\n",
     },
     {
       description: "a CRLF key line above an entry ending in LF",
-      expected: `---\nverified:\r\n  - { by: human:someone }\n  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\n---\n`,
+      expected: `---\nverified:\r\n  - { by: human:someone }\n  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\n---\n`,
       text: "---\nverified:\r\n  { by: human:someone }\n---\n",
     },
     {
       description: "an entry on the key's line, ending in CRLF",
-      expected: `---\nverified:\r\n  - { by: human:someone }\r\n  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\r\n---\n`,
+      expected: `---\nverified:\r\n  - { by: human:someone }\r\n  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\r\n---\n`,
       text: "---\nverified: { by: human:someone }\r\n---\n",
     },
   ])(
@@ -1872,7 +1875,7 @@ describe("verifyRecord", () => {
       expected: [
         "verified: # key",
         "  - { by: human:someone } # theirs",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["verified: # key", "  { by: human:someone } # theirs"],
     },
@@ -1883,7 +1886,7 @@ describe("verifyRecord", () => {
         "",
         "  # theirs",
         "  - { by: human:someone }",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["verified:", "", "  # theirs", "  { by: human:someone }"],
     },
@@ -1895,7 +1898,7 @@ describe("verifyRecord", () => {
         "    # theirs",
         "",
         "  # still theirs",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: [
         "verified:",
@@ -1911,7 +1914,7 @@ describe("verifyRecord", () => {
         "  verified: # one",
         "    - { by: human:someone }",
         "    # theirs",
-        `    - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `    - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "  type: x",
       ],
       lines: [
@@ -1939,7 +1942,7 @@ describe("verifyRecord", () => {
       description: "a new field",
       expected: [
         "status: stable",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "type: x",
       ],
       lines: ["status: draft", "type: x"],
@@ -1949,7 +1952,7 @@ describe("verifyRecord", () => {
       expected: [
         "verified:",
         "  - { by: human:someone }",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "type: x",
       ],
       lines: ["verified:", "  - { by: human:someone }", "type: x"],
@@ -1969,7 +1972,7 @@ describe("verifyRecord", () => {
       expected: [
         "verified:",
         "  - { by: human:someone }",
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "type: x",
       ],
       lines: ["verified: { by: human:someone }", "type: x"],
@@ -2013,7 +2016,7 @@ describe("verifyRecord", () => {
     // Then - the fence found, and its line break kept
     expect(result).toStrictEqual({
       isOk: true,
-      text: `---\nstatus: stable\nverified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\n---\r\nbody\n`,
+      text: `---\nstatus: stable\nverified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\n---\r\nbody\n`,
     });
   });
 });
@@ -2024,7 +2027,7 @@ describe("verifyRecord's new entry style", () => {
       description: "match, with an inline generated",
       expected: [
         "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       generated: [
         "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
@@ -2033,7 +2036,7 @@ describe("verifyRecord's new entry style", () => {
     },
     {
       description: "match, with no generated",
-      expected: [`verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`],
+      expected: [`verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`],
       generated: [],
       style: "match" as const,
     },
@@ -2041,7 +2044,7 @@ describe("verifyRecord's new entry style", () => {
       description: "match, with a generated that isn't a mapping",
       expected: [
         "generated: claude-code/model",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       generated: ["generated: claude-code/model"],
       style: "match" as const,
@@ -2052,7 +2055,7 @@ describe("verifyRecord's new entry style", () => {
         "generated:",
         "  by: claude-code/model",
         "  at: 2026-10-01T15:00:00Z",
-        `verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       generated: [
         "generated:",
@@ -2066,8 +2069,8 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
         "verified:",
-        `  - by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
       ],
       generated: [
         "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
@@ -2098,14 +2101,14 @@ describe("verifyRecord's new entry style", () => {
     },
     {
       description: "a single-quoted generated.at",
-      expected: `'${SIGNED_AT}'`,
+      expected: `"${SIGNED_AT}"`,
       lines: [
         "generated: { by: claude-code/model, at: '2026-10-01T15:00:00Z' }",
       ],
     },
     {
       description: "a plain generated.at, over a quoted entry",
-      expected: SIGNED_AT,
+      expected: `"${SIGNED_AT}"`,
       lines: [
         "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
         "verified: [{ by: human:someone, at: '2026-10-01T16:00:00Z' }]",
@@ -2118,7 +2121,7 @@ describe("verifyRecord's new entry style", () => {
     },
     {
       description: "the first entry with an at, past one without",
-      expected: `'${SIGNED_AT}'`,
+      expected: `"${SIGNED_AT}"`,
       lines: [
         "verified: [{ by: human:a }, { by: human:b, at: '2026-10-01T16:00:00Z' }]",
       ],
@@ -2142,26 +2145,29 @@ describe("verifyRecord's new entry style", () => {
     },
     {
       description: "only a generated.at that's an alias",
-      expected: SIGNED_AT,
+      expected: `"${SIGNED_AT}"`,
       lines: [
         "first: &t '2026-10-01T15:00:00Z'",
         "generated: { by: claude-code/model, at: *t }",
       ],
     },
-  ])("quotes a new at as $description is", ({ expected, lines }) => {
-    // Given - a record whose other timestamps are written as given
-    const text = record(lines);
+  ])(
+    "writes a new at double-quoted, whatever the record's timestamps are: $description",
+    ({ expected, lines }) => {
+      // Given - a record whose other timestamps are written as given
+      const text = record(lines);
 
-    // When - verifying it
-    const result = verifyRecord({ ...VERIFY_OPTIONS, text });
+      // When - verifying it
+      const result = verifyRecord({ ...VERIFY_OPTIONS, text });
 
-    // Then - the new entry's at quoted the same way
-    expect(result.isOk && result.text).toContain(
-      `by: ${VERIFIED_BY}, at: ${expected} }`
-    );
-  });
+      // Then - the new entry's at double-quoted, whatever the other timestamps look like
+      expect(result.isOk && result.text).toContain(
+        `by: "${VERIFIED_BY}", at: ${expected} }`
+      );
+    }
+  );
 
-  test("quotes a new block entry's at too", () => {
+  test("writes a new block entry's at double-quoted too", () => {
     // Given - a block generated with a quoted at
     const text = record([
       "generated:",
@@ -2172,9 +2178,9 @@ describe("verifyRecord's new entry style", () => {
     // When - verifying it, matching generated
     const result = verifyRecord({ ...VERIFY_OPTIONS, text });
 
-    // Then - a block entry with its at quoted
+    // Then - a block entry with its at double-quoted
     expect(result.isOk && result.text).toContain(
-      `verified:\n  - by: ${VERIFIED_BY}\n    at: '${SIGNED_AT}'\n`
+      `verified:\n  - by: "${VERIFIED_BY}"\n    at: "${SIGNED_AT}"\n`
     );
   });
 
@@ -2222,8 +2228,8 @@ describe("verifyRecord's new entry style", () => {
       text: record([
         "status: stable",
         ...expected,
-        `  - by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
         "title: T",
       ]),
     });
@@ -2232,7 +2238,11 @@ describe("verifyRecord's new entry style", () => {
   test.each([
     {
       description: "nothing",
-      expected: ["verified:", `  - by: ${VERIFIED_BY}`, `    at: ${SIGNED_AT}`],
+      expected: [
+        "verified:",
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
+      ],
       lines: [],
     },
     {
@@ -2240,8 +2250,8 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "# a comment",
         "verified:",
-        `  - by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
       ],
       lines: ["# a comment"],
     },
@@ -2265,8 +2275,8 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "verified:",
         "- { by: human:someone, at: 2026-10-01T16:00:00Z }",
-        `- by: ${VERIFIED_BY}`,
-        `  at: ${SIGNED_AT}`,
+        `- by: "${VERIFIED_BY}"`,
+        `  at: "${SIGNED_AT}"`,
       ],
       lines: ["verified:", "- { by: human:someone, at: 2026-10-01T16:00:00Z }"],
     },
@@ -2275,8 +2285,8 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "verified: # theirs",
         "  - { by: human:someone, at: 2026-10-01T16:00:00Z }",
-        `  - by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
       ],
       lines: [
         "verified: { by: human:someone, at: 2026-10-01T16:00:00Z } # theirs",
@@ -2287,8 +2297,8 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "verified:",
         "  - { by: human:someone, at: 2026-10-01T16:00:00Z }",
-        `  - by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
       ],
       lines: ["verified:", "  { by: human:someone, at: 2026-10-01T16:00:00Z }"],
     },
@@ -2316,7 +2326,7 @@ describe("verifyRecord's new entry style", () => {
     expect(result).toStrictEqual({
       isOk: true,
       text: record([
-        `verified: [{ by: human:someone, at: 2026-10-01T16:00:00Z }, { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }]`,
+        `verified: [{ by: human:someone, at: 2026-10-01T16:00:00Z }, { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }]`,
       ]),
     });
   });
@@ -2331,7 +2341,7 @@ describe("verifyRecord's new entry style", () => {
     // Then - every new line ends in CRLF
     expect(result).toStrictEqual({
       isOk: true,
-      text: `---\r\nstatus: stable\r\nverified:\r\n  - by: ${VERIFIED_BY}\r\n    at: ${SIGNED_AT}\r\n---\r\nbody\r\n`,
+      text: `---\r\nstatus: stable\r\nverified:\r\n  - by: "${VERIFIED_BY}"\r\n    at: "${SIGNED_AT}"\r\n---\r\nbody\r\n`,
     });
   });
 

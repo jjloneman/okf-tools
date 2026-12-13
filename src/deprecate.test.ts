@@ -24,7 +24,7 @@ useClock(STAMP_AT);
 const DEPRECATED = record([
   "type: Decision",
   "status: deprecated",
-  `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+  `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
 ]);
 
 /** A fabricated record whose `status` is a list, which deprecate refuses. */
@@ -92,7 +92,7 @@ describe("runDeprecate", () => {
         "type: Decision",
         'title: "B"',
         "status: deprecated",
-        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+        `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
         "verified: { by: human:jjloneman, at: 2026-10-02T13:30:00Z }",
       ])
     );
@@ -122,7 +122,7 @@ describe("runDeprecate", () => {
         "type: Decision",
         "status: deprecated",
         "superseded_by: /new/b.md",
-        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+        `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
       ])
     );
   });
@@ -287,7 +287,7 @@ describe("runDeprecate", () => {
         "-generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
         "+status: deprecated",
         "+superseded_by: /b.md",
-        `+generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
+        `+generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
       ].join("\n"),
       "Would deprecate docs/decisions/a.md, superseded by /b.md.",
       "Dry run: nothing was written.",

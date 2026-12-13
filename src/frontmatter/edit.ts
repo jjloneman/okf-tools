@@ -14,13 +14,17 @@
 
 import {
   isMap,
-  isScalar,
-  Scalar,
+  type Scalar,
   stringify,
   type YAMLMap,
   type YAMLSeq,
 } from "yaml";
 
+import {
+  hasUnwritableCharacter,
+  normalizeActor,
+  UNWRITABLE_ACTOR,
+} from "../actor.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import {
   type EditableLayout,
@@ -33,6 +37,7 @@ import {
   createEntry,
   findAmbiguity,
   type FormatEntryParams,
+  toQuoted,
 } from "./meaning.ts";
 import {
   findLineEnd,
@@ -51,7 +56,6 @@ import {
   findPair,
   FRONTMATTER_KEYS,
   isEntryStyle,
-  isNullScalar,
   isSignersBy,
   isWritableTimestamp,
   parseFrontmatter,
@@ -172,6 +176,14 @@ export type TextEdit = {
 /** What `writeScalar` needs: the scalar, its text, and the new value. */
 export type WriteScalarParams = {
   /**
+   * Whether to write the value double-quoted, in place of the scalar's own
+   * quotes, for a value such as an actor that may hold any character.
+   *
+   * @example true
+   */
+  isQuoted?: boolean;
+
+  /**
    * The scalar to overwrite.
    *
    * @example `doc.get("status", true)`
@@ -233,15 +245,8 @@ type EntryEditParams = {
   entry: NewEntry;
 } & TextParams;
 
-/** How the signer's new entry is written, as `readEntryForm` decides it. */
+/** How the signer's new entry is laid out, as `readEntryForm` decides it. */
 type EntryForm = {
-  /**
-   * How the new `at` is quoted, as the record's other timestamps are.
-   *
-   * @example "PLAIN"
-   */
-  atType: Scalar.Type;
-
   /**
    * Whether `by` and `at` go on lines of their own, in a `-` list.
    *
@@ -255,7 +260,7 @@ type FormatNewEntryParams = {
   /**
    * How the entry is written.
    *
-   * @example `{ atType: "PLAIN", isBlock: false }`
+   * @example `{ isBlock: false }`
    */
   form: EntryForm;
 } & FormatEntryParams;
@@ -273,7 +278,7 @@ type NewEntry = {
    * Its text, unindented: one line inline, or one line each for `by` and
    * `at`, split by `\n`, as a block.
    *
-   * @example `"{ by: human:jjloneman, at: 2026-10-02T13:30:00Z }"`
+   * @example `'{ by: "human:jjloneman", at: "2026-10-02T13:30:00Z" }'`
    */
   text: string;
 };
@@ -471,29 +476,24 @@ export function findEditProblem(
  *   is no `generated`, or at the end; `generated` may be inline or a nested
  *   block.
  *
- * - A new entry is laid out as `style` says, `match` by default, and its `at`
- *   quoted as `generated.at` is, else as the first other entry's `at`; see
- *   `readEntryForm`.
+ * - A new entry is laid out as `style` says, `match` by default (see
+ *   `readEntryForm`), with `by` and `at` double-quoted, `by` composed (NFC).
  *
  * - Everything outside the edited characters, line endings included, is kept
  *   byte for byte, `x-okf-restamp-reason` too; `signOffRecord` is the
  *   sign-off `okf verify` makes, which also takes that reason out.
  */
 export function verifyRecord(params: VerifyRecordParams): RecordVerification {
-  const {
-    at,
-    style = ENTRY_STYLES.match,
-    text: recordText,
-    verifiedBy,
-  } = params;
+  const { at, style = ENTRY_STYLES.match, text: recordText } = params;
+  const verifiedBy = normalizeActor(params.verifiedBy);
 
-  // A name over several lines would be written as a multi-line entry, which
-  // the next sign-off would then refuse.
-  if (/[\n\r]/u.test(verifiedBy)) {
+  // A control character would be written as an escape, and an override
+  // shows the name in another order than it's stored.
+  if (hasUnwritableCharacter(verifiedBy)) {
     return {
       isOk: false,
       kind: REFUSAL_KINDS.invalidParams,
-      reason: "the signer's name holds a line break",
+      reason: `the signer's name ${UNWRITABLE_ACTOR}`,
     };
   }
 
@@ -609,24 +609,27 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
 }
 
 /**
- * Plan the edit that overwrites a scalar, keeping its quotes, or fills an
- * empty one after its key.
+ * Plan the edit that overwrites a scalar, keeping its quotes unless
+ * `isQuoted` asks for double quotes, or fills an empty one after its key.
  */
 export function writeScalar(params: WriteScalarParams): TextEdit {
-  const { node, text, value } = params;
+  const { isQuoted = false, node, text, value } = params;
   const [start, end] = node.range;
+  const written = isQuoted
+    ? stringify(toQuoted(value), { lineWidth: 0 }).trimEnd()
+    : value;
 
   if (start === end) {
     const keyEnd = readContentEnd({ index: start, text });
     const gap = /^[#}]/.test(text.slice(end)) ? " " : "";
 
-    return { end, start: keyEnd, text: ` ${value}${gap}` };
+    return { end, start: keyEnd, text: ` ${written}${gap}` };
   }
 
-  const quote = QUOTE_MARKS.get(node.type) ?? "";
+  const quote = isQuoted ? "" : (QUOTE_MARKS.get(node.type) ?? "");
   const contentEnd = readContentEnd({ index: end, text });
 
-  return { end: contentEnd, start, text: `${quote}${value}${quote}` };
+  return { end: contentEnd, start, text: `${quote}${written}${quote}` };
 }
 
 /** Plan the edit that adds an `at` to the signer's entry, which has none. */
@@ -799,16 +802,13 @@ function convertToList(params: ConvertToListParams): TextEdit[] {
 }
 
 /**
- * Write the signer's new entry as YAML in the form given, quoting `verifiedBy`
- * if it must be.
+ * Write the signer's new entry as YAML in the form given, both values
+ * double-quoted, as `createEntry` builds it.
  */
 function formatEntry(params: FormatNewEntryParams): NewEntry {
-  const { at, form } = params;
+  const { form } = params;
   const entry = createEntry(params);
-  const atNode = new Scalar(at);
 
-  atNode.type = form.atType;
-  entry.set(ENTRY_KEYS.at, atNode);
   entry.flow = !form.isBlock;
 
   return {
@@ -903,11 +903,6 @@ function planVerifiedEdit(params: PlanVerifiedEditParams): TextEditResult {
  * - `block` asks for a block mapping, and `match` asks for one when
  *   `generated` is written as a block mapping; an inline list can't hold one,
  *   so it gets an inline entry whatever the style.
- *
- * - The new `at` is quoted as `generated.at` is, else as the first other
- *   entry's `at`, so the record keeps one way of writing a timestamp; an
- *   `at` that's an alias or null is passed over, and with none left it's
- *   plain.
  */
 function readEntryForm(params: ReadEntryFormParams): EntryForm {
   const { layout, style } = params;
@@ -924,20 +919,7 @@ function readEntryForm(params: ReadEntryFormParams): EntryForm {
       generatedMap !== undefined &&
       generatedMap.flow !== true);
 
-  const timestamp = [
-    generatedMap,
-    ...readEntries(verified).map(({ node }) => node),
-  ]
-    .map((node) => node?.get(ENTRY_KEYS.at, true))
-    .find((node) => isScalar(node) && !isNullScalar(node));
-
-  return {
-    atType:
-      timestamp?.type !== undefined && QUOTE_MARKS.has(timestamp.type)
-        ? timestamp.type
-        : Scalar.PLAIN,
-    isBlock: isBlockAsked && !isInlineList,
-  };
+  return { isBlock: isBlockAsked && !isInlineList };
 }
 
 /** Plan the edit that renews the signer's `at`, or adds one it lacks. */
