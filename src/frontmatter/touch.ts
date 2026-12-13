@@ -24,6 +24,7 @@ import {
   applyEdits,
   type RecordVerification,
   type TextEdit,
+  writeOverEmpty,
   writeScalar,
 } from "./edit.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
@@ -37,15 +38,14 @@ import {
   findPair,
   type Frontmatter,
   FRONTMATTER_KEYS,
-  isNullScalar,
   isPlaced,
   isWritableTimestamp,
   parseFrontmatter,
   type Placed,
   readNodeEnd,
-  readString,
 } from "./shared.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
+import { isEmptyScalar, readString } from "./values.ts";
 
 /** What `touchRecord` needs: the record, who edited it, when, and why. */
 export type TouchRecordParams = {
@@ -530,11 +530,11 @@ function planTouch(params: {
     };
   }
 
-  if (isScalar(generated) && isPlaced(generated) && isNullScalar(generated)) {
+  if (isScalar(generated) && isPlaced(generated) && isEmptyScalar(generated)) {
     return {
       edits: [
         ...statusEdits,
-        writeScalar({
+        writeOverEmpty({
           node: generated,
           text,
           value: field.slice(`${FRONTMATTER_KEYS.generated}: `.length),

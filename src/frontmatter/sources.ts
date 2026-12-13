@@ -25,7 +25,8 @@ import {
 import { parseRecord } from "./fields.ts";
 import { findAmbiguity, TOO_MANY_ALIASES } from "./meaning.ts";
 import { refuseLayout } from "./refuse.ts";
-import { isPlaced, parseFrontmatter, readString } from "./shared.ts";
+import { isPlaced, parseFrontmatter } from "./shared.ts";
+import { readString } from "./values.ts";
 
 /** Where a cited file was renamed to, for one `resource`. */
 export type SourceRename = {

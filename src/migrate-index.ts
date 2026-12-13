@@ -8,12 +8,19 @@ import { isMap, isScalar } from "yaml";
 import type { MigrateNote } from "./migrate-plan.ts";
 import type { Outcome } from "./outcome.ts";
 
+import { writeOverEmpty } from "./frontmatter/edit.ts";
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 import {
   describeYamlErrors,
   isPlaced,
   parseFrontmatter,
 } from "./frontmatter/shared.ts";
+import {
+  isBlank,
+  isEmptyScalar,
+  isNullScalar,
+  readFilledText,
+} from "./frontmatter/values.ts";
 import {
   findBodyStart,
   maskCode,
@@ -112,12 +119,16 @@ export function planIndex(params: {
 
   // `readDeclaredVersion` already refused any other shape.
   if (isScalar(versionNode) && isPlaced(versionNode) && block !== undefined) {
-    const [start, end] = versionNode.range;
+    const edit = writeOverEmpty({
+      node: versionNode,
+      text: block.text,
+      value: `"${SUPPORTED_SPEC_VERSION}"`,
+    });
 
     edits.push({
-      end: block.start + end,
-      start: block.start + start,
-      text: `"${SUPPORTED_SPEC_VERSION}"`,
+      end: block.start + edit.end,
+      start: block.start + edit.start,
+      text: edit.text,
     });
   }
 
@@ -132,9 +143,13 @@ export function planIndex(params: {
 
   for (const key of [BUNDLE_KEYS.title, BUNDLE_KEYS.description] as const) {
     if (doc.has(key)) {
-      const existing: unknown = doc.get(key);
+      const existing = doc.get(key, true);
 
-      if (existing === null || existing === "") {
+      // A title or description of only whitespace is as empty (§11.2).
+      if (
+        isBlank(existing) ||
+        (isScalar(existing) && readFilledText(existing) === undefined)
+      ) {
         notes.push({
           filePath: indexPath,
           level: "check",
@@ -242,11 +257,16 @@ export function readDeclaredVersion(text: string): Outcome<string | undefined> {
 
   const node = doc.get(BUNDLE_KEYS.version, true);
 
-  if (node === undefined) {
+  // A null or empty version declares none (§11.2); a block scalar is refused
+  // below, since the edit can't replace one that spans lines.
+  if (node === undefined || (isScalar(node) && isEmptyScalar(node))) {
     return { isOk: true, value: undefined };
   }
 
+  // A tagged null or empty, such as `!!null ~`, is refused too, since the
+  // edit would keep its tag in front of the new version.
   return isScalar(node) &&
+    !isNullScalar(node) &&
     typeof node.value === "string" &&
     node.value !== "" &&
     node.type !== "BLOCK_FOLDED" &&

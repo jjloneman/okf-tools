@@ -272,8 +272,11 @@ describe("T001 draft", () => {
     });
 
     test("carries only what it can read, without a base copy", () => {
-      // Given - a re-stamp that names no one, and no base copy
-      const text = restamped.replace("by: claude-code/1.0, ", "");
+      // Given - a re-stamp whose by isn't a single value, and no base copy
+      const text = restamped.replace(
+        "by: claude-code/1.0, ",
+        "by: [claude-code/1.0], "
+      );
 
       // When/Then - the two times and the signer alone
       expect(findFacts({ text })).toStrictEqual([

@@ -43,10 +43,10 @@ import {
   parseFrontmatter,
   type Placed,
   readNodeEnd,
-  readString,
   type TextParams,
 } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";
+import { readString } from "./values.ts";
 
 /** The edits that write the fields, or why they can't be made. */
 export type FieldsPlan =

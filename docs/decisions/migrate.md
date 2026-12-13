@@ -66,6 +66,8 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - **`generated` and `verified` are never touched.** v0.3 moves `generated.at` only for a meaningful change, not link repair[^okf-spec], so every signed-off record stays signed off.
   - **Rejected:** re-stamping `generated` on each rewritten record, which would send every migrated record back for sign-off over edits that change no meaning.
 - **The root `index.md` gets `okf_version: "0.3"`, and a missing `title` and `description`** from its first heading and the paragraph right after it, each reported as filled in; with no heading or paragraph, the key is left for a person.
+  - As of 2026-12-13, a null or empty `okf_version`, such as `okf_version:` or `~`, declares none, read as 0.2, with the version written in its place, since OKF reads such a value as absent (§11.2) ([#379]); one written as a block scalar, or with a tag, such as `!!null ~`, is still refused, since the edit would keep its tag.
+  - A `title` or `description` that's there but null, empty or only whitespace is reported for a person, as an empty one always was.
 - **Every edit replaces only the characters it changes, by position**, in the YAML style the value was written in, and the edited frontmatter must parse to the original plus the intended values, or the bundle is refused.
 - **v0.1's `timestamp` and `# Citations` are reported, not converted**, since `generated` needs a `by` the record doesn't name.
 - **A dry run by default**, printing each change as a diff[^text-diff]; `--write` applies it, and `--check` exits `1` while a bundle still needs migrating, for CI.
@@ -87,6 +89,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - [Issue #200][#200], which split `src/options.ts` by command
 - [#59] — the migration, and the v0.3 pin.
 - [#132] — migrating this repo's own `docs/decisions`.
+- [#379] — a null or empty `okf_version` read as none, as OKF v0.3 §11.2 says.
 - [#218] — the split of `src/migrate-plan.ts` into the root `index.md`'s plan, the path rewrites, and the edits.
 - [Which OKF spec okf-tools follows](spec-pin.md) — the pin this follows.
 
@@ -112,3 +115,4 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 [#132]: https://github.com/jjloneman/okf-tools/issues/132
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#218]: https://github.com/jjloneman/okf-tools/issues/218
+[#379]: https://github.com/jjloneman/okf-tools/issues/379

@@ -24,16 +24,15 @@ import {
   findPair,
   type Frontmatter,
   FRONTMATTER_KEYS,
-  isNullScalar,
   isPlaced,
   isSignersBy,
   type KeyedPair,
   type Placed,
-  readString,
   resolveAlias,
   type TextParams,
 } from "./shared.ts";
 import { RECORD_STATUSES, type VerifyRecordParams } from "./types.ts";
+import { isEmptyScalar, readString } from "./values.ts";
 
 /** The frontmatter's `status` and `verified`, in a layout the edits support. */
 export type EditableLayout = {
@@ -622,16 +621,16 @@ function readVerifiedList(
 }
 
 /**
- * Check that a single-value `verified` is null, the one scalar the edits
- * replace with an entry.
+ * Check that a single-value `verified` is null or empty, the one scalar the
+ * edits replace with an entry, as OKF reads it as absent (§11.2).
  */
 function readVerifiedScalar(
   params: Pick<FieldNodeParams, "field" | "node"> & Pick<KeyedPair, "key">
 ): LayoutPartResult<VerifiedLayout> {
   const { field, key, node } = params;
 
-  // A null is never more than a word, so it can't span lines.
-  return isScalar(node) && isPlaced(node) && isNullScalar(node)
+  // `isEmptyScalar` leaves out an empty block scalar, which spans lines.
+  return isScalar(node) && isPlaced(node) && isEmptyScalar(node)
     ? { isOk: true, value: { key, kind: "null", node } }
     : {
         isOk: false,

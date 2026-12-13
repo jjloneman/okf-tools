@@ -19,6 +19,9 @@ sources:
   - id: frontmatter-read
     resource: ../../src/frontmatter/read.ts
     title: src/frontmatter/read.ts, the record state and trust tier reads
+  - id: frontmatter-trust-times
+    resource: ../../src/frontmatter/trust-times.ts
+    title: src/frontmatter/trust-times.ts, the generated.at and sign-off times
   - id: frontmatter-types
     resource: ../../src/frontmatter/types.ts
     title: src/frontmatter/types.ts, the public types and constants
@@ -63,6 +66,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - It follows v0.3's rule: only `verified` events at or after `generated.at` count, from any actor, not only the signer; one from a `human:<id>` actor makes it `human-reviewed`, and others only, `team:` included, `machine-confirmed`.
   - Each actor's latest event counts, as the signer's does for `state`, so the two agree about the signer's own entry whenever each of its events has an `at`.
   - Where v0.3 leaves it open, it judges as `state` does, through the same check: times compare to the whole second, an `at` that can't be read or is ahead of the clock doesn't count, and a missing or unreadable `generated.at` lets every event count.
+  - As of 2026-12-13, a `generated` with no `by` has no `generated.at`, since OKF ignores a family entry missing its required key (§5.2, §11.2), as `okf check`'s trust rules judge it ([#379]).[^frontmatter-trust-times]
   - It sits beside `state` and the groups, which stay okf-tools' own, and the text output doesn't show it.
   - **Rejected:** renaming okf-tools' states to v0.3's tiers, since `state` answers a different question: whether the signer's sign-off still holds.
   - It landed before `okf status` was first released, so `schemaVersion` stays `1`: no program has read a shape without it.
@@ -75,6 +79,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - **It reads records read-only**: a layout the edits refuse, or a `generated.at` ahead of the clock, which `okf verify` refuses, is still reported, since reading it is enough. A file it can't read as a record, from a near-miss block, invalid YAML, a symlink, or bytes it can't read, is listed under Skipped with why, and never filtered out.
 - **`--format json` prints one document to stdout with no `[okf]` prefix**, through `output.data`, since a prefix would stop it parsing.
   - Its keys are always present, `null` for what the record doesn't have; `status` is as written, even one OKF doesn't define.
+    - As of 2026-12-13, a null or empty value is one the record doesn't have (§11.2), so `type: ~` reports `null`, and so does a `title` or `type` of only whitespace ([#375]).
   - **The shape is public API**: it carries `schemaVersion`, now `1`, and a change to it bumps that number and ships as a breaking change. `StatusReport` types it in the library.
 - **`status` runs only under `okf`**; the `okf-verify` alias stays `okf verify` alone.
 
@@ -90,6 +95,8 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - [#115], which added `tier`
 - [#200], which split `src/options.ts` by command
 - [#222], which split `src/cli.ts` by command
+- [#375] — a null `description` and `type` read as none.
+- [#379] — a `generated` with no `by` ignored, as OKF v0.3 §11.2 says.
 - [How okf-tools lays out its commands](command-layout.md)
 - [Who verifies a record](who-verifies.md)
 - [Which actors can sign a record](actor.md)
@@ -104,6 +111,8 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 
 [^frontmatter-read]: `src/frontmatter/read.ts`, the record state and trust tier reads.
 
+[^frontmatter-trust-times]: `src/frontmatter/trust-times.ts`, `generated.at` and the sign-off times the state is judged by.
+
 [^frontmatter-types]: `src/frontmatter/types.ts`, the public types and constants.
 
 [^options-status]: `src/options/status.ts`, okf status's flags and usage.
@@ -114,3 +123,5 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 [#115]: https://github.com/jjloneman/okf-tools/issues/115
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
+[#375]: https://github.com/jjloneman/okf-tools/issues/375
+[#379]: https://github.com/jjloneman/okf-tools/issues/379
