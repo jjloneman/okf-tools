@@ -120,7 +120,7 @@ describe("signRecords", () => {
 
     // Then - signed again by ann, at the time
     expect(signed.refused).toStrictEqual([]);
-    expect(signed.files[0]?.text).toContain(`by: human:ann, at: ${AT}`);
+    expect(signed.files[0]?.text).toContain(`{ by: "human:ann", at: "${AT}" }`);
   });
 
   test.each([
