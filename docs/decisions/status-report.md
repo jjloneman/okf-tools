@@ -39,7 +39,7 @@ sources:
     title: src/status.ts, the okf status command
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:48Z }
-verified: { by: human:jjloneman, at: 2026-12-13T02:34:24Z }
+verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
 
 # How okf status reports a bundle's trust state

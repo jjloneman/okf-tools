@@ -83,7 +83,7 @@ sources:
     title: Upstream's validate.py, at the pinned commit
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
-verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
 
 # How okf check judges whether a sign-off still holds
