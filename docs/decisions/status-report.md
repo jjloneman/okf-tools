@@ -40,9 +40,9 @@ sources:
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T05:37:21Z }
-verified: { by: human:jjloneman, at: 2026-12-13T02:34:24Z }
+verified: { by: human:jjloneman, at: 2026-12-13T05:52:49Z }
 ---
 
 # How okf status reports a bundle's trust state
