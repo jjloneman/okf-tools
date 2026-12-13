@@ -353,7 +353,7 @@ describe("runCheck", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(infos).toStrictEqual([
-      "kb/a.md:5: error T006 unstamped-change: the body changed since the base branch, but human:jjloneman's sign-off at 2026-10-02T13:30:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
+      "kb/a.md:5: error T006 unstamped-change: the body changed since the base branch beyond formatting, whitespace and link repair, but human:jjloneman's sign-off at 2026-10-02T13:30:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
       "kb/c.md:3: info T001 draft: the record's status is draft, so it doesn't count as signed off; okf verify signs it off",
       "2 files checked: 1 error, 0 warnings, 1 info.",
     ]);
