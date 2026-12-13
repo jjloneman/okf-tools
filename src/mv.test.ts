@@ -164,7 +164,7 @@ function mv(
 function restamped(text: string): string {
   return text.replace(
     "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-    `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`
+    `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`
   );
 }
 

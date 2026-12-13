@@ -5,6 +5,7 @@
 import { DateTime } from "luxon";
 import { isNode, isScalar, isSeq } from "yaml";
 
+import { normalizeActor } from "../actor.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import {
   describeYamlErrors,
@@ -366,7 +367,9 @@ export function readLatestByActor<T extends Verification>(
   const byActor = new Map<string, T[]>();
 
   for (const event of verifications) {
-    byActor.set(event.by, [...(byActor.get(event.by) ?? []), event]);
+    const actor = normalizeActor(event.by);
+
+    byActor.set(actor, [...(byActor.get(actor) ?? []), event]);
   }
 
   return [...byActor.values()].flatMap((events) => {

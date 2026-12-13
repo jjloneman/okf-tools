@@ -11,7 +11,7 @@
 import type { NewOptions } from "./options/new.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { describeBadActor, isActor } from "./config.ts";
+import { describeBadActor, isActor } from "./actor.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { scaffoldRecord } from "./frontmatter/scaffold.ts";
 import { planIndexWithRecord } from "./index-command.ts";

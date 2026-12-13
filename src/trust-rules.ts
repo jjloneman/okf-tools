@@ -14,6 +14,7 @@
 import type { DraftPolicy } from "./config.ts";
 import type { DraftChange } from "./draft-facts.ts";
 
+import { isSameActor } from "./actor.ts";
 import {
   type CheckedFile,
   type CheckRule,
@@ -276,7 +277,11 @@ function checkSelfVerified(file: CheckedFile): RuleHit[] {
     const generatedBy = readChangedBy(parsed);
 
     return readCurrentEvents(parsed)
-      .filter(({ by }) => by === generatedBy)
+      .filter(
+        ({ by }) =>
+          generatedBy !== undefined &&
+          isSameActor({ actor: by, other: generatedBy })
+      )
       .map(({ by, node }) => ({
         line: readNodeLine({ file, node }),
         message: `${by} both generated the record and signed it off, so no one else has checked it`,
@@ -323,7 +328,10 @@ function checkUnstampedChange(file: CheckedFile): RuleHit[] {
 
     return readCurrentEvents(parsed)
       .filter(({ at, by }) =>
-        baseEvents.some((event) => event.at === at && event.by === by)
+        baseEvents.some(
+          (event) =>
+            event.at === at && isSameActor({ actor: event.by, other: by })
+        )
       )
       .map(({ at, by }) => ({
         line: readNodeLine({ file, node: readChangedAt(parsed) }),

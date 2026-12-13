@@ -132,7 +132,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(code).toBe(0);
 
       expect(repo.read("decisions/a.md")).toContain(
-        "verified: { by: human:jjloneman"
+        'verified: { by: "human:jjloneman"'
       );
     });
   });

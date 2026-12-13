@@ -66,6 +66,29 @@ describe("planConfig", () => {
     });
   });
 
+  test("writes the signer composed, however --by types its accent", () => {
+    // Given - a bundle folder
+    repo.write("kb/index.md", "# KB\n");
+
+    // When - planning with a --by whose accent is decomposed
+    const planned = unwrap(
+      planConfig({
+        cwd: repo.root,
+        options: {
+          ...OPTIONS,
+          by: `human:Jose${String.fromCodePoint(0x3_01)}`,
+        },
+        output: createOutput("okf"),
+        repoRoot: repo.root,
+      })
+    );
+
+    // Then - one character for the accent
+    expect(JSON.parse(planned.text ?? "{}")).toMatchObject({
+      okf: { verifiedBy: "human:Jos\u00e9" },
+    });
+  });
+
   test("refuses a repo with no package.json", () => {
     // Given - no package.json
     rmSync(path.join(repo.root, "package.json"));

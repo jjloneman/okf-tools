@@ -183,7 +183,7 @@ verified:
 ```
 
 - **An inline list keeps inline entries**, whatever the style, since it can't hold a block one.
-- **The new `at` is quoted as `generated.at` is**, else as the first other entry's `at`, so a record that quotes its timestamps keeps quoting them.
+- **A new entry's `by` and `at` are double-quoted**, `{ by: "human:José García", at: "2026-10-02T13:30:00Z" }`, so YAML reads an actor in any script back as written, and the timestamp as text.
 - **An existing entry keeps its layout**; only its `at` changes.
 
 - **Node 22 or later, and git, are required.**

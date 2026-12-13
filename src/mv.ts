@@ -12,7 +12,7 @@ import type { MvOptions } from "./options/mv.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { describeBadActor, isActor } from "./config.ts";
+import { describeBadActor, isActor } from "./actor.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { listIndexPaths, readWorkingPaths } from "./git-paths.ts";

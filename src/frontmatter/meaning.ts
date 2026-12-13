@@ -15,11 +15,13 @@ import {
   isNode,
   isScalar,
   isSeq,
+  Scalar,
   visit,
   YAMLMap,
   YAMLSeq,
 } from "yaml";
 
+import { normalizeActor } from "../actor.ts";
 import {
   describeRepeatedAnchor,
   describeUnresolvedAlias,
@@ -151,14 +153,20 @@ export function compareMeaning(params: {
 /**
  * Build the signer's new entry as a flow mapping of `by`, then `at`, which
  * the edits re-lay as the record's style asks.
+ *
+ * - Both values are double-quoted, so YAML reads an actor in
+ *   any script, with spaces, quotes, `#` or commas, back as written, and a
+ *   timestamp as text, never a date.
+ *
+ * - The actor is written composed (NFC), as `isSameActor` compares it.
  */
 export function createEntry(params: FormatEntryParams): YAMLMap {
   const { at, verifiedBy } = params;
   const entry = new YAMLMap();
 
   // Set one at a time, since `by` before `at` is the order records read in.
-  entry.set(ENTRY_KEYS.by, verifiedBy);
-  entry.set(ENTRY_KEYS.at, at);
+  entry.set(ENTRY_KEYS.by, toQuoted(normalizeActor(verifiedBy)));
+  entry.set(ENTRY_KEYS.at, toQuoted(at));
   entry.flow = true;
 
   return entry;
@@ -190,6 +198,15 @@ export function findAmbiguity(doc: Document): string | undefined {
   } catch {
     return TOO_MANY_ALIASES;
   }
+}
+
+/** Make a double-quoted scalar of the text given. */
+export function toQuoted(text: string): Scalar {
+  const scalar = new Scalar(text);
+
+  scalar.type = Scalar.QUOTE_DOUBLE;
+
+  return scalar;
 }
 
 /**

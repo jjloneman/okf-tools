@@ -26,6 +26,7 @@ import {
   type YAMLMap,
 } from "yaml";
 
+import { isSameActor } from "../actor.ts";
 import {
   ENTRY_STYLES,
   type EntryStyle,
@@ -34,7 +35,7 @@ import {
   type Timestamp,
   type VerifyRecordParams,
 } from "./types.ts";
-import { isNullScalar, readString, readTimestamp } from "./values.ts";
+import { isNullScalar, readTimestamp } from "./values.ts";
 
 /** The keys of one `verified` or `generated` entry. */
 export const ENTRY_KEYS = {
@@ -426,7 +427,12 @@ export function isRecordStatus(value: string): value is RecordStatus {
 export function isSignersBy(params: IsSignersByParams): boolean {
   const { by, verifiedBy } = params;
 
-  return isScalar(by) && !isNullScalar(by) && readString(by) === verifiedBy;
+  // The failsafe schema reads every scalar as text.
+  return (
+    isScalar(by) &&
+    !isNullScalar(by) &&
+    isSameActor({ actor: String(by.value), other: verifiedBy })
+  );
 }
 
 /**

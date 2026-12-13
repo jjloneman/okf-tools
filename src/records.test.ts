@@ -250,7 +250,7 @@ describe("prepareEdits", () => {
         {
           filePath: "docs/decisions/a.md",
           originalText: "---\nstatus: draft\n---\n",
-          text: `---\nstatus: stable\nverified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }\n---\n`,
+          text: `---\nstatus: stable\nverified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\n---\n`,
         },
       ],
       failures: [],
@@ -310,7 +310,7 @@ describe("prepareEdits", () => {
 
       // Then - stable, signed off, with stale_after after the entry, in UTC
       expect(result.edits.map(({ text }) => text)).toStrictEqual([
-        `---\nstatus: stable\nverified: { by: ${VERIFIED_BY}, at: 2026-01-31T09:30:00+00:00 }\nstale_after: ${expected}\n---\n`,
+        `---\nstatus: stable\nverified: { by: "${VERIFIED_BY}", at: "2026-01-31T09:30:00+00:00" }\nstale_after: ${expected}\n---\n`,
       ]);
     }
   );

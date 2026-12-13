@@ -529,6 +529,20 @@ describe("T005 self-verified", () => {
       findHits({ code: "T005", text: concept([GENERATED, SIGNED]) })
     ).toStrictEqual([]);
   });
+
+  test("matches the generator however its accent is typed", () => {
+    // Given - the generator's accent as two characters, the sign-off's as one
+    const decomposed = `human:Jose${String.fromCodePoint(0x3_01)}`;
+    const text = concept([
+      `generated: { by: "${decomposed}", at: 2026-10-01T15:00:00Z }`,
+      'verified: { by: "human:José", at: 2026-10-02T15:00:00Z }',
+    ]);
+
+    // When/Then - the same actor
+    expect(findHits({ code: "T005", text })).toStrictEqual([
+      "4: warning human:José both generated the record and signed it off, so no one else has checked it",
+    ]);
+  });
 });
 
 describe("T006 unstamped-change", () => {
@@ -541,6 +555,26 @@ describe("T006 unstamped-change", () => {
       findHits({ baseText: signed, code: "T006", text: edited })
     ).toStrictEqual([
       "4: error the body changed since the base branch, but human:a's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
+    ]);
+  });
+
+  test("fails a sign-off the base holds with its accent typed another way", () => {
+    // Given - the base's sign-off decomposed, the head's composed
+    const decomposed = `human:Jose${String.fromCodePoint(0x3_01)}`;
+    const base = concept([
+      "status: stable",
+      GENERATED,
+      `verified: { by: "${decomposed}", at: 2026-10-02T15:00:00Z }`,
+    ]);
+    const text = `${concept([
+      "status: stable",
+      GENERATED,
+      'verified: { by: "human:José", at: 2026-10-02T15:00:00Z }',
+    ])}\nA new paragraph.\n`;
+
+    // When/Then - the same sign-off, still counting
+    expect(findHits({ baseText: base, code: "T006", text })).toStrictEqual([
+      "4: error the body changed since the base branch, but human:José's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
     ]);
   });
 
