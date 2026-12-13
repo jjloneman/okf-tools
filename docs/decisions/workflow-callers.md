@@ -36,8 +36,9 @@ sources:
   - id: workflow-callers
     resource: ../../src/workflow-callers.ts
     title: src/workflow-callers.ts, how a caller is read back and written
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:35:36Z }
+verified: { by: human:jjloneman, at: 2026-12-13T03:47:27Z }
 ---
 
 # How okf init writes the workflow callers
