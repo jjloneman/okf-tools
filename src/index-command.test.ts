@@ -154,6 +154,31 @@ describe("runIndex", () => {
     expect(infos).toStrictEqual(["Every index is current."]);
   });
 
+  test.each([
+    { description: "a tilde", title: "~" },
+    { description: "null", title: "null" },
+    { description: "nothing", title: "" },
+    { description: "an empty quoted string", title: '""' },
+  ])("lists a record titled $description by its file name", ({ title }) => {
+    // Given - a record whose title is null or empty, absent by §11.2
+    repo.write(
+      "docs/decisions/a.md",
+      indexedRecord({ description: "The first.", title })
+    );
+
+    repo.write("docs/decisions/index.md", "# Decisions\n");
+
+    // When - syncing its index
+    const code = syncBundles({ bundleDirs: ["docs/decisions"] });
+
+    // Then - listed by its file name, as §4.1 allows
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(repo.read("docs/decisions/index.md")).toBe(
+      "# Decisions\n\n- [a](a.md) - The first.\n"
+    );
+  });
+
   test("passes check on a tag index whose meaning a formatter wrapped", () => {
     // Given - a current index, its tag meaning wrapped onto a second line
     writeBundle();
