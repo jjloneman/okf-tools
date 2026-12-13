@@ -2,7 +2,12 @@ import { describe, expect, test } from "vitest";
 
 import { ISSUES } from "#test/house-rules";
 import { record, VERIFIED_BY, verifiedRecord } from "#test/repo";
-import { RUN_LENGTH, TIME_BUDGET_MS, timeCall } from "#test/timing";
+import {
+  GROWTH_FACTOR,
+  MAX_GROWTH_RATIO,
+  measureGrowth,
+  RUN_LENGTH,
+} from "#test/timing";
 
 import { type CheckedFile, readCheckedFile } from "./check-engine.ts";
 import { checkIssueLinks, linkIssues } from "./issue-links.ts";
@@ -486,26 +491,32 @@ describe("linkIssues", () => {
 
   test("links an issue before a long run of blank lines in linear time", () => {
     /*
-     * Given - #352's probe: 50,000 blank lines inside the body, read first.
+     * Given - #352's probe: blank lines inside the body, read first.
      *
-     * - Half of `RUN_LENGTH`, since linking reads each line, which takes
-     *   about a second on CI at the full length.
+     * - The larger size is half of `RUN_LENGTH`, since linking reads each
+     *   line, which takes about a second on CI at the full length.
      */
     const run = "\n".repeat(RUN_LENGTH / 2);
     const file = readRecord(`${CONCEPT}\nSee #12.${run}More.\n`);
 
-    // When - linking its issues, timed
-    const { elapsed, result } = timeCall(() =>
-      linkIssues({ file, url: ISSUES })
-    );
+    // When - linking its issues, and timing it at two sizes
+    const linked = linkIssues({ file, url: ISSUES });
+    const growth = measureGrowth({
+      call: (blanks) =>
+        linkIssues({
+          file: readRecord(`${CONCEPT}\nSee #12.${"\n".repeat(blanks)}More.\n`),
+          url: ISSUES,
+        }),
+      size: RUN_LENGTH / 2 / GROWTH_FACTOR,
+    });
 
-    // Then - linked, the run inside kept, well inside the budget
-    expect(result).toStrictEqual({
+    // Then - linked, the run inside kept, and the time grew with the input
+    expect(linked).toStrictEqual({
       isOk: true,
       value: `${CONCEPT}\nSee [#12].${run}More.\n\n[#12]: ${ISSUES}12\n`,
     });
 
-    expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
+    expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
   });
 
   test("leaves a record with nothing to link as it is", () => {
