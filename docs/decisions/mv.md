@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf mv moves a record and fixes the links to it
-description: "`okf mv` moves a record within its bundle and rewrites every link to it, its own links when it changes folders, and its index line, all or nothing, re-stamping each record whose text it changes but not one it only moves."
+description: "`okf mv` moves a record within its bundle and rewrites every link to it, its own links when it changes folders, and its index line, all or nothing, keeping every record's `generated` and `status`, since each edit it makes is a link repair."
 tags:
   - dry-run
   - generated
@@ -20,6 +20,9 @@ sources:
   - id: mv-plan
     resource: ../../src/mv-plan.ts
     title: src/mv-plan.ts, the link rewrites a move plans
+  - id: okf-spec
+    resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
+    title: Open Knowledge Format specification, v0.3
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
@@ -34,7 +37,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 
 ## Decision
 
-- **`okf mv <record> <to> --by <producer>`** moves one record to a new path in its own bundle, with `git mv` when git tracks it, or a plain rename when it doesn't.[^mv]
+- **`okf mv <record> <to>`** moves one record to a new path in its own bundle, with `git mv` when git tracks it, or a plain rename when it doesn't.[^mv]
   - `<to>` may be an existing folder, which keeps the file name, as `mv` does.
   - The destination is checked as `okf new` checks a new record's path: nothing may be there, not even a broken symlink, its folder must exist and not be a symlink, and it can't be `index.md`, `log.md`, or a path `okf.exclude` matches.
   - It refuses the same path, and one that differs from it only in case, which a case-insensitive disk would read as the record itself.
@@ -52,12 +55,13 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - An index it can't sync, a symlink or one listing a record that can't be read, refuses the move, as it refuses `okf index`.
   - It syncs only the indexes the bundle holds, by the rule `okf index` and `okf check` share, so an `index.md` git ignores or `okf.exclude` leaves out keeps its line to the old path ([#256]).
   - **Rejected:** leaving the index to a second `okf index` run, which leaves the index wrong between the two.
-- **It re-stamps each record whose text it changes**, the moved record included, with `okf touch`'s edit, from the clock and `--by`; `--draft` sets a `stable` one back to `draft`, as `okf touch --draft` does. A record it only moves, whose text doesn't change, keeps `generated` and `status`.[^mv]
-  - As of 2026-11-25, upstream's okf-generate keeps `generated.at` for a move, which changes how a record is found but not what it says (see [How okf new and okf touch stamp generated](new-and-touch.md)), so a rename alone stays signed off.
+- **It re-stamps nothing**, as of [#387]: every edit it makes to a record, a body link or a path field that follows the move, is a link repair, which OKF v0.3 §5.2 says doesn't change `generated.at`[^okf-spec], so every record keeps `generated` and `status`, and a signed-off one stays signed off.[^mv]
+  - `okf check`'s `T006` reads a changed link target as a trivial edit, by the same finder `okf mv` rewrites with, so it passes them (see [How okf check judges whether a sign-off still holds](trust-rules.md)); the re-stamp exceptions the shipped rules quote name a link or path field repaired to follow the file it names.
+  - It takes no `--by` or `--draft`, since it writes no `generated` and sets no `status`.
+  - As of 2026-11-25, upstream's okf-generate keeps `generated.at` for a move too, which changes how a record is found but not what it says (see [How okf new and okf touch stamp generated](new-and-touch.md)).
   - Upstream's same rule, as of 2026-12-07, also keeps a short deprecated record at the old path, with `superseded_by` naming the new one. `okf mv` leaves nothing at the old path, since it lists the links from outside the bundles instead, as [#214] scoped them; `okf new` and `okf deprecate` can write such a record.
-  - A rewritten body link changes the text under a sign-off, which `okf check`'s `T006` gate fails unless the record is re-stamped (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
-  - **Rejected:** re-stamping nothing, as upstream does for the move itself. Every record whose body links to a moved record would then fail `T006` under its sign-off.
-  - **Rejected:** re-stamping only body edits, keeping `generated` for a path field that follows the move. The exception for a `sources` path that follows its file's rename covers a cited file that moved; `superseded_by`, and a record's own `sources` after it moves, would need new phrases in the re-stamp exceptions every shipped copy of the rules quotes, for a narrow saving.
+  - **Rejected:** re-stamping each record whose text it changes, from the clock and `--by`, with `--draft` to set a `stable` one back to draft, as it did before [#387], when `T006` failed any body change under a sign-off. It sent every record linking to a moved one back for sign-off over a link repair, against §5.2.
+  - **Rejected:** keeping `--by` and `--draft` as flags that do nothing, so an older caller's command still runs. A flag that changes nothing reads as if it did, and a usage error names the fix.
 - **It lists each link to the record from outside the bundles**, from the Markdown files git would track outside them and the files `okf.exclude` leaves out, by file and line, and leaves them for the person, as [#214] scoped them out.[^mv]
 - **It writes all files or none, and commits nothing**: it plans every file first, moves the record, then writes them with `writeRecords`, which restores what it wrote when a write fails, and then moves the record back, naming anything it couldn't restore.[^mv]
   - **Rejected:** writing first and moving last, which would leave every file written when `git mv` fails, such as on a held `index.lock`.
@@ -67,13 +71,14 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 
 - A move is one change, so one command makes all of it: the person sees every file it touched in one diff, and no broken link is left between steps.
 - Reusing `okf migrate`'s link finder and `okf index`'s sync means a link or an index line reads the same to `okf mv` as to the commands that check and write them.
-- Re-stamping by whether the text changed needs no new rule: a record's sign-off stays exactly as long as its text does, and the shipped re-stamp exceptions stay as they are.
+- A move changes where records point, not what they say, so it keeps every sign-off, as §5.2 does for a link repair.
 
 ## Links
 
 - [#214], which asked for `okf mv` and left the re-stamp open.
 - [#63], the borrowings from other OKF tools it was split out of.
 - [#256], which made it sync only the indexes the bundle holds, by the rule `okf index` follows.
+- [#387], which made it keep `generated`, since a link repair is a trivial edit under OKF v0.3 §5.2.
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [How okf index keeps an index.md in step with its records](index-sync.md)
@@ -88,6 +93,9 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 
 [^options-mv]: `src/options/mv.ts`, the flags and the usage.
 
+[^okf-spec]: OKF v0.3 §5.2: "A trivial edit (format, whitespace, link repair) does not change `generated.at`."
+
 [#63]: https://github.com/jjloneman/okf-tools/issues/63
 [#214]: https://github.com/jjloneman/okf-tools/issues/214
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
+[#387]: https://github.com/jjloneman/okf-tools/issues/387

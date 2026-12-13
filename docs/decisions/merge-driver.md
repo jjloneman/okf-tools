@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf merge-driver merges a record whose only conflict is its stamps
-description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and re-stamps a stamp-only merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
+description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the current side's stamps when both sides hold the same text, up to a trivial edit, and the same `generated`, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
 tags:
   - frontmatter
   - git
@@ -29,6 +29,12 @@ sources:
   - id: merge-driver
     resource: ../../src/merge-driver.ts
     title: src/merge-driver.ts, the okf merge-driver command
+  - id: okf-spec
+    resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
+    title: Open Knowledge Format specification, v0.3
+  - id: trivial-edit
+    resource: ../../src/trivial-edit.ts
+    title: src/trivial-edit.ts, whether two versions differ only by a trivial edit
 status: stable
 generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:13Z }
 verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
@@ -49,8 +55,9 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - **Rejected:** a committed file each clone pulls in with `include.path`, which still takes one `git config` per clone.
   - The driver runs `node_modules/.bin/okf`, or `node src/okf-bin.ts` in okf-tools' own clone, and `git merge-file` when that can't start, so git stops with its own markers rather than the current side alone. okf-tools turns it on for `docs/decisions` and `docs/references`, and its `prepare` script sets each clone up on `pnpm install`.
 - **It merges as git would first**, with `git merge-file`, run from the repo so its `merge.conflictStyle` applies, and with the histogram diff, which git's own `ort` merge uses, and keeps a clean merge as git made it, with one exception; a conflict sends it on to the stamps.[^git]
-  - **The exception:** a clean merge that differs from either side beyond the stamps, under a sign-off that still reads as current by OKF v0.3's trust tier, is re-stamped as a stamp-only merge is, below.[^frontmatter-read] When that re-stamp refuses, it exits `1`, so git stops rather than commit a sign-off over text no one reviewed. That happens when the stamp lines aren't adjacent, such as one side re-stamping a body edit while the other signs off the old body: git merges them cleanly, and the result would read as signed off for a text no one reviewed.
-  - A clean merge equal to a side, or to both apart from the stamps, such as two sign-offs renewed on lines apart, or with no current sign-off, is kept byte for byte, so a file that isn't a record merges as it always did.
+  - **The exception:** a clean merge that differs from either side beyond the stamps and a trivial edit, under a sign-off that still reads as current by OKF v0.3's trust tier, is re-stamped as a stamp-only merge is, below.[^frontmatter-read] When that re-stamp refuses, it exits `1`, so git stops rather than commit a sign-off over text no one reviewed. That happens when the stamp lines aren't adjacent, such as one side re-stamping a body edit while the other signs off the old body: git merges them cleanly, and the result would read as signed off for a text no one reviewed.
+  - A clean merge equal to a side, or to both apart from the stamps and a trivial edit, such as two sign-offs renewed on lines apart, or a link repaired on one side and a sign-off on the other, or with no current sign-off, is kept byte for byte, so a file that isn't a record merges as it always did.
+  - A trivial edit is formatting, whitespace or link repair in the body, which OKF v0.3 §5.2 says doesn't change `generated.at`[^okf-spec], judged as `okf check`'s `T006` judges it, so a merge it keeps passes `T006` (see [How okf check judges whether a sign-off still holds](trust-rules.md)); the frontmatter apart from the stamps must be the same.[^trivial-edit]
   - An edit the re-stamp rules exempt, such as a change to `tags` alone, still counts as an edit here, so it can send a clean merge back for sign-off; that's left, since telling one apart needs the whole diff of both sides.
   - **Rejected:** keeping every clean merge as git made it, which left that case reading as signed off.
   - Git doesn't pass a driver its `-X` options, such as `-X theirs`, so a conflict one of them would have settled stops at markers instead.
@@ -68,7 +75,11 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - A field goes back in the placeholder its side wrote it under, else the other side's, else the first the merge kept, as when one side added a field just above the run, which renames its placeholder. Only a merge that kept no placeholder at all leaves git's markers for a person.
   - **Rejected:** combining both sides' `verified` entries, which needs list edits in every layout the editor allows, and changes nothing that counts: neither entry is current once `generated` is re-stamped, and `okf verify` writes a fresh one.
   - **Rejected:** keeping the side with the newer sign-off, which is no more right, since neither side signed off the merged text.
-- **Then it re-stamps the record as `okf touch --draft` would, with a reason**, so the merge comes out to be signed off again, the owner's call on #163.[^frontmatter-touch]
+- **When both sides hold the merged text, up to a trivial edit, and the same `generated`, it keeps those stamps**, as of [#387], such as two branches that each signed off the same text: a sign-off on either side covers that text, as §5.2 reads, so the record stays signed off.[^merge-driver]
+  - The note says it kept the current side's stamps. Until both sides' `verified` events are merged, as [#386] plans, the other side's sign-off is dropped, which leaves the record no less signed off, since the current side's still covers the text.
+  - Two different `generated` stamps mean one side re-stamped the text as changed, so the merge is re-stamped, below, rather than keep a sign-off from before that change.
+  - **Rejected:** re-stamping every stamp-only merge, the owner's call on #163, reversed on #387 by §5.2's text: it sent a record two branches had each signed off, unchanged, back for a third sign-off.
+- **Otherwise it re-stamps the record as `okf touch --draft` would, with a reason**, so the merge comes out to be signed off again.[^frontmatter-touch]
   - `generated.at` is the clock, normally later than either sign-off, so the record shows as changed, and `okf check` reports it, until someone signs off the merged text. A sign-off in the same second as the merge, or one from a clock that runs ahead, still reads as current; that case is left, since it needs a sign-off and a merge within one second.
   - A `stable` record goes back to `status: draft`; any other status is kept.
   - `x-okf-restamp-reason` says a merge combined two versions, so no sign-off covers the merged text, which `okf check`'s `T001` quotes to whoever signs it off.
@@ -94,6 +105,8 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 
 - [Issue #163][#163], where the driver and the draft were decided
 - [Issue #198][#198], setting the driver up from `okf init`
+- [Issue #386][#386], which merges both sides' `verified` events
+- [Issue #387][#387], which keeps the stamps when both sides hold the same text, per OKF v0.3 §5.2
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
@@ -111,5 +124,11 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 
 [^merge-driver]: `src/merge-driver.ts`, the `okf merge-driver` command.
 
+[^okf-spec]: OKF v0.3 §5.2: "A trivial edit (format, whitespace, link repair) does not change `generated.at`."
+
+[^trivial-edit]: `src/trivial-edit.ts`, whether two versions differ only by a trivial edit.
+
 [#163]: https://github.com/jjloneman/okf-tools/issues/163
 [#198]: https://github.com/jjloneman/okf-tools/issues/198
+[#386]: https://github.com/jjloneman/okf-tools/issues/386
+[#387]: https://github.com/jjloneman/okf-tools/issues/387
