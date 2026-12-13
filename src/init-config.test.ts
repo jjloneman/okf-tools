@@ -20,6 +20,8 @@ const OPTIONS: InitOptions = {
   isCheck: false,
   shouldWriteClaudeHook: false,
   shouldWriteCopilot: false,
+  shouldWriteWorkflows: false,
+  signOffEnvironment: undefined,
 };
 
 describe("planConfig", () => {

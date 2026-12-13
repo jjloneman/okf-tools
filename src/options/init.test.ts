@@ -10,6 +10,8 @@ describe("parseInitArgs", () => {
     isCheck: false,
     shouldWriteClaudeHook: false,
     shouldWriteCopilot: false,
+    shouldWriteWorkflows: false,
+    signOffEnvironment: undefined,
   };
 
   test.each([
@@ -53,6 +55,24 @@ describe("parseInitArgs", () => {
       description: "--check with --git-config-only",
       options: { gitConfig: "only", isCheck: true },
     },
+    {
+      args: ["--workflows"],
+      description: "--workflows",
+      options: { shouldWriteWorkflows: true },
+    },
+    {
+      args: ["--check", "--workflows"],
+      description: "--check with --workflows",
+      options: { isCheck: true, shouldWriteWorkflows: true },
+    },
+    {
+      args: ["--sign-off-environment", "okf-sign-off"],
+      description: "--sign-off-environment, which implies --workflows",
+      options: {
+        shouldWriteWorkflows: true,
+        signOffEnvironment: "okf-sign-off",
+      },
+    },
   ])("reads $description", ({ args, options }) => {
     // When - parsing the arguments
     const parsed = parseInitArgs(args);
@@ -76,7 +96,23 @@ describe("parseInitArgs", () => {
   const command = String.raw`^--git-config-only sets only`;
   const scope = String.raw` this clone's git config,`;
   const refused = String.raw` so it takes no --bundle,`;
-  const others = String.raw` --by, --claude-hook, or --copilot\.$`;
+  const others = String.raw` --by, --claude-hook, --copilot,`;
+  const workflowFlags = String.raw` --workflows, or --sign-off-environment\.$`;
+
+  const checkCommand = String.raw`^--check writes nothing,`;
+  const checkRefused = String.raw` so it takes no --bundle, --by,`;
+  const checkFlag = String.raw` or --sign-off-environment;`;
+  const checkHint = String.raw` pass --workflows to check the callers\.$`;
+
+  /** The refusal of a writing flag beside `--check`. */
+  const checkRefusal = new RegExp(
+    `${checkCommand}${checkRefused}${checkFlag}${checkHint}`,
+    "u"
+  );
+
+  const environmentNeeds = String.raw`^--sign-off-environment needs the name`;
+  const environmentWhat = String.raw` of the environment that holds the`;
+  const environmentExample = String.raw` app's secrets, such as okf-sign-off\.$`;
 
   test.each([
     {
@@ -97,12 +133,25 @@ describe("parseInitArgs", () => {
     {
       args: ["--check", "--bundle", "docs"],
       description: "--check with --bundle",
-      message: /^--check writes nothing, so it takes no --bundle or --by\.$/u,
+      message: checkRefusal,
     },
     {
       args: ["--check", "--by", "human:x"],
       description: "--check with --by",
-      message: /^--check writes nothing, so it takes no --bundle or --by\.$/u,
+      message: checkRefusal,
+    },
+    {
+      args: ["--check", "--sign-off-environment", "okf-sign-off"],
+      description: "--check with --sign-off-environment",
+      message: checkRefusal,
+    },
+    {
+      args: ["--sign-off-environment", " "],
+      description: "a blank --sign-off-environment",
+      message: new RegExp(
+        `${environmentNeeds}${environmentWhat}${environmentExample}`,
+        "u"
+      ),
     },
     {
       args: ["--git-config-only", "--no-git-config"],
@@ -115,11 +164,13 @@ describe("parseInitArgs", () => {
       ["--by", "human:x"],
       ["--claude-hook"],
       ["--copilot"],
+      ["--workflows"],
+      ["--sign-off-environment", "okf-sign-off"],
     ].map((flag) => ({
       args: ["--git-config-only", ...flag],
       description: `--git-config-only with ${flag[0] ?? ""}`,
       message: new RegExp(
-        String.raw`${command}${scope}${refused}${others}`,
+        String.raw`${command}${scope}${refused}${others}${workflowFlags}`,
         "u"
       ),
     })),

@@ -56,11 +56,28 @@ export type InitOptions = {
    * @example true
    */
   shouldWriteCopilot: boolean;
+
+  /**
+   * Whether `--workflows`, or `--sign-off-environment`, asked for the
+   * `okf-check.yml` caller.
+   *
+   * @example true
+   */
+  shouldWriteWorkflows: boolean;
+
+  /**
+   * The environment `--sign-off-environment` named, which asks for the
+   * `okf-sign-off.yml` caller too.
+   *
+   * @example "okf-sign-off"
+   */
+  signOffEnvironment: string | undefined;
 };
 
 /** How to call `okf init`, printed for `--help` and after a usage error. */
 export const INIT_USAGE = `usage: okf init [options]
-       okf init --check [--claude-hook] [--copilot] [--no-git-config]
+       okf init --check [--claude-hook] [--copilot] [--workflows]
+                        [--no-git-config]
        okf init [--check] --git-config-only
 
 Sets a repo up for okf-tools, writing only what's out of date.
@@ -87,6 +104,26 @@ Sets a repo up for okf-tools, writing only what's out of date.
   - Every other setting and hook is kept, and a hook it wrote earlier is
     refreshed in place.
 
+- With --workflows, it writes .github/workflows/okf-check-caller.yml, which
+  runs okf-tools' okf-check.yml on each pull request.
+  - It pins the workflow to this release's commit, so okf init --check fails
+    once the installed okf-tools moves on.
+
+  - Its \`review-comments: true\` keeps a comment on each pull request with
+    drafts, listing them, and posts the \`OKF drafts\` status.
+
+  - It keeps the workflow's and the job's names, the triggers, and the
+    job's \`with:\` inputs, and rewrites the rest, comments included.
+
+- With --sign-off-environment <name>, it also writes
+  .github/workflows/okf-sign-off-caller.yml, which runs okf-sign-off.yml, so
+  a signer verifies from the pull request.
+  - First create the GitHub App and the <name> environment that holds its
+    secrets, as the README's "Signing off from GitHub" says.
+
+  - It turns on the sign-off comment's checkbox, \`/okf verify\` comments, and
+    runs from the Actions tab.
+
 - Run it again to refresh any of them; it never commits.
 
 options:
@@ -97,6 +134,11 @@ options:
                      already hold it are always refreshed
   --copilot          write the block to .github/copilot-instructions.md too;
                      a file that already holds it is always refreshed
+  --workflows        write the okf-check.yml caller; callers okf init wrote
+                     are always refreshed
+  --sign-off-environment <name>
+                     write the okf-sign-off.yml caller too, with the
+                     environment that holds the app's secrets
   --no-git-config    leave this clone's git config alone, as in CI or a
                      read-only clone
   --git-config-only  only set this clone's git config, as on install
@@ -114,6 +156,8 @@ const INIT_FLAGS = {
   "git-config-only": { type: "boolean" },
   help: { short: "h", type: "boolean" },
   "no-git-config": { type: "boolean" },
+  "sign-off-environment": { type: "string" },
+  workflows: { type: "boolean" },
 } as const satisfies CommandFlags;
 
 /** Read `okf init`'s command line into options, or say why it can't run. */
@@ -137,6 +181,9 @@ export function parseInitArgs(
     isCheck: values.check === true,
     shouldWriteClaudeHook: values["claude-hook"] === true,
     shouldWriteCopilot: values.copilot === true,
+    shouldWriteWorkflows:
+      values.workflows === true || values["sign-off-environment"] !== undefined,
+    signOffEnvironment: values["sign-off-environment"],
   };
 
   const problem = findBundlesProblem({
@@ -151,11 +198,22 @@ export function parseInitArgs(
 
   if (
     options.isCheck &&
-    (options.bundles.length > 0 || options.by !== undefined)
+    (options.bundles.length > 0 ||
+      options.by !== undefined ||
+      options.signOffEnvironment !== undefined)
   ) {
     return {
       kind: "invalid",
-      message: "--check writes nothing, so it takes no --bundle or --by.",
+      message:
+        "--check writes nothing, so it takes no --bundle, --by, or --sign-off-environment; pass --workflows to check the callers.",
+    };
+  }
+
+  if (options.signOffEnvironment?.trim() === "") {
+    return {
+      kind: "invalid",
+      message:
+        "--sign-off-environment needs the name of the environment that holds the app's secrets, such as okf-sign-off.",
     };
   }
 
@@ -171,12 +229,13 @@ export function parseInitArgs(
     (options.bundles.length > 0 ||
       options.by !== undefined ||
       options.shouldWriteClaudeHook ||
-      options.shouldWriteCopilot)
+      options.shouldWriteCopilot ||
+      options.shouldWriteWorkflows)
   ) {
     return {
       kind: "invalid",
       message:
-        "--git-config-only sets only this clone's git config, so it takes no --bundle, --by, --claude-hook, or --copilot.",
+        "--git-config-only sets only this clone's git config, so it takes no --bundle, --by, --claude-hook, --copilot, --workflows, or --sign-off-environment.",
     };
   }
 
