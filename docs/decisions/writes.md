@@ -72,8 +72,8 @@ sources:
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T06:08:40Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:10:52Z" }
+verified: { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
 ---
 
 # How okf-verify writes and commits records
@@ -86,10 +86,11 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 
 - **Targeted edits, never a YAML round-trip:** `status: draft` becomes `stable` (any other status is left alone), and the signer's `verified` entry is added or renewed. Nothing else in the record is reformatted.
   - As of 2026-11-12, fields are read with the `yaml` package's failsafe schema, and an edit replaces only the characters it changes, at the positions the parser reports.
+    - As of 2026-12-13, keys are compared by YAML 1.2's core schema, as `okf check` judges `E007` ([#382]; see [How okf check numbers, ranks and reports its rules](check-rules.md)), so a key spelled twice, such as `~` beside `null`, `True` beside `true`, or two equal collection keys, is a key given twice, refused as invalid YAML. A tag outside the core schema, such as `!!binary` or `!!timestamp`, leaves its value as text, rather than a buffer or a date, for the reads; the edits refuse it, as below.[^frontmatter-shared]
   - Frontmatter that isn't valid YAML is refused, since where its fields end can't be known.
   - As of 2026-11-12, an edit is also refused when its result doesn't parse to the original plus the intended changes (`draft` made `stable`, the signer's entry added or renewed), so a layout the edits get wrong is refused rather than written with a different meaning.
   - As of 2026-11-12, only an allowlist of `status` and `verified` layouts is edited, listed in the README; any other is refused with a reason naming the field, for a hand edit. Refused: an anchor, alias, or tag on a `draft` status, `verified`, an entry, any entry's `by`, or the signer's `at`; a value or flow collection spread over several lines; a quoted or `?` `status` or `verified` key; a `verified` holding a single value; someone else's entry written as a block mapping when it's the whole `verified` value; and a signer's name holding a character no actor may, such as a line break, a bidirectional override, or half of a surrogate pair (see [Which actors can sign a record](actor.md)).
-  - Also refused, anywhere in the frontmatter, before any edit is planned: a carriage return that doesn't end a line (YAML 1.2 reads it as a line break, the parser as text); an alias whose anchor isn't set before it; an anchor set a second time; and two keys that mean the same, such as an alias key repeating another, `~` beside `null`, or equal collection keys.
+  - Also refused, anywhere in the frontmatter, before any edit is planned: a carriage return that doesn't end a line (YAML 1.2 reads it as a line break, the parser as text); an alias whose anchor isn't set before it; an anchor set a second time; a tag YAML 1.2's core schema can't read, such as `!foo` or `!!int abc`, which `okf check` reports as `E002` ([#382]); and two keys that mean the same, such as an alias key repeating another, or `1` beside `"1"`, two keys to the core schema that the meaning check, reading them as text, would take for one.[^frontmatter-meaning]
   - As of 2026-11-28, an anchor set a second time, such as `title: &t A` above `description: &t B`, is refused before any edit ([#177]), so `okf verify`, `okf touch`, `okf deprecate` and `okf check --fix` never write to a record `okf check` fails as `E002` ([#169]; see [How okf check numbers, ranks and reports its rules](check-rules.md)). YAML 1.2 allows it and the yaml package reads it, but PyYAML refuses it, so upstream's `validate.py` fails the record.[^frontmatter-meaning]
     - It's refused as `unsupportedLayout`, as an alias whose anchor isn't set before it is: the frontmatter is valid YAML 1.2, and needs a hand edit. No `REFUSAL_KINDS` value is added, so the change is a patch.
       - **Rejected:** a new kind, such as `repeatedAnchor`. A new value widens the exported `RefusalKind` union, so a library caller's exhaustive `switch` over it, ending in a `never` check, stops compiling: a breaking change, which 0.x releases as a minor, for a refusal the caller handles as it does any other hand edit.
@@ -186,6 +187,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 - [#177] — refusing an anchor set twice before an edit.
 - [#375] — an explicit `!!str null` read as text, and a null `description` and `type` as none.
 - [#379] — null, empty and single-item values read as OKF v0.3 §11.2 says, an empty `generated` and `verified` edited as a null one.
+- [#382] — keys compared by YAML 1.2's core schema, tags outside it left as text for the reads and refused by the edits.
 - [#386] — where the owner chose to write both values of a new entry double-quoted.
 
 [^apply]: `src/apply.ts`, which writes and commits sign-offs.
@@ -241,4 +243,5 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [#177]: https://github.com/jjloneman/okf-tools/issues/177
 [#375]: https://github.com/jjloneman/okf-tools/issues/375
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
+[#382]: https://github.com/jjloneman/okf-tools/issues/382
 [#386]: https://github.com/jjloneman/okf-tools/issues/386

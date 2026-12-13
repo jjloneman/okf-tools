@@ -165,6 +165,96 @@ describe("readCheckedFile", () => {
       text: "---\ntype: Decision\ntype: Note\n---\n",
     },
     {
+      description: "~ given beside null",
+      expected: {
+        isDuplicateKey: true,
+        kind: "broken",
+        line: 4,
+        reason: "Map keys must be unique",
+      },
+      text: "---\ntype: Decision\nnull: a\n~: b\n---\n",
+    },
+    {
+      description: "True given beside true",
+      expected: {
+        isDuplicateKey: true,
+        kind: "broken",
+        line: 4,
+        reason: "Map keys must be unique",
+      },
+      text: "---\ntype: Decision\ntrue: a\nTrue: b\n---\n",
+    },
+    {
+      description: "two equal list keys",
+      expected: {
+        isDuplicateKey: true,
+        kind: "broken",
+        line: 5,
+        reason: "Map keys must be unique",
+      },
+      text: "---\ntype: Decision\n? [a]\n: 1\n? [a]\n: 2\n---\n",
+    },
+    {
+      description: "a local tag",
+      expected: {
+        isDuplicateKey: false,
+        kind: "broken",
+        line: 3,
+        reason: "the tag `!foo` isn't in YAML 1.2's core schema",
+      },
+      text: "---\ntype: Decision\nx: !foo bar\n---\n",
+    },
+    {
+      description: "an integer tag on text",
+      expected: {
+        isDuplicateKey: false,
+        kind: "broken",
+        line: 3,
+        reason: "the tag `!!int` can't read `abc`",
+      },
+      text: "---\ntype: Decision\nx: !!int abc\n---\n",
+    },
+    {
+      description: "a local tag on a block mapping, on the tag's line",
+      expected: {
+        isDuplicateKey: false,
+        kind: "broken",
+        line: 3,
+        reason: "the tag `!foo` isn't in YAML 1.2's core schema",
+      },
+      text: "---\ntype: Decision\nx: !foo\n  # a comment\n  a: 1\n---\n",
+    },
+    {
+      description: "a local tag after a key given twice",
+      expected: {
+        isDuplicateKey: true,
+        kind: "broken",
+        line: 3,
+        reason: "Map keys must be unique",
+      },
+      text: "---\ntype: A\ntype: B\nx: !foo bar\n---\n",
+    },
+    {
+      description: "a key given twice after a value's local tag",
+      expected: {
+        isDuplicateKey: true,
+        kind: "broken",
+        line: 4,
+        reason: "Map keys must be unique",
+      },
+      text: "---\nx: !foo bar\ntype: A\ntype: B\n---\n",
+    },
+    {
+      description: "a local tag before an anchor set again",
+      expected: {
+        isDuplicateKey: false,
+        kind: "broken",
+        line: 4,
+        reason: "the anchor `&t` is set a second time",
+      },
+      text: "---\nx: !foo bar\ntitle: &t A\ndescription: &t B\n---\n",
+    },
+    {
       description: "a list, not a mapping",
       expected: {
         isDuplicateKey: false,
@@ -332,6 +422,23 @@ describe("readCheckedFile", () => {
     expect(frontmatter.kind).toBe("parsed");
     expect(frontmatter.kind === "parsed" && isMap(frontmatter.map)).toBe(true);
     expect(frontmatter.kind === "parsed" && frontmatter.start).toBe(4);
+  });
+
+  test.each([
+    { description: '1 beside "1"', yaml: '1: a\n"1": b' },
+    { description: "1 beside 1.0", yaml: "1: a\n1.0: b" },
+    { description: "yes beside Yes", yaml: "yes: a\nYes: b" },
+    { description: "core-schema tags", yaml: "a: !!int 12\nb: !!float 1" },
+    { description: "a non-specific tag", yaml: "a: ! 12" },
+  ])("reads $description as parsed", ({ yaml }) => {
+    // When - reading a record whose keys and tags the core schema reads
+    const { frontmatter } = readFile({
+      filePath: "kb/a.md",
+      text: `---\ntype: Decision\n${yaml}\n---\n`,
+    });
+
+    // Then - parsed
+    expect(frontmatter.kind).toBe("parsed");
   });
 
   test("reads an empty block as parsed, with no mapping", () => {
