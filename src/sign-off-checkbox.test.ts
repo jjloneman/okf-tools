@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { A_LINE, checkboxBodyOf, HEAD_LINE } from "#test/sign-off-lines";
 
 import {
+  DRAFTS_LABEL,
   formatCheckboxLine,
   isCheckboxTick,
   isCheckboxToggle,
@@ -24,12 +25,14 @@ describe("formatCheckboxLine", () => {
   test.each([
     {
       description: "unticked",
-      expected: '- [ ] **Verify every draft marked "not verified"**',
+      expected:
+        '- [ ] **Verify every record marked "not verified" or "verify again"**',
       isTicked: false,
     },
     {
       description: "ticked",
-      expected: '- [x] **Verify every draft marked "not verified"**',
+      expected:
+        '- [x] **Verify every record marked "not verified" or "verify again"**',
       isTicked: true,
     },
   ])("writes the checkbox $description", ({ expected, isTicked }) => {
@@ -39,17 +42,21 @@ describe("formatCheckboxLine", () => {
 });
 
 describe("okf-sign-off.yml's job if", () => {
-  /** The workflow's text. */
+  /** The workflow's text, each run of whitespace as one space. */
   const WORKFLOW = readFileSync(
     new URL("../.github/workflows/okf-sign-off.yml", import.meta.url),
     "utf8"
-  );
+  ).replaceAll(/\s+/gu, " ");
 
   test.each([
     { description: "the ticked checkbox", text: formatCheckboxLine(true) },
+    {
+      description: "the box an older okf-check wrote, ticked",
+      text: `- [x] ${DRAFTS_LABEL}`,
+    },
     { description: "the sign-off comment's marker", text: MARKER },
   ])("starts for an edit whose comment holds $description", ({ text }) => {
-    // Then - the same text, whole on one line of the `if`
+    // Then - the same text, whole, in a `contains` of the `if`
     expect(WORKFLOW).toContain(
       `contains(github.event.comment.body, '${text}')`
     );
@@ -91,8 +98,8 @@ describe("isCheckboxToggle", () => {
     },
     {
       after: UNTICKED.replace("- [ ] **Verify", "- [x] **Verify").replace(
-        'verified"**',
-        'verified" now**'
+        'again"**',
+        'again" now**'
       ),
       before: UNTICKED,
       description: "a tick of a box that says something else",
@@ -108,6 +115,18 @@ describe("isCheckboxToggle", () => {
         "- [ ] **Sign off every record listed as ready**"
       ),
       description: "a tick of the box an older okf-check worded",
+      isToggle: true,
+    },
+    {
+      after: UNTICKED.replace(
+        formatCheckboxLine(false),
+        '- [x] **Verify every draft marked "not verified"**'
+      ),
+      before: UNTICKED.replace(
+        formatCheckboxLine(false),
+        '- [ ] **Verify every draft marked "not verified"**'
+      ),
+      description: "a tick of the box that verified drafts alone",
       isToggle: true,
     },
     {

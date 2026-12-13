@@ -55,6 +55,29 @@ export type ExistingComment = {
   id: number;
 };
 
+/**
+ * What a run read at the head beside the diff, for the records `T007` names
+ * and the lines whose commits may move; each is absent when nothing was
+ * read.
+ */
+export type HeadFacts = {
+  /**
+   * Each signed-off record's blob at the head that the pull request doesn't
+   * change, read so it can be listed to sign off again.
+   *
+   * @example `new Map([["docs/b.md", "5c2d…"]])`
+   */
+  headBlobs?: ReadonlyMap<string, string>;
+
+  /**
+   * The records whose lines move to the head: a file they cite changed
+   * since the commit their line names, or GitHub no longer has it.
+   *
+   * @example new Set(["docs/a.md"])
+   */
+  movedPaths?: ReadonlySet<string>;
+};
+
 /** What a run does with the comment: post it, edit it, or leave it. */
 export type SignOffCommentAction =
   | {
@@ -133,16 +156,18 @@ export function findSignOffComment(
  * List the records whose rows can name a title: each one the comment will
  * list that the diff holds, and so links, sorted by path.
  */
-export function listTitledPaths(params: {
-  /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
-  drafts: readonly CheckFinding[];
+export function listTitledPaths(
+  params: {
+    /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
+    drafts: readonly CheckFinding[];
 
-  /** The comment an earlier run posted, if any. @example `{ id: 7, … }` */
-  existing: ExistingComment | undefined;
+    /** The comment an earlier run posted, if any. @example `{ id: 7, … }` */
+    existing: ExistingComment | undefined;
 
-  /** The files the pull request changes. @example `{ blobs: …, removed: … }` */
-  files: ChangedFiles;
-}): string[] {
+    /** The files the pull request changes. @example `{ blobs: …, removed: … }` */
+    files: ChangedFiles;
+  } & HeadFacts
+): string[] {
   const { files } = params;
 
   return readCommentStates(params)
@@ -170,85 +195,87 @@ export function listTitledPaths(params: {
  *   the newest text the bot alone wrote, never a line someone else wrote,
  *   and no `left` at all, so a record goes back to waiting, never to signed.
  */
-export function planSignOffComment(params: {
-  /** The head commit the run checked. @example "e8da3644c0b1" */
-  commitId: string;
+export function planSignOffComment(
+  params: {
+    /** The head commit the run checked. @example "e8da3644c0b1" */
+    commitId: string;
 
-  /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
-  drafts: readonly CheckFinding[];
+    /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
+    drafts: readonly CheckFinding[];
 
-  /**
-   * The comment an earlier run posted, if any.
-   *
-   * @example `{ history: { body: "…", … }, id: 7 }`
-   */
-  existing: ExistingComment | undefined;
+    /**
+     * The comment an earlier run posted, if any.
+     *
+     * @example `{ history: { body: "…", … }, id: 7 }`
+     */
+    existing: ExistingComment | undefined;
 
-  /**
-   * The files the pull request changes, with their blobs.
-   *
-   * @example `{ blobs: new Map([["docs/a.md", "3b18e51…"]]), removed: … }`
-   */
-  files: ChangedFiles;
+    /**
+     * The files the pull request changes, with their blobs.
+     *
+     * @example `{ blobs: new Map([["docs/a.md", "3b18e51…"]]), removed: … }`
+     */
+    files: ChangedFiles;
 
-  /**
-   * Whether to offer the checkbox that signs off every ready record.
-   *
-   * @example true
-   */
-  hasCheckbox: boolean;
+    /**
+     * Whether to offer the checkbox that signs off every ready record.
+     *
+     * @example true
+     */
+    hasCheckbox: boolean;
 
-  /** When the run checked, in UTC. @example `DateTime.utc()` */
-  now: DateTime;
+    /** When the run checked, in UTC. @example `DateTime.utc()` */
+    now: DateTime;
 
-  /**
-   * The pull request's page, which the comment's links go into.
-   *
-   * @example "https://github.com/jjloneman/okf-tools/pull/162"
-   */
-  pullUrl: string;
+    /**
+     * The pull request's page, which the comment's links go into.
+     *
+     * @example "https://github.com/jjloneman/okf-tools/pull/162"
+     */
+    pullUrl: string;
 
-  /**
-   * The logins in the default branch's `okf.signers`, or none when it names
-   * none or can't be read, which gives the terminal step alone.
-   *
-   * @example ["jjloneman"]
-   */
-  signers: readonly string[];
+    /**
+     * The logins in the default branch's `okf.signers`, or none when it names
+     * none or can't be read, which gives the terminal step alone.
+     *
+     * @example ["jjloneman"]
+     */
+    signers: readonly string[];
 
-  /**
-   * Each record's `title` at the head, by path, for the paths
-   * `listTitledPaths` gives that have one.
-   *
-   * @example `new Map([["docs/a.md", "How rows are worded"]])`
-   */
-  titles: ReadonlyMap<string, string>;
-}): SignOffCommentAction {
-  const { commitId, drafts, existing, files } = params;
+    /**
+     * Each record's `title` at the head, by path, for the paths
+     * `listTitledPaths` gives that have one.
+     *
+     * @example `new Map([["docs/a.md", "How rows are worded"]])`
+     */
+    titles: ReadonlyMap<string, string>;
+  } & HeadFacts
+): SignOffCommentAction {
+  const { commitId, existing, files } = params;
+  const moved = params.movedPaths ?? new Set<string>();
+  const { earlier, isBlocked, isTrusted, states } = readCommentStates(params);
 
+  // A draft or a renewal the pull request can sign posts the first comment.
   if (
     existing === undefined &&
-    !drafts.some(({ path }) => files.blobs.has(path))
+    !states.some(({ state }) => state === "sign-off" || state === "renew")
   ) {
     return { kind: "none" };
   }
 
-  const { earlier, isBlocked, isTrusted, states } = readCommentStates({
-    drafts,
-    existing,
-    files,
-  });
   const body = wordSignOffComment({
     ...params,
     files: files.blobs,
     isBlocked,
-    lineFor: ({ blob, left, path }) => {
+    lineFor: ({ blob, isRenewal, left, path }) => {
       const line = earlier.get(path);
 
       return {
         blob,
-        commit: line?.blob === blob ? line.commit : commitId,
+        commit:
+          line?.blob === blob && !moved.has(path) ? line.commit : commitId,
         ...(isBlocked ? { isBlocked } : {}),
+        ...(isRenewal === true ? { isRenewal } : {}),
         ...(left === undefined ? {} : { left }),
         path,
       };
@@ -279,30 +306,44 @@ export function planSignOffComment(params: {
  * Plan the `OKF drafts` status from the same record states the comment is
  * written from, so it counts what the comment says waits.
  */
-export function planSignOffStatus(params: {
-  /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
-  drafts: readonly CheckFinding[];
+export function planSignOffStatus(
+  params: {
+    /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
+    drafts: readonly CheckFinding[];
 
-  /**
-   * The comment an earlier run posted, if any.
-   *
-   * @example `{ history: { body: "…", … }, id: 7 }`
-   */
-  existing: ExistingComment | undefined;
+    /**
+     * The comment an earlier run posted, if any.
+     *
+     * @example `{ history: { body: "…", … }, id: 7 }`
+     */
+    existing: ExistingComment | undefined;
 
-  /**
-   * The files the pull request changes, with their blobs.
-   *
-   * @example `{ blobs: new Map([["docs/a.md", "3b18e51…"]]), removed: … }`
-   */
-  files: ChangedFiles;
-}): DraftsStatus {
+    /**
+     * The files the pull request changes, with their blobs.
+     *
+     * @example `{ blobs: new Map([["docs/a.md", "3b18e51…"]]), removed: … }`
+     */
+    files: ChangedFiles;
+  } & HeadFacts
+): DraftsStatus {
   const { isBlocked, states } = readCommentStates(params);
 
   return planDraftsStatus({
     isBlocked,
     waiting: countStatesWaiting({ isBlocked, states }),
   });
+}
+
+/**
+ * Read the lines of the newest text the bot alone wrote in the earlier
+ * comment, whose commits carry over, by path; none with no comment.
+ */
+export function readEarlierLines(
+  existing: ExistingComment | undefined
+): ReadonlyMap<string, DraftLine> {
+  return readListedLines(
+    existing === undefined ? undefined : findTrustedBody(existing.history)
+  );
 }
 
 /**
@@ -322,16 +363,18 @@ function dropLeft(
  * earlier lines whose commits carry over, whether the comment is trusted,
  * and the states, which count a `left` line only from a trusted comment.
  */
-function readCommentStates(params: {
-  /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
-  drafts: readonly CheckFinding[];
+function readCommentStates(
+  params: {
+    /** The drafts `okf check` reported. @example `[{ code: "T001", … }]` */
+    drafts: readonly CheckFinding[];
 
-  /** The comment an earlier run posted, if any. @example `{ id: 7, … }` */
-  existing: ExistingComment | undefined;
+    /** The comment an earlier run posted, if any. @example `{ id: 7, … }` */
+    existing: ExistingComment | undefined;
 
-  /** The files the pull request changes. @example `{ blobs: …, removed: … }` */
-  files: ChangedFiles;
-}): {
+    /** The files the pull request changes. @example `{ blobs: …, removed: … }` */
+    files: ChangedFiles;
+  } & HeadFacts
+): {
   /** Each earlier line, by path, for its commit. @example `new Map()` */
   earlier: ReadonlyMap<string, DraftLine>;
 
@@ -347,10 +390,12 @@ function readCommentStates(params: {
   const { drafts, existing, files } = params;
   const isTrusted =
     existing === undefined || isTrustedHistory(existing.history);
-  const earlier = readListedLines(
-    existing === undefined ? undefined : findTrustedBody(existing.history)
+  const earlier = readEarlierLines(existing);
+
+  // Only a draft's `T001` says whether the repo blocks drafts.
+  const isBlocked = drafts.some(
+    ({ code, severity }) => code === "T001" && severity === "error"
   );
-  const isBlocked = drafts.some(({ severity }) => severity === "error");
 
   return {
     earlier,
@@ -359,6 +404,9 @@ function readCommentStates(params: {
     states: listRecordStates({
       drafts,
       files,
+      ...(params.headBlobs === undefined
+        ? {}
+        : { headBlobs: params.headBlobs }),
       isBlocked,
       lines: isTrusted ? earlier : dropLeft(earlier),
     }),

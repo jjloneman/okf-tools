@@ -8,6 +8,10 @@
  * - A line's tokens after its commit, `blocked` and `left <login> <id>`,
  *   don't change which record or text it names.
  *
+ * - A signed-off record to sign off again gets an `okf-renew` line, and a
+ *   listed `okf-renewed` one once it's settled, which an older okf-check
+ *   reads past, so it never takes one for a draft's.
+ *
  * - One more line counts the records that wait but have no line of their
  *   own, cut for length, so a run that reads only the lines still knows
  *   whether anything waits.
@@ -39,6 +43,15 @@ export type DraftLine = {
    * @example true
    */
   isBlocked?: boolean;
+
+  /**
+   * Whether the line is for a signed-off record a cited file changed for,
+   * which `okf sign-off` signs off again, written `okf-renew`, or
+   * `okf-renewed` once listed; absent for a draft's.
+   *
+   * @example true
+   */
+  isRenewal?: boolean;
 
   /**
    * Who left the record as a draft at this blob, and with which comment;
@@ -91,6 +104,12 @@ export type LeftBy = {
   login: string;
 };
 
+/**
+ * A record's line's kind: `draft` and `renew` are ready to sign off,
+ * `listed` and `renewed` only listed.
+ */
+type LineKind = "draft" | "listed" | "renew" | "renewed";
+
 /** A full SHA-1 or SHA-256 commit ID, as a pattern's source. */
 const COMMIT_ID = "[0-9a-f]{40}(?:[0-9a-f]{24})?";
 
@@ -103,8 +122,21 @@ const LINE_BLOB = "(?<blob>[0-9a-f]+)";
 /** A record's line's commit, as a pattern's source. */
 const LINE_COMMIT = `(?<commit>${COMMIT_ID})`;
 
-/** A record's line's kind: ready to sign off, or only listed. */
-const LINE_KIND = "(?<kind>draft|listed)";
+/**
+ * A record's line's kind: a draft ready to sign off, or only listed, and a
+ * renewal ready to sign off again, or only listed, which an older okf-tools'
+ * pattern doesn't match, so it never reads a renewal as a draft.
+ */
+const LINE_KIND = "(?<kind>draft|listed|renew|renewed)";
+
+/** The kinds of line a sign-off reads: those ready to sign off. */
+const READY_KINDS: readonly LineKind[] = ["draft", "renew"];
+
+/** Every kind of line, as a run reads them for their commits. */
+const ALL_KINDS: readonly LineKind[] = ["draft", "listed", "renew", "renewed"];
+
+/** The kinds that mark a renewal's line. */
+const RENEWAL_KINDS: ReadonlySet<string> = new Set(["renew", "renewed"]);
 
 /** A record's line's `blocked` token, as a pattern's source. */
 const LINE_BLOCKED = "(?<blocked> blocked)?";
@@ -166,9 +198,12 @@ export function canWriteLeft(login: string): boolean {
   return LEFT_LOGIN_ONLY.test(login);
 }
 
-/** Write a record's line, for a record ready to sign off. */
+/** Write a record's line, for a record ready to sign off or sign off again. */
 export function formatDraftLine(line: DraftLine): string {
-  return formatLine({ kind: "draft", line });
+  return formatLine({
+    kind: line.isRenewal === true ? "renew" : "draft",
+    line,
+  });
 }
 
 /** Write the line naming the head the comment's list is as of. */
@@ -181,7 +216,10 @@ export function formatHeadLine(head: string): string {
  * which a sign-off never reads, so a later run still knows its commit.
  */
 export function formatListedLine(line: DraftLine): string {
-  return formatLine({ kind: "listed", line });
+  return formatLine({
+    kind: line.isRenewal === true ? "renewed" : "listed",
+    line,
+  });
 }
 
 /** Write the line counting the waiting records that have no line. */
@@ -199,18 +237,18 @@ export function formatUnreachableLine(count: number): string {
  *   run wrote it.
  */
 export function readDraftLines(body: string): Outcome<DraftLines> {
-  return readLines({ body, kinds: ["draft"] });
+  return readLines({ body, kinds: READY_KINDS });
 }
 
 /**
- * Read every record's line of either kind, by path, so a run keeps each
- * one's commit while its blob is the same; nothing from text that can't be
- * read, such as an older okf-check's.
+ * Read every record's line of any kind, by path, so a run keeps each one's
+ * commit while its blob is the same; nothing from text that can't be read,
+ * such as an older okf-check's.
  */
 export function readListedLines(
   body: string | undefined
 ): ReadonlyMap<string, DraftLine> {
-  const read = readLines({ body: body ?? "", kinds: ["draft", "listed"] });
+  const read = readLines({ body: body ?? "", kinds: ALL_KINDS });
 
   return read.isOk ? read.value.lines : new Map();
 }
@@ -276,10 +314,10 @@ function decodePath(encoded: string | undefined): string | undefined {
   }
 }
 
-/** Write a record's line of either kind, with its tokens. */
+/** Write a record's line of any kind, with its tokens. */
 function formatLine(params: {
   /** Which kind of line. @example "draft" */
-  kind: "draft" | "listed";
+  kind: LineKind;
 
   /** The record's line. @example `{ blob: "3b18…", commit: "e8da…", … }` */
   line: DraftLine;
@@ -349,6 +387,7 @@ function readRecordLine(params: {
     blob,
     commit,
     ...(blocked === undefined ? {} : { isBlocked: true }),
+    ...(RENEWAL_KINDS.has(kind) ? { isRenewal: true } : {}),
     ...(login === undefined || commentId === undefined
       ? {}
       : { left: { commentId: Number(commentId), login } }),

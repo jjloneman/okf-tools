@@ -57,9 +57,9 @@ on:
         default: false
         description: >-
           With `review-comments`, have the comment offer a checkbox that
-          verifies every draft it marks "not verified" when a signer checks
-          it, as `/okf verify all` does. Turn it on only with
-          okf-sign-off.yml's `checkbox: true` and `edited` in the caller's
+          verifies every record it marks "not verified" or "verify again"
+          when a signer checks it, as `/okf verify all` does. Turn it on only
+          with okf-sign-off.yml's `checkbox: true` and `edited` in the caller's
           `issue_comment` types, which answer the check, or the box does
           nothing; okf-tools must be a version with `okf review-comments
           --sign-off-checkbox`.

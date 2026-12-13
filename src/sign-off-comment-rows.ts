@@ -25,6 +25,15 @@ import { formatDay, formatOwnText, formatOwnTitle } from "./draft-wording.ts";
 /** How a row waiting to be verified says so, before why. */
 const NOT_VERIFIED = "not verified: ";
 
+/** How a signed-off record's row says to verify it again, before why. */
+const VERIFY_AGAIN = "verify again: ";
+
+/** How many cited files a row names before it counts the rest. */
+const NAMED_FILES = 3;
+
+/** Joins the files a row names, as "a, b, and c". */
+const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
+
 /**
  * How a titled row starts, up to the end of its title: the title as
  * `formatOwnTitle` escapes it, so no `[`, `]` or backtick but an escaped
@@ -135,6 +144,7 @@ export function wordRow(params: {
 
   const end = wordRowEnd({
     ...(draft === undefined ? {} : { draft }),
+    files,
     pullUrl,
     record,
   });
@@ -154,6 +164,14 @@ export function wordRowEnd(params: {
    */
   draft?: DraftFacts;
 
+  /**
+   * Each changed file's blob, so a cited file the diff holds is linked;
+   * absent links none.
+   *
+   * @example `new Map([["src/a.ts", "3b1…"]])`
+   */
+  files?: ReadonlyMap<string, string>;
+
   /** The pull request's page. @example "https://github.com/o/r/pull/1" */
   pullUrl: string;
 
@@ -161,8 +179,19 @@ export function wordRowEnd(params: {
   record: RecordState;
 }): string {
   const { draft, pullUrl, record } = params;
+  const files = params.files ?? new Map<string, string>();
+
+  // A `T007` with no usable source still names that a cited file changed.
+  const cited = (paths: readonly string[]): string =>
+    paths.length === 0
+      ? "a file it cites"
+      : nameCited({ files, paths, pullUrl });
 
   switch (record.state) {
+    case "behind": {
+      return `${cited(record.cited)} changed on the base branch since it was verified, so merge the base branch in to verify it again here.`;
+    }
+
     case "draft": {
       const { commentId, login } = record.left;
 
@@ -177,14 +206,56 @@ export function wordRowEnd(params: {
       return "no longer in this pull request.";
     }
 
+    case "renew": {
+      return `${VERIFY_AGAIN}${formatOwnText(record.signedOffBy)} verified it on ${formatDay(record.signedOffAt)}, then ${cited(record.cited)} changed.`;
+    }
+
+    case "renewed": {
+      return "✅ no longer needs verifying again.";
+    }
+
     case "settled": {
       return "✅ no longer a draft.";
     }
 
     case "sign-off": {
-      return `${NOT_VERIFIED}${wordWhyWaiting({ draft, isNew: record.isNew })}`;
+      const why = `${NOT_VERIFIED}${wordWhyWaiting({ draft, isNew: record.isNew })}`;
+
+      // A cited file's change moves the line's commit, so the row says so too.
+      return record.cited === undefined || record.cited.length === 0
+        ? why
+        : `${why}; ${cited(record.cited)}, which it cites, changed since it was written`;
     }
   }
+}
+
+/**
+ * Name the cited files a row lists, each linked into the diff when it holds
+ * it, at most a few, with a count of the rest, as "`a`, `b`, and 2 more
+ * files".
+ */
+function nameCited(params: {
+  /** Each changed file's blob. @example `new Map([["src/a.ts", "3b1…"]])` */
+  files: ReadonlyMap<string, string>;
+
+  /** The cited files, sorted. @example ["src/a.ts"] */
+  paths: readonly string[];
+
+  /** The pull request's page. @example "https://github.com/o/r/pull/1" */
+  pullUrl: string;
+}): string {
+  const { files, paths, pullUrl } = params;
+  const named = paths.slice(0, NAMED_FILES).map((path) => {
+    const code = formatOwnText(path);
+    const url = linkDiff({ files, path, pullUrl });
+
+    return url === undefined ? code : `[${code}](${url})`;
+  });
+  const rest = paths.length - named.length;
+  const more =
+    rest === 0 ? [] : [`${String(rest)} more ${rest === 1 ? "file" : "files"}`];
+
+  return LIST_FORMAT.format([...named, ...more]);
 }
 
 /**

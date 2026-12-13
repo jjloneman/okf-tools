@@ -2,7 +2,13 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
-import { BLOB, DRAFT, HEAD_COMMIT, NEW_DRAFT } from "#test/review";
+import {
+  BLOB,
+  DRAFT,
+  HEAD_COMMIT,
+  NEW_DRAFT,
+  sourceChanged,
+} from "#test/review";
 import {
   EVENT,
   MAIN_REF,
@@ -214,6 +220,38 @@ describe("runReviewComments", () => {
       );
     }
   );
+
+  test("lists a signed-off record whose cited file changed, and no other notice", async () => {
+    // Given - kb/a.md's T007 with its sign-off, and a notice it doesn't list
+    const drafts = [
+      sourceChanged({ cited: "src/a.ts", isSignedOff: true }),
+      { ...DRAFT, code: "T008", rule: "source-renamed" },
+    ];
+
+    // When - running
+    const { requests } = await runAgainst({
+      answers: [
+        HEAD,
+        ONE_FILE,
+        MAIN_REF,
+        packageJson({ jj: "human:jj" }),
+        { body: [] },
+        UNTITLED,
+        { body: { id: 10 } },
+        STATUS,
+      ],
+      drafts,
+      event: EVENT,
+    });
+
+    // Then - one row, to verify it again, and nothing waiting
+    expect(postedBody(requests)).toContain(
+      "· verify again: `human:a` verified it on October 2, 2026, then `src/a.ts` changed."
+    );
+
+    expect(postedBody(requests)).not.toContain("not verified");
+    expect(requests.at(-1)?.body).toMatchObject({ state: "success" });
+  });
 
   test("links a draft's title, read at the head, into the diff", async () => {
     // Given - the record at the head, titled

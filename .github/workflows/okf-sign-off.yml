@@ -44,10 +44,10 @@ on:
       checkbox:
         default: false
         description: >-
-          Verify every draft the sign-off comment marks "not verified" when
-          a signer checks its box, from the caller's `issue_comment` with
-          `edited` in its types; okf-check.yml's `sign-off-checkbox` shows
-          the box.
+          Verify every record the sign-off comment marks "not verified" or
+          "verify again" when a signer checks its box, from the caller's
+          `issue_comment` with `edited` in its types; okf-check.yml's
+          `sign-off-checkbox` shows the box.
         required: false
         type: boolean
       commands:
@@ -119,7 +119,10 @@ jobs:
       github.event.comment.user.type == 'Bot' &&
       github.event.sender.type == 'User' &&
       contains(github.event.comment.body, '<!-- okf-check: sign-off-comment -->') &&
-      contains(github.event.comment.body, '- [x] **Verify every draft marked "not verified"**')) }}
+      (contains(github.event.comment.body,
+      '- [x] **Verify every record marked "not verified" or "verify again"**')
+      || contains(github.event.comment.body,
+      '- [x] **Verify every draft marked "not verified"**'))) }}
     # One sign-off at a time for each person on each pull request; GitHub
     # keeps only the newest waiting run in a group, and cancels the one it
     # replaces, which posts nothing, so keying it by the sender keeps anyone

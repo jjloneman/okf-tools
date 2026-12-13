@@ -47,9 +47,52 @@ export const NEXT_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 /** The fabricated pull request's page. */
 export const PULL_URL = "https://github.com/acme/kb/pull/5";
 
+/** A fabricated commit that changed a file a record cites. */
+export const CHANGE_COMMIT: string = "c".repeat(40);
+
 /** The changed files, with their blobs, none added or removed. */
 export function changed(
   entries: readonly (readonly [string, string])[]
 ): ChangedFiles {
   return { added: new Set(), blobs: new Map(entries), removed: new Set() };
+}
+
+/**
+ * A `T007` finding on a record for a committed change to a file it cites,
+ * signed off as `FACTS` names, or a draft's, with no sign-off.
+ */
+export function sourceChanged(params: {
+  /** The cited file, from the repo root. @example "src/a.ts" */
+  cited: string;
+
+  /** The commit that changed it; absent means `CHANGE_COMMIT`. @example "c…" */
+  commit?: string;
+
+  /** Whether the head holds the commit; absent when unknown. @example false */
+  isInHead?: boolean;
+
+  /** Whether the record is signed off. @example true */
+  isSignedOff: boolean;
+
+  /** The record; absent means `kb/a.md`. @example "kb/b.md" */
+  path?: string;
+}): CheckFinding {
+  const { cited, commit = CHANGE_COMMIT, isInHead, isSignedOff } = params;
+
+  return {
+    code: "T007",
+    line: 5,
+    message: `source ../${cited} changed in ${commit.slice(0, 7)}`,
+    path: params.path ?? "kb/a.md",
+    rule: "source-changed",
+    severity: "info",
+    sourceChange: {
+      commit,
+      ...(isInHead === undefined ? {} : { isInHead }),
+      ...(isSignedOff
+        ? { signedOffAt: FACTS.signedOffAt, signedOffBy: FACTS.signedOffBy }
+        : {}),
+    },
+    sources: [{ path: cited, resource: `../${cited}` }],
+  };
 }

@@ -5,6 +5,7 @@ import {
   readWaitingHeading,
   readWaitingLogins,
   wordHeading,
+  wordSteps,
   wordWaiting,
 } from "./sign-off-comment-steps.ts";
 
@@ -75,5 +76,52 @@ describe("readWaitingLogins", () => {
     expect(readWaitingLogins({ isBlocked: false, text, waiting: 2 })).toBe(
       false
     );
+  });
+});
+
+describe("wordSteps, with records to verify again", () => {
+  test.each([
+    {
+      description: "renewals alone, with no way to leave a draft",
+      expected: [
+        "**Verifying says you read it and it's right.** It adds your name to the record in a commit on this branch.",
+        "- **For some records,** put their paths in place of `all`, split by commas.",
+      ],
+      missing: ["/okf leave-draft all"],
+      renewals: 1,
+      signable: 1,
+    },
+    {
+      description: "one draft beside a renewal",
+      expected: [
+        "**Verifying says you read them and they're right.** It adds your name to each record in a commit on this branch.",
+        "**To merge the draft as a draft on purpose,** post this, with why on the next lines:",
+      ],
+      missing: [],
+      renewals: 1,
+      signable: 2,
+    },
+    {
+      description: "two drafts beside a renewal",
+      expected: [
+        "**To merge the drafts as drafts on purpose,** post this, with why on the next lines:",
+      ],
+      missing: [],
+      renewals: 1,
+      signable: 3,
+    },
+  ])("words $description", ({ expected, missing, renewals, signable }) => {
+    // When - wording the steps
+    const steps = wordSteps({
+      hasCheckbox: false,
+      isBlocked: false,
+      logins: "`jj`",
+      renewals,
+      signable,
+    });
+
+    // Then - the lines it should hold, and none it shouldn't
+    expect(steps).toStrictEqual(expect.arrayContaining(expected));
+    expect(steps.filter((line) => missing.includes(line))).toStrictEqual([]);
   });
 });

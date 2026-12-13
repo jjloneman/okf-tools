@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
-import { BLOB, changed, DRAFT, PULL_URL } from "#test/review";
+import { BLOB, changed, DRAFT, PULL_URL, sourceChanged } from "#test/review";
 import { NOW } from "#test/review-run";
 
 import type { CommitStatus, GitHubClient } from "./github-client.ts";
@@ -61,8 +61,22 @@ describe("writeSignOffComment", () => {
             revisions: [],
           },
         }),
-      readFile: () =>
-        Promise.resolve({ isOk: true as const, value: undefined }),
+
+      // The head's package.json, which the line's cited-file check reads.
+      readFile: ({
+        path,
+      }: {
+        /** The file, from the repo root. @example "package.json" */
+        path: string;
+      }) =>
+        Promise.resolve({
+          isOk: true as const,
+          value:
+            path === "package.json"
+              ? fileAt(JSON.stringify({ okf: { bundles: ["kb"] } }))
+              : undefined,
+        }),
+      readObjectIds: () => Promise.reject(new Error("no objects")),
       updatePullComment: () => Promise.reject(new Error("no edit")),
     };
 
@@ -116,6 +130,7 @@ describe("writeSignOffComment's titles", () => {
           Promise.resolve({ isOk: true as const, value: [] }),
         readCommentHistory: () => Promise.reject(new Error("no history")),
         readFile: () => Promise.resolve(read),
+        readObjectIds: () => Promise.reject(new Error("no objects")),
         updatePullComment: () => Promise.reject(new Error("no edit")),
       },
       statuses,
@@ -229,6 +244,27 @@ describe("writeSignOffComment's titles", () => {
 
     // Then - no comment, and the status as an error
     expect(isPosted).toBe(true);
+    expect(bodies).toStrictEqual([]);
+    expect(statuses.map(({ state }) => state)).toStrictEqual(["error"]);
+  });
+
+  test("posts no comment and an error when a renewal outside the diff can't be read", async () => {
+    // Given - a signed-off record the pull request doesn't change, unreadable
+    const { bodies, client, statuses } = useClient({
+      isOk: false,
+      reason: "GET … answered 502",
+    });
+
+    // When - writing the comment
+    await writeSignOffComment({
+      ...PARTS,
+      client,
+      drafts: [sourceChanged({ cited: "src/a.ts", isSignedOff: true })],
+      files: changed([]),
+      output,
+    });
+
+    // Then - no comment, and the status as an error
     expect(bodies).toStrictEqual([]);
     expect(statuses.map(({ state }) => state)).toStrictEqual(["error"]);
   });

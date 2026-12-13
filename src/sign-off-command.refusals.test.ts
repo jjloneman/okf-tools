@@ -129,7 +129,8 @@ describe("runSignOff's refusals", () => {
     {
       description: "all, with no record listed in the sign-off comment",
       env: {},
-      reason: 'The sign-off comment marks no draft "not verified"',
+      reason:
+        'The sign-off comment marks no record "not verified" or "verify again"',
       routes: () => commentRoutes({ lines: [] }),
     },
   ])("refuses $description", async (row) => {

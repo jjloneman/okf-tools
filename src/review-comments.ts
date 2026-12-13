@@ -43,6 +43,7 @@ import {
   postDraftsStatus,
   writeSignOffComment,
 } from "./sign-off-comment-run.ts";
+import { isReviewFinding, readSourceChangeFacts } from "./source-facts.ts";
 
 /** The pull request a run is for, and how to reach GitHub. */
 type ReviewTarget = {
@@ -206,8 +207,10 @@ function readDraftsFile(draftsFile: string): Outcome<CheckFinding[]> {
   const items: unknown[] = Array.isArray(parsed) ? parsed : [undefined];
   const drafts = items.map(readFinding);
 
+  // Only the findings the comment lists, so a file another okf wrote can't
+  // turn a notice into a draft.
   return drafts.every((draft) => draft !== undefined)
-    ? { isOk: true, value: drafts }
+    ? { isOk: true, value: drafts.filter(isReviewFinding) }
     : {
         isOk: false,
         reason: `${draftsFile} isn't a list of findings, as okf check --review-file writes.`,
@@ -224,6 +227,9 @@ function readFinding(value: unknown): CheckFinding | undefined {
   const rule = readPath({ keys: ["rule"], value });
   const severity = SEVERITIES.find(
     (known) => known === readPath({ keys: ["severity"], value })
+  );
+  const sourceChange = readSourceChangeFacts(
+    readPath({ keys: ["sourceChange"], value })
   );
   const sources = readArray(readPath({ keys: ["sources"], value })).flatMap(
     readSource
@@ -243,6 +249,7 @@ function readFinding(value: unknown): CheckFinding | undefined {
         path,
         rule,
         severity,
+        ...(sourceChange === undefined ? {} : { sourceChange }),
         ...(sources.length === 0 ? {} : { sources }),
       }
     : undefined;

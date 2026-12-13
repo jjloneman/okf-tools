@@ -236,7 +236,7 @@ describe("runSignOff, for a tick of the sign-off comment's checkbox", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(HARNESS.comments[0]).toContain(
-      "so the checkbox has nothing to verify; to verify one anyway, post `/okf verify <path>`"
+      "so the checkbox has nothing to verify; to verify a draft anyway, post `/okf verify <path>`"
     );
   });
 

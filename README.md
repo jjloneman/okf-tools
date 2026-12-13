@@ -884,16 +884,16 @@ pnpm okf format
     - A change to it bumps `schemaVersion`.
     - Its TypeScript type is exported as `CheckReport`.
 
-| Flag                   | Does                                                                                         |
-| ---------------------- | -------------------------------------------------------------------------------------------- |
-| `--bundle <dir>`       | A bundle to check, relative to where you run it; repeat for more.                            |
-| `--changed`            | Report only on what changed since the base branch.                                           |
-| `--dry-run`            | With `--fix`: print each fix as a diff, write nothing, and report as if the fixes were made. |
-| `--fix`                | Fix what has one obvious fix first, then report the rest.                                    |
-| `--format <format>`    | `text`, the default, or `json`.                                                              |
-| `--review-file <file>` | Write each draft's `T001` to `<file>` as JSON for `okf review-comments`; text format only.   |
-| `--strict`             | Exit `1` on a warning too.                                                                   |
-| `--help`, `-h`         | Print the usage.                                                                             |
+| Flag                   | Does                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `--bundle <dir>`       | A bundle to check, relative to where you run it; repeat for more.                                                                   |
+| `--changed`            | Report only on what changed since the base branch.                                                                                  |
+| `--dry-run`            | With `--fix`: print each fix as a diff, write nothing, and report as if the fixes were made.                                        |
+| `--fix`                | Fix what has one obvious fix first, then report the rest.                                                                           |
+| `--format <format>`    | `text`, the default, or `json`.                                                                                                     |
+| `--review-file <file>` | Write each draft's `T001`, and each `T007` for a committed change, to `<file>` as JSON for `okf review-comments`; text format only. |
+| `--strict`             | Exit `1` on a warning too.                                                                                                          |
+| `--help`, `-h`         | Print the usage.                                                                                                                    |
 
 ### 🤖 In GitHub Actions
 
@@ -955,6 +955,11 @@ jobs:
   - not verified: new in this pull request, when the pull request adds the file;
   - not verified: edited in this pull request;
   - not verified: changed since someone verified it, naming who and the day;
+    - a draft also names the files it cites that changed since it was written, as `T007` reports them;
+  - verify again: someone verified it, naming who and the day, then a file it cites changed, naming at most three, for a record still signed off, as `T007` reports it, the pull request's own records and those it doesn't change alike;
+    - it doesn't count toward the heading or the `OKF drafts` status, so it never blocks the merge;
+    - once it's verified again, or `T007` no longer reports it, the row says it no longer needs verifying again, with a ✅;
+  - a cited file changed on the base branch alone, so merge the base branch in to verify it again here;
   - it was left as a draft, by whom, linking their `/okf leave-draft` comment;
   - the pull request doesn't change it, so it's verified in a terminal;
   - it's no longer a draft, with a ✅, or no longer in the pull request.
@@ -964,8 +969,8 @@ jobs:
 - **Once a draft waits to be verified here, the comment says what verifying means, then gives `/okf verify all` in a code block**, then `/okf leave-draft all` to merge drafts as drafts on purpose, unless the repo blocks drafts, then how to name some drafts, or verify in a terminal.
   - It's for a repo that verifies from GitHub with `okf-sign-off.yml` and `commands: true` (see [Signing off from GitHub](#️-signing-off-from-github)).
   - With no one in `okf.signers`, or when it can't be read, it says to run `okf verify` and push instead, so a repo without `okf-sign-off.yml` can use it too.
-- **The comments job posts it once the pull request has a draft it changes**, then edits that same comment on each run, found by a hidden marker and the bot that posted it.
-  - It never posts one on a pull request that never had a draft.
+- **The comments job posts it once the pull request has a draft it changes, or a record to verify again**, then edits that same comment on each run, found by a hidden marker and the bot that posted it.
+  - It never posts one on a pull request that never had either.
   - Its list is as of the commit its "As of" line links to.
     - `/okf leave-draft` edits it at once, marking each record it leaves, so long as the list is as of the pull request's head; a `/okf verify` run never edits it.
   - Once no draft is listed, it says "Nothing to verify" with a ✅, the commit, and when it checked.
@@ -976,11 +981,13 @@ jobs:
   - A record's line also says `blocked` under `okf.drafts: block`, and `left`, with the login and the comment, once `/okf leave-draft` leaves it.
   - Another hidden line counts the records that wait but have no line, such as one left out for length, so the status never counts them as done.
   - `/okf verify` verifies only what those lines show, so `okf-sign-off.yml` needs this comment: a pull request without it signs nothing off from GitHub.
-  - A record's line keeps its commit while the record's text stays the same.
+  - A record "verify again" marks gets a line too, of its own kind, so `/okf verify all` and the checkbox verify it, and `/okf leave-draft` never leaves it.
+  - A record's line keeps its commit while the record's text and the files it cites stay the same.
+    - When a cited file changed since that commit, or GitHub no longer has it, as after a force-push, the line moves to the head, so the record can be verified there.
     - Every other record the comment lists gets a listed line no sign-off reads, so its row and its commit last to the next run.
     - A record left out for length gets no line.
-- **With `sign-off-checkbox: true` too, it offers a checkbox**, `Verify every draft marked "not verified"`, after the rows and what verifying means, that verifies every draft it marks "not verified", as `/okf verify all` would, when checked, in a web browser or the GitHub mobile app (see [Signing off from GitHub](#️-signing-off-from-github)).
-  - It shows only while someone is in `okf.signers` and a draft waits to be verified here that `/okf leave-draft` hasn't left.
+- **With `sign-off-checkbox: true` too, it offers a checkbox**, `Verify every record marked "not verified" or "verify again"`, after the rows and what verifying means, that verifies every record it marks so, as `/okf verify all` would, when checked, in a web browser or the GitHub mobile app (see [Signing off from GitHub](#️-signing-off-from-github)).
+  - It shows only while someone is in `okf.signers` and a draft waits to be verified here that `/okf leave-draft` hasn't left, or a record is marked "verify again".
   - Each OKF check run writes it unchecked, while `/okf leave-draft` keeps it as it was.
 - **A comment someone other than the bot ever edited is untrusted**, by its whole edit history.
   - The one exception is an edit that only checks or unchecks the box, or saves the text unchanged, which GitHub records as an edit too.
@@ -1074,7 +1081,8 @@ jobs:
   - No reaction means it stopped before then, or a newer command of yours replaced it: look at the Actions tab.
   - Deleting the command while its run waits doesn't stop it.
   - It needs `review-comments: true` in `okf-check.yml`, whose comment on the pull request lists its drafts and gives the line to post (see [In GitHub Actions](#-in-github-actions)).
-- **Or check the box in the sign-off comment**, `Verify every draft marked "not verified"`, in a web browser or the GitHub mobile app, to verify every draft it marks "not verified", as `/okf verify all` would.
+- **Or check the box in the sign-off comment**, `Verify every record marked "not verified" or "verify again"`, in a web browser or the GitHub mobile app, to verify every record it marks so, as `/okf verify all` would.
+  - The box an older OKF check wrote, `Verify every draft marked "not verified"`, works the same.
   - It needs `sign-off-checkbox: true` in `okf-check.yml`, `checkbox: true` here, and `edited` in the caller's `issue_comment` types, as the example has.
   - The run reads the comment's edit history for your check, at the time GitHub's event names, so it verifies only for the person who checked it.
     - An edit that changes anything else, or unchecks it, does nothing.
@@ -1100,20 +1108,21 @@ jobs:
     - since a re-run keeps the first run's sender whoever re-runs it.
   - a comment's sender is its author, whom GitHub names;
   - the pull request is open, and its branch is in the same repo;
-  - the sign-off comment from `review-comments: true` (see [In GitHub Actions](#-in-github-actions)) marks the record "not verified", on a hidden line naming the record's text at the pull request's head, and no one but the bot ever edited that comment, but to check or uncheck its box;
+  - the sign-off comment from `review-comments: true` (see [In GitHub Actions](#-in-github-actions)) marks the record "not verified" or "verify again", on a hidden line naming the record's text at the pull request's head, and no one but the bot ever edited that comment, but to check or uncheck its box;
     - so nothing is signed off that changed after the comment showed it.
   - the comment showed that line, unbroken since, from before the second the run started, or the command's comment was posted, or the box was checked;
     - so a run that waited in the queue signs nothing its starter couldn't have read.
   - `all` skips a record `/okf leave-draft` left on its line, but naming it signs it, unless it was left at or after the second you asked, so no one overrides a choice they couldn't have seen.
   - and every file in the repo the record's `sources` cite is the same at the head as at the commit the record's line names, the one the comment first listed it at;
     - so a change to a cited file that the comment never showed isn't signed over.
-    - Check the record against the file, re-stamp it with `okf touch`, and push: the OKF check then lists it for the new commit.
+    - Check the record against the file, then ask again once the OKF check has run, which lists it again at the head, or verify it in a terminal: run `okf verify` and push.
     - A comment from an older OKF check has no such lines, so a sign-off is refused until the OKF check runs again; use the same release for `okf-check.yml` and `okf-sign-off.yml`.
-- **It refuses every other record**, and says why in a comment on the pull request, as it does for `all` when the comment marks no draft "not verified", or when the pull request has no sign-off comment.
+- **It refuses every other record**, and says why in a comment on the pull request, as it does for `all` when the comment marks no record "not verified" or "verify again", or when the pull request has no sign-off comment.
   - A run that fails the branch, re-run or signer checks only prints why on the Actions tab, so no one else can make the app comment.
 - **It never checks the pull request out.**
   - It reads each record at the head through GitHub's contents API, and signs it off in memory as `okf verify --yes --by <actor>` would.
-    - It refuses each record `okf verify` would refuse or skip, such as one already verified or a symlink, so one doesn't stop the rest.
+    - It refuses each record `okf verify` would refuse or skip, such as a symlink, or one already verified that the comment doesn't mark "verify again", so one doesn't stop the rest.
+    - A record marked "verify again" gets a new sign-off, as `okf verify` gives one whose cited file changed.
   - It commits the rest in one commit through GitHub's API, only while the branch is still at the head it read them at.
     - So a branch that moved on meanwhile refuses the commit.
     - The pull request's checks run on it, and the next OKF check updates the sign-off comment.
@@ -1150,14 +1159,14 @@ jobs:
   - When two runs overlap, such as two people's, each commits only over the head it read.
     - So a run whose branch moved on after it read it is refused, and says to ask again.
 
-| Input          | Does                                                                                                                                                                       |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checkbox`     | Verify every draft marked "not verified" when someone checks the sign-off comment's box, from the caller's `issue_comment` with `edited` in its types. `false` by default. |
-| `commands`     | Sign off from a new `/okf verify` comment on a pull request, or leave drafts from a `/okf leave-draft` one, from the caller's `issue_comment`. `false` by default.         |
-| `environment`  | The environment that holds the app's secrets, which only the default branch may deploy to. Required.                                                                       |
-| `manual`       | Sign off from a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`. `false` by default.                                                   |
-| `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                                                          |
-| `okf-version`  | The version of `@jjloneman/okf-tools` to run from npm. Required.                                                                                                           |
+| Input          | Does                                                                                                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkbox`     | Verify every record marked "not verified" or "verify again" when someone checks the sign-off comment's box, from the caller's `issue_comment` with `edited` in its types. `false` by default. |
+| `commands`     | Sign off from a new `/okf verify` comment on a pull request, or leave drafts from a `/okf leave-draft` one, from the caller's `issue_comment`. `false` by default.                            |
+| `environment`  | The environment that holds the app's secrets, which only the default branch may deploy to. Required.                                                                                          |
+| `manual`       | Sign off from a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`. `false` by default.                                                                      |
+| `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                                                                             |
+| `okf-version`  | The version of `@jjloneman/okf-tools` to run from npm. Required.                                                                                                                              |
 
 | Secret                     | Holds                                                     |
 | -------------------------- | --------------------------------------------------------- |

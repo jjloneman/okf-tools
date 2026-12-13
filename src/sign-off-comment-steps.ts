@@ -116,15 +116,25 @@ export function wordSteps(params: {
   /** The signers' logins, joined, or none. @example "`jj`" */
   logins: string | undefined;
 
-  /** How many drafts the commands act on. @example 2 */
+  /**
+   * How many of those are signed-off records to verify again, which no one
+   * leaves as drafts; absent means none.
+   *
+   * @example 1
+   */
+  renewals?: number;
+
+  /** How many records the commands act on. @example 2 */
   signable: number;
 }): string[] {
-  const { hasCheckbox, isBlocked, logins, signable } = params;
+  const { hasCheckbox, isBlocked, logins, renewals = 0, signable } = params;
+  const noun = renewals === 0 ? "draft" : "record";
+  const drafts = signable - renewals;
   const lead = [
     "",
     signable === 1
-      ? "**Verifying says you read it and it's right.** It adds your name to the draft in a commit on this branch."
-      : "**Verifying says you read them and they're right.** It adds your name to each draft in a commit on this branch.",
+      ? `**Verifying says you read it and it's right.** It adds your name to the ${noun} in a commit on this branch.`
+      : `**Verifying says you read them and they're right.** It adds your name to each ${noun} in a commit on this branch.`,
   ];
 
   if (logins === undefined) {
@@ -135,17 +145,19 @@ export function wordSteps(params: {
     ];
   }
 
-  // A blocked draft can't merge as a draft, so it gets no way to leave one.
-  const leaveDraft = isBlocked
-    ? []
-    : [
-        "",
-        `**To merge ${signable === 1 ? "it as a draft" : "them as drafts"} on purpose,** post this, with why on the next lines:`,
-        "",
-        "```text",
-        "/okf leave-draft all",
-        "```",
-      ];
+  // A blocked draft can't merge as a draft, so it gets no way to leave one,
+  // and a renewal is no draft to leave.
+  const leaveDraft =
+    isBlocked || drafts === 0
+      ? []
+      : [
+          "",
+          `**To merge ${nameDrafts({ drafts, renewals })} on purpose,** post this, with why on the next lines:`,
+          "",
+          "```text",
+          "/okf leave-draft all",
+          "```",
+        ];
 
   return [
     ...lead,
@@ -156,7 +168,7 @@ export function wordSteps(params: {
     "```",
     ...leaveDraft,
     "",
-    "- **For some drafts,** put their paths in place of `all`, split by commas.",
+    `- **For some ${noun}s,** put their paths in place of \`all\`, split by commas.`,
     "- **In a terminal,** run `okf verify` and push.",
   ];
 }
@@ -191,4 +203,24 @@ export function wordWaiting(params: {
     : "";
 
   return `${who}${leave} before this pull request can merge${blocked}. Until then the \`OKF drafts\` check fails.`;
+}
+
+/**
+ * Name the drafts a `/okf leave-draft all` step leaves, as "it as a draft",
+ * or "the drafts as drafts" beside records to verify again.
+ */
+function nameDrafts(params: {
+  /** How many drafts it leaves. @example 2 */
+  drafts: number;
+
+  /** How many records to verify again are listed too. @example 1 */
+  renewals: number;
+}): string {
+  const { drafts, renewals } = params;
+
+  if (drafts === 1) {
+    return renewals === 0 ? "it as a draft" : "the draft as a draft";
+  }
+
+  return renewals === 0 ? "them as drafts" : "the drafts as drafts";
 }

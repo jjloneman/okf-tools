@@ -307,15 +307,22 @@ export function wordSignOffComment(params: {
 }): string {
   const { commitId, drafts, files, hasCheckbox, isBlocked, lineFor } = params;
   const { now, pullUrl, signers, states, titles } = params;
-  const findings = new Map(drafts.map((finding) => [finding.path, finding]));
+  const findings = new Map(
+    drafts.flatMap((finding) =>
+      finding.code === "T001" ? [[finding.path, finding] as const] : []
+    )
+  );
   const logins = joinLogins(signers);
   const canTick = hasCheckbox && logins !== undefined;
   const total = states.filter(({ state }) =>
-    ["draft", "elsewhere", "sign-off"].includes(state)
+    ["behind", "draft", "elsewhere", "renew", "sign-off"].includes(state)
   ).length;
   const isReady = (record: RecordState): boolean =>
-    record.state === "sign-off" || record.state === "draft";
+    record.state === "sign-off" ||
+    record.state === "draft" ||
+    record.state === "renew";
   const signable = states.filter(isReady).length;
+  const renewals = states.filter(({ state }) => state === "renew").length;
   const waiting = countStatesWaiting({ isBlocked, states });
   const at = `[\`${commitId.slice(0, 7)}\`](${pullUrl}/commits/${commitId})`;
   const time = now.toUTC().setLocale("en-US").toFormat(TIME_FORMAT);
@@ -329,6 +336,7 @@ export function wordSignOffComment(params: {
     const blob = readLineBlob({ files, record });
     const format = isReady(record) ? formatDraftLine : formatListedLine;
     const left = record.state === "draft" ? record.left : undefined;
+    const isRenewal = record.state === "renew" || record.state === "renewed";
     const finding = findings.get(path);
     const title = titles.get(path);
     const details =
@@ -347,7 +355,12 @@ export function wordSignOffComment(params: {
         blob === undefined
           ? undefined
           : format(
-              lineFor({ blob, ...(left === undefined ? {} : { left }), path })
+              lineFor({
+                blob,
+                ...(isRenewal ? { isRenewal } : {}),
+                ...(left === undefined ? {} : { left }),
+                path,
+              })
             ),
       record,
       row: wordRow({
@@ -379,16 +392,19 @@ export function wordSignOffComment(params: {
     const lined = kept.filter(
       ({ line, record }) =>
         line !== undefined &&
-        isReady(record) &&
-        (record.state === "sign-off" || isBlocked)
+        (record.state === "sign-off" || (record.state === "draft" && isBlocked))
+    ).length;
+    const renewing = kept.filter(
+      ({ line, record }) => line !== undefined && record.state === "renew"
     ).length;
     const steps =
       signable === 0
         ? []
         : wordSteps({
-            hasCheckbox: canTick && lined > 0,
+            hasCheckbox: canTick && lined + renewing > 0,
             isBlocked,
             logins,
+            renewals,
             signable,
           });
 
@@ -476,11 +492,30 @@ function readLineBlob(params: {
 }): string | undefined {
   const { files, record } = params;
 
-  if (record.state === "sign-off") {
-    return record.blob;
-  }
+  switch (record.state) {
+    case "behind": {
+      return undefined;
+    }
 
-  return record.state === "removed" ? REMOVED_BLOB : files.get(record.path);
+    case "removed": {
+      return REMOVED_BLOB;
+    }
+
+    case "renew":
+    case "sign-off": {
+      return record.blob;
+    }
+
+    // A renewal outside the diff keeps its line as no longer in it does, so
+    // the next run still lists it once.
+    case "renewed": {
+      return files.get(record.path) ?? REMOVED_BLOB;
+    }
+
+    default: {
+      return files.get(record.path);
+    }
+  }
 }
 
 /**

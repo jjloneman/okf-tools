@@ -9,6 +9,7 @@ import {
   parseCheckArgs,
   parseFormatArgs,
 } from "../options/check.ts";
+import { readReviewHead } from "../review-head.ts";
 import { buildBundleContext, type CommandParams } from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
@@ -46,6 +47,10 @@ export function runCheckCommand(
           options.reviewFile === undefined
             ? undefined
             : path.resolve(cwd, options.reviewFile),
+        reviewHead:
+          options.reviewFile === undefined
+            ? undefined
+            : readReviewHead(process.env),
       }),
     usage: isFormat ? FORMAT_USAGE : CHECK_USAGE,
   });

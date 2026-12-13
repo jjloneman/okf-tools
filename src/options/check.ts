@@ -110,8 +110,9 @@ options:
                      nothing
   --format <format>  text (the default) or json
   --review-file <file>
-                     write each draft's T001 finding to <file> as JSON,
-                     for okf review-comments; text format only
+                     write each draft's T001 finding, and each T007 for
+                     a committed change, to <file> as JSON, for okf
+                     review-comments; text format only
   --strict           fail on warnings too
   --help, -h         print this help`;
 
@@ -135,8 +136,9 @@ options:
   --dry-run          print each fix as a diff, and write nothing
   --format <format>  text (the default) or json
   --review-file <file>
-                     write each draft's T001 finding to <file> as JSON,
-                     for okf review-comments; text format only
+                     write each draft's T001 finding, and each T007 for
+                     a committed change, to <file> as JSON, for okf
+                     review-comments; text format only
   --strict           fail on warnings too
   --help, -h         print this help`;
 

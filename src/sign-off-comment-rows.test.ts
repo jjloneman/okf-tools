@@ -7,6 +7,7 @@ import {
   linkDiff,
   readWaitingRowStart,
   wordRow,
+  wordRowEnd,
 } from "./sign-off-comment-rows.ts";
 
 /** The fabricated pull request's page. */
@@ -184,5 +185,105 @@ describe("readWaitingRowStart", () => {
         text: `- [B](${B_URL}) · \`kb/b.md\` · not verified: new in this pull request`,
       })
     ).toBeUndefined();
+  });
+});
+
+describe("wordRowEnd, for a cited file's change", () => {
+  test.each<{
+    /** What the row says. @example "a renewal" */
+    description: string;
+
+    /** The row's end. @example "verify again: …" */
+    expected: string;
+
+    /** The record's state. @example `{ state: "renew", … }` */
+    record: RecordState;
+  }>([
+    {
+      description: "a renewal, linking a cited file the diff holds",
+      expected: `verify again: \`human:a\` verified it on October 2, 2026, then [\`kb/b.md\`](${B_URL}) and \`src/a.ts\` changed.`,
+      record: {
+        blob: "aaaa",
+        cited: ["kb/b.md", "src/a.ts"],
+        path: "kb/a.md",
+        signedOffAt: "2026-10-02T15:00:00Z",
+        signedOffBy: "human:a",
+        state: "renew",
+      },
+    },
+    {
+      description: "a renewal whose findings named no cited file",
+      expected:
+        "verify again: `human:a` verified it on October 2, 2026, then a file it cites changed.",
+      record: {
+        blob: "aaaa",
+        cited: [],
+        path: "kb/a.md",
+        signedOffAt: "2026-10-02T15:00:00Z",
+        signedOffBy: "human:a",
+        state: "renew",
+      },
+    },
+    {
+      description: "a renewal done",
+      expected: "✅ no longer needs verifying again.",
+      record: { path: "kb/a.md", state: "renewed" },
+    },
+    {
+      description: "a record behind the base branch",
+      expected:
+        "`src/a.ts` changed on the base branch since it was verified, so merge the base branch in to verify it again here.",
+      record: { cited: ["src/a.ts"], path: "kb/a.md", state: "behind" },
+    },
+    {
+      description: "a draft whose cited files changed, counting past three",
+      expected:
+        "not verified: new in this pull request; `src/a.ts`, `src/b.ts`, `src/c.ts`, and 1 more file, which it cites, changed since it was written",
+      record: {
+        blob: "aaaa",
+        cited: ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"],
+        isNew: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    },
+    {
+      description: "a draft whose cited files changed, counting files",
+      expected:
+        "not verified: new in this pull request; `src/a.ts`, `src/b.ts`, `src/c.ts`, and 2 more files, which it cites, changed since it was written",
+      record: {
+        blob: "aaaa",
+        cited: ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts", "src/e.ts"],
+        isNew: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    },
+    {
+      description: "a draft with an empty list of cited files",
+      expected: "not verified: new in this pull request",
+      record: {
+        blob: "aaaa",
+        cited: [],
+        isNew: true,
+        path: "kb/a.md",
+        state: "sign-off",
+      },
+    },
+  ])("words $description", ({ expected, record }) => {
+    // When/Then - the row's end
+    expect(wordRowEnd({ files: FILES, pullUrl: PULL_URL, record })).toBe(
+      expected
+    );
+  });
+
+  test("links no cited file when given no files", () => {
+    // When/Then - the path as code alone
+    expect(
+      wordRowEnd({
+        pullUrl: PULL_URL,
+        record: { cited: ["kb/b.md"], path: "kb/a.md", state: "behind" },
+      })
+    ).toContain("`kb/b.md` changed on the base branch");
   });
 });

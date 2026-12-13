@@ -623,7 +623,7 @@ describe("wordSignOffComment's words", () => {
         "",
         "**Verifying says you read it and it's right.** It adds your name to the draft in a commit on this branch.",
         "",
-        '- [ ] **Verify every draft marked "not verified"**',
+        '- [ ] **Verify every record marked "not verified" or "verify again"**',
         "",
         "**Or post a comment:**",
         "",
