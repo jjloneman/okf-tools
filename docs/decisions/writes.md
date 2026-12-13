@@ -72,7 +72,7 @@ sources:
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T06:08:40Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:10:52Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
 ---
 
