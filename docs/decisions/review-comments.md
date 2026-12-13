@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf-check.yml shows drafts on a pull request
-description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file` and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft verified before needs verifying again folded under its row, and post the `OKF drafts` status, the comments job declaring `contents: read`, `pull-requests: write` and `statuses: write`, which every caller grants; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
+description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file`, which writes each `T001` and each `T007` for a committed change, and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft verified before needs verifying again folded under its row, and post the `OKF drafts` status, the comments job declaring `contents: read`, `pull-requests: write` and `statuses: write`, which every caller grants; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
 tags:
   - ci
   - comments
@@ -32,12 +32,18 @@ sources:
   - id: review-comments
     resource: ../../src/review-comments.ts
     title: src/review-comments.ts, the okf review-comments command
+  - id: review-head
+    resource: ../../src/review-head.ts
+    title: src/review-head.ts, whether the head holds each T007 commit
   - id: ruleset
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, which protects main
   - id: sign-off-comment-text
     resource: ../../src/sign-off-comment-text.ts
     title: src/sign-off-comment-text.ts, the comment's rows and folded blocks
+  - id: source-facts
+    resource: ../../src/source-facts.ts
+    title: src/source-facts.ts, the facts T007 gives about a cited file's change
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
@@ -58,7 +64,21 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - Annotations show only on the Files changed tab and the check's page, never on the conversation, and as plain text, so they can't link anything; so the sign-off comment is the full list.
 - **An opt-in input, `review-comments`, off by default**, so a caller that doesn't set it sees annotations alone.
   - **Only on a `pull_request` from the same repo:** a fork's token can't write, so there, and on any other event, the drafts are annotations alone.
-  - With it on, the check job runs `okf check --review-file`, which writes the drafts as JSON for the comments job, and a write that fails fails the check; then the comments job, `💬 OKF sign-off comment`, runs `okf review-comments`[^okf-check-yml].
+  - With it on, the check job runs `okf check --review-file`, which writes the drafts as JSON for the comments job, and a write that fails fails the check; as of [#378], it writes each draft's `T001` and each `T007` for a change in a commit, with the commit and the record's latest sign-off, which the comment lists as "verify again" for a record still signed off[^source-facts]; then the comments job, `💬 OKF sign-off comment`, runs `okf review-comments`[^okf-check-yml].
+  - **Whether the head holds each `T007` commit comes from `okf check` itself**, as of [#378]: on a pull request's run, `--review-file` reads the head from the job's event, `pull_request.head.sha`, and marks each `T007` commit `isInHead` with `git merge-base --is-ancestor` in the check job's checkout[^review-head]. okf-check.yml fetches that checkout whole, and its second parent is the head, as a fetch of PR [#398]'s merge ref showed on 2026-12-13.
+    - A commit git can't place is left unmarked, which the comment reads as held, so a record's row says to merge the base branch in only when git says the head lacks the change.
+    - It takes no flag, so the workflow passes nothing an older okf would refuse, and only the review file carries the mark, so `--format json` is unchanged.
+    - The owner chose it on 2026-12-13, after a probe on okf-tools' own commits, all read-only: the head was `4bd07bd`, which holds `d7e9eae`, 4 commits back, and `2b0a718`, 150 back, but not `main`'s newer `b49cc42`. Each way answered every commit right:
+
+      | Way                                    | 4 back                   | 150 back                    | Newer `main`            |
+      | -------------------------------------- | ------------------------ | --------------------------- | ----------------------- |
+      | REST compare                           | 85 files, 467 KB, 558 ms | 300 files, 1.24 MB, 1151 ms | `behind`, 11 KB, 433 ms |
+      | GraphQL path history, no date          | 0.9 KB, 329 ms           | 0.3 KB, 330 ms              | 0.4 KB, 1288 ms         |
+      | GraphQL path history since its date    | 0.1 KB, 292 ms           | 0.2 KB, 339 ms              | 0.1 KB, 434 ms          |
+      | `git merge-base --is-ancestor`, chosen | 29 ms                    | 31 ms                       | 32 ms                   |
+
+    - **Rejected:** GitHub's compare API, which an earlier draft of [#378] called once per commit from `okf review-comments`: `per_page` limits only its commits, so it answered with every changed file and its patch, growing with the commit's distance, and any failure, such as a 404 for a commit GitHub no longer serves, failed the whole comment.
+    - **Rejected:** GraphQL's history of a cited path from the head, small and quick, but with no date it pages through a path's whole history for a commit the head lacks, and with the commit's date it rests on how GitHub's `since` treats a rebased commit's dates and a renamed path, which the probe didn't check.
 - **`okf review-comments` keeps one sign-off comment on the conversation and posts the `OKF drafts` status on the head**[^review-comments]: the comment lists each draft with where it stands and the commands to post, and the status fails while a draft waits, which a ruleset can require (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md) and [How the OKF drafts status blocks a merge while drafts wait](drafts-status.md)).
   - A run that can't reach the pull request says why and passes, since the annotations still show each draft; a read that fails posts the status as `error`, and a run whose head moved on posts nothing, since the newer push's run posts it[^review-comments].
 - **Under each row of a draft signed off before, a folded `<details>` block, "Why it needs verifying again"**, gives what the thread used to: its facts, as bullets with a bold lead-in, in the order they happened[^draft-wording][^sign-off-comment-text]; as of 2026-12-12 and [#257], it and its first lead-in were renamed from "Why it needs a sign-off" and **Last sign-off**, so the comment uses one verb, "verify" (see [How okf-tools words what people read](writing.md)):
@@ -124,6 +144,8 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#328] — the `OKF drafts` status, and `/okf leave-draft` writing `left` on the comment's line.
 - [#329] — removing the threads and thread replies, adding the folded block, and dropping `contents: write`, settled on 2026-12-11.
 - [#338] — the comments job declaring its own permissions, for Scorecard's Token-Permissions, and the options weighed, settled on 2026-12-12.
+- [#378] — `--review-file` writing each `T007` with a commit, for the comment's "verify again" rows, and whether the head holds it, after the probe of three ways on 2026-12-13.
+- [PR #398][#398] — the pull request whose merge ref showed the check job's checkout holds the head as its second parent.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
 - [How okf-tools scans its own security](security-scanning.md) — Scorecard, whose Token-Permissions check this scores.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
@@ -141,7 +163,11 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 
 [^draft-facts]: `src/draft-facts.ts`, the facts `T001` gives about a draft.
 
+[^source-facts]: `src/source-facts.ts`, the facts `T007` gives about a cited file's change.
+
 [^github-client]: `src/github-client.ts`, the GitHub calls.
+
+[^review-head]: `src/review-head.ts`, whether the head holds each `T007` commit.
 
 [^ci-yml]: `.github/workflows/ci.yml`, which calls it on this repo's records.
 
@@ -160,3 +186,5 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#328]: https://github.com/jjloneman/okf-tools/issues/328
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#338]: https://github.com/jjloneman/okf-tools/issues/338
+[#378]: https://github.com/jjloneman/okf-tools/issues/378
+[#398]: https://github.com/jjloneman/okf-tools/pull/398

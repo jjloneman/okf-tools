@@ -56,6 +56,8 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
   - a draft waits while the pull request changes it, which makes it ready to sign off here; one the pull request doesn't change never counts, since it can't be signed off from the conversation;
   - a draft left as a draft with `/okf leave-draft` doesn't wait, as of [#329] the only way to leave one, unless the repo blocks drafts with `okf.drafts: block`, where it still waits, since it can't merge until it's signed off;
   - a pull request that never had a draft gets `success` too, with no comment, so a required status never waits forever;
+  - a record the sign-off comment marks "verify again", as of [#378], never waits, since it's no draft: `T007` notes a cited file's change as a notice, and a branch may merge with one, as [#366] settled, so the comment offers its renewal and the status ignores it[^drafts-status];
+    - **Rejected:** counting it until it's verified, which makes a notice block a merge, as `okf check --strict` no longer does; and counting it only for a record the pull request changes, which splits one state into two by where the record is.
   - the description says what to do, as of 2026-12-12 and [#257] with the sign-off comment's one verb, "verify" (see [How okf-tools words what people read](writing.md)): "N drafts to verify or leave with /okf leave-draft.", or "N drafts to verify; this repo blocks drafts.", and "No draft is waiting to be verified." for `success`; until then it said "N drafts wait for a sign-off or /okf leave-draft.", "…for a sign-off; this repo blocks drafts." and "No draft waits for a sign-off.".
 - **It's `error` when the run couldn't count**, saying to re-run the OKF check: the pull request or its files couldn't be read, the comment couldn't be read or written, or, as of [#364], GitHub failed the read of a record the comment links, for its title[^review-comments][^sign-off-comment-run].
   - A run whose head moved on posts nothing, since the newer run posts its own.
@@ -104,6 +106,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the comments job's permissions.
 - [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md) — the comment it counts.
 - [#366] — `T007` as a notice, so a cited file's change no longer fails `okf check --strict`.
+- [#378] — the "verify again" rows, which settled on 2026-12-12 that they never wait.
 
 [^drafts-status]: `src/drafts-status.ts`, the count and the status's words.
 
@@ -133,3 +136,4 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 [#350]: https://github.com/jjloneman/okf-tools/issues/350
 [#364]: https://github.com/jjloneman/okf-tools/issues/364
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#378]: https://github.com/jjloneman/okf-tools/issues/378
