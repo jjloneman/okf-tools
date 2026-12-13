@@ -13,9 +13,9 @@
  * - The builders join one, two, or more entries as English lists, and take
  *   only a list that holds one, so no phrase they build can be empty.
  *
- * - The list is built from `tags`, then the reorders, then the rename, so
- *   it holds the shape the tag rules' sentence assumes: `tags` first and
- *   alone, then the edits it lists apart from them.
+ * - The list is built from `tags`, then the reorders, then the rename, then
+ *   the trivial edit, so it holds the shape the tag rules' sentence assumes:
+ *   `tags` first and alone, then the edits it lists apart from them.
  */
 
 /** A list that holds at least one entry. */
@@ -80,13 +80,23 @@ const RENAME_EXCEPTION: RestampException = {
 };
 
 /**
+ * A trivial edit, which OKF v0.3 §5.2 says keeps `generated.at`: formatting,
+ * whitespace, or link repair, as `okf mv` and `okf format` make one.
+ */
+const TRIVIAL_EXCEPTION: RestampException = {
+  bare: "a trivial edit (formatting, whitespace, or link repair)",
+  owned: "a trivial edit to it (formatting, whitespace, or link repair)",
+};
+
+/**
  * The edits other than to `tags` that keep `generated` and `status`, which
  * the tag rules list after them: the reorders, then a path that follows a
- * rename.
+ * rename, then a trivial edit.
  */
 const OTHER_EDITS: NonEmptyList<RestampException | RestampReorder> = [
   ...REORDERS,
   RENAME_EXCEPTION,
+  TRIVIAL_EXCEPTION,
 ];
 
 /**
