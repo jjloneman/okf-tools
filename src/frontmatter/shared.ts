@@ -516,6 +516,22 @@ export function readString(node: unknown): string | undefined {
     : undefined;
 }
 
+/**
+ * Read a single value as text, or `undefined` when it's missing, null, or
+ * empty, which OKF reads as absent (§11.2).
+ *
+ * - A quoted `"null"` is the text `null`, as `isNullScalar` has it.
+ */
+export function readText(node: unknown): string | undefined {
+  if (!isScalar(node) || isNullScalar(node)) {
+    return undefined;
+  }
+
+  const value = readString(node);
+
+  return value === "" ? undefined : value;
+}
+
 /** Read a timestamp as ISO 8601, or with a space before the time, in UTC. */
 export function readTime(value: Timestamp): DateTime {
   const iso = DateTime.fromISO(value, { zone: "utc" });
@@ -525,13 +541,7 @@ export function readTime(value: Timestamp): DateTime {
 
 /** Read a timestamp, or `undefined` when it's missing, empty, or null. */
 export function readTimestamp(node: unknown): Timestamp | undefined {
-  if (!isScalar(node) || isNullScalar(node)) {
-    return undefined;
-  }
-
-  const value = readString(node);
-
-  return value === "" ? undefined : value;
+  return readText(node);
 }
 
 /** Follow an alias to the node its anchor names, or return the node as is. */

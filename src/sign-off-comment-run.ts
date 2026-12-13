@@ -50,9 +50,6 @@ import { readRecordFiles } from "./sign-off-records.ts";
  */
 const MAX_TITLE_READS = 100;
 
-/** A YAML null, as the frontmatter reader gives one back as text. */
-const NULL_TEXT = /^(?:~|null|Null|NULL)?$/u;
-
 /** What the run prints once it posted, edited or replaced the comment. */
 const DONE = {
   create: "Posted the sign-off comment.",
@@ -253,10 +250,8 @@ export async function writeSignOffComment(params: {
 
 /**
  * Read each record's `title` from its file, leaving out one whose text or
- * frontmatter can't be read, or that has no title.
- *
- * - The frontmatter reader gives a null `title` back as its text, such as
- *   `~`, so that text counts as none, a title quoted as `"null"` with it.
+ * frontmatter can't be read, or that has no title, a null or empty one
+ * included.
  */
 function readTitles(files: ReadonlyMap<string, RepoFile>): Map<string, string> {
   const titles = new Map<string, string>();
@@ -267,7 +262,7 @@ function readTitles(files: ReadonlyMap<string, RepoFile>): Map<string, string> {
       ? readRecordSummary({ text: text.value, verifiedBy: NO_SIGNER })?.title
       : undefined;
 
-    if (title !== undefined && !NULL_TEXT.test(title)) {
+    if (title !== undefined) {
       titles.set(path, title);
     }
   }

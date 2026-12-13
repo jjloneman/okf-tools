@@ -159,6 +159,21 @@ describe("writeSignOffComment's titles", () => {
     }
   );
 
+  test("links a title quoted as null, which is text", async () => {
+    // Given - kb/a.md at the head, titled the quoted string "null"
+    const { bodies, client } = useClient({
+      isOk: true,
+      value: fileAt('---\ntype: Decision\ntitle: "null"\n---\n'),
+    });
+
+    // When - writing the comment
+    await writeSignOffComment({ ...PARTS, client, output });
+
+    // Then - the title, then the path
+    expect(bodies[0]).toContain("\n- [null](");
+    expect(bodies[0]).toContain(") · `kb/a.md` · not verified: ");
+  });
+
   test("reads at most 100 records, by path", async () => {
     // Given - 101 drafts in the diff
     const paths = Array.from(

@@ -19,6 +19,7 @@ import {
   readField,
   readNodeEnd,
   readString,
+  readText,
   readTime,
   readTimestamp,
   resolveAlias,
@@ -104,6 +105,10 @@ export type RecordSummary = {
 
   /**
    * The record's `title`, without its quotes.
+   *
+   * - `undefined` when it's missing, null or empty, which OKF reads as
+   *   absent (§11.2), so a reader can fall back to the file name (§4.1); a
+   *   quoted `"null"` is the title `null`.
    *
    * @example "What every export promises"
    */
@@ -381,16 +386,9 @@ export function readRecordSummary(
   const ownEntry = findOwnEntry({ doc, verifiedBy });
   const { generatedAt, verifications } = readTrustTimes(doc);
 
-  const statusNode = readField({
-    doc,
-    key: FRONTMATTER_KEYS.status,
-    map: contents,
-  });
-  const statusText =
-    isScalar(statusNode) && isNullScalar(statusNode)
-      ? undefined
-      : readString(statusNode);
-  const status = statusText === "" ? undefined : statusText;
+  const status = readText(
+    readField({ doc, key: FRONTMATTER_KEYS.status, map: contents })
+  );
 
   return {
     description: readString(
@@ -405,7 +403,7 @@ export function readRecordSummary(
       doc,
       node: readField({ doc, key: FRONTMATTER_KEYS.tags, map: contents }),
     }),
-    title: readString(
+    title: readText(
       readField({ doc, key: FRONTMATTER_KEYS.title, map: contents })
     ),
     type: readString(
