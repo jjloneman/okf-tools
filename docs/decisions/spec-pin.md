@@ -26,8 +26,8 @@ sources:
   - id: version
     resource: ../../src/version.ts
     title: src/version.ts, the spec version okf-tools supports
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:04:28Z }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
 verified: { by: human:jjloneman, at: 2026-12-12T19:57:43Z }
 ---
 

@@ -35,8 +35,8 @@ sources:
   - id: trivial-edit
     resource: ../../src/trivial-edit.ts
     title: src/trivial-edit.ts, whether two versions differ only by a trivial edit
-status: stable
-generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:13Z }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
 
