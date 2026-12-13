@@ -48,7 +48,7 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
+status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:04:27Z }
 verified: { by: human:jjloneman, at: 2026-12-12T19:57:43Z }
 ---
@@ -91,6 +91,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
   - **Rejected:** a prompt, since `okf init` runs without prompts, in scripts and CI as well as by hand.
   - Settings that already hold okf's hook are refreshed without the flag, as a Copilot file that holds the block is, so an upgrade doesn't depend on remembering it.
   - `--check --claude-hook` fails when the settings don't hold the current hook; `--check` alone checks it only when they hold one.
+- **As of 2026-12-13, `--workflows` writes the GitHub Actions caller of `okf-check.yml`, and `--sign-off-environment` the caller of `okf-sign-off.yml`, pinned to the installed release, and every later `okf init` refreshes them** ([#374]); see [How okf init writes the workflow callers](workflow-callers.md).
 - **Then it sets `merge.okf.name` and `merge.okf.driver` in the clone it's run in**, the owner's call on #198, since git never reads its config from the repo.[^init-merge]
   - **Rejected:** writing `.gitattributes` alone, with a README step for each clone, which a clone that skips it gets wrong silently: git ignores `merge=okf` and merges the records as text.
   - **Rejected:** a committed file each clone pulls in with `include.path`, which still takes one `git config` per clone.
@@ -103,11 +104,11 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
     - **The driver runs that command with `--version` first**, and when that fails, such as in a worktree before its install, or with no `node` on `PATH`, it runs `git merge-file` instead, so git stops with its own markers.
       - **Rejected:** testing only that `node_modules/.bin/okf` or `node_modules` exists, which misses an install that can't start.
       - **Rejected:** running the command regardless, since a driver that can't start leaves the current side in the file with no markers, which a `git add` would take as resolved, losing the other side.
-  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by`, `--claude-hook` or `--copilot`.
+  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by`, `--claude-hook`, `--copilot`, `--workflows` or `--sign-off-environment`.
     - **Rejected:** no flag, which would fail `okf init --check` in every CI clone, and leave an install script rewriting the repo's files.
 - **okf-tools sets its own clones up on `pnpm install`**: its `prepare` script runs `node src/okf-bin.ts init --git-config-only || true` after it sets `core.hooksPath`, so the source runs before `dist/` exists, and an install never fails for it. Its `.gitattributes` names `docs/decisions` and `docs/references`.
   - **Rejected:** the two `git config` lines written into `package.json` by hand, which would drift from what `okf init` sets and `--check` expects.
-- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; or when the clone's git config doesn't turn the driver on. It doesn't check the `okf` config, though it reads `okf.bundles`. `--check` takes no `--bundle` or `--by`.
+- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; when a workflow caller it checks isn't current, as [How okf init writes the workflow callers](workflow-callers.md) says; or when the clone's git config doesn't turn the driver on. It doesn't check the `okf` config, though it reads `okf.bundles`. `--check` takes no `--bundle`, `--by` or `--sign-off-environment`.
   - For `.gitattributes`, that's a missing file, no okf lines, stale ones, malformed markers, or a line naming another driver for the same records; it reads `okf.bundles` to know the lines, and fails when there are none.
   - **A clone missing only the git config fails too**, naming each setting unset or out of date, the owner's call on #198: that clone merges the records as text. `--no-git-config` skips the git config, since a CI clone never has it, and `--git-config-only` checks only it.
 - **The block's text is one constant, `AGENT_BLOCK`,** which the README's Agents section quotes, and a test keeps the two the same, so the rules are written once.
@@ -132,6 +133,8 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #198][#198], where `okf init` came to set the merge driver up
 - [Issue #200][#200], which split `src/options.ts` by command
 - [Issue #215][#215], where `okf init` came to add the Claude Code hook under `--claude-hook`
+- [Issue #374][#374], where `okf init` came to write the workflow callers
+- [How okf init writes the workflow callers](workflow-callers.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
@@ -169,3 +172,4 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#198]: https://github.com/jjloneman/okf-tools/issues/198
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
+[#374]: https://github.com/jjloneman/okf-tools/issues/374

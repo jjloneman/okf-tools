@@ -220,6 +220,12 @@ pnpm exec okf init
 # Also check each record right after Claude Code edits it
 pnpm exec okf init --claude-hook
 
+# Run okf-check.yml on each pull request, pinned to this release
+pnpm exec okf init --workflows
+
+# Also sign drafts off from the pull request, once the app is set up
+pnpm exec okf init --sign-off-environment okf-sign-off
+
 # In every other clone: turn the merge driver on, writing no file
 pnpm exec okf init --git-config-only
 
@@ -251,6 +257,20 @@ pnpm exec okf init --check --no-git-config
 - **With `--claude-hook`, it adds [`okf hook`](#-claude-code-hook) to `.claude/settings.json`**, so Claude Code shows the agent what `okf check` finds in a record right after it edits one.
   - It's off by default, since the settings file is shared by everyone who runs Claude Code in the repo.
   - Settings that already hold the hook are always refreshed, and every other setting and hook is kept.
+- **With `--workflows`, it writes `.github/workflows/okf-check-caller.yml`**, which runs [the check workflow](#-in-github-actions) on each pull request.
+  - It pins the workflow by the full commit SHA of the installed release's tag, with the tag in a comment, so the workflow and the okf that runs it are the same release.
+  - Its `review-comments: true` keeps a comment on each pull request with drafts, listing them, and posts the `OKF drafts` status.
+  - `--sign-off-environment <name>` also writes `.github/workflows/okf-sign-off-caller.yml`, which runs [the sign-off workflow](#️-signing-off-from-github) with the environment that holds the app's secrets.
+    - Set up the app and the environment first; `okf init` can't.
+    - It turns on the sign-off comment's checkbox, `/okf verify` comments and runs from the Actions tab, and the check caller's `sign-off-checkbox`.
+  - A caller it wrote is refreshed by every `okf init`, with or without the flag.
+    - It keeps the workflow's and the job's names, the check caller's triggers, and the job's `with:` inputs, and rewrites the rest, comments included.
+    - An input the installed release doesn't declare is dropped, and named, since GitHub fails the whole run on one.
+    - A file there that it didn't write is refused, and nothing is written.
+  - Only a published release can write them, since the commit comes from the release's own build.
+    - From a source checkout, `--workflows` is refused, and a plain `okf init` leaves the callers as they are.
+  - Another workflow file that calls the same workflow is named, so you can remove its job, since both would run.
+  - A bump of `@jjloneman/okf-tools` fails `okf init --check` until `okf init` runs in the same pull request, which moves the pins with it.
 - **It sets `merge.okf.name` and `merge.okf.driver` in the clone's git config**, after the files, since git never reads them from the repo.
   - The driver runs `node_modules/.bin/okf`, or, when the `okf` running is a file in the repo outside `node_modules`, as in okf-tools' own clone, `node <that file>`.
   - It first runs that command with `--version`.
@@ -265,6 +285,8 @@ pnpm exec okf init --check --no-git-config
     - a block, a skill, the `.gitattributes` lines, or under `--claude-hook` the hook, are missing or out of date;
     - a block's markers are malformed;
     - a skill there isn't its own;
+    - under `--workflows`, or once it wrote one, a caller is missing, isn't its own, is pinned to another release, passes an input the release doesn't declare, grants less than the release's jobs need, or differs from what a refresh would write;
+    - the check caller offers the sign-off checkbox, but the sign-off caller doesn't answer it;
     - or the clone's git config is unset or differs.
   - `--no-git-config` skips the git config, as a CI clone never has it, and `--git-config-only` checks only it.
 - **It never commits:** review what it wrote, then commit it.
@@ -874,9 +896,26 @@ pnpm okf format
 
 ### 🤖 In GitHub Actions
 
-This repo publishes a reusable workflow that runs `okf check` on another repo's bundles, so each repo needn't copy the same job:
+This repo publishes a reusable workflow that runs `okf check` on another repo's bundles, so each repo needn't copy the same job. `okf init --workflows` writes its caller, `.github/workflows/okf-check-caller.yml`, and refreshes it on each `okf init` (see [Setting up](#-setting-up)):
 
 ```yaml
+# Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh it.
+# It keeps the workflow's and the job's names, the triggers and the job's
+# `with:` inputs, and rewrites the rest, comments included.
+name: 📚 OKF records
+on:
+  pull_request: {}
+
+# A newer push to a pull request supersedes its earlier run; a push to a
+# branch is never cancelled.
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+
+# Nothing by default; the job grants what the called workflow's jobs ask
+# for, or GitHub fails the whole run before it starts.
+permissions: {}
+
 jobs:
   okf:
     name: 📚 OKF records
@@ -884,10 +923,12 @@ jobs:
       contents: read
       pull-requests: write
       statuses: write
-    uses: jjloneman/okf-tools/.github/workflows/okf-check.yml@<commit SHA> # <release tag>
+    uses: jjloneman/okf-tools/.github/workflows/okf-check.yml@<commit SHA> # v<version>
+    with:
+      review-comments: true
 ```
 
-- **Pin it by a full commit SHA**, with the release tag in a comment, so Renovate can update both.
+- **It's pinned by a full commit SHA**, with the release tag in a comment, the commit the installed `@jjloneman/okf-tools` was released from, so move the pin by upgrading the package and running `okf init`; a pin moved alone fails `okf init --check`, and the next `okf init` moves it back.
 - **It checks out the full history**, and diffs against the branch a pull request targets, or the default branch on a push, so the `--changed` gate sees every change the branch made.
   - On a push to the default branch itself, `--changed` has nothing to compare, so it checks no files; set `changed: false` to check them all.
 - **By default it runs the `okf` the repo's own pnpm lockfile installs**, so the version that checks CI is the one that signs records off locally.
@@ -973,23 +1014,33 @@ jobs:
 
 ### ✍️ Signing off from GitHub
 
-A second reusable workflow signs a pull request's drafts off for the person who asks, from a comment on the pull request, a check of the sign-off comment's box, or a run on the Actions tab, so verifying needs no terminal:
+A second reusable workflow signs a pull request's drafts off for the person who asks, from a comment on the pull request, a check of the sign-off comment's box, or a run on the Actions tab, so verifying needs no terminal. `okf init --sign-off-environment <name>` writes its caller, `.github/workflows/okf-sign-off-caller.yml`, with the environment that holds the app's secrets, and refreshes it on each `okf init` (see [Setting up](#-setting-up)):
 
 ```yaml
+# Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh it.
+# It keeps the workflow's and the job's names and the job's `with:`
+# inputs, and rewrites the rest, the triggers and comments included.
+name: ✍️ OKF sign-off
 on:
   issue_comment:
-    types: [created, edited]
+    types:
+      - created
+      - edited
   workflow_dispatch:
     inputs:
       paths:
         default: all
-        description: The records to sign off, from the repo root, split by commas, or all.
+        description: The records to sign off, from the repo root, split by commas; or all, for every record the sign-off comment lists as ready.
         required: true
         type: string
       pull-request:
         description: The pull request's number.
         required: true
         type: number
+
+# Nothing by default; the job grants what the called workflow's jobs ask
+# for, or GitHub fails the whole run before it starts.
+permissions: {}
 
 jobs:
   sign-off:
@@ -1000,7 +1051,7 @@ jobs:
     secrets:
       OKF_SIGN_OFF_CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
       OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
-    uses: jjloneman/okf-tools/.github/workflows/okf-sign-off.yml@<commit SHA> # <release tag>
+    uses: jjloneman/okf-tools/.github/workflows/okf-sign-off.yml@<commit SHA> # v<version>
     with:
       checkbox: true
       commands: true

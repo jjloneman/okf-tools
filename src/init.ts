@@ -1,9 +1,10 @@
 /*
  * `okf init`: write the `okf` config, the agent-instructions block, the okf
  * skills, the `.gitattributes` lines for the merge driver, and under
- * `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then set
- * the driver in the clone's git config, or, with `--check`, only say whether
- * each is current.
+ * `--claude-hook` the `okf hook` entry in `.claude/settings.json`, and
+ * under `--workflows` the reusable workflows' callers, then set the driver
+ * in the clone's git config, or, with `--check`, only say whether each is
+ * current (`init-check.ts`).
  *
  * - Every file is planned before any is written, so a refusal in one leaves
  *   all of them untouched; the git config is set after the files.
@@ -20,9 +21,15 @@ import { answerRefusal } from "./cli/run-command.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { findRepoRoot } from "./git.ts";
 import { GITATTRIBUTES_PATH } from "./gitattributes.ts";
+import {
+  checkAll,
+  SKILL_PROBLEMS,
+  type SkillTarget,
+  type Target,
+  toExitCode,
+} from "./init-check.ts";
 import { planConfig } from "./init-config.ts";
 import {
-  checkClaudeHook,
   CLAUDE_SETTINGS_PATH,
   findMissingInstall,
   HOOK_UP_TO_DATE,
@@ -30,11 +37,16 @@ import {
   readHookTarget,
 } from "./init-hook.ts";
 import {
-  checkGitattributes,
   checkSettings,
   planGitattributes,
   writeSettings,
 } from "./init-merge.ts";
+import {
+  type CallerTargets,
+  planCallers,
+  readCallerTargets,
+  type WorkflowsAsk,
+} from "./init-workflows.ts";
 import {
   type MergeSetting,
   OKF_BIN_PATH,
@@ -43,7 +55,7 @@ import {
 import { INIT_USAGE, type InitOptions, parseInitArgs } from "./options/init.ts";
 import { describeError, type Output } from "./output.ts";
 import { readRepoFile } from "./repo-file.ts";
-import { judgeSkill, type Skill, skillFilePath, SKILLS } from "./skills.ts";
+import { judgeSkill, skillFilePath, SKILLS } from "./skills.ts";
 import { spellLikeRepoRoot } from "./working-directory.ts";
 
 /** A file `okf init` will write, and the text it will hold. */
@@ -70,60 +82,11 @@ type PlannedWrite = {
   text: string;
 };
 
-/** A skill's `SKILL.md`, as installed in the repo. */
-type SkillTarget = {
-  /**
-   * The file, from the repo root, with `/` separators.
-   *
-   * @example ".claude/skills/okf-record/SKILL.md"
-   */
-  filePath: string;
-
-  /**
-   * The file's text, or `undefined` when it doesn't exist.
-   *
-   * @example `"---\nname: okf-record\n…"`
-   */
-  installed: string | undefined;
-
-  /**
-   * The skill as this version writes it.
-   *
-   * @example `SKILLS[0]`
-   */
-  skill: Skill;
-};
-
-/** An instruction file the block goes in, read from the repo. */
-type Target = {
-  /**
-   * The file, from the repo root, with `/` separators.
-   *
-   * @example "AGENTS.md"
-   */
-  filePath: string;
-
-  /**
-   * The file's text, or `undefined` when it doesn't exist.
-   *
-   * @example `"# Agents\n"`
-   */
-  text: string | undefined;
-};
-
 /** The instruction file every run writes the block to. */
 const AGENTS_PATH = "AGENTS.md";
 
 /** The instruction file `--copilot` adds, refreshed whenever it holds a block. */
 const COPILOT_PATH = ".github/copilot-instructions.md";
-
-/** What keeps a skill from being current, after its file's name. */
-const SKILL_PROBLEMS = {
-  foreign:
-    "wasn't written by okf init, so it's left alone; move it, then run okf init to install the skill.",
-  missing: "doesn't exist; run okf init to write it.",
-  stale: "is out of date; run okf init to refresh it.",
-} as const;
 
 /**
  * Run `okf init` with its arguments, after the command's name.
@@ -230,8 +193,26 @@ export function runInit(params: {
       output.info(missingInstall);
     }
 
+    const callers = readCallerTargets({
+      isAsked: options.shouldWriteWorkflows,
+      repoRoot,
+    });
+
+    if (!callers.isOk) {
+      output.error(callers.reason);
+
+      return EXIT_CODES.failure;
+    }
+
+    const ask: WorkflowsAsk = {
+      isAsked: options.shouldWriteWorkflows,
+      signOffEnvironment: options.signOffEnvironment,
+    };
+
     return options.isCheck
       ? checkAll({
+          ask,
+          callers: callers.value,
           hook: hook.value,
           output,
           repoRoot,
@@ -240,6 +221,8 @@ export function runInit(params: {
           targets: targets.value,
         })
       : writeAll({
+          ask,
+          callers: callers.value,
           cwd,
           hook: hook.value,
           options,
@@ -254,104 +237,6 @@ export function runInit(params: {
 
     return EXIT_CODES.failure;
   }
-}
-
-/**
- * Say whether each target holds the current block, each skill is current,
- * `.gitattributes` holds the current lines, the settings hold the current
- * okf hook when they're checked, and the clone's git config turns the driver
- * on, writing nothing.
- *
- * @returns `0` when every one is current, else `1`.
- */
-function checkAll(params: {
-  /**
-   * The okf hook's plan, or `undefined` when it isn't checked.
-   *
-   * @example `{ isNew: false, state: "current", text: "{}" }`
-   */
-  hook: HookPlan | undefined;
-
-  /** Where the run prints its lines. @example createOutput("okf") */
-  output: Output;
-
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-
-  /**
-   * The git config to check, none under `--no-git-config`.
-   *
-   * @example []
-   */
-  settings: readonly MergeSetting[];
-
-  /**
-   * The skills to check, each with its file and what is installed.
-   *
-   * @example []
-   */
-  skills: readonly SkillTarget[];
-
-  /** The instruction files to check, each with its text. @example [] */
-  targets: readonly Target[];
-}): ExitCode {
-  const { hook, output, repoRoot, settings, skills, targets } = params;
-  let isCurrent = true;
-
-  for (const { filePath, text } of targets) {
-    const problem = findCheckProblem(text);
-
-    if (problem === undefined) {
-      output.info(`${filePath}'s okf block is up to date.`);
-    } else {
-      isCurrent = false;
-      output.error(`${filePath} ${problem}`);
-    }
-  }
-
-  for (const { filePath, installed, skill } of skills) {
-    const state = judgeSkill({ installed, skill });
-
-    if (state === "current") {
-      output.info(`${filePath} is up to date.`);
-    } else {
-      isCurrent = false;
-      output.error(`${filePath} ${SKILL_PROBLEMS[state]}`);
-    }
-  }
-
-  const hasCurrentLines = checkGitattributes({ output, repoRoot });
-  const hasCurrentHook = checkClaudeHook({ hook, output });
-  const hasCurrentSettings = checkSettings({ output, settings });
-
-  return toExitCode(
-    isCurrent && hasCurrentLines && hasCurrentHook && hasCurrentSettings
-  );
-}
-
-/**
- * Say what keeps a file's block from being current.
- *
- * @returns the problem, after the file's name, or `undefined` when current.
- */
-function findCheckProblem(text: string | undefined): string | undefined {
-  if (text === undefined) {
-    return "doesn't exist; run okf init to write it.";
-  }
-
-  const update = writeBlock(text);
-
-  if (!update.isOk) {
-    return `${update.problem}; fix the markers by hand.`;
-  }
-
-  if (findBlock(text).kind === "absent") {
-    return "has no okf block; run okf init to add it.";
-  }
-
-  return update.text === text
-    ? undefined
-    : "has an out-of-date okf block; run okf init to refresh it.";
 }
 
 /**
@@ -416,11 +301,6 @@ function readTargets(params: {
   return { isOk: true, value: targets };
 }
 
-/** Turn whether everything was current into `--check`'s exit code. */
-function toExitCode(isCurrent: boolean): ExitCode {
-  return isCurrent ? EXIT_CODES.ok : EXIT_CODES.failure;
-}
-
 /**
  * Plan the config, every block, and every skill, then write the files that
  * change.
@@ -430,6 +310,12 @@ function toExitCode(isCurrent: boolean): ExitCode {
  * @returns `0` when every file is written or already current, else `1`.
  */
 function writeAll(params: {
+  /** What the flags ask of the workflow callers. @example `{ isAsked: … }` */
+  ask: WorkflowsAsk;
+
+  /** Each workflow caller as read from the repo. @example `{ check: … }` */
+  callers: CallerTargets;
+
   /** The directory the command was run from. @example "/repo" */
   cwd: string;
 
@@ -470,8 +356,18 @@ function writeAll(params: {
    */
   targets: readonly Target[];
 }): ExitCode {
-  const { cwd, hook, options, output, repoRoot, settings, skills, targets } =
-    params;
+  const {
+    ask,
+    callers,
+    cwd,
+    hook,
+    options,
+    output,
+    repoRoot,
+    settings,
+    skills,
+    targets,
+  } = params;
   const config = planConfig({ cwd, options, output, repoRoot });
 
   if (!config.isOk) {
@@ -554,6 +450,21 @@ function writeAll(params: {
       text: hook.text,
     });
   }
+
+  const callerWrites = planCallers({
+    ask,
+    output,
+    repoRoot,
+    targets: callers,
+  });
+
+  if (!callerWrites.isOk) {
+    output.error(callerWrites.reason);
+
+    return EXIT_CODES.failure;
+  }
+
+  writes.push(...callerWrites.value);
 
   const written: string[] = [];
 
