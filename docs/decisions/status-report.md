@@ -37,9 +37,10 @@ sources:
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:12Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:48Z }
 verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
+x-okf-restamp-reason: src/frontmatter/read.ts changed
 ---
 
 # How okf status reports a bundle's trust state

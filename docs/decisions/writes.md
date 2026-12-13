@@ -68,9 +68,10 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:09Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:50Z }
 verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
+x-okf-restamp-reason: src/frontmatter/read.ts and src/frontmatter/shared.ts changed
 ---
 
 # How okf-verify writes and commits records
