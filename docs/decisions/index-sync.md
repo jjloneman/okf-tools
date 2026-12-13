@@ -3,11 +3,14 @@ type: Decision
 title: How okf index keeps an index.md in step with its records
 description: "`okf index` rewrites each top-level list line that links to a record from its title and description, sorted by title within its run, adds missing records, drops gone ones, and keeps a tag index between markers; everything else in the file stays as written, and `--check` fails when an index differs."
 tags:
+  - case-sensitivity
+  - encoding
   - exit-codes
   - index
   - links
   - okf-index
   - okf-tags
+  - paths
   - refusals
   - safety
   - tags
@@ -81,7 +84,10 @@ As of 2026-12-10, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
   - **Rejected:** each command finding the nearest index its own way, as four copies did before [#256]: `okf index` counted an ignored or excluded index the rules never read, so it wrote one index while the rules asked for another, and nothing could clear the finding.
   - **Rejected:** counting every `index.md` on disk, as `okf index` did; an index git ignores or `okf.exclude` leaves out isn't part of the bundle `okf check` judges.
   - A line linking to any record is rewritten wherever it is, so a record listed in two indexes stays in both.
-  - A record any list line already links to, nested, numbered, or spelled in another case, isn't added again.
+  - A record any list line already links to, nested or numbered, isn't added again; a line spelling its path in another case names another file, since paths are case-sensitive on every OS (§6), so the record gets its own line ([#385]).
+- **A target is written as §6 says** ([#385]): relative to the index, and percent-encoded, such as `my%20record.md`, where a space was once written in `<…>`.
+  - A record line's target in `<…>` is read as stale and rewritten bare, so `okf index --check` and the index rules report such a line once.
+  - A target with a leading `/` resolves from the index's bundle root, so its line is synced like any other.
 - **Every `index.md` the bundles hold is synced**, so an index whose records were all removed still loses their lines.
 - **A line linking to a gone Markdown file**, its target resolved by `src/index-links.ts`[^index-links], **that this index would list is dropped**, by `src/index-nearest.ts`[^index-nearest], since its record was removed: one in the index's folder, or in a folder below with no held `index.md` between, the same nearest-index rule that adds a record ([#247], [#256]).
   - A link outside that folder, or below a folder with an `index.md` of its own, is kept, since another index lists it; so is a link into a dot-folder or a path `okf.exclude` leaves out, since the bundle holds no file there for any index to list; and so is a link to anything but Markdown, and a gone line with lines indented under it, which are the person's own.
@@ -124,6 +130,7 @@ As of 2026-12-10, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 - [#290], which read a wrapped tag line in the tag index the same way
 - [How a record's tags are laid out](tags-layout.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
+- [#385] — targets percent-encoded and read from the bundle root, and paths case-sensitive.
 
 [^index-sync]: `src/index-sync.ts`, the rewrite of one `index.md`.
 
@@ -159,3 +166,4 @@ As of 2026-12-10, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
 [#270]: https://github.com/jjloneman/okf-tools/issues/270
 [#290]: https://github.com/jjloneman/okf-tools/issues/290
+[#385]: https://github.com/jjloneman/okf-tools/issues/385
