@@ -2,7 +2,6 @@ import {
   type CommandFlags,
   findBundleFlagProblem,
   findRecordPathsProblem,
-  findTextProblem,
   type ParsedArgs,
   readCommandLine,
 } from "./shared.ts";
@@ -32,14 +31,6 @@ export type TouchOptions = {
   isDryRun: boolean;
 
   /**
-   * Why the records were re-stamped, passed with `--reason`; `undefined`
-   * takes out any reason an earlier re-stamp wrote.
-   *
-   * @example "re-checked against the v0.3 spec, which moved"
-   */
-  reason: string | undefined;
-
-  /**
    * Record files named on the command line, relative to where it was run.
    *
    * @example `["docs/decisions/package-promise.md"]`
@@ -57,21 +48,26 @@ export type TouchOptions = {
 /** How to call `okf touch`, printed for `--help` and after a usage error. */
 export const TOUCH_USAGE = `usage: okf touch <record>... --by <producer> [--draft] [options]
 
-Re-stamps each record's \`generated\` after an edit: \`by\` from --by, and
-\`at\` from the clock, never a typed time. It changes nothing else, so a
-signed-off record shows as changed until it's signed off again. It never
-adds or changes \`verified\`, and writes nothing when any record refuses.
+Re-stamps each record's \`generated\` after you change its text: \`by\` from
+--by, and \`at\` from the clock, never a typed time. It changes nothing else,
+so a signed-off record shows as changed until it's signed off again. It
+never adds or changes \`verified\`, takes out any reason an earlier re-stamp
+wrote, and writes nothing when any record refuses.
+
+When only a file a record cites changed, don't re-stamp it: okf verify
+signs it off again.
 
 options:
   --by <producer>  who edited it, as \`<producer>/<version>\`
   --draft          set a \`stable\` record back to \`status: draft\`
   --dry-run        print each edit as a diff, and write nothing
-  --reason <why>   say why, as \`x-okf-restamp-reason\`, which okf check
-                   quotes and okf verify takes out; without it, any old
-                   reason is taken out
   --bundle <dir>   a bundle directory the records are in; repeat for more
                    (default: \`okf.bundles\` in package.json)
   --help, -h       print this help`;
+
+/** What `okf touch` says to a `--reason`, which it no longer takes. */
+const REASON_REMOVED =
+  "okf touch takes no --reason. Re-stamp a record only when you change its text; when only a file it cites changed, leave it, and the person signs it off again with okf verify.";
 
 /** `okf touch`'s flags, which `readCommandLine` reads. */
 const TOUCH_FLAGS = {
@@ -95,7 +91,7 @@ export function parseTouchArgs(
 
   const { positionals, values } = read.line;
   const bundles = values.bundle ?? [];
-  const { by, reason } = values;
+  const { by } = values;
 
   const pathsProblem = findRecordPathsProblem(positionals);
 
@@ -107,9 +103,12 @@ export function parseTouchArgs(
     return { kind: "invalid", message: "okf touch needs --by." };
   }
 
-  const problem =
-    findBundleFlagProblem(bundles) ??
-    findTextProblem({ "--reason": reason === undefined ? [] : [reason] });
+  // Still read, so a script or an agent passing it learns what to do.
+  if (values.reason !== undefined) {
+    return { kind: "invalid", message: REASON_REMOVED };
+  }
+
+  const problem = findBundleFlagProblem(bundles);
 
   return problem === undefined
     ? {
@@ -118,7 +117,6 @@ export function parseTouchArgs(
           bundles,
           by,
           isDryRun: values["dry-run"] === true,
-          reason,
           recordPaths: positionals,
           shouldDraft: values.draft === true,
         },

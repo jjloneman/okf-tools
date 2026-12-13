@@ -1,6 +1,6 @@
 /*
  * Which cited files changed only in their layout and where their named
- * imports come from in a record's unseen commits, so `T007` doesn't warn
+ * imports come from in a record's unseen commits, so `T007` doesn't report
  * about a reformat or a module move that can't make a record's claim wrong.
  *
  * - In a history with no merge, the file at the record's newest re-stamp or
@@ -269,7 +269,7 @@ function describeFailure(params: {
 }): string {
   const { filePath, reason } = params;
 
-  return `Couldn't tell which sources of ${filePath} changed only in their layout and imports: ${reason}; T007 warns about them as before.`;
+  return `Couldn't tell which sources of ${filePath} changed only in their layout and imports: ${reason}; T007 reports them as before.`;
 }
 
 /**

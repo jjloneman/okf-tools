@@ -1,7 +1,7 @@
 /*
  * Which cited files git renamed with no change since a record's newest
  * re-stamp or sign-off, so `T008` can say where a gone source went and
- * `T007` doesn't warn about the path it took.
+ * `T007` doesn't report the path it took.
  *
  * - A rename counts only from a path the record cited at that re-stamp or
  *   sign-off, read from the record as that commit holds it, so citing a new

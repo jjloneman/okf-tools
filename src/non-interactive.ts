@@ -1,6 +1,5 @@
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
-import type { Output } from "./output.ts";
 import type { RunContext } from "./run-context.ts";
 
 import {
@@ -14,9 +13,16 @@ import {
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { listDirtyPaths } from "./git-paths.ts";
 import { toPathKey } from "./git.ts";
+import { type Output, toTerminalLine } from "./output.ts";
 import { type Candidate, describeState, needsSignOff } from "./records.ts";
 import { orderRecordPaths, resolveRecordPaths } from "./repo-paths.ts";
 import { listBundleChanges, loadCandidate, loadCandidatesAt } from "./repo.ts";
+import {
+  markSourceChanges,
+  NO_SOURCE_CHANGES,
+  readSourceChangesOrSay,
+  type SourceChanges,
+} from "./source-changes.ts";
 import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
 import {
   findUncommittedSignOffs,
@@ -39,6 +45,13 @@ type LoadResult =
        * @example true
        */
       isOk: true;
+
+      /**
+       * Which records' cited files changed since they were last seen.
+       *
+       * @example `{ changes: new Map(), citingPaths: [], historyFailures: [] }`
+       */
+      sources: SourceChanges;
 
       /**
        * What `git status` reported while loading, when it was asked, each
@@ -187,6 +200,10 @@ export function reportOutcome(params: {
  * - A named record that's already verified is skipped, not an error, unless
  *   its sign-off isn't committed yet, as after a rejected commit: a
  *   committing run then commits it as it is.
+ *
+ * - A record whose sign-off is current, but older than a change to a file
+ *   it cites, is signed off again, with a line naming each change, and
+ *   `--changed` adds those citing a path the branch changed.
  */
 export function runNonInteractive(params: {
   /**
@@ -215,8 +232,12 @@ export function runNonInteractive(params: {
     return EXIT_CODES.failure;
   }
 
+  const candidates = markSourceChanges({
+    candidates: loaded.candidates,
+    changes: loaded.sources.changes,
+  });
   const found = context.shouldCommit
-    ? findUncommittedSignOffs({ candidates: loaded.candidates, context })
+    ? findUncommittedSignOffs({ candidates, context })
     : undefined;
 
   if (found?.isOk === false) {
@@ -234,19 +255,23 @@ export function runNonInteractive(params: {
   const isChosen = (candidate: Candidate): boolean =>
     needsSignOff(candidate) || uncommittedPaths.has(candidate.filePath);
 
-  loaded.candidates.forEach((candidate) => {
-    const { filePath } = candidate;
+  candidates.forEach((candidate) => {
+    const { filePath, sourceChanges = [] } = candidate;
 
     if (uncommittedPaths.has(filePath)) {
       output.info(
         `${options.isDryRun ? "would commit" : "committing"} ${filePath}: already verified, not yet committed`
       );
-    } else if (!isChosen(candidate)) {
+    } else if (isChosen(candidate)) {
+      for (const change of sourceChanges) {
+        output.info(toTerminalLine(`${filePath}: ${change}`));
+      }
+    } else {
       output.info(`skipped ${filePath}: ${describeState(candidate)}`);
     }
   });
 
-  const selected = loaded.candidates.filter(isChosen);
+  const selected = candidates.filter(isChosen);
 
   if (selected.length === 0) {
     output.info("Nothing to verify.");
@@ -328,7 +353,10 @@ function applySelection(params: {
   });
 }
 
-/** Load every changed record in the bundles. */
+/**
+ * Load every changed record in the bundles, and every signed-off record
+ * with changes that cites a path the branch changed.
+ */
 function loadChanged(context: RunContext): LoadResult {
   const { bundleDirs, excludeGlobs, output, repoRoot, verifiedBy } = context;
   const changes = listBundleChanges({ bundleDirs, repoRoot });
@@ -345,8 +373,16 @@ function loadChanged(context: RunContext): LoadResult {
     );
   }
 
+  const sources = readSourceChangesOrSay({
+    context,
+    say: output.error,
+  });
+
   // The order `loadCandidates` lists them in for the interactive checklist.
-  const filePaths = orderRecordPaths({ bundleDirs, filePaths: paths });
+  const filePaths = orderRecordPaths({
+    bundleDirs,
+    filePaths: [...paths, ...sources.citingPaths],
+  });
 
   const { candidates, skipped } = loadCandidatesAt({
     bundleDirs,
@@ -364,10 +400,24 @@ function loadChanged(context: RunContext): LoadResult {
     };
   }
 
-  return { candidates, isOk: true, statusPaths };
+  const branchKeys = new Set([...paths].map(toPathKey));
+
+  // A record the branch didn't change joins only to renew a sign-off.
+  const kept = candidates.filter(
+    ({ filePath, state }) =>
+      branchKeys.has(toPathKey(filePath)) || state === "verified"
+  );
+
+  return { candidates: kept, isOk: true, sources, statusPaths };
 }
 
-/** Load the records named on the command line. */
+/**
+ * Load the records named on the command line.
+ *
+ * - Which of their cited files changed is read only when one is already
+ *   signed off, since a record that needs a sign-off gets one anyway, so a
+ *   run with none never reads the bundles' history.
+ */
 function loadNamed(params: {
   /**
    * The run's repo, signer, and flags.
@@ -406,7 +456,14 @@ function loadNamed(params: {
     candidates.push(record.candidate);
   }
 
-  return { candidates, isOk: true };
+  const sources = candidates.some(({ state }) => state === "verified")
+    ? readSourceChangesOrSay({
+        context,
+        say: context.output.error,
+      })
+    : NO_SOURCE_CHANGES;
+
+  return { candidates, isOk: true, sources };
 }
 
 /**

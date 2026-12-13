@@ -216,8 +216,8 @@ export function findTextProblem(
  * Read a command line with a strict `parseArgs` over the command's flags.
  *
  * - `--help` anywhere asks for help, even beside a flag `parseArgs` refuses.
- * - A flag's value is never help, so `--reason -h` is a usage error, whose
- *   message says to pass it as `--reason=-h`.
+ * - A flag's value is never help, so `--bundle -h` is a usage error, whose
+ *   message says to pass it as `--bundle=-h`.
  * - Any other refusal is a usage error, with `parseArgs`' message.
  */
 export function readCommandLine<const Flags extends CommandFlags>(params: {

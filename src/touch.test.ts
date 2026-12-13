@@ -39,7 +39,6 @@ function touch(options: Partial<TouchOptions> = {}): number {
       bundles: [],
       by: STAMP_BY,
       isDryRun: false,
-      reason: undefined,
       recordPaths: ["docs/decisions/a.md"],
       shouldDraft: false,
       ...options,
@@ -86,29 +85,23 @@ describe("runTouch", () => {
     );
   });
 
-  test("writes --reason at the end, and a later touch takes it out", () => {
-    // Given - a draft
-    repo.write("docs/decisions/a.md", DRAFT_RECORD);
-
-    // When - touching it with a reason, then again without one
-    const withReason = touch({ reason: "re-checked: the spec moved" });
-    const touched = repo.read("docs/decisions/a.md");
-    const withoutReason = touch();
-
-    // Then - the reason written, quoted, then taken out again
-    expect([withReason, withoutReason]).toStrictEqual([
-      EXIT_CODES.ok,
-      EXIT_CODES.ok,
-    ]);
-
-    expect(touched).toBe(
+  test("takes out a reason an earlier re-stamp wrote", () => {
+    // Given - a draft the merge driver re-stamped with its reason
+    repo.write(
+      "docs/decisions/a.md",
       record([
         "type: Decision",
         "status: draft",
-        `generated: { by: ${STAMP_BY}, at: ${STAMP_AT} }`,
-        'x-okf-restamp-reason: "re-checked: the spec moved"',
+        "generated: { by: merge-driver/1, at: 2026-10-01T15:00:00Z }",
+        'x-okf-restamp-reason: "a merge combined two versions"',
       ])
     );
+
+    // When - touching it
+    const code = touch();
+
+    // Then - re-stamped, with the old reason taken out
+    expect(code).toBe(EXIT_CODES.ok);
 
     expect(repo.read("docs/decisions/a.md")).toBe(
       record([

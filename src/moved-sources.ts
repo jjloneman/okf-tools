@@ -2,7 +2,7 @@
  * Which cited modules git renamed since a record's newest re-stamp or sign-off
  * with a change only in their layout and where their imports come from, as a
  * module moved to another folder has, so `T008` can say where it went and
- * `T007` doesn't warn about the path it took, as for an exact rename.
+ * `T007` doesn't report the path it took, as for an exact rename.
  *
  * - git pairs each deleted module with its most similar added one, however
  *   little they share, and `isMovedModule` judges every pair: the same text

@@ -306,7 +306,7 @@ describe("T001 draft", () => {
       },
       {
         baseText: signed,
-        description: "okf touch --reason said why",
+        description: "a re-stamp said why",
         expected: `${outdated}; its text is the same as on the base branch, and only its frontmatter differs; it was re-stamped because "the API it describes moved"; okf verify signs it off again`,
         text: restamped.replace(
           "verified:",

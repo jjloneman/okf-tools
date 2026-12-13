@@ -13,7 +13,6 @@ describe("parseTouchArgs", () => {
         bundles: [],
         by: STAMP_BY,
         isDryRun: false,
-        reason: undefined,
         recordPaths: ["a.md"],
         shouldDraft: false,
       },
@@ -27,16 +26,13 @@ describe("parseTouchArgs", () => {
         "--draft",
         "--bundle",
         "docs",
-        "--reason",
-        "the spec moved",
         "--dry-run",
       ],
-      description: "two records, --draft, a bundle, a reason, and --dry-run",
+      description: "two records, --draft, a bundle, and --dry-run",
       options: {
         bundles: ["docs"],
         by: STAMP_BY,
         isDryRun: true,
-        reason: "the spec moved",
         recordPaths: ["a.md", "b.md"],
         shouldDraft: true,
       },
@@ -85,14 +81,10 @@ describe("parseTouchArgs", () => {
       message: "--bundle needs a directory, not an empty string.",
     },
     {
-      args: ["a.md", "--by", STAMP_BY, "--reason", " "],
-      description: "an empty --reason",
-      message: "--reason needs a value, not an empty string.",
-    },
-    {
-      args: ["a.md", "--by", STAMP_BY, "--reason", "a\nb"],
-      description: "a --reason over two lines",
-      message: "--reason must be one line.",
+      args: ["a.md", "--by", STAMP_BY, "--reason", "a cited file changed"],
+      description: "--reason, which it no longer takes",
+      message:
+        "okf touch takes no --reason. Re-stamp a record only when you change its text; when only a file it cites changed, leave it, and the person signs it off again with okf verify.",
     },
   ])("rejects $description", ({ args, message }) => {
     // When/Then - a usage error saying why

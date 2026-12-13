@@ -178,8 +178,8 @@ export function readCurrentEvents(parsed: ParsedFile): TrustEvent[] {
  *   branch changed, since a re-stamp with no text change usually follows
  *   one.
  *
- * - It quotes the reason `okf touch --reason` wrote for the re-stamp, as
- *   `x-okf-restamp-reason`, whatever else it says, since it's the one
+ * - It quotes the reason a re-stamp wrote as `x-okf-restamp-reason`, such
+ *   as the merge driver's, whatever else it says, since it's the one
  *   account of why a re-stamp no source explains was made.
  *
  * - Without a base copy, such as a record the branch didn't change, it

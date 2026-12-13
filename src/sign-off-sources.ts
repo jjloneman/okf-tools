@@ -2,7 +2,7 @@
  * The check `okf sign-off` makes on the files a record cites: each must be
  * the same at the head as at the commit the record's draft comment was
  * written for, so a sign-off doesn't sign over a change to one the comment
- * didn't show, as `T007` warns of one under `--strict`.
+ * didn't show, as `T007` notes one.
  *
  * - It's narrower than `T007`: a change on the base branch alone isn't
  *   seen, and a path missing at both commits passes, as the decision

@@ -12,9 +12,13 @@
  *   code. Its history and whether it exists are read, and, for a JavaScript
  *   or TypeScript file, its text before and after, by `import-only.ts`.
  *
- * - They work at file level, so a change that leaves the record true still
- *   warns, apart from a module's named imports moving to another module;
- *   judging the prose is the review skill's audit mode.
+ * - They work at file level, so a change that leaves the record true is
+ *   still reported, apart from a module's named imports moving to another
+ *   module; judging the prose is the review skill's audit mode.
+ *
+ * - `T007` is a notice, not a warning, so `--strict` doesn't fail on it: a
+ *   cited file's change leaves the record's content as it was, so OKF v0.3
+ *   §5.2 gives it no new `generated.at`, and only a new sign-off answers it.
  */
 import { DateTime } from "luxon";
 
@@ -48,14 +52,30 @@ import {
 } from "./spec-readers.ts";
 import { readChangedAt } from "./trust-rules.ts";
 
+/**
+ * What `T007` says to do, after what changed, which `okf verify` leaves out
+ * when it names the change.
+ */
+export const SOURCE_CHANGED_ADVICE =
+  "check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does";
+
+/** `T007`, which `okf verify` also runs to find the records to renew. */
+export const SOURCE_CHANGED_RULE: CheckRule = {
+  checkFile: checkSourceChanged,
+  code: "T007",
+  name: "source-changed",
+  severity: "info",
+};
+
+/**
+ * What `T007` says of a cited path with uncommitted changes, after the
+ * path, which has no space in it, so `okf verify` can tell the case apart.
+ */
+export const UNCOMMITTED_CHANGE = " has uncommitted changes";
+
 /** The source rules, by code. */
 export const SOURCE_RULES: readonly CheckRule[] = [
-  {
-    checkFile: checkSourceChanged,
-    code: "T007",
-    name: "source-changed",
-    severity: "warning",
-  },
+  SOURCE_CHANGED_RULE,
   {
     checkFile: checkSourceGone,
     code: "T008",
@@ -161,7 +181,7 @@ export function readStamp(text: string | undefined): RecordStamp | undefined {
 }
 
 /**
- * Warn about a cited path changed since the record was last written or
+ * Note a cited path changed since the record was last written or
  * signed off.
  *
  * - A commit counts when it isn't in the history of a commit that re-stamped
@@ -249,7 +269,7 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
       return [
         {
           line: readNodeLine({ file, node }),
-          message: `${describeChange({ change, lastSeen, resource, since })}; check the record still holds, then re-stamp generated with okf touch`,
+          message: `${describeChange({ change, lastSeen, resource, since })}; ${SOURCE_CHANGED_ADVICE}`,
         },
       ];
     });
@@ -327,7 +347,7 @@ function describeChange(params: {
   const { change, lastSeen, resource, since } = params;
 
   if (change.commit === undefined) {
-    return `source ${resource} has uncommitted changes ${since}`;
+    return `source ${resource}${UNCOMMITTED_CHANGE} ${since}`;
   }
 
   const changed = `source ${resource} changed in ${change.commit.shortHash}, at ${formatSeconds(change.at)}`;
