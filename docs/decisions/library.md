@@ -29,10 +29,9 @@ sources:
   - id: index
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
-status: draft
+status: stable
 generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:13Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 
 # What the library accepts, and how it refuses

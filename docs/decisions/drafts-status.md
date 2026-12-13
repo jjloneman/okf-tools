@@ -36,10 +36,9 @@ sources:
   - id: sign-off-lines
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
-status: draft
+status: stable
 generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:14Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:49:06Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait
