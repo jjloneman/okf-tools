@@ -40,8 +40,8 @@ sources:
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:48Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T05:37:21Z }
 verified: { by: human:jjloneman, at: 2026-12-13T02:34:24Z }
 ---
 
