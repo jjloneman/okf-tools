@@ -1,43 +1,26 @@
 import { describe, expect, test } from "vitest";
 
-import { STAMP_BY } from "#test/records";
-
 import { parseMvArgs } from "./mv.ts";
 
 describe("parseMvArgs", () => {
   test.each([
     {
-      args: ["a.md", "sub/", "--by", STAMP_BY],
+      args: ["a.md", "sub/"],
       description: "a record and where it goes",
       options: {
         bundles: [],
-        by: STAMP_BY,
         from: "a.md",
         isDryRun: false,
-        shouldDraft: false,
         to: "sub/",
       },
     },
     {
-      args: [
-        "a.md",
-        "b.md",
-        "--by",
-        STAMP_BY,
-        "--draft",
-        "--dry-run",
-        "--bundle",
-        "docs",
-        "--bundle",
-        "kb",
-      ],
-      description: "--draft, --dry-run, and two bundles",
+      args: ["a.md", "b.md", "--dry-run", "--bundle", "docs", "--bundle", "kb"],
+      description: "--dry-run and two bundles",
       options: {
         bundles: ["docs", "kb"],
-        by: STAMP_BY,
         from: "a.md",
         isDryRun: true,
-        shouldDraft: true,
         to: "b.md",
       },
     },
@@ -60,32 +43,32 @@ describe("parseMvArgs", () => {
 
   test.each([
     {
-      args: ["a.md", "b.md", "--by", STAMP_BY, "--yes"],
+      args: ["a.md", "b.md", "--yes"],
       description: "a flag it doesn't take",
       message: expect.stringContaining("--yes") as unknown,
     },
     {
-      args: ["--by", STAMP_BY],
+      args: [],
       description: "no record",
       message: "Name the record to move, then where to move it.",
     },
     {
-      args: ["a.md", "--by", STAMP_BY],
+      args: ["a.md"],
       description: "no destination",
       message: "Name the record to move, then where to move it.",
     },
     {
-      args: ["a.md", "b.md", "c.md", "--by", STAMP_BY],
+      args: ["a.md", "b.md", "c.md"],
       description: "a third path",
       message: "Name the record to move, then where to move it.",
     },
     {
-      args: ["a.md", "b.md"],
-      description: "no --by",
-      message: "okf mv needs --by.",
+      args: ["a.md", "b.md", "--by", "claude-code/2.1.316"],
+      description: "--by, which it no longer takes",
+      message: expect.stringContaining("--by") as unknown,
     },
     {
-      args: ["a.md", "b.md", "--by", STAMP_BY, "--bundle", ""],
+      args: ["a.md", "b.md", "--bundle", ""],
       description: "an empty --bundle",
       message: "--bundle needs a directory, not an empty string.",
     },
