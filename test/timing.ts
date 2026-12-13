@@ -1,5 +1,5 @@
 /*
- * The sizes and budget the linear-time tests share, for the scans that
+ * The sizes and growth limit the linear-time tests share, for the scans that
  * replaced end-anchored regexes CodeQL's `js/polynomial-redos` warns about.
  *
  * - #352's probes timed each at 3 to 4 seconds on a run of 50,000 blanks
@@ -9,34 +9,16 @@
 /** How long a hostile run is, the length #340's probe timed its regex at. */
 export const RUN_LENGTH = 100_000;
 
-/**
- * How long a call on a hostile input may take, in milliseconds: far above a
- * linear scan's few, far below a quadratic regex's seconds.
- */
-export const TIME_BUDGET_MS = 1000;
-
-/** Run a call, and say what it returned and how long it took. */
-export function timeCall<T>(call: () => T): {
-  /** How long it took, in milliseconds. @example 3 */
-  elapsed: number;
-
-  /** What it returned. @example 4 */
-  result: T;
-} {
-  const started = performance.now();
-  const result = call();
-
-  return { elapsed: performance.now() - started, result };
-}
-
 /** How many times larger the second input is than the first. */
-export const GROWTH_FACTOR = 4;
+export const GROWTH_FACTOR = 8;
 
 /**
  * The most the time may grow when the input grows by `GROWTH_FACTOR`: linear
- * code grows about 4 times, quadratic code about 16, so this sits between.
+ * code grows about 8 times, quadratic code about 64, so this sits between, with
+ * room for the extra a large input costs in cache misses and collection (a
+ * linear scan read 11 to 12 times at a factor of 4 on a loaded machine).
  */
-export const MAX_GROWTH_RATIO = 10;
+export const MAX_GROWTH_RATIO = 32;
 
 /** How many times each size runs, so a busy machine's slow run is dropped. */
 const ATTEMPTS = 3;
@@ -60,12 +42,41 @@ export function measureGrowth(params: {
   // A warm-up run keeps the JIT's compile time out of the smaller size.
   call(size);
 
-  return fastest(() => call(large)) / fastest(() => call(size));
+  let fastestLarge = Infinity;
+  let fastestSmall = Infinity;
+
+  // The sizes alternate, so a burst of load slows both, not just one.
+  for (let run = 0; run < ATTEMPTS; run += 1) {
+    fastestSmall = Math.min(
+      fastestSmall,
+      attempt(() => call(size))
+    );
+
+    fastestLarge = Math.min(
+      fastestLarge,
+      attempt(() => call(large))
+    );
+  }
+
+  return fastestLarge / fastestSmall;
 }
 
-/** The fastest of a call's timed runs, in milliseconds. */
-function fastest(call: () => unknown): number {
-  return Math.min(
-    ...Array.from({ length: ATTEMPTS }, () => timeCall(call).elapsed)
-  );
+/**
+ * How long one attempt keeps calling, in milliseconds, so a call that takes
+ * microseconds is averaged over many runs rather than read off the clock's
+ * resolution.
+ */
+const MIN_ATTEMPT_MS = 50;
+
+/** Time a call, repeating it until `MIN_ATTEMPT_MS` has passed, per call. */
+function attempt(call: () => unknown): number {
+  const started = performance.now();
+  let calls = 0;
+
+  do {
+    call();
+    calls += 1;
+  } while (performance.now() - started < MIN_ATTEMPT_MS);
+
+  return (performance.now() - started) / calls;
 }

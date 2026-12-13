@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { RUN_LENGTH, TIME_BUDGET_MS, timeCall } from "#test/timing";
+import {
+  GROWTH_FACTOR,
+  MAX_GROWTH_RATIO,
+  measureGrowth,
+  RUN_LENGTH,
+} from "#test/timing";
 
 import { findFenceProblem } from "./fence.ts";
 
@@ -12,16 +17,23 @@ describe("findFenceProblem", () => {
     "checks a line with a long run of $description inside it in linear time",
     ({ blank }) => {
       // Given - #340's probe, and the same line in a block with no close
-      const line = `a${blank.repeat(RUN_LENGTH)}a`;
-      const texts = [`---\n${line}\n---\n`, `---\n${line}\n`];
+      const check = (length: number): (string | undefined)[] => {
+        const line = `a${blank.repeat(length)}a`;
 
-      // When - each is checked, and timed
-      const { elapsed, result: problems } = timeCall(() =>
-        texts.map((text) => findFenceProblem(text))
-      );
+        return [`---\n${line}\n---\n`, `---\n${line}\n`].map((text) =>
+          findFenceProblem(text)
+        );
+      };
+
+      // When - each is checked, and timed at two sizes
+      const problems = check(RUN_LENGTH);
+      const growth = measureGrowth({
+        call: check,
+        size: RUN_LENGTH / GROWTH_FACTOR,
+      });
 
       /*
-       * Then - the same problems as ever, well inside the budget.
+       * Then - the same problems as ever, and the time grew with the input.
        *
        * - Its callers pass only text `splitFrontmatter` found no block in, so
        *   on the probe, whose fences read clean, it falls through to the
@@ -32,7 +44,7 @@ describe("findFenceProblem", () => {
         "the frontmatter has no closing `---` line",
       ]);
 
-      expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
+      expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
     }
   );
 

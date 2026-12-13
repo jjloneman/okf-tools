@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { RUN_LENGTH, TIME_BUDGET_MS, timeCall } from "#test/timing";
+import {
+  GROWTH_FACTOR,
+  MAX_GROWTH_RATIO,
+  measureGrowth,
+  RUN_LENGTH,
+} from "#test/timing";
 
 import { haveSameCode, splitImports } from "./import-split.ts";
 
@@ -165,26 +170,32 @@ describe("splitImports", () => {
   test.each([
     {
       description: "inside its names",
-      text: `import { a,${"\t ".repeat(RUN_LENGTH / 2)}b } from "./a.ts";\n`,
+      textWith: (length: number) =>
+        `import { a,${"\t ".repeat(length / 2)}b } from "./a.ts";\n`,
       want: ["a=a", "b=b"],
     },
     {
       description: "inside a comment after `from`",
-      text: `import { a } from /*${" ".repeat(RUN_LENGTH)}*/ "./a.ts";\n`,
+      textWith: (length: number) =>
+        `import { a } from /*${" ".repeat(length)}*/ "./a.ts";\n`,
       want: [],
     },
   ])(
     "splits an import with a long run of whitespace $description in linear time",
-    ({ text, want }) => {
+    ({ textWith, want }) => {
       // Given - #352's probe, a module whose import holds a long run
 
-      // When - splitting out its named imports, timed
-      const { elapsed, result } = timeCall(() => splitImports(text));
+      // When - splitting out its named imports, timed at two sizes
+      const split = splitImports(textWith(RUN_LENGTH));
+      const growth = measureGrowth({
+        call: (length) => splitImports(textWith(length)),
+        size: RUN_LENGTH / GROWTH_FACTOR,
+      });
 
-      // Then - the names it can read, well inside the budget
-      expect(result?.bindings).toStrictEqual(want);
+      // Then - the names it can read, and the time grew with the input
+      expect(split?.bindings).toStrictEqual(want);
 
-      expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
+      expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
     }
   );
 
