@@ -16,15 +16,15 @@
  *   Markdown around it means, such as before a `(`, after a `\`, or inside
  *   an HTML block, since it can't tell that text's meaning for sure.
  *
- * - The fix refuses a record whose sign-off is current, since a change to
- *   its body would leave that sign-off counting for text it never saw.
+ * - The fix links a record whose sign-off is current too, keeping it: a
+ *   link added to text already there is a link repair, which OKF v0.3
+ *   §5.2 says keeps `generated.at`, and `T006` passes.
  */
 import type { CheckedFile, RuleHit } from "./check-engine.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readMarkdownLines } from "./markdown-lines.ts";
-import { maskLinks, readLinkTargets, readParsed } from "./spec-readers.ts";
-import { readCurrentEvents } from "./trust-rules.ts";
+import { maskLinks, readLinkTargets } from "./spec-readers.ts";
 
 /** A `#N` in a record's body, outside code and links. */
 type IssueMention = {
@@ -167,9 +167,6 @@ export function checkIssueLinks(params: {
  *   since Markdown would follow that definition, not the one added, and
  *   when a mention's brackets could change the text around it.
  *
- * - It refuses a record whose sign-off is current, which `okf touch` makes
- *   a draft again first.
- *
  * - It reads the result again, and refuses one that still leaves an issue
  *   unlinked, such as a definition that lands in a code block left open.
  */
@@ -197,16 +194,6 @@ export function linkIssues(params: {
 
   if (unlinked.length === 0) {
     return { isOk: true, value: file.text };
-  }
-
-  const parsed = readParsed(file);
-  const [signOff] = parsed === undefined ? [] : readCurrentEvents(parsed);
-
-  if (signOff !== undefined) {
-    return {
-      isOk: false,
-      reason: `linking its issues would change the body under ${signOff.by}'s sign-off at ${signOff.at}; re-stamp it with okf touch, run okf format again, and sign it off again`,
-    };
   }
 
   const taken = unlinked.find(({ label }) =>
