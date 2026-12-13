@@ -17,7 +17,7 @@ sources:
     resource: ../writing.md
     title: docs/writing.md, the wording rules and their sources
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:11:17Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
 verified: { by: human:jjloneman, at: 2026-12-12T19:49:06Z }
 ---
 

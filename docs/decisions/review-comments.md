@@ -47,8 +47,8 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
 verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 

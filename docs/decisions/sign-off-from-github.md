@@ -74,8 +74,8 @@ sources:
   - id: sign-off-yml
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
 verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 
