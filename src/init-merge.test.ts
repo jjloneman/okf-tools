@@ -635,11 +635,9 @@ describe("okf init's merge driver under git", () => {
     // When - merging the branch
     repo.git("merge", "--no-edit", "side");
 
-    // Then - merged with no markers, as a draft
+    // Then - merged with no markers, our sign-off kept as it was
     const merged = repo.read(record);
 
-    expect(merged).not.toContain("<<<<<<<");
-    expect(merged).toContain("status: draft\n");
-    expect(merged).toContain("human:a");
+    expect(merged).toBe(verifiedRecord({ by: "human:a", title: "A" }));
   });
 });

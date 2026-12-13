@@ -118,6 +118,25 @@ export function hasScheme(target: string): boolean {
 }
 
 /**
+ * Say of each line whether it's fenced code, its fence lines included, as
+ * `maskFences` blanks it, a blank line inside a fence too.
+ *
+ * @example `listFencedLines(text)` // [false, true, true, true]
+ */
+export function listFencedLines(body: string): boolean[] {
+  let fence: string | undefined;
+
+  return splitLines(body).map((line) => {
+    const fenceMark = FENCE_LINE.exec(line.content)?.groups?.fence;
+    const isFenced = fence !== undefined || fenceMark !== undefined;
+
+    fence = trackFence({ fence, fenceMark, line });
+
+    return isFenced;
+  });
+}
+
+/**
  * Blank out fenced code and inline code spans, keeping every offset, so
  * nothing quoted in code is read as the body's own.
  *
@@ -135,17 +154,13 @@ export function maskCode(body: string): string {
  * quoted in it is read as the body's own.
  */
 export function maskFences(body: string): string {
-  let fence: string | undefined;
+  const fenced = listFencedLines(body);
 
   return splitLines(body)
-    .map((line) => {
-      const fenceMark = FENCE_LINE.exec(line.content)?.groups?.fence;
-      const isFenced = fence !== undefined || fenceMark !== undefined;
-
-      fence = trackFence({ fence, fenceMark, line });
-
-      return `${isFenced ? " ".repeat(line.content.length) : line.content}${line.ending}`;
-    })
+    .map(
+      (line, index) =>
+        `${fenced[index] === true ? " ".repeat(line.content.length) : line.content}${line.ending}`
+    )
     .join("");
 }
 

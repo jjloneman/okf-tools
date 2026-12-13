@@ -9,8 +9,8 @@ import {
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { useClock, useOutput } from "#test/output";
-import { MOVE_FROM, STAMP_AT, STAMP_BY } from "#test/records";
+import { useOutput } from "#test/output";
+import { MOVE_FROM } from "#test/records";
 import { isRoot, record, useTestRepo } from "#test/repo";
 
 import type { MvOptions } from "./options/mv.ts";
@@ -60,8 +60,6 @@ const { repo } = useTestRepo();
 
 /** The lines each run prints, emptied before each test, and their output. */
 const { errors, infos, output } = useOutput();
-
-useClock(STAMP_AT);
 
 /** The decisions bundle's root index, declared v0.3. */
 const INDEX =
@@ -123,6 +121,11 @@ function exists(filePath: string): boolean {
   return existsSync(path.join(repo.root, filePath));
 }
 
+/** A record's frontmatter block, up to its closing fence. */
+function frontmatter(text: string): string {
+  return text.slice(0, text.indexOf("\n---\n", 1) + 1);
+}
+
 /** Make a folder in the repo. */
 function makeFolder(folder: string): void {
   mkdirSync(path.join(repo.root, folder), { recursive: true });
@@ -150,22 +153,12 @@ function mv(
     context,
     options: {
       bundles: [],
-      by: STAMP_BY,
       from: MOVE_FROM,
       isDryRun: false,
-      shouldDraft: false,
       to: "docs/decisions/sub/a.md",
       ...overrides,
     },
   });
-}
-
-/** Re-stamp a record's `generated` line for `STAMP_BY` at `STAMP_AT`. */
-function restamped(text: string): string {
-  return text.replace(
-    "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
-    `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`
-  );
 }
 
 describe("runMv", () => {
@@ -177,11 +170,11 @@ describe("runMv", () => {
       makeFolder("docs/decisions/sub");
     });
 
-    test("rewrites every link, re-stamping each record it changes", () => {
+    test("rewrites every link, keeping each record's generated and status", () => {
       // When - moving the record into a subfolder
       const code = mv();
 
-      // Then - every link and path follows it, each record re-stamped
+      // Then - every link and path follows it, each record's generated and status kept
       expect(code).toBe(EXIT_CODES.ok);
       expect(errors).toStrictEqual([]);
 
@@ -197,15 +190,25 @@ describe("runMv", () => {
       expect(exists(MOVE_FROM)).toBe(false);
 
       expect(repo.read("docs/decisions/sub/a.md")).toBe(
-        restamped(A)
-          .replace("../../src/x.ts", "../../../src/x.ts")
-          .replace("[B](b.md)", "[B](../b.md)")
+        A.replace("../../src/x.ts", "../../../src/x.ts").replace(
+          "[B](b.md)",
+          "[B](../b.md)"
+        )
       );
 
       expect(repo.read("docs/decisions/b.md")).toBe(
-        restamped(B)
-          .replace("superseded_by: a.md", "superseded_by: sub/a.md")
-          .replace("[A](a.md#why)", "[A](sub/a.md#why)")
+        B.replace("superseded_by: a.md", "superseded_by: sub/a.md").replace(
+          "[A](a.md#why)",
+          "[A](sub/a.md#why)"
+        )
+      );
+
+      expect(frontmatter(repo.read("docs/decisions/b.md"))).toContain(
+        "status: stable\n"
+      );
+
+      expect(frontmatter(repo.read("docs/decisions/b.md"))).toContain(
+        "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }\nverified: { by: human:jjloneman, at: 2026-10-02T13:30:00Z }\n"
       );
 
       expect(repo.read("docs/decisions/index.md")).toBe(
@@ -217,21 +220,6 @@ describe("runMv", () => {
       );
 
       expect(repo.read("README.md")).toBe(README);
-    });
-
-    test("--draft sets a stable record it rewrites back to draft", () => {
-      // When - moving the record with --draft
-      const code = mv({ shouldDraft: true });
-
-      // Then - the signed-off referrer back to draft, its sign-off kept
-      expect(code).toBe(EXIT_CODES.ok);
-
-      expect(repo.read("docs/decisions/b.md")).toBe(
-        restamped(B)
-          .replace("status: stable", "status: draft")
-          .replace("superseded_by: a.md", "superseded_by: sub/a.md")
-          .replace("[A](a.md#why)", "[A](sub/a.md#why)")
-      );
     });
 
     test("moves a tracked record with git mv", () => {
@@ -336,9 +324,10 @@ describe("runMv", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(repo.read("docs/decisions/sub/a.md")).toBe(
-      restamped(A)
-        .replace("[B](b.md)", "[B](../b.md)")
-        .replace("../../src/x.ts", "../../../src/x.ts")
+      A.replace("[B](b.md)", "[B](../b.md)").replace(
+        "../../src/x.ts",
+        "../../../src/x.ts"
+      )
     );
   });
 
@@ -442,12 +431,6 @@ describe("runMv", () => {
 
   describe("refusals, which write nothing", () => {
     test.each([
-      {
-        description: "a --by that isn't an actor",
-        options: { by: "claude code" },
-        reason:
-          '"claude code" isn\'t an actor a record can hold, such as human:jjloneman.',
-      },
       {
         description: "a source that isn't a record",
         options: { from: "docs/decisions/index.md" },
@@ -561,14 +544,6 @@ describe("runMv", () => {
             "docs/decisions/b.md",
             "---\ntype: Decision\nsuperseded_by: a.md\nx-base: &base v\n---\n"
           );
-        },
-        to: "docs/decisions/c.md",
-      },
-      {
-        description: "a referrer whose re-stamp refuses",
-        reason: "docs/decisions/b.md: no frontmatter block",
-        setUp: (): void => {
-          repo.write("docs/decisions/b.md", "# B\n\nSee [A](a.md).\n");
         },
         to: "docs/decisions/c.md",
       },

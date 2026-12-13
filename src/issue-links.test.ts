@@ -11,6 +11,7 @@ import {
 
 import { type CheckedFile, readCheckedFile } from "./check-engine.ts";
 import { checkIssueLinks, linkIssues } from "./issue-links.ts";
+import { isTrivialRecordEdit } from "./trivial-edit.ts";
 
 /** A record of the type `Decision`, whose body follows on line 9. */
 const CONCEPT = record(["type: Decision"]);
@@ -530,17 +531,24 @@ describe("linkIssues", () => {
     expect(linked).toStrictEqual({ isOk: true, value: text });
   });
 
-  test("refuses a record whose sign-off is current", () => {
+  test("links a record whose sign-off is current, as a trivial edit", () => {
     // Given - a signed-off record that cites an issue with no link
     const text = `${verifiedRecord({ by: VERIFIED_BY, title: "A" })}\nSee #12.\n`;
 
     // When - linking its issues
     const linked = linkIssues({ file: readRecord(text), url: ISSUES });
 
-    // Then - why not, naming the sign-off and how to clear it
+    // Then - linked, its frontmatter kept, and the body edit trivial
     expect(linked).toStrictEqual({
-      isOk: false,
-      reason: `linking its issues would change the body under ${VERIFIED_BY}'s sign-off at 2026-10-02T13:30:00Z; re-stamp it with okf touch, run okf format again, and sign it off again`,
+      isOk: true,
+      value: `${text.replace("See #12.", "See [#12].")}\n[#12]: ${ISSUES}12\n`,
     });
+
+    expect(
+      isTrivialRecordEdit({
+        after: linked.isOk ? linked.value : "",
+        before: text,
+      })
+    ).toBe(true);
   });
 });

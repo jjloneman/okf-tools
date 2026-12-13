@@ -3,7 +3,6 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
-import { STAMP_BY } from "#test/records";
 import { draftRecord } from "#test/repo";
 
 import { EXIT_CODES } from "../exit-codes.ts";
@@ -28,7 +27,7 @@ describe("run as okf mv", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos.join("\n")).toContain(
-      "[okf] usage: okf mv <record> <to> --by <producer>"
+      "[okf] usage: okf mv <record> <to> [options]"
     );
 
     expect(errors).toStrictEqual([]);
@@ -36,7 +35,7 @@ describe("run as okf mv", () => {
 
   test("prints why and its usage for a usage error", async () => {
     // When - passing a verify flag
-    const code = await runMv([...MOVE, "--by", STAMP_BY, "--yes"]);
+    const code = await runMv([...MOVE, "--yes"]);
 
     // Then - a usage error, with the usage
     expect(code).toBe(EXIT_CODES.failure);
@@ -54,7 +53,7 @@ describe("run as okf mv", () => {
     mkdirSync(path.join(repo.root, "docs/references"));
 
     // When - moving it
-    const code = await runMv([...MOVE, "--by", STAMP_BY]);
+    const code = await runMv([...MOVE]);
 
     // Then - it moved, writing as `okf`
     expect(code).toBe(EXIT_CODES.ok);
@@ -73,7 +72,7 @@ describe("run as okf mv", () => {
     repo.write("package.json", "{}\n");
 
     // When - running it
-    const code = await runMv([...MOVE, "--by", STAMP_BY]);
+    const code = await runMv([...MOVE]);
 
     // Then - why, and exit 1
     expect(code).toBe(EXIT_CODES.failure);
@@ -87,7 +86,7 @@ describe("run as okf mv", () => {
     mkdirSync(path.join(repo.root, "package.json"));
 
     // When - running it
-    const code = await runMv([...MOVE, "--by", STAMP_BY]);
+    const code = await runMv([...MOVE]);
 
     // Then - the error, and exit 1
     expect(code).toBe(EXIT_CODES.failure);
