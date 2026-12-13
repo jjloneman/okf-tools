@@ -64,10 +64,11 @@ export type TouchRecordParams = {
   by: string;
 
   /**
-   * Why the record was re-stamped, written as `x-okf-restamp-reason`;
-   * `undefined` takes out any reason an earlier re-stamp wrote.
+   * Why the record was re-stamped, written as `x-okf-restamp-reason`, as
+   * the merge driver says why it re-stamped a merged record; `undefined`
+   * takes out any reason an earlier re-stamp wrote.
    *
-   * @example "re-checked against the v0.3 spec, which moved"
+   * @example "a merge combined two versions, so no sign-off covers the merged text"
    */
   reason: string | undefined;
 

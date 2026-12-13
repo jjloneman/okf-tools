@@ -36,8 +36,8 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
-verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
+verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 
 # How okf-tools lays out its commands
@@ -89,7 +89,7 @@ As of 2026-11-30, from `src/options/`, `src/cli.ts`, and [#200]:
   - **Rejected:** leaving every runner imported statically, which loads every command on every run, `okf merge-driver`'s once per conflicted record.
   - **Rejected:** a separate binary for `okf merge-driver`, which this record already rejects for every tool, and which would leave `okf --version` and every other command loading them all.
 - **Every parser reads its line through `readCommandLine` in `src/options/shared.ts`**[^options-shared] (as of 2026-12-02, [#223]), which runs a strict `parseArgs` over the command's flags, answers `--help` even beside a flag `parseArgs` refuses, and turns any other refusal into a usage error with `parseArgs`' message, so each command's file holds only its own flags and checks.
-  - A flag's value is never help: `--reason -h` is a usage error whose message says to pass a value starting with a dash as `--reason=-XYZ`, where before it printed the help and exited `0` ([#237]). The re-read that looks for `--help` beside a refused flag reads the command's own flags, so it knows which flags take a value.
+  - A flag's value is never help: `--bundle -h` is a usage error whose message says to pass a value starting with a dash as `--bundle=-XYZ`, where before it printed the help and exited `0` ([#237]). The re-read that looks for `--help` beside a refused flag reads the command's own flags, so it knows which flags take a value.
   - **Rejected:** keeping a `parse` function per command and passing its flags beside it, which names each command's flags twice.
   - A check two commands share lives in `shared.ts`, such as `findBundlesProblem` for a command that takes bundles but no paths, or beside the command that owns it, such as `readStatusFormat` in `status.ts` for the formats `okf check` and `okf tags` take too, so the commands that share a check word its mistake the same way.
   - `okf guide`, `okf sign-off` and the commands that take bundles but no paths word a path the same way, through `findNoPathsProblem`: `okf guide takes no paths, but was given verify.`; `okf deprecate` checks `--superseded-by` with `findTextProblem`, as `okf new` and `okf touch` check the text they write.

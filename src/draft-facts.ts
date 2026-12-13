@@ -34,7 +34,8 @@ export type DraftFacts = {
   changedBy?: string;
 
   /**
-   * The reason `okf touch --reason` recorded for the change, when it did.
+   * The reason a re-stamp recorded for the change, such as the merge
+   * driver's, when it did.
    *
    * @example "src/check.ts changed"
    */

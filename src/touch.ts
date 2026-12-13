@@ -1,7 +1,8 @@
 /*
  * `okf touch`: re-stamps records' `generated` from the clock after an edit,
- * with `--reason`'s why, all or nothing, and commits nothing; under
- * `--dry-run` it prints the edits as diffs and writes nothing.
+ * all or nothing, taking out any reason an earlier re-stamp wrote, and
+ * commits nothing; under `--dry-run` it prints the edits as diffs and
+ * writes nothing.
  */
 import type { TouchOptions } from "./options/touch.ts";
 import type { BundleContext } from "./run-context.ts";
@@ -41,7 +42,7 @@ export function runTouch(params: {
 }): ExitCode {
   const { context, options } = params;
   const { bundleDirs, cwd, excludeGlobs, output, repoRoot } = context;
-  const { by, isDryRun, reason, recordPaths, shouldDraft } = options;
+  const { by, isDryRun, recordPaths, shouldDraft } = options;
 
   if (!isActor(by)) {
     output.error(describeBadActor(by));
@@ -81,7 +82,13 @@ export function runTouch(params: {
     }
 
     const { text } = loaded.candidate;
-    const touched = touchRecord({ at, by, reason, shouldDraft, text });
+    const touched = touchRecord({
+      at,
+      by,
+      reason: undefined,
+      shouldDraft,
+      text,
+    });
 
     if (touched.isOk) {
       edits.push({ filePath, originalText: text, text: touched.text });

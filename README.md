@@ -87,7 +87,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - **It sets `status: draft` to `stable`.** Any other status is left alone.
   - **It adds or renews the signer's `verified` entry** with the current UTC time.
     - A new entry is written in the record's own style (see [Install](#-install)).
-  - **It takes out `x-okf-restamp-reason`**, the reason `okf touch --reason` gave for a re-stamp, with its whole line.
+  - **It takes out `x-okf-restamp-reason`**, the reason a re-stamp gave, such as the merge driver's, with its whole line.
     - So an old reason never outlives the review it was written for.
     - It refuses one in a flow mapping, or with an anchor or tag before its key.
   - **It commits just those files**, never pushing and never skipping hooks.
@@ -315,6 +315,10 @@ pnpm okf:verify --yes --changed
 - **`--yes` alone is a usage error:** it needs `--changed` or record paths, so nothing is ever verified by accident.
 - **A named record that's already verified, and unchanged since, is skipped**, unless that sign-off isn't committed yet, as after a hook rejected the commit.
   - Then the same command commits it as it is.
+- **A signed-off record whose cited file changed in a commit since, as `T007` reports it, is signed off again**, with a line naming each change first, keeping its `generated` and `status`.
+  - `--changed` includes each such record that cites a file the branch changed, though the branch didn't change the record; a draft the branch didn't touch stays out.
+  - A cited file's uncommitted changes don't count, since no sign-off commit clears them: commit the file, then sign the record off again.
+  - The prompts offer the same records, with the same lines before each one's diff.
 - **"Where you run it" is the folder you call `pnpm` from**, when that's in the package's repo.
   - With `pnpm --dir <package>` or `npm --prefix <package>` from another repo or no repo, paths resolve from the package root instead.
 - **A record whose `generated.at` is ahead of the clock, as a wrong time zone writes it, fails the run** until its time is fixed.
@@ -561,10 +565,6 @@ pnpm okf new docs/decisions/caching.md --type Decision \
 
 # Re-stamp records after editing them, setting stable ones back to draft
 pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
-
-# Re-stamp a record whose text still holds, saying why
-pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft \
-  --reason "checked against the new cache API, and nothing it says changed"
 ```
 
 - **`generated.at` says when a record last changed.**
@@ -581,10 +581,10 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft \
 - **`okf touch` re-stamps `generated`**: `by` from `--by` and `at` from the clock.
   - It adds either, or `generated` itself after `status`, when it's missing.
   - With `--draft`, a `stable` record goes back to `status: draft`; any other status is kept.
-  - With `--reason "<why>"`, it writes `x-okf-restamp-reason: <why>` at the end of the frontmatter, where the `key-order` rule never flags it, in place of any.
-    - `okf check` quotes it in the draft's `T001`, for a re-stamp whose text didn't change, which no cited source explains, or any other.
-  - Without `--reason`, it takes out any reason an earlier re-stamp wrote, since a reason explains only the stamp it came with.
+  - It takes out any reason an earlier re-stamp wrote as `x-okf-restamp-reason`, such as the merge driver's, since a reason explains only the stamp it came with.
     - `okf verify` takes it out on sign-off.
+  - **It's for a record whose text you changed.** When only a file a record cites changed, its text is as it was, so OKF v0.3 §5.2 gives it no new `generated.at`: leave it, and sign it off again with `okf verify` (see [Check](#-check)).
+    - It takes no `--reason`, and says so when given one.
   - It edits in place, as `okf verify` does, keeping every other byte.
     - It refuses a record whose frontmatter it can't edit safely, such as a `generated` that isn't a mapping.
   - It writes nothing when any record refuses.
@@ -603,7 +603,6 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft \
 | `--description <text>` | `okf new`: its `description`.                                          |
 | `--tag <tag>`          | `okf new`: a tag; repeat for more.                                     |
 | `--draft`              | `okf touch`: set a `stable` record back to `status: draft`.            |
-| `--reason <why>`       | `okf touch`: say why, in one line, as `x-okf-restamp-reason`.          |
 | `--dry-run`            | Print what it would write as a diff, and write nothing.                |
 | `--bundle <dir>`       | A bundle the records are in, relative to where you run it; repeatable. |
 | `--help`, `-h`         | Print the usage.                                                       |
@@ -712,7 +711,7 @@ docs/decisions/**/*.md merge=okf
     - So a sign-off's `verified` on one side and a re-stamp's reason on the other, both added after `generated`, don't conflict either.
 - **When only the stamps conflicted**, it keeps the current side's stamps.
   - It adds each stamp field only the other side has, unless one side took out a field the common ancestor had.
-  - Then it re-stamps the record as `okf touch --draft --reason` would:
+  - Then it re-stamps the record as `okf touch --draft` would, with a reason:
     - `generated.by` is `okf-tools/<version>`;
     - `generated.at` the clock;
     - a `stable` record goes back to `status: draft`;
@@ -839,20 +838,22 @@ pnpm okf format
   - The base is where the branch left `origin/HEAD`, else `origin/main`, else `main`, as for `okf verify --changed`; with none, uncommitted changes are compared with `HEAD`.
   - In CI, fetch the base branch, such as with `actions/checkout`'s `fetch-depth: 0`: a shallow checkout has no base, so the gate sees no change.
   - A sign-off made on the branch, after the change, covers it.
-- **A record whose `sources` cite a file in the repo warns when the file changed in a commit outside the history of the record's re-stamps and sign-offs** (`T007`), and fails when it no longer exists (`T008`).
+- **A record whose `sources` cite a file in the repo is noted when the file changed in a commit outside the history of the record's re-stamps and sign-offs** (`T007`), and fails when it no longer exists (`T008`).
+  - `T007` is a notice, so `--strict` doesn't fail on it: the record's text is as it was, so OKF v0.3 §5.2 gives it no new `generated.at`, and nothing but a new sign-off answers it.
+  - `okf verify` signs such a record off again, naming each change, and the sign-off clears it once committed; `okf touch` doesn't, and isn't for it.
   - A `resource` counts when it resolves by §6's rules to a path in the repo, in the bundle or not, such as `../../src/check.ts` for code the record describes.
     - A URL and a scope descriptor are skipped.
   - A change is a commit to the file that isn't in the history of a commit that re-stamped or signed off the record, changing its `generated` or adding or renewing a `verified` entry, or uncommitted changes to it.
-    - So a rebase that re-dates a branch's commits doesn't warn, and a branch merged after the record's re-stamp does.
+    - So a rebase that re-dates a branch's commits isn't noted, and a branch merged after the record's re-stamp is.
     - A commit that re-stamped the record too doesn't count, so a pull request that updates both passes.
   - An edit to the record that does neither, such as to `tags` alone, an `okf format`, or a sign-off taken out with `okf verify --revoke`, doesn't count as having seen the file, and neither does a merge that only took one side's re-stamp.
     - A commit that added the record counts, unless git renamed it there with no change.
-    - A record moved whole with `git mv`, committed or not, is read across the move, so the move is neither a re-stamp nor a change, and a source change from before it still warns.
+    - A record moved whole with `git mv`, committed or not, is read across the move, so the move is neither a re-stamp nor a change, and a source change from before it is still noted.
     - A move with any change counts as the commit that added the record.
   - While the record's own `generated` differs from `HEAD`'s, or its `verified` holds an entry `HEAD`'s doesn't, both readable, as an uncommitted re-stamp from `okf touch` leaves it, uncommitted changes to the file don't count, and a commit counts only when it's also later than both `generated.at` and the latest sign-off.
     - A record no commit re-stamped or signed off, such as one not committed yet, is judged by that time alone.
     - An uncommitted edit that does neither, such as an `okf format` fix, is judged as its commit will be.
-  - A JavaScript or TypeScript file (`.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`) that those commits changed only in its layout and where its named imports come from doesn't count, so moving or renaming a module, or reformatting it, doesn't warn.
+  - A JavaScript or TypeScript file (`.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`) that those commits changed only in its layout and where its named imports come from doesn't count, so moving or renaming a module, or reformatting it, isn't noted.
     - Layout is indentation, spaces, blank lines and trailing whitespace.
     - A line break added or removed between two tokens, and whitespace in a string, a template literal or a regex, still count, and so does merging `import type { A }` into `import { type A, b }` from the same module only when it changes which modules load or their order.
     - A name added, removed, bound to another name, or changed between a type and a value still counts, and so do imports that run in another order, a name moved to a module that isn't the old one moved whole, as a split of a module makes, an import moved into the code, a side-effect import, an `export … from` re-export, a dynamic `import()`, uncommitted changes, and a file that can't be parsed.
@@ -864,7 +865,7 @@ pnpm okf format
     - It must be the old module with its named imports taken out, every import naming the same file, and no uncommitted changes to either path but a `git mv` of the new one.
   - A rename with any other change still counts, and so does a move git hasn't been told of with `git mv` or `git add`, whose new path is untracked, and any rename in a history with a merge, where the newest re-stamp isn't the only one the record was written against.
     - So does a rename that uncommitted changes touch after a commit touched it, even where the content ends up the same, such as a rename committed and then only its new path's mode changed, since okf check reads the working tree once, against `HEAD`, rather than once for each re-stamp.
-  - It works at file level, so it stays a warning: whether the prose still holds is the reviewer's call.
+  - It works at file level, so it stays a notice: whether the prose still holds is the reviewer's call.
   - It reads the history git has, so in CI fetch it all, as for `T006`: in a shallow checkout the oldest commit seems to change every file, the record included, so it doesn't count.
 - **`--changed` reports only on the files changed since the base branch**, from the branch diff and `git status`, and on the records whose `sources` cite a file the branch changed, for a pull request's check.
   - Without a base to diff against, it says so on stderr and reports on uncommitted changes alone.
@@ -957,7 +958,7 @@ jobs:
   - it was left as a draft, by whom, linking their `/okf leave-draft` comment;
   - the pull request doesn't change it, so it's verified in a terminal;
   - it's no longer a draft, with a ✅, or no longer in the pull request.
-- **Under a record verified before, a folded "Why it needs verifying again" block says why**: when it was last verified, when the record was marked as changed and by whom, the reason `okf touch --reason` recorded, and what the branch changed, with times in words, in UTC.
+- **Under a record verified before, a folded "Why it needs verifying again" block says why**: when it was last verified, when the record was marked as changed and by whom, the reason a re-stamp recorded, such as the merge driver's, and what the branch changed, with times in words, in UTC.
   - Each cited file it names links to its file in the diff when the pull request changes it.
   - When the comment would be longer than GitHub takes, these blocks go first, then records' rows.
 - **Once a draft waits to be verified here, the comment says what verifying means, then gives `/okf verify all` in a code block**, then `/okf leave-draft all` to merge drafts as drafts on purpose, unless the repo blocks drafts, then how to name some drafts, or verify in a terminal.
@@ -1205,16 +1206,16 @@ jobs:
 
 okf-tools' own rules, whose `T` codes upstream doesn't use:
 
-| Code | Rule               | Severity                 | Finds                                                                                                                                                                                                                                                      |
-| ---- | ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T001 | `draft`            | info, or as `okf.drafts` | A record still `status: draft`; one re-stamped since a sign-off names it, and says whether its text changed since the base branch, naming the cited sources the branch changed when it didn't, and quotes the `okf touch --reason` it was re-stamped with. |
-| T002 | `verified-draft`   | warning                  | A `status: draft` record with a current sign-off, which `okf verify` would have set `stable`.                                                                                                                                                              |
-| T003 | `generated-ahead`  | warning                  | A `generated.at` later than now, as a wrong time zone writes it, which no sign-off made now passes.                                                                                                                                                        |
-| T004 | `verified-ahead`   | warning                  | A `verified[].at` later than now, which would hide every change until then.                                                                                                                                                                                |
-| T005 | `self-verified`    | warning                  | A current sign-off by the actor in `generated.by`, so no one else has checked the record.                                                                                                                                                                  |
-| T006 | `unstamped-change` | error                    | A body changed since the base branch under a sign-off the base already held that still counts.                                                                                                                                                             |
-| T007 | `source-changed`   | warning                  | A file in the repo that `sources` cites, changed beyond its layout and where its named imports come from or a rename with no change, in a commit outside the history of the record's re-stamps and sign-offs.                                              |
-| T008 | `source-gone`      | error                    | A file in the repo that `sources` cites, which git history has but the working tree doesn't, naming the new path when git renamed it with no change, or a module's with none but its layout and where its imports come from.                               |
+| Code | Rule               | Severity                 | Finds                                                                                                                                                                                                                                                                    |
+| ---- | ------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| T001 | `draft`            | info, or as `okf.drafts` | A record still `status: draft`; one re-stamped since a sign-off names it, and says whether its text changed since the base branch, naming the cited sources the branch changed when it didn't, and quotes the reason it was re-stamped with, such as the merge driver's. |
+| T002 | `verified-draft`   | warning                  | A `status: draft` record with a current sign-off, which `okf verify` would have set `stable`.                                                                                                                                                                            |
+| T003 | `generated-ahead`  | warning                  | A `generated.at` later than now, as a wrong time zone writes it, which no sign-off made now passes.                                                                                                                                                                      |
+| T004 | `verified-ahead`   | warning                  | A `verified[].at` later than now, which would hide every change until then.                                                                                                                                                                                              |
+| T005 | `self-verified`    | warning                  | A current sign-off by the actor in `generated.by`, so no one else has checked the record.                                                                                                                                                                                |
+| T006 | `unstamped-change` | error                    | A body changed since the base branch under a sign-off the base already held that still counts.                                                                                                                                                                           |
+| T007 | `source-changed`   | info                     | A file in the repo that `sources` cites, changed beyond its layout and where its named imports come from or a rename with no change, in a commit outside the history of the record's re-stamps and sign-offs; `okf verify` signs the record off again.                   |
+| T008 | `source-gone`      | error                    | A file in the repo that `sources` cites, which git history has but the working tree doesn't, naming the new path when git renamed it with no change, or a module's with none but its layout and where its imports come from.                                             |
 
 ### 🏠 House rules
 
@@ -1301,7 +1302,7 @@ pnpm okf format --changed
 
 - **It fixes only what `okf check` reported**, so `okf.rules` and `okf.exclude` decide what it touches.
   - Under `--changed`, it fixes the files the branch changed, the indexes that list them, and the records reported for citing a changed file.
-  - It fixes a record with a `T007` finding too, and once the fix is committed the warning stays, since only a re-stamp or a sign-off counts as the record having seen its sources.
+  - It fixes a record with a `T007` finding too, and once the fix is committed the finding stays, since only a re-stamp or a sign-off counts as the record having seen its sources.
   - It stays before the fix is committed, too: an uncommitted fix leaves `generated` and `verified` as they were, so an uncommitted change to the source still counts.
   - An index fix writes the index as `okf index` would, so its other stale lines and its tag index are synced too.
 - **It never edits `generated` or `verified`**, and commits nothing.
@@ -1341,13 +1342,16 @@ pnpm okf format --changed
 The Markdown files in the bundles that `okf.bundles` lists in `package.json` are [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) records. okf-tools follows OKF v0.3; `okf migrate` moves a v0.1 or v0.2 bundle to it.
 
 - **Start a new record with `okf new <record> --type <type> --by <producer>/<version>`**, such as `--by claude-code/2.1.316`, which writes it as `status: draft` with `generated` stamped from the clock, and lists it in its index; then write its body.
-- **List in `sources` each repo file or folder a record was written from**, with `resource` relative to the record's folder, such as `../../src/git.ts`, and footnote each claim it rests on with a footnote whose label is the source's `id`, such as `[^git]`, so `okf check` warns when a cited file changes after the record was written or signed off.
-  - Cite files, or a folder only when the record covers all of it, and leave out a file nearly every change touches, such as `package.json`, which would warn on every release.
+- **List in `sources` each repo file or folder a record was written from**, with `resource` relative to the record's folder, such as `../../src/git.ts`, and footnote each claim it rests on with a footnote whose label is the source's `id`, such as `[^git]`, so `okf check` notes when a cited file changes after the record was written or signed off.
+  - Cite files, or a folder only when the record covers all of it, and leave out a file nearly every change touches, such as `package.json`, which would flag the record on every release.
 - **When you edit a record, other than an edit that changes only its `tags`, the order of its `sources`, the order of its top-level keys, a path in one of its `sources` entries, in the `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, or several of these, re-stamp it with `okf touch <record>... --by <producer>/<version> --draft`**, which sets `generated` from the clock and a `stable` one back to `status: draft`, keeping its `verified` entry, so it shows as changed until it's signed off again.
   - A reorder of `sources` keeps `generated` and `status`, since a footnote cites its source by `id`, so the order changes no claim. Adding, removing, or editing an entry is re-stamped as usual.
   - A reorder of the top-level keys, such as `okf format` makes under the `key-order` house rule, keeps them too, since a key means the same wherever it sits.
   - A path in `sources` that follows its file's rename with no change keeps them too, since the file says what it said, and so does one that follows a JavaScript or TypeScript module moved with no change but its layout and where its imports come from; `okf format` writes it when `okf check` reports `T008` with the new path, in the entry's `resource` and wherever its `title` names the old path whole, and when `T008` says to cite it by hand, change only that path, in both. A rename with any other change is re-stamped as usual.
   - Never type `generated.at` by hand; a wrong time makes a record look changed, or not.
+- **When only a file a record cites changed, don't re-stamp the record**, since its text didn't change. Check it still holds against the file.
+  - If it does, leave it, and tell the person it needs signing off again: `okf check` notes it as `T007`, and `okf verify` signs it off again.
+  - If it no longer does, edit it and re-stamp it, as above.
 - **Never add or change a `verified` entry yourself.** Signing a record off is the person's call.
 - **Verify only when the person asks you to**, with `okf verify --yes <record>...`, naming the files they approved.
   - Pass `--changed` instead only when they asked for every changed record.
@@ -1542,7 +1546,7 @@ import {
 } from "@jjloneman/okf-tools";
 ```
 
-- **`signOffRecord` is the sign-off `okf verify` makes**: `verifyRecord`'s edits, then the reason `okf touch --reason` gave, `x-okf-restamp-reason`, taken out.
+- **`signOffRecord` is the sign-off `okf verify` makes**: `verifyRecord`'s edits, then the reason a re-stamp gave, `x-okf-restamp-reason`, taken out.
   - `verifyRecord` edits only `status` and `verified`, leaving the reason in place, so call `signOffRecord` to sign a record off.
   - `findSignOffProblem` says why it would refuse a record.
 - **`verifyRecord` takes an optional `style`**, one of `ENTRY_STYLES` (`match`, `inline`, `block`), as `okf.style` describes, `match` when not given.

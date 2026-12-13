@@ -2,8 +2,8 @@
  * Writes top-level frontmatter fields that each hold one value, in place, as
  * `verifyRecord` edits `verified`: `status` and `superseded_by` for
  * `okf deprecate`, `stale_after` for `okf verify --stale-in`, and
- * `x-okf-restamp-reason` for `okf touch --reason`, which `removeField` takes
- * out again on a sign-off.
+ * `x-okf-restamp-reason` for the merge driver's re-stamp, which
+ * `removeField` takes out again on a sign-off.
  *
  * - Edits replace only the characters they change, at the positions the
  *   parser reports, and the result is checked to mean the original plus the

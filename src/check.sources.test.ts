@@ -107,7 +107,7 @@ describe("runCheck on cited sources", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     const location = String.raw`^kb\/a\.md:4:`;
-    const rule = String.raw` warning T007 source-changed:`;
+    const rule = String.raw` info T007 source-changed:`;
     const source = String.raw` source \.\.\/src\/a\.ts`;
     const commit = String.raw` changed in [\da-f]+, at `;
 
@@ -115,7 +115,7 @@ describe("runCheck on cited sources", () => {
       expect.stringMatching(
         new RegExp(String.raw`${location}${rule}${source}${commit}`, "u")
       ),
-      "3 files checked: 0 errors, 1 warning, 0 info.",
+      "3 files checked: 0 errors, 0 warnings, 1 info.",
     ]);
   });
 
@@ -160,7 +160,7 @@ describe("runCheck on cited sources", () => {
     // Then - the change after the sign-off still warns, naming the sign-off
     // and not the revocation as what the record last saw
     const location = String.raw`^kb\/a\.md:\d+:`;
-    const rule = String.raw` warning T007 source-changed:`;
+    const rule = String.raw` info T007 source-changed:`;
     const source = String.raw` source \.\.\/src\/a\.ts`;
     const commit = String.raw` changed in [\da-f]+, at [^,]+,`;
     const absent = String.raw` which isn't in the history`;
@@ -412,7 +412,7 @@ describe("runCheck on cited sources", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     const location = String.raw`^kb\/b\.md:6:`;
-    const rule = String.raw` warning T007 source-changed:`;
+    const rule = String.raw` info T007 source-changed:`;
     const source = String.raw` source \.\.\/src\/a\.ts`;
     const commit = String.raw` changed in [\da-f]+, at .+,`;
     const absent = String.raw` which isn't in the history`;
@@ -426,7 +426,7 @@ describe("runCheck on cited sources", () => {
           "u"
         )
       ),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
+      "2 files checked: 0 errors, 0 warnings, 1 info.",
     ]);
   });
 
@@ -501,14 +501,16 @@ describe("runCheck on cited sources", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     const location = String.raw`^kb\/a\.md:4:`;
-    const rule = String.raw` warning T007 source-changed:`;
+    const rule = String.raw` info T007 source-changed:`;
     const source = String.raw` source \.\.\/src\/lib\/a\.ts`;
     const commit = String.raw` changed in [0-9a-f]{7,}, at .+,`;
     const absent = String.raw` which isn't in the history`;
     const stamp = String.raw` of the record's last re-stamp or sign-off,`;
     const hash = String.raw` [0-9a-f]{7,};`;
     const advice = String.raw` check the record still holds,`;
-    const restamp = String.raw` then re-stamp generated with okf touch$`;
+    const verify = String.raw` then verify it again with okf verify,`;
+    const restamp = String.raw` or edit it and re-stamp it if it no longer`;
+    const end = String.raw` does$`;
 
     expect(infos).toStrictEqual([
       expect.stringMatching(
@@ -522,12 +524,14 @@ describe("runCheck on cited sources", () => {
             stamp,
             hash,
             advice,
+            verify,
             restamp,
+            end,
           ].join(""),
           "u"
         )
       ),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
+      "2 files checked: 0 errors, 0 warnings, 1 info.",
     ]);
   });
 
@@ -560,9 +564,9 @@ describe("runCheck on cited sources", () => {
 
     // Then - both citing records are checked, and the untouched one isn't
     expect(infos).toStrictEqual([
-      expect.stringMatching(/^kb\/a\.md:4: warning T007 source-changed: /u),
+      expect.stringMatching(/^kb\/a\.md:4: info T007 source-changed: /u),
       expect.stringMatching(/^kb\/b\.md:3: warning T003 generated-ahead: /u),
-      "2 files checked: 0 errors, 2 warnings, 0 info.",
+      "2 files checked: 0 errors, 1 warning, 1 info.",
     ]);
   });
 
@@ -588,7 +592,7 @@ describe("runCheck on cited sources", () => {
     ]);
 
     expect(infos).toContainEqual(
-      expect.stringMatching(/^kb\/a\.md:4: warning T007 source-changed: /u)
+      expect.stringMatching(/^kb\/a\.md:4: info T007 source-changed: /u)
     );
   });
 

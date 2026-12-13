@@ -24,9 +24,11 @@ import {
 } from "./apply.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { toPathKey } from "./git.ts";
+import { toTerminalLine } from "./output.ts";
 import { type Candidate, describeState, needsSignOff } from "./records.ts";
 import { listBundleChanges, loadCandidates } from "./repo.ts";
 import { describeSignOffDiff, readSignOffDiff } from "./sign-off-diff.ts";
+import { markSourceChanges, readSourceChangesOrSay } from "./source-changes.ts";
 
 /**
  * Ctrl-D's byte, which clack doesn't treat as a cancel.
@@ -87,12 +89,21 @@ export async function runInteractive(context: RunContext): Promise<ExitCode> {
     return EXIT_CODES.failure;
   }
 
-  const { candidates: all, skipped } = loaded.value;
+  const { skipped } = loaded.value;
   const hasSkipped = skipped.length > 0;
 
   for (const { reason } of skipped) {
     log.warn(`Skipping ${reason}`);
   }
+
+  const sources = readSourceChangesOrSay({
+    context,
+    say: log.warn,
+  });
+  const all = markSourceChanges({
+    candidates: loaded.value.candidates,
+    changes: sources.changes,
+  });
 
   if (all.length === 0) {
     cancel(describeAllSkipped(skipped.length));
@@ -102,6 +113,7 @@ export async function runInteractive(context: RunContext): Promise<ExitCode> {
 
   // git's spelling of a name can differ from the disk's in Unicode form.
   const changedKeys = new Set([...paths].map(toPathKey));
+  const citingKeys = new Set(sources.citingPaths.map(toPathKey));
   const isChanged = ({
     filePath,
   }: {
@@ -109,7 +121,19 @@ export async function runInteractive(context: RunContext): Promise<ExitCode> {
     filePath: string;
   }): boolean => changedKeys.has(toPathKey(filePath));
 
-  const changed = all.filter(isChanged);
+  /*
+   * A signed-off record that cites a path the branch changed counts as
+   * changed too, so its sign-off can be renewed.
+   *
+   * - A draft the branch didn't touch stays out, as before, so the branch
+   *   never offers it a first sign-off.
+   */
+  const changed = all.filter(
+    (candidate) =>
+      isChanged(candidate) ||
+      (candidate.state === "verified" &&
+        citingKeys.has(toPathKey(candidate.filePath)))
+  );
   const shown = await chooseScope({
     all,
     changed,
@@ -329,7 +353,8 @@ function reportOutcome(params: {
 
 /**
  * Show what changed in each chosen record since the signer's last sign-off,
- * or the whole record when no commit shows that.
+ * or the whole record when no commit shows that, after what changed in the
+ * files it cites.
  *
  * - A diff git can't produce is a warning, not a failure, since the person
  *   can still read the record before confirming.
@@ -346,8 +371,14 @@ function showSignOffDiffs(params: {
 }): void {
   const { repoRoot, selected, verifiedBy } = params;
 
-  for (const { filePath, text } of selected) {
+  for (const { filePath, sourceChanges = [], text } of selected) {
     const diff = readSignOffDiff({ filePath, repoRoot, text, verifiedBy });
+
+    // A record signed off again for a cited file's change has no diff of
+    // its own, so what changed under it is shown first.
+    for (const change of sourceChanges) {
+      log.warn(toTerminalLine(`${filePath}: ${change}`));
+    }
 
     if (!diff.isOk) {
       log.warn(`Can't show what changed: ${diff.reason}`);

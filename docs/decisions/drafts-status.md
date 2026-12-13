@@ -37,8 +37,8 @@ sources:
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:55Z }
-verified: { by: human:jjloneman, at: 2026-12-13T02:34:24Z }
+generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:14Z }
+verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait
@@ -82,7 +82,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 - A caller of `okf-check.yml` grants `statuses: write`, as of [#329] beside `contents: read` and `pull-requests: write`, and as of [#338] with `review-comments` or without, and a caller of `okf-sign-off.yml` grants `pull-requests: write` and `statuses: write`, both breaking changes.
 - The status blocks nothing until a ruleset requires `OKF drafts` from GitHub Actions; this repo's ruleset lists it as of [#329], applied once 0.5.0 is on npm, since `sign-off.yml` runs the released okf, which can't clear a draft from GitHub before then.
 - **A pull request from a fork never gets the status**, since the comments job runs only on a same-repo pull request[^okf-check-yml] and a fork's token can't post a status, so a ruleset that requires it blocks every pull request from a fork. The owner chose on [#350], on 2026-12-11, to document that, as on [#302] for the comment: the README says to require it only where no fork opens pull requests or a maintainer moves each one into a branch of the repo.
-  - **Rejected:** a `pull_request_target` job that posts the status from the changed paths alone, running the default branch's code. Here it passes only a fork's pull request that changes no record and no file a record cites, since this repo's CI runs `okf check --strict`, where a cited file's change needs its record re-stamped, and as of 2026-12-11 records cite 168 of the 197 non-test files under `src/`, `.github/` and `scripts/`; any other still needs moving in, and the job would hold a write token on an event a fork opens.
+  - **Rejected:** a `pull_request_target` job that posts the status from the changed paths alone, running the default branch's code. Here it passes only a fork's pull request that changes no record and no file a record cites, since this repo's CI ran `okf check --strict`, where until [#366] a cited file's change needed its record re-stamped, and as of 2026-12-11 records cite 168 of the 197 non-test files under `src/`, `.github/` and `scripts/`; any other still needs moving in, and the job would hold a write token on an event a fork opens.
   - **Rejected:** a `workflow_run` job that posts from the fork run's drafts file, since that run uses the fork's own copy of the workflow, so the fork could write a file with no drafts in it.
   - **Rejected:** no longer requiring the status in this repo, which would give up the merge gate on every pull request so far, none from a fork, for forks that haven't come.
 - A record cut from the comment for length has no line, so a `left` on it is lost on the run after the cut, and it waits again, failing safe; that takes hundreds of drafts.
@@ -103,6 +103,7 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 - [#338] — the comments job declaring `statuses: write` itself, so every caller grants it.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the comments job's permissions.
 - [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md) — the comment it counts.
+- [#366] — `T007` as a notice, so a cited file's change no longer fails `okf check --strict`.
 
 [^drafts-status]: `src/drafts-status.ts`, the count and the status's words.
 
@@ -131,3 +132,4 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 [#338]: https://github.com/jjloneman/okf-tools/issues/338
 [#350]: https://github.com/jjloneman/okf-tools/issues/350
 [#364]: https://github.com/jjloneman/okf-tools/issues/364
+[#366]: https://github.com/jjloneman/okf-tools/issues/366

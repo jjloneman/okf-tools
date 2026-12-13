@@ -431,8 +431,10 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       // Then - why, and the record as it was
       expect(code).toBe(1);
 
-      expect(errors[0]).toMatch(
-        prefixed(/Couldn't read git status for docs\/decisions\/a\.md: /u)
+      expect(errors).toContainEqual(
+        expect.stringMatching(
+          prefixed(/Couldn't read git status for docs\/decisions\/a\.md: /u)
+        )
       );
     });
 
@@ -539,22 +541,27 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         args: ["--no-commit", "docs/decisions/a.md"],
         code: 0,
         description: "a run that doesn't commit",
+        said: [],
       },
       {
         args: ["docs/decisions/b.md"],
         code: 2,
         description: "a run with nothing to verify",
+        said: [
+          "Couldn't tell which records' cited files changed: Couldn't list the files git tracks: fatal: .git/index: index file smaller than expected",
+        ],
       },
-    ])("$description never needs git status", async ({ args, code }) => {
+    ])("$description never needs git status", async ({ args, code, said }) => {
       // Given - an index git can't read
       repo.write(".git/index", "garbage\n");
 
       // When - verifying named records
       const exitCode = await runIn(["--yes", ...args]);
 
-      // Then - the run ends as it would with a working index
+      // Then - the run ends as it would with a working index, saying it
+      // couldn't read the cited files of a record already signed off
       expect({ errors, exitCode }).toStrictEqual({
-        errors: [],
+        errors: said.map((line) => `${invocation.prefix} ${line}`),
         exitCode: code,
       });
     });

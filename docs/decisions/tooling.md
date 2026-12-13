@@ -23,8 +23,8 @@ sources:
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
-verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
+verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 
 # How the repo's own checks catch problems before CI
@@ -43,8 +43,7 @@ As of 2026-11-28:
 - **`pnpm check` ends with `pnpm okf:check`**, which runs `okf check --strict` on `okf.bundles`, both bundles, as CI's `📚 Decision records` job does.[^ci-workflow]
   - Locally it compares against `origin/HEAD`, as [What a record counts as changed against](base-ref.md) says, where CI first points `origin/HEAD` at the pull request's base, so a stale local `origin/HEAD` can judge a different base.
   - It runs last, after `lint:fix` and `format` have rewritten what they will, so it judges the files as they'll be committed.
-  - A warning fails it under `--strict`, so a record left unstamped after a file it cites changed fails as `T007` before the push, as tried on 2026-11-28 by appending a line to `vitest.config.ts`.
-  - Uncommitted changes to a cited file count too, so it fails before the code commit until the records citing that file are re-stamped; an `okf touch` clears it, and the re-stamp can stay uncommitted until a commit of its own, as this repo's PRs make it.
+  - A warning fails it under `--strict`. A record whose cited file changed shows as `T007`, a notice since [#366], so it doesn't fail: the record is left as it is, never re-stamped for that, and named for the owner to sign off again with `okf verify`.
   - **Rejected:** running it in the pre-commit hook, which would refuse every commit until then, a work-in-progress commit included, while `pnpm check` runs only when asked.
   - **Rejected:** `okf check --changed`, which CI doesn't pass, so a finding on a record the branch didn't touch would still show first in CI.
 - **`eslint-plugin-jsdoc`'s `require-jsdoc` fails a missing doc comment**[^eslint-config] on every export, every function declaration, every top-level `const` and `let`, and every property of a type, a named `type` alias's or an inline literal's, such as a function's object parameter, a return type, or a type argument like `Outcome<{ … }>`, as AGENTS.md's "TSDoc every export, and give every property of a named type its own doc comment" asks.
@@ -86,6 +85,7 @@ As of 2026-11-28:
 - [Issue #172][#172], whose session met one too
 - [Issue #177][#177], whose session met one too, and whose review found an undocumented object parameter
 - [Issue #191][#191], which added a doc comment on every top-level `const` and `let`
+- [#366] — `T007` as a notice, so a cited file's change no longer fails `pnpm okf:check`.
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
@@ -106,3 +106,4 @@ As of 2026-11-28:
 [#172]: https://github.com/jjloneman/okf-tools/issues/172
 [#177]: https://github.com/jjloneman/okf-tools/issues/177
 [#191]: https://github.com/jjloneman/okf-tools/issues/191
+[#366]: https://github.com/jjloneman/okf-tools/issues/366

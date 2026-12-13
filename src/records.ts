@@ -24,6 +24,16 @@ export type Candidate = {
   filePath: string;
 
   /**
+   * What changed in the files the record cites since its last re-stamp or
+   * sign-off, one line per file, as `T007` reports it, so a record whose
+   * sign-off is current still needs one again; absent when nothing did, or
+   * when the run didn't look.
+   *
+   * @example ["source ../src/a.ts changed in 1b0764c, at 2026-12-13T02:07:32Z"]
+   */
+  sourceChanges?: readonly string[];
+
+  /**
    * Whether the record still needs a sign-off.
    *
    * @example "unverified"
@@ -145,15 +155,24 @@ export function describeState(candidate: Candidate): string {
   const hints: Record<RecordState, string> = {
     changed: "changed since you verified it",
     unverified: describeStatus(candidate),
-    verified: "already verified, unchanged",
+    verified:
+      candidate.sourceChanges === undefined
+        ? "already verified, unchanged"
+        : "a file it cites changed since its last sign-off",
   };
 
   return hints[candidate.state];
 }
 
-/** Whether a record still needs a sign-off from the actor it was read for. */
+/**
+ * Whether a record still needs a sign-off from the actor it was read for:
+ * one that isn't current, or a current one older than a change to a file
+ * the record cites.
+ */
 export function needsSignOff(candidate: Candidate): boolean {
-  return candidate.state !== "verified";
+  return (
+    candidate.state !== "verified" || candidate.sourceChanges !== undefined
+  );
 }
 
 /**

@@ -36,7 +36,7 @@ describe("T007 source-changed", () => {
 
     // Then - a warning on the resource's line, naming the newest commit
     expect(hits).toStrictEqual([
-      "5: warning source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then re-stamp generated with okf touch",
+      "5: info source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
     ]);
   });
 
@@ -68,7 +68,7 @@ describe("T007 source-changed", () => {
 
     // Then - only the other file warns
     expect(hits).toStrictEqual([
-      "6: warning source ../../src/b.ts changed in bbbbbbb, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then re-stamp generated with okf touch",
+      "6: info source ../../src/b.ts changed in bbbbbbb, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
     ]);
   });
 
@@ -115,7 +115,7 @@ describe("T007 source-changed", () => {
 
     // Then - a warning that says so
     expect(hits).toStrictEqual([
-      "4: warning source /refs/a.md has uncommitted changes since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then re-stamp generated with okf touch",
+      "4: info source /refs/a.md has uncommitted changes since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
     ]);
   });
 
@@ -204,13 +204,13 @@ describe("T007 source-changed", () => {
     {
       description: "uncommitted changes",
       expected:
-        "4: warning source ../../src/a.ts has uncommitted changes since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then re-stamp generated with okf touch",
+        "4: info source ../../src/a.ts has uncommitted changes since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
       source: { at: toSeconds("2026-10-06T00:00:00Z"), commit: undefined },
     },
     {
       description: "a commit missing from the record's history",
       expected:
-        "4: warning source ../../src/a.ts changed in aaaaaaa, at 2026-09-20T00:00:00Z, which isn't in the history of the record's last re-stamp or sign-off, rrrrrrr; check the record still holds, then re-stamp generated with okf touch",
+        "4: info source ../../src/a.ts changed in aaaaaaa, at 2026-09-20T00:00:00Z, which isn't in the history of the record's last re-stamp or sign-off, rrrrrrr; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
       source: { at: toSeconds("2026-09-20T00:00:00Z"), commit: commit("a") },
     },
   ])(
@@ -251,14 +251,14 @@ describe("T007 source-changed", () => {
       at: "2026-09-15T00:00:00Z",
       description: "made before the record was written",
       expected:
-        "4: warning source ../../src/a.ts changed in aaaaaaa, at 2026-09-15T00:00:00Z, which isn't in the history of the record's last re-stamp or sign-off, rrrrrrr; check the record still holds, then re-stamp generated with okf touch",
+        "4: info source ../../src/a.ts changed in aaaaaaa, at 2026-09-15T00:00:00Z, which isn't in the history of the record's last re-stamp or sign-off, rrrrrrr; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
       record: [{ at: toSeconds(GENERATED_AT), commit: commit("r") }],
     },
     {
       at: "2026-10-05T00:00:00Z",
       description: "made after an uncommitted re-stamp's time",
       expected:
-        "4: warning source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T00:00:00Z, which isn't in the history of the record's last re-stamp or sign-off, rrrrrrr; check the record still holds, then re-stamp generated with okf touch",
+        "4: info source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T00:00:00Z, which isn't in the history of the record's last re-stamp or sign-off, rrrrrrr; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
       record: [
         { at: toSeconds("2026-10-06T00:00:00Z"), commit: undefined },
         { at: toSeconds("2026-09-01T00:00:00Z"), commit: commit("r") },
@@ -359,7 +359,7 @@ describe("T007 source-changed", () => {
 
     // Then - the change still warns, against the sign-off
     expect(hits).toStrictEqual([
-      "5: warning source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T00:00:00Z, since the record was last written or signed off, at 2026-10-02T00:00:00Z; check the record still holds, then re-stamp generated with okf touch",
+      "5: info source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T00:00:00Z, since the record was last written or signed off, at 2026-10-02T00:00:00Z; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
     ]);
   });
 
@@ -386,7 +386,7 @@ describe("T007 source-changed", () => {
 
     // Then - the change still warns, against generated.at
     expect(hits).toStrictEqual([
-      "4: warning source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T00:00:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then re-stamp generated with okf touch",
+      "4: info source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T00:00:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
     ]);
   });
 

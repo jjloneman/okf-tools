@@ -265,13 +265,13 @@ describe("runCheck --fix", () => {
 
     expect(infos).toStrictEqual([
       "Fixed kb/a.md.",
-      expect.stringMatching(/^kb\/a\.md:5: warning T007 source-changed: /u),
-      "1 file checked: 0 errors, 1 warning, 0 info.",
+      expect.stringMatching(/^kb\/a\.md:5: info T007 source-changed: /u),
+      "1 file checked: 0 errors, 0 warnings, 1 info.",
     ]);
   });
 
   const location = String.raw`^kb\/a\.md:5:`;
-  const rule = String.raw` warning T007 source-changed:`;
+  const rule = String.raw` info T007 source-changed:`;
   const change = String.raw` source \.\.\/src\/a\.ts has uncommitted changes `;
 
   test.each([
@@ -281,7 +281,7 @@ describe("runCheck --fix", () => {
         expect.stringMatching(
           new RegExp(String.raw`${location}${rule}${change}`, "u")
         ),
-        "2 files checked: 0 errors, 1 warning, 0 info.",
+        "2 files checked: 0 errors, 0 warnings, 1 info.",
       ],
       generatedAt: "2026-10-01T15:00:00Z",
     },
@@ -367,8 +367,8 @@ describe("runCheck --fix", () => {
     // Then - the warning while the fix is uncommitted and after its commit,
     // since neither re-stamps the record
     const expected = [
-      expect.stringMatching(/^kb\/a\.md:5: warning T007 source-changed: /u),
-      "2 files checked: 0 errors, 1 warning, 0 info.",
+      expect.stringMatching(/^kb\/a\.md:5: info T007 source-changed: /u),
+      "2 files checked: 0 errors, 0 warnings, 1 info.",
     ];
 
     expect(dirtyCode).toBe(EXIT_CODES.ok);

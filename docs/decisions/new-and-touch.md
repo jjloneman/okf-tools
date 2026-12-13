@@ -29,6 +29,12 @@ sources:
   - id: new-record
     resource: ../../src/new-record.ts
     title: src/new-record.ts, the okf new command
+  - id: okf-spec
+    resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
+    title: Open Knowledge Format specification, v0.3
+  - id: options-touch
+    resource: ../../src/options/touch.ts
+    title: src/options/touch.ts, okf touch's options and usage
   - id: records
     resource: ../../src/records.ts
     title: src/records.ts, the sign-off edits
@@ -36,8 +42,8 @@ sources:
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:11Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
+verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 
 # How okf new and okf touch stamp generated
@@ -57,11 +63,11 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - **`okf touch <record>... --by <producer>`**[^frontmatter-touch] re-stamps `generated.by` and `generated.at` in place, with the same position-based edits and refusals as `okf verify`, adding either key, or `generated` after `status`, when missing.
   - `--draft` sets a `stable` record back to `status: draft`, only when asked, as the issue says; any other status is kept.
   - It writes nothing when any named record refuses.[^touch]
-- **`okf touch --reason "<why>"` says why a record was re-stamped**, as #161 asked, for a re-stamp whose text didn't change, which no cited source the branch changed explains: it writes `x-okf-restamp-reason: <why>` at the end of the frontmatter, taking out any old one's line first, and `okf check`'s `T001` quotes it (see [How okf check judges whether a sign-off still holds](trust-rules.md)).[^frontmatter-touch]
+- **`x-okf-restamp-reason` says why a record was re-stamped**, as [#161] asked, for a re-stamp whose text didn't change, which no cited source the branch changed explains: the re-stamp writes `x-okf-restamp-reason: <why>` at the end of the frontmatter, taking out any old one's line first, and `okf check`'s `T001` quotes it (see [How okf check judges whether a sign-off still holds](trust-rules.md)).[^frontmatter-touch] As of [#366], only the merge driver writes one, for a record whose only conflict was its stamps (see [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)).
   - The key is an `x-` key, which the spec leaves to producers, since the spec defines no field for it, so no other OKF tool reads it.
   - `okf verify` takes it out on sign-off, with its whole line, so an old reason never outlives the review it was written for.[^records] The library exports that sign-off as `signOffRecord` (see [What the library accepts, and how it refuses](library.md)).[^frontmatter-sign-off] It refuses a record where it can't take the line out alone, such as a reason in a flow mapping, as it refuses any other layout it can't edit safely.[^frontmatter-fields]
-  - `okf touch` without `--reason`, and `okf deprecate`, take out any reason an earlier re-stamp wrote, since a reason explains only the stamp it came with.
-  - The reason must be one line, and not blank.
+  - `okf touch` and `okf deprecate` take out any reason an earlier re-stamp wrote, since a reason explains only the stamp it came with.
+  - **Removed, in [#366]:** `okf touch --reason "<why>"`, which wrote one by hand, chiefly to say a record still held after a file it cites changed. Re-stamping that record goes against OKF v0.3 §5.2[^okf-spec], where `generated.at` is "the time of the last meaningful change to the content" and a person "can confirm facts again without a new generation", so `okf verify` signs it off again instead, and `okf touch` refuses `--reason` with a usage error that says so.[^options-touch]
   - **Rejected:** writing it after `generated`, which it explains. The `key-order` house rule puts a key it doesn't list after every one it does, so a repo that lists `verified` would get a finding after every re-stamp with a reason.
   - **Rejected:** the re-stamp's commit message, read from the record's last stamp commit. An uncommitted re-stamp has no commit yet, so `okf check`, a pre-commit hook and okf-check's comment on the pull request couldn't show it, and a squash merge folds it into the pull request's message.
   - **Rejected:** keeping a reason through later re-stamps until a sign-off. A later re-stamp is for a later change, which the old reason may not explain, and a reviewer would read it as this stamp's.
@@ -82,6 +88,8 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - **A path in `sources` that follows its file's rename with no change isn't re-stamped either** ([#242]): the agent rules and the `okf-record` skill name it beside the reorders, since the file at the new path holds what the record last saw at the old one. `okf format` writes it when `okf check` reports `T008` with the new path, per [What okf check --fix fixes, and how it writes](fixes.md), with the old path where its entry's `title` names it whole, as of 2026-12-09 ([#265]), and `T007` skips the new path, per [How okf check judges whether a sign-off still holds](trust-rules.md).
   - A path that follows a JavaScript or TypeScript module moved with no change but where its imports come from isn't re-stamped either, as of 2026-12-09 ([#263]): `okf check` follows it only when the module, with its named imports taken out, is the old one, every import naming the same file, so it says what it said, per [How okf check judges whether a sign-off still holds](trust-rules.md).
   - A rename with any other change is re-stamped as before, since the file no longer says what the record was checked against.
+- **A record whose cited file changed isn't re-stamped for that** ([#366]): its text is as it was, so its `generated.at` stays, and the agent rules, the `okf-record` skill and `okf touch --help` say to check it still holds and leave it for `okf verify` to sign off again, or to edit it and re-stamp it when it no longer holds (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
+  - **Rejected:** re-stamping it to say it still holds, as the rules said before [#366]. It sent a signed-off record back to draft with no change to read, and dated a content change that never happened.
 
 ## Why
 
@@ -100,11 +108,13 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [Issue #150][#150], where the `sources` sort was decided, and [issue #155][#155], which named its exception in the guidance
 - [Issue #157][#157], which named the key-order exception
 - [Issue #161][#161], where `okf touch --reason` and its `x-` key were decided
+- [#366], which removed `okf touch --reason` and stopped re-stamping a record for a cited file's change
 - [#242], which named the exception for a `sources` path that follows its file's rename
 - [#263], which widened it to a module moved with only its imports changed
 - [#265], which widened it to the same path in the entry's `title`
 - [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
+- [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
 - [How a record's tags are laid out](tags-layout.md)
 - [What the library accepts, and how it refuses](library.md)
 - [How okf index keeps an index.md in step with its records](index-sync.md)
@@ -125,6 +135,10 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 
 [^frontmatter-fields]: `src/frontmatter/fields.ts`, which writes and takes out top-level fields.
 
+[^okf-spec]: The OKF v0.3 text okf-tools follows.
+
+[^options-touch]: `src/options/touch.ts`, `okf touch`'s options and usage.
+
 [#54]: https://github.com/jjloneman/okf-tools/issues/54
 [#66]: https://github.com/jjloneman/okf-tools/issues/66
 [#150]: https://github.com/jjloneman/okf-tools/issues/150
@@ -135,3 +149,4 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [#263]: https://github.com/jjloneman/okf-tools/issues/263
 [#265]: https://github.com/jjloneman/okf-tools/issues/265
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
+[#366]: https://github.com/jjloneman/okf-tools/issues/366

@@ -429,7 +429,7 @@ function planStampMerge(params: {
 }
 
 /**
- * Re-stamp a merged record as `okf touch --draft --reason` would, as
+ * Re-stamp a merged record as `okf touch --draft` would, with a reason, as
  * `okf-tools/<version>`, from the clock.
  */
 function restamp(text: string): Outcome<string> {
