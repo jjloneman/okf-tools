@@ -60,7 +60,7 @@ const UNSAFE_BARE = /[\s"#%():<>?[\\\]`]/gu;
 
 /**
  * The characters a link target can't hold as they are inside `<…>`, which
- * keeps the rest as written, `:` included, as outside it.
+ * keeps the rest as written; `:` is one of them, as it is outside.
  */
 const UNSAFE_ANGLED = /[\s#%:<>?]/gu;
 
