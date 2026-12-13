@@ -1,20 +1,21 @@
 /*
  * `okf mv`: moves a record within its bundle, rewrites every link to it in
  * the bundles and its own links when it changes folders, syncs the indexes
- * that list it, and re-stamps each record whose text changed, all or nothing,
- * committing nothing; under `--dry-run` it prints the edits as diffs and
- * writes nothing.
+ * that list it, all or nothing, committing nothing; under `--dry-run` it
+ * prints the edits as diffs and writes nothing.
+ *
+ * - It re-stamps nothing: each edit it makes to a record is a link repair,
+ *   which OKF v0.3 §5.2 says keeps `generated.at`, and `T006` passes.
  */
 import { lstatSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 
 import type { MvOptions } from "./options/mv.ts";
 import type { Outcome } from "./outcome.ts";
+import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { describeBadActor, isActor } from "./actor.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
-import { touchRecord } from "./frontmatter/touch.ts";
 import { listIndexPaths, readWorkingPaths } from "./git-paths.ts";
 import { describeGitFailure, runGit } from "./git.ts";
 import { findHeldIndexes, NO_SIGNER } from "./index-command.ts";
@@ -23,11 +24,9 @@ import { compareVersions, readDeclaredVersion } from "./migrate-index.ts";
 import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
 import { planMoveEdits } from "./mv-plan.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import { currentTimestamp, type RecordEdit } from "./records.ts";
 import {
   findOwningBundle,
   isDirectory,
-  isRecordName,
   matchExcluded,
   resolveRecordPaths,
   toRepoPath,
@@ -73,9 +72,8 @@ const RELATIVE_PATHS_VERSION = "0.3";
  * Run `okf mv`: move one record, rewriting the links to it, or write nothing
  * when anything refuses.
  *
- * - Exits `1` when `--by` isn't an actor, the record or the destination
- *   isn't one `okf mv` takes, a file refuses its rewrite, or the move or a
- *   write fails.
+ * - Exits `1` when the record or the destination isn't one `okf mv`
+ *   takes, a file refuses its rewrite, or the move or a write fails.
  */
 export function runMv(params: {
   /**
@@ -88,18 +86,12 @@ export function runMv(params: {
   /**
    * The flags and paths the command was given.
    *
-   * @example `{ by: "claude-code/claude-opus-5-5", … }`
+   * @example `{ from: "docs/decisions/a.md", … }`
    */
   options: MvOptions;
 }): ExitCode {
   const { context, options } = params;
   const { output } = context;
-
-  if (!isActor(options.by)) {
-    output.error(describeBadActor(options.by));
-
-    return EXIT_CODES.failure;
-  }
 
   const prepared = prepareMove({ context, options });
 
@@ -295,8 +287,8 @@ function listOutsideLinks(
 }
 
 /**
- * Plan the move: each file's rewritten text, each index synced, and each
- * record whose text changed re-stamped, writing nothing.
+ * Plan the move: each file's rewritten text and each index synced, writing
+ * nothing.
  */
 function planMove(params: {
   /**
@@ -308,11 +300,8 @@ function planMove(params: {
 
   /** The move, resolved. @example `{ from: "docs/decisions/a.md", … }` */
   move: Move;
-
-  /** The flags the command was given. @example `{ shouldDraft: true, … }` */
-  options: MvOptions;
 }): Outcome<MovePlan> {
-  const { context, move, options } = params;
+  const { context, move } = params;
   const { bundleDirs, excludeGlobs, repoRoot } = context;
   const { from, to } = move;
   const listed = readWorkingPaths(repoRoot);
@@ -390,29 +379,12 @@ function planMove(params: {
     return synced;
   }
 
-  const at = currentTimestamp();
   const edits: RecordEdit[] = [];
 
   for (const [filePath, file] of files) {
     const original = file.originalText;
-    let text = synced.value.get(filePath) ?? file.text;
+    const text = synced.value.get(filePath) ?? file.text;
     const target = filePath === from ? to : filePath;
-
-    if (text !== original && isRecordName({ bundleDirs, filePath })) {
-      const touched = touchRecord({
-        at,
-        by: options.by,
-        reason: undefined,
-        shouldDraft: options.shouldDraft,
-        text,
-      });
-
-      if (!touched.isOk) {
-        return { isOk: false, reason: `${filePath}: ${touched.reason}` };
-      }
-
-      ({ text } = touched);
-    }
 
     if (text !== original) {
       edits.push({ filePath: target, originalText: original, text });
@@ -459,7 +431,7 @@ function prepareMove(params: {
     return move;
   }
 
-  const plan = planMove({ context, move: move.value, options });
+  const plan = planMove({ context, move: move.value });
 
   return plan.isOk
     ? { isOk: true, value: { ...move.value, ...plan.value } }
