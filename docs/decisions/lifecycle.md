@@ -42,8 +42,8 @@ sources:
   - id: staged-sign-offs
     resource: ../../src/staged-sign-offs.ts
     title: src/staged-sign-offs.ts, the sign-offs git's index still holds
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:10Z }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:38:22Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
 
