@@ -783,6 +783,21 @@ describe("verifyRecord", () => {
       lines: ["title: Colon: inside", "status: draft"],
       reason: /^frontmatter isn't valid YAML: /u,
     },
+    {
+      description: "two spellings of a null key",
+      lines: ["? ~", ": a", "? null", ": b", "status: draft"],
+      reason: /^frontmatter isn't valid YAML: Map keys must be unique/u,
+    },
+    {
+      description: "two spellings of a boolean key",
+      lines: ["true: a", "True: b", "status: draft"],
+      reason: /^frontmatter isn't valid YAML: Map keys must be unique/u,
+    },
+    {
+      description: "two equal collection keys",
+      lines: ["? [a]", ": 1", "? [a]", ": 2", "status: draft"],
+      reason: /^frontmatter isn't valid YAML: Map keys must be unique/u,
+    },
   ])("refuses $description", ({ lines, reason }) => {
     // Given - a record the tool can't edit safely
     const text = record(lines);
@@ -1729,18 +1744,23 @@ describe("verifyRecord", () => {
     });
   });
 
-  test("refuses two collection keys that mean the same", () => {
-    // Given - two equal collection keys, whose values a check can't tell apart
-    const text = record(["? [a]", ": 1", "? [a]", ": 2", "status: draft"]);
+  test("edits a null key beside an empty one, two keys to YAML", () => {
+    // Given - `~` and `''`, null and empty text, which the failsafe parse
+    // reads alike
+    const text = record(["~: a", "'': b", "status: draft"]);
 
     // When - verifying it
     const result = verifyRecord({ ...VERIFY_OPTIONS, text });
 
-    // Then - refused, rather than checked ambiguously
+    // Then - edited, since the keys differ
     expect(result).toStrictEqual({
-      isOk: false,
-      kind: "unsupportedLayout",
-      reason: `the frontmatter has two keys that mean the same; ${HAND_EDIT_HINT}`,
+      isOk: true,
+      text: record([
+        "~: a",
+        "'': b",
+        "status: stable",
+        `verified: { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
+      ]),
     });
   });
 
@@ -1769,8 +1789,8 @@ describe("verifyRecord", () => {
       lines: ["&k a: 1", "*k : 2", "status: draft"],
     },
     {
-      description: "two spellings of a null key",
-      lines: ["? ~", ": a", "? null", ": b", "status: draft"],
+      description: "an alias key repeating another's core-schema value",
+      lines: ["a: &k 0x1", "*k : 2", "1: 3", "status: draft"],
     },
   ])("refuses $description as two keys that mean the same", ({ lines }) => {
     // Given - two keys the parser accepts but YAML reads as one

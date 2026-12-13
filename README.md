@@ -1186,11 +1186,11 @@ jobs:
 
 | Code | Rule                          | Severity | Finds                                                                                                                                                 |
 | ---- | ----------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E002 | `frontmatter-parses`          | error    | Frontmatter that isn't valid YAML, isn't a mapping, or has a near-miss fence (§4).                                                                    |
+| E002 | `frontmatter-parses`          | error    | Frontmatter that isn't valid YAML, isn't a mapping, has a tag YAML 1.2's core schema can't read, or has a near-miss fence (§4).                       |
 | E004 | `subfolder-index-frontmatter` | error    | An `index.md` below the bundle root with frontmatter (§8).                                                                                            |
 | E005 | `log-date-heading`            | error    | A `log.md` `##` heading that isn't a real `YYYY-MM-DD` date (§9).                                                                                     |
 | E006 | `log-frontmatter`             | error    | A `log.md` with frontmatter (§9).                                                                                                                     |
-| E007 | `frontmatter-unique-keys`     | error    | A key given twice in one mapping (§4).                                                                                                                |
+| E007 | `frontmatter-unique-keys`     | error    | A key given twice in one mapping, such as `~` beside `null`, as YAML 1.2's core schema reads keys (§4).                                               |
 | I201 | `stale`                       | info     | A record past its `stale_after` (§5.5).                                                                                                               |
 | I204 | `no-current-verification`     | info     | A record whose every `verified` event is older than its `generated.at`, which consumers read as unverified (§5.3); not a draft, which `T001` reports. |
 | W101 | `timestamp-format`            | warning  | A `generated.at`, `verified[].at`, or `stale_after` that's neither a date-time with an offset nor a date (§5).                                        |

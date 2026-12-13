@@ -303,7 +303,7 @@ describe("formatRecord", () => {
     {
       description: "two keys that mean the same",
       fixes: { shouldSortTags: true },
-      frontmatter: ["~: a", "null: b"],
+      frontmatter: ["&k a: 1", "*k : 2", "tags: [b, a]"],
       reason: "the frontmatter has two keys that mean the same",
     },
     {
