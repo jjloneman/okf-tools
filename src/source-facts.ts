@@ -11,7 +11,8 @@
  */
 import type { ParsedFile } from "./spec-readers.ts";
 
-import { findLatestIndex, readText } from "./frontmatter/shared.ts";
+import { findLatestIndex } from "./frontmatter/shared.ts";
+import { readText } from "./frontmatter/values.ts";
 import { readPath } from "./json.ts";
 import { readCurrentEvents } from "./trust-rules.ts";
 
