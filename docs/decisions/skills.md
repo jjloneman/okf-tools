@@ -26,8 +26,9 @@ sources:
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
+generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:51:59Z }
 verified: { by: human:jjloneman, at: 2026-12-12T19:57:43Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # Which skills okf-tools ships, and how okf init installs them
