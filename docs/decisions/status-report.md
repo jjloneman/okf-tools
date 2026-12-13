@@ -40,10 +40,9 @@ sources:
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
-status: draft
+status: stable
 generated: { by: okf-tools/0.6.0, at: 2026-12-13T05:55:00Z }
-verified: { by: human:jjloneman, at: 2026-12-13T05:52:49Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+verified: { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
 ---
 
 # How okf status reports a bundle's trust state
