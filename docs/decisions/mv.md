@@ -27,7 +27,7 @@ sources:
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:54:56Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
 
@@ -56,7 +56,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - It syncs only the indexes the bundle holds, by the rule `okf index` and `okf check` share, so an `index.md` git ignores or `okf.exclude` leaves out keeps its line to the old path ([#256]).
   - **Rejected:** leaving the index to a second `okf index` run, which leaves the index wrong between the two.
 - **It re-stamps nothing**, as of [#387]: every edit it makes to a record, a body link or a path field that follows the move, is a link repair, which OKF v0.3 §5.2 says doesn't change `generated.at`[^okf-spec], so every record keeps `generated` and `status`, and a signed-off one stays signed off.[^mv]
-  - `okf check`'s `T006` reads a changed link target as a trivial edit, by the same finder `okf mv` rewrites with, so it passes them (see [How okf check judges whether a sign-off still holds](trust-rules.md)); the re-stamp exceptions the shipped rules quote name a link or path field repaired to follow the file it names.
+  - `okf check`'s `T006` reads a changed link target as a trivial edit, by the same finder `okf mv` rewrites with, so it passes them (see [How okf check judges whether a sign-off still holds](trust-rules.md)); the re-stamp exceptions the shipped rules quote name a trivial edit: formatting, whitespace or link repair.
   - It takes no `--by` or `--draft`, since it writes no `generated` and sets no `status`.
   - As of 2026-11-25, upstream's okf-generate keeps `generated.at` for a move too, which changes how a record is found but not what it says (see [How okf new and okf touch stamp generated](new-and-touch.md)).
   - Upstream's same rule, as of 2026-12-07, also keeps a short deprecated record at the old path, with `superseded_by` naming the new one. `okf mv` leaves nothing at the old path, since it lists the links from outside the bundles instead, as [#214] scoped them; `okf new` and `okf deprecate` can write such a record.
