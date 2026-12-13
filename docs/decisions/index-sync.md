@@ -51,9 +51,9 @@ sources:
   - id: tags
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:38:22Z" }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+verified: { by: human:jjloneman, at: 2026-12-13T22:48:11Z }
 ---
 
 # How okf index keeps an index.md in step with its records
