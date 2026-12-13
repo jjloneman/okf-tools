@@ -58,9 +58,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "okf-tools/0.6.0", at: "2026-12-13T22:50:30Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T23:01:36Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T22:48:11Z }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
@@ -119,7 +118,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - **Rejected:** keeping house versions of both, as #46 first planned. Two rules for one problem report it twice, or disagree.
 - **A link resolves as v0.3 reads it**[^spec-checks]: from its file's folder, or from the bundle root with a leading `/` (§6), in every bundle; v0.2's fallback to the bundle root is for path fields only (§6.2), as [#385] settled.
   - **Rejected:** accepting both readings in every bundle, as #46 first planned. v0.3 settled the question, and v0.2's reading is only a fallback.
-  - **Rejected:** falling back for links too in a v0.2 bundle, as #46's owner-approved comment on v0.3 had it, so an old bundle's links didn't all warn. §6.2 gives the fallback to path fields only, upstream reads a link from its file alone, and `okf migrate` rewrites such links once ([#385]).
+  - **Rejected:** falling back for links too in a v0.2 bundle, as [#46]'s owner-approved comment on v0.3 had it, so an old bundle's links didn't all warn. §6.2 gives the fallback to path fields only, upstream reads a link from its file alone, and `okf migrate` rewrites such links once ([#385]).
 - **`superseded_by` must resolve**: `W116` when it resolves to nothing, `W119` when it resolves only through v0.2's fallback, and `W123` when the record isn't `status: deprecated`, as `validate.py` reports them.
 
 ## Why

@@ -43,8 +43,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:56:22Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T23:01:36Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T22:48:11Z }
 ---
 
@@ -94,7 +94,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - **A key the spec doesn't define passes without a finding**, as [Who owns the spec rules `okf check` runs](spec-rules.md) decided, so the `integrity` key okfit writes is never flagged.
   - **Rejected:** upstream's `I203`, which notes every extension key without an `x-` prefix.
 - **`W115` goes past `validate.py`:** it checks the links in every `index.md` as well as in concepts' bodies, so a line left behind by a deleted record is reported; upstream checks links only in concepts' bodies.
-  - A link resolves from its file's folder, or from the bundle root with a leading `/`, in every bundle, as upstream reads it: v0.2's fallback is for path fields only (§6.2), as [#385] settled, reversing #46's fallback for links (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
+  - A link resolves from its file's folder, or from the bundle root with a leading `/`, in every bundle, as upstream reads it: v0.2's fallback is for path fields only (§6.2), as [#385] settled, reversing [#46]'s fallback for links (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
   - It reads a link reference definition, `[label]: target`, as well as an inline link (§6.1), and a target in `<…>` that holds a space.
   - A path is case-sensitive on every OS (§6): each name is checked against its folder's listing, so `/A.md` names no file beside `a.md` on macOS and Windows too, as on Linux CI.
 - **`superseded_by` is checked as `validate.py` checks it:** `W116` when it resolves to no file, `W119` when it resolves only through v0.2's fallback from the bundle root, and `W123` on a record that isn't `status: deprecated`. `W116` keeps its `license` check on the root `index.md` too.

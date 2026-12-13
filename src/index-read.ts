@@ -170,7 +170,8 @@ export type RecordItem = {
   separator: string;
 
   /**
-   * The link's target, as written.
+   * The link's target, as written, or bare and percent-encoded when it was
+   * in `<…>`, as `index-item.ts`'s `toBareTarget` writes it.
    *
    * @example "a.md"
    */

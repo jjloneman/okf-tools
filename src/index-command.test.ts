@@ -236,6 +236,28 @@ describe("runIndex", () => {
     expect(repo.read("docs/decisions/index.md")).toBe("# Decisions\n\n");
   });
 
+  test("drops a line spelling a record in another case, on every disk", () => {
+    // Given - a record, linked only in another case, which a disk that
+    // ignores case would still find
+    repo.write(
+      "docs/decisions/a.md",
+      indexedRecord({ description: "The first.", title: "A" })
+    );
+
+    repo.write("docs/decisions/index.md", "# Decisions\n\n- [A](A.md)\n");
+
+    // When - syncing
+    const code = syncBundles({ bundleDirs: ["docs/decisions"] });
+
+    // Then - the line names no file, as on Linux, so it's dropped and the
+    // record listed as spelled
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(repo.read("docs/decisions/index.md")).toBe(
+      "# Decisions\n\n- [A](a.md) - The first.\n\n"
+    );
+  });
+
   test("drops a gone record from a tracked subfolder index that lists no record", () => {
     // Given - a committed subfolder index whose only record was removed
     writeBundle();
