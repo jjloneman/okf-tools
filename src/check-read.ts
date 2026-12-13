@@ -6,9 +6,6 @@
  * - The histories are the slow part, so a run that reports on one file,
  *   such as `okf hook`'s, reads only that file's.
  */
-import { existsSync } from "node:fs";
-import path from "node:path";
-
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
@@ -21,6 +18,7 @@ import {
   type UnseenCommits,
 } from "./check-engine.ts";
 import { type CitingFile, readSourceHistory } from "./check-history.ts";
+import { makeExactProbe } from "./exact-paths.ts";
 import { readTextAt } from "./git-blobs.ts";
 import { listBranchCommits } from "./git-history.ts";
 import { readWorkingPaths } from "./git-paths.ts";
@@ -117,8 +115,7 @@ export function readBundles(params: {
   const { context, onlyPath, shouldReadBranch } = params;
   const { bundleDirs, excludeGlobs, repoRoot } = context;
   const isExcluded = matchExcluded(excludeGlobs);
-  const doesExist = (filePath: string): boolean =>
-    existsSync(path.join(repoRoot, filePath));
+  const doesExist = makeExactProbe(repoRoot);
   const files: CheckedFile[] = [];
   const history = new Map<string, readonly FileChange[]>();
   const readChanges = (filePath: string): readonly FileChange[] =>

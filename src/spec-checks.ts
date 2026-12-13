@@ -26,6 +26,7 @@ import {
   readLinkTargets,
   readParsed,
   readProseLines,
+  readReferenceTargets,
   readSourceIds,
   withConcept,
 } from "./spec-readers.ts";
@@ -119,37 +120,27 @@ export function checkFootnotes(parsed: ParsedFile): RuleHit[] {
 }
 
 /**
- * Warn about each link in a body to a path the bundle doesn't hold.
+ * Warn about each link in a body to a path the bundle doesn't hold, inline
+ * or a reference definition (§6.1).
  *
  * - A link resolves from its file's folder, or from the bundle root with a
- *   leading `/` (§6); in a bundle declared v0.2 or earlier, or undeclared, a
- *   bare link that resolves only from the bundle root passes too, as v0.2
- *   bundles wrote them.
+ *   leading `/` (§6), in every bundle: v0.2's root fallback is for path
+ *   fields only (§6.2), as `validate.py` reads links.
+ *
+ * @param file - The file being checked.
  */
-export function checkLinks(params: {
-  /**
-   * Whether a bare path that resolves only from the bundle root is read as
-   * `fallback`, not `missing`, as in a bundle declared v0.2 or earlier.
-   *
-   * @example false
-   */
-  canFallBack: boolean;
-
-  /** The file being checked. @example `readCheckedFile({ … })` */
-  file: CheckedFile;
-}): RuleHit[] {
-  const { canFallBack, file } = params;
-
+export function checkLinks(file: CheckedFile): RuleHit[] {
   return readProseLines(file).flatMap(({ content, line }) =>
-    readLinkTargets(content).flatMap((target) =>
-      resolvePath({ canFallBack, file, target }) === "missing"
-        ? [
-            {
-              line,
-              message: `link target "${target}" is not in the bundle (§6.1)`,
-            },
-          ]
-        : []
+    [...readLinkTargets(content), ...readReferenceTargets(content)].flatMap(
+      (target) =>
+        resolvePath({ canFallBack: false, file, target }) === "missing"
+          ? [
+              {
+                line,
+                message: `link target "${target}" is not in the bundle (§6.1)`,
+              },
+            ]
+          : []
     )
   );
 }

@@ -206,6 +206,14 @@ export function readPieces(params: {
   body: string;
 
   /**
+   * The index's bundle from the repo root, which a link with a leading `/`
+   * resolves from, or `undefined` outside any bundle.
+   *
+   * @example "docs/decisions"
+   */
+  bundleDir: string | undefined;
+
+  /**
    * Whether a path from the repo root exists on disk.
    *
    * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
@@ -397,10 +405,17 @@ export function readPieces(params: {
 }
 
 /**
- * Read the path a list line links to, folded to lower case, or `undefined`
+ * Read the path a list line links to, as written, or `undefined`
  * for a line that links to nothing in the bundles or on disk.
  */
 function readLinkedKey(params: {
+  /**
+   * The index's bundle from the repo root, or `undefined` outside any.
+   *
+   * @example "docs/decisions"
+   */
+  bundleDir: string | undefined;
+
   /**
    * Every record in the bundles, by its path.
    *
@@ -429,15 +444,17 @@ function readLinkedKey(params: {
    */
   masked: string;
 }): string | undefined {
-  const { byPath, doesExist, indexDir, masked } = params;
+  const { bundleDir, byPath, doesExist, indexDir, masked } = params;
   const target = LINKED_LINE.exec(masked)?.groups?.target;
   const linkedPath =
-    target === undefined ? undefined : resolveTarget({ indexDir, target });
+    target === undefined
+      ? undefined
+      : resolveTarget({ bundleDir, indexDir, target });
 
-  // A link to nothing on disk, in any case, lists no record, whether its
+  // A link to nothing on disk lists no record, whether its
   // line is dropped as gone or kept for a nearer index.
   return linkedPath !== undefined &&
     (byPath.has(linkedPath) || doesExist(linkedPath))
-    ? linkedPath.toLowerCase()
+    ? linkedPath
     : undefined;
 }

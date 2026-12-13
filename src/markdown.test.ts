@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   decodePath,
+  encodePath,
   findBodyStart,
   hasScheme,
   maskCode,
@@ -26,6 +27,49 @@ describe("decodePath", () => {
   ])("decodes $description", ({ expected, target }) => {
     // Given/When/Then - the path decoded, or kept as written
     expect(decodePath(target)).toBe(expected);
+  });
+});
+
+describe("encodePath", () => {
+  test.each([
+    {
+      description: "a space, bare",
+      expected: "a%20b/c.md",
+      value: "a b/c.md",
+    },
+    {
+      description: "what ends or cuts a bare target",
+      expected: "%22%23%25%28%29%3C%3E%3F%5B%5C%5D%60.md",
+      value: '"#%()<>?[\\]`.md',
+    },
+    {
+      description: "a colon, which would read as a scheme",
+      expected: "note%3Ax.md",
+      value: "note:x.md",
+    },
+    {
+      description: "a letter outside ASCII",
+      expected: "café.md",
+      value: "café.md",
+    },
+    {
+      description: "a space and brackets in <…>",
+      expected: "a%20(b)%23%3A.md",
+      isAngled: true,
+      value: "a (b)#:.md",
+    },
+    {
+      description: "a tab as UTF-8 bytes",
+      expected: "a%09b.md",
+      value: "a\tb.md",
+    },
+  ])("encodes $description", ({ expected, isAngled = false, value }) => {
+    // Given/When - the path encoded for a target or path field
+    const encoded = encodePath({ isAngled, value });
+
+    // Then - what decodePath reads back as the same path
+    expect(encoded).toBe(expected);
+    expect(decodePath(encoded)).toBe(value);
   });
 });
 

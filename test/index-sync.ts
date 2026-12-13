@@ -11,6 +11,9 @@ import {
   type SyncIndexParams,
 } from "../src/index-sync.ts";
 
+/** The bundle every test's index is in. */
+export const BUNDLE_DIRS: readonly string[] = ["docs/decisions"];
+
 /** The index every test syncs, unless it names another. */
 export const INDEX_PATH = "docs/decisions/index.md";
 
@@ -109,6 +112,7 @@ export function sync(
 ): string {
   const indexPath = params.indexPath ?? INDEX_PATH;
   const result = syncIndex({
+    bundleDirs: params.bundleDirs ?? BUNDLE_DIRS,
     doesExist: params.doesExist ?? (() => false),
     findIndex: params.findIndex ?? listIn(indexPath),
     indexPath,

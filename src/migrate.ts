@@ -15,6 +15,7 @@ import path from "node:path";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { makeExactProbe } from "./exact-paths.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { listWorkingPaths } from "./git-paths.ts";
 import { NO_SIGNER } from "./index-command.ts";
@@ -124,7 +125,7 @@ export function runMigrate(params: {
         ? { changes: [], declared: undefined, notes: [], state: "refused" }
         : planBundle({
             bundleDir,
-            doesExist: (filePath) => existsSync(path.join(repoRoot, filePath)),
+            doesExist: makeExactProbe(repoRoot),
             indexText: files.indexText,
             records: files.records,
           });

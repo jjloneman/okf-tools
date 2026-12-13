@@ -6,13 +6,14 @@
  * - It edits only index files that already exist; writing an index's own
  *   prose or headings is left to people.
  */
-import { existsSync, lstatSync, writeFileSync } from "node:fs";
+import { lstatSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Outcome } from "./outcome.ts";
 import type { Candidate, RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { makeExactProbe } from "./exact-paths.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { readWorkingPaths } from "./git-paths.ts";
 import {
@@ -81,6 +82,16 @@ type PlannedSync =
 
 /** What syncing one index reads. */
 type SyncParams = {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
+  bundleDirs: readonly string[];
+
+  /**
+   * Whether a path from the repo root is on disk, spelled as it is there.
+   *
+   * @example `makeExactProbe("/repo")`
+   */
+  doesExist: (filePath: string) => boolean;
+
   /**
    * Find the index that lists a path, by `index-nearest.ts`'s rule.
    *
@@ -214,11 +225,14 @@ export function planIndexSyncs(params: {
   }
 
   const { findIndex, records, skipped } = loaded.value;
+  const doesExist = makeExactProbe(context.repoRoot);
   const edits: RecordEdit[] = [];
   const refusals: string[] = [];
 
   for (const indexPath of indexPaths) {
     const planned = planSync({
+      bundleDirs: context.bundleDirs,
+      doesExist,
       findIndex,
       indexPath,
       records,
@@ -285,6 +299,8 @@ export function planIndexWithRecord(params: {
 
   const { skipped } = loaded.value;
   const planned = planSync({
+    bundleDirs: context.bundleDirs,
+    doesExist: makeExactProbe(context.repoRoot),
     findIndex,
     indexPath,
     records: [...loaded.value.records, record],
@@ -350,6 +366,7 @@ export function runIndex(params: {
   }
 
   const { findIndex, indexPaths, records, skipped } = loaded.value;
+  const doesExist = makeExactProbe(repoRoot);
 
   if (indexPaths.length === 0) {
     output.info("No index.md in the bundles to sync.");
@@ -362,6 +379,8 @@ export function runIndex(params: {
 
   for (const indexPath of indexPaths) {
     const result = syncOne({
+      bundleDirs: context.bundleDirs,
+      doesExist,
       findIndex,
       indexPath,
       isCheck,
@@ -474,7 +493,15 @@ function loadIndexRecords(context: BundleContext): Outcome<{
  *   file it points to.
  */
 function planSync(params: SyncParams): PlannedSync {
-  const { findIndex, indexPath, records, repoRoot, skipped } = params;
+  const {
+    bundleDirs,
+    doesExist,
+    findIndex,
+    indexPath,
+    records,
+    repoRoot,
+    skipped,
+  } = params;
   const absolutePath = path.join(repoRoot, indexPath);
   const unreadable = skipped.find(
     ({ filePath }) => findIndex(filePath) === indexPath
@@ -503,7 +530,8 @@ function planSync(params: SyncParams): PlannedSync {
   }
 
   const synced = syncIndex({
-    doesExist: (filePath) => existsSync(path.join(repoRoot, filePath)),
+    bundleDirs,
+    doesExist,
     findIndex,
     indexPath,
     records,
