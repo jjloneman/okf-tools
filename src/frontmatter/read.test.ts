@@ -119,6 +119,41 @@ describe("readRecordSummary", () => {
     }
   );
 
+  test.each([
+    { description: "a tilde", value: "~" },
+    { description: "null", value: "null" },
+    { description: "Null", value: "Null" },
+    { description: "NULL", value: "NULL" },
+    { description: "nothing", value: "" },
+    { description: "an empty double-quoted string", value: '""' },
+    { description: "an empty single-quoted string", value: "''" },
+    { description: "a null tagged as a string", value: "!!str null" },
+  ])("reads a title of $description as none", ({ value }) => {
+    // Given - a record whose title is null or empty, absent by §11.2
+    const text = record(["type: Decision", `title: ${value}`]);
+
+    // When - reading its summary
+    const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+    // Then - no title, so a reader falls back to the file name
+    expect(summary?.title).toBeUndefined();
+  });
+
+  test.each([
+    { description: "a double-quoted null", expected: "null", value: '"null"' },
+    { description: "a single-quoted tilde", expected: "~", value: "'~'" },
+    { description: "a folded tilde", expected: "~", value: ">-\n  ~" },
+  ])("keeps a title of $description as text", ({ expected, value }) => {
+    // Given - a record whose title only looks like a null
+    const text = record(["type: Decision", `title: ${value}`]);
+
+    // When - reading its summary
+    const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+    // Then - the text, as YAML reads it
+    expect(summary?.title).toBe(expected);
+  });
+
   test("keeps a title whole when a line separator stops the comment split", () => {
     // Given - an unquoted title holding U+2028, which `.` doesn't match
     const title = "Before\u2028after";

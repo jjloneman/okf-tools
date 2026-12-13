@@ -30,8 +30,9 @@ sources:
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
+generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:13Z }
 verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # What the library accepts, and how it refuses

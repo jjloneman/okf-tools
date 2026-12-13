@@ -60,8 +60,8 @@ sources:
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:11:17Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:49:06Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:57Z }
+verified: { by: human:jjloneman, at: 2026-12-13T02:34:24Z }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
@@ -117,7 +117,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - **The title, as of [#364],** is the record's `title` at the head, which OKF §4.1 makes an optional display name for humans, read through GitHub's contents API ten files at a time, for at most the first 100 records by path, so a pull request with many drafts spends at most a tenth of the 1,000 requests an hour GitHub gives a repo's `GITHUB_TOKEN`, the rest listed by path, since the comments job has no checkout of the head: it checks out nothing with `okf-version`, and the merge ref without it[^sign-off-comment-run][^okf-check-yml]:
     - only a record the diff holds gets one, since the title is the row's link; a record outside the diff, or no longer in the pull request, starts with its path as before, so a title never starts a list item, where a leading `#` or `>` would act as markup;
     - it's set on one line, cut before the first character, as a reader sees one, that would take it past 200 UTF-16 code units, before it's escaped, so one long title, even one of letters stacked with combining marks, can't push the other rows out and an emoji is never split, and escaped so it can't end the link, open a code span, a tag or a comment, or mention anyone[^draft-wording];
-    - a file the run can't use, with no frontmatter, no title or a null one, such as `title: ~`, over 1 megabyte, a symlink, or not UTF-8, gives the row its path alone; a read GitHub fails fails the comment and posts `OKF drafts` as `error`, as the comment's other reads do, so a passing error never flips a row's start back and forth;
+    - a file the run can't use, with no frontmatter, no title or a null or empty one, such as `title: ~`, which the frontmatter reader reads as none as of [#371], as OKF §11.2 says, while a title quoted as `"null"` is the text `null`, over 1 megabyte, a symlink, or not UTF-8, gives the row its path alone; a read GitHub fails fails the comment and posts `OKF drafts` as `error`, as the comment's other reads do, so a passing error never flips a row's start back and forth;
     - the path stays after the title, since `/okf verify <path>` and `/okf leave-draft <path>` take it;
     - `/okf leave-draft` reads the title back from the row, since the hidden line doesn't hold it, and finds a row by the title's escaped form, so another record's text can't pass for the row (see [How a record is left as a draft from GitHub](leave-draft.md));
     - the new start makes the release a `minor`, the breaking change in 0.x: an older okf running `/okf leave-draft`, such as `okf-sign-off.yml` pinned to an older `okf-version` than `okf-check.yml`'s, can't find a titled row, so it says to ask again; a caller moves the two pins together;
@@ -173,6 +173,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#332] — the checkbox, and the one edit by someone else the comment's trust allows.
 - [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the comment with one verb, "verify", a status heading, a reason on each row, and the checkbox after the rows.
 - [#364] — each row's title, read at the head and linked into the diff, then its path, settled on 2026-12-12.
+- [#371] — a null or empty title read as none by the frontmatter reader, which replaced the comment's own check for one.
 - [#359] — the scratch pull request where the owner checked the box in the GitHub mobile app on 2026-12-12.
 - [#328] — the `OKF drafts` status, the `blocked` and `left` tokens, the unreachable count, and `/okf leave-draft` editing the comment.
 - [#329] — removing the review threads, which made this comment the only list, folded `sign-off-comment` into `review-comments`, and added the folded block under each row, settled on 2026-12-11.
@@ -231,3 +232,4 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#332]: https://github.com/jjloneman/okf-tools/issues/332
 [#359]: https://github.com/jjloneman/okf-tools/pull/359
 [#364]: https://github.com/jjloneman/okf-tools/issues/364
+[#371]: https://github.com/jjloneman/okf-tools/issues/371

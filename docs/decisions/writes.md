@@ -69,8 +69,9 @@ sources:
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
+generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:12Z }
 verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf-verify writes and commits records
