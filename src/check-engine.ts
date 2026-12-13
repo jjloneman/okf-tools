@@ -26,6 +26,7 @@ import {
 import type { DraftFacts } from "./draft-facts.ts";
 import type { SourceChangeFacts } from "./source-facts.ts";
 
+import { findBuildProblem } from "./frontmatter/build-problems.ts";
 import { findFenceProblem, splitFrontmatter } from "./frontmatter/fence.ts";
 import {
   describeRepeatedAnchor,
@@ -625,7 +626,10 @@ export const CHECK_SEVERITIES = ["error", "warning", "info"] as const;
 /** A byte order mark, which belongs to the file and not its first line. */
 const BYTE_ORDER_MARK = "﻿";
 
-/** The yaml package's code for a key given twice in one mapping. */
+/**
+ * The yaml package's code for a key given twice in one mapping, left to
+ * `findBuildProblem`, which follows alias keys and PyYAML's order.
+ */
 const DUPLICATE_KEY = "DUPLICATE_KEY";
 
 /** Run every rule over the bundles, and gather the findings into a report. */
@@ -884,8 +888,9 @@ function findAnchorOffsets(params: {
  *   error, an alias whose anchor isn't set before it, or an anchor set again
  *   is found there, whichever comes first in the text.
  *
- * - A key given twice is found only while building, so it's the problem only
- *   when nothing else is wrong.
+ * - A key given twice, or a tag the core schema can't read, is found only
+ *   while building, so it's the problem only when nothing else is wrong, in
+ *   the order PyYAML builds the values (#382).
  */
 function findParseProblem(params: {
   /** The parsed frontmatter block. @example parseFrontmatter(block.text) */
@@ -897,7 +902,9 @@ function findParseProblem(params: {
   const { doc, text } = params;
   const alias = findUnresolvedAlias(doc);
   const problems = [
-    ...doc.errors.map((error) => readErrorProblem(error)),
+    ...doc.errors
+      .filter(({ code }) => code !== DUPLICATE_KEY)
+      .map((error) => readErrorProblem(error)),
     alias !== undefined && isPlaced(alias)
       ? {
           index: alias.range[0],
@@ -908,11 +915,10 @@ function findParseProblem(params: {
     ...readAnchorProblem({ doc, text }),
   ].filter((problem) => problem !== undefined);
 
-  return problems.sort(
-    (left, right) =>
-      Number(left.isDuplicateKey) - Number(right.isDuplicateKey) ||
-      left.index - right.index
-  )[0];
+  return (
+    problems.sort((left, right) => left.index - right.index)[0] ??
+    findBuildProblem({ doc, text })
+  );
 }
 
 /**
@@ -962,7 +968,7 @@ function readAnchorProblem(params: {
 function readErrorProblem(error: YAMLError): ParseProblem {
   return {
     index: error.pos[0],
-    isDuplicateKey: error.code === DUPLICATE_KEY,
+    isDuplicateKey: false,
     reason: error.message
       .replace(/\n[\s\S]*/u, "")
       .replace(/ at line \d+, column \d+:?$/u, ""),

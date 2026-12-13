@@ -359,7 +359,7 @@ describe("touchRecord", () => {
     },
     {
       description: "two keys that mean the same",
-      lines: ["? ~", ": a", "? null", ": b"],
+      lines: ["&k a: 1", "*k : 2"],
       problem: "the frontmatter has two keys that mean the same",
     },
     {
