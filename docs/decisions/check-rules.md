@@ -36,7 +36,7 @@ sources:
     title: Upstream's validate.py, at the pinned commit
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T02:24:53Z }
-verified: { by: human:jjloneman, at: 2026-12-13T02:34:24Z }
+verified: { by: human:jjloneman, at: 2026-12-13T04:02:32Z }
 ---
 
 # How okf check numbers, ranks and reports its rules
