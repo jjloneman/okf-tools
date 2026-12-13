@@ -48,8 +48,9 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
+generated: { by: okf-tools/0.6.0, at: 2026-12-13T18:05:13Z }
 verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf-check.yml shows drafts on a pull request

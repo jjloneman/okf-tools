@@ -120,7 +120,10 @@ describe("runSignOff", () => {
     expect(texts).toHaveLength(1);
     expect(texts[0]?.[0]).toBe("kb/a.md");
     expect(texts[0]?.[1]).toContain("status: stable\n");
-    expect(texts[0]?.[1]).toMatch(/\nverified: \{ by: human:jj, at: \d{4}-/u);
+
+    expect(texts[0]?.[1]).toMatch(
+      /\nverified: \{ by: "human:jj", at: "\d{4}-/u
+    );
 
     expect(HARNESS.infos).toStrictEqual([
       `1 verified as human:jj in ${COMMIT_OID}, 1 refused.`,

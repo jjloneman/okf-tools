@@ -9,101 +9,30 @@ import {
   select,
   updateSettings,
 } from "@clack/prompts";
-import { chmodSync, renameSync, unlinkSync } from "node:fs";
+import { chmodSync, renameSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
+import { CANCEL } from "#test/clack";
+import { useInteractiveRepo } from "#test/interactive";
 import {
   DISK_SPELLING,
   draftRecord,
   record,
   REFUSAL_REASON,
   refusedRecord,
-  useTestRepo,
   VERIFIED_BY,
   verifiedRecord,
 } from "#test/repo";
 
-import type { RunContext } from "./run-context.ts";
-
 import { runInteractive } from "./interactive.ts";
-import { createOutput } from "./output.ts";
 
-/**
- * Stands in for clack's cancel value, which it types as its own
- * `unique symbol` and doesn't export.
- *
- * - Typed `never`, so it fits every prompt's return type.
- */
-const { CANCEL } = vi.hoisted(() => ({ CANCEL: Symbol("cancel") as never }));
+vi.mock(import("@clack/prompts"), async (importOriginal) =>
+  (await import("#test/clack")).mockClack(importOriginal)
+);
 
-// The prompts answer from the test, and `isCancel` recognizes its symbol.
-vi.mock(import("@clack/prompts"), async (importOriginal) => ({
-  cancel: vi.fn(),
-  confirm: vi.fn(),
-  intro: vi.fn(),
-  isCancel: (value: unknown): value is typeof CANCEL => value === CANCEL,
-  log: {
-    ...(await importOriginal()).log,
-    info: vi.fn(),
-    message: vi.fn(),
-    step: vi.fn(),
-    warn: vi.fn(),
-  },
-  multiselect: vi.fn(),
-  MULTISELECT_INSTRUCTIONS: ["Enter: confirm"],
-  note: vi.fn(),
-  outro: vi.fn(),
-  select: vi.fn(),
-  updateSettings: vi.fn(),
-}));
-
-/** The current test's scratch repo, fresh for each test. */
-const { repo } = useTestRepo();
-
-beforeEach(() => {
-  repo.write("docs/decisions/a.md", draftRecord("A"));
-
-  repo.write(
-    "docs/decisions/b.md",
-    verifiedRecord({ by: VERIFIED_BY, title: "B" })
-  );
-
-  repo.write("docs/references/c.md", draftRecord("C"));
-  repo.commitAll("add records");
-  repo.git("checkout", "--quiet", "-b", "feature");
-
-  // By default the person picks every selectable record and confirms.
-  vi.mocked(multiselect).mockImplementation(({ options }) =>
-    Promise.resolve(
-      options
-        .filter((option) => option.disabled !== true)
-        .map(({ value }) => value)
-    )
-  );
-
-  vi.mocked(confirm).mockResolvedValue(true);
-});
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
-
-/** The context for both bundles in the scratch repo. */
-function context(overrides: Partial<RunContext> = {}): RunContext {
-  return {
-    bundleDirs: ["docs/decisions", "docs/references"],
-    cwd: repo.root,
-    excludeGlobs: [],
-    output: createOutput("okf"),
-    repoRoot: repo.root,
-    shouldCommit: true,
-    staleIn: undefined,
-    style: "match",
-    verifiedBy: VERIFIED_BY,
-    ...overrides,
-  };
-}
+/** The scratch repo, and the context for both bundles in it. */
+const { context, repo } = useInteractiveRepo();
 
 describe("runInteractive", () => {
   test("verifies and commits the chosen records, after showing them", async () => {
@@ -621,7 +550,7 @@ describe("runInteractive", () => {
 
     // Then - the later time
     expect(repo.read("docs/decisions/a.md")).toContain(
-      "at: 2026-11-04T05:20:00Z"
+      'at: "2026-11-04T05:20:00Z"'
     );
   });
 
@@ -657,235 +586,5 @@ describe("runInteractive", () => {
     );
 
     expect(repo.read("docs/decisions/a.md")).toContain("status: stable");
-  });
-});
-
-describe("runInteractive, before the confirm", () => {
-  /** b signed off by its own commit, after a draft, so a diff can start there. */
-  const B_SIGNED = verifiedRecord({ by: VERIFIED_BY, title: "B" });
-
-  /** b regenerated after its sign-off, so it needs a new one. */
-  const B_REGENERATED = B_SIGNED.replace(
-    "2026-10-01T15:00:00Z",
-    "2026-10-03T15:00:00Z"
-  );
-
-  /** Commit b as a draft, then as `signed`, returning the second's hash. */
-  function signB(signed: string): string {
-    repo.write("docs/decisions/b.md", draftRecord("B"));
-    repo.commitAll("draft b");
-    repo.write("docs/decisions/b.md", signed);
-    repo.commitAll("sign b");
-
-    return repo.git("rev-parse", "--short", "HEAD").trim();
-  }
-
-  beforeEach(() => {
-    vi.mocked(select).mockResolvedValue("changed");
-    vi.mocked(confirm).mockResolvedValue(false);
-  });
-
-  test("shows the diff since the sign-off of a record changed since", async () => {
-    // Given - b signed, then regenerated with a new body
-    const signOff = signB(B_SIGNED);
-
-    repo.write(
-      "docs/decisions/b.md",
-      B_REGENERATED.replace("Body text.", "New body.")
-    );
-
-    // When - running and picking b alone
-    await runInteractive(context());
-
-    // Then - its diff from the sign-off commit, before the confirm
-    expect(log.step).toHaveBeenCalledWith(
-      `docs/decisions/b.md: changes since ${VERIFIED_BY}'s sign-off in ${signOff}`
-    );
-
-    expect(log.message).toHaveBeenCalledWith(
-      expect.stringContaining("-Body text.\n+New body.")
-    );
-
-    expect(vi.mocked(log.step).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(confirm).mock.invocationCallOrder[0] ?? 0
-    );
-  });
-
-  test("shows the whole record of a draft never signed off", async () => {
-    // Given - the default drafts
-    vi.mocked(select).mockResolvedValue("all");
-
-    // When - running
-    await runInteractive(context());
-
-    // Then - each draft whole, with nothing in it colored
-    expect(log.step).toHaveBeenCalledWith(
-      `docs/decisions/a.md: never signed off by ${VERIFIED_BY}, so here is the whole record`
-    );
-
-    expect(log.message).toHaveBeenCalledWith(draftRecord("A").trimEnd());
-  });
-
-  test("shows only the heading when the signed text is unchanged", async () => {
-    // Given - b signed off ahead of the clock, which lists it as changed
-    const signOff = signB(
-      B_SIGNED.replace("2026-10-02T13:30:00Z", "2099-01-01T00:00:00Z")
-    );
-
-    // When - running
-    await runInteractive(context());
-
-    // Then - a heading, and no diff
-    expect(log.step).toHaveBeenCalledWith(
-      `docs/decisions/b.md: unchanged since ${VERIFIED_BY}'s sign-off in ${signOff}`
-    );
-
-    expect(log.message).not.toHaveBeenCalled();
-  });
-
-  test("warns when the diff can't be read, and still asks to confirm", async () => {
-    // Given - b signed, regenerated, then unreadable once chosen
-    signB(B_SIGNED);
-    repo.write("docs/decisions/b.md", B_REGENERATED);
-    const filePath = path.join(repo.root, "docs/decisions/b.md");
-
-    vi.mocked(multiselect).mockImplementation(({ options }) => {
-      chmodSync(filePath, 0o000);
-
-      return Promise.resolve(options.map(({ value }) => value));
-    });
-
-    try {
-      // When - running
-      await runInteractive(context());
-    } finally {
-      chmodSync(filePath, 0o644);
-    }
-
-    // Then - a warning, and the confirm still asked
-    expect(log.warn).toHaveBeenCalledWith(
-      expect.stringMatching(/^Can't show what changed: Couldn't diff /u)
-    );
-
-    expect(confirm).toHaveBeenCalled();
-  });
-});
-
-describe("runInteractive, when a file or git call fails", () => {
-  test("closes the prompts naming a record deleted while the prompt is open", async () => {
-    // Given - the person deletes a draft before confirming
-    vi.mocked(confirm).mockImplementation(() => {
-      unlinkSync(path.join(repo.root, "docs/decisions/a.md"));
-
-      return Promise.resolve(true);
-    });
-
-    // When - running
-    const code = await runInteractive(context());
-
-    // Then - a failure naming the record, and the other draft untouched
-    expect(code).toBe(1);
-
-    const record = String.raw`^docs\/decisions\/a\.md`;
-    const failure = String.raw` can't be read any more: ENOENT[^\n]*`;
-    const outcome = String.raw`\nNo files changed\.$`;
-
-    expect(cancel).toHaveBeenCalledWith(
-      expect.stringMatching(
-        new RegExp(String.raw`${record}${failure}${outcome}`, "u")
-      )
-    );
-
-    expect(repo.read("docs/references/c.md")).toBe(draftRecord("C"));
-  });
-
-  test("closes the prompts naming a bundle that can't be listed", async () => {
-    // Given - a bundle with no read permission
-    const bundle = path.join(repo.root, "docs/references");
-
-    chmodSync(bundle, 0o000);
-
-    try {
-      // When - running
-      const code = await runInteractive(context());
-
-      // Then - a failure naming the bundle, before any prompt
-      expect(code).toBe(1);
-
-      expect(cancel).toHaveBeenCalledWith(
-        expect.stringMatching(/^docs\/references can't be listed: EACCES/u)
-      );
-
-      expect(multiselect).not.toHaveBeenCalled();
-    } finally {
-      chmodSync(bundle, 0o755);
-    }
-  });
-
-  test("closes the prompts naming the bundles when git status fails", async () => {
-    // Given - an index git can't read
-    repo.write(".git/index", "garbage\n");
-
-    // When - running
-    const code = await runInteractive(context());
-
-    // Then - a failure naming the bundles and git's reason, before any prompt
-    expect(code).toBe(1);
-
-    expect(cancel).toHaveBeenCalledWith(
-      "Couldn't read git status for docs/decisions, docs/references: fatal: .git/index: index file smaller than expected"
-    );
-
-    expect(multiselect).not.toHaveBeenCalled();
-  });
-});
-
-describe("runInteractive, for a record whose cited file changed", () => {
-  test("lists it to sign off again, and names the change before confirming", async () => {
-    // Given - a signed-off record, then a commit to the file it cites
-    repo.write("src/a.ts", "export const a = 1;\n");
-
-    repo.write(
-      "docs/decisions/e.md",
-      record([
-        "type: Decision",
-        "title: E",
-        "sources:",
-        "  - id: a",
-        "    resource: ../../src/a.ts",
-        "    title: src/a.ts",
-        "status: stable",
-        "generated: { by: claude-code/model, at: 2026-10-01T10:00:00Z }",
-        `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T10:00:00Z }`,
-      ])
-    );
-
-    repo.commitAll("add e");
-    repo.write("src/a.ts", "export const a = 2;\n");
-    repo.commitAll("change a");
-
-    // When - running and accepting every prompt
-    const code = await runInteractive(context());
-
-    // Then - it can be picked, the change is named, and it's signed again
-    expect(code).toBe(0);
-
-    expect(vi.mocked(multiselect).mock.calls[0]?.[0].options).toContainEqual(
-      expect.objectContaining({
-        disabled: false,
-        hint: "a file it cites changed since its last sign-off",
-        label: "E — e.md",
-      })
-    );
-
-    expect(log.warn).toHaveBeenCalledWith(
-      expect.stringMatching(
-        /^docs\/decisions\/e\.md: source \.\.\/\.\.\/src\/a\.ts changed in /u
-      )
-    );
-
-    expect(repo.read("docs/decisions/e.md")).not.toContain(
-      "at: 2026-10-02T10:00:00Z"
-    );
   });
 });

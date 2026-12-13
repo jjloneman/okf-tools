@@ -141,7 +141,7 @@ describe("run as okf sign-off", () => {
     });
 
     expect(Buffer.from(String(contents), "base64").toString("utf8")).toContain(
-      "verified: { by: human:jjloneman"
+      'verified: { by: "human:jjloneman"'
     );
 
     expect(repo.git("status", "--porcelain")).toBe("");

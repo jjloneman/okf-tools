@@ -69,8 +69,8 @@ sources:
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, the sign-offs on disk that HEAD doesn't hold
 status: stable
-generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:12Z }
-verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T05:42:41Z" }
+verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
 
 # How okf-verify writes and commits records
@@ -85,7 +85,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
   - As of 2026-11-12, fields are read with the `yaml` package's failsafe schema, and an edit replaces only the characters it changes, at the positions the parser reports.
   - Frontmatter that isn't valid YAML is refused, since where its fields end can't be known.
   - As of 2026-11-12, an edit is also refused when its result doesn't parse to the original plus the intended changes (`draft` made `stable`, the signer's entry added or renewed), so a layout the edits get wrong is refused rather than written with a different meaning.
-  - As of 2026-11-12, only an allowlist of `status` and `verified` layouts is edited, listed in the README; any other is refused with a reason naming the field, for a hand edit. Refused: an anchor, alias, or tag on a `draft` status, `verified`, an entry, any entry's `by`, or the signer's `at`; a value or flow collection spread over several lines; a quoted or `?` `status` or `verified` key; a `verified` holding a single value; someone else's entry written as a block mapping when it's the whole `verified` value; and a signer's name holding a line break.
+  - As of 2026-11-12, only an allowlist of `status` and `verified` layouts is edited, listed in the README; any other is refused with a reason naming the field, for a hand edit. Refused: an anchor, alias, or tag on a `draft` status, `verified`, an entry, any entry's `by`, or the signer's `at`; a value or flow collection spread over several lines; a quoted or `?` `status` or `verified` key; a `verified` holding a single value; someone else's entry written as a block mapping when it's the whole `verified` value; and a signer's name holding a character no actor may, such as a line break, a bidirectional override, or half of a surrogate pair (see [Which actors can sign a record](actor.md)).
   - Also refused, anywhere in the frontmatter, before any edit is planned: a carriage return that doesn't end a line (YAML 1.2 reads it as a line break, the parser as text); an alias whose anchor isn't set before it; an anchor set a second time; and two keys that mean the same, such as an alias key repeating another, `~` beside `null`, or equal collection keys.
   - As of 2026-11-28, an anchor set a second time, such as `title: &t A` above `description: &t B`, is refused before any edit ([#177]), so `okf verify`, `okf touch`, `okf deprecate` and `okf check --fix` never write to a record `okf check` fails as `E002` ([#169]; see [How okf check numbers, ranks and reports its rules](check-rules.md)). YAML 1.2 allows it and the yaml package reads it, but PyYAML refuses it, so upstream's `validate.py` fails the record.[^frontmatter-meaning]
     - It's refused as `unsupportedLayout`, as an alias whose anchor isn't set before it is: the frontmatter is valid YAML 1.2, and needs a hand edit. No `REFUSAL_KINDS` value is added, so the change is a patch.
@@ -102,10 +102,10 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
   - A block entry is written as a `-` list item, even as the only entry, with `at` aligned under `by`.
     - **Rejected:** a bare block mapping as the whole `verified` value, as the inline form is bare. The edits refuse to add a second signer to someone else's bare block mapping, since re-indenting it into a list item is a rewrite, so the first block sign-off would block every later one.
   - An inline list keeps getting inline entries, whatever the style, since a block mapping can't go inside one.
-  - The new `at` is quoted as `generated.at` is, else as the first other entry's `at`, passing over an alias or a null, else plain, in every style.
+  - As of 2026-12-13, a new entry's `by` and `at` are both double-quoted, in every style, whatever the record's other timestamps look like, following the owner's decision in issue [#386]; the actor is written composed (NFC) (see [Which actors can sign a record](actor.md)).[^frontmatter-meaning]
   - Any other `style` passed to `verifyRecord`, such as `null` from a caller without the types, is refused as `invalidParams`, as a bad `at` is.
   - Listing records (`findSignOffProblem`, or `findEditProblem` for `verifyRecord` alone) plans in the default style, since no refusal depends on the style.[^frontmatter-sign-off]
-  - A sign-off left on disk is recognized by redoing it in every style, so one written before `okf.style` changed still counts as a sign-off on the re-run[^uncommitted-sign-offs]. One written unquoted by an earlier okf-tools, in a record whose timestamps are quoted, doesn't, and is committed with a warning that it has other changes.
+  - A sign-off left on disk is recognized by redoing it in every style, so one written before `okf.style` changed still counts as a sign-off on the re-run[^uncommitted-sign-offs]. One written unquoted by an earlier okf-tools doesn't, and is committed with a warning that it has other changes.
   - The meaning check tells a null from an empty string, though the failsafe schema reads both as `""`.
   - A status other than `draft`, and other people's `at`, are never edited, so they may take any form.
   - The frontmatter is sliced out of the record by position, after any byte order mark, so no line ending outside an edit is rewritten, and a line an edit adds takes the line break of the line it follows.[^frontmatter-fence]
@@ -151,7 +151,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 - A raw `ENOENT` from a deleted record, or a prompt frame left open, tells the person nothing about which record or what state the files are in; the code audit (issue [#25]) found the unguarded calls, and issue [#34] made each return a reason that the run mode prints.
 - The OKF spec lets a record use any YAML, so reading must accept every layout, but a writer may refuse one. Each layout the edits accepted beyond the common ones (anchors, aliases, multi-line flow collections, `?` keys) needed its own code path and drew its own review findings; an allowlist turns the unknown layouts into refusals instead of bugs, and every `verified` field in the owner's bundles as of 2026-11-12 was already a one-line `{ by, at }`.
 - The `yaml` package's CST layer (`CST.setScalarValue`) was tried for the value overwrites on 2026-11-12 and not adopted: an empty value (`at:`) has no CST token, so the range-based edit was needed anyway, and the values written (`stable`, an ISO timestamp) never need the escaping it adds. A full round-trip with `doc.toString()` was also rejected: it changed 13 of the owner's records, such as `[a, b]` to `[ a, b ]`.
-- A new entry was always written inline and unquoted, so a record that writes `generated` as a block, or quotes its timestamps, got a sign-off that didn't match the rest of it (issue [#48]). Matching the record avoids choosing a timestamp style for the owner, since some YAML parsers coerce an unquoted timestamp into a date (upstream issue 56).
+- A new entry was always written inline and unquoted, so a record that writes `generated` as a block, or quotes its timestamps, got a sign-off that didn't match the rest of it (issue [#48]). Matching the record avoided choosing a timestamp style for the owner, since some YAML parsers coerce an unquoted timestamp into a date (upstream issue 56); as of 2026-12-13 both values of a new entry are double-quoted instead, so every reader reads the timestamp as text, and an actor in any script back as written (issue [#386]).
 - Property tests with `fast-check` generate the allowed layouts and check the edits' meaning and untouched lines on each; they found the insert point after a block whose last value is empty, and, with a wider generator, after a `? generated` key with no value.
 - Reading with hand-written patterns mis-read valid YAML: reordered keys, escaped quotes, `at:` inside other values, nested lists, comments (issue [#8]). A parser reads every form YAML allows; it's used to find positions, not to re-serialize, so the no-reformatting rule holds.
 
@@ -176,6 +176,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 - [#161] — taking out a re-stamp's reason on sign-off.
 - [#169] — `okf check` reporting an anchor set twice as `E002`.
 - [#177] — refusing an anchor set twice before an edit.
+- [#386] — where the owner chose to write both values of a new entry double-quoted.
 
 [^apply]: `src/apply.ts`, which writes and commits sign-offs.
 
@@ -226,3 +227,4 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [#161]: https://github.com/jjloneman/okf-tools/issues/161
 [#169]: https://github.com/jjloneman/okf-tools/issues/169
 [#177]: https://github.com/jjloneman/okf-tools/issues/177
+[#386]: https://github.com/jjloneman/okf-tools/issues/386

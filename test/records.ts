@@ -66,9 +66,12 @@ export const STAMP_AT = "2026-11-25T10:00:00Z";
 /** The producer each re-stamp is given as its `by`, as `generated.by`. */
 export const STAMP_BY = "claude-code/2.2.0";
 
-/** The `generated` mapping a re-stamp writes, from `STAMP_BY` and `STAMP_AT`. */
+/**
+ * The `generated` mapping a re-stamp writes, from `STAMP_BY` and `STAMP_AT`,
+ * both double-quoted.
+ */
 export const NEW_STAMP: string =
-  "{ by: " + STAMP_BY + ", at: " + STAMP_AT + " }";
+  '{ by: "' + STAMP_BY + '", at: "' + STAMP_AT + '" }';
 
 /** Who signs records off in the tests. */
 export const VERIFIED_BY = "human:jjloneman";

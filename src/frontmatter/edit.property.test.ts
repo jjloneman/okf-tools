@@ -405,7 +405,19 @@ const TRAILING_COMMENT = "  # theirs";
 const SAFE_NAMES = ["claude-code/model", "human:jjloneman", "human:someone"];
 
 /** Names YAML would misread unquoted, so they're always quoted. */
-const UNSAFE_NAMES = ["- x", "#x", "'x'", "[x]", "human: x", "x # y", "x, y"];
+const UNSAFE_NAMES = [
+  "- x",
+  "#x",
+  "'x'",
+  "[x]",
+  "human: x",
+  "x # y",
+  "x, y",
+  "human:Jose\u0301 Garci\u0301a",
+  "human:Иван Петров",
+  "human:Smith, Jr.",
+  'human:a "b" \\c',
+];
 
 /** Every way YAML spells a plain null. */
 const NULL_SPELLINGS = ["", "NULL", "Null", "null", "~"];
@@ -731,7 +743,7 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
     meaning.status = value === "draft" ? "stable" : value;
   }
 
-  const newEntry = { at: SIGNED_AT, by: model.verifiedBy };
+  const newEntry = { at: SIGNED_AT, by: model.verifiedBy.normalize("NFC") };
   const { layout } = model.verified;
 
   const entries = readModelEntries(layout);
@@ -797,26 +809,6 @@ function expectedRevokedMeaning(params: {
   }
 
   return meaning;
-}
-
-/**
- * The quote a new entry's `at` takes: `generated.at`'s, else the first other
- * entry's, passing over nulls, else none.
- */
-function expectQuote(model: RecordModel): string {
-  const timestamps = [
-    findGeneratedEntry(model)?.at,
-    ...readModelEntries(model.verified.layout).map(({ at }) => at),
-  ];
-
-  const quotes: Partial<Record<Style, string>> = { double: '"', single: "'" };
-  const first = timestamps.find(
-    (at) =>
-      at !== undefined &&
-      !(at.style === "plain" && NULL_SPELLINGS.includes(at.value))
-  );
-
-  return first === undefined ? "" : (quotes[first.style] ?? "");
 }
 
 /** The record's `generated`, when it's a `{ by, at }` mapping. */
@@ -1242,7 +1234,7 @@ describe("verifyRecord over generated layouts", () => {
             edited.indexOf(TRAILING_COMMENT) < edited.indexOf(SIGNED_AT)
         ).toBe(true);
 
-        // Then - a new entry quoted and laid out as the record and style say
+        // Then - a new entry double-quoted, laid out as the record and style say
         const isNew =
           findRenewedIndex({
             entries: readModelEntries(layout),
@@ -1251,7 +1243,7 @@ describe("verifyRecord over generated layouts", () => {
 
         const atLine =
           splitLines(edited).find((line) => line.includes(SIGNED_AT)) ?? "";
-        const quote = expectQuote(model);
+        const quote = '"';
 
         expect(
           !isNew ||
@@ -1374,13 +1366,18 @@ describe("verifyRecord over generated layouts", () => {
     );
   });
 
-  test("refuses every signer whose name spans lines", () => {
+  test("refuses every signer whose name holds a character an actor can't", () => {
     fc.assert(
       fc.property(
-        fc.tuple(fc.string(), fc.constantFrom("\n", "\r"), fc.string()),
+        fc.tuple(
+          fc.string(),
+          fc.constantFrom("\n", "\r", "\0", "\u0085", "\u202E", "\uD800"),
+          fc.string()
+        ),
         RECORD_ARB,
         ([before, lineBreak, after], model) => {
-          // Given - any record, and a signer whose name holds a line break
+          // Given - any record, and a signer whose name holds a control
+          // character, an override or half a surrogate pair
           const text = `${render(model).lines.join("")}${BODY}`;
           const verifiedBy = `${before}${lineBreak}${after}`;
 
@@ -1391,7 +1388,8 @@ describe("verifyRecord over generated layouts", () => {
           expect(result).toStrictEqual({
             isOk: false,
             kind: "invalidParams",
-            reason: "the signer's name holds a line break",
+            reason:
+              "the signer's name holds a character an actor can't, such as a line break",
           });
         }
       ),

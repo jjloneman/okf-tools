@@ -77,7 +77,7 @@ describe("signRecords", () => {
     expect(signed.files[0]?.text).toContain("status: stable\n");
 
     expect(signed.files[0]?.text).toContain(
-      `verified: { by: human:jj, at: ${AT} }`
+      `verified: { by: "human:jj", at: "${AT}" }`
     );
 
     expect(signed.message).toBe(

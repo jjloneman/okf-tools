@@ -26,6 +26,7 @@ import {
   type YAMLMap,
 } from "yaml";
 
+import { isSameActor } from "../actor.ts";
 import {
   ENTRY_STYLES,
   type EntryStyle,
@@ -450,7 +451,12 @@ export function isRecordStatus(value: string): value is RecordStatus {
 export function isSignersBy(params: IsSignersByParams): boolean {
   const { by, verifiedBy } = params;
 
-  return isScalar(by) && !isNullScalar(by) && readString(by) === verifiedBy;
+  // The failsafe schema reads every scalar as text.
+  return (
+    isScalar(by) &&
+    !isNullScalar(by) &&
+    isSameActor({ actor: String(by.value), other: verifiedBy })
+  );
 }
 
 /**

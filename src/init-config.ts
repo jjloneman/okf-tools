@@ -8,10 +8,9 @@ import type { InitOptions } from "./options/init.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 
+import { describeBadActor, isActor, normalizeActor } from "./actor.ts";
 import {
-  describeBadActor,
   describeNoBundles,
-  isActor,
   readOkfConfig,
   selectBundleDirs,
 } from "./config.ts";
@@ -130,7 +129,9 @@ export function planConfig(params: {
   const next = {
     ...current,
     ...(options.bundles.length > 0 ? { bundles: bundles.value } : {}),
-    ...(verifiedBy === undefined ? {} : { verifiedBy }),
+    ...(verifiedBy === undefined
+      ? {}
+      : { verifiedBy: normalizeActor(verifiedBy) }),
   };
 
   return {

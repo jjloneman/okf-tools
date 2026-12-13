@@ -43,7 +43,7 @@ sources:
     title: src/staged-sign-offs.ts, the sign-offs git's index still holds
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:10Z }
-verified: { by: human:jjloneman, at: 2026-12-13T04:02:32Z }
+verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle

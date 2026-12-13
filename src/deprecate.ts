@@ -10,7 +10,7 @@ import type { DeprecateOptions } from "./options/deprecate.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { describeBadActor, isActor } from "./config.ts";
+import { describeBadActor, isActor } from "./actor.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { deprecateRecord } from "./frontmatter/deprecate.ts";
 import { toPathKey } from "./git.ts";
