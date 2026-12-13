@@ -47,7 +47,7 @@ The non-interactive mode has no prompt to confirm a choice, so the command line 
 As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^options-verify]), `src/non-interactive.ts`[^non-interactive], and `src/exit-codes.ts`[^exit-codes], and as of 2026-11-25, `src/working-directory.ts`[^working-directory], `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], and `src/repo-spelling.ts`[^repo-spelling]:
 
 - **`--yes` needs exactly one selection:**
-  - `--changed`: every changed record in the configured bundles that still needs a sign-off, either never verified by the signer or regenerated since they verified it;
+  - `--changed`: every changed record in the configured bundles that still needs a sign-off, either never verified by the signer, regenerated since they verified it, or citing a file that changed in a commit since, as `T007` reports it, which a signed-off record citing a file the branch changed adds to the changed records ([#366]);
     - as of 2026-11-25, "since" is judged against the signer's latest readable `at` among their entries, comparing whole seconds, since a sign-off is stamped to the second;
     - a `generated.at` that can't be read can't be judged, so the record counts as unchanged once signed;
     - as of 2026-11-25, a `generated.at` ahead of the clock, such as one written in the wrong time zone, is judged like any other, and the record is refused when it's listed instead (issue [#77]);
@@ -69,7 +69,7 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
   - `--yes` alone selects nothing;
   - `--changed` together with record paths;
   - `--changed` or record paths without `--yes`, since without it records are picked in the prompts.
-- **A named record that's already verified, and unchanged since, is skipped**, with a `skipped <path>: already verified, unchanged` line, not an error.
+- **A named record that's already verified, and unchanged since, with no cited file changed since, is skipped**, with a `skipped <path>: already verified, unchanged` line, not an error.
   - As of 2026-11-25, a record whose sign-off isn't committed yet is committed as it is instead, with a `committing <path>: already verified, not yet committed` line, by a run that commits, whether named or found by `--changed` (issue [#29]).
   - It counts as not committed when `HEAD` doesn't hold the sign-off that's on disk (it lacks the record, its copy still needs a sign-off, or it holds an older one) and `git status` reports the file; when `HEAD` can't be read, or git won't see the file, such as an ignored one, it's skipped as before.
   - `--no-commit` still skips it.
@@ -124,6 +124,7 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 - [#92] — a `verified.at` ahead of the clock.
 - [#100] — following git's spelling after a rename only in case.
 - [#105] — finding new records in a bundle folder renamed only in case.
+- [#366] — `--changed` and a named record including a signed-off record whose cited file changed.
 
 [^non-interactive]: `src/non-interactive.ts`, the `--yes` verify mode.
 
@@ -151,3 +152,4 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 [#100]: https://github.com/jjloneman/okf-tools/issues/100
 [#105]: https://github.com/jjloneman/okf-tools/issues/105
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#366]: https://github.com/jjloneman/okf-tools/issues/366

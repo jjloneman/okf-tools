@@ -64,7 +64,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - **Under each row of a draft signed off before, a folded `<details>` block, "Why it needs verifying again"**, gives what the thread used to: its facts, as bullets with a bold lead-in, in the order they happened[^draft-wording][^sign-off-comment-text]; as of 2026-12-12 and [#257], it and its first lead-in were renamed from "Why it needs a sign-off" and **Last sign-off**, so the comment uses one verb, "verify" (see [How okf-tools words what people read](writing.md)):
   - **Last verified**, with its time and who made it;
   - **Marked as changed**, with `generated.at` and `generated.by`, so the two times show the change came after the sign-off;
-  - **Reason**, quoting what `okf touch --reason` wrote, when there is one;
+  - **Reason**, quoting the reason a re-stamp wrote, such as the merge driver's, when there is one;
   - **Text**, when there's a base copy to compare: changed since the base branch, or unchanged, naming the cited files the branch changed, or saying that only the frontmatter changed.
   - A draft never signed off has no facts, so no block: `T001` gives none for it, nor for one whose sign-off is current, ahead of the clock, or unreadable, which other rules report.
   - It's folded, so the list of rows stays short, and **past the comment's 60,000-character cut, every block is dropped first**, then rows, so a record never loses its row or its hidden line to make room for a block.

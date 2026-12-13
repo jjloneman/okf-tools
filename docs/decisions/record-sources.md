@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Which repo files a decision record cites in sources
-description: Each decision record cites in sources the code and config files it was written from, relative to its folder, so okf check's T007 warns when one changes; files every release or most features touch, package.json, src/options/index.ts, src/cli.ts, src/check.ts, README.md and AGENTS.md, are left out.
+description: Each decision record cites in sources the code and config files it was written from, relative to its folder, so okf check's T007 notes when one changes; files every release or most features touch, package.json, src/options/index.ts, src/cli.ts, src/check.ts, README.md and AGENTS.md, are left out.
 tags:
   - agents
   - change-detection
@@ -23,7 +23,7 @@ verified: { by: human:jjloneman, at: 2026-12-12T19:57:42Z }
 
 # Which repo files a decision record cites in sources
 
-Each record in this bundle named the files it was written from only in prose ("As of …, from `src/init.ts`, …"), which `okf check` can't read, so a record drifted from the code unnoticed until someone re-read it. `T007 source-changed` warns when a file a record cites in `sources` changes after the record was written or signed off, and `T008 source-gone` fails when it's gone.[^source-rules]
+Each record in this bundle named the files it was written from only in prose ("As of …, from `src/init.ts`, …"), which `okf check` can't read, so a record drifted from the code unnoticed until someone re-read it. `T007 source-changed` notes when a file a record cites in `sources` changes after the record was written or signed off, and `T008 source-gone` fails when it's gone.[^source-rules]
 
 ## Decision
 
@@ -49,7 +49,7 @@ As of 2026-11-26:
 ## Why
 
 - A warning when the code moves catches drift when it happens, in CI and the pre-commit hook, rather than at the next review: [#124]'s review found 5 of 24 drafts had drifted within a day.
-- `T007` works at file level, so a change that leaves a record true still warns; leaving out the files nearly every change touches keeps those warnings rare enough to be read.
+- `T007` works at file level, so a change that leaves a record true is still noted; leaving out the files nearly every change touches keeps those notices rare enough to be read.
   - As of 2026-12-02, a cited JavaScript or TypeScript file whose change since the record's newest re-stamp or sign-off is only to where its named imports come from doesn't warn ([#225]), so a file stays cited when a module move would change its imports, as [#200]'s did for nine cited files, re-stamping 15 records.
     - As of 2026-12-10, a change to its layout alone doesn't warn either ([#311]), so a formatter's change keeps a record signed off, as long as each line break between two tokens stays (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - As of 2026-12-03, a cited file git renamed with no change doesn't send the record back for sign-off either ([#242]): `T008` names the new path, and `okf format` cites it there, keeping `generated` and `status`, so a file stays cited when it may be renamed.

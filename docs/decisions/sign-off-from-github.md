@@ -119,15 +119,15 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - Tied to the record's text alone, a later change to a file the record cites was signed over unseen: okf-check edits a comment only when its wording changes, which a cited file's change doesn't do after the first, and the sign-off commit, as the record's newest sign-off, then cleared the `T007` warning under `--strict` that was the only sign of it.
   - The sign-off comment's line for each record names the commit the record was first listed at, kept while its blob stays the same, and the sign-off reads the record's `sources` at the head, keeping each path in the repo by the same code `okf check` resolves them with for `T007`.
   - It compares each cited path's git object ID, a blob for a file and a tree for a folder, at that commit and at the head, read through GraphQL's `object(expression: "<commit>:<path>")`, each expression a variable, a hundred to a query[^github-objects]. Probed on 2026-12-10 with a user token: a file gave its blob ID, a folder its tree ID, and a missing path `null`, as `git rev-parse` gives them; the app's token is assumed to read the same, not checked.
-  - A record any of them differs for, or that exists at one commit only, is refused, naming at most three of the files, and saying to check the record against them, re-stamp it with `okf touch`, and push, so okf-check lists it for the new commit; under `--strict`, `T007` asks for the same re-stamp.
+  - A record any of them differs for, or that exists at one commit only, is refused, naming at most three of the files, and saying to check the record against them, re-stamp it with `okf touch`, and push, so okf-check lists it for the new commit; `T007` notes the same change, which `okf verify` signs off again without a re-stamp since [#366], and the refusal's wording is left to [#378].
   - The commit itself is read too, and a commit GitHub doesn't have, as after a force-push, refuses the record, since a missing commit reads every path as `null`, the same as a path missing on both sides.
   - A sign-off comment from an older okf-check has no lines, so it signs nothing, saying to run the OKF check again with this release; use one release for both workflows.
   - A failed read refuses every record that cites a file, and signs none of them.
   - `/okf leave-draft` doesn't check, since leaving a record as a draft signs nothing.
-  - **Known limitation:** a cited file changed only on the base branch isn't seen, since the sign-off compares the head's trees, while okf-check runs on the merge checkout, where `T007` warns of it.
+  - **Known limitation:** a cited file changed only on the base branch isn't seen, since the sign-off compares the head's trees, while okf-check runs on the merge checkout, where `T007` notes it.
   - **Known limitation:** a path missing at both commits passes, as for a `resource` whose case differs from git's, as `T008` skips a path that never existed.
   - **Known limitation:** the sign-off comment still marks "not verified" a record whose cited files changed, which the run then refuses.
-  - **Known limitation:** a record citing another record, or a folder holding one, is refused after a sign-off commit changes that record, until it's re-stamped, as `T007` would warn of it.
+  - **Known limitation:** a record citing another record, or a folder holding one, is refused after a sign-off commit changes that record, until it's re-stamped, as `T007` would note it.
   - It doesn't match `T007`'s exceptions, such as a change to whitespace alone: any change to a cited path's object refuses the record.
   - **Rejected:** okf-check also noting the change in the comment and moving the commit itself, so the signer could read the note and ask again from a phone with no terminal. It's a new okf-check path, and each push that changed a cited file would edit the record's thread, as it was then, refusing a command pending then; the owner chose the re-stamp `T007` already asks for.
   - **Rejected:** the commit as a fourth field of the marker. Older okf's marker pattern is anchored at the comment's end, so an older okf-check would post a second thread for each draft, and this repo's released sign-off, which `sign-off.yml` runs from npm while `ci.yml` runs okf-check from the pull request's code, would refuse every record until the release.
@@ -251,6 +251,8 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#328] — the `OKF drafts` status, where `all` learned to skip a record left on its line, and the job's `GITHUB_TOKEN` its two permissions.
 - [Reuse workflows] — GitHub's page on passing secrets to a reusable workflow, read on 2026-12-02.
 - [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
+- [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp.
+- [#378] — the GitHub sign-off's refusal and comment for a record whose cited file changed.
 
 [^config]: `src/config.ts`, which reads `okf.signers`.
 
@@ -314,3 +316,5 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [#359]: https://github.com/jjloneman/okf-tools/pull/359
 [Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
 [probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716
+[#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#378]: https://github.com/jjloneman/okf-tools/issues/378

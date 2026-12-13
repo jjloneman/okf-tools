@@ -68,7 +68,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - A field goes back in the placeholder its side wrote it under, else the other side's, else the first the merge kept, as when one side added a field just above the run, which renames its placeholder. Only a merge that kept no placeholder at all leaves git's markers for a person.
   - **Rejected:** combining both sides' `verified` entries, which needs list edits in every layout the editor allows, and changes nothing that counts: neither entry is current once `generated` is re-stamped, and `okf verify` writes a fresh one.
   - **Rejected:** keeping the side with the newer sign-off, which is no more right, since neither side signed off the merged text.
-- **Then it re-stamps the record as `okf touch --draft --reason` would**, so the merge comes out to be signed off again, the owner's call on #163.[^frontmatter-touch]
+- **Then it re-stamps the record as `okf touch --draft` would, with a reason**, so the merge comes out to be signed off again, the owner's call on #163.[^frontmatter-touch]
   - `generated.at` is the clock, normally later than either sign-off, so the record shows as changed, and `okf check` reports it, until someone signs off the merged text. A sign-off in the same second as the merge, or one from a clock that runs ahead, still reads as current; that case is left, since it needs a sign-off and a merge within one second.
   - A `stable` record goes back to `status: draft`; any other status is kept.
   - `x-okf-restamp-reason` says a merge combined two versions, so no sign-off covers the merged text, which `okf check`'s `T001` quotes to whoever signs it off.
