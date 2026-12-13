@@ -15,7 +15,7 @@ import { isSeq } from "yaml";
 import type { CheckedFile } from "./check-engine.ts";
 import type { ParsedFile } from "./spec-readers.ts";
 
-import { readTimestamp } from "./frontmatter/shared.ts";
+import { readTimestamp } from "./frontmatter/values.ts";
 import { decodePath, hasScheme, splitSuffix } from "./markdown.ts";
 
 /** How a phrase lists sources: `a`, `a and b`, or `a, b, and c`. */

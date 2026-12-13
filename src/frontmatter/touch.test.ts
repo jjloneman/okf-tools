@@ -53,6 +53,16 @@ describe("touchRecord", () => {
       description: "a null generated",
     },
     {
+      after: ["type: Decision", `generated: ${NEW_STAMP}`],
+      before: ["type: Decision", 'generated: ""'],
+      description: "an empty double-quoted generated",
+    },
+    {
+      after: ["type: Decision", `generated: ${NEW_STAMP} # why`],
+      before: ["type: Decision", "generated: '' # why"],
+      description: "an empty single-quoted generated with a comment",
+    },
+    {
       after: [
         "type: Decision",
         "status: draft # why",
@@ -365,6 +375,16 @@ describe("touchRecord", () => {
     {
       description: "a generated that's text",
       lines: ["generated: a/1"],
+      problem: "`generated` isn't a mapping",
+    },
+    {
+      description: "a generated that's a tagged empty string",
+      lines: ['generated: !!str ""'],
+      problem: "`generated` isn't a mapping",
+    },
+    {
+      description: "a generated that's a tagged null",
+      lines: ["generated: !!null ~"],
       problem: "`generated` isn't a mapping",
     },
     {

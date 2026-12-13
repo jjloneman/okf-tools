@@ -10,15 +10,16 @@
  *   which shares §5's timestamp forms with it.
  */
 import { DateTime } from "luxon";
-import { isMap, isScalar, isSeq } from "yaml";
+import { isMap, isSeq } from "yaml";
 
 import type { CheckedFile, RuleHit } from "./check-engine.ts";
 
+import { resolveAlias } from "./frontmatter/shared.ts";
 import {
-  isNullScalar,
+  isBlank,
+  readFilledText,
   readTimestamp,
-  resolveAlias,
-} from "./frontmatter/shared.ts";
+} from "./frontmatter/values.ts";
 import { findBodyStart, maskCode, splitLines } from "./markdown.ts";
 
 /** A parsed file's frontmatter, as the concept and index rules read it. */
@@ -74,21 +75,9 @@ const FOOTNOTE = /\[\^(?<label>[^\s\]]+)\]/gu;
 const LINK =
   /(?<!!)\[[^\]]*\]\(\s*<?(?<target>[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/gu;
 
-/**
- * Whether a value counts as absent (§11.2): missing, null, an empty string,
- * or an empty list.
- */
-export function isBlank(node: unknown): boolean {
-  return (
-    node === undefined ||
-    (isScalar(node) && (isNullScalar(node) || node.value === "")) ||
-    (isSeq(node) && node.items.length === 0)
-  );
-}
-
 /** Whether a parsed file is a concept: its `type` is non-empty text (§3.2). */
 export function isConcept(parsed: ParsedFile): boolean {
-  return (readTimestamp(parsed.get("type")) ?? "").trim() !== "";
+  return readFilledText(parsed.get("type")) !== undefined;
 }
 
 /** Whether a file is a concept: Markdown whose `type` is non-empty (§3.2). */

@@ -32,15 +32,12 @@ import {
 import { readCitedSources, writeSourceResource } from "./cited-sources.ts";
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { isGeneratedAhead, isVerifiedAhead } from "./frontmatter/read.ts";
-import {
-  parseFrontmatter,
-  readTimestamp,
-  toSeconds,
-} from "./frontmatter/shared.ts";
+import { parseFrontmatter, toSeconds } from "./frontmatter/shared.ts";
 import {
   citeRenamedSources,
   type SourceRename,
 } from "./frontmatter/sources.ts";
+import { readTimestamp } from "./frontmatter/values.ts";
 import { toPathKey } from "./git.ts";
 import { isPlainObject } from "./json.ts";
 import { buildSourceChangeFacts } from "./source-facts.ts";

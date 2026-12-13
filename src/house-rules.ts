@@ -29,7 +29,7 @@ import {
 } from "./check-engine.ts";
 import { orderKeyNames } from "./frontmatter/format.ts";
 import { readRecordSummary } from "./frontmatter/read.ts";
-import { readString, readTimestamp } from "./frontmatter/shared.ts";
+import { readString, readTimestamp } from "./frontmatter/values.ts";
 import {
   HOUSE_RULE_NAMES,
   type HouseLevel,
@@ -252,7 +252,7 @@ const HOUSE_RULES: {
     build: () => ({
       checkFile: (file) =>
         withConcept(file, (parsed) =>
-          readTags(parsed).length === 0
+          readTags(parsed).every(({ value }) => value === undefined)
             ? [
                 {
                   line: readNodeLine({ file, node: parsed.get("tags") }),

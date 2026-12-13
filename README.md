@@ -105,7 +105,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
     - Any other status is left as written, in any form.
   - **`verified`:**
     - absent;
-    - empty or null (`~`, `null`);
+    - empty or null (`~`, `null`, `""`);
     - one `{ by, at }` entry, inline, or a block mapping when it's the signer's;
     - an inline list on one line;
     - or a `-` list.
@@ -760,7 +760,7 @@ pnpm okf migrate --check
 - **OKF v0.3 reads a path without a leading `/` from the folder of the file that holds it**, where v0.2's examples wrote path fields from the bundle root.
 - **Bumping `okf_version` alone would quietly change what those paths name**, so `okf migrate` rewrites them in the same step.
 
-- **It migrates a bundle that declares `okf_version` 0.1 or 0.2, or none**, which it reads as 0.2.
+- **It migrates a bundle that declares `okf_version` 0.1 or 0.2, or none**, which it reads as 0.2; an empty or null `okf_version` declares none.
   - One already on 0.3 is left alone, so a second run plans nothing.
 - **In the bundle's root `index.md`, it sets `okf_version: "0.3"`.**
   - It fills in a missing `title` and `description` from the first heading and the paragraph right after it, saying what it filled in.
@@ -1517,7 +1517,7 @@ pnpm okf tags
 ```
 
 - **`okf tags` prints every tag in the bundles with how many records carry it**, one per line, sorted by name, such as `[okf] cli (8)`.
-- **It reads each record's frontmatter**, so it finds a block list, a one-line flow list, and a flow list Prettier wrapped alike, which `grep '^tags:'` doesn't.
+- **It reads each record's frontmatter**, so it finds a block list, a one-line flow list, and a flow list Prettier wrapped alike, which `grep '^tags:'` doesn't, and a single value as one tag, never split at commas, as OKF reads it.
 
 - **It writes nothing**, and exits `0` whatever it finds.
 - **A file it can't read as a record** is listed under Skipped, with why, and its tags aren't counted.

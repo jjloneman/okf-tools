@@ -14,18 +14,15 @@ import {
   findOwnEntry,
   type Frontmatter,
   FRONTMATTER_KEYS,
-  isNullScalar,
   isRecordStatus,
   parseFrontmatter,
   readField,
   readNodeEnd,
-  readString,
-  readText,
   readTime,
-  readTimestamp,
   resolveAlias,
   toSeconds,
 } from "./shared.ts";
+import { readTrustTimes } from "./trust-times.ts";
 import {
   type RecordStatus,
   type Timestamp,
@@ -34,6 +31,12 @@ import {
   type Verification,
   type VerifyRecordParams,
 } from "./types.ts";
+import {
+  isNullScalar,
+  readFilledText,
+  readText,
+  readTimestamp,
+} from "./values.ts";
 
 /** What `readRecordSummary` needs: the record, and whose sign-off counts. */
 export type ReadRecordSummaryParams = Pick<
@@ -55,6 +58,9 @@ export type RecordSummary = {
   /**
    * The record's `description`, without its quotes.
    *
+   * - `undefined` when it's missing, null or empty, which OKF reads as
+   *   absent (§11.2).
+   *
    * - Optional, so a summary built before it existed still type-checks;
    *   `readRecordSummary` always sets it.
    *
@@ -64,6 +70,9 @@ export type RecordSummary = {
 
   /**
    * When the record was last generated, if it says.
+   *
+   * - `undefined` when `generated` has no `by`, since OKF ignores a family
+   *   entry missing its required key (§5.2, §11.2).
    *
    * @example "2026-10-01T15:00:00Z"
    */
@@ -94,8 +103,10 @@ export type RecordSummary = {
    * The record's `tags`, in the order it lists them, each once, whatever
    * the list's layout: block, flow, or a flow list wrapped over lines.
    *
-   * - Empty when it has none, or `tags` isn't a list; an item that isn't a
-   *   non-empty string is left out.
+   * - A single value is one tag, never split at commas (§11.2).
+   *
+   * - Empty when it has none, or `tags` is a mapping; an item that isn't a
+   *   single value, or is null or empty, is left out.
    *
    * - Optional, so a summary built before it existed still type-checks;
    *   `readRecordSummary` always sets it.
@@ -108,8 +119,9 @@ export type RecordSummary = {
    * The record's `title`, without its quotes.
    *
    * - `undefined` when it's missing, null or empty, which OKF reads as
-   *   absent (§11.2), so a reader can fall back to the file name (§4.1); a
-   *   quoted `"null"` is the title `null`.
+   *   absent (§11.2), or only whitespace, so a reader can fall back to the
+   *   file name (§4.1); a quoted `"null"` or `!!str null` is the title
+   *   `null`.
    *
    * @example "What every export promises"
    */
@@ -117,6 +129,9 @@ export type RecordSummary = {
 
   /**
    * The record's `type`.
+   *
+   * - `undefined` when it's missing, null, empty or only whitespace, as for
+   *   `title`, so the record has no `type` (§3.2).
    *
    * @example "Decision"
    */
@@ -394,7 +409,7 @@ export function readRecordSummary(
   );
 
   return {
-    description: readString(
+    description: readText(
       readField({ doc, key: FRONTMATTER_KEYS.description, map: contents })
     ),
     generatedAt,
@@ -406,10 +421,10 @@ export function readRecordSummary(
       doc,
       node: readField({ doc, key: FRONTMATTER_KEYS.tags, map: contents }),
     }),
-    title: readText(
+    title: readFilledText(
       readField({ doc, key: FRONTMATTER_KEYS.title, map: contents })
     ),
-    type: readString(
+    type: readFilledText(
       readField({ doc, key: FRONTMATTER_KEYS.type, map: contents })
     ),
     verifications,
@@ -429,7 +444,7 @@ export function readRecordSummary(
  * - A list or a mapping is returned as it is written, since it's there all
  *   the same.
  *
- * @returns the status, or `undefined` when it's missing or null.
+ * @returns the status, or `undefined` when it's missing, null or empty.
  */
 export function readStatusText(text: string): string | undefined {
   const block = splitFrontmatter(text);
@@ -450,42 +465,8 @@ export function readStatusText(text: string): string | undefined {
   }
 
   return isScalar(node)
-    ? readString(node)
+    ? readText(node)
     : block.text.slice(node.range?.[0], readNodeEnd(node));
-}
-
-/**
- * Read what a record's trust tier is judged by, `generated.at` and every
- * `verified` event, from its parsed frontmatter, as `readRecordSummary`
- * reads them.
- */
-export function readTrustTimes(doc: Frontmatter): {
-  /**
-   * When the record was last generated, if it says.
-   *
-   * @example "2026-10-01T15:00:00Z"
-   */
-  generatedAt: Timestamp | undefined;
-
-  /**
-   * Every `verified` event with both a `by` and an `at`.
-   *
-   * @example `[{ at: "2026-10-02T13:30:00Z", by: "human:jjloneman" }]`
-   */
-  verifications: Verification[];
-} {
-  const generated = readField({
-    doc,
-    key: FRONTMATTER_KEYS.generated,
-    map: doc.contents,
-  });
-
-  return {
-    generatedAt: readTimestamp(
-      readField({ doc, key: ENTRY_KEYS.at, map: generated })
-    ),
-    verifications: readVerifications(doc),
-  };
 }
 
 /** Whether a readable timestamp is later than now, to the second. */
@@ -540,8 +521,9 @@ function isHumanActor(by: string): boolean {
 }
 
 /**
- * Read a `tags` list: each item a non-empty string, each once, in the order
- * listed, or none when it isn't a list.
+ * Read `tags`: each item of a list a single value, null and empty ones left
+ * out, each once, in the order listed; a single value is one tag, never split
+ * at commas (§11.2); anything else is none.
  */
 function readTags(params: {
   /**
@@ -556,35 +538,10 @@ function readTags(params: {
 }): string[] {
   const { doc, node } = params;
 
-  if (!isSeq(node)) {
-    return [];
-  }
-
-  const tags = node.items
-    .map((item) => readString(resolveAlias({ doc, node: item })))
-    .filter((tag): tag is string => tag !== undefined && tag !== "");
+  const items: unknown[] = isSeq(node) ? node.items : [node];
+  const tags = items
+    .map((item) => readText(resolveAlias({ doc, node: item })))
+    .filter((tag) => tag !== undefined);
 
   return [...new Set(tags)];
-}
-
-/**
- * Read every `verified` event that has both a `by` and an `at`, aliases
- * resolved by `readField`; a bare mapping is one event, as OKF reads it.
- */
-function readVerifications(doc: Frontmatter): Verification[] {
-  const verified = readField({
-    doc,
-    key: FRONTMATTER_KEYS.verified,
-    map: doc.contents,
-  });
-  const entries: unknown[] = isSeq(verified) ? verified.items : [verified];
-
-  return entries.flatMap((map) => {
-    // `readTimestamp` reads any single non-null, non-empty value, a `by`
-    // too.
-    const by = readTimestamp(readField({ doc, key: ENTRY_KEYS.by, map }));
-    const at = readTimestamp(readField({ doc, key: ENTRY_KEYS.at, map }));
-
-    return by === undefined || at === undefined ? [] : [{ at, by }];
-  });
 }

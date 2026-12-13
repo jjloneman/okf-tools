@@ -53,10 +53,9 @@ import {
   parseFrontmatter,
   type Placed,
   readNodeEnd,
-  readString,
-  readTimestamp,
 } from "./shared.ts";
 import { REFUSAL_KINDS } from "./types.ts";
+import { readString, readTimestamp } from "./values.ts";
 
 /** What `formatRecord` needs: the record, and which fixes to make. */
 export type FormatRecordParams = {

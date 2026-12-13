@@ -127,7 +127,9 @@ describe("readRecordSummary", () => {
     { description: "nothing", value: "" },
     { description: "an empty double-quoted string", value: '""' },
     { description: "an empty single-quoted string", value: "''" },
-    { description: "a null tagged as a string", value: "!!str null" },
+    { description: "a null tagged as null", value: "!!null ~" },
+    { description: "only spaces", value: '"   "' },
+    { description: "only a tab", value: '"\\t"' },
   ])("reads a title of $description as none", ({ value }) => {
     // Given - a record whose title is null or empty, absent by §11.2
     const text = record(["type: Decision", `title: ${value}`]);
@@ -143,6 +145,21 @@ describe("readRecordSummary", () => {
     { description: "a double-quoted null", expected: "null", value: '"null"' },
     { description: "a single-quoted tilde", expected: "~", value: "'~'" },
     { description: "a folded tilde", expected: "~", value: ">-\n  ~" },
+    {
+      description: "a null tagged as a string",
+      expected: "null",
+      value: "!!str null",
+    },
+    {
+      description: "a null with the bare tag",
+      expected: "null",
+      value: "! null",
+    },
+    {
+      description: "text tagged as null, which isn't valid YAML",
+      expected: "foo",
+      value: "!!null foo",
+    },
   ])("keeps a title of $description as text", ({ expected, value }) => {
     // Given - a record whose title only looks like a null
     const text = record(["type: Decision", `title: ${value}`]);
@@ -330,6 +347,7 @@ describe("readRecordSummary", () => {
       description: "a nested block with a deeper at: first",
       lines: [
         "generated:",
+        "  by: claude-code/model",
         "  source:",
         "    at: 2020-01-01T00:00:00Z",
         "  at: 2026-10-01T15:00:00Z",
@@ -691,10 +709,12 @@ describe("readRecordSummary", () => {
   });
 
   test.each([
-    { description: "a single value", lines: ["tags: cli"] },
     { description: "a mapping", lines: ["tags: { cli: true }"] },
     { description: "an empty value", lines: ["tags:"] },
+    { description: "a null", lines: ["tags: ~"] },
+    { description: "a quoted empty value", lines: ['tags: ""'] },
     { description: "an empty list", lines: ["tags: []"] },
+    { description: "a list of nulls", lines: ["tags: [~, null, '']"] },
   ])("reads no tags out of $description", ({ lines }) => {
     // Given - a record whose tags aren't a list of strings
     const text = record(["type: Decision", ...lines]);
@@ -704,6 +724,111 @@ describe("readRecordSummary", () => {
 
     // Then - no tags
     expect(summary?.tags).toStrictEqual([]);
+  });
+
+  test.each([
+    { description: "a plain value", expected: ["cli"], lines: ["tags: cli"] },
+    {
+      description: "a value holding commas, never split",
+      expected: ["finance, revenue"],
+      lines: ["tags: finance, revenue"],
+    },
+    {
+      description: "a value written as an alias",
+      expected: ["cli"],
+      lines: ["defs: [&t cli]", "tags: *t"],
+    },
+    {
+      description: "a null tagged as a string",
+      expected: ["~"],
+      lines: ["tags: !!str ~"],
+    },
+    {
+      description: "a list holding nulls",
+      expected: ["real"],
+      lines: ["tags: [~, null, real, NULL]"],
+    },
+  ])("reads $description as tags (§11.2)", ({ expected, lines }) => {
+    // Given - a record whose tags are written that way
+    const text = record(["type: Decision", ...lines]);
+
+    // When - reading its summary
+    const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+    // Then - one tag for a single value, and no null items
+    expect(summary?.tags).toStrictEqual(expected);
+  });
+
+  test.each([
+    { description: "a tilde", value: "~" },
+    { description: "null", value: "null" },
+    { description: "nothing", value: "" },
+    { description: "an empty quoted string", value: '""' },
+  ])("reads a description and a type of $description as none", ({ value }) => {
+    // Given - a record whose description and type are null or empty
+    const text = record([`type: ${value}`, `description: ${value}`]);
+
+    // When - reading its summary
+    const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+    // Then - neither, as OKF reads them as absent (§11.2)
+    expect({
+      description: summary?.description,
+      type: summary?.type,
+    }).toStrictEqual({ description: undefined, type: undefined });
+  });
+
+  test("reads a type of only spaces as none, as okf check does", () => {
+    // Given - a record whose type is only whitespace
+    const text = record(['type: "   "']);
+
+    // When - reading its summary
+    const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+    // Then - no type, so the record isn't a concept (§3.2)
+    expect(summary?.type).toBeUndefined();
+  });
+
+  test.each([
+    { description: "no by", generated: "{ at: 2026-12-05T00:00:00Z }" },
+    {
+      description: "a null by",
+      generated: "{ by: ~, at: 2026-12-05T00:00:00Z }",
+    },
+    {
+      description: "an empty by",
+      generated: '{ by: "", at: 2026-12-05T00:00:00Z }',
+    },
+  ])("ignores a generated with $description (§5.2)", ({ generated }) => {
+    // Given - a record re-stamped after its sign-off, naming no one
+    const text = record([
+      "type: Decision",
+      `generated: ${generated}`,
+      `verified: { by: ${VERIFIED_BY}, at: 2026-12-02T00:00:00Z }`,
+    ]);
+
+    // When - reading its summary and its state
+    const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+    // Then - no generation time, so the sign-off still counts
+    expect({
+      generatedAt: summary?.generatedAt,
+      state: summary === undefined ? undefined : getRecordState(summary),
+    }).toStrictEqual({ generatedAt: undefined, state: "verified" });
+  });
+
+  test("reads a generated whose by isn't a single value, as okf check does", () => {
+    // Given - a generated whose by is a list, which isn't blank
+    const text = record([
+      "type: Decision",
+      "generated: { by: [claude-code/1.0], at: 2026-12-05T00:00:00Z }",
+    ]);
+
+    // When - reading its summary
+    const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+    // Then - its time, since the entry has a by
+    expect(summary?.generatedAt).toBe("2026-12-05T00:00:00Z");
   });
 
   test.each([
@@ -1166,6 +1291,11 @@ describe("readStatusText", () => {
       description: "a null status",
       expected: undefined,
       text: record(["status: null"]),
+    },
+    {
+      description: "a quoted empty status",
+      expected: undefined,
+      text: record(['status: ""']),
     },
     {
       description: "a status that's a list, as written",
