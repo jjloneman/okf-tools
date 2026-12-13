@@ -16,6 +16,9 @@ sources:
   - id: check-engine
     resource: ../../src/check-engine.ts
     title: src/check-engine.ts, the check engine
+  - id: frontmatter-build-problems
+    resource: ../../src/frontmatter/build-problems.ts
+    title: src/frontmatter/build-problems.ts, what stops PyYAML building the values
   - id: frontmatter-core-schema
     resource: ../../src/frontmatter/core-schema.ts
     title: src/frontmatter/core-schema.ts, keys and tags by YAML 1.2's core schema
@@ -77,7 +80,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
       - On a core tag that can't read its value, such as `!!int abc`, it stops with a Python error rather than an `E002`.
       - It reports a `<<` or `=` key as `E002`, having no constructor for YAML 1.1's merge and value tags, and stops with a Python error on a collection key; `okf check` reads each as YAML 1.2 does.
   - **When frontmatter has more than one problem, `okf check` reports the code `validate.py` does** (#169)[^check-engine]. PyYAML reads the whole block before it builds a value, so a syntax error, an alias whose anchor isn't set before it, or an anchor set again is reported first, whichever comes first in the text, as an `E002`.
-    - A key given twice (`E007`) or a tag the core schema can't read (`E002`) is reported only when nothing else is wrong, in the order PyYAML builds the values (#382)[^frontmatter-core-schema]: a level at a time, each mapping's keys, each checked for a repeat as it's built, before its values, and a nested mapping or list only once every node above it is built. A node tagged `!!map` or `!!seq` waits the same way even when it isn't one, since PyYAML checks its kind only as it builds it.
+    - A key given twice (`E007`) or a tag the core schema can't read (`E002`) is reported only when nothing else is wrong, in the order PyYAML builds the values (#382)[^frontmatter-build-problems]: a level at a time, each mapping's keys, each checked for a repeat as it's built, before its values, and a nested mapping or list only once every node above it is built. A node tagged `!!map` or `!!seq` waits the same way even when it isn't one, since PyYAML checks its kind only as it builds it.
     - Among the `E002`s, the reason and line can still differ from `validate.py`'s, since the yaml package doesn't always place a syntax error where PyYAML gives up.
     - As of 2026-11-28, `okf verify` and the other edits refuse an anchor set twice before any edit, found by the same finder in `src/frontmatter/shared.ts`[^frontmatter-shared], so they never write a record this rule fails (#177; see [How okf-verify writes and commits records](writes.md)).
   - **Rejected:** a missing `type` and a timestamp without an offset as errors, as #44 first planned. v0.3 makes a file without `type` "not a concept", which consumers skip, and keeps the bundle conformant; upstream warns about both.
@@ -132,6 +135,8 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 [^validate-py]: The checker in the spec repo's `okf-generate` skill, Python and PyYAML.
 
 [^check-engine]: `src/check-engine.ts`, the check engine.
+
+[^frontmatter-build-problems]: `src/frontmatter/build-problems.ts`, what stops PyYAML building the values.
 
 [^frontmatter-core-schema]: `src/frontmatter/core-schema.ts`, keys and tags by YAML 1.2's core schema.
 

@@ -22,7 +22,8 @@ import {
 } from "yaml";
 
 import { normalizeActor } from "../actor.ts";
-import { findUnreadableTag, isSameKey } from "./core-schema.ts";
+import { findUnreadableTag } from "./build-problems.ts";
+import { isSameKey } from "./core-schema.ts";
 import {
   describeRepeatedAnchor,
   describeUnresolvedAlias,

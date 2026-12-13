@@ -26,7 +26,7 @@ import {
 import type { DraftFacts } from "./draft-facts.ts";
 import type { SourceChangeFacts } from "./source-facts.ts";
 
-import { findBuildProblem } from "./frontmatter/core-schema.ts";
+import { findBuildProblem } from "./frontmatter/build-problems.ts";
 import { findFenceProblem, splitFrontmatter } from "./frontmatter/fence.ts";
 import {
   describeRepeatedAnchor,
