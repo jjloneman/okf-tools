@@ -33,8 +33,8 @@ sources:
   - id: spec-sources
     resource: ../../src/spec-sources.ts
     title: src/spec-sources.ts, the rules on sources
-status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:45:22Z" }
 verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
 ---
 
