@@ -62,12 +62,12 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: draft
+status: stable
 generated: { by: "okf-tools/0.6.0", at: "2026-12-14T18:13:11Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+  - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
 ---
 
 # How okf check numbers, ranks and reports its rules
