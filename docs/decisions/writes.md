@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How okf-verify writes and commits records
-description: Edits only an allowlist of layouts, appending a new verified event and keeping earlier ones as history, each on one line, never through a symlink; all or nothing; each record is re-read just before writing and the time re-stamped at confirmation, a commit git would refuse writes nothing, a failed write rolls back the others, the commit names only the verified files and is unstaged if rejected, and it never pushes or skips hooks.
+title: "How okf-verify writes and commits records"
+description: "Edits only an allowlist of layouts, appending a new verified event and keeping earlier ones as history, each on one line, never through a symlink; all or nothing; each record is re-read just before writing and the time re-stamped at confirmation, a commit git would refuse writes nothing, a failed write rolls back the others, the commit names only the verified files and is unstaged if rejected, and it never pushes or skips hooks."
 tags:
   - commits
   - encoding
@@ -80,7 +80,7 @@ sources:
 status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+  - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 
@@ -268,8 +268,8 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [#161]: https://github.com/jjloneman/okf-tools/issues/161
 [#169]: https://github.com/jjloneman/okf-tools/issues/169
 [#177]: https://github.com/jjloneman/okf-tools/issues/177
-[#375]: https://github.com/jjloneman/okf-tools/issues/375
 [#367]: https://github.com/jjloneman/okf-tools/issues/367
+[#375]: https://github.com/jjloneman/okf-tools/issues/375
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
 [#382]: https://github.com/jjloneman/okf-tools/issues/382
 [#386]: https://github.com/jjloneman/okf-tools/issues/386

@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf-check.yml shows drafts on a pull request
+title: "How okf-check.yml shows drafts on a pull request"
 description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file`, which writes each `T001` and each `T007` for a committed change, and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft verified before needs verifying again folded under its row, and post the `OKF drafts` status, the comments job declaring `contents: read`, `pull-requests: write` and `statuses: write`, which every caller grants; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
 tags:
   - ci
@@ -48,8 +48,8 @@ sources:
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
 status: stable
-generated: { by: okf-tools/0.6.0, at: 2026-12-13T18:05:13Z }
-verified: { by: human:jjloneman, at: "2026-12-14T04:13:48Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-13T18:05:13Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T04:13:48Z" }
 ---
 
 # How okf-check.yml shows drafts on a pull request

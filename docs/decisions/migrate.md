@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf migrate moves a bundle to OKF v0.3
+title: "How okf migrate moves a bundle to OKF v0.3"
 description: "`okf migrate` declares v0.3 in the root `index.md`, fills a missing `title` and `description`, and rewrites each bare path that names a file only from the bundle root to the relative path v0.3 reads, by position; it never touches `generated` or `verified`, refuses a bundle whose paths are ambiguous, and is a dry run unless `--write`."
 tags:
   - exit-codes
@@ -45,7 +45,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:16:53Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+  - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
 ---
 

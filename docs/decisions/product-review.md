@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How product ideas are found and decided
-description: A `/product-review` skill, run only on the owner's go-ahead, opens one `💡 idea` issue of at most three ranked ideas; an ntfy push every fourth Monday says one is due, and a rejected idea gets a one-line reason, closing its issue as not planned when no idea was taken.
+title: "How product ideas are found and decided"
+description: "A `/product-review` skill, run only on the owner's go-ahead, opens one `💡 idea` issue of at most three ranked ideas; an ntfy push every fourth Monday says one is due, and a rejected idea gets a one-line reason, closing its issue as not planned when no idea was taken."
 tags:
   - agents
   - github-actions
@@ -19,8 +19,8 @@ sources:
     resource: ../../.claude/skills/product-review/SKILL.md
     title: .claude/skills/product-review/SKILL.md, the product review skill
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:39Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:39Z" }
+verified: { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
 ---
 
 # How product ideas are found and decided

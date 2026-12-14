@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf check numbers, ranks and reports its rules
+title: "How okf check numbers, ranks and reports its rules"
 description: "`okf check` runs the spec rules on a pure engine, with upstream validate.py's codes and severities: an error only where OKF v0.3's §11.1 breaks conformance, a warning otherwise, and no finding for a key the spec doesn't define; it exits 1 on an error, or a warning under --strict, and annotates files in GitHub Actions."
 tags:
   - attested-computations
@@ -65,7 +65,7 @@ sources:
 status: stable
 generated: { by: "okf-tools/0.6.0", at: "2026-12-14T18:13:11Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
+  - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
 ---
@@ -213,7 +213,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 [#220]: https://github.com/jjloneman/okf-tools/issues/220
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#382]: https://github.com/jjloneman/okf-tools/issues/382
+[#384]: https://github.com/jjloneman/okf-tools/issues/384
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
 [#407]: https://github.com/jjloneman/okf-tools/issues/407
-[#384]: https://github.com/jjloneman/okf-tools/issues/384
 [#415]: https://github.com/jjloneman/okf-tools/issues/415

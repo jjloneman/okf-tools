@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf init writes the workflow callers
+title: "How okf init writes the workflow callers"
 description: "`okf init --workflows` writes `.github/workflows/okf-check-caller.yml`, and `--sign-off-environment <name>` also `okf-sign-off-caller.yml`, two files it owns whole, pinned to the commit the installed release was built from, which its build stamps into `dist/release.json`; every later `okf init` refreshes them, keeping the names, the check caller's triggers and the `with:` inputs, and `--check` fails a caller that's missing, foreign, pinned to another release or out of date."
 tags:
   - ci
@@ -37,8 +37,8 @@ sources:
     resource: ../../src/workflow-callers.ts
     title: src/workflow-callers.ts, how a caller is read back and written
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:35:36Z }
-verified: { by: human:jjloneman, at: 2026-12-13T03:47:27Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:35:36Z" }
+verified: { by: "human:jjloneman", at: "2026-12-13T03:47:27Z" }
 ---
 
 # How okf init writes the workflow callers

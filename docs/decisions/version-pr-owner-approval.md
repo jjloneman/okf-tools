@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: Why the version PR waits for the owner's approval
+title: "Why the version PR waits for the owner's approval"
 description: "A required `🔏 Owner approval` job, in its own `owner-approval.yml`, fails the version PR until the owner's account, matched by user ID, approves its current head, rerun on each review; its verdict is a tested script run from the default branch with no install, every other PR skips it, and an agent approves any PR or run, or merges the version PR, only when the owner says to after reading it, and only the head they read."
 tags:
   - agents
@@ -25,8 +25,8 @@ sources:
     resource: ../../scripts/owner-approval/verdict.ts
     title: scripts/owner-approval/verdict.ts, which judges the reviews
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T21:01:16Z }
-verified: { by: human:jjloneman, at: 2026-12-11T21:11:35Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-11T21:01:16Z" }
+verified: { by: "human:jjloneman", at: "2026-12-11T21:11:35Z" }
 ---
 
 # Why the version PR waits for the owner's approval

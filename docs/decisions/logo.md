@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How the logo and the social preview are designed
-description: The logo is a green tile holding two lines of text and a check as the record's last line, drawn as four flat shapes on a 32-unit grid with every pair at 3:1 or better; the social preview is a dark 1280 by 640 card with the tile, the name and a tagline.
+title: "How the logo and the social preview are designed"
+description: "The logo is a green tile holding two lines of text and a check as the record's last line, drawn as four flat shapes on a 32-unit grid with every pair at 3:1 or better; the social preview is a dark 1280 by 640 card with the tile, the name and a tagline."
 tags:
   - accessibility
   - branding
@@ -38,8 +38,8 @@ sources:
     resource: https://www.w3.org/TR/WCAG22/#non-text-contrast
     title: WCAG 2.2, success criterion 1.4.11 Non-text Contrast
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:03:29Z }
-verified: { by: human:jjloneman, at: 2026-12-10T23:17:05Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T23:03:29Z" }
+verified: { by: "human:jjloneman", at: "2026-12-10T23:17:05Z" }
 ---
 
 # How the logo and the social preview are designed

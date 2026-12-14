@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: What the library accepts, and how it refuses
+title: "What the library accepts, and how it refuses"
 description: "`verifyRecord` refuses an `at` that isn't an RFC 3339 date and time with seconds and a zone; a refusal carries a `kind` to switch on; the frontmatter checks are exported; a summary's `writtenStatus` tells an absent status from one OKF doesn't define; and `signOffRecord` is the sign-off `okf verify` makes."
 tags:
   - api
@@ -32,7 +32,7 @@ sources:
 status: stable
 generated: { by: "okf-tools/0.6.0", at: "2026-12-14T04:19:34Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+  - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
 ---

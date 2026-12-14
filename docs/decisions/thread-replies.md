@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf-sign-off.yml answers a reply in a review thread
+title: "How okf-sign-off.yml answers a reply in a review thread"
 description: "With thread-replies: true, a /okf verify or /okf leave-draft reply in a draft's review thread signs off or leaves that thread's record: a caller's relay workflow on pull_request_review_comment, which holds no secrets, ends, and its workflow_run starts the default branch's okf-sign-off.yml, whose okf sign-off reads only what GitHub wrote of the relay's run, finds that person's new, unedited replies in okf-check's threads through GitHub's API, answers each in its thread, and reacts to it."
 tags:
   - comments
@@ -35,8 +35,8 @@ sources:
     title: src/sign-off-request.ts, what a relay run asks
 status: deprecated
 superseded_by: /review-comments.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T17:39:27Z }
-verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-11T17:39:27Z" }
+verified: { by: "human:jjloneman", at: "2026-12-11T18:15:00Z" }
 ---
 
 # How okf-sign-off.yml answers a reply in a review thread

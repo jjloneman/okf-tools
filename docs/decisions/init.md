@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: What `okf init` writes, and how it keeps the agent block current
+title: "What `okf init` writes, and how it keeps the agent block current"
 description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, marked `.gitattributes` lines for the merge driver, and under `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, and `--check` fails when any of them is missing or stale."
 tags:
   - agents
@@ -49,8 +49,8 @@ sources:
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:35:36Z }
-verified: { by: human:jjloneman, at: "2026-12-14T06:05:40Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:35:36Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current

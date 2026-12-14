@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How a record is left as a draft from GitHub
+title: "How a record is left as a draft from GitHub"
 description: "A /okf leave-draft comment on a pull request, answered by okf-sign-off.yml's commands input and okf sign-off, leaves a pull request's drafts as drafts for a signer who asked: once the same checks a sign-off runs pass, it writes left and the person's login on each record's line in the sign-off comment with the job's own GITHUB_TOKEN, then posts the OKF drafts status, committing nothing; it refuses a record whose line names older text, showed after they asked, or that okf.drafts: block blocks; it's the only way to leave a draft from GitHub, since review threads went in 0.5.0."
 tags:
   - comments
@@ -34,8 +34,8 @@ sources:
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:11:17Z }
-verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T10:11:17Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
 ---
 
 # How a record is left as a draft from GitHub

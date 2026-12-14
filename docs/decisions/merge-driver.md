@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf merge-driver merges a record whose only conflict is its stamps
+title: "How okf merge-driver merges a record whose only conflict is its stamps"
 description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the current side's stamps when both sides hold the same text, up to a trivial edit, and a `generated` that means the same, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
 tags:
   - frontmatter
@@ -44,7 +44,7 @@ sources:
 status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+  - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 

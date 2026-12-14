@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: What okf check --fix fixes, and how it writes
+title: "What okf check --fix fixes, and how it writes"
 description: "`okf check --fix`, also `okf format`, fixes only the findings with one obvious fix, sorted tags, a block tags list, sorted sources, key order, index lines, unlinked issues, unquoted values, unsorted link definitions and a source git renamed with no change, moving text by position under verify's guards; it never changes what generated or verified say, only how they're quoted, refuses what it can't move safely, and commits nothing."
 tags:
   - formatting
@@ -38,7 +38,7 @@ sources:
     title: src/link-definitions.ts, the link-definitions-sorted rule and its fix
 status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
-verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
 ---
 
 # What okf check --fix fixes, and how it writes

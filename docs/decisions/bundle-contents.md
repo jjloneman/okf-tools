@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: Which files in a bundle are records
+title: "Which files in a bundle are records"
 description: "A record is what OKF v0.3 §3.2 calls a concept: an `.md` file at any depth under a configured bundle whose frontmatter has a non-empty `type`, other than `index.md` and `log.md` at every level, anything under a name starting with `.`, and the paths `okf.exclude` matches; a bundle inside another counts each record once, and a symlink to a folder is never followed."
 tags:
   - bundles
@@ -32,7 +32,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:37:27Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+  - { by: "human:jjloneman", at: "2026-12-13T05:49:50Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:29:20Z" }
 ---
 

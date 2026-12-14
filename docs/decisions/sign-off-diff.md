@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: What a re-verification shows as changed
-description: The diff from the newest commit that set the signer's current `verified.at` in a record not generated again after it, followed back across the record's renames with no change, to the record on disk; with no such commit, no sign-off, or a move git can't pair, the whole record; shown before the interactive confirm and by `okf diff`.
+title: "What a re-verification shows as changed"
+description: "The diff from the newest commit that set the signer's current `verified.at` in a record not generated again after it, followed back across the record's renames with no change, to the record on disk; with no such commit, no sign-off, or a move git can't pair, the whole record; shown before the interactive confirm and by `okf diff`."
 tags:
   - change-detection
   - git
@@ -37,8 +37,8 @@ sources:
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
-verified: { by: human:jjloneman, at: 2026-12-13T04:02:32Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:40Z" }
+verified: { by: "human:jjloneman", at: "2026-12-13T04:02:32Z" }
 ---
 
 # What a re-verification shows as changed

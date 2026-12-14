@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How a record's tags are laid out
-description: okf-tools recommends a block list for `tags`, one `- tag` per line, since Prettier rewraps a long one-line flow list; it reads every valid layout, and recommends block only for new and fixed records.
+title: "How a record's tags are laid out"
+description: "okf-tools recommends a block list for `tags`, one `- tag` per line, since Prettier rewraps a long one-line flow list; it reads every valid layout, and recommends block only for new and fixed records."
 tags:
   - agents
   - formatting
@@ -31,8 +31,8 @@ sources:
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:49:12Z }
-verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T09:49:12Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
 ---
 
 # How a record's tags are laid out

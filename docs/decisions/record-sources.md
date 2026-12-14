@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: Which repo files a decision record cites in sources
-description: Each decision record cites in sources the code and config files it was written from, relative to its folder, so okf check's T007 notes when one changes; files every release or most features touch, package.json, src/options/index.ts, src/cli.ts, src/check.ts, README.md and AGENTS.md, are left out.
+title: "Which repo files a decision record cites in sources"
+description: "Each decision record cites in sources the code and config files it was written from, relative to its folder, so okf check's T007 notes when one changes; files every release or most features touch, package.json, src/options/index.ts, src/cli.ts, src/check.ts, README.md and AGENTS.md, are left out."
 tags:
   - agents
   - change-detection
@@ -17,8 +17,8 @@ sources:
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
-verified: { by: human:jjloneman, at: "2026-12-14T06:05:40Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:26:56Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 
 # Which repo files a decision record cites in sources

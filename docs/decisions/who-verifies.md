@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: Who verifies a record
-description: Verification is the person's call, but not only a terminal prompt may record it; an agent verifies with `--yes` when the person asks, naming the files and signing as the person.
+title: "Who verifies a record"
+description: "Verification is the person's call, but not only a terminal prompt may record it; an agent verifies with `--yes` when the person asks, naming the files and signing as the person."
 tags:
   - actors
   - agents
@@ -27,8 +27,8 @@ sources:
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:35:37Z }
-verified: { by: human:jjloneman, at: "2026-12-14T06:05:40Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:35:37Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 
 # Who verifies a record

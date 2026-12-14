@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf hook checks a record after Claude Code edits it
+title: "How okf hook checks a record after Claude Code edits it"
 description: "`okf init --claude-hook`, off by default, adds `okf hook` to `.claude/settings.json` as a `PostToolUse` hook on `Edit` and `Write`; it runs `okf check`'s rules on the file the tool wrote when it's in a bundle, and shows the agent each error and warning but the draft notice as `additionalContext`, never blocking the edit."
 tags:
   - agents
@@ -31,8 +31,8 @@ sources:
     resource: ../../src/options/hook.ts
     title: src/options/hook.ts, okf hook's usage
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
-verified: { by: human:jjloneman, at: "2026-12-14T04:13:48Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:36Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T04:13:48Z" }
 ---
 
 # How okf hook checks a record after Claude Code edits it

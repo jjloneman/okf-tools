@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf new and okf touch stamp generated
+title: "How okf new and okf touch stamp generated"
 description: "`okf new` writes a draft record's frontmatter and syncs its index, and `okf touch` re-stamps `generated` in place, both from the clock with no flag for the time; neither adds `verified` or commits, and each writes nothing when any part refuses; a change to `tags` alone, or to the order of `sources` or of the top-level keys alone, or a trivial edit such as a link repair, isn't re-stamped."
 tags:
   - agents
@@ -43,7 +43,7 @@ sources:
     title: src/touch.ts, the okf touch command
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: human:jjloneman, at: "2026-12-14T06:05:40Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 
 # How okf new and okf touch stamp generated

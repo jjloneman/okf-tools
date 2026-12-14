@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: Which actors can sign a record
+title: "Which actors can sign a record"
 description: "`okf.verifiedBy`, `--by` and each `okf.signers` actor must be an OKF actor, `<scheme>:<id>` or `<producer>/<version>`, with an id in any script, spaces and punctuation included, but no control character or bidirectional override; it's written quoted and composed (NFC), and there is no default."
 tags:
   - actors
@@ -36,7 +36,7 @@ sources:
 status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+  - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 

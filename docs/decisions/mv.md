@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf mv moves a record and fixes the links to it
+title: "How okf mv moves a record and fixes the links to it"
 description: "`okf mv` moves a record within its bundle and rewrites every link to it, its own links when it changes folders, and its index line, all or nothing, keeping every record's `generated` and `status`, since each edit it makes is a link repair."
 tags:
   - dry-run
@@ -31,7 +31,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:47:10Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
+  - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:58:44Z" }
 ---

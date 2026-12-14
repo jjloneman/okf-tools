@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: Which house rules okf check runs, and how a repo turns them on
+title: "Which house rules okf check runs, and how a repo turns them on"
 description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks, unlinked issues, unquoted values and unsorted link definitions, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules, or its `recommended` preset turns it on; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
 tags:
   - checks

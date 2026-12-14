@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How AGENTS.md stays under 24 KiB
-description: AGENTS.md keeps only what an agent needs on every task, under 24 KiB in bytes with any nested AGENTS.md, which a test in pnpm test and pnpm check enforces; the file layout moved word for word to docs/layout.md, and each workflow's details and rules to docs/workflows.md, each linked with when to read it.
+title: "How AGENTS.md stays under 24 KiB"
+description: "AGENTS.md keeps only what an agent needs on every task, under 24 KiB in bytes with any nested AGENTS.md, which a test in pnpm test and pnpm check enforces; the file layout moved word for word to docs/layout.md, and each workflow's details and rules to docs/workflows.md, each linked with when to read it."
 tags:
   - agent-docs
   - ci
@@ -15,8 +15,8 @@ sources:
     resource: ../../scripts/agents-size.test.ts
     title: scripts/agents-size.test.ts, the AGENTS.md size check
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:36Z" }
+verified: { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
 ---
 
 # How AGENTS.md stays under 24 KiB
