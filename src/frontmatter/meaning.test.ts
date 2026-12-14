@@ -3,7 +3,28 @@ import { parseDocument } from "yaml";
 
 import { SIGNED_AT, VERIFIED_BY, VERIFY_OPTIONS } from "#test/records";
 
-import { checkMeaning } from "./meaning.ts";
+import {
+  checkMeaning,
+  isSameMeaning,
+  toQuoted,
+  writeQuoted,
+} from "./meaning.ts";
+
+/**
+ * A document whose aliases expand past the parser's limit, a million
+ * scalars from six lines, though no key repeats.
+ */
+const ALIAS_BOMB = ["a: &a [x, x, x, x, x, x, x, x, x, x]"]
+  .concat(
+    ["b", "c", "d", "e", "f"].map(
+      (name, index) =>
+        `${name}: &${name} [${Array.from(
+          { length: 10 },
+          () => `*${"abcde".charAt(index)}`
+        ).join(", ")}]`
+    )
+  )
+  .join("\n");
 
 describe("checkMeaning", () => {
   test.each([
@@ -77,5 +98,95 @@ describe("checkMeaning", () => {
 
     // Then - the broken YAML named, before any comparison
     expect(problem).toBe("the edit would leave the frontmatter invalid YAML");
+  });
+});
+
+describe("toQuoted", () => {
+  test.each([
+    { description: "plain text", expected: '"A title"', text: "A title" },
+    {
+      description: "a double quote",
+      expected: `'Say "hi"'`,
+      text: 'Say "hi"',
+    },
+    {
+      description: "a double quote and a single quote",
+      expected: `'It''s "it"'`,
+      text: `It's "it"`,
+    },
+    {
+      description: "a double quote and a backslash",
+      expected: String.raw`"a\\b \"c\""`,
+      text: String.raw`a\b "c"`,
+    },
+    {
+      description: "a double quote and a tab",
+      expected: String.raw`"a\t\"b\""`,
+      text: 'a\t"b"',
+    },
+    {
+      description: "a double quote and a line break",
+      expected: String.raw`"a\n\"b\""`,
+      text: 'a\n"b"',
+    },
+    {
+      description: "a long text with a double quote and a line break",
+      expected: String.raw`"a first paragraph long enough to fold, with \"q\"\nand a second"`,
+      text: 'a first paragraph long enough to fold, with "q"\nand a second',
+    },
+  ])("quotes $description as Prettier keeps it", ({ expected, text }) => {
+    // When/Then - written in the quotes Prettier leaves alone
+    expect(writeQuoted(toQuoted(text))).toBe(expected);
+    expect(writeQuoted(text)).toBe(expected);
+  });
+});
+
+describe("isSameMeaning", () => {
+  test.each([
+    {
+      description: "the same text",
+      isSame: true,
+      left: "title: A",
+      right: "title: A",
+    },
+    {
+      description: "a value quoted one way or another",
+      isSame: true,
+      left: "title: A\nat: 2026-10-01T15:00:00Z",
+      right: "title: 'A'\nat: \"2026-10-01T15:00:00Z\"",
+    },
+    {
+      description: "another value",
+      isSame: false,
+      left: "title: A",
+      right: "title: B",
+    },
+    {
+      description: "a number quoted, which reads as text",
+      isSame: false,
+      left: "title: 1.0",
+      right: 'title: "1.0"',
+    },
+    {
+      description: "invalid YAML on one side",
+      isSame: false,
+      left: "title: A",
+      right: "title: [A",
+    },
+    {
+      description: "an anchor set twice on one side",
+      isSame: false,
+      left: "a: &x 1\nb: &x 2",
+      right: "a: &x 1\nb: &y 2",
+    },
+    {
+      description: "aliases past the parser's limit",
+      isSame: false,
+      left: ALIAS_BOMB,
+      right: ALIAS_BOMB.replace("[x,", '["x",'),
+    },
+  ])("is $isSame for $description", ({ isSame, left, right }) => {
+    // When/Then - whether they mean the same
+    expect(isSameMeaning({ left, right })).toBe(isSame);
   });
 });

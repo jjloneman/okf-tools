@@ -3,16 +3,37 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useCheck } from "#test/check";
-import { ROOT_INDEX } from "#test/records";
+import { ROOT_INDEX, SIGNED_AT, VERIFIED_BY } from "#test/records";
 import { isRoot, record } from "#test/repo";
 
 import type { CheckReport } from "./check-report.ts";
 import type { HouseRules } from "./house-rules-config.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
+import { getRecordState, readRecordSummary } from "./frontmatter/read.ts";
 
 /** The current test's scratch repo and `okf check` runner. */
 const { check, data, errors, infos, repo } = useCheck();
+
+/** The rules that quote values and sort link definitions, turned on. */
+const FORMATTING: HouseRules = {
+  "issue-links": { level: "error", url: "https://github.com/o/r/issues/" },
+  "link-definitions-sorted": "error",
+  "text-quoted": "error",
+  "trust-quoted": "error",
+};
+
+/** A fabricated record, signed off, written with every value plain. */
+const PLAIN_SIGNED = `${record([
+  "type: Decision",
+  "title: A plain title",
+  "description: Why it's so.",
+  "status: stable",
+  "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
+  "verified:",
+  `  - by: ${VERIFIED_BY}`,
+  `    at: ${SIGNED_AT}`,
+])}See [b] and [a].\n\n[b]: https://x.test/b\n\n[a]: https://x.test/a\n`;
 
 describe("runCheck --fix", () => {
   /** Every fixable house rule, turned on. */
@@ -375,6 +396,145 @@ describe("runCheck --fix", () => {
     expect(dirtyInfos).toStrictEqual(expected);
     expect(code).toBe(EXIT_CODES.ok);
     expect(infos).toStrictEqual(expected);
+  });
+
+  test("quotes values and sorts link definitions, keeping a sign-off", () => {
+    // Given - a signed-off record on main, every value plain and its link
+    // definitions out of order, and a branch
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("kb/a.md", PLAIN_SIGNED);
+    repo.commitAll("add the record");
+    repo.git("switch", "--quiet", "-c", "format");
+
+    // When - fixing it, committing the fix, and checking the branch
+    const fixCode = check({ houseRules: FORMATTING, isFix: true });
+
+    repo.commitAll("format the record");
+    infos.length = 0;
+
+    const code = check({ houseRules: FORMATTING, isChanged: true });
+
+    // Then - each value quoted and the definitions sorted, with nothing
+    // left to report and the sign-off still current
+    const text = repo.read("kb/a.md");
+    const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+    expect(fixCode).toBe(EXIT_CODES.ok);
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(errors).toStrictEqual([]);
+
+    expect(text).toBe(
+      `${record([
+        "type: Decision",
+        'title: "A plain title"',
+        `description: "Why it's so."`,
+        "status: stable",
+        'generated: { by: "claude-code/1.0", at: "2026-10-01T15:00:00Z" }',
+        "verified:",
+        `  - by: "${VERIFIED_BY}"`,
+        `    at: "${SIGNED_AT}"`,
+      ])}See [b] and [a].\n\n[a]: https://x.test/a\n[b]: https://x.test/b\n`
+    );
+
+    expect(infos).toStrictEqual([
+      "1 file checked: 0 errors, 0 warnings, 0 info.",
+    ]);
+
+    expect(summary && getRecordState(summary)).toBe("verified");
+  });
+
+  test("sorts the definition issue-links appends into the run", () => {
+    // Given - a record whose run is sorted, and an issue to link before it
+    repo.write("kb/index.md", ROOT_INDEX);
+
+    repo.write(
+      "kb/a.md",
+      `${record([
+        "type: Decision",
+        'title: "A"',
+      ])}See #12 and [#20].\n\n[#20]: https://github.com/o/r/issues/20\n`
+    );
+
+    // When - checking with --fix
+    const code = check({ houseRules: FORMATTING, isFix: true });
+
+    // Then - the issue linked, its definition in order
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(repo.read("kb/a.md")).toBe(
+      `${record(["type: Decision", 'title: "A"'])}${[
+        "See [#12] and [#20].",
+        "",
+        "[#12]: https://github.com/o/r/issues/12",
+        "[#20]: https://github.com/o/r/issues/20",
+        "",
+      ].join("\n")}`
+    );
+  });
+
+  test("names a sort it refuses after linking an issue", () => {
+    // Given - a record whose run is in order but defines a label twice, and
+    // an issue to link before it
+    repo.write("kb/index.md", ROOT_INDEX);
+
+    const run = "[a]: x\n[a]: x\n";
+
+    repo.write(
+      "kb/a.md",
+      `${record(["type: Decision", 'title: "A"'])}See #12.\n\n${run}`
+    );
+
+    // When - checking with --fix
+    const code = check({ houseRules: FORMATTING, isFix: true });
+
+    // Then - the issue linked, the run left unsorted, which the refusal
+    // explains beside the H017 it leaves
+    expect(code).toBe(EXIT_CODES.failure);
+
+    expect(errors).toStrictEqual([
+      "Not fixed: kb/a.md: a label is defined twice at the end of the body, and CommonMark keeps the first, so sorting would change a link; remove one by hand",
+    ]);
+
+    expect(infos).toContain(
+      "kb/a.md:14: error H017 link-definitions-sorted: the link definitions ending the body aren't sorted by label: [#12] comes after [a]"
+    );
+
+    expect(repo.read("kb/a.md")).toBe(
+      `${record(["type: Decision", 'title: "A"'])}See [#12].\n\n${run}\n` +
+        "[#12]: https://github.com/o/r/issues/12\n"
+    );
+  });
+
+  test("names each value and run it can't fix, fixing the rest", () => {
+    // Given - a number for a title, a boolean for a description, a plain
+    // stamp, and a label defined twice
+    repo.write("kb/index.md", ROOT_INDEX);
+
+    repo.write(
+      "kb/a.md",
+      `${record([
+        "type: Decision",
+        "title: 1.0",
+        "description: true",
+        "generated: { by: claude-code/1.0 }",
+      ])}\n[b]: https://x.test/b\n[a]: x\n[a]: x\n`
+    );
+
+    // When - checking with --fix
+    const code = check({ houseRules: FORMATTING, isFix: true });
+
+    // Then - each refusal named on its file, the stamp quoted
+    expect(code).toBe(EXIT_CODES.failure);
+
+    expect(errors).toStrictEqual([
+      "Not fixed: kb/a.md: a label is defined twice at the end of the body, and CommonMark keeps the first, so sorting would change a link; remove one by hand",
+      "Not fixed: kb/a.md: `title: 1.0` reads as something other than text unquoted, such as a number, a boolean or a null, so quoting it would change it; quote it by hand if text was meant (§4)",
+      "Not fixed: kb/a.md: `description: true` reads as something other than text unquoted, such as a number, a boolean or a null, so quoting it would change it; quote it by hand if text was meant (§4)",
+    ]);
+
+    expect(repo.read("kb/a.md")).toContain(
+      'generated: { by: "claude-code/1.0" }\n'
+    );
   });
 
   test.skipIf(isRoot)("fails, writing nothing, when a write fails", () => {

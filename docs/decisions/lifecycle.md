@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf deprecate, --stale-in and --revoke write a record's lifecycle
+title: "How okf deprecate, --stale-in and --revoke write a record's lifecycle"
 description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`; `okf verify --stale-in` writes `stale_after` as an ISO 8601 duration past the sign-off, in UTC; and `okf verify --revoke` takes the signer's own sign-off out of named records, setting `stable` back to `draft`."
 tags:
   - commits
@@ -45,7 +45,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T01:44:48Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
+  - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 

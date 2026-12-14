@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How the OKF drafts status blocks a merge while drafts wait
+title: "How the OKF drafts status blocks a merge while drafts wait"
 description: "With review-comments: true, okf review-comments posts an OKF drafts commit status on the pull request's head with the workflow's GITHUB_TOKEN, failure while a draft the pull request changes waits to be verified or left with /okf leave-draft, success once none does, and error when the run couldn't count, so a ruleset that requires it from GitHub Actions blocks the merge while drafts wait; /okf leave-draft posts it too, once its edit to the sign-off comment reads back with nothing waiting."
 tags:
   - comments
@@ -37,8 +37,8 @@ sources:
     resource: ../../src/sign-off-lines.ts
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
-verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T18:05:07Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait

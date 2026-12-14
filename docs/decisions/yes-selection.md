@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: What `--yes` verifies, and how it exits
+title: "What `--yes` verifies, and how it exits"
 description: "`--yes` needs an explicit selection, `--changed` or record paths, never both and never neither; it skips records already verified and committed, and exits `0` worked, `1` failed, `2` nothing to verify."
 tags:
   - agents
@@ -36,7 +36,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:37:27Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+  - { by: "human:jjloneman", at: "2026-12-13T03:53:01Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:29:20Z" }

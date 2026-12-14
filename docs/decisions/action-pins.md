@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf-tools pins its actions
+title: "How okf-tools pins its actions"
 description: "Every action in every okf-tools workflow is pinned by full commit SHA with its tag in a comment, since okf-check.yml and okf-sign-off.yml run in their callers' repos, where no lockfile of this repo applies; GitHub's workflow lockfile, which jj-kit adopted, was rejected, since its tool rewrites those SHA pins to tags."
 tags:
   - ci
@@ -34,8 +34,8 @@ sources:
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T07:02:28Z }
-verified: { by: human:jjloneman, at: "2026-12-14T06:05:40Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T07:02:28Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 
 # How okf-tools pins its actions

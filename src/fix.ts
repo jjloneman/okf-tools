@@ -10,6 +10,14 @@
  *   sources and the key order, go through `formatRecord`, which moves text
  *   by position and never edits `generated` or `verified`.
  *
+ * - Quoting `title` and `description`, or `by` and `at` in `generated` and
+ *   `verified`, goes through `quoteRecord` after them, value by value, so a
+ *   value it refuses never holds back another fix; it changes how a value is
+ *   written, never what it means, so a sign-off holds (§5.2).
+ *
+ * - The link definitions ending a body are sorted by `sortLinkDefinitions`
+ *   after `linkIssues`, so the lines it appends land in order in one run.
+ *
  * - An unlinked issue in a record's body is linked reference-style by
  *   `linkIssues`, before the frontmatter fixes, which read its result.
  *
@@ -34,11 +42,13 @@ import type { Outcome } from "./outcome.ts";
 import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { quoteRecord } from "./frontmatter/format-quotes.ts";
 import { formatRecord } from "./frontmatter/format.ts";
 import { citeRenamedSources } from "./frontmatter/sources.ts";
-import { judgeIndexes } from "./house-rules.ts";
+import { judgeIndexes } from "./house-rules-index.ts";
 import { planIndexSyncs } from "./index-command.ts";
 import { linkIssues } from "./issue-links.ts";
+import { sortLinkDefinitions } from "./link-definitions.ts";
 import { describeError } from "./output.ts";
 import { findLinkedPath } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
@@ -80,10 +90,13 @@ const RECORD_RULES: ReadonlySet<string> = new Set<
 >([
   "issue-links",
   "key-order",
+  "link-definitions-sorted",
   "source-gone",
   "sources-sorted",
   "tags-layout",
   "tags-sorted",
+  "text-quoted",
+  "trust-quoted",
 ]);
 
 /**
@@ -275,10 +288,10 @@ function findWriteProblem(params: {
 }
 
 /**
- * Plan each record's fixes from its findings: link its issues, cite its
- * renamed sources where they are now, sort its tags, write them as a block
- * list, sort its sources, and order its keys, each as its rule's options
- * say.
+ * Plan each record's fixes from its findings: link its issues, sort the
+ * link definitions ending its body, cite its renamed sources where they are
+ * now, sort its tags, write them as a block list, sort its sources, order
+ * its keys, and quote its values, each as its rule's options say.
  *
  * - `tags-layout` has a fix only for `block`; a flow list stays a finding.
  *
@@ -312,6 +325,8 @@ function planRecordFixes(params: {
   const isBlockLayout = houseRules["tags-layout"]?.layout === "block";
   const issuesUrl = houseRules["issue-links"]?.url;
   const keyOrder = houseRules["key-order"]?.order;
+  const isSortingDefinitions =
+    houseRules["link-definitions-sorted"] !== undefined;
   const rulesByPath = new Map<string, Set<string>>();
 
   for (const { path: filePath, rule } of findings) {
@@ -342,6 +357,26 @@ function planRecordFixes(params: {
         text = linked.value;
       } else {
         refusals.push(`${filePath}: ${linked.reason}`);
+      }
+    }
+
+    /*
+     * The lines `linkIssues` appends are sorted too, though the check saw
+     * none out of order, so one run leaves the record as the rule asks.
+     *
+     * - A sort it refuses is named even so: the lines appended leave the
+     *   run out of order, which the report after the fix shows as `H017`.
+     */
+    if (
+      rules.has("link-definitions-sorted") ||
+      (isSortingDefinitions && text !== file.text)
+    ) {
+      const sorted = sortLinkDefinitions(text);
+
+      if (sorted.isOk) {
+        text = sorted.value;
+      } else {
+        refusals.push(`${filePath}: ${sorted.reason}`);
       }
     }
 
@@ -376,6 +411,20 @@ function planRecordFixes(params: {
       } else {
         refusals.push(`${filePath}: ${formatted.reason}`);
       }
+    }
+
+    if (rules.has("text-quoted") || rules.has("trust-quoted")) {
+      const quoted = quoteRecord({
+        shouldQuoteText: rules.has("text-quoted"),
+        shouldQuoteTrust: rules.has("trust-quoted"),
+        text,
+      });
+
+      text = quoted.text;
+
+      refusals.push(
+        ...quoted.refusals.map((refusal) => `${filePath}: ${refusal}`)
+      );
     }
 
     // Each finding names a change its fix makes, so a record whose fixes

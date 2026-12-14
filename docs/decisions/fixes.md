@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: What okf check --fix fixes, and how it writes
-description: "`okf check --fix`, also `okf format`, fixes only the findings with one obvious fix, sorted tags, a block tags list, sorted sources, key order, index lines, unlinked issues and a source git renamed with no change, moving text by position under verify's guards; it never edits generated or verified, refuses what it can't move safely, and commits nothing."
+title: "What okf check --fix fixes, and how it writes"
+description: "`okf check --fix`, also `okf format`, fixes only the findings with one obvious fix, sorted tags, a block tags list, sorted sources, key order, index lines, unlinked issues, unquoted values, unsorted link definitions and a source git renamed with no change, moving text by position under verify's guards; it never changes what generated or verified say, only how they're quoted, refuses what it can't move safely, and commits nothing."
 tags:
   - formatting
   - frontmatter
@@ -21,6 +21,9 @@ sources:
   - id: frontmatter-format
     resource: ../../src/frontmatter/format.ts
     title: src/frontmatter/format.ts, the --fix formatting edits
+  - id: frontmatter-format-quotes
+    resource: ../../src/frontmatter/format-quotes.ts
+    title: src/frontmatter/format-quotes.ts, the quoting fix
   - id: frontmatter-sources
     resource: ../../src/frontmatter/sources.ts
     title: src/frontmatter/sources.ts, which points sources at their renamed files
@@ -30,9 +33,14 @@ sources:
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
+  - id: link-definitions
+    resource: ../../src/link-definitions.ts
+    title: src/link-definitions.ts, the link-definitions-sorted rule and its fix
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
 ---
 
 # What okf check --fix fixes, and how it writes
@@ -67,6 +75,14 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
     - It runs before the house rules' frontmatter fixes, which read its result, and refuses a `resource` an alias names, one that carries an anchor or sits in an entry or a list that does, and a block scalar, so no other value changes with it.
     - It keeps `generated` and `status`, as the re-stamp exceptions allow a path that follows its file's rename, a module's with only its imports changed included (see [How okf new and okf touch stamp generated](new-and-touch.md)), and `T007` then skips the new path, so a signed-off record stays signed off.
   - `issue-links` links each issue the rule reported reference-style, as of 2026-12-02, from `src/issue-links.ts`[^issue-links]: every bare `#N` of it in the body, outside code and links, becomes `[#N]`, and `[#N]: <url>N` is defined once at the end of the record, after any footnotes (#211).
+  - `link-definitions-sorted`, `H017`, sorts the one-line definitions that end the body by label, as of 2026-12-14, from `src/link-definitions.ts`[^link-definitions], dropping the blank lines between them; it runs after `issue-links`, and whenever `issue-links` changed the record, so the lines it appends land in order in one run ([#401]).
+    - Each line moves with its own line break; a body whose last line had none gains one, as a formatter adds.
+    - It refuses a label defined twice, since Markdown keeps the first, so the order would change a link, and a sort the trivial-edit check doesn't pass, such as one moving a definition's title, which counts as text, so a signed-off record stays signed off.
+    - **Rejected:** moving footnote definitions too. The trivial-edit check reads a footnote's text as content, so moving one fails `T006` on a signed-off record, tried.
+  - `text-quoted`, `H015`, and `trust-quoted`, `H016`, quote an unquoted `title` or `description`, and an unquoted `by` or `at` in `generated` or a `verified` event, as of 2026-12-14, from `src/frontmatter/format-quotes.ts`[^frontmatter-format-quotes] ([#401]).
+    - It runs after the other frontmatter fixes, one value at a time, so a value it refuses never holds back another fix, and each is checked alone to mean the same by the YAML 1.2 core schema and as text.
+    - It refuses a value carrying an anchor or a tag, and one that would read as something else quoted, such as `title: 1.0` or `description: true`, which the core schema reads as a number or a boolean; the finding says to quote it by hand if text was meant, as §4 asks.
+    - It writes double quotes, or single ones when the text holds a `"` and nothing else needs an escape, as Prettier's YAML printer leaves them (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
 - **An unlinked issue is linked reference-style, as this repo's `AGENTS.md` asks of every issue number in Markdown**, since `[#N]` needs no words only the author can write.
   - Every bare mention of the issue is wrapped, not only the first, so the record reads the same way throughout; a `#N` already in brackets, `[#N]`, gets only its definition.
   - The definitions go after a blank line, even after other definitions, since a definition can't interrupt a paragraph, a footnote or an HTML block, and a line that only looks like a definition may be a paragraph's; they're sorted by number, and keep the line endings the record uses.
@@ -81,9 +97,12 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 - **`key-order` is a house rule with an `order` option**, since a fix answers a finding, and a key order is a convention the spec leaves open.
   - Keys it doesn't list, unknown and `x-` keys included, are kept, after the listed ones, never dropped.
   - **Rejected:** keeping unlisted keys where they are and ordering only the listed ones around them. It leaves no single order to check against, and a key added later lands anywhere.
-- **No UTC fix.** #47's plan listed UTC timestamps, but OKF v0.3 defines timestamps only in `generated.at` and `verified[].at`, which a fix never touches, and `okf verify --stale-in` already writes `stale_after` in UTC.
-- **It never edits `generated` or `verified`**, so a frontmatter fix never voids a sign-off, and never re-stamps `generated`, as upstream's okf-generate keeps `generated.at` on a format-only fix (#47's comment of 2026-11-25).
-  - The trust rule on a changed body (`T006`) reads only the body, so a frontmatter fix doesn't trip it, and reads linking an issue as a trivial edit, as above.
+- **No UTC fix.** #47's plan listed UTC timestamps, but OKF v0.3 defines timestamps only in `generated.at` and `verified[].at`, whose values a fix never changes, and `okf verify --stale-in` already writes `stale_after` in UTC.
+- **It never changes what `generated` or `verified` say**, so a frontmatter fix never voids a sign-off, and never re-stamps `generated`, as upstream's okf-generate keeps `generated.at` on a format-only fix (#47's comment of 2026-11-25).
+  - Since [#401], `trust-quoted`'s fix quotes their `by` and `at`, which the owner settled: a quote is formatting, which §5.2 says keeps `generated.at`, and every reader reads the value as before.
+  - `okf status` reads a quoted stamp's time as it read it unquoted, `T007` reads a re-stamp by what a stamp means, so a quoted one isn't one, and `okf merge-driver` reads a record quoted on one side only as the same record (see [How okf merge-driver merges a record's sign-off stamps](merge-driver.md)).
+  - **Rejected:** leaving `generated` and `verified` as written. A repo turning `trust-quoted` on would have to quote every signed-off record's stamps by hand.
+  - The trust rule on a changed body (`T006`) reads only the body, so a frontmatter fix doesn't trip it, and reads linking an issue or sorting the link definitions as a trivial edit, as above.
   - Sorting `sources` re-stamps nothing either: a footnote cites its source by `id`, so the order changes no claim, as a `tags` sort changes none. When #150 sorted every record's `sources` in this repo, each record the sort alone changed kept its `generated`, `status` and `verified`.
     - **Rejected:** re-stamping each record the sort moved, which would have sent 27 records back for sign-off over an order that means nothing.
 - **A fix moves text by the positions the parser reports**, as `okf verify`'s edits do, and the result must parse to the original's meaning, its tags and its sources sorted and its keys in order when asked.
@@ -120,6 +139,7 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 - [#263] — the same for a module moved with only its imports changed.
 - [#265] — keeping a source's `title` in step with its rename.
 - [#387] — linking an issue under a sign-off that still counts, since a link repair keeps `generated`.
+- [#401] — quoting values, sorting the link definitions, and quoting `by` and `at` in `generated` and `verified`.
 - [Which house rules okf check runs, and how a repo turns them on](house-rules.md) — the rules these fix.
 
 [^fix]: `src/fix.ts`, which plans and writes the `--fix` fixes.
@@ -131,6 +151,10 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 [^house-rules]: `src/house-rules.ts`, the opt-in house rules.
 
 [^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
+
+[^frontmatter-format-quotes]: `src/frontmatter/format-quotes.ts`, the quoting fix.
+
+[^link-definitions]: `src/link-definitions.ts`, the `link-definitions-sorted` rule and its fix.
 
 [#47]: https://github.com/jjloneman/okf-tools/issues/47
 [#65]: https://github.com/jjloneman/okf-tools/issues/65
@@ -144,3 +168,4 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 [#263]: https://github.com/jjloneman/okf-tools/issues/263
 [#265]: https://github.com/jjloneman/okf-tools/issues/265
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#401]: https://github.com/jjloneman/okf-tools/issues/401

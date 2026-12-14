@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf-check.yml keeps a sign-off comment on the pull request
+title: "How okf-check.yml keeps a sign-off comment on the pull request"
 description: "With `review-comments: true`, `okf review-comments` keeps one comment on a same-repo pull request's conversation, posted by the workflow's `GITHUB_TOKEN`, that opens with how many drafts there are to verify and who must verify them, lists each draft record, and each signed-off record to verify again since a file it cites changed, with where it stands and why one isn't verified, folds under the row of one verified before why it needs verifying again, and gives `/okf verify all` and `/okf leave-draft all` to post when `okf.signers` on the default branch names anyone, as of the commit it names, with a hidden line for each record ready to sign off that a sign-off from GitHub checks, trusted only while no one but the bot ever edited the comment but to toggle its checkbox, and replaced once someone did; it records a /okf leave-draft on the record's line, posts the OKF drafts status with it, and is the only list of drafts on the conversation, since the review thread for each draft went in 0.5.0."
 tags:
   - comments
@@ -66,8 +66,8 @@ sources:
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
 status: stable
-generated: { by: okf-tools/0.6.0, at: 2026-12-13T18:05:13Z }
-verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-13T18:05:13Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
@@ -256,7 +256,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#332]: https://github.com/jjloneman/okf-tools/issues/332
 [#359]: https://github.com/jjloneman/okf-tools/pull/359
 [#364]: https://github.com/jjloneman/okf-tools/issues/364
-[#371]: https://github.com/jjloneman/okf-tools/issues/371
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#371]: https://github.com/jjloneman/okf-tools/issues/371
 [#378]: https://github.com/jjloneman/okf-tools/issues/378
 [#386]: https://github.com/jjloneman/okf-tools/issues/386

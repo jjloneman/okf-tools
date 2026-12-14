@@ -11,23 +11,21 @@
  *   A convention upstream checks, such as a footnote with no `sources` id,
  *   is a spec rule instead, so the two tools never report it twice.
  *
- * - The index rules judge an index against what `okf index` would write, so
- *   running it clears every one.
+ * - The index rules, in `house-rules-index.ts`, judge an index against what
+ *   `okf index` would write, so running it clears every one.
  */
 import { isSeq } from "yaml";
 
-import type {
-  BundleHit,
-  CheckedBundle,
-  CheckRule,
-  RuleHit,
-} from "./check-engine.ts";
+import type { CheckRule, RuleHit } from "./check-engine.ts";
 import type { CheckSeverity } from "./check-report.ts";
 import type { IndexLister } from "./index-nearest.ts";
 
 import { type CheckedFile, readNodeLine } from "./check-file.ts";
 import { orderKeyNames } from "./frontmatter/format-keys.ts";
-import { readRecordSummary } from "./frontmatter/read.ts";
+import {
+  findUnquoted,
+  type QuoteTargets,
+} from "./frontmatter/format-quotes.ts";
 import { readString, readTimestamp } from "./frontmatter/values.ts";
 import {
   HOUSE_RULE_NAMES,
@@ -35,13 +33,9 @@ import {
   type HouseRuleName,
   type HouseRules,
 } from "./house-rules-config.ts";
-import { NO_SIGNER } from "./index-command.ts";
-import {
-  findIndexDrift,
-  type IndexDrift,
-  type IndexRecord,
-} from "./index-sync.ts";
+import { checkIndexes } from "./house-rules-index.ts";
 import { checkIssueLinks } from "./issue-links.ts";
+import { findUnsortedDefinition } from "./link-definitions.ts";
 import {
   isConceptFile,
   type ParsedFile,
@@ -139,6 +133,25 @@ const HOUSE_RULES: {
         withConcept(file, (parsed) => checkKeyOrder({ order, parsed })),
     }),
     code: "H012",
+  },
+  "link-definitions-sorted": {
+    build: () => ({
+      checkFile: (file) => {
+        const found = isConceptFile(file)
+          ? findUnsortedDefinition(file.text)
+          : undefined;
+
+        return found === undefined
+          ? []
+          : [
+              {
+                line: found.line,
+                message: `the link definitions ending the body aren't sorted by label: [${found.label}] comes after [${found.previous}]`,
+              },
+            ];
+      },
+    }),
+    code: "H017",
   },
   "source-uncited": {
     build: () => ({
@@ -297,6 +310,20 @@ const HOUSE_RULES: {
     },
     code: "H004",
   },
+  "text-quoted": {
+    build: () => ({
+      checkFile: (file) =>
+        checkQuoted({ file, shouldQuoteText: true, shouldQuoteTrust: false }),
+    }),
+    code: "H015",
+  },
+  "trust-quoted": {
+    build: () => ({
+      checkFile: (file) =>
+        checkQuoted({ file, shouldQuoteText: false, shouldQuoteTrust: true }),
+    }),
+    code: "H016",
+  },
   wikilink: {
     build: () => ({
       checkFile: (file) =>
@@ -329,57 +356,6 @@ export function buildHouseRules(params: {
   return HOUSE_RULE_NAMES.flatMap((name) =>
     buildHouseRule({ ...params, name })
   ).sort((left, right) => (left.code < right.code ? -1 : 1));
-}
-
-/**
- * Judge each index in a bundle as the index rules do: where it differs from
- * what `okf index` would write, or why `okf index` can't read it.
- *
- * - `okf check --fix` reads it too, so it syncs the very index a finding
- *   judged.
- */
-export function judgeIndexes(params: {
-  /**
-   * The bundle whose indexes are judged.
-   *
-   * @example `{ bundleDir: "docs/decisions", files: […] }`
-   */
-  bundle: CheckedBundle;
-
-  /**
-   * Find the index that lists a path, as `okf index` does.
-   *
-   * @example `(filePath) => "docs/decisions/index.md"`
-   */
-  findIndex: IndexLister;
-}): {
-  /**
-   * Where the index differs from what `okf index` would write, or why it
-   * can't be judged.
-   *
-   * @example `{ drift: [], isOk: true }`
-   */
-  found: ReturnType<typeof findIndexDrift>;
-
-  /** The index's path from the repo root. @example "kb/index.md" */
-  indexPath: string;
-}[] {
-  const { bundle, findIndex } = params;
-  const records = bundle.files.flatMap((file) => readIndexRecord(file));
-
-  return bundle.files
-    .filter((file) => file.kind === "index")
-    .map((index) => ({
-      found: findIndexDrift({
-        bundleDirs: [bundle.bundleDir],
-        doesExist: index.doesExist,
-        findIndex,
-        indexPath: index.filePath,
-        records,
-        text: index.text,
-      }),
-      indexPath: index.filePath,
-    }));
 }
 
 /** Build one house rule when the repo turned it on. */
@@ -422,48 +398,6 @@ function buildHouseRule<Name extends HouseRuleName>(params: {
 }
 
 /**
- * Report where each index in a bundle differs from what `okf index` would
- * write, in one way: a missing record on the record, a line on the index.
- */
-function checkIndexes(params: {
-  /**
-   * The bundle whose indexes are judged.
-   *
-   * @example `{ bundleDir: "docs/decisions", files: […] }`
-   */
-  bundle: CheckedBundle;
-
-  /**
-   * Find the index that lists a path, as `okf index` does.
-   *
-   * @example `(filePath) => "docs/decisions/index.md"`
-   */
-  findIndex: IndexLister;
-
-  /** The kind of drift this rule reports. @example "missing" */
-  kind: IndexDrift["kind"];
-}): BundleHit[] {
-  const { kind } = params;
-
-  return judgeIndexes(params).flatMap(({ found, indexPath }) => {
-    // Every index rule says so, since each alone would otherwise pass it.
-    if (!found.isOk) {
-      return [
-        {
-          line: 1,
-          message: `can't judge ${indexPath} against its records, since okf index can't read it: it ${found.problem}`,
-          path: indexPath,
-        },
-      ];
-    }
-
-    return found.drift
-      .filter((drift) => drift.kind === kind)
-      .map((drift) => describeDrift({ drift, indexPath }));
-  });
-}
-
-/**
  * Report the first top-level key out of the order `key-order` lists: the key
  * that belongs where another sits.
  */
@@ -502,30 +436,28 @@ function checkKeyOrder(params: {
 }
 
 /**
- * Say how an index differs, on the record, since a change to the record is
- * what usually puts its line out of date, and `--changed` reports only on
- * the files a branch changed.
+ * Report each value written unquoted that a quoting rule covers, so it
+ * always reads as the text written (§4, §11.2).
  */
-function describeDrift(params: {
-  /**
-   * Where the index differs from its record.
-   *
-   * @example `{ kind: "stale", line: 7, recordPath: "kb/a.md" }`
-   */
-  drift: IndexDrift;
+function checkQuoted(
+  params: {
+    /** The file to check. @example `readCheckedFile({ … })` */
+    file: CheckedFile;
+  } & QuoteTargets
+): RuleHit[] {
+  const { file } = params;
+  const { frontmatter } = file;
 
-  /** The index's path from the repo root. @example "kb/index.md" */
-  indexPath: string;
-}): BundleHit {
-  const { drift, indexPath } = params;
-  const where = `its line in ${indexPath}:${String(drift.line)}`;
-  const messages: Record<IndexDrift["kind"], string> = {
-    missing: `no line in ${indexPath} links to this record; run okf index`,
-    order: `${where} sorts before the line above it, but okf index sorts by title, ignoring case; run okf index`,
-    stale: `${where} differs from the record's title or description; run okf index`,
-  };
+  if (frontmatter.kind !== "parsed") {
+    return [];
+  }
 
-  return { line: 1, message: messages[drift.kind], path: drift.recordPath };
+  return withConcept(file, () =>
+    findUnquoted({ ...params, map: frontmatter.map }).map(({ key, node }) => ({
+      line: readNodeLine({ file, node }),
+      message: `\`${key}\` is written unquoted; quote it, such as \`${key}: "…"\`, so it always reads as the text written (§4)`,
+    }))
+  );
 }
 
 /**
@@ -563,29 +495,6 @@ function findUnsorted(params: {
   }
 
   return [];
-}
-
-/**
- * Read a file as `okf index` lists it, or nothing for a file that isn't a
- * concept (§3.2), which `okf index` skips too.
- */
-function readIndexRecord(file: CheckedFile): IndexRecord[] {
-  const summary = isConceptFile(file)
-    ? readRecordSummary({ text: file.text, verifiedBy: NO_SIGNER })
-    : undefined;
-
-  return summary === undefined
-    ? []
-    : [
-        {
-          description: summary.description,
-          path: file.filePath,
-
-          // The index rules judge record lines only, never the tag index.
-          tags: [],
-          title: summary.title,
-        },
-      ];
 }
 
 /**

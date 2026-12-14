@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf check judges whether a sign-off still holds
+title: "How okf check judges whether a sign-off still holds"
 description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from or a rename with no change but a module's layout and where its imports come from, and fails when it's gone, naming where git renamed it; `--changed` reports only on what the branch changed."
 tags:
   - change-detection
@@ -98,7 +98,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:17:29Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+  - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---

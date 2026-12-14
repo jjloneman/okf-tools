@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: Which OKF spec okf-tools follows
-description: okf-tools follows the spec at its home, `open-knowledge-format/open-knowledge-format`, pinned in `spec/upstream.json` to the v0.3 text at `527e81a`; every spec link points to the pin, and `okf migrate` moves a v0.1 or v0.2 bundle to it.
+title: "Which OKF spec okf-tools follows"
+description: "okf-tools follows the spec at its home, `open-knowledge-format/open-knowledge-format`, pinned in `spec/upstream.json` to the v0.3 text at `527e81a`; every spec link points to the pin, and `okf migrate` moves a v0.1 or v0.2 bundle to it."
 tags:
   - links
   - pinning
@@ -28,7 +28,7 @@ sources:
     title: src/version.ts, the spec version okf-tools supports
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+verified: { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
 ---
 
 # Which OKF spec okf-tools follows

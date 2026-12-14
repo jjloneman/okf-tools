@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How okf-tools ships the spec it follows
-description: okf-tools keeps a verbatim copy of the pinned OKF spec in `spec/SPEC.md`, with its Apache-2.0 license, ships it in the package, and prints it with `okf spec`, so an agent reads the exact text, by section, before it reasons about an OKF field; an offline test ties the copy to the pin's blob SHA.
+title: "How okf-tools ships the spec it follows"
+description: "okf-tools keeps a verbatim copy of the pinned OKF spec in `spec/SPEC.md`, with its Apache-2.0 license, ships it in the package, and prints it with `okf spec`, so an agent reads the exact text, by section, before it reasons about an OKF field; an offline test ties the copy to the pin's blob SHA."
 tags:
   - agents
   - distribution
@@ -31,8 +31,8 @@ sources:
     resource: ../../spec/upstream.json
     title: spec/upstream.json, the pin of the spec okf-tools follows
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:04:27Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:57:43Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T10:04:27Z" }
+verified: { by: "human:jjloneman", at: "2026-12-12T19:57:43Z" }
 ---
 
 # How okf-tools ships the spec it follows
@@ -95,5 +95,5 @@ As of 2026-12-12, from `spec/upstream.json`[^upstream-pin], `spec/README.md`[^sp
 
 [^upstream-pin]: `spec/upstream.json`, the pin of the spec okf-tools follows.
 
-[#365]: https://github.com/jjloneman/okf-tools/issues/365
 [#257]: https://github.com/jjloneman/okf-tools/issues/257
+[#365]: https://github.com/jjloneman/okf-tools/issues/365

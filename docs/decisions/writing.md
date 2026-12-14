@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How okf-tools words what people read
-description: Text a person reads, such as --help, output lines, the sign-off comment and the README, follows the rules in docs/writing.md, each with the guideline it comes from, which AGENTS.md links with when to read it; the sign-off comment was reworded by them on 2026-12-12, with one verb, verify, a status heading, a reason on each row, and a box labeled with what it does.
+title: "How okf-tools words what people read"
+description: "Text a person reads, such as --help, output lines, the sign-off comment and the README, follows the rules in docs/writing.md, each with the guideline it comes from, which AGENTS.md links with when to read it; the sign-off comment was reworded by them on 2026-12-12, with one verb, verify, a status heading, a reason on each row, and a box labeled with what it does."
 tags:
   - agent-docs
   - comments
@@ -17,8 +17,8 @@ sources:
     resource: ../writing.md
     title: docs/writing.md, the wording rules and their sources
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
-verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T18:05:07Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
 ---
 
 # How okf-tools words what people read

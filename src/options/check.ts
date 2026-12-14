@@ -82,16 +82,20 @@ allow, warn, or block.
 
 The house rules, such as sorted tags or an index that matches its records,
 run only as \`okf.rules\` in package.json turns each on: warn or error.
+"recommended" turns on every rule whose fix is safe to run unwatched.
 
 --fix, or \`okf format\`, first fixes the house-rule findings that have
 one obvious fix: unsorted tags, a flow tags list under tags-layout block,
 sources out of order by id, keys out of key-order's order, index lines
-okf index would rewrite, and an unlinked issue, which it links as [#N]
-with a definition at the end of the record.
-It moves text as written and never edits generated or verified. A
-frontmatter fix keeps a sign-off holding; a linked issue changes the
-body, so re-stamp a signed-off record with okf touch and sign it off
-again. An index fix writes the whole index as okf index would. Under
+okf index would rewrite, an unlinked issue, which it links as [#N]
+with a definition at the end of the record, link definitions out of
+order at the end of a body, and an unquoted title, description, or by
+or at in generated or verified, which it quotes.
+It moves text as written, and changes how a value is quoted, never what
+generated or verified say. A frontmatter fix, a linked issue and a
+sort of the link definitions each keep a sign-off holding, as a
+formatting or link repair does. An index fix writes the whole index as
+okf index would. Under
 --changed it fixes only the files the branch changed, and their
 indexes. A file it can't fix safely is named, and keeps its
 findings, which decide the exit code. Then it reports what's left. It
@@ -121,8 +125,9 @@ export const FORMAT_USAGE = `usage: okf format [options]
 
 The same as okf check --fix: fixes what okf check finds that has one
 obvious fix, as the house rules \`okf.rules\` turns on in package.json
-ask, then reports what's left. It never edits generated or verified, and
-commits nothing; run \`okf check --help\` for what it fixes.
+ask, then reports what's left. It never changes what generated or
+verified say, and commits nothing; run \`okf check --help\` for what it
+fixes.
 
 A fix it refuses keeps its findings, which decide the exit code: 1 on an
 error-level finding, a file it can't read, or a write that fails, and

@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How a record is signed off from GitHub
-description: A run of the reusable okf-sign-off.yml workflow, from the Actions tab, a /okf verify comment on the pull request, or a tick of the sign-off comment's checkbox, signs a pull request's drafts off, and signs again a signed-off record the comment marks "verify again" for a cited file's change, for the person who asked, through okf sign-off, only when they have write access and a line in okf.signers on the default branch, and only for a record the sign-off comment lists at its text at the head, in a comment no one but the bot ever edited but to toggle its checkbox, and whose cited files haven't changed since the commit it was first listed at; it signs them off in memory with okf verify's refusals and commits through GitHub's API with a GitHub App's token, so CI runs on the commit, with no checkout, and okf-tools comes from npm, never the pull request's code.
+title: "How a record is signed off from GitHub"
+description: 'A run of the reusable okf-sign-off.yml workflow, from the Actions tab, a /okf verify comment on the pull request, or a tick of the sign-off comment''s checkbox, signs a pull request''s drafts off, and signs again a signed-off record the comment marks "verify again" for a cited file''s change, for the person who asked, through okf sign-off, only when they have write access and a line in okf.signers on the default branch, and only for a record the sign-off comment lists at its text at the head, in a comment no one but the bot ever edited but to toggle its checkbox, and whose cited files haven''t changed since the commit it was first listed at; it signs them off in memory with okf verify''s refusals and commits through GitHub''s API with a GitHub App''s token, so CI runs on the commit, with no checkout, and okf-tools comes from npm, never the pull request''s code.'
 tags:
   - actors
   - comments
@@ -77,7 +77,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T04:58:46Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T18:58:12Z }
+  - { by: "human:jjloneman", at: "2026-12-13T18:58:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
@@ -330,9 +330,9 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#332]: https://github.com/jjloneman/okf-tools/issues/332
 [#359]: https://github.com/jjloneman/okf-tools/pull/359
-[Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
-[probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
 [#378]: https://github.com/jjloneman/okf-tools/issues/378
 [#383]: https://github.com/jjloneman/okf-tools/issues/383
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
+[probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716
+[Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows

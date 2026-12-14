@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: What a record counts as changed against
-description: The branch diff against `origin/HEAD`, else `origin/main`, else the local `main`, plus whatever `git status` reports, untracked files included; if the diff can't be read, uncommitted changes alone.
+title: "What a record counts as changed against"
+description: "The branch diff against `origin/HEAD`, else `origin/main`, else the local `main`, plus whatever `git status` reports, untracked files included; if the diff can't be read, uncommitted changes alone."
 tags:
   - branches
   - change-detection
@@ -19,8 +19,8 @@ sources:
     resource: ../../src/git-paths.ts
     title: src/git-paths.ts, the working tree and index reads
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:36Z" }
+verified: { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
 ---
 
 # What a record counts as changed against

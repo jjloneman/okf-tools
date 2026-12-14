@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf status reports a bundle's trust state
+title: "How okf status reports a bundle's trust state"
 description: "`okf status` lists every record under the first group that fits, changed, draft, never signed off, stale, or settled, judged against the signer's sign-off; it writes nothing, exits `0` whatever it finds, and prints a versioned JSON shape for programs."
 tags:
   - agents
@@ -46,7 +46,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:46:59Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
+  - { by: "human:jjloneman", at: "2026-12-13T18:07:16Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
 ---

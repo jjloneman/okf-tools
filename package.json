@@ -88,16 +88,13 @@
       "docs/references"
     ],
     "rules": {
-      "index-entry-missing": "error",
-      "index-entry-order": "error",
-      "index-entry-stale": "error",
+      "extends": "recommended",
       "issue-links": [
         "error",
         {
           "url": "https://github.com/jjloneman/okf-tools/issues/"
         }
-      ],
-      "sources-sorted": "error"
+      ]
     },
     "signers": {
       "jjloneman": "human:jjloneman"

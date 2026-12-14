@@ -24,6 +24,7 @@ import type { Outcome } from "../outcome.ts";
 
 import { normalizeActor } from "../actor.ts";
 import { parseRecord } from "./fields.ts";
+import { writeQuoted } from "./meaning.ts";
 import {
   ENTRY_KEYS,
   type Frontmatter,
@@ -162,14 +163,14 @@ export function readSide(recordText: string): Outcome<Side> {
 }
 
 /**
- * Write an added event on one line, each value double-quoted, and a null as
- * `~`.
+ * Write an added event on one line, each value quoted as `writeQuoted`
+ * picks the quotes, and a null as `~`.
  */
 export function writeEvent(event: Event): string {
   const fields = event.fields.map(([key, value]) => {
-    const name = PLAIN_KEY.test(key) ? key : writeDoubleQuoted(key);
+    const name = PLAIN_KEY.test(key) ? key : writeEventText(key);
 
-    return `${name}: ${value === null ? "~" : writeDoubleQuoted(value)}`;
+    return `${name}: ${value === null ? "~" : writeEventText(value)}`;
   });
 
   return `{ ${fields.join(", ")} }`;
@@ -278,4 +279,15 @@ function writeDoubleQuoted(value: string): string {
     (character) =>
       `\\u${character.charCodeAt(0).toString(HEX).padStart(HEX_DIGITS, "0")}`
   );
+}
+
+/**
+ * Write an added event's key or value, in the quotes every value okf-tools
+ * writes takes, unless it holds a character YAML can't print raw, which only
+ * double quotes can escape.
+ */
+function writeEventText(value: string): string {
+  return value.search(UNPRINTABLE) === -1
+    ? writeQuoted(value)
+    : writeDoubleQuoted(value);
 }

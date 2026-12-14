@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How changelog lines are built
+title: "How changelog lines are built"
 description: "Until 2026-12-10, `scripts/changelog.ts` prefixed each changeset's summary with the gitmoji and scope of the squash commit that added it, under changesets' own bump-type headings; jj-kit's `@jjloneman/jj-kit-changesets-changelog`, a port of it, does so now."
 tags:
   - changelog
@@ -24,8 +24,8 @@ sources:
     title: Node.js, modules and TypeScript
 status: deprecated
 superseded_by: /shared-tooling.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:35Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:35Z" }
+verified: { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
 ---
 
 # How changelog lines are built

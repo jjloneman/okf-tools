@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How okf-tools is distributed
-description: A public package on the npm registry, installed as an exact-pinned dev dependency; not a private package, GitHub Packages, a git dependency, or a global CLI.
+title: "How okf-tools is distributed"
+description: "A public package on the npm registry, installed as an exact-pinned dev dependency; not a private package, GitHub Packages, a git dependency, or a global CLI."
 tags:
   - dependencies
   - distribution
@@ -14,8 +14,8 @@ sources:
     resource: https://pnpm.io/settings#minimumreleaseage
     title: pnpm settings, minimumReleaseAge
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T17:31:37Z }
-verified: { by: human:jjloneman, at: 2026-11-25T17:33:18Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-11-25T17:31:37Z" }
+verified: { by: "human:jjloneman", at: "2026-11-25T17:33:18Z" }
 ---
 
 # How okf-tools is distributed

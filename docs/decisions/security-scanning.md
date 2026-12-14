@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How okf-tools scans its own security
-description: OpenSSF Scorecard runs in its own SHA-pinned `scorecard.yml` on pushes to `main` and weekly, publishing its score for a shields.io badge in the README, and CodeQL runs through GitHub's default setup with no workflow file; neither is a required check, and the failing Scorecard checks are fixed in issues of their own or accepted, never traded for a score; a root `SECURITY.md` sends vulnerability reports to GitHub's private vulnerability reporting, turned on for the repo.
+title: "How okf-tools scans its own security"
+description: "OpenSSF Scorecard runs in its own SHA-pinned `scorecard.yml` on pushes to `main` and weekly, publishing its score for a shields.io badge in the README, and CodeQL runs through GitHub's default setup with no workflow file; neither is a required check, and the failing Scorecard checks are fixed in issues of their own or accepted, never traded for a score; a root `SECURITY.md` sends vulnerability reports to GitHub's private vulnerability reporting, turned on for the repo."
 tags:
   - ci
   - code-scanning
@@ -41,8 +41,8 @@ sources:
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T09:42:28Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:48:35Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T09:42:28Z" }
+verified: { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
 ---
 
 # How okf-tools scans its own security
@@ -191,8 +191,6 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 
 [^security-md]: What the policy covers, the supported versions, the channel and the response times.
 
-[How okf-check.yml shows drafts on a pull request]: review-comments.md
-[How okf-tools pins its actions]: action-pins.md
 [#68]: https://github.com/jjloneman/okf-tools/issues/68
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#336]: https://github.com/jjloneman/okf-tools/issues/336
@@ -200,3 +198,5 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 [#339]: https://github.com/jjloneman/okf-tools/issues/339
 [#340]: https://github.com/jjloneman/okf-tools/issues/340
 [#341]: https://github.com/jjloneman/okf-tools/issues/341
+[How okf-check.yml shows drafts on a pull request]: review-comments.md
+[How okf-tools pins its actions]: action-pins.md

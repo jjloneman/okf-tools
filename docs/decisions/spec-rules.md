@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: Who owns the spec rules `okf check` runs
-description: okf-tools builds the spec rules into `okf check` itself, on the frontmatter reader `okf verify` uses; a trial of okfit, okf-lint and okf-kit on a fabricated bundle rejected adopting any of them, and adopting one is revisited if v0.3 grows the spec rules well past what okf-tools reads.
+title: "Who owns the spec rules `okf check` runs"
+description: "okf-tools builds the spec rules into `okf check` itself, on the frontmatter reader `okf verify` uses; a trial of okfit, okf-lint and okf-kit on a fabricated bundle rejected adopting any of them, and adopting one is revisited if v0.3 grows the spec rules well past what okf-tools reads."
 tags:
   - attested-computations
   - checks
@@ -36,7 +36,7 @@ sources:
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:45:22Z" }
 verified:
-  - { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
 ---
 

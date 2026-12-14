@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: How okf-tools takes its tooling from jj-kit
+title: "How okf-tools takes its tooling from jj-kit"
 description: "okf-tools' lint, format, tsconfig, git hooks, changelog formatter and CI setup, changeset check and release come from the owner's shared jj-kit, as exact-pinned packages and SHA-pinned actions, keeping only what this repo needs beyond them; developing needs Node 26, while the published package and its Node 22 test job stay on Node 22."
 tags:
   - changelog
@@ -49,8 +49,8 @@ sources:
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T18:07:47Z }
-verified: { by: human:jjloneman, at: 2026-12-11T18:15:00Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-11T18:07:47Z" }
+verified: { by: "human:jjloneman", at: "2026-12-11T18:15:00Z" }
 ---
 
 # How okf-tools takes its tooling from jj-kit

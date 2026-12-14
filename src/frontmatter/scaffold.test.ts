@@ -41,13 +41,14 @@ describe("scaffoldRecord", () => {
       type: "Decision",
     });
 
-    // Then - the tags as a block list, in the order given
+    // Then - the title and description quoted, the tags as a block list, in
+    // the order given
     expect(text).toBe(
       [
         "---",
         "type: Decision",
-        "title: What every export promises",
-        "description: Every export returns a fallback.",
+        'title: "What every export promises"',
+        'description: "Every export returns a fallback."',
         "tags:",
         "  - cli",
         "  - api",

@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How okf-tools lays out its commands
-description: One `okf` binary takes the command as its first argument, starting with `okf verify`; `okf-verify` stays as an alias that runs `okf verify` and prints under its own name; each command's flags and its runner live in their own files, and a source file a change grows past 600 lines is split.
+title: "How okf-tools lays out its commands"
+description: "One `okf` binary takes the command as its first argument, starting with `okf verify`; `okf-verify` stays as an alias that runs `okf verify` and prints under its own name; each command's flags and its runner live in their own files, and a source file a change grows past 600 lines is split."
 tags:
   - aliases
   - cli
@@ -36,8 +36,8 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a dry run prints
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
-verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:26:56Z" }
+verified: { by: "human:jjloneman", at: "2026-12-13T03:53:01Z" }
 ---
 
 # How okf-tools lays out its commands

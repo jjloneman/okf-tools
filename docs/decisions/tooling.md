@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How the repo's own checks catch problems before CI
-description: Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included.
+title: "How the repo's own checks catch problems before CI"
+description: "Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included."
 tags:
   - ci
   - eslint
@@ -23,8 +23,8 @@ sources:
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
-verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:26:56Z" }
+verified: { by: "human:jjloneman", at: "2026-12-13T03:53:01Z" }
 ---
 
 # How the repo's own checks catch problems before CI

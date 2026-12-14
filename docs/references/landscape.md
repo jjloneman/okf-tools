@@ -1,7 +1,7 @@
 ---
 type: Reference
-title: Other OKF tools, and what okf-tools does differently
-description: As of 2026-11-26 UTC, the tools that check, write or sign OKF bundles, with each one's spec versions, downloads and stars, and where okf-tools differs; of the tools read, none other pairs a human sign-off command with a pull request gate on Node 22.
+title: "Other OKF tools, and what okf-tools does differently"
+description: "As of 2026-11-26 UTC, the tools that check, write or sign OKF bundles, with each one's spec versions, downloads and stars, and where okf-tools differs; of the tools read, none other pairs a human sign-off command with a pull request gate on Node 22."
 tags:
   - agents
   - ci
@@ -29,8 +29,8 @@ sources:
     title: open-knowledge-format/open-knowledge-format
 status: stable
 stale_after: 2027-02-09T22:46:32Z
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T22:41:34Z }
-verified: { by: human:jjloneman, at: 2026-12-09T22:46:32Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-09T22:41:34Z" }
+verified: { by: "human:jjloneman", at: "2026-12-09T22:46:32Z" }
 ---
 
 # Other OKF tools, and what okf-tools does differently

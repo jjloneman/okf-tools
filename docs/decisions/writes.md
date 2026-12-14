@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: How okf-verify writes and commits records
-description: Edits only an allowlist of layouts, appending a new verified event and keeping earlier ones as history, each on one line, never through a symlink; all or nothing; each record is re-read just before writing and the time re-stamped at confirmation, a commit git would refuse writes nothing, a failed write rolls back the others, the commit names only the verified files and is unstaged if rejected, and it never pushes or skips hooks.
+title: "How okf-verify writes and commits records"
+description: "Edits only an allowlist of layouts, appending a new verified event and keeping earlier ones as history, each on one line, never through a symlink; all or nothing; each record is re-read just before writing and the time re-stamped at confirmation, a commit git would refuse writes nothing, a failed write rolls back the others, the commit names only the verified files and is unstaged if rejected, and it never pushes or skips hooks."
 tags:
   - commits
   - encoding
@@ -78,10 +78,11 @@ sources:
     resource: ../../src/frontmatter/verified-edit.ts
     title: src/frontmatter/verified-edit.ts, the edits that append or renew the signer's verified event
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T01:44:08Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
 verified:
-  - { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+  - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
 ---
 
 # How okf-verify writes and commits records
@@ -118,9 +119,9 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
     - **Rejected:** copying `generated.at`'s digits as written, which luxon can't convert to UTC past the millisecond.
   - `verifyRecord` refuses an `at` still before `generated.at`, as `invalidParams`, since that event would never be current; the CLI already refuses a record whose `generated.at` is ahead of the clock.
     - **Rejected:** renewing the signer's latest event in place for such an `at`, which drops a sign-off made before the change from the history.
-  - An earlier event is never rewritten, and an old unquoted one stays unquoted, since §4 says a producer "SHOULD NOT re-serialize values that it did not change"; a renewed `at` is written double-quoted.
+  - An earlier event is never rewritten, and an old unquoted one stays unquoted, since §4 says a producer "SHOULD NOT re-serialize values that it did not change"; a renewed `at` is written quoted.
     - **Rejected:** re-quoting every event on the next sign-off, which would touch lines the sign-off didn't mean to change.
-- **Each new event on one line:** as of 2026-12-13, a new event is written `{ by: "…", at: "…" }`, both values double-quoted, whatever the record's other timestamps look like, following the owner's decision in issue [#386]; the actor is written composed (NFC) (see [Which actors can sign a record](actor.md)).[^frontmatter-meaning]
+- **Each new event on one line:** as of 2026-12-13, a new event is written `{ by: "…", at: "…" }`, both values double-quoted, whatever the record's other timestamps look like, following the owner's decision in issue [#386], or single-quoted for an actor holding a `"`, as Prettier leaves it, as of [#401]; the actor is written composed (NFC) (see [Which actors can sign a record](actor.md)).[^frontmatter-meaning]
   - `okf.style` in `package.json` (`style` for `verifyRecord`) decides only where a first event goes when `verified` is absent or null: `inline` writes it bare, `verified: { … }`; `block` in a one-item `-` list on the line after the key; and `match`, the default, in a list when `generated` is written as a block mapping, else bare (issue [#48]).
     - **Rejected:** multi-line block entries under `block`, as before, since every event is one line.
     - **Rejected:** taking `block` out of `okf.style`, which would fail a config that names it.
@@ -189,7 +190,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 
 - Running `okf-verify` with unrelated work staged is safe; that work stays staged and uncommitted.
 - Changing the write path means keeping each guard above, or updating this record in the same PR.
-- `okf check --fix` writes records under the same guards, but never edits `generated` or `verified`, and commits nothing (see [What okf check --fix fixes, and how it writes](fixes.md)).
+- `okf check --fix` writes records under the same guards, but never changes what `generated` or `verified` say, only how their `by` and `at` are quoted, as of [#401], and commits nothing (see [What okf check --fix fixes, and how it writes](fixes.md)).
 
 ## Links
 
@@ -211,6 +212,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 - [#379] — null, empty and single-item values read as OKF v0.3 §11.2 says, an empty `generated` and `verified` edited as a null one.
 - [#382] — keys compared by YAML 1.2's core schema, tags outside it left as text for the reads and refused by the edits.
 - [#386] — where the owner chose to keep every sign-off as history, and write each new event on one line, both values double-quoted.
+- [#401] — single quotes for an actor holding a `"`, and `okf check --fix` quoting `by` and `at`.
 
 [^apply]: `src/apply.ts`, which writes and commits sign-offs.
 
@@ -267,8 +269,9 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [#161]: https://github.com/jjloneman/okf-tools/issues/161
 [#169]: https://github.com/jjloneman/okf-tools/issues/169
 [#177]: https://github.com/jjloneman/okf-tools/issues/177
-[#375]: https://github.com/jjloneman/okf-tools/issues/375
 [#367]: https://github.com/jjloneman/okf-tools/issues/367
+[#375]: https://github.com/jjloneman/okf-tools/issues/375
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
 [#382]: https://github.com/jjloneman/okf-tools/issues/382
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
+[#401]: https://github.com/jjloneman/okf-tools/issues/401

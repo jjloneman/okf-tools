@@ -8,7 +8,7 @@
  */
 import { Document, parse, Scalar } from "yaml";
 
-import { createEntry } from "./meaning.ts";
+import { createEntry, toQuoted } from "./meaning.ts";
 import { FRONTMATTER_KEYS } from "./shared.ts";
 import { RECORD_STATUSES, type Timestamp } from "./types.ts";
 
@@ -63,8 +63,11 @@ export type ScaffoldRecordParams = {
  * `description`, and `tags` when given, then `status: draft` and an inline
  * `generated` entry, with no body.
  *
- * - Each value is quoted only where YAML 1.2 or 1.1 needs it to read back as
- *   the text given.
+ * - `title` and `description` are always quoted, as the `text-quoted` house
+ *   rule asks, so they read as written whatever they hold (§4).
+ *
+ * - Every other value is quoted only where YAML 1.2 or 1.1 needs it to read
+ *   back as the text given.
  */
 export function scaffoldRecord(params: ScaffoldRecordParams): string {
   const { at, by, description, tags, title, type } = params;
@@ -72,10 +75,10 @@ export function scaffoldRecord(params: ScaffoldRecordParams): string {
     [FRONTMATTER_KEYS.type]: toScalar(type),
     ...(title === undefined
       ? {}
-      : { [FRONTMATTER_KEYS.title]: toScalar(title) }),
+      : { [FRONTMATTER_KEYS.title]: toQuoted(title) }),
     ...(description === undefined
       ? {}
-      : { [FRONTMATTER_KEYS.description]: toScalar(description) }),
+      : { [FRONTMATTER_KEYS.description]: toQuoted(description) }),
     ...(tags.length === 0
       ? {}
       : { [FRONTMATTER_KEYS.tags]: tags.map((tag) => toScalar(tag)) }),
@@ -88,8 +91,8 @@ export function scaffoldRecord(params: ScaffoldRecordParams): string {
 }
 
 /**
- * Make a scalar of the text given, double-quoted when YAML 1.1 would read it
- * as anything else.
+ * Make a scalar of the text given, quoted when YAML 1.1 would read it as
+ * anything else.
  *
  * - The writer quotes what YAML 1.2 would misread, but readers such as
  *   js-yaml's default schema and PyYAML follow 1.1, where `no` is false and
@@ -105,9 +108,5 @@ function toScalar(text: string): Scalar {
     isReadBack = false;
   }
 
-  if (!isReadBack) {
-    scalar.type = Scalar.QUOTE_DOUBLE;
-  }
-
-  return scalar;
+  return isReadBack ? scalar : toQuoted(text);
 }

@@ -1,0 +1,158 @@
+/*
+ * The `recommended` preset: the house rules a repo turns on with one
+ * setting, `"rules": "recommended"`, or `"extends": "recommended"` with its
+ * own settings on top.
+ *
+ * - It holds only the rules whose fix `okf check --fix` runs safely with no
+ *   one watching, and that keep a sign-off, each at `error`, so a repo that
+ *   adopts it learns of drift in CI and clears it with one fix run.
+ *
+ * - Rules that need a person's judgment, such as a tag vocabulary, or a
+ *   repo's own option, such as `issue-links`' URL, stay opt-in.
+ *
+ * - It's expanded before `okf.rules` is read rule by rule, so every reader
+ *   sees plain settings and refuses a bad override as it would any setting.
+ */
+import { isPlainObject } from "./json.ts";
+
+/** The presets `okf.rules` can name, by name. */
+export const HOUSE_PRESETS: Readonly<
+  Record<string, Readonly<Record<string, unknown>>>
+> = {
+  recommended: {
+    "index-entry-missing": "error",
+    "index-entry-order": "error",
+    "index-entry-stale": "error",
+    "key-order": [
+      "error",
+      { order: ["type", "title", "description", "resource", "tags"] },
+    ],
+    "link-definitions-sorted": "error",
+    "sources-sorted": "error",
+    "tags-layout": ["error", { layout: "block" }],
+    "tags-sorted": "error",
+    "text-quoted": "error",
+    "trust-quoted": "error",
+  },
+};
+
+/**
+ * Expand `okf.rules` into one setting per rule: a preset's name, an object
+ * that `extends` one, or an object of settings as it is.
+ *
+ * - A setting on top of a preset's wins, as ESLint reads its configs: a level
+ *   alone keeps the preset's options, `[level, options]` replaces them, and
+ *   `"off"` turns the rule off.
+ */
+export function expandPreset(value: unknown):
+  | {
+      /** Whether it could be expanded; `false` here. @example false */
+      isOk: false;
+
+      /**
+       * Why not.
+       *
+       * @example `names no preset "strict"; the one preset is "recommended".`
+       */
+      reason: string;
+    }
+  | {
+      /** Whether it could be expanded; `true` here. @example true */
+      isOk: true;
+
+      /**
+       * Each rule's setting, as written or from the preset.
+       *
+       * @example `{ "tags-sorted": "error" }`
+       */
+      settings: Record<string, unknown>;
+    } {
+  if (typeof value === "string") {
+    return readPreset(value);
+  }
+
+  if (!isPlainObject(value)) {
+    return {
+      isOk: false,
+      reason: `must be "recommended" or an object of rule levels.`,
+    };
+  }
+
+  const { extends: name, ...own } = value;
+
+  if (name === undefined) {
+    return { isOk: true, settings: own };
+  }
+
+  if (typeof name !== "string") {
+    return {
+      isOk: false,
+      reason: `must name a preset in "extends", such as "recommended".`,
+    };
+  }
+
+  const preset = readPreset(name);
+
+  if (!preset.isOk) {
+    return preset;
+  }
+
+  const settings = { ...preset.settings };
+
+  for (const [rule, setting] of Object.entries(own)) {
+    settings[rule] = overrideSetting({ base: settings[rule], setting });
+  }
+
+  return { isOk: true, settings };
+}
+
+/**
+ * A setting on top of a preset's: a level alone keeps the preset's options,
+ * since a repo that only turns a rule down to `warn` still wants its order or
+ * layout.
+ */
+function overrideSetting(params: {
+  /**
+   * The preset's setting, if it names the rule.
+   *
+   * @example `["error", { layout: "block" }]`
+   */
+  base: unknown;
+
+  /** The repo's own setting. @example "warn" */
+  setting: unknown;
+}): unknown {
+  const { base, setting } = params;
+
+  return Array.isArray(base) && typeof setting === "string" && setting !== "off"
+    ? [setting, ...(base as unknown[]).slice(1)]
+    : setting;
+}
+
+/** Read a preset by its name, or why there's none by that name. */
+function readPreset(name: string):
+  | {
+      /** Whether there's one; `false` here. @example false */
+      isOk: false;
+
+      /** Why not. @example `names no preset "strict"; …` */
+      reason: string;
+    }
+  | {
+      /** Whether there's one; `true` here. @example true */
+      isOk: true;
+
+      /** Its settings. @example `{ "tags-sorted": "error" }` */
+      settings: Record<string, unknown>;
+    } {
+  const preset = Object.hasOwn(HOUSE_PRESETS, name)
+    ? HOUSE_PRESETS[name]
+    : undefined;
+
+  return preset === undefined
+    ? {
+        isOk: false,
+        reason: `names no preset "${name}"; the one preset is "recommended".`,
+      }
+    : { isOk: true, settings: { ...preset } };
+}
