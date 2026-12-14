@@ -56,7 +56,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T02:49:36Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
-  - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 
 # How okf check numbers, ranks and reports its rules
