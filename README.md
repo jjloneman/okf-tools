@@ -881,10 +881,17 @@ pnpm okf format
   - While the record's own `generated` differs from `HEAD`'s, or its `verified` holds an entry `HEAD`'s doesn't, both readable, as an uncommitted re-stamp from `okf touch` leaves it, uncommitted changes to the file don't count, and a commit counts only when it's also later than both `generated.at` and the latest sign-off.
     - A record no commit re-stamped or signed off, such as one not committed yet, is judged by that time alone.
     - An uncommitted edit that does neither, such as an `okf format` fix, is judged as its commit will be.
-  - A JavaScript or TypeScript file (`.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`) that those commits changed only in its layout and where its named imports come from doesn't count, so moving or renaming a module, or reformatting it, isn't noted.
+  - A JavaScript or TypeScript file (`.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`) that those commits changed only in its layout and where its named imports come from doesn't count, so moving or renaming a module, splitting one into several, or reformatting it, isn't noted.
     - Layout is indentation, spaces, blank lines and trailing whitespace.
     - A line break added or removed between two tokens, and whitespace in a string, a template literal or a regex, still count, and so does merging `import type { A }` into `import { type A, b }` from the same module only when it changes which modules load or their order.
-    - A name added, removed, bound to another name, or changed between a type and a value still counts, and so do imports that run in another order, a name moved to a module that isn't the old one moved whole, as a split of a module makes, an import moved into the code, a side-effect import, an `export … from` re-export, a dynamic `import()`, uncommitted changes, and a file that can't be parsed.
+    - A name may move to a module that's the old one moved whole, or to one of a group of modules that hold the same declarations, split differently, such as a module split in two.
+      - Every module of the group must be whole top-level declarations and nothing else, such as a statement or a side-effect import.
+      - Each declaration must run no code as its module loads: a function, a type or an interface, or a `const`, `let`, enum or class with no call, `new`, `await` or tagged template outside a function's body, and one name to a `const` or `let`.
+      - The file's imports must still run in the same order, read through each module of such declarations as the modules it loads, so a package no module loads any more still counts.
+      - Each declaration must be the same tokens apart from layout, its doc comment included, and each name it uses must mean the same where it went; `export` may be added to one, but not taken off.
+      - A module's header comment and the order of the declarations don't count.
+      - When the whole history is judged at once, each commit since the record's newest re-stamp or sign-off is judged alone too, so a later edit to the moved code, which the record doesn't cite, doesn't undo the split.
+    - A name added, removed, bound to another name, or changed between a type and a value still counts, and so do imports that run in another order, a name moved to code that isn't the same, an import moved into the code, a side-effect import, an `export … from` re-export, a dynamic `import()`, uncommitted changes, and a file that can't be parsed.
   - A file git renamed with no change, from a path the record cited at its newest re-stamp or sign-off, doesn't count either.
     - `T008` on the old path names the new one.
     - `okf format` cites it there, in the entry's `resource` and wherever its `title` names the old path, keeping `generated` and `status`, so a signed-off record stays signed off.
