@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How the OKF drafts status blocks a merge while drafts wait"
-description: "With review-comments: true, okf review-comments posts an OKF drafts commit status on the pull request's head with the workflow's GITHUB_TOKEN, failure while a draft the pull request changes waits to be verified or left with /okf leave-draft, success once none does, and error when the run couldn't count, so a ruleset that requires it from GitHub Actions blocks the merge while drafts wait; /okf leave-draft posts it too, once its edit to the sign-off comment reads back with nothing waiting."
+description: "With review-comments: true, okf review-comments posts a 📝 OKF drafts commit status on the pull request's head with the workflow's GITHUB_TOKEN, failure while a draft the pull request changes waits to be verified or left with /okf leave-draft, success once none does, and error when the run couldn't count, so a ruleset that requires it from GitHub Actions blocks the merge while drafts wait; /okf leave-draft posts it too, once its edit to the sign-off comment reads back with nothing waiting."
 tags:
   - comments
   - github-actions
@@ -30,6 +30,9 @@ sources:
   - id: review-comments
     resource: ../../src/review-comments.ts
     title: src/review-comments.ts, the early exits that post error
+  - id: ruleset
+    resource: ../../.github/rulesets/main.json
+    title: .github/rulesets/main.json, which requires the status by name
   - id: sign-off-comment-run
     resource: ../../src/sign-off-comment-run.ts
     title: src/sign-off-comment-run.ts, which posts the status after the comment
@@ -49,9 +52,15 @@ A draft merged once someone resolved its review thread, which `main`'s ruleset r
 
 As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-comment-run.ts`[^sign-off-comment-run], `src/review-comments.ts`[^review-comments] and `src/leave-draft.ts`[^leave-draft]:
 
-- **One commit status, `OKF drafts`, on the pull request's head, posted only with `review-comments: true`**, on a same-repo pull request,[^sign-off-comment-run][^github-client], by the run that writes the sign-off comment, so the status and the comment never disagree on what waits.
+- **One commit status, `📝 OKF drafts`, on the pull request's head, posted only with `review-comments: true`**, on a same-repo pull request,[^sign-off-comment-run][^github-client], by the run that writes the sign-off comment, so the status and the comment never disagree on what waits.
   - **Rejected:** a check run, which only a GitHub App can create, so `okf-check.yml` would need an app's secrets on every pull request run.
   - **Rejected:** failing the OKF check itself while a draft waits, since a `/okf leave-draft` comment can't re-run that check, and a required check that fails reads as broken code.
+- **Its name opens with an emoji, as of [#427] on 2026-12-14, like every other check on a pull request**, such as `🩺 OKF check` and `💬 OKF sign-off comment`; until then it was `OKF drafts`, the one check with none[^drafts-status].
+  - 📝 is the sign-off comment's heading's mark, as in `📝 1 draft to verify`, which gives the same count, so a reader who sees the failing status finds the comment by the same mark; it's one code point, so the name a ruleset holds can't differ from the posted one by an invisible variation selector.
+  - **Rejected:** 📚, `ci.yml`'s `📚 Decision records` group, which is this repo's own caller's name and shows nowhere else; and 🔏, which reads as `🔏 Owner approval`.
+  - The owner chose on [#427] a breaking rename in the next release, already a minor, since a ruleset requires the status by its exact name, and no caller outside this repo was found in a GitHub code search that day.
+    - **Rejected:** posting both names for one release, which doubles every post and its failure path, shows two rows on every pull request, and still ends in a breaking rename.
+    - **Rejected:** a workflow input for the name, defaulting to the old one, which `okf-check.yml` and `okf-sign-off.yml` would both need, where a mismatch silently stops `/okf leave-draft` from clearing the status.
 - **It's `failure` while a draft waits, naming how many, and `success` once none does**[^drafts-status]:
   - a draft waits while the pull request changes it, which makes it ready to sign off here; one the pull request doesn't change never counts, since it can't be signed off from the conversation;
   - a draft left as a draft with `/okf leave-draft` doesn't wait, as of [#329] the only way to leave one, unless the repo blocks drafts with `okf.drafts: block`, where it still waits, since it can't merge until it's signed off;
@@ -82,7 +91,10 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 ## Consequences
 
 - A caller of `okf-check.yml` grants `statuses: write`, as of [#329] beside `contents: read` and `pull-requests: write`, and as of [#338] with `review-comments` or without, and a caller of `okf-sign-off.yml` grants `pull-requests: write` and `statuses: write`, both breaking changes.
-- The status blocks nothing until a ruleset requires `OKF drafts` from GitHub Actions; this repo's ruleset lists it as of [#329], applied once 0.5.0 is on npm, since `sign-off.yml` runs the released okf, which can't clear a draft from GitHub before then.
+- The status blocks nothing until a ruleset requires `📝 OKF drafts` from GitHub Actions; this repo's ruleset lists it as of [#329], applied once 0.5.0 is on npm, since `sign-off.yml` runs the released okf, which can't clear a draft from GitHub before then.
+  - Its rename in [#427] moved the ruleset right before that pull request merged, not after the release: the pull request's own CI posts only the new name, so under the old ruleset it, and every pull request after it, would wait on a name nothing posts.
+  - Until that release is on npm, `sign-off.yml`'s `/okf leave-draft` posts the old name, which the ruleset no longer reads, so re-running the OKF check clears the new one after a leave; a branch cut before the rename merges `main` to post the new name.
+  - A test checks that the ruleset file requires the name the runs post[^ruleset].
 - **A pull request from a fork never gets the status**, since the comments job runs only on a same-repo pull request[^okf-check-yml] and a fork's token can't post a status, so a ruleset that requires it blocks every pull request from a fork. The owner chose on [#350], on 2026-12-11, to document that, as on [#302] for the comment: the README says to require it only where no fork opens pull requests or a maintainer moves each one into a branch of the repo.
   - **Rejected:** a `pull_request_target` job that posts the status from the changed paths alone, running the default branch's code. Here it passes only a fork's pull request that changes no record and no file a record cites, since this repo's CI ran `okf check --strict`, where until [#366] a cited file's change needed its record re-stamped, and as of 2026-12-11 records cite 168 of the 197 non-test files under `src/`, `.github/` and `scripts/`; any other still needs moving in, and the job would hold a write token on an event a fork opens.
   - **Rejected:** a `workflow_run` job that posts from the fork run's drafts file, since that run uses the fork's own copy of the workflow, so the fork could write a file with no drafts in it.
@@ -95,7 +107,8 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 - [#328] — the issue, where the owner chose the line-based `/okf leave-draft` and the job's `GITHUB_TOKEN`.
 - [#326] — removing the review thread for each draft, which this status replaces as the merge gate.
 - [#327] — the sign-off comment's hidden lines, which the status counts from.
-- [#329] — retiring the threads and thread replies, which made `/okf leave-draft` the only way to leave a draft, and adding `OKF drafts` to this repo's ruleset.
+- [#329] — retiring the threads and thread replies, which made `/okf leave-draft` the only way to leave a draft, and adding the status, then named `OKF drafts`, to this repo's ruleset.
+- [#427] — the emoji in the status's name, where the owner chose a breaking rename to `📝 OKF drafts`.
 - [#303] — `/okf leave-draft`, which first left the comment to the next CI run.
 - [#337] — the probe pull request, closed on 2026-12-11.
 - [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the status's descriptions, and the sign-off comment's heading it's checked against, with the verb "verify".
@@ -120,6 +133,8 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 
 [^review-comments]: `src/review-comments.ts`, the early exits that post `error`.
 
+[^ruleset]: `.github/rulesets/main.json`, which requires the status by name.
+
 [^sign-off-comment-run]: `src/sign-off-comment-run.ts`, which posts the status after the comment.
 
 [^sign-off-lines]: `src/sign-off-lines.ts`, the `left`, `blocked` and unreachable lines.
@@ -137,3 +152,4 @@ As of 2026-12-11, from `src/drafts-status.ts`[^drafts-status], `src/sign-off-com
 [#364]: https://github.com/jjloneman/okf-tools/issues/364
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
 [#378]: https://github.com/jjloneman/okf-tools/issues/378
+[#427]: https://github.com/jjloneman/okf-tools/issues/427

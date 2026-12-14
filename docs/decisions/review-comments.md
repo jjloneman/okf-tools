@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf-check.yml shows drafts on a pull request"
-description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file`, which writes each `T001` and each `T007` for a committed change, and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft verified before needs verifying again folded under its row, and post the `OKF drafts` status, the comments job declaring `contents: read`, `pull-requests: write` and `statuses: write`, which every caller grants; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
+description: "Every draft record's `T001` is an annotation from the check job; with `review-comments: true`, on a same-repo pull request, `okf check --review-file`, which writes each `T001` and each `T007` for a committed change, and `okf review-comments` over `@octokit/core` also keep one sign-off comment on the conversation, with why each draft verified before needs verifying again folded under its row, and post the `📝 OKF drafts` status, the comments job declaring `contents: read`, `pull-requests: write` and `statuses: write`, which every caller grants; the review thread it posted for each draft until 0.5.0, which the owner resolved to acknowledge it, is gone, replaced by `/okf leave-draft` and the status."
 tags:
   - ci
   - comments
@@ -79,7 +79,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 
     - **Rejected:** GitHub's compare API, which an earlier draft of [#378] called once per commit from `okf review-comments`: `per_page` limits only its commits, so it answered with every changed file and its patch, growing with the commit's distance, and any failure, such as a 404 for a commit GitHub no longer serves, failed the whole comment.
     - **Rejected:** GraphQL's history of a cited path from the head, small and quick, but with no date it pages through a path's whole history for a commit the head lacks, and with the commit's date it rests on how GitHub's `since` treats a rebased commit's dates and a renamed path, which the probe didn't check.
-- **`okf review-comments` keeps one sign-off comment on the conversation and posts the `OKF drafts` status on the head**[^review-comments]: the comment lists each draft with where it stands and the commands to post, and the status fails while a draft waits, which a ruleset can require (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md) and [How the OKF drafts status blocks a merge while drafts wait](drafts-status.md)).
+- **`okf review-comments` keeps one sign-off comment on the conversation and posts the `📝 OKF drafts` status on the head**[^review-comments]: the comment lists each draft with where it stands and the commands to post, and the status fails while a draft waits, which a ruleset can require (see [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md) and [How the OKF drafts status blocks a merge while drafts wait](drafts-status.md)).
   - A run that can't reach the pull request says why and passes, since the annotations still show each draft; a read that fails posts the status as `error`, and a run whose head moved on posts nothing, since the newer push's run posts it[^review-comments].
 - **Under each row of a draft signed off before, a folded `<details>` block, "Why it needs verifying again"**, gives what the thread used to: its facts, as bullets with a bold lead-in, in the order they happened[^draft-wording][^sign-off-comment-text]; as of 2026-12-12 and [#257], it and its first lead-in were renamed from "Why it needs a sign-off" and **Last sign-off**, so the comment uses one verb, "verify" (see [How okf-tools words what people read](writing.md)):
   - **Last verified**, with its time and who made it;
@@ -99,7 +99,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - From [#146] until 0.5.0, a draft was a file-level review comment, found again by a hidden marker naming the record, the code and its blob, which the owner resolved to acknowledge the draft, and which `main`'s rule that every thread be resolved held until then.
   - **Why they went, as the owner chose on [#326]:**
     - a thread for each draft cluttered the conversation, as PR [#325] showed, and said again what the sign-off comment already listed;
-    - resolving a thread to acknowledge a draft is replaced by `/okf leave-draft`, which writes who left the record on its line in the sign-off comment (see [How a record is left as a draft from GitHub](leave-draft.md)), and by the `OKF drafts` status, which blocks the merge while a draft waits;
+    - resolving a thread to acknowledge a draft is replaced by `/okf leave-draft`, which writes who left the record on its line in the sign-off comment (see [How a record is left as a draft from GitHub](leave-draft.md)), and by the `📝 OKF drafts` status, which blocks the merge while a draft waits;
     - and a sign-off already checked the comment's lines, not the thread, as of [#327].
   - **Old threads aren't migrated**, as the owner chose on 2026-12-11: no other repo called `okf-check.yml`, as of 2026-12-11, so a thread an older okf-check left open stays as it is, for the owner to resolve by hand. **Rejected:** a release that resolves its own open threads and carries each resolved one over as `left`, which nothing would have used.
 - **The comments job declares `contents: read`, `pull-requests: write` and `statuses: write`, under a workflow-wide `permissions: {}`**, as the owner chose on [#338] on 2026-12-12, so OpenSSF Scorecard's Token-Permissions check, which scored 0 while the job declared none, can score 10 (see [How okf-tools scans its own security](security-scanning.md)); it no longer needs `contents: write`, which only resolving a thread did[^okf-check-yml].
@@ -114,7 +114,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - **The comment and the status are written by `okf review-comments`**, okf-tools' own command, tested like the rest of the package, as the owner asked in review on PR [#147]: the workflow runs in the caller's checkout, so it can't load a script from this repo, and code in a workflow's YAML isn't linted, typechecked or tested.
   - It calls GitHub through `@octokit/core`[^github-client], GitHub's own client, with the job's token. As of 2026-11-27, installing it adds about 6.3 MB to every repo that installs okf-tools, 5.1 MB of it types that never load, which the owner judged worth it on PR [#147].
   - **Rejected:** a hand-written client over `fetch`, which made the file long, and the `gh` CLI, whose answers are untyped and whose tests would fake a binary.
-- **This repo opts in**[^ci-yml], with the checkbox, and its ruleset[^ruleset] lists `OKF drafts` as a required check from GitHub Actions, applied once 0.5.0 is on npm, so a draft merges only once it's signed off or left as a draft.
+- **This repo opts in**[^ci-yml], with the checkbox, and its ruleset[^ruleset] lists `📝 OKF drafts` as a required check from GitHub Actions, applied once 0.5.0 is on npm, so a draft merges only once it's signed off or left as a draft.
 
 ## Why
 
@@ -141,7 +141,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#325] — the pull request where the threads cluttered the conversation.
 - [#326] — the plan to remove the review thread for each draft, and the owner's picks.
 - [#327] — moving what a sign-off checks from the thread to the sign-off comment's lines.
-- [#328] — the `OKF drafts` status, and `/okf leave-draft` writing `left` on the comment's line.
+- [#328] — the `📝 OKF drafts` status, and `/okf leave-draft` writing `left` on the comment's line.
 - [#329] — removing the threads and thread replies, adding the folded block, and dropping `contents: write`, settled on 2026-12-11.
 - [#338] — the comments job declaring its own permissions, for Scorecard's Token-Permissions, and the options weighed, settled on 2026-12-12.
 - [#378] — `--review-file` writing each `T007` with a commit, for the comment's "verify again" rows, and whether the head holds it, after the probe of three ways on 2026-12-13.

@@ -188,7 +188,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - **Every record it won't sign is listed in one comment on the pull request**, with why, once the signer is checked; a run that fails the branch, re-run or signer checks only prints why, so no one else can make the app comment on any issue or pull request; a sign-off that refuses nothing posts no comment, since the commit and the sign-off comment's next update show it; one that refuses any names the commit it made. `all` when the sign-off comment marks no draft "not verified" is refused the same way, not passed in silence, saying so in those words as of 2026-12-12.
 - **Only an open pull request is signed off**, so a run can't commit to a merged pull request's branch.
 - **A GitHub App's token makes the commit**[^okf-sign-off-yml], minted by `actions/create-github-app-token` with only contents and pull requests write.
-  - As of [#328], the job also grants its own `GITHUB_TOKEN` `pull-requests: write` and `statuses: write`, passed as `OKF_ACTIONS_TOKEN`, which only `/okf leave-draft` uses, to edit the sign-off comment and post the `OKF drafts` status (see [How a record is left as a draft from GitHub](leave-draft.md)); a sign-off never uses it.
+  - As of [#328], the job also grants its own `GITHUB_TOKEN` `pull-requests: write` and `statuses: write`, passed as `OKF_ACTIONS_TOKEN`, which only `/okf leave-draft` uses, to edit the sign-off comment and post the `📝 OKF drafts` status (see [How a record is left as a draft from GitHub](leave-draft.md)); a sign-off never uses it.
   - A commit made with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit, and `main`'s ruleset would block the merge.
   - It also reads actions, for when the run was created.
   - `createCommitOnBranch` commits as the token's owner, the app's bot user, and GitHub signs the commit, so it shows as verified, as the mutation's schema description says, read on 2026-12-03; there's no git identity to set. The `verified` entry names the person.
@@ -211,7 +211,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - **One run at a time for each person on each pull request**; the commit goes only over the head the run read, by `expectedHeadOid`, so a branch moved on or force-pushed meanwhile fails the run, which says so on the pull request, listing the records it would have refused anyway, rather than being rewound[^sign-off-command].
   - GitHub keeps only the newest run waiting in a group and cancels the one it replaces, which posts nothing. The README says to start it again.
   - The group is keyed by the sender too, which the review of [#226] added: with one group for the pull request, anyone's command, which starts a job since the `if` doesn't check the signer, would replace a signer's waiting run. Two people's runs may now overlap; each commits only over the head it read, so one whose branch moved on after its read is refused, asking them to try again.
-- **Merging records as drafts with no one there**, once the review threads went in [#329], takes `/okf leave-draft`, which writes who left each record on its line in the sign-off comment, and the `OKF drafts` status then passes (see [How a record is left as a draft from GitHub](leave-draft.md)).
+- **Merging records as drafts with no one there**, once the review threads went in [#329], takes `/okf leave-draft`, which writes who left each record on its line in the sign-off comment, and the `📝 OKF drafts` status then passes (see [How a record is left as a draft from GitHub](leave-draft.md)).
 
 ## Why
 
@@ -228,9 +228,9 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - The run's independent GitHub reads run together: the signer's access and line, the pull request, the run's start, the sign-off comment with its edit history, and then the records, beside the head's `package.json`.
 - The job asks `GITHUB_TOKEN` only for `pull-requests: write` and `statuses: write`, which `/okf leave-draft` alone uses, since the app's token makes every other call[^okf-sign-off-yml]; as of [#329], the app's token no longer replies in or resolves threads.
 - **It ran end to end against GitHub itself on 2026-12-12**, for [#257], on scratch pull request [#359], with 0.5.0 from npm and the default branch's `sign-off.yml`:
-  - checking the sign-off comment's box in the GitHub mobile app started run [48924961032](https://github.com/jjloneman/okf-tools/actions/runs/48924961032), which committed `3d26b60` as `jjloneman-okf-sign-off[bot]`, committed by `web-flow` and shown as verified, with the record's file mode unchanged, and `OKF drafts` turned success;
+  - checking the sign-off comment's box in the GitHub mobile app started run [48924961032](https://github.com/jjloneman/okf-tools/actions/runs/48924961032), which committed `3d26b60` as `jjloneman-okf-sign-off[bot]`, committed by `web-flow` and shown as verified, with the record's file mode unchanged, and `📝 OKF drafts` turned success;
   - `/okf verify all` started run [48943591815](https://github.com/jjloneman/okf-tools/actions/runs/48943591815), which committed `199d160` the same way, signing only the record that waited, and reacted 👍 to the comment;
-  - `/okf leave-draft all` started run [48945072638](https://github.com/jjloneman/okf-tools/actions/runs/48945072638), which committed nothing, marked the row left, dropped the box, reacted 👍, and posted `OKF drafts` success.
+  - `/okf leave-draft all` started run [48945072638](https://github.com/jjloneman/okf-tools/actions/runs/48945072638), which committed nothing, marked the row left, dropped the box, reacted 👍, and posted `📝 OKF drafts` success.
 - Whether the GitHub mobile app can start a manual run with inputs is unchecked; the comment command covers the phone either way.
 - Every comment on an issue or pull request starts a run of the caller, whose job is skipped unless it's a command, and with `edited` in its types, so does every edit of one, the job skipped unless it ticks the sign-off comment's checkbox; a command from a known account who isn't a signer starts a job that mints the app's token, then only prints why.
 - Between a caller adding `issue_comment` and running an `okf-version` that has the command, a command does nothing: an older `okf sign-off` exits `0` for any event but `workflow_dispatch`.
@@ -259,7 +259,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#329] — the last part of [#326], which removed the threads, the resolved-thread veto, the replies and the relay, and folded `sign-off-comment` into `review-comments`, keeping `sign-off-checkbox` working, settled on 2026-12-11.
 - [#332] — the checkbox, which settled on 2026-12-11 the one edit a person may make to the sign-off comment.
 - [#359] — the scratch pull request where the owner checked the sign-off comment's box in the GitHub mobile app on 2026-12-12, and it signed off end to end.
-- [#328] — the `OKF drafts` status, where `all` learned to skip a record left on its line, and the job's `GITHUB_TOKEN` its two permissions.
+- [#328] — the `📝 OKF drafts` status, where `all` learned to skip a record left on its line, and the job's `GITHUB_TOKEN` its two permissions.
 - [Reuse workflows] — GitHub's page on passing secrets to a reusable workflow, read on 2026-12-02.
 - [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp.

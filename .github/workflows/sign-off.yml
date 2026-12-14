@@ -44,7 +44,7 @@ jobs:
   sign-off:
     name: ✍️ Sign off
     # The app's token makes every call but two: `/okf leave-draft` edits the
-    # sign-off comment and posts the `OKF drafts` status with GITHUB_TOKEN.
+    # sign-off comment and posts the `📝 OKF drafts` status with GITHUB_TOKEN.
     permissions:
       pull-requests: write
       statuses: write

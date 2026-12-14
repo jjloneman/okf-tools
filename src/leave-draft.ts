@@ -1,7 +1,7 @@
 /*
  * `/okf leave-draft`: leave a pull request's draft records as drafts on
  * behalf of the person who asked, by writing `left <login>` on each one's
- * line in the sign-off comment, then posting the `OKF drafts` status.
+ * line in the sign-off comment, then posting the `📝 OKF drafts` status.
  *
  * - `sign-off-command.ts` reads the request and checks the person, the
  *   branch and the attempt first, as for a sign-off; this file runs once
@@ -63,7 +63,7 @@ export type ActionsClient = Pick<
 
 /** Why a run with no workflow token can't leave a draft, as a sentence. */
 export const NO_ACTIONS_TOKEN =
-  "This workflow passes no OKF_ACTIONS_TOKEN, which edits the sign-off comment and posts the OKF drafts status, so nothing was left as a draft; grant the job `pull-requests: write` and `statuses: write`, then ask again.";
+  "This workflow passes no OKF_ACTIONS_TOKEN, which edits the sign-off comment and posts the 📝 OKF drafts status, so nothing was left as a draft; grant the job `pull-requests: write` and `statuses: write`, then ask again.";
 
 /**
  * Leave what a checked signer asked for as drafts, saying on the pull
@@ -241,7 +241,7 @@ export async function leaveChecked(params: {
       ...(isPosted
         ? {}
         : {
-            note: `The OKF drafts status couldn't be posted, so the merge may still wait on it; ${retry}.`,
+            note: `The 📝 OKF drafts status couldn't be posted, so the merge may still wait on it; ${retry}.`,
           }),
     });
   }

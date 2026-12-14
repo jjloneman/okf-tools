@@ -39,7 +39,7 @@ import { describeError } from "./output.ts";
 
 /** A commit status to post. */
 export type CommitStatus = {
-  /** The status's name, which a ruleset requires. @example "OKF drafts" */
+  /** The status's name, which a ruleset requires. @example "📝 OKF drafts" */
   context: string;
 
   /**
@@ -86,7 +86,7 @@ export type GitHubClient = {
   /**
    * Post a commit status on a commit, such as the pull request's head.
    *
-   * @example `client.createCommitStatus({ context: "OKF drafts", … })`
+   * @example `client.createCommitStatus({ context: "📝 OKF drafts", … })`
    */
   createCommitStatus: (status: CommitStatus) => Promise<Outcome<void>>;
 
@@ -287,7 +287,11 @@ async function createCommitStatus(params: {
   /** The client and pull request. @example `{ octokit, target }` */
   session: Session;
 
-  /** The status. @example `{ context: "OKF drafts", state: "success", … }` */
+  /**
+   * The status.
+   *
+   * @example `{ context: "📝 OKF drafts", state: "success", … }`
+   */
   status: CommitStatus;
 }): Promise<void> {
   const { session, status } = params;

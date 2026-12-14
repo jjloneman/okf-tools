@@ -1,5 +1,5 @@
 /*
- * The `OKF drafts` commit status: whether a draft the pull request changes
+ * The `📝 OKF drafts` commit status: whether a draft the pull request changes
  * still waits to be verified or left with `/okf leave-draft`, which a
  * ruleset can require before a merge.
  *
@@ -31,7 +31,7 @@ export type DraftsStatus = {
 };
 
 /** The status's name, which a ruleset requires. */
-export const DRAFTS_CONTEXT = "OKF drafts";
+export const DRAFTS_CONTEXT = "📝 OKF drafts";
 
 /** What the status says when a run couldn't count the drafts. */
 export const COUNT_FAILED: DraftsStatus = {

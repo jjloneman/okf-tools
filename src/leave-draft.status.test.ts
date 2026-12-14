@@ -30,7 +30,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
 
     expect(comment.statuses).toStrictEqual([
       {
-        context: "OKF drafts",
+        context: "📝 OKF drafts",
         description: "No draft is waiting to be verified.",
         state: "success",
         target_url: COMMENT_PAGE,
@@ -89,7 +89,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
     expect(comment.statuses).toStrictEqual([
       expect.objectContaining({ state: "success" }),
       {
-        context: "OKF drafts",
+        context: "📝 OKF drafts",
         description: "Drafts to verify or leave with /okf leave-draft.",
         state: "failure",
       },
@@ -103,7 +103,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
       },
       description: "the comment can't be read back",
       expected: {
-        context: "OKF drafts",
+        context: "📝 OKF drafts",
         description: "Drafts to verify or leave with /okf leave-draft.",
         state: "failure",
       },
@@ -117,7 +117,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
       },
       description: "the comment read back has no head line",
       expected: {
-        context: "OKF drafts",
+        context: "📝 OKF drafts",
         description: "Drafts to verify or leave with /okf leave-draft.",
         state: "failure",
         target_url: COMMENT_PAGE,
@@ -132,7 +132,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
       },
       description: "a comments run settled every record meanwhile",
       expected: {
-        context: "OKF drafts",
+        context: "📝 OKF drafts",
         description: "No draft is waiting to be verified.",
         state: "success",
       },
@@ -223,7 +223,7 @@ describe("runSignOff, for /okf leave-draft's status", () => {
           "",
           ...left,
           "",
-          "The OKF drafts status couldn't be posted, so the merge may still wait on it; post the command again.",
+          "The 📝 OKF drafts status couldn't be posted, so the merge may still wait on it; post the command again.",
         ].join("\n")
       );
 

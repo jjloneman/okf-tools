@@ -39,7 +39,7 @@ As of 2026-12-12:
   - **one verb, "verify"**, the word the person posts and the key the record gains, defined once in the comment: "Verifying says you read it and it's right". The command, the `✍️ Sign off` workflow and `okf sign-off` keep their names.
     - **Rejected:** "sign off", which the comment's commands and the record's `verified` key don't use, and which git's `Signed-off-by` uses for another act.
     - **Rejected:** "approve", which reads as a pull request review's approval.
-  - **a status heading, "1 draft to verify"**, then who must verify, and that the `OKF drafts` check fails until then.
+  - **a status heading, "1 draft to verify"**, then who must verify, and that the `📝 OKF drafts` check fails until then.
   - **no "ready"**: each row starts "not verified", with its reason: new in this pull request, edited in this pull request, or changed since its signer, named by its actor, verified it on a date, the long why folded under that last one.
   - **the box after the rows, labeled `Verify every draft marked "not verified"`**, which points at the rows' own words, since its line is matched word for word and can't hold a count.
     - As of [#378], it's labeled `Verify every record marked "not verified" or "verify again"`, still the rows' own words, since the box also signs a record whose row says "verify again", which is no draft.

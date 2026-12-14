@@ -57,7 +57,7 @@ As of 2026-12-13, from `src/init-workflows.ts`[^init-workflows], `src/workflow-c
 - **`--workflows` writes the check caller, and `--sign-off-environment <name>` also writes the sign-off caller, with that environment, and implies `--workflows`**, the owner's call on [#374].
   - The sign-off caller is useless until the GitHub App and its environment exist, which `okf init` can't set up, and it starts a run on every issue comment, so writing it is a deliberate ask that names the one value `okf init` can't guess.
   - When it creates the sign-off caller, it turns on `checkbox`, `commands` and `manual` there, and `review-comments` and `sign-off-checkbox` in the check caller, saying so when the check caller already existed: the setup okf-tools runs on itself. After that they're kept choices.
-  - The check caller is first written with `review-comments: true`, so a check-only repo gets the sign-off comment and the `OKF drafts` status on pull requests with drafts.
+  - The check caller is first written with `review-comments: true`, so a check-only repo gets the sign-off comment and the `📝 OKF drafts` status on pull requests with drafts.
   - `--check` takes `--workflows`, but not `--sign-off-environment`, as it takes no `--bundle` or `--by`.
   - **Rejected:** `--workflows` writing both, which would give a repo without the App a workflow that runs on every comment and fails on any `/okf verify`.
   - **Rejected:** a list value, `--workflows check,sign-off`, since the environment still needs its own flag.

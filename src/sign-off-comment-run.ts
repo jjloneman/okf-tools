@@ -1,7 +1,7 @@
 /*
  * Write `okf review-comments`' sign-off comment on the conversation: find an
  * earlier run's comment, read its edit history, then post, edit or replace
- * it as `sign-off-comment.ts` plans, then post the `OKF drafts` status.
+ * it as `sign-off-comment.ts` plans, then post the `📝 OKF drafts` status.
  *
  * - A replaced comment is edited only once the new one is up, so a failure
  *   between them leaves the newest, which a sign-off reads, trusted.
@@ -61,7 +61,7 @@ const DONE = {
 } as const;
 
 /**
- * Post the `OKF drafts` status on a commit, saying why when GitHub refuses.
+ * Post the `📝 OKF drafts` status on a commit, saying why when GitHub refuses.
  *
  * @returns whether GitHub took it.
  */
@@ -106,7 +106,7 @@ export async function postDraftsStatus(params: {
 
 /**
  * Post, edit or replace the sign-off comment, or say why it couldn't, then
- * post the `OKF drafts` status.
+ * post the `📝 OKF drafts` status.
  *
  * @returns whether the status was posted.
  */

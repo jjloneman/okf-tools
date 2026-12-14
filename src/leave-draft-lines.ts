@@ -26,7 +26,7 @@ export type LeaveOutcome = {
   /**
    * A last line for what went wrong beyond the records, as a sentence.
    *
-   * @example "The OKF drafts status couldn't be posted, …"
+   * @example "The 📝 OKF drafts status couldn't be posted, …"
    */
   note?: string;
 

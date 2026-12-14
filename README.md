@@ -259,7 +259,7 @@ pnpm exec okf init --check --no-git-config
   - Settings that already hold the hook are always refreshed, and every other setting and hook is kept.
 - **With `--workflows`, it writes `.github/workflows/okf-check-caller.yml`**, which runs [the check workflow](#-in-github-actions) on each pull request.
   - It pins the workflow by the full commit SHA of the installed release's tag, with the tag in a comment, so the workflow and the okf that runs it are the same release.
-  - Its `review-comments: true` keeps a comment on each pull request with drafts, listing them, and posts the `OKF drafts` status.
+  - Its `review-comments: true` keeps a comment on each pull request with drafts, listing them, and posts the `📝 OKF drafts` status.
   - `--sign-off-environment <name>` also writes `.github/workflows/okf-sign-off-caller.yml`, which runs [the sign-off workflow](#️-signing-off-from-github) with the environment that holds the app's secrets.
     - Set up the app and the environment first; `okf init` can't.
     - It turns on the sign-off comment's checkbox, `/okf verify` comments and runs from the Actions tab, and the check caller's `sign-off-checkbox`.
@@ -976,12 +976,12 @@ jobs:
 - **Its status check is named `<calling job's name> / 🩺 OKF check`**, such as `📚 OKF records / 🩺 OKF check`; a required check names it that way.
 - **Findings print as annotations** on the pull request's diff, as `okf check` does in any GitHub Actions run.
   - GitHub shows annotations only on the Files changed tab and the check's page, never on the conversation.
-- **`review-comments: true` also keeps one comment on the pull request's conversation** that lists its draft records and how to verify them, and posts the `OKF drafts` commit status on its head.
+- **`review-comments: true` also keeps one comment on the pull request's conversation** that lists its draft records and how to verify them, and posts the `📝 OKF drafts` commit status on its head.
   - Drafts still print as annotations.
-  - A pull request from a fork, or any other event, gets the annotations alone, with no comment and no `OKF drafts` status.
+  - A pull request from a fork, or any other event, gets the annotations alone, with no comment and no `📝 OKF drafts` status.
   - The check job runs `okf check --review-file`, and the comment's job `okf review-comments`, from the same okf: the repo's own, or `okf-version`.
   - Review threads an older OKF check posted stay as they are; resolve them by hand.
-- **Its heading counts the drafts to verify**, such as `📝 1 draft to verify`, and the line under it says who needs to verify them, or leave them as drafts, before the pull request can merge, and that the `OKF drafts` check fails until then.
+- **Its heading counts the drafts to verify**, such as `📝 1 draft to verify`, and the line under it says who needs to verify them, or leave them as drafts, before the pull request can merge, and that the `📝 OKF drafts` check fails until then.
   - The signers are read from `okf.signers` on the default branch, each as code, as `` `a`, `b` or `c` ``; one of them is enough.
   - Under `okf.drafts: block`, it says the drafts can't merge as drafts.
   - With no one in `okf.signers`, it says to verify them in a terminal.
@@ -992,7 +992,7 @@ jobs:
   - not verified: changed since someone verified it, naming who and the day;
     - a draft also names the files it cites that changed since it was written, as `T007` reports them;
   - verify again: someone verified it, naming who and the day, then a file it cites changed, naming at most three, for a record still signed off, as `T007` reports it, the pull request's own records and those it doesn't change alike;
-    - it doesn't count toward the heading or the `OKF drafts` status, so it never blocks the merge;
+    - it doesn't count toward the heading or the `📝 OKF drafts` status, so it never blocks the merge;
     - once it's verified again, or `T007` no longer reports it, the row says it no longer needs verifying again, with a ✅;
   - a cited file changed on the base branch alone, so merge the base branch in to verify it again here;
   - it was left as a draft, by whom, linking their `/okf leave-draft` comment;
@@ -1027,13 +1027,17 @@ jobs:
 - **A comment someone other than the bot ever edited is untrusted**, by its whole edit history.
   - The one exception is an edit that only checks or unchecks the box, or saves the text unchanged, which GitHub records as an edit too.
   - A sign-off refuses it, and the next run posts a new comment, keeping the commits of the newest text the bot alone wrote, then empties the old one of its marker.
-- **The `OKF drafts` commit status lets a ruleset block the merge while drafts wait.**
+- **The `📝 OKF drafts` commit status lets a ruleset block the merge while drafts wait.**
   - It's `failure` while a draft the pull request changes waits to be verified or left with `/okf leave-draft`, naming how many, and `success` once none does, including on a pull request that never had a draft.
     - Under `okf.drafts: block`, a left record still counts, since the check fails until it's verified.
   - It's `error` when the run couldn't read the pull request or write the comment, saying to re-run the OKF check, and a run whose head moved on posts nothing, leaving it to the newer run.
   - `/okf leave-draft` posts it too, `success` once its edit leaves nothing waiting.
   - It's posted with `GITHUB_TOKEN`, so require it from GitHub Actions in the ruleset, which no one else's token can post as.
-- **A pull request from a fork never gets the `OKF drafts` status**, since a fork's token can't post one, so a ruleset that requires it blocks every pull request from a fork.
+  - A ruleset requires it by its exact name, `📝 OKF drafts`; okf-tools 0.6.0 and earlier posted it as `OKF drafts`.
+    - When you upgrade, rename the required check in the same change that moves `okf-check.yml`'s ref and its okf-tools, from `okf-version` or your lockfile, or every pull request waits on a name nothing posts.
+    - Move `okf-sign-off.yml`'s `okf-version` at the same time: until it moves, `/okf leave-draft` posts the old name, so re-run the OKF check after a leave to clear the new one.
+    - If the status never shows up on a pull request, read the OKF check's own result: a check that stops before it lists the drafts, such as on a config error, skips the run that posts it.
+- **A pull request from a fork never gets the `📝 OKF drafts` status**, since a fork's token can't post one, so a ruleset that requires it blocks every pull request from a fork.
   - Require it only in a repo that takes no pull requests from forks, or whose maintainers move each one in.
   - To move one in, a maintainer reads its diff first, since its code then runs in this repo's CI with a token that can write, and then:
     - runs `gh pr checkout <number>`;
@@ -1042,7 +1046,7 @@ jobs:
     - closes the fork's pull request with a link to the new one.
   - The commits keep their author.
 - **`okf review-comments <file>` writes the comment and the status** from what `okf check --review-file` wrote, reading `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_EVENT_PATH`, and `GITHUB_SERVER_URL` for the links, as a GitHub Actions job sets them.
-  - It exits `1` only when it can't read the file, the file isn't a list of findings, or GitHub refuses the `OKF drafts` status.
+  - It exits `1` only when it can't read the file, the file isn't a list of findings, or GitHub refuses the `📝 OKF drafts` status.
   - A run whose pull request has moved on to a newer push leaves the comment and the status to the newer run.
 
 | Input               | Does                                                                                                                                                                                      |
@@ -1051,7 +1055,7 @@ jobs:
 | `changed`           | Report only on the files the branch changed, as `--changed` does. `true` by default.                                                                                                      |
 | `node-version`      | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                                                                         |
 | `okf-version`       | A version of `@jjloneman/okf-tools` to run from npm. Empty, the default, runs the repo's own.                                                                                             |
-| `review-comments`   | Keep one comment on the pull request listing its drafts and how to verify them, and post the `OKF drafts` status. `false` by default.                                                     |
+| `review-comments`   | Keep one comment on the pull request listing its drafts and how to verify them, and post the `📝 OKF drafts` status. `false` by default.                                                  |
 | `sign-off-checkbox` | Offer a checkbox in the sign-off comment that verifies every draft marked "not verified" when checked. Needs `review-comments`, and `checkbox` in `okf-sign-off.yml`. `false` by default. |
 | `strict`            | Fail on warnings too, as `--strict` does. `false` by default.                                                                                                                             |
 
@@ -1127,7 +1131,7 @@ jobs:
   - It ends quietly for an edit of any comment but the one the OKF check keeps now; for anyone `okf.signers` doesn't name, the run fails, saying why only on the Actions tab.
 - **Or leave records as drafts the same way**, with a first line of `/okf leave-draft all`, or `/okf leave-draft` and the records, such as `/okf leave-draft docs/a.md`.
   - The lines after it can say why.
-  - A comment runs every check below that a sign-off runs on the sign-off comment's line, then writes `left` with who asked on each record's line, rewrites its row, the heading's count and the line under it, and posts the `OKF drafts` status (see [In GitHub Actions](#-in-github-actions)).
+  - A comment runs every check below that a sign-off runs on the sign-off comment's line, then writes `left` with who asked on each record's line, rewrites its row, the heading's count and the line under it, and posts the `📝 OKF drafts` status (see [In GitHub Actions](#-in-github-actions)).
     - It refuses when the sign-off comment lists the drafts as of an older commit than the pull request's head, or an older OKF check wrote it in other words: wait for the OKF check on the latest commit, then ask again.
     - It edits the comment once, with the job's own `GITHUB_TOKEN`, so the comment stays `github-actions[bot]`'s alone and a sign-off still trusts it.
     - It posts `success` only once it reads the comment back at the head with nothing left waiting, and checks once more after, so a CI run that rewrote the comment meanwhile doesn't leave a stale `success`.
@@ -1165,7 +1169,7 @@ jobs:
   - It reads `okf.signers` at the default branch's commit when the job runs, found by the branch's exact ref.
     - So no branch or tag named like the default branch can stand in for it.
     - Someone taken out of it while the run waited no longer signs.
-- **Grant the calling job `pull-requests: write` and `statuses: write`,** as the example does, which the job passes to `okf sign-off` as `OKF_ACTIONS_TOKEN`, so `/okf leave-draft` can edit the sign-off comment and post the `OKF drafts` status as `github-actions[bot]`; the app's token makes every other call.
+- **Grant the calling job `pull-requests: write` and `statuses: write`,** as the example does, which the job passes to `okf sign-off` as `OKF_ACTIONS_TOKEN`, so `/okf leave-draft` can edit the sign-off comment and post the `📝 OKF drafts` status as `github-actions[bot]`; the app's token makes every other call.
 - **It commits with a GitHub App's token**, since a commit made with `GITHUB_TOKEN` starts no workflow, so the required checks would never report on the sign-off commit.
   - Create an app with read and write access to contents and pull requests, and read access to actions, for when a manual run started, and install it on the repo.
   - Create an environment, such as `okf-sign-off`, that only the default branch may deploy to, and store the app's client ID and private key in it as `OKF_SIGN_OFF_CLIENT_ID` and `OKF_SIGN_OFF_PRIVATE_KEY`.

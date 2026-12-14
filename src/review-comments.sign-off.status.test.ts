@@ -42,7 +42,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
     ]);
 
     expect(requests[5]?.body).toStrictEqual({
-      context: "OKF drafts",
+      context: "📝 OKF drafts",
       description: "No draft is waiting to be verified.",
       state: "success",
     });
@@ -178,7 +178,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(errors).toContain(
-      `Couldn't post the OKF drafts status: POST ${API}/repos/acme/kb/statuses/${HEAD_COMMIT} answered 403`
+      `Couldn't post the 📝 OKF drafts status: POST ${API}/repos/acme/kb/statuses/${HEAD_COMMIT} answered 403`
     );
   });
 

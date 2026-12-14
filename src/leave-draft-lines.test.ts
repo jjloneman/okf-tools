@@ -226,7 +226,7 @@ describe("wordLeaveDraftComment", () => {
       login: "jj",
       outcome: {
         left: ["kb/a.md"],
-        note: "The OKF drafts status couldn't be posted.",
+        note: "The 📝 OKF drafts status couldn't be posted.",
         notLeft: [{ path: "kb/b.md", reason: "is blocked" }],
       },
     });
@@ -235,7 +235,7 @@ describe("wordLeaveDraftComment", () => {
     expect(body.split("\n").slice(-3)).toStrictEqual([
       "- `kb/b.md` is blocked.",
       "",
-      "The OKF drafts status couldn't be posted.",
+      "The 📝 OKF drafts status couldn't be posted.",
     ]);
   });
 
@@ -260,7 +260,7 @@ describe("wordLeaveDraftComment", () => {
       login: "jj",
       outcome: {
         left: ["kb/a.md"],
-        note: "The OKF drafts status couldn't be posted.",
+        note: "The 📝 OKF drafts status couldn't be posted.",
         notLeft: [],
       },
     });
@@ -269,7 +269,7 @@ describe("wordLeaveDraftComment", () => {
     expect(body.split("\n").slice(-3)).toStrictEqual([
       "- `kb/a.md`",
       "",
-      "The OKF drafts status couldn't be posted.",
+      "The 📝 OKF drafts status couldn't be posted.",
     ]);
   });
 });

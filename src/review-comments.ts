@@ -1,7 +1,7 @@
 /*
  * `okf review-comments`: keep one sign-off comment on the conversation of
  * the pull request a GitHub Actions run is for, listing its drafts from
- * `okf check --review-file`, and post the `OKF drafts` status on its head.
+ * `okf check --review-file`, and post the `📝 OKF drafts` status on its head.
  *
  * - It reads `okf.signers` from the default branch, never the pull
  *   request's, and the comment gives the `/okf verify` and
@@ -68,7 +68,7 @@ const SEVERITIES: readonly CheckSeverity[] = ["error", "info", "warning"];
 
 /**
  * Run `okf review-comments`: read the drafts, then keep the sign-off comment
- * on the pull request and post the `OKF drafts` status.
+ * on the pull request and post the `📝 OKF drafts` status.
  */
 export async function runReviewComments(params: {
   /**
