@@ -12,6 +12,7 @@ import path from "node:path";
 
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { parseFrontmatter } from "./frontmatter/shared.ts";
+import { doesNamePath } from "./index-item.ts";
 import { findLinkedTarget } from "./index-read.ts";
 import {
   decodePath,
@@ -105,6 +106,15 @@ export type PlanMoveParams = {
   from: string;
 
   /**
+   * Whether the disk finds a path from the repo root, spelled as given, as
+   * the moved record's own file, so a link spelling it in another Unicode
+   * form names the record only where it does.
+   *
+   * @example `makeSameFileProbe({ filePath: from, repoRoot })`
+   */
+  isRecordFile: (filePath: string) => boolean;
+
+  /**
    * Whether to leave a list line's link to the moved record as it is, for
    * the index that will no longer list it, so syncing that index drops the
    * line rather than keep it beside the new index's.
@@ -140,6 +150,9 @@ export type PlanMoveParams = {
  * - A URL, a bare fragment, a path that climbs out of the repo, and a path
  *   field with whitespace, a scope descriptor, are left alone.
  *
+ * - A path spelling the record in another Unicode form names it only where
+ *   `isRecordFile` finds that spelling as the record's file, as macOS does.
+ *
  * - A path field in a block scalar, or frontmatter with an anchor or alias,
  *   refuses the file when a field in it needs rewriting.
  */
@@ -164,7 +177,7 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
       const written = isBlock ? String(node.value).trim() : String(node.value);
       const rewritten = isScopeDescriptor({ keys, written })
         ? undefined
-        : retarget({ ...params, written });
+        : retarget({ ...params, written })?.text;
 
       if (rewritten === undefined) {
         continue;
@@ -224,8 +237,7 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
 
     if (
       rewritten === undefined ||
-      (keptStarts.has(start) &&
-        resolveWritten({ ...params, written: inner })?.resolved === params.from)
+      (keptStarts.has(start) && rewritten.doesNameRecord)
     ) {
       continue;
     }
@@ -234,7 +246,7 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
       end: bodyStart + start + target.length,
       line: lineOf(bodyStart + start),
       start: bodyStart + start,
-      text: isAngled ? `<${rewritten}>` : rewritten,
+      text: isAngled ? `<${rewritten.text}>` : rewritten.text,
     });
   }
 
@@ -364,8 +376,28 @@ function retarget(
      */
     written: string;
   } & Omit<PlanMoveParams, "shouldKeepRecordLine" | "text">
-): string | undefined {
-  const { filePath, from, isAngled = false, to, written } = params;
+):
+  | {
+      /**
+       * Whether it names the moved record, rather than another file the
+       * moved record links to from a folder it's leaving.
+       *
+       * @example true
+       */
+      doesNameRecord: boolean;
+
+      /** It, written anew. @example "sub/a.md" */
+      text: string;
+    }
+  | undefined {
+  const {
+    filePath,
+    from,
+    isAngled = false,
+    isRecordFile,
+    to,
+    written,
+  } = params;
   const read = resolveWritten(params);
 
   if (read === undefined) {
@@ -378,14 +410,19 @@ function retarget(
   const isFromRoot = clean.startsWith("/");
   const doesChangeFolder =
     filePath === from && path.posix.dirname(from) !== path.posix.dirname(to);
+  const doesNameRecord = doesNamePath({
+    doesFind: isRecordFile,
+    filePath: from,
+    linkedPath: resolved,
+  });
 
   // Any other link names the same file after the move, so it stays as
   // written, normalized or not.
-  if (resolved !== from && (isFromRoot || !doesChangeFolder)) {
+  if (!doesNameRecord && (isFromRoot || !doesChangeFolder)) {
     return undefined;
   }
 
-  const target = resolved === from ? to : resolved;
+  const target = doesNameRecord ? to : resolved;
   const newFolder = path.posix.dirname(filePath === from ? to : filePath);
   const isFolder = clean.endsWith("/");
   let rewritten: string;
@@ -407,5 +444,8 @@ function retarget(
 
   return rewritten === clean
     ? undefined
-    : `${encodePath({ isAngled, value: rewritten })}${suffix}`;
+    : {
+        doesNameRecord,
+        text: `${encodePath({ isAngled, value: rewritten })}${suffix}`,
+      };
 }

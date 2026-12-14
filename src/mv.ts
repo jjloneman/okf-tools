@@ -15,6 +15,7 @@ import type { Outcome } from "./outcome.ts";
 import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { makeSameFileProbe } from "./exact-paths.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { listIndexPaths, readWorkingPaths } from "./git-paths.ts";
 import { describeGitFailure, runGit } from "./git.ts";
@@ -22,7 +23,7 @@ import { findHeldIndexes, NO_SIGNER } from "./index-command.ts";
 import { applyEdits } from "./migrate-edits.ts";
 import { compareVersions, readDeclaredVersion } from "./migrate-index.ts";
 import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
-import { planMoveEdits } from "./mv-plan.ts";
+import { planMoveEdits, type PlanMoveParams } from "./mv-plan.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import {
   findOwningBundle,
@@ -264,15 +265,17 @@ function listOutsideLinks(
 
     /** The repo's root, as an absolute path. @example "/repo" */
     repoRoot: string;
-  } & Pick<Move, "from" | "to">
+  } & Pick<Move, "from" | "to"> &
+    Pick<PlanMoveParams, "isRecordFile">
 ): string[] {
-  const { bundleOf, filePaths, from, repoRoot, to } = params;
+  const { bundleOf, filePaths, from, isRecordFile, repoRoot, to } = params;
 
   return filePaths.flatMap((filePath) => {
     const planned = planMoveEdits({
       bundleDir: bundleOf(filePath),
       filePath,
       from,
+      isRecordFile,
       shouldKeepRecordLine: false,
       text: readFileSync(path.join(repoRoot, filePath), "utf8"),
       to,
@@ -322,6 +325,7 @@ function planMove(params: {
     findOwningBundle({ bundleDirs, filePath });
   const { findIndex } = findHeldIndexes({ context, listed: listed.value });
   const indexes = findMoveIndexes({ findIndex, from, to });
+  const isRecordFile = makeSameFileProbe({ filePath: from, repoRoot });
 
   // The record is planned even when git ignores it, so its links follow it,
   // and a symlinked index too, so the sync refuses it as `okf index` does.
@@ -350,6 +354,7 @@ function planMove(params: {
       bundleDir: bundleOf(filePath),
       filePath,
       from,
+      isRecordFile,
       shouldKeepRecordLine:
         filePath === indexes.before && indexes.before !== indexes.after,
       text,
@@ -371,6 +376,7 @@ function planMove(params: {
     findIndex,
     from,
     indexes,
+    isRecordFile,
     texts: new Map([...files].map(([filePath, { text }]) => [filePath, text])),
     to,
   });
@@ -395,6 +401,7 @@ function planMove(params: {
     bundleOf,
     filePaths: markdown.filter((filePath) => !inside.includes(filePath)),
     from,
+    isRecordFile,
     repoRoot,
     to,
   });

@@ -55,7 +55,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T02:51:24Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:48:11Z" }
-  - { by: "human:jjloneman", at: "2026-12-14T03:58:44Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T23:21:51Z" }
 ---
 
 # How okf index keeps an index.md in step with its records

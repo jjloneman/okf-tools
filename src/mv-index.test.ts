@@ -8,6 +8,7 @@ import { DISK_SPELLING, isRoot, record, unwrap, useTestRepo } from "#test/repo";
 import type { IndexLister } from "./index-nearest.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { makeSameFileProbe } from "./exact-paths.ts";
 import { readHeldIndexes } from "./index-command.ts";
 import {
   findMoveIndexes,
@@ -85,6 +86,7 @@ function planFor(params: {
       findIndex,
       from,
       indexes,
+      isRecordFile: makeSameFileProbe({ filePath: from, repoRoot: repo.root }),
       texts: allTexts,
       to,
     }),
@@ -303,6 +305,7 @@ describe("planMoveIndexes", () => {
       findIndex,
       from: MOVE_FROM,
       indexes: findMoveIndexes({ findIndex, from: MOVE_FROM, to }),
+      isRecordFile: () => false,
       texts: new Map(),
       to,
     });
