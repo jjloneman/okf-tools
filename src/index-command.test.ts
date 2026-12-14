@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
-import { isRoot, record, useTestRepo } from "#test/repo";
+import { DISK_SPELLING, isRoot, record, useTestRepo } from "#test/repo";
 
 import type { BundleContext } from "./run-context.ts";
 
@@ -257,6 +257,32 @@ describe("runIndex", () => {
       "# Decisions\n\n- [A](a.md) - The first.\n\n"
     );
   });
+
+  test.skipIf(!DISK_SPELLING.isNormalizationInsensitive)(
+    "keeps one line for a record an index links decomposed",
+    () => {
+      // Given - a record, linked with its name decomposed, which macOS finds
+      repo.write(
+        "docs/decisions/café.md",
+        indexedRecord({ description: "The first.", title: "Café" })
+      );
+
+      repo.write(
+        "docs/decisions/index.md",
+        "# Decisions\n\n- [Café](café.md) - The first.\n"
+      );
+
+      // When - syncing
+      const code = syncBundles({ bundleDirs: ["docs/decisions"] });
+
+      // Then - one line, spelled as the record
+      expect(code).toBe(EXIT_CODES.ok);
+
+      expect(repo.read("docs/decisions/index.md")).toBe(
+        "# Decisions\n\n- [Café](café.md) - The first.\n"
+      );
+    }
+  );
 
   test("drops a gone record from a tracked subfolder index that lists no record", () => {
     // Given - a committed subfolder index whose only record was removed

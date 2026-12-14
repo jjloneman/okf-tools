@@ -29,10 +29,11 @@ sources:
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:16:53Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:47:10Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T03:58:44Z" }
 ---
 
 # How okf mv moves a record and fixes the links to it
@@ -57,7 +58,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - **Rejected:** reading such a bundle's links through v0.2's fallback, which `okf migrate` already settles once for the whole bundle.
 - **It syncs the index lines as `okf index` would**, with `syncIndex`, over the texts it plans, so it also rewrites any other line in those indexes that's out of date and adds any record no line lists.[^mv-index]
   - When the record's nearest `index.md` stays the same, its line is rewritten like any other link, keeping its place.
-  - When it changes, the old index's line is left out of the rewrite, and both indexes are synced seeing the old path as gone, so the old one drops the line and the new one adds it, rather than listing the record twice.
+  - When it changes, the old index's line is left out of the rewrite, and both indexes are synced seeing the old path as gone, in either Unicode form, since macOS finds it by either until the move ([#403]), so the old one drops the line and the new one adds it, rather than listing the record twice.
   - An index it can't sync, a symlink or one listing a record that can't be read, refuses the move, as it refuses `okf index`.
   - It syncs only the indexes the bundle holds, by the rule `okf index` and `okf check` share, so an `index.md` git ignores or `okf.exclude` leaves out keeps its line to the old path ([#256]).
   - **Rejected:** leaving the index to a second `okf index` run, which leaves the index wrong between the two.
@@ -91,6 +92,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - [How okf migrate moves a bundle to OKF v0.3](migrate.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [#385] — percent-encoding inside angle brackets, links out of the repo, and scope descriptors in `sources` only.
+- [#403], which drops the old index's line when it names the record in another Unicode form.
 - [#404] — indented code, and a definition-shaped line inside a paragraph, left alone, as CommonMark reads them.
 
 [^mv]: `src/mv.ts`, the command: resolving the move, the plan, the re-stamps, and the writes.
@@ -108,4 +110,5 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#403]: https://github.com/jjloneman/okf-tools/issues/403
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
