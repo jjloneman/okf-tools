@@ -4,6 +4,9 @@ import { useTestRepo } from "#test/repo";
 
 import {
   findOwningBundle,
+  isDotPath,
+  isRecordName,
+  isUnderDotName,
   orderRecordPaths,
   resolveBundleDirs,
   resolveRecordPaths,
@@ -47,6 +50,79 @@ describe("findOwningBundle", () => {
   ])("finds $description", ({ bundleDirs, expected, filePath }) => {
     // When/Then - the owning bundle, if any
     expect(findOwningBundle({ bundleDirs, filePath })).toBe(expected);
+  });
+});
+
+describe("isDotPath", () => {
+  test.each([
+    {
+      bundleDir: "kb",
+      description: "a dot-folder below the bundle",
+      expected: true,
+      filePath: "kb/.drafts/a.md",
+    },
+    {
+      bundleDir: "kb",
+      description: "a dot-file",
+      expected: true,
+      filePath: "kb/.a.md",
+    },
+    {
+      bundleDir: ".kb",
+      description: "a bundle whose own name starts with a dot",
+      expected: false,
+      filePath: ".kb/a.md",
+    },
+    {
+      bundleDir: "kb/caf\u00E9",
+      description: "a path in another Unicode form than its bundle",
+      expected: false,
+      filePath: "kb/cafe\u0301/a.md",
+    },
+  ])("judges $description", ({ bundleDir, expected, filePath }) => {
+    // When/Then - whether it's under a dot-path
+    expect(isDotPath({ bundleDir, filePath })).toBe(expected);
+  });
+});
+
+describe("isRecordName and isUnderDotName", () => {
+  test.each([
+    {
+      bundleDirs: ["kb"],
+      description: "a record",
+      expected: { isRecord: true, isUnderDot: false },
+      filePath: "kb/sub/a.md",
+    },
+    {
+      bundleDirs: ["kb"],
+      description: "a path under a dot-folder",
+      expected: { isRecord: false, isUnderDot: true },
+      filePath: "kb/.drafts/a.md",
+    },
+    {
+      bundleDirs: ["kb", "kb/.inner"],
+      description: "a record of a bundle inside another's dot-folder",
+      expected: { isRecord: true, isUnderDot: true },
+      filePath: "kb/.inner/a.md",
+    },
+    {
+      bundleDirs: ["kb", "kb/.inner"],
+      description: "a reserved name in a bundle inside another's dot-folder",
+      expected: { isRecord: false, isUnderDot: false },
+      filePath: "kb/.inner/index.md",
+    },
+    {
+      bundleDirs: ["kb"],
+      description: "a path outside every bundle",
+      expected: { isRecord: false, isUnderDot: false },
+      filePath: ".other/a.md",
+    },
+  ])("judges $description", ({ bundleDirs, expected, filePath }) => {
+    // When/Then - whether it's a record, and whether it's under a dot-name
+    expect({
+      isRecord: isRecordName({ bundleDirs, filePath }),
+      isUnderDot: isUnderDotName({ bundleDirs, filePath }),
+    }).toStrictEqual(expected);
   });
 });
 

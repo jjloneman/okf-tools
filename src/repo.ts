@@ -213,8 +213,9 @@ export function listBundleChanges(params: {
  * @returns the candidate, or why it isn't one: it can't be read, it's
  * reached through a symlink, its frontmatter block is a near miss, such as
  * one with no closing fence, its frontmatter isn't valid YAML or is in a
- * layout the edits refuse, its `generated.at` is ahead of the clock, or it
- * has no frontmatter.
+ * layout the edits refuse or isn't a mapping, its `generated.at` is ahead
+ * of the clock, or it isn't a concept (§3.2): it has no frontmatter, or no
+ * non-empty `type` in it.
  */
 export function loadCandidate(params: {
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
@@ -265,7 +266,7 @@ export function loadCandidate(params: {
     case "notRecord": {
       return {
         kind: "notRecord",
-        reason: `${filePath} has no frontmatter block.`,
+        reason: `${filePath} ${checked.problem}, so it isn't a record (§3.2).`,
       };
     }
 
@@ -279,21 +280,24 @@ export function loadCandidate(params: {
  * Read every record in the bundles, at any depth, in the order
  * `orderRecordPaths` gives.
  *
- * - Only files count: `index.md` and `log.md` at any level, a folder named
- *   `*.md`, files without frontmatter, and anything `excludeGlobs` matches
- *   aren't records, so they're left out.
+ * - Only concepts count (§3.2): `index.md` and `log.md` at any level, a
+ *   folder named `*.md`, anything under a name starting with `.`, files
+ *   without frontmatter or without a non-empty `type` in it, and anything
+ *   `excludeGlobs` matches aren't records, so they're left out.
  *
  * - An excluded folder isn't read at all, and neither is a symlink to one,
  *   which can't hold a record git commits.
  *
  * - Neither is a folder git ignores, such as `node_modules`, or an untracked
- *   one holding only ignored files, nor `.git` or a folder holding one, a submodule or another clone, whose files this repo
- *   can't commit; a file git ignores is still read, as a named one is.
+ *   one holding only ignored files, nor a folder whose name starts with `.`,
+ *   `.git` among them, or a folder holding `.git`, a submodule or another
+ *   clone, whose files this repo can't commit; a file git ignores is still
+ *   read, as a named one is.
  *
  * - A record that can't be read, is reached through a symlink, has a
- *   near-miss frontmatter block, isn't valid YAML, has a layout the edits
- *   refuse, or was generated ahead of the clock is left out too, but
- *   reported, so the caller can say so rather than skip it unseen.
+ *   near-miss frontmatter block, isn't valid YAML or a mapping, has a
+ *   layout the edits refuse, or was generated ahead of the clock is left out
+ *   too, but reported, so the caller can say so rather than skip it unseen.
  *
  * - A bundle, or a folder in one, that can't be listed fails the whole load,
  *   naming the bundle, since its records can't even be counted as skipped.
@@ -376,14 +380,15 @@ export function loadCandidates(params: {
 /**
  * Read the records among the given paths, in the given order.
  *
- * - Keeps only `.md` files at any depth inside a bundle, other than
- *   `index.md`, `log.md`, and what `excludeGlobs` matches, that have a
- *   frontmatter block; anything else is skipped.
+ * - Keeps only concepts (§3.2): `.md` files at any depth inside a bundle,
+ *   other than `index.md`, `log.md`, anything under a name starting with
+ *   `.`, and what `excludeGlobs` matches, whose frontmatter has a non-empty
+ *   `type`; anything else is skipped.
  *
  * - A record that can't be read, is reached through a symlink, has a
- *   near-miss frontmatter block, isn't valid YAML, has a layout the edits
- *   refuse, or was generated ahead of the clock is reported in `skipped`
- *   instead; under `isReadOnly`, only the first four are.
+ *   near-miss frontmatter block, isn't valid YAML or a mapping, has a
+ *   layout the edits refuse, or was generated ahead of the clock is reported
+ *   in `skipped` instead; under `isReadOnly`, only the first four are.
  */
 export function loadCandidatesAt(params: {
   /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
@@ -505,8 +510,9 @@ function isRecordPath(params: {
 
 /**
  * List the files in a folder from the repo root, at any depth, with `/`
- * separators, leaving out what `isExcluded` matches, `.git`, and the
- * subfolders `isSkipped` names.
+ * separators, leaving out what `isExcluded` matches, every name starting
+ * with `.`, which isn't part of the bundle (§3.2), and the subfolders
+ * `isSkipped` names.
  *
  * - A symlink is listed as a file, never followed, so a link to a folder
  *   can't loop or leave the bundle; `loadCandidate` refuses one that reaches
@@ -538,7 +544,7 @@ function listFiles(params: {
   const { folder, isExcluded, isSkipped, repoRoot } = params;
 
   return readdirSync(path.join(repoRoot, folder), { withFileTypes: true })
-    .filter((entry) => entry.name !== ".git")
+    .filter((entry) => !entry.name.startsWith("."))
     .map((entry) => ({ entry, filePath: path.posix.join(folder, entry.name) }))
     .filter(({ filePath }) => !isExcluded(filePath))
     .flatMap(({ entry, filePath }) => {

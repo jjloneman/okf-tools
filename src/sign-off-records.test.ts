@@ -175,7 +175,7 @@ describe("signRecords", () => {
     {
       description: "no frontmatter",
       file: fileOf("# A\n"),
-      reason: "has no frontmatter block",
+      reason: "has no frontmatter block, so it isn't a record (§3.2)",
     },
     {
       description: "a generated.at ahead of the clock",

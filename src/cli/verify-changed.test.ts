@@ -9,6 +9,7 @@ import {
   INVOCATIONS,
   useCli,
 } from "#test/cli";
+import { NON_CONCEPTS } from "#test/records";
 import { draftRecord, NEAR_MISSES, record, verifiedRecord } from "#test/repo";
 
 /** The current test's scratch repo, and the lines each run prints. */
@@ -406,6 +407,27 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       }
     );
 
+    test("--changed leaves out every file §3.2 doesn't call a concept", async () => {
+      // Given - a changed draft, and changed drafts that aren't concepts
+      repo.write("docs/decisions/a.md", `${draftRecord("A")}\nMore.\n`);
+
+      for (const [filePath, text] of Object.entries(NON_CONCEPTS)) {
+        repo.write(filePath, text);
+      }
+
+      repo.commitAll("edit");
+
+      // When - verifying the changed ones
+      const code = await runIn(["--yes", "--changed"]);
+
+      // Then - only the concept, signed off and committed
+      expect(code).toBe(0);
+
+      expect(repo.git("show", "--name-only", "--format=", "HEAD")).toBe(
+        "docs/decisions/a.md\n"
+      );
+    });
+
     test("exits 2 when nothing needs verifying", async () => {
       // When - naming an already verified record
       const code = await runIn(["--yes", "docs/decisions/b.md"]);
@@ -423,12 +445,29 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       },
       {
         description: "a file with no frontmatter",
-        expected: "docs/decisions/e.md has no frontmatter block.",
+        expected:
+          "docs/decisions/e.md has no frontmatter block, so it isn't a record (§3.2).",
         recordPath: "docs/decisions/e.md",
       },
+      {
+        description: "a draft with no type",
+        expected:
+          "docs/decisions/no-type.md has no `type` in its frontmatter, or an empty one, so it isn't a record (§3.2).",
+        recordPath: "docs/decisions/no-type.md",
+      },
+      {
+        description: "a draft under a dot-folder",
+        expected:
+          'docs/decisions/.drafts/hidden.md is under a name starting with ".", and OKF leaves those out of the bundle (§3.2).',
+        recordPath: "docs/decisions/.drafts/hidden.md",
+      },
     ])("fails on $description", async ({ expected, recordPath }) => {
-      // Given - a non-record in the bundle
+      // Given - non-records in the bundle
       repo.write("docs/decisions/e.md", "# Just notes\n");
+
+      for (const [filePath, text] of Object.entries(NON_CONCEPTS)) {
+        repo.write(filePath, text);
+      }
 
       // When - naming it
       const code = await runIn(["--yes", recordPath]);

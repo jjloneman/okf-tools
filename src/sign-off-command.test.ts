@@ -249,7 +249,7 @@ describe("runSignOff", () => {
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(
-        "- `kb/a.md` has no frontmatter block."
+        "- `kb/a.md` has no frontmatter block, so it isn't a record (§3.2)."
       ) as unknown,
     ]);
   });
