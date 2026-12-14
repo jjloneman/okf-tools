@@ -29,9 +29,11 @@ sources:
   - id: repo-paths
     resource: ../../src/repo-paths.ts
     title: src/repo-paths.ts, resolving bundles and record paths
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:37:27Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+verified:
+  - { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+  - { by: "human:jjloneman", at: "2026-12-14T06:29:20Z" }
 ---
 
 # Which files in a bundle are records

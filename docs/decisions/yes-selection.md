@@ -33,12 +33,13 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:37:27Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T06:29:20Z" }
 ---
 
 # What `--yes` verifies, and how it exits
