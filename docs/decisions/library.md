@@ -17,12 +17,12 @@ sources:
   - id: frontmatter-read
     resource: ../../src/frontmatter/read.ts
     title: src/frontmatter/read.ts, the record reads and findFrontmatterProblem
-  - id: frontmatter-shared
-    resource: ../../src/frontmatter/shared.ts
-    title: src/frontmatter/shared.ts, the timestamp checks
   - id: frontmatter-sign-off
     resource: ../../src/frontmatter/sign-off.ts
     title: src/frontmatter/sign-off.ts, signOffRecord and findSignOffProblem
+  - id: frontmatter-timestamps
+    resource: ../../src/frontmatter/timestamps.ts
+    title: src/frontmatter/timestamps.ts, the timestamp checks
   - id: frontmatter-types
     resource: ../../src/frontmatter/types.ts
     title: src/frontmatter/types.ts, the public types and constants
@@ -30,11 +30,12 @@ sources:
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
 status: stable
-generated: { by: "okf-tools/0.6.0", at: "2026-12-14T04:19:34Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T21:55:52Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
 ---
 
 # What the library accepts, and how it refuses
@@ -43,7 +44,7 @@ The package exports the frontmatter functions `okf-verify` is built on. Their ty
 
 ## Decision
 
-As of 2026-11-25, from `src/frontmatter/edit.ts`[^frontmatter-edit], `read.ts`[^frontmatter-read], `shared.ts`[^frontmatter-shared] and `types.ts`[^frontmatter-types], and `src/index.ts`[^index]:
+As of 2026-11-25, from `src/frontmatter/edit.ts`[^frontmatter-edit], `read.ts`[^frontmatter-read], `timestamps.ts`[^frontmatter-timestamps], which holds the timestamp checks as of 2026-12-14 ([#419]), and `types.ts`[^frontmatter-types], and `src/index.ts`[^index]:
 
 - **`verifyRecord` refuses an `at` it can't write as a sign-off every reader dates alike.** It accepts RFC 3339's profile of ISO 8601: a date, `T`, a time to the second or a fraction of it, and a zone, `Z` or `±HH:MM`. Hours, minutes, and offsets are range-checked, and luxon's `DateTime.fromISO` must read it, so a day the month lacks is refused too.
   - As of 2026-12-13, seconds are required, as RFC 3339's `date-time` requires them, and `touchRecord` takes the same `at`: a time to the minute, such as `2026-10-02T15:30+02:00`, is one OKF v0.3 can't read (§5), so a sign-off written with it would never count ([#383]).
@@ -77,14 +78,15 @@ The types promised what the functions couldn't keep, and the fix had to be addit
 - [#25] — the code audit that found it.
 - [#48] — `verifyRecord`'s optional `style` for a new entry.
 - [#383] — seconds required, one timestamp reader, and `isStaleAfterMalformed`.
+- [#419] — the timestamp checks moved from `src/frontmatter/shared.ts` to their own module, `timestamps.ts`.
 
 [^frontmatter-edit]: `src/frontmatter/edit.ts`, `verifyRecord` and `findEditProblem`.
 
 [^frontmatter-read]: `src/frontmatter/read.ts`, the record reads and `findFrontmatterProblem`.
 
-[^frontmatter-shared]: `src/frontmatter/shared.ts`, the timestamp checks.
-
 [^frontmatter-sign-off]: `src/frontmatter/sign-off.ts`, `signOffRecord` and `findSignOffProblem`.
+
+[^frontmatter-timestamps]: `src/frontmatter/timestamps.ts`, the timestamp checks.
 
 [^frontmatter-types]: `src/frontmatter/types.ts`, the public types and constants.
 
@@ -96,3 +98,4 @@ The types promised what the functions couldn't keep, and the fix had to be addit
 [#161]: https://github.com/jjloneman/okf-tools/issues/161
 [#172]: https://github.com/jjloneman/okf-tools/issues/172
 [#383]: https://github.com/jjloneman/okf-tools/issues/383
+[#419]: https://github.com/jjloneman/okf-tools/issues/419

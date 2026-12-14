@@ -67,7 +67,7 @@ generated: { by: "okf-tools/0.6.0", at: "2026-12-14T18:13:11Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
-  - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
 ---
 
 # How okf check numbers, ranks and reports its rules

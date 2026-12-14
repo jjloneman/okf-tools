@@ -19,9 +19,9 @@ sources:
   - id: frontmatter-read
     resource: ../../src/frontmatter/read.ts
     title: src/frontmatter/read.ts, the record state and trust tier reads
-  - id: frontmatter-shared
-    resource: ../../src/frontmatter/shared.ts
-    title: src/frontmatter/shared.ts, the one timestamp reader
+  - id: frontmatter-timestamps
+    resource: ../../src/frontmatter/timestamps.ts
+    title: src/frontmatter/timestamps.ts, the one timestamp reader
   - id: frontmatter-trust-times
     resource: ../../src/frontmatter/trust-times.ts
     title: src/frontmatter/trust-times.ts, the generated.at and sign-off times
@@ -44,11 +44,12 @@ sources:
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:46:59Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T21:55:52Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T18:07:16Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
 ---
 
 # How okf status reports a bundle's trust state
@@ -72,7 +73,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - It follows v0.3's rule: only `verified` events at or after `generated.at` count, from any actor, not only the signer; one from a `human:<id>` actor makes it `human-reviewed`, and others only, `team:` included, `machine-confirmed`.
   - As of 2026-12-13, every current event counts, history included, as §5.3 says, so an actor's older event that's still current counts beside their latest, and the tier can rise for a record whose latest event by one actor isn't current ([#386]).
   - Times compare to the millisecond, as `state` compares them, and §5.3 reads no clock, so an event dated ahead of it counts, which `okf check`'s `T004` warns about. An `at` that can't be read doesn't count, and a missing or unreadable `generated.at` lets every event count.
-    - As of 2026-12-13, a time is read only in §5's two forms, a date-time with an offset or a date alone, by the one reader `okf check`'s `W101` uses too, so a time with no offset, a space before it, or no seconds can't be read ([#383]).[^frontmatter-shared] What an unreadable `generated.at` means for the tier is left to [#241], which waits on the spec.
+    - As of 2026-12-13, a time is read only in §5's two forms, a date-time with an offset or a date alone, by the one reader `okf check`'s `W101` uses too, so a time with no offset, a space before it, or no seconds can't be read ([#383]).[^frontmatter-timestamps] What an unreadable `generated.at` means for the tier is left to [#241], which waits on the spec.
       - Until then, a record whose `generated.at` can't be read has no generation time to compare, so its sign-off still counts and it never lists as changed, even after a regeneration in a lax form such as `2026-12-10 10:00:00`, which read as changed before; `okf check`'s `W101` flags the time, `okf verify` refuses the record, and `okf touch` stamps it again.
     - **Rejected:** a `schemaVersion` bump for the tier counting more events: `tier` keeps its type and values, and v0.3's rule is what it always claimed to follow.
   - As of 2026-12-13, a `generated` with no `by` has no `generated.at`, since OKF ignores a family entry missing its required key (§5.2, §11.2), as `okf check`'s trust rules judge it ([#379]).[^frontmatter-trust-times]
@@ -91,7 +92,8 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - **It reads records read-only**: a layout the edits refuse, or a `generated.at` ahead of the clock, which `okf verify` refuses, is still reported, since reading it is enough. A file it can't read as a record, from a near-miss block, invalid YAML, a symlink, or bytes it can't read, is listed under Skipped with why, and never filtered out.
 - **`--format json` prints one document to stdout with no `[okf]` prefix**, through `output.data`, since a prefix would stop it parsing.
   - Its keys are always present, `null` for what the record doesn't have; `status` is as written, even one OKF doesn't define.
-    - As of 2026-12-13, a null or empty value is one the record doesn't have (§11.2), so `type: ~` reports `null`, and so does a `title` or `type` of only whitespace ([#375]).
+    - As of 2026-12-13, a null or empty value is one the record doesn't have (§11.2), so a `title` of only whitespace reports `null` ([#375]).
+    - As of 2026-12-14, a file whose `type` is null, empty or only whitespace isn't a concept, so it isn't a record (§3.2): a full listing leaves it out, and one named is listed under Skipped with why, so a listed record's `type` is never `null`, which the shape keeps only so it doesn't change ([#381]).
   - **The shape is public API**: it carries `schemaVersion`, and a change to it bumps that number and ships as a breaking change. `StatusReport` types it in the library.
     - As of 2026-12-13 it's `2`, which added `isStaleAfterMalformed` and counts a `stale_after` that can't be read as stale ([#383]).
 - **`status` runs only under `okf`**; the `okf-verify` alias stays `okf verify` alone.
@@ -110,6 +112,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - [#222], which split `src/cli.ts` by command
 - [#375] — a null `description` and `type` read as none.
 - [#379] — a `generated` with no `by` ignored, as OKF v0.3 §11.2 says.
+- [#381] — a file with no `type` read as no record, since only a concept is one (§3.2).
 - [#383] — one strict reader for §5's timestamps, and a `stale_after` that can't be read counted as stale, with `schemaVersion` 2.
 - [#386] — the tier counting every current event, history included, to the millisecond.
 - [#241] — what an unparseable `generated.at` means for the tier, left open for the spec.
@@ -127,7 +130,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 
 [^frontmatter-read]: `src/frontmatter/read.ts`, the record state and trust tier reads.
 
-[^frontmatter-shared]: `src/frontmatter/shared.ts`, `readTime`, the one timestamp reader.
+[^frontmatter-timestamps]: `src/frontmatter/timestamps.ts`, `readTime`, the one timestamp reader.
 
 [^frontmatter-trust-times]: `src/frontmatter/trust-times.ts`, `generated.at` and the sign-off times the state is judged by.
 
@@ -144,5 +147,6 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 [#241]: https://github.com/jjloneman/okf-tools/issues/241
 [#375]: https://github.com/jjloneman/okf-tools/issues/375
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
+[#381]: https://github.com/jjloneman/okf-tools/issues/381
 [#383]: https://github.com/jjloneman/okf-tools/issues/383
 [#386]: https://github.com/jjloneman/okf-tools/issues/386

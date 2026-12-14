@@ -111,12 +111,13 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T21:34:59Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T21:56:41Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T21:39:42Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -244,7 +245,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - A type-only line kept in what's compared, such as `export type … from`, `import type x = require()` or one with a comment among its names, keeps its module in the order, so a change to it counts.
       - Before [#311], an `import type` set where its module ran in the order, so merging it into a later value import read as a reorder; with layout alone, 1 of [#69]'s 32 records would have skipped, and with both import changes, 14.
     - A name whose module changed counts unless both modules are named by relative paths, resolved as TypeScript does, from `./a.js` to `./a.ts` and from a folder to its `index.ts`, each to one file, and the module it comes from now is the old module moved whole: the same text apart from its layout and where its imports come from, the same names bound, and every import naming the same file, resolved from each module's own folder, in the same order, with no dynamic `import()` or `import.meta`.[^moved-code] A package or an import alias can't be followed, so a name moved between them counts.
-    - A name may also move within a group of modules that holds the same declarations at both commits, split differently, as of 2026-12-14, as [#411] asked: [#407]'s split of `src/check-engine.ts` past the 600-line rule noted 44 records for one commit, and with this, 8, each citing a file that commit really changed or one changed before it.[^moved-groups]
+    - A name may also move within a group of modules that holds the same declarations at both commits, split differently, as of 2026-12-14, as [#411] asked: [#407]'s split of `src/check-engine.ts` past the 600-line rule noted 44 records for one commit, and with this, 10, each citing a file that commit really changed, one changed before it, or one whose imports really load in another order, as [#429] found: `src/index.ts` now loads `yaml` after `cli.ts`, and `src/house-rules.ts` no longer loads `format.ts`, which runs code as it loads, and loads `luxon` later.[^moved-groups]
       - The names moved between two commits join the modules they moved between into groups, each taking in the modules its modules import that are new, and, when that fails, those that changed too, such as one a split took a type out of, up to 32 modules, so an edit to one group's modules doesn't cost another group its names.
       - Every module of the group must be whole top-level declarations, each with the comments before it, and nothing else: no statement, side-effect import, re-export, `export default` or `var`, since the code it runs or exports can't be followed.[^module-chunks]
       - Each declaration must be inert, running no code as its module loads, so moving it or loading its module in another order changes nothing a caller sees: a function, a type or an interface, or a `const`, `let`, enum or class with no call, `new`, `await` or tagged template outside a function's, arrow's or method's body, no static block, and one name to a `const` or `let`.[^load-effects] A class field's call fails it too, though it runs only when the class is built.
@@ -383,6 +384,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#415] — indented code, fences inside list items and code inside blockquotes read as code by every other reader, such as `W115` and `okf format`.
 - [#407] — the split of `src/check-engine.ts` whose 44 notices for one commit filed [#411].
 - [#411] — a name moved within a group of modules that hold the same declarations, split differently, counted as import-only, and each commit judged alone when the whole history isn't.
+- [#429] — the count of [#407]'s notices corrected to 10, with the two load-order changes that keep them.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
@@ -482,3 +484,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#407]: https://github.com/jjloneman/okf-tools/issues/407
 [#411]: https://github.com/jjloneman/okf-tools/issues/411
 [#415]: https://github.com/jjloneman/okf-tools/issues/415
+[#429]: https://github.com/jjloneman/okf-tools/issues/429

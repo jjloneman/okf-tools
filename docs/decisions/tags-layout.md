@@ -32,7 +32,7 @@ sources:
     title: src/tags.ts, the okf tags command
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T09:49:12Z" }
-verified: { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
+verified: { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
 ---
 
 # How a record's tags are laid out
