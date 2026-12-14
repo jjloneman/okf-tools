@@ -8,6 +8,9 @@
  */
 import { findBodyStart, maskCode, splitLines } from "./markdown.ts";
 
+/** What a line's HTML leaves open past it: a comment or a tag, or nothing. */
+export type HtmlOpen = "comment" | "tag" | undefined;
+
 /** A line of a record's body, with what Markdown reads of it. */
 export type MarkdownLine = {
   /**
@@ -45,9 +48,6 @@ export type MarkdownLine = {
   raw: string;
 };
 
-/** What a line's HTML leaves open past it: a comment or a tag, or nothing. */
-type HtmlOpen = "comment" | "tag" | undefined;
-
 /** CommonMark's HTML block tag names, as regex alternatives. */
 const HTML_BLOCK_TAGS = [
   String.raw`address|article|aside|blockquote|body|center|details|dd|dialog`,
@@ -78,6 +78,18 @@ const HTML_TAG = /<\/?[a-z][\da-z-]*(?=[\s/>])[^<>]*>/giu;
 
 /** An HTML tag left open at the end of its line, which may run on past it. */
 const OPEN_TAG = /<\/?[a-z][\da-z-]*(?:\s[^<>]*)?$/iu;
+
+/**
+ * Say which HTML block a line opens, as CommonMark reads one: a comment,
+ * which ends at its `-->`, a tag's, which ends at a blank line, or none.
+ */
+export function readHtmlBlockStart(content: string): HtmlOpen {
+  if (HTML_COMMENT_START.test(content)) {
+    return "comment";
+  }
+
+  return HTML_BLOCK_START.test(content) ? "tag" : undefined;
+}
 
 /**
  * Read a body's lines, each with code, HTML tags and HTML comments blanked

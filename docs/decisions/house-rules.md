@@ -59,7 +59,7 @@ sources:
     title: Upstream's validate.py, at the pinned commit
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T23:01:36Z" }
-verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
+verified: { by: human:jjloneman, at: "2026-12-14T03:41:30Z" }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
