@@ -67,7 +67,7 @@ sources:
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
 status: stable
 generated: { by: okf-tools/0.6.0, at: 2026-12-13T18:05:13Z }
-verified: { by: human:jjloneman, at: 2026-12-13T18:58:12Z }
+verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request

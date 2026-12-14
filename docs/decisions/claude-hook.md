@@ -32,7 +32,7 @@ sources:
     title: src/options/hook.ts, okf hook's usage
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
 ---
 
 # How okf hook checks a record after Claude Code edits it

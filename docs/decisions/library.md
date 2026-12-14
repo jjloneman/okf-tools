@@ -33,7 +33,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
-  - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
 ---
 
 # What the library accepts, and how it refuses
