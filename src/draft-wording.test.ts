@@ -335,8 +335,9 @@ describe("wordDraftDetails", () => {
     ]);
   });
 
-  test("reads a time in SQL form, and writes it in UTC", () => {
-    // Given - a sign-off in SQL form, and a change with an offset
+  test("writes a time in SQL form as written, and an offset in UTC", () => {
+    // Given - a sign-off in SQL form, which §5 can't read, and a change with
+    // an offset
     const finding: CheckFinding = {
       ...DRAFT,
       draft: {
@@ -346,9 +347,9 @@ describe("wordDraftDetails", () => {
       },
     };
 
-    // When/Then - both in words, in UTC
+    // When/Then - the first as code, the second in words, in UTC
     expect(wordFacts(finding)).toStrictEqual([
-      "- **Last verified:** October 2, 2026, 15:00 UTC, by `human:a`",
+      "- **Last verified:** `2026-10-02 15:00:00`, by `human:a`",
       "- **Marked as changed:** October 3, 2026, 07:05 UTC",
     ]);
   });

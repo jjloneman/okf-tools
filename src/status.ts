@@ -30,7 +30,8 @@ import { loadCandidate, loadCandidates, type LoadedRecords } from "./repo.ts";
  *   holds, whatever its status;
  * - `draft`: `status: draft`, with no sign-off it has changed since;
  * - `unverified`: never signed off by the signer, and not a draft;
- * - `stale`: signed off and unchanged, but past its `stale_after`;
+ * - `stale`: signed off and unchanged, but past its `stale_after`, or with
+ *   one that can't be read, which OKF never reads as fresh (§5.5);
  * - `settled`: signed off, unchanged, and not stale.
  */
 export type StatusGroup = (typeof STATUS_GROUPS)[number];
@@ -52,11 +53,20 @@ export type StatusRecord = {
   group: StatusGroup;
 
   /**
-   * Whether it's past its `stale_after`, whatever its group.
+   * Whether it's past its `stale_after`, or its `stale_after` can't be read,
+   * whatever its group, since OKF never reads such a value as fresh (§5.5).
    *
    * @example false
    */
   isStale: boolean;
+
+  /**
+   * Whether its `stale_after` is there but can't be read as a time: text in
+   * no form §5 allows, or a list or mapping, which leaves `staleAfter` `null`.
+   *
+   * @example false
+   */
+  isStaleAfterMalformed: boolean;
 
   /**
    * Its path from the repo root, with `/` separators.
@@ -136,7 +146,7 @@ export type StatusReport = {
   /**
    * The version of this shape.
    *
-   * @example 1
+   * @example 2
    */
   schemaVersion: typeof STATUS_SCHEMA_VERSION;
 
@@ -182,8 +192,13 @@ export const STATUS_GROUPS = [
   "settled",
 ] as const;
 
-/** The version of the JSON report's shape. */
-export const STATUS_SCHEMA_VERSION = 1;
+/**
+ * The version of the JSON report's shape.
+ *
+ * - `2` added `isStaleAfterMalformed`, and counts a malformed `stale_after`
+ *   as stale.
+ */
+export const STATUS_SCHEMA_VERSION = 2;
 
 /** Each group's heading in the text report. */
 const GROUP_HEADINGS: Record<StatusGroup, (verifiedBy: string) => string> = {
@@ -379,8 +394,15 @@ function describeRecord(record: StatusRecord): string {
     details.push(`generated ${record.generatedAt}`);
   }
 
-  // Only a readable `stale_after` makes a record stale, so it's there.
-  if (record.isStale) {
+  // A malformed `stale_after` is stale too (§5.5), so it's shown as
+  // malformed rather than given a date it doesn't have.
+  if (record.isStaleAfterMalformed) {
+    details.push(
+      record.staleAfter === null
+        ? "stale_after isn't one value, so it counts as stale"
+        : `stale_after ${record.staleAfter} can't be read as a time, so it counts as stale`
+    );
+  } else if (record.isStale) {
     details.push(`stale since ${String(record.staleAfter)}`);
   }
 
@@ -516,6 +538,7 @@ function toStatusRecord(candidate: Candidate): StatusRecord {
       status: summary.status,
     }),
     isStale: isPastStale,
+    isStaleAfterMalformed: summary.isStaleAfterMalformed === true,
     path: filePath,
     staleAfter: summary.staleAfter ?? null,
     state,

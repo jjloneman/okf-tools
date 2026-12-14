@@ -17,7 +17,9 @@ import {
   type RecordState,
   type RecordTimes,
 } from "./frontmatter/read.ts";
+import { readTime } from "./frontmatter/shared.ts";
 import { findSignOffProblem } from "./frontmatter/sign-off.ts";
+import { toTerminalLine } from "./output.ts";
 
 /** What a record's text is, for a listing. */
 export type CheckedText =
@@ -106,6 +108,18 @@ export function checkRecordText(params: {
 
   if (editProblem !== undefined) {
     return { kind: "invalid", problem: editProblem };
+  }
+
+  // No sign-off can be dated against a generation time that can't be read,
+  // and one that can't be read can't be checked against the clock either.
+  if (
+    summary.generatedAt !== undefined &&
+    !readTime(summary.generatedAt).isValid
+  ) {
+    return {
+      kind: "invalid",
+      problem: `generated.at ${toTerminalLine(summary.generatedAt)} isn't a date-time with an offset or a date (§5), so no sign-off can be dated against it; run okf touch to stamp it again`,
+    };
   }
 
   // No sign-off made now can follow a generation time still to come, and an

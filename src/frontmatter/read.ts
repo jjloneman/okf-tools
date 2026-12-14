@@ -32,6 +32,7 @@ import {
   type VerifyRecordParams,
 } from "./types.ts";
 import {
+  isBlank,
   isNullScalar,
   readFilledText,
   readText,
@@ -77,6 +78,15 @@ export type RecordSummary = {
    * @example "2026-10-01T15:00:00Z"
    */
   generatedAt: Timestamp | undefined;
+
+  /**
+   * Whether `stale_after` is there, not null or empty (§11.2), but can't be
+   * read as a time, which OKF never reads as fresh (§5.5); optional, so a
+   * summary built by hand still type-checks.
+   *
+   * @example false
+   */
+  isStaleAfterMalformed?: boolean | undefined;
 
   /**
    * When the record goes stale, from its `stale_after`, if it says.
@@ -325,17 +335,23 @@ export function isHeldSignOff(params: {
  * - It compares to the millisecond, not the second, so a record is never
  *   stale before the instant it names.
  *
- * - A `stale_after` that can't be read as a time isn't stale, since no
- *   instant can be compared with it.
+ * - A `stale_after` that's there but can't be read as a time is stale, since
+ *   OKF never reads one as fresh (§5.5).
  */
-export function isStale(summary: Pick<RecordSummary, "staleAfter">): boolean {
+export function isStale(
+  summary: Pick<RecordSummary, "isStaleAfterMalformed" | "staleAfter">
+): boolean {
+  if (summary.isStaleAfterMalformed === true) {
+    return true;
+  }
+
   if (summary.staleAfter === undefined) {
     return false;
   }
 
   const time = readTime(summary.staleAfter);
 
-  return time.isValid && DateTime.utc().toMillis() >= time.toMillis();
+  return !time.isValid || DateTime.utc().toMillis() >= time.toMillis();
 }
 
 /**
@@ -433,15 +449,22 @@ export function readRecordSummary(
   const status = readText(
     readField({ doc, key: FRONTMATTER_KEYS.status, map: contents })
   );
+  const staleAfterNode = readField({
+    doc,
+    key: FRONTMATTER_KEYS.staleAfter,
+    map: contents,
+  });
+  const staleAfter = readTimestamp(staleAfterNode);
 
   return {
     description: readText(
       readField({ doc, key: FRONTMATTER_KEYS.description, map: contents })
     ),
     generatedAt,
-    staleAfter: readTimestamp(
-      readField({ doc, key: FRONTMATTER_KEYS.staleAfter, map: contents })
-    ),
+    isStaleAfterMalformed:
+      !isBlank(staleAfterNode) &&
+      (staleAfter === undefined || !readTime(staleAfter).isValid),
+    staleAfter,
     status: status !== undefined && isRecordStatus(status) ? status : undefined,
     tags: readTags({
       doc,

@@ -161,6 +161,11 @@ describe("verifyRecord's history", () => {
       expected: `{ by: ${VERIFIED_BY}, at: ${RENEWED_AT} }`,
     },
     {
+      description: "a time with no offset, which §5 can't read",
+      entry: `{ by: ${VERIFIED_BY}, at: 2099-01-01 00:00:00 }`,
+      expected: `{ by: ${VERIFIED_BY}, at: ${RENEWED_AT} }`,
+    },
+    {
       description: "that's missing",
       entry: `{ by: ${VERIFIED_BY} }`,
       expected: `{ by: ${VERIFIED_BY}, at: ${RENEWED_AT} }`,
@@ -453,8 +458,8 @@ describe("verifyRecord's sign-off time", () => {
       generatedAt: "2026-10-02T13:30:00.123456Z",
     },
     {
-      description: "a generated.at past the millisecond, with a comma",
-      expected: "2026-10-02T13:30:00.124Z",
+      description: "a generated.at with a comma, which §5 can't read",
+      expected: SIGNED_AT,
       generatedAt: '"2026-10-02T13:30:00,123456Z"',
     },
     {

@@ -52,10 +52,10 @@ const MILLISECOND_TIMESTAMP = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 
 /**
  * A time's fraction of a second past its milliseconds, such as `456` in
- * `…42.123456Z`, which luxon drops when it reads the time; a comma may stand
- * for the point, as luxon and ISO 8601 allow.
+ * `…42.123456Z`, which luxon drops when it reads the time; §5 has no comma
+ * for the point, so `readTime` refuses one.
  */
-const SUB_MILLISECOND = /[.,]\d{3}(?<rest>\d+)/u;
+const SUB_MILLISECOND = /\.\d{3}(?<rest>\d+)/u;
 
 /** What `planVerifiedEdit` needs: the parse, its layout, who, when, how. */
 export type PlanVerifiedEditParams = {

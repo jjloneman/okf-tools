@@ -63,6 +63,19 @@ describe("revokeRecord", () => {
       ],
     },
     {
+      description: "an event in a time §5 can't read, even one still to come",
+      expected: [
+        "status: draft",
+        GENERATED,
+        `verified: [ { by: ${VERIFIED_BY}, at: 2026-10-01T00:00:00Z } ]`,
+      ],
+      lines: [
+        "status: stable",
+        GENERATED,
+        `verified: [ { by: ${VERIFIED_BY}, at: 2026-10-01T00:00:00Z }, { by: ${VERIFIED_BY}, at: 2099-01-01T00:00Z } ]`,
+      ],
+    },
+    {
       description: "every event when generated.at can't be read",
       expected: ["status: draft", "generated: { by: a/1, at: later }"],
       lines: [

@@ -321,6 +321,7 @@ pnpm okf:verify --yes --changed
 - **"Where you run it" is the folder you call `pnpm` from**, when that's in the package's repo.
   - With `pnpm --dir <package>` or `npm --prefix <package>` from another repo or no repo, paths resolve from the package root instead.
 - **A record whose `generated.at` is ahead of the clock, as a wrong time zone writes it, fails the run** until its time is fixed.
+- **So does a record whose `generated.at` isn't a time OKF v0.3 can read**, such as one with no offset, since no sign-off can be dated against it: `okf touch` stamps it again.
 - **A sign-off whose `verified.at` is ahead of the clock counts as changed**, so the record is offered again.
   - Signing it renews that entry with the real time.
 - **With `--stale-in <duration>`, each record signed off gets a `stale_after` that long after its sign-off**, replacing any it has.
@@ -417,23 +418,27 @@ pnpm okf status
   - **Draft:** `status: draft`, with no sign-off it has changed since;
   - **Never signed off:** no `verified` entry from the signer, and not a draft;
   - **Stale:** signed off and unchanged, but past its [`stale_after`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#55-lifecycle-stale_after), the instant OKF says it goes stale;
+    - a `stale_after` that can't be read as a time counts too, since OKF never reads one as fresh, and its line says so, in any group;
   - **Settled:** signed off, unchanged, and not stale.
+- **A time is read only in OKF v0.3's two forms**: a date-time with seconds and an offset, such as `2026-10-02T13:30:00Z`, or a date alone, such as `2026-10-02`, the start of that day in UTC.
+  - Any other, such as one with no offset or a space before the time, can't be read, as `okf check`'s `W101` warns.
+  - A record whose `generated.at` can't be read has no generation time to compare, so any sign-off it has still counts, and it never lists as changed, even after a regeneration: `okf touch` stamps it again, after which it reads as changed until it's signed off.
 - **The signer is `okf.verifiedBy`**, or `--by`, as for `okf verify`: another actor's sign-off doesn't count.
 - **It writes nothing**, and exits `0` whatever it finds: it reports, it doesn't judge.
   - Only a usage error, a config it can't use, a named path that isn't a record, or a bundle it can't list exits `1`.
 - **It reports a record `okf verify` would refuse to edit**, such as one in a layout the edits don't take, or one generated ahead of the clock, since reading it is enough.
 - **A file it can't read as a record** is listed under Skipped, with why: one that can't be read, is reached through a symlink, has a near-miss frontmatter block, or isn't valid YAML.
 
-| Flag                | Does                                                             |
-| ------------------- | ---------------------------------------------------------------- |
-| `<record>...`       | List only these records, relative to where you run it.           |
-| `--bundle <dir>`    | A bundle to scan, relative to where you run it; repeat for more. |
-| `--by <actor>`      | Whose sign-off counts, overriding `okf.verifiedBy`.              |
-| `--changed`         | Only records changed since their sign-off.                       |
-| `--draft`           | Only records with `status: draft`, changed or not.               |
-| `--stale`           | Only records past their `stale_after`, in any group.             |
-| `--format <format>` | `text`, the default, or `json`.                                  |
-| `--help`, `-h`      | Print the usage.                                                 |
+| Flag                | Does                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `<record>...`       | List only these records, relative to where you run it.                                     |
+| `--bundle <dir>`    | A bundle to scan, relative to where you run it; repeat for more.                           |
+| `--by <actor>`      | Whose sign-off counts, overriding `okf.verifiedBy`.                                        |
+| `--changed`         | Only records changed since their sign-off.                                                 |
+| `--draft`           | Only records with `status: draft`, changed or not.                                         |
+| `--stale`           | Only records past their `stale_after`, or whose `stale_after` can't be read, in any group. |
+| `--format <format>` | `text`, the default, or `json`.                                                            |
+| `--help`, `-h`      | Print the usage.                                                                           |
 
 - **Filters add up:** `--changed --stale` lists the records that match either.
 - **`okf status --changed` is not `okf verify --changed`:** status means changed since the sign-off, and verify means changed on the branch.
@@ -449,6 +454,7 @@ pnpm okf status
       "generatedAt": "2026-10-05T09:00:00Z",
       "group": "changed",
       "isStale": false,
+      "isStaleAfterMalformed": false,
       "path": "docs/decisions/package-promise.md",
       "staleAfter": null,
       "state": "changed",
@@ -459,7 +465,7 @@ pnpm okf status
       "verifiedAt": "2026-10-02T13:30:00Z"
     }
   ],
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "skipped": [{ "path": "docs/decisions/broken.md", "reason": "…" }],
   "verifiedBy": "human:jjloneman"
 }
@@ -469,7 +475,9 @@ pnpm okf status
   - `path` is from the repo root.
 - **`group`** is one of `changed`, `draft`, `unverified` (never signed off), `stale`, or `settled`.
 - **`state`** is where the record stands with the signer's sign-off: `changed`, `unverified`, or `verified`, as `getRecordState` judges it, except that a `verified.at` ahead of the clock counts as `changed`, as it does for `okf verify`.
-- **`isStale`** is whether the record is past its `staleAfter`, whatever its group.
+- **`isStale`** is whether the record is past its `staleAfter`, or its `stale_after` can't be read, whatever its group.
+- **`isStaleAfterMalformed`** is whether its `stale_after` is there but can't be read as a time: text in no form OKF v0.3 allows, or a list or mapping, which leaves `staleAfter` `null`.
+  - `schemaVersion` 2 added it.
 - **`tier`** is the record's trust tier as OKF v0.3 names and calculates it, so a tool that reads v0.3's tiers needn't translate:
   - it counts every `verified` event, not only the signer's, history included, when it's at or after `generated.at`, compared to the millisecond;
   - `human-reviewed` when one of them is from a `human:` actor;
@@ -1577,7 +1585,7 @@ import {
   - `verifyRecord` edits only `status` and `verified`, leaving the reason in place, so call `signOffRecord` to sign a record off.
   - `findSignOffProblem` says why it would refuse a record.
 - **`verifyRecord` takes an optional `style`**, one of `ENTRY_STYLES` (`match`, `inline`, `block`), as `okf.style` describes, `match` when not given.
-- **`verifyRecord` takes the sign-off's `at` as RFC 3339 profiles ISO 8601:** a date, `T`, a time to the minute or finer, and a zone, such as `2026-10-02T13:30:00Z` or `2026-10-02T15:30+02:00`.
+- **`verifyRecord` and `touchRecord` take the `at` as RFC 3339's `date-time`:** a date, `T`, a time with seconds and an optional fraction, and `Z` or an offset, such as `2026-10-02T13:30:00Z` or `2026-10-02T15:30:00+02:00`.
   - It refuses any other, so every sign-off it writes can be dated.
 - **A refusal has a `kind` to switch on**, one of `REFUSAL_KINDS` (`invalidParams`, `invalidYaml`, `noFrontmatter`, `unsupportedLayout`), beside its `reason` in words.
   - `invalidParams` also covers an `at` before the record's `generated.at`, since that sign-off would never be current.

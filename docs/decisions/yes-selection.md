@@ -34,10 +34,11 @@ sources:
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:46:59Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
 ---
 
 # What `--yes` verifies, and how it exits
@@ -51,7 +52,7 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 - **`--yes` needs exactly one selection:**
   - `--changed`: every changed record in the configured bundles that still needs a sign-off, either never verified by the signer, regenerated since they verified it, or citing a file that changed in a commit since, as `T007` reports it, which a signed-off record citing a file the branch changed adds to the changed records ([#366]);
     - as of 2026-11-25, "since" is judged against the signer's latest readable `at` among their entries; as of 2026-12-13, to the millisecond, as OKF v0.3 §5.3 compares them, so a sign-off earlier in the second a record was regenerated in, such as `…42Z` against `…42.900Z`, no longer reads as current ([#386]);
-    - a `generated.at` that can't be read can't be judged, so the record counts as unchanged once signed;
+    - a `generated.at` that can't be read can't be judged, so the record counts as unchanged once signed; as of 2026-12-13, a present one that OKF v0.3 can't read, such as one with no offset, is refused when the record is listed instead, as one ahead of the clock is ([#383]);
     - as of 2026-11-25, a `generated.at` ahead of the clock, such as one written in the wrong time zone, is judged like any other, and the record is refused when it's listed instead (issue [#77]);
     - as of 2026-11-25, a latest sign-off whose `verified.at` is ahead of the clock counts as changed when the record is listed, whatever its `generated.at`, so the record is offered again and a fresh sign-off renews that entry with the real time (issue [#92]);
       - **Rejected:** refusing the record until its `verified.at` is fixed by hand, like a `generated.at` ahead of the clock, since a fresh sign-off already fixes it;
@@ -81,9 +82,12 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
     - A file whose first non-blank line starts with `---`, indented or not, a Markdown rule included, counts as one; any other file with no block still isn't a record.
   - As of 2026-11-25, so does one whose `generated.at` is ahead of the clock, with `generated.at is ahead of the clock; fix its time zone`, signed off before or not (issue [#77]).
     - **Rejected:** counting it as unchanged once signed, as issue [#32] did, since a record regenerated after an older sign-off then read as verified until the clock passed its `generated.at`, which a typo such as `2099` puts off for good.
+  - As of 2026-12-13, so does one whose `generated.at` is there but in no form OKF v0.3 reads (§5), with a line saying no sign-off can be dated against it and that `okf touch` stamps it again, signed off before or not ([#383]).
+    - Only `okf verify` and `okf sign-off` refuse it; `okf touch` and every other command read the record read-only, so the fix still runs.
+    - **Rejected:** no event counting as current under such a `generated.at`, as [#241] proposes for the tier: `okf verify` never rewrites `generated.at`, so the record would stay changed after every sign-off, and the spec doesn't say so yet.
 - **Exit codes:**
   - `0` — the run worked (or, interactively, the person cancelled);
-  - `1` — a usage error, a git failure, a selected record that can't be read, has a near-miss frontmatter block, isn't valid YAML, or was generated ahead of the clock, or a record that refused the edit;
+  - `1` — a usage error, a git failure, a selected record that can't be read, has a near-miss frontmatter block, isn't valid YAML, or was generated ahead of the clock or at a time OKF v0.3 can't read, or a record that refused the edit;
   - `2` — `--yes` found nothing that still needs a sign-off.
 
 ## Why
@@ -102,6 +106,7 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
   - A `generated.at` with milliseconds, signed in the same second, would read as later than the sign-off.
 - A `generated.at` ahead of the clock is later than any sign-off made now, so signing it can't clear it, and treating it as unchanged hides a real regeneration; refusing it until the time is fixed does neither (issue [#77]).
   - Refusing it in the listing, not in `getRecordState`, keeps the state independent of the clock for library callers.
+- A `generated.at` OKF v0.3 can't read is, to every reader, a record with no comparable generation time, so a lax form such as `2099-01-01 00:00:00` would let any sign-off count and slip past the check for a time ahead of the clock; refusing it until it's stamped again closes that, and leaves the tier's rule to the spec ([#383], [#241]).
 - A `verified.at` ahead of the clock is later than every regeneration until the clock passes it, so it would hide them all; unlike a future `generated.at`, signing the record now clears it, since the edit renews the signer's latest entry (issue [#92]).
   - The listing judges it, like a future `generated.at`, so `getRecordState` still never reads the clock.
   - So a run that commits never takes such a sign-off on disk for an uncommitted one, since the record needs a fresh sign-off first, and one held in `HEAD` counts as needing a sign-off, so a renewal a hook rejected is committed by the re-run.
@@ -128,6 +133,8 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 - [#105] — finding new records in a bundle folder renamed only in case.
 - [#366] — `--changed` and a named record including a signed-off record whose cited file changed.
 - [#386] — judging "since" to the millisecond.
+- [#383] — refusing a `generated.at` OKF v0.3 can't read when the record is listed.
+- [#241] — what an unparseable `generated.at` means for the tier, left open for the spec.
 
 [^non-interactive]: `src/non-interactive.ts`, the `--yes` verify mode.
 
@@ -155,5 +162,7 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 [#100]: https://github.com/jjloneman/okf-tools/issues/100
 [#105]: https://github.com/jjloneman/okf-tools/issues/105
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#241]: https://github.com/jjloneman/okf-tools/issues/241
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#383]: https://github.com/jjloneman/okf-tools/issues/383
 [#386]: https://github.com/jjloneman/okf-tools/issues/386

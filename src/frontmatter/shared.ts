@@ -93,31 +93,48 @@ const TIMESTAMP_HOUR = String.raw`(?:[01]\d|2[0-3])`;
 /** Minutes or seconds, from 00 to 59. */
 const TIMESTAMP_MINUTE = String.raw`[0-5]\d`;
 
-/** The time of day: hours and minutes, then optional seconds with a fraction. */
+/**
+ * The time of day, RFC 3339's `partial-time`: hours, minutes and seconds,
+ * then an optional fraction after a period.
+ */
 const TIMESTAMP_TIME =
-  String.raw`${TIMESTAMP_HOUR}:${TIMESTAMP_MINUTE}` +
-  String.raw`(?::${TIMESTAMP_MINUTE}(?:\.\d+)?)?`;
+  String.raw`${TIMESTAMP_HOUR}:${TIMESTAMP_MINUTE}:${TIMESTAMP_MINUTE}` +
+  String.raw`(?:\.\d+)?`;
 
-/** A zone: `Z`, or a signed hours-and-minutes offset. */
-const TIMESTAMP_OFFSET =
-  String.raw`(?:Z|[+-]${TIMESTAMP_HOUR}:` + String.raw`${TIMESTAMP_MINUTE})`;
+/** A signed hours-and-minutes offset, RFC 3339's `time-numoffset`. */
+const TIMESTAMP_NUMERIC_OFFSET =
+  String.raw`[+-]${TIMESTAMP_HOUR}` + String.raw`:${TIMESTAMP_MINUTE}`;
 
 /**
- * The shape of a timestamp `verifyRecord` writes: RFC 3339's profile of ISO
- * 8601, a date and a time to the minute or finer, in a stated zone.
+ * A timestamp in one of OKF v0.3's two forms (§5): RFC 3339's `date-time`,
+ * with its offset, or its `full-date` alone.
  *
- * - A date alone, or a time on its own, which luxon reads as today's, can't
- *   say when on the day the sign-off was made.
+ * - RFC 3339 lets `T` and `Z` be lower case, so a reader takes them.
  *
- * - A time with no zone is UTC here but local time to ISO 8601 and to
- *   JavaScript, so other tools would date it differently.
+ * - Hours, minutes and offsets are range-checked here, since luxon reads
+ *   `24:00` and `+99:99`; luxon then checks the calendar, so a day the month
+ *   lacks is refused.
  *
- * - A decimal comma would end the value inside `{ by, at }`, so a fraction
- *   takes a period; hours, minutes, and offsets are range-checked here, since
- *   luxon reads `+99:99` and `24:00`.
+ * - A leap second, `:60`, is refused, since luxon can't hold one.
+ */
+const READABLE_TIMESTAMP = new RegExp(
+  String.raw`^${TIMESTAMP_DATE}` +
+    String.raw`(?:[Tt]${TIMESTAMP_TIME}(?:[Zz]|${TIMESTAMP_NUMERIC_OFFSET}))?$`,
+  "u"
+);
+
+/**
+ * The shape of a timestamp `verifyRecord` and `touchRecord` write: RFC 3339's
+ * `date-time`, with seconds, an upper-case `T`, and `Z` or an offset.
+ *
+ * - A date alone can't say when on the day the sign-off was made.
+ *
+ * - A decimal comma would end the value inside `{ by, at }`, and §5 has no
+ *   comma, so a fraction takes a period.
  */
 const WRITABLE_TIMESTAMP = new RegExp(
-  String.raw`^${TIMESTAMP_DATE}T${TIMESTAMP_TIME}${TIMESTAMP_OFFSET}$`,
+  String.raw`^${TIMESTAMP_DATE}T${TIMESTAMP_TIME}` +
+    String.raw`(?:Z|${TIMESTAMP_NUMERIC_OFFSET})$`,
   "u"
 );
 
@@ -440,15 +457,12 @@ export function isSignersBy(params: IsSignersByParams): boolean {
 }
 
 /**
- * Whether `verifyRecord` can write a timestamp: one in `WRITABLE_TIMESTAMP`'s
- * shape that luxon reads, so a day the month lacks is refused too, and the
- * sign-off can always be dated.
+ * Whether `verifyRecord` or `touchRecord` can write a timestamp: one in
+ * `WRITABLE_TIMESTAMP`'s shape that `readTime` reads, so a day the month
+ * lacks is refused too, and the sign-off can always be dated.
  */
 export function isWritableTimestamp(value: string): boolean {
-  return (
-    WRITABLE_TIMESTAMP.test(value) &&
-    DateTime.fromISO(value, { zone: "utc" }).isValid
-  );
+  return WRITABLE_TIMESTAMP.test(value) && readTime(value).isValid;
 }
 
 /**
@@ -505,11 +519,20 @@ export function readNodeEnd(node: unknown): number {
   );
 }
 
-/** Read a timestamp as ISO 8601, or with a space before the time, in UTC. */
+/**
+ * Read a timestamp as OKF v0.3 does (§5), the one reader every check, trust
+ * read and report shares, so none can disagree about a time.
+ *
+ * - Only `READABLE_TIMESTAMP`'s two forms are read; a date alone means the
+ *   start of that day in UTC.
+ *
+ * - Anything else, such as a time with no offset or a space before it, reads
+ *   as an invalid time, which no caller trusts (§13.2).
+ */
 export function readTime(value: Timestamp): DateTime {
-  const iso = DateTime.fromISO(value, { zone: "utc" });
-
-  return iso.isValid ? iso : DateTime.fromSQL(value, { zone: "utc" });
+  return READABLE_TIMESTAMP.test(value)
+    ? DateTime.fromISO(value, { zone: "utc" })
+    : DateTime.invalid("not an OKF v0.3 timestamp (§5)");
 }
 
 /** Follow an alias to the node its anchor names, or return the node as is. */
