@@ -69,7 +69,7 @@ export function addMissingRecords(params: {
   lineBreak: string;
 
   /**
-   * The paths a list line already links to, folded to lower case.
+   * The paths a list line already links to, and each record line's record.
    *
    * @example `new Set(["docs/decisions/a.md"])`
    */
