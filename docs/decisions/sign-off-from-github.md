@@ -260,7 +260,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp.
 - [#378] — the GitHub sign-off's refusal and comment for a record whose cited file changed, which settled on 2026-12-12 that okf-check moves the line's commit, that `all` and the box sign "verify again" records, and the box's new label.
-- [#386] — keeping each sign-off in a record's history, which will change how a renewal is written, in `src/sign-off-renewal.ts`.
+- [#386] — keeping each sign-off in a record's history; a renewal still renews the signer's event in place, since a renewal leaves `generated` as it was, so `src/sign-off-renewal.ts` didn't change.
 
 [^cited-objects]: `src/cited-objects.ts`, the comparison of a record's cited files.
 

@@ -64,8 +64,9 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - **The JSON keeps every fact beside the group**: `state`, `status`, `isStale`, and the times, so a program needn't rely on the order.
 - **Each JSON record also carries `tier`, OKF v0.3's trust tier by its own names**, `unverified`, `machine-confirmed`, or `human-reviewed`, so a tool that reads v0.3's tiers, such as upstream's `okf-consume` skill, needn't translate okf-tools' states[^okf-spec].
   - It follows v0.3's rule: only `verified` events at or after `generated.at` count, from any actor, not only the signer; one from a `human:<id>` actor makes it `human-reviewed`, and others only, `team:` included, `machine-confirmed`.
-  - Each actor's latest event counts, as the signer's does for `state`, so the two agree about the signer's own entry whenever each of its events has an `at`.
-  - Where v0.3 leaves it open, it judges as `state` does, through the same check: times compare to the whole second, an `at` that can't be read or is ahead of the clock doesn't count, and a missing or unreadable `generated.at` lets every event count.
+  - As of 2026-12-13, every current event counts, history included, as §5.3 says, so an actor's older event that's still current counts beside their latest, and the tier can rise for a record whose latest event by one actor isn't current ([#386]).
+  - Times compare to the millisecond, as `state` compares them, and §5.3 reads no clock, so an event dated ahead of it counts, which `okf check`'s `T004` warns about. An `at` that can't be read doesn't count, and a missing or unreadable `generated.at` lets every event count.
+    - **Rejected:** a `schemaVersion` bump for the tier counting more events: `tier` keeps its type and values, and v0.3's rule is what it always claimed to follow.
   - As of 2026-12-13, a `generated` with no `by` has no `generated.at`, since OKF ignores a family entry missing its required key (§5.2, §11.2), as `okf check`'s trust rules judge it ([#379]).[^frontmatter-trust-times]
   - It sits beside `state` and the groups, which stay okf-tools' own, and the text output doesn't show it.
   - **Rejected:** renaming okf-tools' states to v0.3's tiers, since `state` answers a different question: whether the signer's sign-off still holds.
@@ -97,6 +98,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - [#222], which split `src/cli.ts` by command
 - [#375] — a null `description` and `type` read as none.
 - [#379] — a `generated` with no `by` ignored, as OKF v0.3 §11.2 says.
+- [#386] — the tier counting every current event, history included, to the millisecond.
 - [How okf-tools lays out its commands](command-layout.md)
 - [Who verifies a record](who-verifies.md)
 - [Which actors can sign a record](actor.md)
@@ -125,3 +127,4 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
 [#375]: https://github.com/jjloneman/okf-tools/issues/375
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
+[#386]: https://github.com/jjloneman/okf-tools/issues/386
