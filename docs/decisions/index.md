@@ -156,6 +156,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `landscape` — Other OKF tools, and how okf-tools compares.
 - `links` — How docs and records link to the spec and to each other.
 - `logo` — The project's logo, also the sign-off app's avatar.
+- `markdown` — How the tool reads a record's Markdown body: where its code and link reference definitions start, as CommonMark reads them.
 - `merges` — How the tool merges two branches' versions of a record.
 - `node` — Node.js versions and features the tool relies on.
 - `npm` — The npm registry and package metadata.
