@@ -137,6 +137,25 @@ export function listFencedLines(body: string): boolean[] {
 }
 
 /**
+ * List the 0-based line each fenced code block opens on, as
+ * `listFencedLines` reads the fences.
+ *
+ * @example `listFenceStarts(text)` // [0, 4]
+ */
+export function listFenceStarts(body: string): number[] {
+  let fence: string | undefined;
+
+  return splitLines(body).flatMap((line, index) => {
+    const fenceMark = FENCE_LINE.exec(line.content)?.groups?.fence;
+    const isStart = fence === undefined && fenceMark !== undefined;
+
+    fence = trackFence({ fence, fenceMark, line });
+
+    return isStart ? [index] : [];
+  });
+}
+
+/**
  * Blank out fenced code and inline code spans, keeping every offset, so
  * nothing quoted in code is read as the body's own.
  *

@@ -3,6 +3,7 @@ type: Decision
 title: How okf check numbers, ranks and reports its rules
 description: "`okf check` runs the spec rules on a pure engine, with upstream validate.py's codes and severities: an error only where OKF v0.3's §11.1 breaks conformance, a warning otherwise, and no finding for a key the spec doesn't define; it exits 1 on an error, or a warning under --strict, and annotates files in GitHub Actions."
 tags:
+  - attested-computations
   - case-sensitivity
   - checks
   - ci
@@ -10,11 +11,14 @@ tags:
   - github-actions
   - json
   - links
+  - markdown
   - okf-check
   - paths
+  - sources
   - spec
   - upstream
   - validation
+  - yaml
 sources:
   - id: check-engine
     resource: ../../src/check-engine.ts
@@ -46,17 +50,24 @@ sources:
   - id: spec-checks
     resource: ../../src/spec-checks.ts
     title: src/spec-checks.ts, the checks the spec rules call
+  - id: spec-computation
+    resource: ../../src/spec-computation.ts
+    title: src/spec-computation.ts, the rules on an Attested Computation
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
+  - id: spec-sources
+    resource: ../../src/spec-sources.ts
+    title: src/spec-sources.ts, the rules on sources
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T02:49:36Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-14T18:13:11Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -108,10 +119,21 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
   - A link resolves from its file's folder, or from the bundle root with a leading `/`, in every bundle, as upstream reads it: v0.2's fallback is for path fields only (§6.2), as [#385] settled, reversing [#46]'s fallback for links (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
   - It reads a link reference definition, `[label]: target`, as well as an inline link (§6.1), and a target in `<…>` that holds a space.
   - A path is case-sensitive on every OS (§6): each name is checked against its folder's listing, so `/A.md` names no file beside `a.md` on macOS and Windows too, as on Linux CI.
-- **`superseded_by` is checked as `validate.py` checks it:** `W116` when it resolves to no file, `W119` when it resolves only through v0.2's fallback from the bundle root, and `W123` on a record that isn't `status: deprecated`. `W116` keeps its `license` check on the root `index.md` too.
-- **`W108` reports a footnote whose label is no `sources` entry's `id`**, at the first line it's on, a definition counted as a use.
+- **Every path field is checked as `validate.py` checks it** (§6.2), as of 2026-12-14 and [#384][^spec-checks]: `W116` when it resolves to no file, `W119` when it resolves only through v0.2's fallback from the bundle root. `W116` keeps its `license` check on the root `index.md` too, and `W123` reports a `superseded_by` on a record that isn't `status: deprecated`.
+  - The path fields are `superseded_by` and `resource`; each `sources[].resource` on an entry with a `resource` and no whitespace, since one with whitespace is a scope descriptor (§5.1); and in an Attested Computation, `computation` and the `resource` of an `executor` or `attester` mapping.
+  - A plain value YAML's core schema reads as a number or a boolean, such as `resource: 123`, is no path, as upstream skips a value that isn't a string; until [#384], `superseded_by: 123` was a `W116`. A value tagged `!!int`, `!!float` or `!!bool` is no path either, and neither is one tagged `!!null`; one tagged `!!str`, such as `!!str 123`, is text, and so are `yes`, `on` and `1_000`, which PyYAML reads as YAML 1.1's booleans and numbers and skips, where `1e3` is text to PyYAML and a number to the core schema.
+  - The check follows an alias, which `okf mv` and `okf migrate` leave as written; a test holds the two lists of path fields to those two differences and the §10 gate.
+- **`W108` reports a footnote whose label is no `id` of a `sources` entry with a `resource`**, at the first line it's on, a definition counted as a use; as of [#384], an entry without a `resource` attributes nothing, as upstream reads it.
 - **v0.3's root `index.md` rules are in:** a bundle with no root `index.md`, or one without `okf_version` (`W125`), a `license` that's neither an SPDX expression nor a file in the bundle (`W116`), and an unquoted `okf_version` (`W117`).
-- **The rest of `validate.py` waits:** the other `sources` and path-field rules, and the attested-computation rules, and the `I` findings other than `I201` and `I204`, which #45 brought in with the trust rules (see [How okf check judges whether a sign-off still holds](trust-rules.md)). The gaps in the codes are those rules.
+- **`okf check` runs every rule `validate.py` runs at the pin but `I203`**, as of 2026-12-14 and [#384], so the gaps in the codes are upstream's own:
+  - **On `sources`** (§5.1)[^spec-sources]: an entry with no `resource` (`W106`), which then gets no other finding, since consumers ignore it (§11.2); an `id` given twice (`W107`); a `usage_count` with no `usage_window` (`W109`); an `author` in neither actor form (`W103`); and a `last_modified`, or a `usage_window` that isn't a `{ from, to }` mapping of timestamps (`W101`).
+  - **On an Attested Computation** (§10)[^spec-computation], only when `type` is exactly `Attested Computation`, as upstream compares it: no `runtime` (`W111`), no computation or both a `computation` and a fence (`W112`), a `parameters` entry without `name` and `type` (`W113`), an `executor` or `attester` that isn't a mapping with a `resource`, or a `receipt` that isn't a list (`W114`), more than one fence in the `Computation` section (`W126`), and no `attester` (`I205`).
+  - A finding points at the value it's about, or at `type` when a key is missing, where upstream gives line 1.
+  - **The `Computation` section is read by CommonMark**, as okf-tools reads Markdown elsewhere: a heading or fence up to three spaces in, a fence closed only by a run of the same mark at least as long. Upstream takes a heading with no indent and a fence at any, so they can count differently on such a body, on a fence holding another fence's mark, or after an empty heading such as a bare `##`, which ends the section by CommonMark and is no heading to upstream.
+    - **Rejected:** reading the section exactly as `validate.py` does. Two readers in one tool would disagree about one body, and `W108` and `W115` already read it by CommonMark.
+    - A fence indented under a list item isn't seen as one yet, as [#415] tracks.
+  - **An `id` is compared as written**, so `01` beside `1`, or `yes` beside `true`, is no repeat (`W107`); PyYAML reads YAML 1.1 and reports both, and an `id: yes` it reads as `True`, so `[^yes]` is a `W108` there.
+  - A differential probe of `okf check` against `validate.py`, over fabricated bundles for each rule and edge case, agreed on every finding's code, severity and wording on 2026-12-14 (tried, PyYAML 6.0.3), line numbers and the differences above apart.
 - **It reads every Markdown file git would track in the bundles**, records, `index.md` and `log.md` alike, skipping dot-paths, `okf.exclude`, and symlinks that lead out of the bundle (§3.2).
 - **Exit codes:** `1` on an error, or a file it can't read, and under `--strict` on a warning too; otherwise `0`. `--strict` is upstream's flag name.
 - **Output:** a line a finding, `path:line: severity code rule: message`, then a summary; `--format json` prints a versioned report; in GitHub Actions, text findings print as workflow annotations too, `info` as a notice, and still as lines, since GitHub shows only so many annotations.
@@ -147,6 +169,8 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 - [#382] — keys and tags read by YAML 1.2's core schema: `E007` by each key's value, and a tag it can't read as `E002`.
 - [#385] — `W115` without the fallback for links, with reference definitions, and case-sensitive.
 - [#407] — the split of `src/check-engine.ts`, which moved the file it reads, the report's shape and what stops frontmatter loading to modules of their own.
+- [#384] — every rule `validate.py` runs but `I203`: the `sources` rules, every path field, and the Attested Computation rules.
+- [#415] — a fence indented under a list item, which the `Computation` section's count doesn't see yet.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -172,6 +196,10 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 
 [^options-check]: `src/options/check.ts`, okf check's and okf format's flags and usage.
 
+[^spec-computation]: `src/spec-computation.ts`, the rules on an Attested Computation.
+
+[^spec-sources]: `src/spec-sources.ts`, the rules on `sources`.
+
 [#40]: https://github.com/jjloneman/okf-tools/issues/40
 [#44]: https://github.com/jjloneman/okf-tools/issues/44
 [#45]: https://github.com/jjloneman/okf-tools/issues/45
@@ -187,3 +215,5 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 [#382]: https://github.com/jjloneman/okf-tools/issues/382
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
 [#407]: https://github.com/jjloneman/okf-tools/issues/407
+[#384]: https://github.com/jjloneman/okf-tools/issues/384
+[#415]: https://github.com/jjloneman/okf-tools/issues/415

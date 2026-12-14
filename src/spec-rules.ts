@@ -25,9 +25,9 @@ import {
   checkBundleVersion,
   checkFootnotes,
   checkLinks,
+  checkPathFields,
   checkQuoted,
   checkStaleAfter,
-  checkSupersededBy,
   checkTimestamp,
   readGeneratedAt,
   readGeneratedBy,
@@ -37,6 +37,7 @@ import {
   withEachFile,
   withRootIndex,
 } from "./spec-checks.ts";
+import { COMPUTATION_SPEC_RULES } from "./spec-computation.ts";
 import {
   isConcept,
   isConceptFile,
@@ -46,6 +47,11 @@ import {
   readParsed,
   withConcept,
 } from "./spec-readers.ts";
+import {
+  checkSourceAuthors,
+  checkSourceTimestamps,
+  SOURCE_SPEC_RULES,
+} from "./spec-sources.ts";
 
 /** An SPDX license expression, as upstream recognizes one. */
 const SPDX = /^[\d+.A-Za-z-]+(?: (?:AND|OR|WITH) [\d+.A-Za-z-]+)*$/u;
@@ -61,11 +67,10 @@ const STATUSES: ReadonlySet<string> = new Set([
 const TEXT_KEYS = ["description", "status", "title", "type"] as const;
 
 /**
- * The spec rules, by code.
- *
- * - The codes are upstream's; a gap is a rule okf-tools doesn't run yet.
+ * The spec rules on frontmatter, bodies, and the reserved files, apart from
+ * those on `sources` and Attested Computations.
  */
-export const SPEC_RULES: readonly CheckRule[] = [
+const CORE_SPEC_RULES: readonly CheckRule[] = [
   {
     checkFile: (file) =>
       readsFrontmatter(file) &&
@@ -199,6 +204,7 @@ export const SPEC_RULES: readonly CheckRule[] = [
             checkTimestamp({ field: `verified[${index}].at`, file, node: at })
           ),
         ...checkStaleAfter({ file, node: parsed.get("stale_after") }),
+        ...checkSourceTimestamps(parsed),
       ]),
     code: "W101",
     name: "timestamp-format",
@@ -233,6 +239,7 @@ export const SPEC_RULES: readonly CheckRule[] = [
           .flatMap(({ by, index }) =>
             checkActor({ field: `verified[${index}].by`, file, node: by })
           ),
+        ...checkSourceAuthors(parsed),
       ]),
     code: "W103",
     name: "actor-format",
@@ -318,7 +325,7 @@ export const SPEC_RULES: readonly CheckRule[] = [
       withEachFile({
         bundle,
         check: (file, canFallBack) =>
-          checkSupersededBy({ canFallBack, file, kind: "missing" }),
+          checkPathFields({ canFallBack, file, kind: "missing" }),
       }),
     checkFile: (file) =>
       withRootIndex(file, (parsed) => {
@@ -386,7 +393,7 @@ export const SPEC_RULES: readonly CheckRule[] = [
       withEachFile({
         bundle,
         check: (file, canFallBack) =>
-          checkSupersededBy({ canFallBack, file, kind: "fallback" }),
+          checkPathFields({ canFallBack, file, kind: "fallback" }),
       }),
     code: "W119",
     name: "path-root-fallback",
@@ -502,3 +509,13 @@ export const SPEC_RULES: readonly CheckRule[] = [
     severity: "warning",
   },
 ];
+
+/**
+ * The spec rules, by code: every rule upstream's `validate.py` runs at the
+ * pinned commit but `I203`, which `check-rules.md` rejects.
+ */
+export const SPEC_RULES: readonly CheckRule[] = [
+  ...CORE_SPEC_RULES,
+  ...COMPUTATION_SPEC_RULES,
+  ...SOURCE_SPEC_RULES,
+].sort((left, right) => (left.code < right.code ? -1 : 1));

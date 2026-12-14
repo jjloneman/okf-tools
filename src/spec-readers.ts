@@ -216,6 +216,28 @@ export function readLinkTargets(content: string): string[] {
   return [...content.matchAll(LINK)].map((match) => match.slice(1).join(""));
 }
 
+/**
+ * Read each item of a list field, a single item as a list of one and a blank
+ * value as none (§11.2), each followed to its anchor.
+ */
+export function readListItems(params: {
+  /** The parsed file. @example `readParsed(file)` */
+  parsed: ParsedFile;
+
+  /** The field's node. @example `parsed.get("parameters")` */
+  value: unknown;
+}): unknown[] {
+  const { parsed, value } = params;
+
+  if (isBlank(value)) {
+    return [];
+  }
+
+  return (isSeq(value) ? value.items : [value]).map((item) =>
+    parsed.resolve(item)
+  );
+}
+
 /** Read a file's parsed frontmatter, or `undefined` when it has none. */
 export function readParsed(file: CheckedFile): ParsedFile | undefined {
   if (file.frontmatter.kind !== "parsed") {
@@ -291,6 +313,46 @@ export function readSourceIds(parsed: ParsedFile): {
 
     return id === undefined ? [] : [{ id, node }];
   });
+}
+
+/**
+ * Read each `sources` entry (§5.1), a bare mapping as one, as upstream's
+ * `validate.py` reads them.
+ */
+export function readSources(parsed: ParsedFile): {
+  /** The entry's place, for a message. @example "sources[0]" */
+  field: string;
+
+  /**
+   * Whether the entry is a mapping with a `resource`, which §5.1 requires;
+   * consumers ignore one without (§11.2).
+   *
+   * @example true
+   */
+  hasResource: boolean;
+
+  /** The entry's `id`, as text, if it has one. @example "adr-1" */
+  id: string | undefined;
+
+  /** The entry's node. @example `new YAMLMap()` */
+  node: unknown;
+
+  /** Read one of the entry's keys. @example `read("author")` */
+  read: (key: string) => unknown;
+}[] {
+  return readListItems({ parsed, value: parsed.get("sources") }).map(
+    (node, index) => {
+      const read = (key: string): unknown => parsed.read(node, key);
+
+      return {
+        field: `sources[${String(index)}]`,
+        hasResource: isMap(node) && !isBlank(read("resource")),
+        id: readTimestamp(read("id")),
+        node,
+        read,
+      };
+    }
+  );
 }
 
 /**
