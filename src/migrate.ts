@@ -27,7 +27,7 @@ import {
   UNDECLARED_VERSION,
 } from "./migrate-plan.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import { findOwningBundle, matchExcluded } from "./repo-paths.ts";
+import { findOwningBundle, isDotPath, matchExcluded } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { loadCandidates, readRecordText, type SkippedRecord } from "./repo.ts";
 import { formatDiff } from "./text-diff.ts";
@@ -261,7 +261,7 @@ function readBundleFiles(params: {
       filePath.endsWith(".md") &&
       path.posix.dirname(filePath) !== bundleDir &&
       !known.has(filePath) &&
-      !filePath.split("/").some((part) => part.startsWith(".")) &&
+      !isDotPath({ bundleDir, filePath }) &&
       isOwn(filePath) &&
       !isExcluded(filePath) &&
       existsSync(path.join(repoRoot, filePath))

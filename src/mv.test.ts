@@ -477,7 +477,8 @@ describe("runMv", () => {
     test.each([
       {
         description: "a source with no frontmatter",
-        reason: "docs/decisions/a.md has no frontmatter block.",
+        reason:
+          "docs/decisions/a.md has no frontmatter block, so it isn't a record (§3.2).",
         setUp: (): void => {
           repo.write(MOVE_FROM, "# A\n");
         },

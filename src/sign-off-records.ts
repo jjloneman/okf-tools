@@ -450,7 +450,7 @@ function loadRecord(params: {
     return {
       isOk: false,
       reason:
-        "isn't a record in the bundles `okf.bundles` names, or `okf.exclude` leaves it out",
+        "isn't a record in the bundles `okf.bundles` names, is under a name starting with `.`, or `okf.exclude` leaves it out",
     };
   }
 
@@ -475,7 +475,10 @@ function loadRecord(params: {
     }
 
     case "notRecord": {
-      return { isOk: false, reason: "has no frontmatter block" };
+      return {
+        isOk: false,
+        reason: `${checked.problem}, so it isn't a record (§3.2)`,
+      };
     }
 
     case "record": {

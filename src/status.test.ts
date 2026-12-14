@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
-import { SIGNED_AT } from "#test/records";
+import { NON_CONCEPTS, SIGNED_AT } from "#test/records";
 import {
   draftRecord,
   record,
@@ -400,7 +400,60 @@ describe("okf status", () => {
       `[okf]   docs/decisions/stale.md: status stable, signed off ${SIGNED_AT}, generated ${GENERATED}, stale since 2026-10-10T00:00:00Z`,
       "[okf]",
       "[okf] Skipped (1)",
-      "[okf]   docs/decisions/plain.md has no frontmatter block.",
+      "[okf]   docs/decisions/plain.md has no frontmatter block, so it isn't a record (§3.2).",
+    ]);
+  });
+
+  test("leaves out every file §3.2 doesn't call a concept", async () => {
+    // Given - one draft, and drafts that aren't concepts
+    repo.write("docs/decisions/a.md", draftRecord("A"));
+
+    for (const [filePath, text] of Object.entries(NON_CONCEPTS)) {
+      repo.write(filePath, text);
+    }
+
+    // When - listing every record
+    const code = await runStatus([]);
+
+    // Then - only the concept
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(infos.join("\n").split("\n")).toStrictEqual([
+      "[okf] Draft (1)",
+      "[okf]   docs/decisions/a.md: status draft, never signed off, generated 2026-10-01T15:00:00Z",
+    ]);
+  });
+
+  test("says why a named file isn't a concept", async () => {
+    // Given - drafts with no type, and one under a dot-folder
+    for (const [filePath, text] of Object.entries(NON_CONCEPTS)) {
+      repo.write(filePath, text);
+    }
+
+    // When - naming the ones with no type, then the dot-folder one
+    const typeless = await runStatus([
+      "docs/decisions/no-type.md",
+      "docs/decisions/null-type.md",
+    ]);
+    const lines = infos.splice(0).join("\n").split("\n");
+    const hidden = await runStatus(["docs/decisions/.drafts/hidden.md"]);
+
+    // Then - each skipped with why, and the dot-folder one refused
+    expect({ hidden, typeless }).toStrictEqual({
+      hidden: EXIT_CODES.failure,
+      typeless: EXIT_CODES.ok,
+    });
+
+    expect(lines).toStrictEqual([
+      "[okf] No records.",
+      "[okf]",
+      "[okf] Skipped (2)",
+      "[okf]   docs/decisions/no-type.md has no `type` in its frontmatter, or an empty one, so it isn't a record (§3.2).",
+      "[okf]   docs/decisions/null-type.md has no `type` in its frontmatter, or an empty one, so it isn't a record (§3.2).",
+    ]);
+
+    expect(errors).toStrictEqual([
+      '[okf] docs/decisions/.drafts/hidden.md is under a name starting with ".", and OKF leaves those out of the bundle (§3.2).',
     ]);
   });
 
@@ -512,18 +565,21 @@ describe("okf status", () => {
   });
 
   test("reports a status OKF doesn't define as written", async () => {
-    // Given - a status written as a list, and an empty one with no type
+    // Given - a status written as a list, and an empty one
     repo.write(
       "docs/decisions/list.md",
       record(["type: Decision", "status: [draft, wip]"])
     );
 
-    repo.write("docs/decisions/empty.md", record(['status: ""']));
+    repo.write(
+      "docs/decisions/empty.md",
+      record(["type: Decision", 'status: ""'])
+    );
 
     // When - listing them as JSON
     await runStatus(["--format", "json"]);
 
-    // Then - the list as written, and the empty one as none, as its type is
+    // Then - the list as written, and the empty one as none
     const report = JSON.parse(infos.join("")) as {
       /**
        * The records the report lists.
@@ -551,7 +607,7 @@ describe("okf status", () => {
     };
 
     expect(report.records).toMatchObject([
-      { path: "docs/decisions/empty.md", status: null, type: null },
+      { path: "docs/decisions/empty.md", status: null, type: "Decision" },
       { path: "docs/decisions/list.md", status: "[draft, wip]" },
     ]);
   });

@@ -59,6 +59,19 @@ describe("H007, H008 and H009 index entries", () => {
     ]);
   });
 
+  test("finds no missing line for a file §3.2 doesn't call a concept", () => {
+    // Given - one listed concept, and unlisted files with no type
+    const files = {
+      "kb/a.md": described("Alpha", "The first."),
+      "kb/empty.md": "---\ntype: ''\ntitle: Empty\n---\n# Empty\n",
+      "kb/index.md": `${ROOT_INDEX}\n- [Alpha](a.md) - The first.\n`,
+      "kb/notes.md": "---\ntitle: Notes\n---\n# Notes\n",
+    };
+
+    // When/Then - nothing, as okf index adds no line for either
+    expect(findLines({ files, rules: INDEX_RULES })).toStrictEqual([]);
+  });
+
   test("lists a record in its nearest index", () => {
     // Given - a subfolder with its own index, and one without
     const files = {

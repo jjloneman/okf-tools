@@ -3,6 +3,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
+import { NON_CONCEPTS } from "#test/records";
 import {
   draftRecord,
   EMPTY_PACKAGE_JSON,
@@ -169,6 +170,43 @@ describe("okf diff", () => {
     expect(code).toBe(1);
     expect(errors[0]).toMatch(expected);
   });
+
+  test.each([
+    {
+      description: "a file with no `type`",
+      expected:
+        "[okf] docs/decisions/no-type.md has no `type` in its frontmatter, or an empty one, so it isn't a record (§3.2).",
+      filePath: "docs/decisions/no-type.md",
+      isRecordPrinted: true,
+    },
+    {
+      description: "a file under a dot-folder",
+      expected:
+        '[okf] docs/decisions/.drafts/hidden.md is under a name starting with ".", and OKF leaves those out of the bundle (§3.2).',
+      filePath: "docs/decisions/.drafts/hidden.md",
+      isRecordPrinted: false,
+    },
+  ])(
+    "fails on $description",
+    async ({ expected, filePath, isRecordPrinted }) => {
+      // Given - the file, written as its fixture says
+      repo.write(filePath, NON_CONCEPTS[filePath] ?? "");
+
+      // When - diffing it beside a record
+      const code = await runDiffIn([filePath, "docs/decisions/a.md"]);
+
+      // Then - why it isn't a record, on stderr, and the record still printed
+      // unless the path was refused before any was read
+      expect(code).toBe(1);
+      expect(errors).toStrictEqual([expected]);
+
+      expect(
+        infos.some((line) =>
+          line.startsWith("[okf] docs/decisions/a.md: never signed off")
+        )
+      ).toBe(isRecordPrinted);
+    }
+  );
 
   test("fails on a record that isn't valid UTF-8, after printing the rest", async () => {
     // Given - a record whose bytes aren't UTF-8, beside a draft
