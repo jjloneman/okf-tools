@@ -3,12 +3,52 @@ import { describe, expect, test } from "vitest";
 import { A, B, makeRecord, sync } from "#test/index-sync";
 
 import {
+  doesNamePath,
   joinItemLines,
   readSeparator,
   takeItemLines,
   toBareTarget,
 } from "./index-item.ts";
 import { splitMaskedLines } from "./markdown.ts";
+
+describe("doesNamePath", () => {
+  test.each([
+    {
+      description: "its own spelling, wherever the disk finds it",
+      isFound: false,
+      isNamed: true,
+      linkedPath: "docs/café.md",
+    },
+    {
+      description: "another Unicode form the disk finds as the file",
+      isFound: true,
+      isNamed: true,
+      linkedPath: "docs/café.md",
+    },
+    {
+      description: "another Unicode form the disk doesn't find as the file",
+      isFound: false,
+      isNamed: false,
+      linkedPath: "docs/café.md",
+    },
+    {
+      description: "another case, even where the disk finds it",
+      isFound: true,
+      isNamed: false,
+      linkedPath: "docs/Café.md",
+    },
+  ])("reads $description: $isNamed", ({ isFound, isNamed, linkedPath }) => {
+    // Given/When/Then - another form names the file only where the disk
+    // finds it, and another case never, since §6 paths are case-sensitive
+    expect(
+      doesNamePath({
+        doesFind: () => isFound,
+        filePath: "docs/café.md",
+        linkedPath,
+      })
+    ).toBe(isNamed);
+  });
+});
 
 describe("syncIndex", () => {
   describe("wrapped lines", () => {
