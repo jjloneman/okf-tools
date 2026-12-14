@@ -12,7 +12,7 @@
 
 import type { Scalar, YAMLMap, YAMLSeq } from "yaml";
 
-import type { EditableLayout } from "./layout.ts";
+import type { EditableLayout } from "./layout-types.ts";
 
 import {
   findLineEnd,

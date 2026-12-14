@@ -18,13 +18,10 @@
 import { isMap, type YAMLSeq } from "yaml";
 
 import type { Outcome } from "../outcome.ts";
+import type { EditableLayout } from "./layout-types.ts";
 
 import { parseRecord, removeLines } from "./fields.ts";
-import {
-  type EditableLayout,
-  readEditableLayout,
-  readEntries,
-} from "./layout.ts";
+import { readEditableLayout, readEntries } from "./layout.ts";
 import { findAmbiguity } from "./meaning.ts";
 import { planItemRemoval } from "./revoke.ts";
 import {
