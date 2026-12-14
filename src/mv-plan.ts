@@ -214,7 +214,10 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
     ? listRecordLineStarts(masked)
     : new Set<number>();
 
-  for (const { start, target } of listTargets(masked)) {
+  for (const { start, target } of listTargets({
+    body: text.slice(bodyStart),
+    masked,
+  })) {
     const isAngled = target.startsWith("<");
     const inner = isAngled ? target.slice(1, -1) : target;
     const rewritten = retarget({ ...params, isAngled, written: inner });
