@@ -77,8 +77,8 @@ sources:
   - id: verified-edit
     resource: ../../src/frontmatter/verified-edit.ts
     title: src/frontmatter/verified-edit.ts, the edits that append or renew the signer's verified event
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T06:08:40Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:50:50Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
 ---
 
