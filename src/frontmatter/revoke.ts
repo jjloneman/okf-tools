@@ -18,10 +18,11 @@
 import { type Document, isMap, isScalar, isSeq, type YAMLSeq } from "yaml";
 
 import type { RecordVerification } from "./edit.ts";
+import type { Entry } from "./layout-types.ts";
 
 import { isSameActor } from "../actor.ts";
 import { type FieldsPlan, parseRecord, removeLines } from "./fields.ts";
-import { type Entry, readEditableLayout, readEntries } from "./layout.ts";
+import { readEditableLayout, readEntries } from "./layout.ts";
 import { compareMeaning, findAmbiguity } from "./meaning.ts";
 import {
   BLANKS,

@@ -16,7 +16,9 @@
 
 import { isMap, stringify } from "yaml";
 
-import { type EditableLayout, type Entry, readEntries } from "./layout.ts";
+import type { EditableLayout, Entry } from "./layout-types.ts";
+
+import { readEntries } from "./layout.ts";
 import { createEntry, toQuoted } from "./meaning.ts";
 import { findLineEnd, readIndent, readLineBreak } from "./position.ts";
 import {
