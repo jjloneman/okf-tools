@@ -88,6 +88,50 @@ describe("W115 link-target", () => {
       expected: [],
       files: { "kb/log.md": "---\n---\n[Missing](missing.md)\n" },
     },
+    {
+      description: "a reference definition to a missing file",
+      expected: ["kb/a.md:9"],
+      files: { "kb/a.md": `${concept([])}\n[r]: missing.md "Gone"\n` },
+    },
+    {
+      description: "a reference definition to its own file",
+      expected: [],
+      files: {
+        "kb/a.md": `${concept([])}\n[r]: <b two.md>\n`,
+        "kb/b two.md": concept([]),
+      },
+    },
+    {
+      description: "text that only looks like a reference definition",
+      expected: [],
+      files: { "kb/a.md": `${concept([])}\n[note]: see below\n` },
+    },
+    {
+      description: "a footnote definition",
+      expected: [],
+      files: { "kb/a.md": `${concept([])}\n[^1]: missing.md\n` },
+    },
+    {
+      description: "angle brackets around a missing path with a space",
+      expected: ["kb/a.md:9"],
+      files: { "kb/a.md": `${concept([])}\n[B](<b two.md>)\n` },
+    },
+    {
+      description: "a percent-encoded space",
+      expected: [],
+      files: {
+        "kb/a.md": `${concept([])}\n[B](b%20two.md)\n`,
+        "kb/b two.md": concept([]),
+      },
+    },
+    {
+      description: "a path in another case than the file's, on any OS",
+      expected: ["kb/a.md:9"],
+      files: {
+        "kb/a.md": `${concept([])}\n[B](/B.md)\n`,
+        "kb/b.md": concept([]),
+      },
+    },
   ])("checks links in $description", ({ expected, files }) => {
     // When/Then - the lines it reports
     expect(findLines({ code: "W115", files })).toStrictEqual(expected);
@@ -96,24 +140,14 @@ describe("W115 link-target", () => {
 
 describe("W115 link-target from the bundle root", () => {
   test.each([
-    { description: "an undeclared bundle", expected: [], version: undefined },
-    { description: "a v0.1 bundle", expected: [], version: '"0.1"' },
-    { description: "a v0.2 bundle", expected: [], version: '"0.2"' },
-    { description: "a version that isn't one", expected: [], version: "next" },
-    {
-      description: "a v0.2.1 bundle",
-      expected: ["kb/sub/a.md:9"],
-      version: '"0.2.1"',
-    },
-    {
-      description: "a v0.3 bundle",
-      expected: ["kb/sub/a.md:9"],
-      version: '"0.3"',
-    },
-    { description: "a v1 bundle", expected: ["kb/sub/a.md:9"], version: '"1"' },
+    { description: "an undeclared bundle", version: undefined },
+    { description: "a v0.1 bundle", version: '"0.1"' },
+    { description: "a v0.2 bundle", version: '"0.2"' },
+    { description: "a version that isn't one", version: "next" },
+    { description: "a v0.3 bundle", version: '"0.3"' },
   ])(
-    "reads a bare link from the root only in $description",
-    ({ expected, version }) => {
+    "never reads a bare link from the root, in $description",
+    ({ version }) => {
       // Given - a subfolder concept linking to a root file by a bare path
       const files = {
         "kb/b.md": concept([]),
@@ -124,28 +158,32 @@ describe("W115 link-target from the bundle root", () => {
         "kb/sub/a.md": `${concept([])}\n[B](b.md)\n`,
       };
 
-      // When/Then - the lines it reports
-      expect(findLines({ code: "W115", files })).toStrictEqual(expected);
+      // When/Then - missing: v0.2's fallback is for path fields only (§6.2)
+      expect(findLines({ code: "W115", files })).toStrictEqual([
+        "kb/sub/a.md:9",
+      ]);
     }
   );
 
-  test.each([
-    {
-      description: "a bundle with no root index.md",
-      files: {
-        "kb/b.md": concept([]),
-        "kb/sub/a.md": `${concept([])}\n[B](b.md)\n`,
-      },
-    },
-    {
-      description: "a climb out of the bundle from the root",
-      files: {
-        "kb/sub/a.md": `${concept([])}\n[Out](../../x.md)\n`,
-        "kb/x.md": concept([]),
-      },
-    },
-  ])("handles $description", ({ files }) => {
-    // When/Then - nothing to report: the fallback finds it, or it's external
+  test("reads a link with a leading / from the bundle root", () => {
+    // Given - a subfolder concept linking to a root file from the root
+    const files = {
+      "kb/b.md": concept([]),
+      "kb/sub/a.md": `${concept([])}\n[B](/b.md)\n`,
+    };
+
+    // When/Then - found
+    expect(findLines({ code: "W115", files })).toStrictEqual([]);
+  });
+
+  test("leaves a climb out of the bundle from the root alone", () => {
+    // Given - a link that climbs out of the bundle
+    const files = {
+      "kb/sub/a.md": `${concept([])}\n[Out](../../x.md)\n`,
+      "kb/x.md": concept([]),
+    };
+
+    // When/Then - nothing to report: it's external
     expect(findLines({ code: "W115", files })).toStrictEqual([]);
   });
 

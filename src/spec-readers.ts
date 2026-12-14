@@ -71,9 +71,49 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 /** A footnote reference or definition, and its label. */
 const FOOTNOTE = /\[\^(?<label>[^\s\]]+)\]/gu;
 
-/** An inline link, not an image, and its target. */
-const LINK =
-  /(?<!!)\[[^\]]*\]\(\s*<?(?<target>[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/gu;
+/**
+ * An inline link, not an image, and its target: in `<…>`, which may hold a
+ * space, or bare, with parentheses balanced one deep, as `okf mv` reads it;
+ * then an optional title in quotes or parentheses.
+ */
+const LINK = new RegExp(
+  String.raw`(?<!!)\[[^\]]*\]\(\s*` +
+    String.raw`(?:<(?<angled>[^<>\n]+)>` +
+    String.raw`|(?<bare>[^\s()<>]+(?:\([^\s()]*\)[^\s()<>]*)*))` +
+    String.raw`(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)`,
+  "gu"
+);
+
+/**
+ * A link reference definition's target, in `<…>` or bare, followed by a
+ * title or the line's end, as CommonMark reads one; a footnote's `[^label]:`
+ * isn't one, and neither is `[note]: see below`.
+ */
+const REFERENCE_TARGET = new RegExp(
+  String.raw`(?<=^ {0,3}\[(?!\^)(?:\\.|[^\n\\\]])+\]:[\t ]*)` +
+    String.raw`(?:<[^<>\n]*>|\S+)` +
+    String.raw`(?=[\t ]*$|[\t ]+["'(])`,
+  "gmu"
+);
+
+/**
+ * Find each link reference definition's target in a text, as written, `<…>`
+ * included, and where it starts; `okf migrate` and `okf mv` rewrite them.
+ *
+ * @param text - The masked text to search.
+ */
+export function findReferenceTargets(text: string): {
+  /** Where the target starts in the text. @example 5 */
+  start: number;
+
+  /** The target as written, in any angle brackets. @example "a.md" */
+  target: string;
+}[] {
+  return [...text.matchAll(REFERENCE_TARGET)].map((match) => ({
+    start: match.index,
+    target: match[0],
+  }));
+}
 
 /** Whether a parsed file is a concept: its `type` is non-empty text (§3.2). */
 export function isConcept(parsed: ParsedFile): boolean {
@@ -219,6 +259,18 @@ export function readProseLines(file: CheckedFile): {
 
   return splitLines(maskCode(file.text.slice(bodyStart))).map(
     ({ content }, index) => ({ content, line: lineOffset + index + 1 })
+  );
+}
+
+/**
+ * Read the target of each link reference definition on a line, outside any
+ * `<…>`, as `[label]: target` (§6.1).
+ *
+ * @param content - The line, with code blanked out.
+ */
+export function readReferenceTargets(content: string): string[] {
+  return findReferenceTargets(content).map(({ target }) =>
+    target.replace(/^<(?<inner>.*)>$/u, "$<inner>")
   );
 }
 

@@ -110,7 +110,7 @@ describe("planMoveEdits", () => {
       expect(rewritten).toBe("See [A](../a.md).\n");
     });
 
-    test("keeps angle brackets, and the spaces in them", () => {
+    test("keeps angle brackets, encoding the spaces in them", () => {
       // Given - a record whose name holds a space, linked in <…>
       const text = "See [A](<a b.md#top>).\n";
 
@@ -121,8 +121,8 @@ describe("planMoveEdits", () => {
         to: "docs/decisions/new dir/a b.md",
       });
 
-      // Then - still in <…>, the spaces as they are
-      expect(rewritten).toBe("See [A](<new dir/a b.md#top>).\n");
+      // Then - still in <…>, each space percent-encoded (§6)
+      expect(rewritten).toBe("See [A](<new%20dir/a%20b.md#top>).\n");
     });
 
     test.each([
@@ -240,7 +240,7 @@ describe("planMoveEdits", () => {
           "",
           "[B](../b.md) [C](../c.md) [D](../other/d.md) [root](/b.md)",
           "[folder](../other/) [own](./) [top](/) [web](https://example.com)",
-          "[src](../../../src/x.ts) [out](../../../x.md) [repo](../../../)",
+          "[src](../../../src/x.ts) [out](../../../../x.md) [repo](../../../)",
           "",
         ].join("\n")
       );
@@ -369,6 +369,23 @@ describe("planMoveEdits", () => {
       );
     });
 
+    test("rewrites a superseded_by with a raw space, encoding it", () => {
+      // Given - a superseded_by naming the record with a raw space
+      const text = "---\ntype: Decision\nsuperseded_by: a b.md\n---\n";
+
+      // When - moving it into sub/
+      const rewritten = rewrite({
+        from: "docs/decisions/a b.md",
+        text,
+        to: "docs/decisions/sub/a b.md",
+      });
+
+      // Then - only a source's resource is a scope descriptor (§6.2)
+      expect(rewritten).toBe(
+        "---\ntype: Decision\nsuperseded_by: sub/a%20b.md\n---\n"
+      );
+    });
+
     test("leaves a path field with a scope descriptor alone", () => {
       // Given - a resource naming the record, then what part of it
       const text =
@@ -493,6 +510,10 @@ describe("planMoveEdits finds every link okf check reads", () => {
     "[a](/x.md)",
     "[a](./x.md)",
     "[a](sub/)",
+    "[a](<x two.md>)",
+    "[a](x(1).md)",
+    "[a](x.md 'A title')",
+    "[a](x.md (A title))",
     "[a](https://example.com/x)",
     "[a](#part)",
     "[](x.md)",
@@ -521,9 +542,6 @@ describe("planMoveEdits finds every link okf check reads", () => {
    *
    * - `[a\]` is link text that never closes, so `(x.md)` is no link, and
    *   okf mv rightly skips it.
-   *
-   * - `x(1).md` holds balanced parentheses, which okf check cuts at the
-   *   first `(`, while okf mv reads the whole target.
    */
   test.each([
     {
@@ -531,12 +549,6 @@ describe("planMoveEdits finds every link okf check reads", () => {
       found: [],
       line: String.raw`[a\](x.md)`,
       read: ["x.md"],
-    },
-    {
-      description: "a target with balanced parentheses",
-      found: ["x(1).md"],
-      line: "[a](x(1).md)",
-      read: ["x(1"],
     },
   ])("differs only on $description", ({ found, line, read }) => {
     // When/Then - what each reads there

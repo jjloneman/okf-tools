@@ -32,6 +32,7 @@ import {
   writePieces,
 } from "./index-write.ts";
 import { findBodyStart, maskFences } from "./markdown.ts";
+import { findOwningBundle } from "./repo-paths.ts";
 
 /** Where an index differs from what `okf index` would write. */
 export type IndexDrift = {
@@ -126,6 +127,14 @@ export type IndexSync =
 
 /** What `syncIndex` needs to rewrite one index. */
 export type SyncIndexParams = {
+  /**
+   * The bundles' folders, from the repo root, so a link with a leading `/`
+   * resolves from its index's bundle root (§6).
+   *
+   * @example ["docs/decisions"]
+   */
+  bundleDirs: readonly string[];
+
   /**
    * Whether a path from the repo root exists, so a line linking to a record
    * that's gone can be dropped.
@@ -362,6 +371,10 @@ function readIndex(params: SyncIndexParams):
   const { linked, pieces } = readPieces({
     ...params,
     body,
+    bundleDir: findOwningBundle({
+      bundleDirs: params.bundleDirs,
+      filePath: indexPath,
+    }),
     doesExist: rememberProbes(params.doesExist),
     indexDir: path.posix.dirname(indexPath),
     isListedHere,

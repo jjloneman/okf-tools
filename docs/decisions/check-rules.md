@@ -3,12 +3,15 @@ type: Decision
 title: How okf check numbers, ranks and reports its rules
 description: "`okf check` runs the spec rules on a pure engine, with upstream validate.py's codes and severities: an error only where OKF v0.3's §11.1 breaks conformance, a warning otherwise, and no finding for a key the spec doesn't define; it exits 1 on an error, or a warning under --strict, and annotates files in GitHub Actions."
 tags:
+  - case-sensitivity
   - checks
   - ci
   - exit-codes
   - github-actions
   - json
+  - links
   - okf-check
+  - paths
   - spec
   - upstream
   - validation
@@ -41,8 +44,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:22:18Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T23:01:36Z" }
+verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -91,7 +94,9 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - **A key the spec doesn't define passes without a finding**, as [Who owns the spec rules `okf check` runs](spec-rules.md) decided, so the `integrity` key okfit writes is never flagged.
   - **Rejected:** upstream's `I203`, which notes every extension key without an `x-` prefix.
 - **`W115` goes past `validate.py`:** it checks the links in every `index.md` as well as in concepts' bodies, so a line left behind by a deleted record is reported; upstream checks links only in concepts' bodies.
-  - In a bundle declared v0.2 or earlier, or undeclared, a bare link that resolves only from the bundle root passes, as #46 settled (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)); upstream reads a link from its file alone.
+  - A link resolves from its file's folder, or from the bundle root with a leading `/`, in every bundle, as upstream reads it: v0.2's fallback is for path fields only (§6.2), as [#385] settled, reversing [#46]'s fallback for links (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
+  - It reads a link reference definition, `[label]: target`, as well as an inline link (§6.1), and a target in `<…>` that holds a space.
+  - A path is case-sensitive on every OS (§6): each name is checked against its folder's listing, so `/A.md` names no file beside `a.md` on macOS and Windows too, as on Linux CI.
 - **`superseded_by` is checked as `validate.py` checks it:** `W116` when it resolves to no file, `W119` when it resolves only through v0.2's fallback from the bundle root, and `W123` on a record that isn't `status: deprecated`. `W116` keeps its `license` check on the root `index.md` too.
 - **`W108` reports a footnote whose label is no `sources` entry's `id`**, at the first line it's on, a definition counted as a use.
 - **v0.3's root `index.md` rules are in:** a bundle with no root `index.md`, or one without `okf_version` (`W125`), a `license` that's neither an SPDX expression nor a file in the bundle (`W116`), and an unquoted `okf_version` (`W117`).
@@ -120,7 +125,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - [#44] — the engine and the spec rules, with the comment that aligned them with v0.3.
 - [#40] — the trial that settled who owns the rules.
 - [#45] — the trust rules, next on the engine.
-- [#46] — the house rules, which settled the v0.2 fallback for links.
+- [#46] — the house rules, which first settled the v0.2 fallback for links.
 - [#164] — an alias before its anchor, reported as `E002`.
 - [#169] — an anchor set twice, reported as `E002`, and which of several problems is reported.
 - [#203] — `draft` on `T001`'s finding, for the review comment.
@@ -129,6 +134,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - [#186] — placing an anchor set twice at its own `&`, not at a comment naming it.
 - [#220] — the split of `src/spec-rules.ts`, which moved the checks `SPEC_RULES` calls to `src/spec-checks.ts`.
 - [#382] — keys and tags read by YAML 1.2's core schema: `E007` by each key's value, and a tag it can't read as `E002`.
+- [#385] — `W115` without the fallback for links, with reference definitions, and case-sensitive.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -161,3 +167,4 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 [#220]: https://github.com/jjloneman/okf-tools/issues/220
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#382]: https://github.com/jjloneman/okf-tools/issues/382
+[#385]: https://github.com/jjloneman/okf-tools/issues/385

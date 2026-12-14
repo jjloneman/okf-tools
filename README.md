@@ -505,13 +505,16 @@ pnpm okf index --check
     - A line that already reads as its record does is kept as written, wrapped or not, so `okf index --check` and `index-entry-stale` pass on a wrapped index.
     - A stale one is rewritten on one line, the lines it wrapped onto dropped, for the formatter to wrap again.
     - So a note of your own under a record line needs a blank line or a list marker before it; a bare indented line is read as the line's wrap.
-  - The link's target, and anything else indented under the line, are kept.
+  - The link's target, and anything else indented under the line, are kept, except a target in `<…>`, which is rewritten bare and percent-encoded, such as `my%20record.md` (§6), by `okf new` and `okf mv` too when they sync the index.
+  - A target with a leading `/` is read from the bundle root (§6).
 - **Each run of record lines is sorted by title, ignoring case**, so a grouped index keeps each record under the heading it's already in.
 - **A record no line lists is added** to the first run, or under the first heading when the index has none.
   - The index that lists a record is the nearest `index.md` the bundle holds in its folder or a folder above it, inside the bundle.
     - One git would track that `okf.exclude` and a dot-folder don't leave out, the same index `okf check`'s index rules judge.
   - A record in a dot-folder, or one `okf.exclude` leaves out, has no index.
-  - A record another list line already links to, nested, numbered, or in another case, isn't added again.
+  - A record another list line already links to, nested or numbered, isn't added again.
+  - A line spelling its path in another case names another file, since paths are case-sensitive on every OS (§6), so the record gets a line of its own.
+  - A new line's target is relative to the index and percent-encoded where §6 says, such as `my%20record.md`.
 - **A line linking to a gone Markdown file that the index would list is dropped**, by the same rule, since its record was removed.
   - One in the index's folder, or in a folder below it with no held `index.md` between, even from a committed index that no longer lists any record.
   - One with lines indented under it is kept, since those are yours.
@@ -619,7 +622,7 @@ pnpm okf deprecate docs/decisions/caching.md --by claude-code/2.1.316 \
   - So links and stored paths to the old one still lead somewhere.
 
 - **It sets `status: deprecated`**, whatever the status was, adding `status` at the end of the frontmatter when there's none.
-- **`--superseded-by <record>` sets `superseded_by`** to the record that replaces it, written from the bundle root with a leading `/`, which v0.3 reads the same from any folder in the bundle.
+- **`--superseded-by <record>` sets `superseded_by`** to the record that replaces it, written from the bundle root with a leading `/`, which v0.3 reads the same from any folder in the bundle, and percent-encoded where §6 says, such as `/new%20dir/b.md`.
   - The replacement must be a record in the same bundle as every record it replaces, and not one of them.
   - Without it, any `superseded_by` is left as it is.
 - **It re-stamps `generated`** as `okf touch` does, since a deprecation changes what the record means to its readers:
@@ -655,7 +658,8 @@ pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md
   - The folder must already exist, as for `okf new`.
 - **It rewrites every link to the record** in every Markdown file in the bundles: inline links, images, link reference definitions, and path fields such as `superseded_by` and `sources`.
   - A link from the bundle root, with a leading `/`, stays one; a relative one stays relative, keeping any `#fragment`.
-  - When the record changes folders, its own relative links and `sources` are rewritten to name the same files from its new folder.
+  - A rewritten path is percent-encoded where §6 says, inside `<…>` too.
+  - When the record changes folders, its own relative links and `sources` are rewritten to name the same files from its new folder, a link that climbs out of the repo included.
   - Links in code are left alone.
 - **It syncs the index line**: the index that listed the record drops its line and the one that now lists it adds one, as `okf index` would.
 - **It lists the links to the record from outside the bundles**, such as in a README, by file and line, for you to fix.
@@ -1200,7 +1204,7 @@ jobs:
 | W105 | `status-value`                | warning  | A `status` other than `draft`, `stable`, or `deprecated` (§5.4).                                                                                      |
 | W108 | `footnote-source`             | warning  | A footnote whose label is no `sources` entry's `id` (§5.1).                                                                                           |
 | W110 | `tags-list`                   | warning  | `tags` written as one string or a mapping, not a list (§4.1).                                                                                         |
-| W115 | `link-target`                 | warning  | A link in a record or an `index.md` to a path in the bundle that doesn't exist, such as a deleted record's (§6.1).                                    |
+| W115 | `link-target`                 | warning  | A link, inline or a reference definition, in a record or an `index.md` to a path in the bundle that doesn't exist, such as a deleted record's (§6.1). |
 | W116 | `path-target`                 | warning  | A `superseded_by` that resolves to no file, or a root `license` that's neither SPDX nor a file (§6.2, §8.1).                                          |
 | W117 | `string-quoted`               | warning  | A `type`, `title`, `description`, `status`, or `okf_version` YAML would read as a number or boolean (§4).                                             |
 | W118 | `log-date-order`              | warning  | A `log.md` date heading newer than the one before it (§9).                                                                                            |
@@ -1212,9 +1216,10 @@ jobs:
 
 - **The gaps in the numbering are upstream rules okf-tools doesn't run yet**, such as those on `sources` and attested computations.
 
-- **A link resolves from its own file's folder**, or from the bundle root when it starts with `/` (§6).
-  - In a bundle whose root `index.md` declares `okf_version` 0.2 or earlier, or no version, a bare link that resolves only from the bundle root passes too, as v0.2 bundles wrote them.
-  - A bare `superseded_by` that does warns as `W119`.
+- **A link resolves from its own file's folder**, or from the bundle root when it starts with `/` (§6), in every bundle.
+  - v0.2's fallback to the bundle root is for path fields only (§6.2): in a bundle whose root `index.md` declares `okf_version` 0.2 or earlier, or no version, a bare `superseded_by` that resolves only from the bundle root passes, and warns as `W119`.
+  - A bare link that resolves only from the bundle root warns as `W115`; in a bundle declared v0.2 or earlier, `okf migrate` rewrites it.
+- **A path is case-sensitive on every OS** (§6): a link to `/A.md` when only `a.md` exists is `W115`, on macOS and Windows too, whose disks would find it.
 
 ### 🔏 Trust rules
 

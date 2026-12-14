@@ -127,6 +127,26 @@ describe("runDeprecate", () => {
     );
   });
 
+  test("percent-encodes a space in the replacement's path", () => {
+    // Given - a draft, and a replacement whose folder holds a space
+    repo.write("docs/decisions/a.md", DRAFT_RECORD);
+    repo.write("docs/decisions/new dir/b.md", DRAFT_RECORD);
+
+    // When - deprecating it
+    const code = deprecate({
+      cwd: path.join(repo.root, "docs/decisions"),
+      recordPaths: ["a.md"],
+      supersededBy: "new dir/b.md",
+    });
+
+    // Then - a path, not a scope descriptor (§6)
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(repo.read("docs/decisions/a.md")).toContain(
+      "superseded_by: /new%20dir/b.md\n"
+    );
+  });
+
   test.each([
     {
       description: "a replacement that isn't a record",

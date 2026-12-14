@@ -30,6 +30,7 @@ import type {
 
 import { isPlaced, type Placed } from "./frontmatter/shared.ts";
 import { decodePath, hasScheme, splitSuffix } from "./markdown.ts";
+import { findReferenceTargets } from "./spec-readers.ts";
 
 /** Where a frontmatter path field sits: its keys from the top, and its node. */
 export type PathField = {
@@ -139,10 +140,20 @@ const INLINE_TARGET =
 const PLAIN_PATH = /^[\w%+./~][\w%+./=@~-]*$/u;
 
 /**
- * A link reference definition's target; a footnote's `[^label]:` isn't one.
+ * Whether a path field's value is a scope descriptor, not a path: only a
+ * `sources[].resource` can be one (§6.2), and one holds whitespace (§5.1).
  */
-const REFERENCE_TARGET =
-  /(?<=^ {0,3}\[(?!\^)(?:\\.|[^\n\\\]])+\]:[\t ]*)(?:<[^<>\n]*>|\S+)/gmu;
+export function isScopeDescriptor(params: {
+  /** The field's keys from the top. @example `["sources", 0, "resource"]` */
+  keys: readonly (number | string)[];
+
+  /** The value as written. @example "the orders table" */
+  written: string;
+}): boolean {
+  const { keys, written } = params;
+
+  return keys[0] === "sources" && /\s/u.test(written);
+}
 
 /** List a record's path fields that hold a single text value. */
 export function listPathFields(doc: Document): PathField[] {
@@ -183,9 +194,12 @@ export function listPathFields(doc: Document): PathField[] {
 /** Find every link target in a masked body, inline or a reference. */
 export function listTargets(masked: string): TargetMatch[] {
   return [
-    ...masked.matchAll(INLINE_TARGET),
-    ...masked.matchAll(REFERENCE_TARGET),
-  ].map((match) => ({ start: match.index, target: match[0] }));
+    ...[...masked.matchAll(INLINE_TARGET)].map((match) => ({
+      start: match.index,
+      target: match[0],
+    })),
+    ...findReferenceTargets(masked),
+  ];
 }
 
 /**
@@ -285,8 +299,10 @@ export function planPathFields(
         level: "blocked",
         message: describeAmbiguity({ label, resolution }),
       });
-    } else if (resolution.kind === "unresolved" && !/\s/u.test(written)) {
-      // A value with whitespace is a scope descriptor, not a path (§5.1).
+    } else if (
+      resolution.kind === "unresolved" &&
+      !isScopeDescriptor({ keys, written })
+    ) {
       notes.push({
         filePath,
         level: "check",

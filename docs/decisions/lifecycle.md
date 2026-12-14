@@ -5,6 +5,7 @@ description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `sup
 tags:
   - commits
   - deprecation
+  - encoding
   - frontmatter
   - git
   - okf-deprecate
@@ -42,8 +43,8 @@ sources:
     resource: ../../src/staged-sign-offs.ts
     title: src/staged-sign-offs.ts, the sign-offs git's index still holds
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T22:50:48Z" }
+verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle
@@ -57,7 +58,7 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
   - **Rejected:** leaving `generated` alone, which would let a sign-off, and the human-reviewed tier §5.3 gives it, cover a deprecation no one reviewed.
   - `--by` is required and must be an actor, as for `okf touch` (see [How okf new and okf touch stamp generated](new-and-touch.md)).
   - `okf verify` promotes only a `draft` to `stable`, so signing a deprecated record off keeps it deprecated.
-- **`--superseded-by <record>` sets `superseded_by`**, after `status`, to the replacement's path from the bundle root with a leading `/`, the form the spec's own example uses.
+- **`--superseded-by <record>` sets `superseded_by`**, after `status`, to the replacement's path from the bundle root with a leading `/`, the form the spec's own example uses, percent-encoded where §6 says, such as `/new%20dir/b.md` ([#385]).
   - **Rejected:** a path relative to each record's folder, which differs for each record deprecated in one run and changes meaning if a record moves.
   - The replacement must be a record in the same bundle as every record it replaces, and not one of them.
   - **Rejected:** writing any path or URI as given, which v0.3 allows, since a typo would leave a dangling path; a URI can still be written by hand.
@@ -109,6 +110,7 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 - [OKF v0.3 §5.4 and §5.5](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#54-lifecycle-status-and-superseded_by)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [How okf-verify writes and commits records](writes.md)
+- [#385] — `superseded_by` percent-encoded.
 
 [^deprecate]: `src/deprecate.ts`, the `okf deprecate` command.
 
@@ -130,4 +132,5 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 [#63]: https://github.com/jjloneman/okf-tools/issues/63
 [#212]: https://github.com/jjloneman/okf-tools/issues/212
 [#264]: https://github.com/jjloneman/okf-tools/issues/264
+[#385]: https://github.com/jjloneman/okf-tools/issues/385
 [#387]: https://github.com/jjloneman/okf-tools/issues/387

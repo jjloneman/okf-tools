@@ -2,7 +2,12 @@ import { describe, expect, test } from "vitest";
 
 import { A, B, makeRecord, sync } from "#test/index-sync";
 
-import { joinItemLines, readSeparator, takeItemLines } from "./index-item.ts";
+import {
+  joinItemLines,
+  readSeparator,
+  takeItemLines,
+  toBareTarget,
+} from "./index-item.ts";
 import { splitMaskedLines } from "./markdown.ts";
 
 describe("syncIndex", () => {
@@ -206,5 +211,22 @@ describe("readSeparator", () => {
         rest,
       })
     ).toBe(expected);
+  });
+});
+
+describe("toBareTarget", () => {
+  test.each([
+    { expected: "a%20b.md", target: "<a b.md>" },
+    { expected: "a%20b.md#top", target: "<a b.md#top>" },
+    { expected: "a%20b.md", target: "<a%20b.md>" },
+    { expected: "a.md", target: "<a.md>" },
+    { expected: "<a.md#my part>", target: "<a.md#my part>" },
+    { expected: "<a.md#see)>", target: "<a.md#see)>" },
+    { expected: "<a.md#x<y>", target: "<a.md#x<y>" },
+    { expected: "a.md", target: "a.md" },
+  ])("writes $target as $expected", ({ expected, target }) => {
+    // Given/When/Then - bare and encoded, unless a fragment needs the <…>,
+    // as one with a space or a `)` does
+    expect(toBareTarget(target)).toBe(expected);
   });
 });

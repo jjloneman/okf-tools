@@ -49,11 +49,20 @@ export function rememberProbes(
 }
 
 /**
- * Resolve a link target to a path from the repo root, or `undefined` for one
- * that names no file in the repo: a URL, an absolute path, a bare fragment,
- * or one that climbs out of it.
+ * Resolve a link target to a path from the repo root, by §6's rules, or
+ * `undefined` for one that names no file in the repo: a URL, a bare
+ * fragment, one that climbs out of the repo, or one with a leading `/` that
+ * climbs out of the bundle or has no bundle to resolve from.
  */
 export function resolveTarget(params: {
+  /**
+   * The index's bundle from the repo root, which a target with a leading `/`
+   * resolves from, or `undefined` outside any bundle.
+   *
+   * @example "docs/decisions"
+   */
+  bundleDir: string | undefined;
+
   /**
    * The index's folder from the repo root, `.` for the root.
    *
@@ -68,17 +77,27 @@ export function resolveTarget(params: {
    */
   target: string;
 }): string | undefined {
-  const { indexDir } = params;
+  const { bundleDir, indexDir } = params;
   const target = params.target.replace(/^<(?<inner>.*)>$/u, "$<inner>");
   const filePart = target.replace(/[#?].*$/u, "");
 
-  if (filePart === "" || filePart.startsWith("/") || hasScheme(filePart)) {
+  if (filePart === "" || filePart.startsWith("//") || hasScheme(filePart)) {
     return undefined;
   }
 
-  const resolved = path.posix.normalize(
-    path.posix.join(indexDir, decodePath(filePart))
-  );
+  const clean = decodePath(filePart);
+  const isFromRoot = clean.startsWith("/");
+  const base = isFromRoot ? bundleDir : indexDir;
 
-  return resolved === ".." || resolved.startsWith("../") ? undefined : resolved;
+  if (base === undefined) {
+    return undefined;
+  }
+
+  const resolved = path.posix.join(base, clean);
+  const isOutside =
+    resolved === ".." ||
+    resolved.startsWith("../") ||
+    (isFromRoot && !isInsideFolder({ folder: base, linkedPath: resolved }));
+
+  return isOutside ? undefined : resolved;
 }

@@ -192,8 +192,12 @@ describe("syncIndex", () => {
       { description: "a URL", line: "- [Site](https://example.com/a.md)" },
       { description: "a mailto link", line: "- [Mail](mailto:a@example.com)" },
       {
-        description: "an absolute path",
-        line: "- [Abs](/docs/decisions/x.md)",
+        description: "a path from the bundle root that climbs out of it",
+        line: "- [Abs](/../x.md)",
+      },
+      {
+        description: "a protocol-relative URL",
+        line: "- [Abs](//example.com/x.md)",
       },
       { description: "a bare fragment", line: "- [Here](#section)" },
       { description: "a bare query", line: "- [Query](?q=1)" },
@@ -234,6 +238,28 @@ describe("syncIndex", () => {
 
       // Then - the line kept as written
       expect(synced).toBe(`${line}\n\n- [A](a.md) - The first.\n`);
+    });
+
+    test("reads a path with a leading / from the bundle root", () => {
+      // Given - a record line linking from the bundle root (§6)
+      const text = "- [Old](/a.md)\n";
+
+      // When - syncing it
+      const synced = sync(text, { records: [A] });
+
+      // Then - the record's line rewritten, its link kept from the root
+      expect(synced).toBe("- [A](/a.md) - The first.\n");
+    });
+
+    test("drops a line whose leading / names a gone record", () => {
+      // Given - a line linking a gone record from the bundle root
+      const text = "- [Old](/x.md)\n\n- [A](a.md)\n";
+
+      // When - syncing it
+      const synced = sync(text, { records: [A] });
+
+      // Then - the gone line dropped
+      expect(synced).toBe("\n- [A](a.md) - The first.\n");
     });
 
     test("keeps a line linking to a Markdown file that exists", () => {
@@ -367,7 +393,8 @@ describe("syncIndex", () => {
 
     test.each([
       {
-        description: "an angle-bracket target",
+        description: "an angle-bracket target, written bare and encoded",
+        expected: "my%20record.md",
         path: "docs/decisions/my record.md",
         target: "<my record.md>",
       },
@@ -381,15 +408,17 @@ describe("syncIndex", () => {
         path: "docs/decisions/100%.md",
         target: "100%.md",
       },
-    ])("finds the record behind $description", ({ path, target }) => {
+    ])("finds the record behind $description", (row) => {
+      const { expected = row.target, path, target } = row;
+
       // Given - a record linked that way
       const record = makeRecord({ path, title: "Mine" });
 
       // When - syncing its line
       const synced = sync(`- [Old](${target})\n`, { records: [record] });
 
-      // Then - rewritten, the target as written
-      expect(synced).toBe(`- [Mine](${target})\n`);
+      // Then - rewritten, the target as written, or as §6 writes it
+      expect(synced).toBe(`- [Mine](${expected})\n`);
     });
 
     test("reads a tag index that a byte order mark opens", () => {

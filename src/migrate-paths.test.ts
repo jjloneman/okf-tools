@@ -112,7 +112,11 @@ describe("planBundle, on a record's path fields", () => {
     { description: "a path from the repo root", value: "/docs/kb/a.md" },
     { description: "a URL", value: "https://example.com/a.md" },
     { description: "an empty path", value: '""' },
-    { description: "a scope descriptor", value: "the whole bundle" },
+    {
+      description: "a source's scope descriptor",
+      key: "sources",
+      value: '[{ resource: "the whole bundle" }]',
+    },
     { description: "the bundle's parent", value: ".." },
     { description: "executor as text", key: "executor", value: "a.md" },
     {
@@ -135,6 +139,10 @@ describe("planBundle, on a record's path fields", () => {
   test.each([
     { description: "a path that names no file", value: "gone.md" },
     { description: "a path out of the bundle", value: "x/../../out.md" },
+    {
+      description: "a path with a space, which only a source may hold (§6.2)",
+      value: "the whole bundle",
+    },
   ])("asks a person to look at $description", ({ value }) => {
     // Given/When - a path that resolves to no file in the bundle
     const { after, notes, plan } = planRecord({

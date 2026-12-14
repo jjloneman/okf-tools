@@ -3,13 +3,14 @@
  * one that will list it, as `okf index` would once the move is made, from the
  * texts the move plans, writing nothing.
  */
-import { existsSync, lstatSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import path from "node:path";
 
 import type { IndexLister } from "./index-nearest.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { makeExactProbe } from "./exact-paths.ts";
 import { NO_SIGNER, toIndexRecord } from "./index-command.ts";
 import { syncIndex } from "./index-sync.ts";
 import { loadCandidates } from "./repo.ts";
@@ -127,9 +128,9 @@ export function planMoveIndexes(params: {
 
     return record.path === from ? { ...record, path: to } : record;
   });
+  const isOnDisk = makeExactProbe(repoRoot);
   const doesExist = (filePath: string): boolean =>
-    filePath === to ||
-    (filePath !== from && existsSync(path.join(repoRoot, filePath)));
+    filePath === to || (filePath !== from && isOnDisk(filePath));
 
   for (const [indexPath, text] of indexTexts) {
     const reason = findSyncProblem({
@@ -145,6 +146,7 @@ export function planMoveIndexes(params: {
     }
 
     const result = syncIndex({
+      bundleDirs,
       doesExist,
       findIndex,
       indexPath,
