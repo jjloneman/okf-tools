@@ -43,7 +43,7 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a preview prints
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:16:53Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
 ---
 
