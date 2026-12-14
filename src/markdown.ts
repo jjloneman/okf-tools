@@ -1,10 +1,9 @@
 /*
  * Reading a record's Markdown body by position: its lines, where it starts,
- * and which of it is code, so a command that rewrites links or lines never
- * touches text quoted in code.
+ * and each line beside its masked text, which `src/markdown-code.ts` blanks
+ * the code out of, so a command that rewrites links or lines never touches
+ * text quoted in code.
  *
- * - Masking keeps every offset, so a position found in the masked text is the
- *   same position in the original.
  * - A link's or path field's percent escapes decode here too, so the
  *   commands that resolve one read it as the same file; `okf review-comments`
  *   keeps its own, which refuses a bad escape in its marker's path.
@@ -40,12 +39,6 @@ export type MaskedLine = {
 
 /** A byte order mark, which belongs to the file and not its first line. */
 const BYTE_ORDER_MARK = "﻿";
-
-/** A code fence's opening line: three or more backticks or tildes. */
-const FENCE_LINE = /^ {0,3}(?<fence>`{3,}|~{3,})/u;
-
-/** A run of backticks, which opens or closes an inline code span. */
-const BACKTICKS = /`+/gu;
 
 /** A link target with a scheme, such as `https:` or `mailto:`. */
 const SCHEME = /^[a-z][\d+.a-z-]*:/iu;
@@ -117,72 +110,6 @@ export function hasScheme(target: string): boolean {
   return SCHEME.test(target);
 }
 
-/**
- * Say of each line whether it's fenced code, its fence lines included, as
- * `maskFences` blanks it, a blank line inside a fence too.
- *
- * @example `listFencedLines(text)` // [false, true, true, true]
- */
-export function listFencedLines(body: string): boolean[] {
-  let fence: string | undefined;
-
-  return splitLines(body).map((line) => {
-    const fenceMark = FENCE_LINE.exec(line.content)?.groups?.fence;
-    const isFenced = fence !== undefined || fenceMark !== undefined;
-
-    fence = trackFence({ fence, fenceMark, line });
-
-    return isFenced;
-  });
-}
-
-/**
- * List the 0-based line each fenced code block opens on, as
- * `listFencedLines` reads the fences.
- *
- * @example `listFenceStarts(text)` // [0, 4]
- */
-export function listFenceStarts(body: string): number[] {
-  let fence: string | undefined;
-
-  return splitLines(body).flatMap((line, index) => {
-    const fenceMark = FENCE_LINE.exec(line.content)?.groups?.fence;
-    const isStart = fence === undefined && fenceMark !== undefined;
-
-    fence = trackFence({ fence, fenceMark, line });
-
-    return isStart ? [index] : [];
-  });
-}
-
-/**
- * Blank out fenced code and inline code spans, keeping every offset, so
- * nothing quoted in code is read as the body's own.
- *
- * - An inline span closes at the next run of as many backticks on the same
- *   line; one with no closing run is plain text, as CommonMark reads it.
- */
-export function maskCode(body: string): string {
-  return splitLines(maskFences(body))
-    .map((line) => `${maskInlineCode(line.content)}${line.ending}`)
-    .join("");
-}
-
-/**
- * Blank out the lines of fenced code, keeping every offset, so nothing
- * quoted in it is read as the body's own.
- */
-export function maskFences(body: string): string {
-  const fenced = listFencedLines(body);
-
-  return splitLines(body)
-    .map(
-      (line, index) =>
-        `${fenced[index] === true ? " ".repeat(line.content.length) : line.content}${line.ending}`
-    )
-    .join("");
-}
-
 /** Split text into lines, each with its own line break. */
 export function splitLines(text: string): BodyLine[] {
   if (text === "") {
@@ -241,65 +168,4 @@ export function splitSuffix(written: string): {
   return cut === -1
     ? { suffix: "", value: written }
     : { suffix: written.slice(cut), value: written.slice(0, cut) };
-}
-
-/** Blank out the inline code spans on one line, keeping every offset. */
-function maskInlineCode(content: string): string {
-  const runs = [...content.matchAll(BACKTICKS)];
-  let masked = content;
-
-  for (let open = 0; open < runs.length; open += 1) {
-    const opening = runs[open];
-    const closeAt = runs.findIndex(
-      (run, index) => index > open && run[0].length === opening?.[0].length
-    );
-    const closing = runs[closeAt];
-
-    if (opening !== undefined && closing !== undefined) {
-      const end = closing.index + closing[0].length;
-
-      masked = `${masked.slice(0, opening.index)}${" ".repeat(end - opening.index)}${masked.slice(end)}`;
-      open = closeAt;
-    }
-  }
-
-  return masked;
-}
-
-/**
- * Follow fenced code, so a line inside it is never read as the body's own.
- *
- * @returns the open fence after this line, or `undefined` once it closes.
- */
-function trackFence(params: {
-  /**
-   * The fence still open before this line, or `undefined` outside one.
-   *
-   * @example "~~~"
-   */
-  fence: string | undefined;
-
-  /** The fence this line opens, if it is one. @example "~~~" */
-  fenceMark: string | undefined;
-
-  /**
-   * The line, split from its line break.
-   *
-   * @example `{ content: "~~~", ending: "" }`
-   */
-  line: BodyLine;
-}): string | undefined {
-  const { fence, fenceMark, line } = params;
-
-  if (fence === undefined) {
-    return fenceMark;
-  }
-
-  // A closing fence is the same character, at least as long, alone.
-  const isClosing =
-    fenceMark?.startsWith(fence.charAt(0)) === true &&
-    fenceMark.length >= fence.length &&
-    line.content.trim() === fenceMark;
-
-  return isClosing ? undefined : fence;
 }

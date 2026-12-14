@@ -19,7 +19,7 @@
 import type { Outcome } from "./outcome.ts";
 
 import { findDefinitions, readBlockLines } from "./markdown-blocks.ts";
-import { findBodyStart, maskCode, splitLines } from "./markdown.ts";
+import { findBodyStart, splitLines } from "./markdown.ts";
 import { isTrivialEdit } from "./trivial-edit.ts";
 
 /** A definition in the trailing run: its line, and the label it sorts by. */
@@ -232,10 +232,7 @@ function readTrailingRun(body: string): RunDefinition[] {
   // The block readers read LF line breaks, so each line keeps its index.
   const normalized = lines.map(({ content }) => `${content}\n`).join("");
   const starts = new Set(
-    findDefinitions({
-      lines: readBlockLines(normalized),
-      masked: maskCode(normalized),
-    }).map(({ start }) => start)
+    findDefinitions(readBlockLines(normalized)).map(({ start }) => start)
   );
   const run: RunDefinition[] = [];
   let offset = normalized.length;

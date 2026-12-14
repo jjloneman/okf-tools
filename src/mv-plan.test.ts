@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { MOVE_FROM } from "#test/records";
 
-import { maskCode } from "./markdown.ts";
+import { maskCode } from "./markdown-code.ts";
 import { applyEdits } from "./migrate-edits.ts";
 import { listTargets } from "./migrate-paths.ts";
 import { planMoveEdits, type PlanMoveParams } from "./mv-plan.ts";

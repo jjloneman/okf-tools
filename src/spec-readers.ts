@@ -21,7 +21,9 @@ import {
   readFilledText,
   readTimestamp,
 } from "./frontmatter/values.ts";
-import { findBodyStart, maskCode, splitLines } from "./markdown.ts";
+import { readBlockLines } from "./markdown-blocks.ts";
+import { maskCode } from "./markdown-code.ts";
+import { findBodyStart, splitLines } from "./markdown.ts";
 
 /** A parsed file's frontmatter, as the concept and index rules read it. */
 export type ParsedFile = {
@@ -264,8 +266,9 @@ export function readParsed(file: CheckedFile): ParsedFile | undefined {
 }
 
 /**
- * Read a body's lines with fenced code and inline code blanked out, each with
- * its 1-based line in the file.
+ * Read a body's lines with its code blanked out, fenced, indented and
+ * inline, each with its 1-based line in the file and whether a link
+ * reference definition starts on it.
  */
 export function readProseLines(file: CheckedFile): {
   /** The line's text, with code blanked out. @example "See [A](a.md)." */
@@ -273,13 +276,25 @@ export function readProseLines(file: CheckedFile): {
 
   /** The 1-based line of the file it came from. @example 12 */
   line: number;
+
+  /**
+   * Whether a link reference definition starts on it, which one inside a
+   * paragraph can't (§4.7).
+   *
+   * @example false
+   */
+  startsDefinition: boolean;
 }[] {
   const bodyStart = findBodyStart(file.text);
+  const body = file.text.slice(bodyStart);
   const lineOffset = file.text.slice(0, bodyStart).split("\n").length - 1;
+  const blocks = readBlockLines(body);
 
-  return splitLines(maskCode(file.text.slice(bodyStart))).map(
-    ({ content }, index) => ({ content, line: lineOffset + index + 1 })
-  );
+  return splitLines(maskCode(body)).map(({ content }, index) => ({
+    content,
+    line: lineOffset + index + 1,
+    startsDefinition: blocks[index]?.definitionLength !== undefined,
+  }));
 }
 
 /**

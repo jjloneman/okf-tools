@@ -455,14 +455,14 @@ describe("linkIssues", () => {
       text: `${CONCEPT}\n> - #12: the parser\n`,
     },
     {
-      description: "a number in an indented code block",
-      reason: risk({ line: 11, why: "its line may be an indented code block" }),
-      text: `${CONCEPT}\nRun:\n\n    gh issue view #12\n`,
+      description: "a number on an indented line continuing a paragraph",
+      reason: risk({ line: 10, why: "its line may be an indented code block" }),
+      text: `${CONCEPT}\nRun:\n    gh issue view #12\n`,
     },
     {
-      description: "a number in a tab-indented code block",
-      reason: risk({ line: 11, why: "its line may be an indented code block" }),
-      text: `${CONCEPT}\nRun:\n\n\tgh issue view #12\n`,
+      description: "a number on a tab-indented line continuing a paragraph",
+      reason: risk({ line: 10, why: "its line may be an indented code block" }),
+      text: `${CONCEPT}\nRun:\n\tgh issue view #12\n`,
     },
     {
       description: "a number in brackets that may be a link's text",
@@ -529,6 +529,29 @@ describe("linkIssues", () => {
 
     // Then - its text, unchanged
     expect(linked).toStrictEqual({ isOk: true, value: text });
+  });
+
+  test.each([
+    { description: "indented code", text: "Run:\n\n    gh issue view #12\n" },
+    { description: "tab-indented code", text: "Run:\n\n\tgh issue view #12\n" },
+    { description: "a quoted fence", text: "> ```\n> see #12\n> ```\n" },
+    {
+      description: "a fence four columns into a list item",
+      text: "- a\n\n    ```\n    see #12\n    ```\n",
+    },
+    {
+      description: "a definition-shaped line inside a paragraph",
+      text: `Text\n[#12]: ${ISSUES}12\n`,
+    },
+  ])("leaves a number in $description as it is", ({ text }) => {
+    // Given - a record whose only issue is in code, or a line read as text
+    const record = `${CONCEPT}\n${text}`;
+
+    // When - linking its issues
+    const linked = linkIssues({ file: readRecord(record), url: ISSUES });
+
+    // Then - its text, unchanged
+    expect(linked).toStrictEqual({ isOk: true, value: record });
   });
 
   test("links a record whose sign-off is current, as a trivial edit", () => {

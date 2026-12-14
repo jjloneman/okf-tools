@@ -1,13 +1,11 @@
 import { describe, expect, test } from "vitest";
 
+import { maskCode, maskFences } from "./markdown-code.ts";
 import {
   decodePath,
   encodePath,
   findBodyStart,
   hasScheme,
-  listFenceStarts,
-  maskCode,
-  maskFences,
   splitLines,
   splitMaskedLines,
 } from "./markdown.ts";
@@ -112,95 +110,6 @@ describe("hasScheme", () => {
   ])("reads $description", ({ isScheme, target }) => {
     // Given/When/Then - whether it opens with a scheme
     expect(hasScheme(target)).toBe(isScheme);
-  });
-});
-
-describe("maskCode", () => {
-  test.each([
-    {
-      body: "See `a.md` and [B](b.md).\n",
-      description: "an inline code span",
-      expected: "See        and [B](b.md).\n",
-    },
-    {
-      body: "``a ` b`` then `c`\n",
-      description: "spans of different lengths, one holding a backtick",
-      expected: "          then    \n",
-    },
-    {
-      body: "a ``b` c\n",
-      description: "a run with no closing run, as plain text",
-      expected: "a ``b` c\n",
-    },
-    {
-      body: "`a\nb`\n",
-      description: "a span that would close on the next line",
-      expected: "`a\nb`\n",
-    },
-    {
-      body: "```\n[A](a.md)\n```\n[B](b.md)\r\n",
-      description: "fenced code, with every offset kept",
-      expected: "   \n         \n   \n[B](b.md)\r\n",
-    },
-    { body: "", description: "an empty body", expected: "" },
-  ])("blanks out $description", ({ body, expected }) => {
-    // Given/When - masking the code
-    const masked = maskCode(body);
-
-    // Then - the code blanked, at the same length
-    expect(masked).toBe(expected);
-    expect(masked).toHaveLength(body.length);
-  });
-});
-
-describe("listFenceStarts", () => {
-  test.each([
-    {
-      body: "a\n```sql\nx\n```\n```\ny\n```\n",
-      description: "two fences, one right after the other",
-      expected: [1, 4],
-    },
-    {
-      body: "~~~~\n```\nx\n~~~~\n",
-      description: "a fence that holds another fence's mark",
-      expected: [0],
-    },
-    {
-      body: "```\nnever closed\n",
-      description: "a fence that never closes",
-      expected: [0],
-    },
-    {
-      body: "no code\n",
-      description: "no fence",
-      expected: [],
-    },
-  ])("lists $description", ({ body, expected }) => {
-    // Given/When/Then - the 0-based line each fence opens on
-    expect(listFenceStarts(body)).toStrictEqual(expected);
-  });
-});
-
-describe("maskFences", () => {
-  test.each([
-    {
-      body: "~~~~\n```\nx\n~~~~\nafter\n",
-      description: "a fence closed only by its own mark",
-      expected: "    \n   \n \n    \nafter\n",
-    },
-    {
-      body: "```\nx\n``\ny\n",
-      description: "a fence a shorter mark doesn't close",
-      expected: "   \n \n  \n \n",
-    },
-    {
-      body: "`a` b\n",
-      description: "nothing outside a fence",
-      expected: "`a` b\n",
-    },
-  ])("masks $description", ({ body, expected }) => {
-    // Given/When/Then - only the fenced lines blanked
-    expect(maskFences(body)).toBe(expected);
   });
 });
 
