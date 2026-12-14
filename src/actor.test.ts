@@ -82,6 +82,14 @@ describe("isActor", () => {
       description: "a C1 control character",
     },
     {
+      actor: `human:a${String.fromCodePoint(0x20_28)}b`,
+      description: "a line separator",
+    },
+    {
+      actor: `human:a${String.fromCodePoint(0x20_29)}b`,
+      description: "a paragraph separator",
+    },
+    {
       actor: `human:${RIGHT_TO_LEFT_OVERRIDE}x`,
       description: "a bidirectional override",
     },

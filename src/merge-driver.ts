@@ -8,7 +8,8 @@
  *
  * - On a conflict, it masks each side's stamps with `maskStamps` and merges
  *   again; when that's clean, it puts the stamps back with `restoreStamps`,
- *   the current side's first, and re-stamps the record with `touchRecord`,
+ *   the current side's first, merges the `verified` events three ways
+ *   with `mergeVerified`, and re-stamps the record with `touchRecord`,
  *   a `stable` one as a draft.
  *
  * - Anything else, a file it can't read as a record included, gets git's
@@ -27,6 +28,7 @@ import type { MergeDriverOptions } from "./options/merge-driver.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import { mergeVerified } from "./frontmatter/merge-verified.ts";
 import {
   type MaskedRecord,
   maskStamps,
@@ -286,9 +288,26 @@ function mergeStamps(params: MergeParams): Outcome<string> {
     token,
   });
 
-  return restored === undefined
-    ? { isOk: false, reason: "the merge kept no place for its sign-off stamps" }
-    : restamp(restored);
+  if (restored === undefined) {
+    return {
+      isOk: false,
+      reason: "the merge kept no place for its sign-off stamps",
+    };
+  }
+
+  const withHistory = mergeVerified({
+    base: inputs.base.toString("utf8"),
+    ours: inputs.ours.toString("utf8"),
+    text: restored,
+    theirs: inputs.theirs.toString("utf8"),
+  });
+
+  return withHistory.isOk
+    ? restamp(withHistory.value)
+    : {
+        isOk: false,
+        reason: `its \`verified\` events can't be merged one by one, since ${withHistory.reason}`,
+      };
 }
 
 /**

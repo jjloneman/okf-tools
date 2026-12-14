@@ -32,8 +32,8 @@ import {
 } from "yaml";
 
 import type { Outcome } from "../outcome.ts";
+import type { RecordVerification } from "./edit.ts";
 
-import { applyEdits, type RecordVerification, type TextEdit } from "./edit.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { findAmbiguity } from "./meaning.ts";
 import {
@@ -54,6 +54,7 @@ import {
   type Placed,
   readNodeEnd,
 } from "./shared.ts";
+import { applyEdits, type TextEdit } from "./text-edit.ts";
 import { REFUSAL_KINDS } from "./types.ts";
 import { readString, readTimestamp } from "./values.ts";
 

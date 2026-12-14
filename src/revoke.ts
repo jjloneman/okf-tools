@@ -34,9 +34,9 @@ import { resolveRecordPaths } from "./repo-paths.ts";
 import { loadCandidate } from "./repo.ts";
 import {
   describeIndexPlan,
-  holdsSignOff,
   type IndexPlan,
   planIndexRevocations,
+  readOwnEventsIn,
   stageRecords,
 } from "./staged-sign-offs.ts";
 
@@ -414,7 +414,15 @@ function planRevocations(params: {
       return;
     }
 
-    if (!head.hasOwnSignOff) {
+    /*
+     * A copy re-stamped since `HEAD` keeps the sign-off as history, which
+     * no one took out, so there's no revocation to commit.
+     */
+    const ownAts = new Set(
+      readOwnEventsIn({ text, verifiedBy }).map(({ at }) => at)
+    );
+
+    if (!head.hasOwnSignOff || head.revocableAts.some((at) => ownAts.has(at))) {
       plan.notes.push(`skipped ${filePath}: ${result.reason}`);
 
       return;
@@ -454,6 +462,14 @@ function readHeadSignOff(params: {
   hasOwnSignOff: boolean;
 
   /**
+   * The `at` of each of the signer's events a revocation of `HEAD`'s copy
+   * would take out, `undefined` for one with no `at`.
+   *
+   * @example ["2026-10-02T13:30:00Z"]
+   */
+  revocableAts: (string | undefined)[];
+
+  /**
    * `HEAD`'s copy with the sign-off taken out, when the edit can make it.
    *
    * @example `"---\nstatus: draft\n---\n"`
@@ -465,9 +481,13 @@ function readHeadSignOff(params: {
   // A record `HEAD` doesn't hold reads as text with no frontmatter.
   const headText = params.headText ?? "";
   const revoked = revokeRecord({ text: headText, verifiedBy });
+  const revocableAts = readOwnEventsIn({ text: headText, verifiedBy }).flatMap(
+    ({ at, isRevocable }) => (isRevocable ? [at] : [])
+  );
 
   return {
-    hasOwnSignOff: holdsSignOff({ text: headText, verifiedBy }),
+    hasOwnSignOff: revocableAts.length > 0,
+    revocableAts,
     revokedText: revoked.isOk ? revoked.text : undefined,
   };
 }

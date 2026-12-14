@@ -13,8 +13,12 @@ import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 
 import { splitFrontmatter } from "./frontmatter/fence.ts";
-import { revokeRecord } from "./frontmatter/revoke.ts";
-import { findOwnEntry, parseFrontmatter } from "./frontmatter/shared.ts";
+import {
+  type OwnEvent,
+  readOwnEvents,
+  revokeRecord,
+} from "./frontmatter/revoke.ts";
+import { parseFrontmatter } from "./frontmatter/shared.ts";
 import { readTextsAt } from "./git-blobs.ts";
 import { describeGitFailure, runGit, toPathKey, tryGit } from "./git.ts";
 
@@ -50,6 +54,15 @@ export type StageResult = {
   stagedPaths: string[];
 };
 
+/** A record's text, and whose sign-off to look for in it. */
+type RecordTextParams = {
+  /** The record's text. @example `"---\nverified: …\n---\n"` */
+  text: string;
+
+  /** Whose sign-off to look for. @example "human:jjloneman" */
+  verifiedBy: string;
+};
+
 /**
  * Word the lines that say what the run did, or under `--dry-run` would do,
  * about the sign-offs git's index holds.
@@ -80,25 +93,15 @@ export function describeIndexPlan(params: {
 }
 
 /**
- * Say whether a record's text holds the signer's sign-off, by meaning, not
- * bytes, so a copy in a layout the edit refuses can still hold one.
+ * Say whether a record's text holds a sign-off of the signer's that a
+ * revocation would take out, by meaning, not bytes, so a copy in a layout the
+ * edit refuses can still hold one.
+ *
+ * - The signer's events older than `generated.at` are history a revocation
+ *   keeps, so a record holding only those doesn't count.
  */
-export function holdsSignOff(params: {
-  /** The record's text. @example `"---\nverified: …\n---\n"` */
-  text: string;
-
-  /** Whose sign-off to look for. @example "human:jjloneman" */
-  verifiedBy: string;
-}): boolean {
-  const block = splitFrontmatter(params.text);
-
-  return (
-    block !== undefined &&
-    findOwnEntry({
-      doc: parseFrontmatter(block.text),
-      verifiedBy: params.verifiedBy,
-    }) !== undefined
-  );
+export function holdsSignOff(params: RecordTextParams): boolean {
+  return readOwnEventsIn(params).some(({ isRevocable }) => isRevocable);
 }
 
 /**
@@ -240,6 +243,22 @@ export function planIndexRevocations(params: {
       ),
     },
   };
+}
+
+/**
+ * Read the signer's `verified` events in a record's text, by meaning, not
+ * bytes, each with whether a revocation would take it out; none when the
+ * text has no frontmatter.
+ */
+export function readOwnEventsIn(params: RecordTextParams): OwnEvent[] {
+  const block = splitFrontmatter(params.text);
+
+  return block === undefined
+    ? []
+    : readOwnEvents({
+        doc: parseFrontmatter(block.text),
+        verifiedBy: params.verifiedBy,
+      });
 }
 
 /**

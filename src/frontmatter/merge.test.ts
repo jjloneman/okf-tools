@@ -244,6 +244,26 @@ describe("restoreStamps", () => {
     expect(restored).toBe("---\nstatus: stable\n---\n");
   });
 
+  test("puts back a verified one side took out, for its events to merge", () => {
+    // Given - their sign-off and a new one, where our side revoked the
+    // ancestor's
+    const text = `---\n# ${TOKEN} after "type"\n---\n`;
+    const old = "verified: { by: human:a, at: 2026-10-02T00:00:00Z }";
+    const added = "verified: [{ by: human:a, at: 2026-10-02T00:00:00Z }, …]";
+
+    // When - putting the stamps back
+    const restored = restoreStamps({
+      base: new Map([["verified", { anchor: "type", text: old }]]),
+      ours: new Map(),
+      text,
+      theirs: new Map([["verified", { anchor: "type", text: added }]]),
+      token: TOKEN,
+    });
+
+    // Then - their `verified`, which `mergeVerified` then prunes
+    expect(restored).toBe(`---\n${added}\n---\n`);
+  });
+
   test("puts a field with no placeholder of its own in the first kept", () => {
     // Given - their field's placeholder gone, and ours kept
     const text = `---\n# ${TOKEN} after "description"\n---\n`;

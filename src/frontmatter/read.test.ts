@@ -941,10 +941,16 @@ describe("getRecordState", () => {
       verifiedAt: "2026-11-13 00:00:00",
     },
     {
-      description: "verified in the second it was generated",
-      expected: "verified",
+      description: "verified earlier in the second it was generated",
+      expected: "changed",
       generatedAt: "2026-10-02T13:30:00.500Z",
       verifiedAt: "2026-10-02T13:30:00Z",
+    },
+    {
+      description: "verified a millisecond after it was generated",
+      expected: "verified",
+      generatedAt: "2026-10-02T13:30:00.500Z",
+      verifiedAt: "2026-10-02T13:30:00.501Z",
     },
     {
       description: "generated a second after it was verified",
@@ -1021,8 +1027,8 @@ describe("getTrustTier", () => {
       verifications: [{ at: SIGNED_AT, by: "human:someone" }],
     },
     {
-      description: "a human sign-off in the second it was generated",
-      expected: "human-reviewed",
+      description: "a human sign-off earlier in the second it was generated",
+      expected: "unverified",
       generatedAt: "2026-10-01T15:00:00.900Z",
       verifications: [{ at: "2026-10-01T15:00:00Z", by: "human:someone" }],
     },
@@ -1069,8 +1075,8 @@ describe("getTrustTier", () => {
       verifications: [{ at: "not a date", by: "human:someone" }],
     },
     {
-      description: "a human sign-off ahead of the clock",
-      expected: "unverified",
+      description: "a human sign-off ahead of the clock, which §5.3 counts",
+      expected: "human-reviewed",
       generatedAt: "2026-10-01T15:00:00Z",
       verifications: [{ at: "2026-11-20T12:00:01Z", by: "human:someone" }],
     },
@@ -1083,11 +1089,21 @@ describe("getTrustTier", () => {
     {
       description:
         "an older human sign-off, and a later one ahead of the clock",
-      expected: "unverified",
+      expected: "human-reviewed",
       generatedAt: "2026-10-01T15:00:00Z",
       verifications: [
         { at: SIGNED_AT, by: "human:someone" },
         { at: "2027-01-01T00:00:00Z", by: "human:someone" },
+      ],
+    },
+    {
+      description:
+        "a human sign-off from before the change kept as history beside a team's current one",
+      expected: "machine-confirmed",
+      generatedAt: "2026-10-05T09:00:00Z",
+      verifications: [
+        { at: SIGNED_AT, by: "human:someone" },
+        { at: "2026-10-06T09:00:00Z", by: "team:finance" },
       ],
     },
     {

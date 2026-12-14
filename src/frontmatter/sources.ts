@@ -16,16 +16,13 @@
 import { isDeepStrictEqual } from "node:util";
 import { type Document, isMap, isScalar, isSeq } from "yaml";
 
-import {
-  applyEdits,
-  type RecordVerification,
-  type TextEdit,
-  writeScalar,
-} from "./edit.ts";
+import type { RecordVerification } from "./edit.ts";
+
 import { parseRecord } from "./fields.ts";
 import { findAmbiguity, TOO_MANY_ALIASES } from "./meaning.ts";
 import { refuseLayout } from "./refuse.ts";
 import { isPlaced, parseFrontmatter } from "./shared.ts";
+import { applyEdits, type TextEdit, writeScalar } from "./text-edit.ts";
 import { readString } from "./values.ts";
 
 /** Where a cited file was renamed to, for one `resource`. */

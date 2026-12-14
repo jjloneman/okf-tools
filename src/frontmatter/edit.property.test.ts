@@ -478,7 +478,6 @@ const REFUSED_FRAGMENTS: string[][] = [
   ["verified: someone"],
   ['verified: "null"'],
   ["verified: |", "  someone"],
-  ["verified:", "  by: human:someone"],
   ["verified: { by: human:someone,", "  at: 2026-09-01T00:00:00Z }"],
   ["verified: [", "  { by: human:someone },", "  ]"],
   ["verified:", "  - { by: human:someone,", "      at: 2026-09-01T00:00:00Z }"],
@@ -565,42 +564,55 @@ function entryArb(verifiedBy: string): fc.Arbitrary<EntryModel> {
 }
 
 /**
- * Find the signer's entry a sign-off renews: the one whose `at` is the latest
- * timestamp, the first of any that tie, or the first when none is one; `-1`
- * when the signer has none.
+ * Find the signer's entry a sign-off renews, or `-1` when it appends one.
+ *
+ * - The candidate is the signer's entry whose `at` is the latest timestamp,
+ *   the first of any that tie, or the first when none is one.
+ *
+ * - It's renewed when its `at` isn't a timestamp, when `generated` has no
+ *   `at`, or when its `at` is no earlier than `generated.at`; otherwise the
+ *   record changed since, and a new entry is appended.
  */
-function findRenewedIndex(params: {
-  /**
-   * The `verified` entries to look through, in order.
-   *
-   * @example `[{ at, by, keyProperty: "", note: undefined }]`
-   */
-  entries: readonly EntryModel[];
-
-  /**
-   * The signer, whose entries are the candidates.
-   *
-   * @example "human:jjloneman"
-   */
-  verifiedBy: string;
-}): number {
-  const { entries, verifiedBy } = params;
+function findRenewedIndex(model: RecordModel): number {
+  const entries = readModelEntries(model.verified.layout);
   const ownIndexes = entries.flatMap((entry, index) =>
-    isOwn({ entry, verifiedBy }) ? [index] : []
+    isOwn({ entry, verifiedBy: model.verifiedBy }) ? [index] : []
   );
 
-  const readMillis = (index: number): number => {
-    const value = entries[index]?.at?.value ?? "";
-
-    return OLD_ATS.includes(value)
-      ? DateTime.fromISO(value).toMillis()
-      : Number.NEGATIVE_INFINITY;
-  };
-
-  return ownIndexes.reduce(
-    (latest, index) =>
-      readMillis(index) > readMillis(latest) ? index : latest,
+  const latest = ownIndexes.reduce(
+    (found, index) =>
+      readModelMillis(entries[index]?.at?.value) >
+      readModelMillis(entries[found]?.at?.value)
+        ? index
+        : found,
     ownIndexes[0] ?? -1
+  );
+  const entry = entries[latest];
+
+  return entry !== undefined && isCurrentModelEntry({ entry, model })
+    ? latest
+    : -1;
+}
+
+/**
+ * Whether an event counts as current, by the model alone: its `at` or the
+ * record's `generated.at` can't be read, or its `at` is at or after it.
+ */
+function isCurrentModelEntry(params: {
+  /** The event. @example `{ at, by, keyProperty: "", note: undefined }` */
+  entry: EntryModel;
+
+  /** The record's model. @example `fc.sample(RECORD_ARB, 1)[0]` */
+  model: RecordModel;
+}): boolean {
+  const { entry, model } = params;
+  const ownMillis = readModelMillis(entry.at?.value);
+  const generatedMillis = readModelMillis(findGeneratedEntry(model)?.at.value);
+
+  return (
+    ownMillis === Number.NEGATIVE_INFINITY ||
+    generatedMillis === Number.NEGATIVE_INFINITY ||
+    ownMillis >= generatedMillis
   );
 }
 
@@ -623,6 +635,29 @@ function isOwn(params: {
   return params.entry.by?.value === params.verifiedBy;
 }
 
+/** Whether `revokeRecord` takes an event out: a current one of the signer's. */
+function isRevoked(params: {
+  /** The event. @example `{ at, by, keyProperty: "", note: undefined }` */
+  entry: EntryModel;
+
+  /** The record's model. @example `fc.sample(RECORD_ARB, 1)[0]` */
+  model: RecordModel;
+}): boolean {
+  const { entry, model } = params;
+
+  return (
+    isOwn({ entry, verifiedBy: model.verifiedBy }) &&
+    isCurrentModelEntry(params)
+  );
+}
+
+/** Read a generated time as milliseconds, or -Infinity for any other text. */
+function readModelMillis(value: string | undefined): number {
+  return value !== undefined && OLD_ATS.includes(value)
+    ? DateTime.fromISO(value).toMillis()
+    : Number.NEGATIVE_INFINITY;
+}
+
 /** A `verified` layout the edits support. */
 function verifiedArb(verifiedBy: string): fc.Arbitrary<VerifiedModel> {
   const entry = entryArb(verifiedBy);
@@ -642,21 +677,13 @@ function verifiedArb(verifiedBy: string): fc.Arbitrary<VerifiedModel> {
       entries: fc.array(entry, { maxLength: 3, minLength: 1 }),
       kind: fc.constant("blockList" as const),
     }),
-
-    // Someone else's block mapping is refused, so only the signer's is here.
-    fc
-      .record({
-        entry,
-        hasTrailingComment: fc.boolean(),
-        isBlock: fc.boolean(),
-        isNextLine: fc.boolean(),
-        kind: fc.constant("entry" as const),
-      })
-      .map((model) =>
-        isOwn({ entry: model.entry, verifiedBy })
-          ? model
-          : { ...model, isBlock: false }
-      )
+    fc.record({
+      entry,
+      hasTrailingComment: fc.boolean(),
+      isBlock: fc.boolean(),
+      isNextLine: fc.boolean(),
+      kind: fc.constant("entry" as const),
+    })
   );
 }
 
@@ -746,13 +773,8 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
   const newEntry = { at: SIGNED_AT, by: model.verifiedBy.normalize("NFC") };
   const { layout } = model.verified;
 
-  const entries = readModelEntries(layout);
-
-  const objects = entries.map(toEntryObject);
-  const ownIndex = findRenewedIndex({
-    entries,
-    verifiedBy: model.verifiedBy,
-  });
+  const objects = readModelEntries(layout).map(toEntryObject);
+  const ownIndex = findRenewedIndex(model);
 
   if (ownIndex !== -1) {
     objects[ownIndex] = { ...objects[ownIndex], at: SIGNED_AT };
@@ -761,7 +783,7 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
   switch (layout.kind) {
     case "absent":
     case "null": {
-      meaning.verified = isBlockExpected(model) ? [newEntry] : newEntry;
+      meaning.verified = isListExpected(model) ? [newEntry] : newEntry;
       break;
     }
 
@@ -780,8 +802,8 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
 
 /**
  * Build the meaning a revoked record must have, from the model alone: the
- * signer's entries out, the field with them when none is left, and `draft`
- * for `stable`.
+ * signer's current entries out, their history kept, the field with them
+ * when none is left, and `draft` for `stable`.
  */
 function expectedRevokedMeaning(params: {
   /** Whether a sign-off of someone else's still counts. @example false */
@@ -801,7 +823,7 @@ function expectedRevokedMeaning(params: {
 
   const { layout } = model.verified;
   const kept = readModelEntries(layout)
-    .filter((entry) => !isOwn({ entry, verifiedBy: model.verifiedBy }))
+    .filter((entry) => !isRevoked({ entry, model }))
     .map(toEntryObject);
 
   if (layout.kind !== "entry" && kept.length > 0) {
@@ -820,21 +842,6 @@ function findGeneratedEntry(model: RecordModel): GeneratedModel | undefined {
   return field !== undefined && "by" in field.value ? field.value : undefined;
 }
 
-/**
- * Whether a new entry is written as a block mapping: asked for, or matching a
- * block `generated`, unless it goes in an inline list.
- */
-function isBlockExpected(model: RecordModel): boolean {
-  const { style, verified } = model;
-  const isMatched =
-    (style ?? "match") === "match" &&
-    findGeneratedEntry(model)?.isBlock === true;
-
-  return (
-    verified.layout.kind !== "flowList" && (style === "block" || isMatched)
-  );
-}
-
 /** Whether a sign-off of someone else's still counts in a revoked record. */
 function isHeldByOthers(params: {
   /** The revoked record. @example `"---\nstatus: stable\n---\n"` */
@@ -846,6 +853,19 @@ function isHeldByOthers(params: {
   const summary = readRecordSummary(params);
 
   return summary !== undefined && getTrustTier(summary) !== "unverified";
+}
+
+/**
+ * Whether a first entry, where `verified` is absent or null, goes in a `-`
+ * list rather than bare: asked for, or matching a block `generated`.
+ */
+function isListExpected(model: RecordModel): boolean {
+  const { style } = model;
+  const isMatched =
+    (style ?? "match") === "match" &&
+    findGeneratedEntry(model)?.isBlock === true;
+
+  return style === "block" || isMatched;
 }
 
 /** Whether `needle` appears in `haystack` in order, with gaps allowed. */
@@ -1221,37 +1241,37 @@ describe("verifyRecord over generated layouts", () => {
           })
         ).toBe(true);
 
-        // Then - a comment trailing someone else's entry stays above the new one
+        // Then - a comment trailing an inline entry stays above a new one
         const { layout } = model.verified;
+        const isNew = findRenewedIndex(model) === -1;
         const isAddedBelowComment =
           layout.kind === "entry" &&
           layout.hasTrailingComment &&
           !layout.isBlock &&
-          !isOwn({ entry: layout.entry, verifiedBy: model.verifiedBy });
+          isNew;
 
         expect(
           !isAddedBelowComment ||
             edited.indexOf(TRAILING_COMMENT) < edited.indexOf(SIGNED_AT)
         ).toBe(true);
 
-        // Then - a new entry double-quoted, laid out as the record and style say
-        const isNew =
-          findRenewedIndex({
-            entries: readModelEntries(layout),
-            verifiedBy: model.verifiedBy,
-          }) === -1;
-
+        // Then - the at double-quoted, and a new entry on one line
         const atLine =
           splitLines(edited).find((line) => line.includes(SIGNED_AT)) ?? "";
         const quote = '"';
 
         expect(
+          atLine.includes(`${quote}${SIGNED_AT}${quote}`) &&
+            !/["']$/u.test(
+              atLine.slice(0, atLine.indexOf(SIGNED_AT) - quote.length)
+            )
+        ).toBe(true);
+
+        expect(
           !isNew ||
-            (atLine.includes(`${quote}${SIGNED_AT}`) &&
-              !/["']$/u.test(
-                atLine.slice(0, atLine.indexOf(SIGNED_AT) - quote.length)
-              ) &&
-              atLine.includes("{") !== isBlockExpected(model))
+            atLine.includes(
+              `{ by: ${JSON.stringify(model.verifiedBy.normalize("NFC"))}, at: ${quote}${SIGNED_AT}${quote} }`
+            )
         ).toBe(true);
       }),
       RUN_OPTIONS
@@ -1399,29 +1419,29 @@ describe("verifyRecord over generated layouts", () => {
 });
 
 describe("revokeRecord over generated layouts", () => {
-  test("takes out exactly the signer's entries, from every allowed layout", () => {
+  test("takes out exactly the signer's current entries, from every allowed layout", () => {
     fc.assert(
       fc.property(RECORD_ARB, (model) => {
         // Given - a record rendered from the model
         const { lines, touchable, verifiedIndexes } = render(model);
         const text = `${lines.join("")}${BODY}`;
-        const hasOwn = readModelEntries(model.verified.layout).some((entry) =>
-          isOwn({ entry, verifiedBy: model.verifiedBy })
+        const hasRevocable = readModelEntries(model.verified.layout).some(
+          (entry) => isRevoked({ entry, model })
         );
 
         // When - revoking the signer's sign-off
         const result = revokeRecord({ text, verifiedBy: model.verifiedBy });
 
-        // Then - left alone without an entry of the signer's
+        // Then - left alone without a current entry of the signer's
         expect(result).toMatchObject(
-          hasOwn ? { isOk: true } : { isOk: false, kind: "noSignOff" }
+          hasRevocable ? { isOk: true } : { isOk: false, kind: "noSignOff" }
         );
 
-        if (!hasOwn) {
+        if (!hasRevocable) {
           return;
         }
 
-        // Then - edited to the meaning without the signer's entries
+        // Then - edited to the meaning without the signer's current entries
 
         const edited = result.isOk ? result.text : "";
 
@@ -1436,10 +1456,15 @@ describe("revokeRecord over generated layouts", () => {
           })
         );
 
+        // Then - no sign-off of the signer's left that covers the record
+        const summary = readRecordSummary({
+          text: edited,
+          verifiedBy: model.verifiedBy,
+        });
+
         expect(
-          readRecordSummary({ text: edited, verifiedBy: model.verifiedBy })
-            ?.verifiedAt
-        ).toBeUndefined();
+          summary === undefined ? "unverified" : getRecordState(summary)
+        ).not.toBe("verified");
 
         // Then - every line outside `status` and `verified` kept, break included
         const untouched = lines.filter(
@@ -1478,13 +1503,17 @@ describe("revokeRecord over generated layouts", () => {
           verifiedBy: model.verifiedBy,
         });
 
-        // Then - no sign-off of the signer's left, and every other entry kept
+        // Then - no current sign-off of the signer's left, and every other
+        // entry kept, the signer's history included
         expect(result).toMatchObject({ isOk: true });
 
-        // A sign-off turns someone else's lone entry into a list, which
-        // keeps that entry once the signer's goes.
+        /*
+         * A sign-off turns a lone entry into a list, which keeps that entry
+         * once the signer's goes. An entry the sign-off renewed was current,
+         * so it comes out with the new one.
+         */
         const kept = readModelEntries(model.verified.layout)
-          .filter((entry) => !isOwn({ entry, verifiedBy: model.verifiedBy }))
+          .filter((entry) => !isRevoked({ entry, model }))
           .map(toEntryObject);
         const revoked = result.isOk ? result.text : "";
         const isHeld = isHeldByOthers({

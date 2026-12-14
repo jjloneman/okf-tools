@@ -15,12 +15,8 @@
 import { isDeepStrictEqual } from "node:util";
 import { isMap, isScalar, stringify, type YAMLMap } from "yaml";
 
-import {
-  applyEdits,
-  type RecordVerification,
-  type TextEdit,
-  writeScalar,
-} from "./edit.ts";
+import type { RecordVerification } from "./edit.ts";
+
 import {
   findFenceProblem,
   type FrontmatterBlock,
@@ -45,6 +41,7 @@ import {
   readNodeEnd,
   type TextParams,
 } from "./shared.ts";
+import { applyEdits, type TextEdit, writeScalar } from "./text-edit.ts";
 import { REFUSAL_KINDS } from "./types.ts";
 import { readString } from "./values.ts";
 

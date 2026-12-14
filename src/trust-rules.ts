@@ -25,9 +25,9 @@ import {
 } from "./check-engine.ts";
 import { nameSources, readCitedSources } from "./cited-sources.ts";
 import {
-  isCurrentVerification,
   isGeneratedAhead,
   isHeldSignOff,
+  isStandingSignOff,
   isVerifiedAhead,
   readLatestByActor,
 } from "./frontmatter/read.ts";
@@ -161,14 +161,22 @@ export function readChangedAt(parsed: ParsedFile): unknown {
 }
 
 /**
- * Read each actor's latest `verified` event when it's current, as
- * `getTrustTier` counts them, in the order each actor first appears.
+ * Read each actor's latest `verified` event among those that count for
+ * okf-tools' checks, in the order each actor first appears.
+ *
+ * - An event counts as `isStandingSignOff` says: current as OKF v0.3 counts
+ *   one, and not ahead of the clock, which `T004` reports instead.
+ *
+ * - Every event is read, history included, so an actor whose latest event
+ *   is ahead of the clock still counts by an earlier one that's current.
  */
 export function readCurrentEvents(parsed: ParsedFile): TrustEvent[] {
   const generatedAt = readTimestamp(readChangedAt(parsed));
 
-  return readLatestByActor(readEvents(parsed).flatMap(readTrustEvent)).filter(
-    ({ at }) => isCurrentVerification({ at, generatedAt })
+  return readLatestByActor(
+    readEvents(parsed)
+      .flatMap(readTrustEvent)
+      .filter(({ at }) => isStandingSignOff({ at, generatedAt }))
   );
 }
 
@@ -213,9 +221,7 @@ function checkDraft(file: CheckedFile): RuleHit[] {
     const isOutdated =
       generatedAt !== undefined &&
       readTime(generatedAt).isValid &&
-      readLatestByActor(events).every(
-        ({ at }) => !isHeldSignOff({ at, generatedAt })
-      );
+      events.every(({ at }) => !isHeldSignOff({ at, generatedAt }));
 
     if (last === undefined || !isOutdated) {
       return [

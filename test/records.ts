@@ -49,7 +49,7 @@ export const OLD_STAMP = "{ by: claude-code/2.1.0, at: 2026-10-01T15:00:00Z }";
 
 /** Why the edits refuse `refusedRecord()`, after its path. */
 export const REFUSAL_REASON =
-  "`verified` is a nested mapping, not a list; edit the record by hand";
+  "`verified` holds a single value, not an entry or a list; edit the record by hand";
 
 /** A valid root `index.md`, declared v0.3. */
 export const ROOT_INDEX = '---\nokf_version: "0.3"\n---\n# KB\n';
@@ -103,16 +103,11 @@ export function record(frontmatter: readonly string[]): string {
 }
 
 /**
- * A fabricated draft of the given type whose `verified` is a nested mapping,
- * which the edits refuse.
+ * A fabricated draft of the given type whose `verified` holds a single
+ * value, which the edits refuse.
  */
 export function refusedRecord(type: string): string {
-  return record([
-    `type: ${type}`,
-    "status: draft",
-    "verified:",
-    "  by: human:someone",
-  ]);
+  return record([`type: ${type}`, "status: draft", "verified: human:someone"]);
 }
 
 /** A fabricated record signed off by `by` after it was generated. */

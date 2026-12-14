@@ -6,6 +6,9 @@
  *   parser reports, and the result is checked to mean the original without
  *   the signer's entries, and `draft` for `stable`, before it's returned.
  *
+ * - It takes out only the signer's events that still count, and keeps the
+ *   ones older than `generated.at` as the history OKF v0.3 keeps (§5.3).
+ *
  * - It never touches another signer's entry.
  *
  * - Nothing here touches the file system; the clock is read only through
@@ -14,13 +17,9 @@
 
 import { type Document, isMap, isScalar, isSeq, type YAMLSeq } from "yaml";
 
+import type { RecordVerification } from "./edit.ts";
+
 import { isSameActor } from "../actor.ts";
-import {
-  applyEdits,
-  type RecordVerification,
-  type TextEdit,
-  writeScalar,
-} from "./edit.ts";
 import { type FieldsPlan, parseRecord, removeLines } from "./fields.ts";
 import { type Entry, readEditableLayout, readEntries } from "./layout.ts";
 import { compareMeaning, findAmbiguity } from "./meaning.ts";
@@ -31,28 +30,49 @@ import {
   readContentEnd,
   readLineStart,
 } from "./position.ts";
-import { isHeldSignOff, readLatestByActor } from "./read.ts";
+import { isCurrentVerification, isHeldSignOff } from "./read.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
+  ENTRY_KEYS,
   type Frontmatter,
   FRONTMATTER_KEYS,
   isPlaced,
   isSignersBy,
   parseFrontmatter,
   type Placed,
+  readField,
   readNodeEnd,
+  readTime,
   resolveAlias,
   type TextParams,
 } from "./shared.ts";
+import { applyEdits, type TextEdit, writeScalar } from "./text-edit.ts";
 import { readTrustTimes } from "./trust-times.ts";
-import { RECORD_STATUSES, REFUSAL_KINDS } from "./types.ts";
-import { readString } from "./values.ts";
+import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
+import { readString, readTimestamp } from "./values.ts";
 
 /**
  * What starts the line a block list item's mapping starts on: its `-`, then
  * the mapping or a tag or anchor on its first key.
  */
 const LIST_ITEM_PREFIX = /^[ \t]*-[ \t]/u;
+
+/** One of the signer's `verified` events, as a revocation judges it. */
+export type OwnEvent = {
+  /**
+   * Its `at`, if it has one that's text.
+   *
+   * @example "2026-10-02T13:30:00Z"
+   */
+  at: Timestamp | undefined;
+
+  /**
+   * Whether `revokeRecord` would take it out.
+   *
+   * @example true
+   */
+  isRevocable: boolean;
+};
 
 /** The outcome of revoking a sign-off: the new text, or why there's none. */
 export type RecordRevocation =
@@ -97,9 +117,129 @@ export type RevokeRecordParams = {
   verifiedBy: string;
 };
 
+/** What `readOwnEvents` reads: the parse, and whose events. */
+type OwnEventsParams = {
+  /** The frontmatter, parsed. @example `parseFrontmatter("verified: …")` */
+  doc: Frontmatter;
+
+  /** Whose events to read. @example "human:jjloneman" */
+  verifiedBy: string;
+};
+
 /**
- * Take the signer's own sign-off out of a record: every `verified` entry
- * whose `by` is `verifiedBy`, and a `stable` status set back to `draft`.
+ * Plan the edits that take the signer's items out of a `verified` list that
+ * keeps someone else's.
+ *
+ * - An inline list is written again from the items it keeps, joined by
+ *   `, `, keeping any space inside its brackets.
+ *
+ * - A block list loses each of the signer's items with its whole line or
+ *   lines, so comments on lines of their own are kept.
+ */
+export function planItemRemoval(
+  params: {
+    /** The list's entries, in order. @example `readEntries(layout.verified)` */
+    entries: readonly Entry[];
+
+    /** The positions of the signer's entries. @example new Set([0]) */
+    ownIndexes: ReadonlySet<number>;
+
+    /** The `verified` list. @example `doc.get("verified", true)` */
+    sequence: Placed<YAMLSeq>;
+  } & TextParams
+): FieldsPlan {
+  const { entries, ownIndexes, sequence, text } = params;
+  const kept = entries.filter((_entry, index) => !ownIndexes.has(index));
+  const own = entries.filter((_entry, index) => ownIndexes.has(index));
+
+  if (sequence.flow === true) {
+    const [open, close] = sequence.range;
+    const inside = text.slice(open + 1, close - 1);
+    const before = inside.slice(
+      0,
+      inside.length - inside.replace(/^[ \t]*/u, "").length
+    );
+    const after = inside.slice(
+      findRunStart({ characters: BLANKS, index: inside.length, text: inside })
+    );
+    const items = kept
+      .map(({ node }) => text.slice(node.range[0], readNodeEnd(node)))
+      .join(", ");
+
+    return {
+      edits: [
+        { end: close - 1, start: open + 1, text: `${before}${items}${after}` },
+      ],
+      isOk: true,
+    };
+  }
+
+  const edits: TextEdit[] = [];
+
+  for (const { node } of own) {
+    const start = readLineStart({ index: node.range[0], text });
+
+    // A mapping that starts on the line after its `-` would leave the `-`
+    // behind, holding a null.
+    if (!LIST_ITEM_PREFIX.test(text.slice(start, node.range[0]))) {
+      return {
+        isOk: false,
+        reason: "a `verified` item doesn't start on its `-` line",
+      };
+    }
+
+    edits.push(removeLines({ from: start, text, to: readNodeEnd(node) }));
+  }
+
+  return { edits, isOk: true };
+}
+
+/**
+ * Read the signer's `verified` events, by meaning, aliases resolved, in any
+ * layout, each with whether `revokeRecord` would take it out.
+ *
+ * - `okf verify --revoke` reads them on `HEAD`'s copy, through
+ *   `staged-sign-offs.ts`, so a record left with only the signer's history
+ *   isn't taken for a revocation still to commit.
+ */
+export function readOwnEvents(params: OwnEventsParams): OwnEvent[] {
+  const { doc, verifiedBy } = params;
+  const { generatedAt } = readTrustTimes(doc);
+  const verified = readField({
+    doc,
+    key: FRONTMATTER_KEYS.verified,
+    map: doc.contents,
+  });
+  const entries: unknown[] = isSeq(verified) ? verified.items : [verified];
+
+  return entries.flatMap((item) => {
+    const entry = resolveAlias({ doc, node: item });
+
+    if (
+      !isMap(entry) ||
+      !isSignersBy({
+        by: readField({ doc, key: ENTRY_KEYS.by, map: entry }),
+        verifiedBy,
+      })
+    ) {
+      return [];
+    }
+
+    const at = readTimestamp(
+      readField({ doc, key: ENTRY_KEYS.at, map: entry })
+    );
+
+    return [{ at, isRevocable: isRevocable({ at, generatedAt }) }];
+  });
+}
+
+/**
+ * Take the signer's own sign-off out of a record: each of its `verified`
+ * events that still counts, and a `stable` status set back to `draft`.
+ *
+ * - An event counts when it's current as OKF v0.3 counts one, at or after
+ *   `generated.at` (§5.3), or can't be dated, with no `at` or one that can't
+ *   be read; older ones stay as history.
  *
  * - A `stable` status stays while another signer's sign-off still holds,
  *   as `okf verify` would set it again, and as `okf check`'s `T002`
@@ -111,8 +251,8 @@ export type RevokeRecordParams = {
  * - Another signer's entry is never touched, and a status other than
  *   `stable` is left as it is, as `okf touch --draft` leaves it.
  *
- * - A record with no entry of the signer's is refused as `noSignOff`, so the
- *   caller can report it and leave it alone.
+ * - A record with no such event of the signer's is refused as `noSignOff`,
+ *   so the caller can report it and leave it alone.
  *
  * - The same refusals as `verifyRecord`'s guard it: no frontmatter, YAML
  *   that isn't valid or whose meaning is ambiguous, a lone carriage return,
@@ -155,15 +295,30 @@ export function revokeRecord(params: RevokeRecordParams): RecordRevocation {
     return refuseNoSignOff(verifiedBy);
   }
 
+  const { generatedAt } = readTrustTimes(doc);
   const entries = readEntries(verified);
   const ownIndexes = new Set(
-    entries.flatMap(({ by }, index) =>
-      by !== undefined && isSignersBy({ by, verifiedBy }) ? [index] : []
+    entries.flatMap(({ at, by }, index) =>
+      by !== undefined &&
+      isSignersBy({ by, verifiedBy }) &&
+      isRevocable({ at: readTimestamp(at), generatedAt })
+        ? [index]
+        : []
     )
   );
 
   if (ownIndexes.size === 0) {
-    return refuseNoSignOff(verifiedBy);
+    const hasHistory = entries.some(
+      ({ by }) => by !== undefined && isSignersBy({ by, verifiedBy })
+    );
+
+    return hasHistory
+      ? {
+          isOk: false,
+          kind: "noSignOff",
+          reason: `no current sign-off by ${verifiedBy}; earlier ones stay as history`,
+        }
+      : refuseNoSignOff(verifiedBy);
   }
 
   // One entry on its own is the signer's here, so it goes with its field.
@@ -279,9 +434,34 @@ function buildIntended(params: {
 }
 
 /**
+ * Whether an event of the signer's is taken out by a revocation: current as
+ * OKF v0.3 counts one, or with no `at`, or one that can't be read, which
+ * `okf verify` would renew rather than keep.
+ */
+function isRevocable(params: {
+  /** The event's `at`, if it has one. @example "2026-10-02T13:30:00Z" */
+  at: Timestamp | undefined;
+
+  /**
+   * The record's `generated.at`, if it says.
+   *
+   * @example "2026-10-01T15:00:00Z"
+   */
+  generatedAt: Timestamp | undefined;
+}): boolean {
+  const { at, generatedAt } = params;
+
+  return (
+    at === undefined ||
+    !readTime(at).isValid ||
+    isCurrentVerification({ at, generatedAt })
+  );
+}
+
+/**
  * Whether someone other than the signer has a sign-off that keeps the record
- * `stable`: an actor's latest that `isHeldSignOff` holds, so `okf check`'s
- * `T002` never flags the record as a draft.
+ * `stable`: any of their events that `isHeldSignOff` holds, history read
+ * too, so `okf check`'s `T002` never flags the record as a draft.
  */
 function isSignedOffByOthers(params: {
   /** The frontmatter, parsed. @example `parseFrontmatter("status: stable")` */
@@ -293,79 +473,11 @@ function isSignedOffByOthers(params: {
   const { doc, verifiedBy } = params;
   const { generatedAt, verifications } = readTrustTimes(doc);
 
-  return readLatestByActor(
-    verifications.filter(
-      ({ by }) => !isSameActor({ actor: by, other: verifiedBy })
-    )
-  ).some(({ at }) => isHeldSignOff({ at, generatedAt }));
-}
-
-/**
- * Plan the edits that take the signer's items out of a `verified` list that
- * keeps someone else's.
- *
- * - An inline list is written again from the items it keeps, joined by
- *   `, `, keeping any space inside its brackets.
- *
- * - A block list loses each of the signer's items with its whole line or
- *   lines, so comments on lines of their own are kept.
- */
-function planItemRemoval(
-  params: {
-    /** The list's entries, in order. @example `readEntries(layout.verified)` */
-    entries: readonly Entry[];
-
-    /** The positions of the signer's entries. @example new Set([0]) */
-    ownIndexes: ReadonlySet<number>;
-
-    /** The `verified` list. @example `doc.get("verified", true)` */
-    sequence: Placed<YAMLSeq>;
-  } & TextParams
-): FieldsPlan {
-  const { entries, ownIndexes, sequence, text } = params;
-  const kept = entries.filter((_entry, index) => !ownIndexes.has(index));
-  const own = entries.filter((_entry, index) => ownIndexes.has(index));
-
-  if (sequence.flow === true) {
-    const [open, close] = sequence.range;
-    const inside = text.slice(open + 1, close - 1);
-    const before = inside.slice(
-      0,
-      inside.length - inside.replace(/^[ \t]*/u, "").length
-    );
-    const after = inside.slice(
-      findRunStart({ characters: BLANKS, index: inside.length, text: inside })
-    );
-    const items = kept
-      .map(({ node }) => text.slice(node.range[0], readNodeEnd(node)))
-      .join(", ");
-
-    return {
-      edits: [
-        { end: close - 1, start: open + 1, text: `${before}${items}${after}` },
-      ],
-      isOk: true,
-    };
-  }
-
-  const edits: TextEdit[] = [];
-
-  for (const { node } of own) {
-    const start = readLineStart({ index: node.range[0], text });
-
-    // A mapping that starts on the line after its `-` would leave the `-`
-    // behind, holding a null.
-    if (!LIST_ITEM_PREFIX.test(text.slice(start, node.range[0]))) {
-      return {
-        isOk: false,
-        reason: "a `verified` item doesn't start on its `-` line",
-      };
-    }
-
-    edits.push(removeLines({ from: start, text, to: readNodeEnd(node) }));
-  }
-
-  return { edits, isOk: true };
+  return verifications.some(
+    ({ at, by }) =>
+      !isSameActor({ actor: by, other: verifiedBy }) &&
+      isHeldSignOff({ at, generatedAt })
+  );
 }
 
 /**

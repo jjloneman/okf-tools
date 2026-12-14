@@ -28,7 +28,8 @@ describe("checkMeaning", () => {
       ...VERIFY_OPTIONS,
       doc,
       editedDoc,
-      isBlock: false,
+      isList: false,
+      shouldAppend: true,
     });
 
     // Then - the difference named
@@ -50,7 +51,8 @@ describe("checkMeaning", () => {
       ...VERIFY_OPTIONS,
       doc,
       editedDoc,
-      isBlock: false,
+      isList: false,
+      shouldAppend: true,
     });
 
     // Then - the difference named, though failsafe reads both as ""
@@ -69,7 +71,8 @@ describe("checkMeaning", () => {
       ...VERIFY_OPTIONS,
       doc,
       editedDoc,
-      isBlock: false,
+      isList: false,
+      shouldAppend: true,
     });
 
     // Then - the broken YAML named, before any comparison

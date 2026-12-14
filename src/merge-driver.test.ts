@@ -444,7 +444,8 @@ describe("runMergeDriver", () => {
     // When - merging
     const { code, merged } = merge({ base: BASE, ours, theirs });
 
-    // Then - our sign-off kept, set back to draft, and re-stamped with why
+    // Then - both sign-offs kept as history, ours as written and theirs after
+    // it, set back to draft, and re-stamped with why
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(merged).toBe(
@@ -454,7 +455,9 @@ describe("runMergeDriver", () => {
         "title: Title",
         "status: draft",
         `generated: { by: "${BY}", at: "${AT}" }`,
-        "verified: { by: human:a, at: 2026-10-02T00:00:00Z }",
+        "verified:",
+        "  - { by: human:a, at: 2026-10-02T00:00:00Z }",
+        '  - { by: "human:b", at: "2026-10-03T00:00:00Z" }',
         `x-okf-restamp-reason: ${MERGE_REASON}`,
         "---",
         ...BODY,
@@ -684,6 +687,32 @@ describe("runMergeDriver", () => {
       ]);
     }
   );
+
+  test("leaves git's markers when a sign-off holds a comment", () => {
+    // Given - conflicting sign-offs, theirs with a comment after it
+    const ours = signOff({
+      at: "2026-10-02T00:00:00Z",
+      by: "human:a",
+      text: BASE,
+    });
+    const theirs = signOff({
+      at: "2026-10-03T00:00:00Z",
+      by: "human:b",
+      text: BASE,
+    }).replace("2026-10-03T00:00:00Z }", "2026-10-03T00:00:00Z } # checked");
+
+    // When - merging
+    const { code, merged } = merge({ base: BASE, ours, theirs });
+
+    // Then - git's markers, and why, since the comment can't be carried
+    // across
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(merged).toContain("<<<<<<< HEAD\n");
+
+    expect(errors).toStrictEqual([
+      "Left conflict markers in docs/decisions/a.md: its `verified` events can't be merged one by one, since a version's `verified` holds a comment, an anchor, an alias or a tag.",
+    ]);
+  });
 
   test("leaves git's markers on a version that isn't UTF-8", () => {
     // Given - conflicting edits, and a version that isn't text

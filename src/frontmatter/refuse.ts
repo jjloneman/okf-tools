@@ -29,7 +29,7 @@ export type LayoutRefusal = {
   /**
    * Why the edit was refused, in words, ending with what to do instead.
    *
-   * @example "`verified` is a nested mapping; edit the record by hand"
+   * @example "`verified` holds a single value; edit the record by hand"
    */
   reason: string;
 };
@@ -46,7 +46,7 @@ export function refuseLayout(params: {
   /**
    * What about the layout is refused.
    *
-   * @example "`verified` is a nested mapping"
+   * @example "`verified` holds a single value"
    */
   problem: string;
 }): LayoutRefusal {

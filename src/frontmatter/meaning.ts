@@ -62,15 +62,23 @@ export type CheckMeaningParams = {
 /** What `createEntry` needs: who signs, and when. */
 export type FormatEntryParams = Pick<VerifyRecordParams, "at" | "verifiedBy">;
 
-/** What `addIntendedEntry` needs: the parse, who, when, and the entry's form. */
+/** What `addIntendedEntry` needs: the parse, who, when, and how. */
 type AddIntendedEntryParams = {
   /**
-   * Whether a new entry is a block mapping, which a `verified` that's absent
-   * or null gets as a one-item list rather than bare.
+   * Whether a first event goes in a one-item list, rather than bare, when
+   * `verified` is absent or null.
    *
    * @example false
    */
-  isBlock: boolean;
+  isList: boolean;
+
+  /**
+   * Whether a new event is appended, rather than the signer's latest
+   * renewed, as `planVerifiedEdit` chose.
+   *
+   * @example true
+   */
+  shouldAppend: boolean;
 } & Pick<FindOwnEntryParams, "doc"> &
   Pick<VerifyRecordParams, "at" | "verifiedBy">;
 
@@ -86,7 +94,8 @@ type ReadKeyMeaningParams = {
 
 /**
  * Check that the edited frontmatter means exactly what the edits intend: the
- * original, with a draft made stable and the signer's entry added or renewed.
+ * original, with a draft made stable and the signer's event appended or
+ * renewed, every other event kept.
  *
  * - Exported for its own tests: no edit `verifyRecord` plans today reaches the
  *   mismatch, so it's checked directly.
@@ -94,7 +103,7 @@ type ReadKeyMeaningParams = {
  * @returns why the edit is refused, or `undefined` when it means what's meant.
  */
 export function checkMeaning(params: CheckMeaningParams): string | undefined {
-  const { at, doc, editedDoc, isBlock, verifiedBy } = params;
+  const { doc, editedDoc } = params;
   const intended = doc.clone();
   const status = intended.get(FRONTMATTER_KEYS.status, true);
 
@@ -102,7 +111,7 @@ export function checkMeaning(params: CheckMeaningParams): string | undefined {
     status.value = RECORD_STATUSES.stable;
   }
 
-  addIntendedEntry({ at, doc: intended, isBlock, verifiedBy });
+  addIntendedEntry({ ...params, doc: intended });
 
   return compareMeaning({ editedDoc, intended });
 }
@@ -210,14 +219,17 @@ export function toQuoted(text: string): Scalar {
 }
 
 /**
- * Add or renew the signer's entry in a parsed copy of the frontmatter, as the
- * meaning check expects to find it.
+ * Append or renew the signer's event in a parsed copy of the frontmatter, as
+ * the meaning check expects to find it.
+ *
+ * - A renewal finds the signer's latest event with `findOwnEntry`, which
+ *   picks it as the edit does, so a disagreement only refuses.
  */
 function addIntendedEntry(params: AddIntendedEntryParams): void {
-  const { at, doc, isBlock, verifiedBy } = params;
+  const { at, doc, isList, shouldAppend, verifiedBy } = params;
   const ownEntry = findOwnEntry({ doc, verifiedBy });
 
-  if (ownEntry !== undefined) {
+  if (!shouldAppend && ownEntry !== undefined) {
     const atNode = ownEntry.get(ENTRY_KEYS.at, true);
 
     if (isScalar(atNode)) {
@@ -241,7 +253,7 @@ function addIntendedEntry(params: AddIntendedEntryParams): void {
     const list = new YAMLSeq();
 
     list.items = [entry];
-    doc.set(FRONTMATTER_KEYS.verified, isBlock ? list : entry);
+    doc.set(FRONTMATTER_KEYS.verified, isList ? list : entry);
   } else {
     const list = new YAMLSeq();
 
