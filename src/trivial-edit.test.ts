@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { maskCode } from "./markdown.ts";
+import { listTargets } from "./migrate-paths.ts";
 import {
   isTrivialEdit,
   isTrivialRecordEdit,
@@ -108,6 +110,51 @@ describe("isTrivialEdit", () => {
       after: "```ts\nrun();   \n```\n",
       before: "```ts\nrun();\n```\n",
       description: "trailing whitespace in fenced code",
+    },
+    {
+      after: "- a\n\n      code\n",
+      before: "-   a\n\n        code\n",
+      description: "indented code in a list item re-indented with it",
+    },
+    {
+      after: "- a\n\n      code\n",
+      before: "- a\n\n\t  code\n",
+      description: "a tab across a list item's indentation made spaces",
+    },
+    {
+      after: "- a\n  - b more b\n",
+      before: "- a\n  - b\n    more b\n",
+      description: "a nested item's continuation line re-wrapped",
+    },
+    {
+      after: "Text more\n",
+      before: "Text\n    more\n",
+      description: "an indented line inside a paragraph re-wrapped",
+    },
+    {
+      after: "`x`\nfoo\n",
+      before: "`x`\n    foo\n",
+      description: "an indented line after a line of inline code",
+    },
+    {
+      after: "- a\n\n  ```\n  x\n  ```\n\n    see [l](sub/a.md)\n",
+      before: "- a\n\n  ```\n  x\n  ```\n\n    see [l](a.md)\n",
+      description: "a link repaired in a list item after fenced code",
+    },
+    {
+      after: "<!-- c -->\n[a]: sub/a.md\n",
+      before: "<!-- c -->\n[a]: a.md\n",
+      description: "a definition after an HTML comment repaired",
+    },
+    {
+      after: '[a]: a.md\n  "T"\n[b]: sub/b.md\n',
+      before: '[a]: a.md\n  "T"\n[b]: b.md\n',
+      description: "a definition after one titled on its next line",
+    },
+    {
+      after: "Some text\n\n[a]: y.md\n",
+      before: "Some text\n\n[a]: x.md\n",
+      description: "a definition after a blank line repaired",
     },
   ])("says yes for $description", ({ after, before }) => {
     // Given - two bodies that differ only by a trivial edit
@@ -220,6 +267,46 @@ describe("isTrivialEdit", () => {
       before: "a\uE000 b\n",
       description: "whitespace in text that holds the code mark",
     },
+    {
+      after: "Text\n\n    if a:\n    y()\n",
+      before: "Text\n\n    if a:\n        y()\n",
+      description: "indentation in indented code",
+    },
+    {
+      after: "    a\n",
+      before: "    *a*\n",
+      description: "markup in indented code",
+    },
+    {
+      after: "    [a](sub/a.md)\n",
+      before: "    [a](a.md)\n",
+      description: "a link-shaped text in indented code",
+    },
+    {
+      after: "    a\n    b\n",
+      before: "    a\n\n    b\n",
+      description: "a blank line inside indented code",
+    },
+    {
+      after: "- a\n\n      x\n      y\n",
+      before: "- a\n\n      x\n        y\n",
+      description: "indentation in a list item's indented code",
+    },
+    {
+      after: "Make:\n\n    all:\n        cc x.c\n",
+      before: "Make:\n\n    all:\n    \tcc x.c\n",
+      description: "a tab turned into spaces inside indented code",
+    },
+    {
+      after: "-     code\n      more  x\n",
+      before: "-     code\n      more\n x\n",
+      description: "code in a list item that opens with it",
+    },
+    {
+      after: "[^1]: A note.\n[a]: y.md\n",
+      before: "[^1]: A note.\n[a]: x.md\n",
+      description: "a definition-shaped line after a footnote",
+    },
   ])("says no for $description", ({ after, before }) => {
     // Given - two bodies with a meaningful difference
 
@@ -269,6 +356,17 @@ describe("normalizeBody", () => {
     expect(normalized).toBe("Run it:\n```sh\n  okf check\n```\nThen stop.");
   });
 
+  test("keeps indented code past its list item's content", () => {
+    // Given - a list item holding indented code
+    const body = "- Run:\n\n      okf check\n\nDone.\n";
+
+    // When - normalizing it
+    const normalized = normalizeBody(body);
+
+    // Then - the code keeps the columns past the item's content
+    expect(normalized).toBe("- Run:\n    okf check\nDone.");
+  });
+
   test("reads an empty body as empty", () => {
     // Given - no body
 
@@ -277,5 +375,59 @@ describe("normalizeBody", () => {
 
     // Then - nothing is left
     expect(normalized).toBe("");
+  });
+});
+
+describe("isTrivialEdit, after every rewrite listTargets finds", () => {
+  /*
+   * Bodies that hold link targets beside text that only looks like one, so
+   * each target `okf mv` and `okf migrate` rewrite must read as a repair.
+   *
+   * - Each is tried with LF and CRLF line endings.
+   */
+  const CORPUS = [
+    "See [a](a.md) and ![c](c.png).\n",
+    "See [a][a].\n\n[a]: a.md\n[b]: <b c.md> 'B'\n",
+    "Some text\n[a]: a.md\n\n[b]: b.md\n",
+    "- a\n\n      [x](x.md)\n\n  [y](y.md)\n",
+    "<!-- c -->\n[a]: a.md\n",
+    '[a]: a.md\n  "T"\n[b]: b.md\n',
+    "# H\n[a]: a.md\n---\n[b]: b.md\n",
+    "- a\n\n  ```\n  [x](x.md)\n  ```\n\n    see [l](a.md)\n",
+    "[^1]: A note.\n[a]: a.md\n\n[b]: b.md\n",
+    "> quote\n[a]: a.md\n>\n[b]: b.md\n",
+    "-\tfoo\n\n    bar [b](b.md)\n",
+    "Text\n    # Not a heading\n[a]: a.md\n\n[b]: b.md\n",
+    "- [a]: a.md\n  [b]: b.md\n",
+    '[a]: a.md "T \\"q\\""\n[b]: b.md\n',
+    "1. First\n   - sub\n2. Second\n\n       [x](x.md)\n\n   [y](y.md)\n",
+  ];
+
+  test.each(
+    CORPUS.flatMap((body) => [
+      { body, description: JSON.stringify(body) },
+      {
+        body: body.replaceAll("\n", "\r\n"),
+        description: `${JSON.stringify(body)} with CRLF`,
+      },
+    ])
+  )("reads $description as trivial", ({ body }) => {
+    // Given - every target rewritten, longer and angled, back to front
+    const targets = listTargets({ body, masked: maskCode(body) });
+    let after = body;
+
+    for (const { start, target } of targets.sort((a, b) => b.start - a.start)) {
+      const inner = target.replace(/^<(?<path>.*)>$/u, "$<path>");
+      const end = start + target.length;
+
+      after = `${after.slice(0, start)}<moved/${inner}>${after.slice(end)}`;
+    }
+
+    // When - comparing the two
+    const isTrivial = isTrivialEdit({ after, before: body });
+
+    // Then - the rewrites read as link repair
+    expect(after).not.toBe(body);
+    expect(isTrivial).toBe(true);
   });
 });

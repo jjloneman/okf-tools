@@ -130,9 +130,10 @@ function linkArb(target: string): fc.Arbitrary<Piece[]> {
         return [{ kind: "kept", text: `\n\`\`\`\n[F](${written})\n\`\`\`\n` }];
       }
 
+      // A definition can't interrupt the prose before it (CommonMark §4.7).
       if (form === "reference") {
         return [
-          { kind: "kept", text: `\n[r]: ${open}` },
+          { kind: "kept", text: `\n\n[r]: ${open}` },
           { closer: isAngled ? ">" : "\n", kind: "path", suffix, target },
           { kind: "kept", text: isAngled ? ">\n" : "\n" },
         ];

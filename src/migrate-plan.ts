@@ -374,7 +374,10 @@ function planRecord(
     }
   }
 
-  for (const { start, target } of listTargets(masked)) {
+  for (const { start, target } of listTargets({
+    body: text.slice(bodyStart),
+    masked,
+  })) {
     const isAngled = target.startsWith("<");
     const inner = isAngled ? target.slice(1, -1) : target;
     const { suffix, value } = splitSuffix(inner);

@@ -98,7 +98,8 @@ const REFERENCE_TARGET = new RegExp(
 
 /**
  * Find each link reference definition's target in a text, as written, `<…>`
- * included, and where it starts; `okf migrate` and `okf mv` rewrite them.
+ * included, and where it starts; `listTargets` keeps those that start a
+ * block, which `okf migrate` and `okf mv` rewrite.
  *
  * @param text - The masked text to search.
  */
