@@ -1,10 +1,10 @@
-import { chmodSync } from "node:fs";
+import { chmodSync, linkSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { DISK_SPELLING, isRoot, useTestRepo } from "#test/repo";
 
-import { makeExactProbe } from "./exact-paths.ts";
+import { makeExactProbe, makeSameFileProbe } from "./exact-paths.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -90,4 +90,69 @@ describe("makeExactProbe", () => {
     // Then - the first listing stands, so the new name isn't in it
     expect(doesExist("docs/b.md")).toBe(false);
   });
+});
+
+describe("makeSameFileProbe", () => {
+  test.each([
+    { description: "the file itself", isSame: true, otherPath: "docs/a.md" },
+    { description: "another file", isSame: false, otherPath: "docs/b.md" },
+    { description: "a missing path", isSame: false, otherPath: "docs/c.md" },
+    { description: "a symlink to it", isSame: false, otherPath: "docs/l.md" },
+    { description: "a hard link to it", isSame: true, otherPath: "docs/h.md" },
+  ])("finds $description: $isSame", ({ isSame, otherPath }) => {
+    // Given - a file, another one, and a symlink and a hard link to the first
+    repo.write("docs/a.md", "A\n");
+    repo.write("docs/b.md", "B\n");
+    symlinkSync("a.md", path.join(repo.root, "docs/l.md"));
+
+    linkSync(
+      path.join(repo.root, "docs/a.md"),
+      path.join(repo.root, "docs/h.md")
+    );
+
+    // When - probing a path against the first
+    const isSameFile = makeSameFileProbe({
+      filePath: "docs/a.md",
+      repoRoot: repo.root,
+    });
+
+    // Then - only the same file on disk, by lstat, is found
+    expect(isSameFile(otherPath)).toBe(isSame);
+  });
+
+  test.skipIf(!DISK_SPELLING.isNormalizationInsensitive)(
+    "finds the file by its name in another Unicode form",
+    () => {
+      // Given - a file with a composed name
+      repo.write("docs/café.md", "");
+
+      // When - probing its decomposed spelling
+      const isSameFile = makeSameFileProbe({
+        filePath: "docs/café.md",
+        repoRoot: repo.root,
+      });
+
+      // Then - the disk finds it as the same file
+      expect(isSameFile("docs/café.md")).toBe(true);
+    }
+  );
+
+  test.skipIf(DISK_SPELLING.isNormalizationInsensitive)(
+    "finds a name in another Unicode form as another file",
+    () => {
+      // Given - a composed name and its decomposed twin, which a disk that
+      // keeps the forms apart holds as two files
+      repo.write("docs/café.md", "");
+      repo.write("docs/café.md", "");
+
+      // When - probing the twin against the composed one
+      const isSameFile = makeSameFileProbe({
+        filePath: "docs/café.md",
+        repoRoot: repo.root,
+      });
+
+      // Then - it's another file
+      expect(isSameFile("docs/café.md")).toBe(false);
+    }
+  );
 });

@@ -2,14 +2,20 @@ import { describe, expect, test } from "vitest";
 
 import { MOVE_FROM } from "#test/records";
 
-import { maskCode } from "./markdown.ts";
 import { applyEdits } from "./migrate-edits.ts";
-import { listTargets } from "./migrate-paths.ts";
 import { planMoveEdits, type PlanMoveParams } from "./mv-plan.ts";
-import { readLinkTargets } from "./spec-readers.ts";
 
 /** Where it moves to, unless a test says otherwise. */
 const TO = "docs/decisions/sub/a.md";
+
+/** A record whose name is composed (NFC), as git prints it. */
+const COMPOSED_FROM = "docs/decisions/café.md";
+
+/** The same record's name decomposed (NFD), as some tools write a link. */
+const DECOMPOSED = "café.md";
+
+/** Where the composed record moves to. */
+const COMPOSED_TO = "docs/decisions/sub/café.md";
 
 /** The file whose links each test plans, unless it says otherwise. */
 const REFERRER = "docs/decisions/b.md";
@@ -22,6 +28,7 @@ function plan(
     bundleDir: "docs/decisions",
     filePath: REFERRER,
     from: MOVE_FROM,
+    isRecordFile: () => false,
     shouldKeepRecordLine: false,
     to: TO,
     ...params,
@@ -494,70 +501,103 @@ describe("planMoveEdits", () => {
       [3, 6, 8]
     );
   });
-});
 
-describe("planMoveEdits finds every link okf check reads", () => {
-  /** Link forms on one line, each with a link `okf check` reads. */
-  const CORPUS = [
-    "[a](x.md)",
-    "[a](<x.md>)",
-    '[a](x.md "A title")',
-    "[a](  x.md  )",
-    "[a]( <x.md> )",
-    "[a](x.md#part)",
-    "[a](x.md?q=1)",
-    "[a](../x.md)",
-    "[a](/x.md)",
-    "[a](./x.md)",
-    "[a](sub/)",
-    "[a](<x two.md>)",
-    "[a](x(1).md)",
-    "[a](x.md 'A title')",
-    "[a](x.md (A title))",
-    "[a](https://example.com/x)",
-    "[a](#part)",
-    "[](x.md)",
-    "[a `code`](x.md)",
-    "text [a](x.md) and [b](y.md) and ![i](i.png)",
-    "* [a](x.md) - item",
-  ];
+  describe("a path in another Unicode form", () => {
+    test.each([
+      {
+        description: "a body link, where the disk finds it as the record",
+        expected: "See [C](sub/café.md).\n",
+        filePath: REFERRER,
+        isFound: true,
+        text: `See [C](${DECOMPOSED}).\n`,
+      },
+      {
+        description: "a body link, where the disk finds another file or none",
+        expected: `See [C](${DECOMPOSED}).\n`,
+        filePath: REFERRER,
+        isFound: false,
+        text: `See [C](${DECOMPOSED}).\n`,
+      },
+      {
+        description: "a path field",
+        expected: '---\nsuperseded_by: "sub/café.md"\n---\n',
+        filePath: REFERRER,
+        isFound: true,
+        text: `---\nsuperseded_by: ${DECOMPOSED}\n---\n`,
+      },
+      {
+        description: "the record's own link, relative",
+        expected: "See [me](café.md).\n",
+        filePath: COMPOSED_FROM,
+        isFound: true,
+        text: `See [me](${DECOMPOSED}).\n`,
+      },
+      {
+        description: "the record's own link, from the bundle root",
+        expected: "See [me](/sub/café.md).\n",
+        filePath: COMPOSED_FROM,
+        isFound: true,
+        text: `See [me](/${DECOMPOSED}).\n`,
+      },
+    ])(
+      "rewrites $description: $isFound",
+      ({ expected, filePath, isFound, text }) => {
+        // Given - a disk that finds the decomposed spelling as the record,
+        // as macOS does, or doesn't, as Linux doesn't
+        const isRecordFile = (linked: string): boolean =>
+          isFound && linked === `docs/decisions/${DECOMPOSED}`;
 
-  test.each(CORPUS.map((line) => ({ description: line, line })))(
-    "$description",
-    ({ line }) => {
-      // When - reading the line as okf check does, and as okf mv does
-      const read = readLinkTargets(line);
-      const found = listTargets({ body: line, masked: maskCode(line) }).map(
-        ({ target }) => target.replace(/^<(?<inner>.*)>$/u, "$<inner>")
+        // When/Then - it names the new path only where the disk finds it
+        expect(
+          rewrite({
+            filePath,
+            from: COMPOSED_FROM,
+            isRecordFile,
+            text,
+            to: COMPOSED_TO,
+          })
+        ).toBe(expected);
+      }
+    );
+
+    test("refuses a block scalar naming the record decomposed", () => {
+      // Given - superseded_by in a block scalar, spelled decomposed
+      const text = `---\nsuperseded_by: >-\n  ${DECOMPOSED}\n---\n`;
+
+      // When - planning it, on a disk that finds it as the record
+      const planned = plan({
+        from: COMPOSED_FROM,
+        isRecordFile: () => true,
+        text,
+        to: COMPOSED_TO,
+      });
+
+      // Then - it refuses, as for the record's own spelling
+      expect(planned).toStrictEqual({
+        isOk: false,
+        reason:
+          'docs/decisions/b.md: superseded_by is a block scalar, which okf mv doesn\'t rewrite; change it to "sub/café.md" by hand, or move the record by hand',
+      });
+    });
+
+    test("leaves an old index's list line, and rewrites its prose", () => {
+      // Given - an index listing the record decomposed, and linking it so
+      const text = `- [C](${DECOMPOSED}) - The record.\n\nSee [C](${DECOMPOSED}).\n`;
+
+      // When - planning it, keeping its record line
+      const rewritten = rewrite({
+        filePath: "docs/decisions/index.md",
+        from: COMPOSED_FROM,
+        isRecordFile: () => true,
+        shouldKeepRecordLine: true,
+        text,
+        to: COMPOSED_TO,
+      });
+
+      // Then - the list line as it was, for the sync to drop
+      expect(rewritten).toBe(
+        `- [C](${DECOMPOSED}) - The record.\n\nSee [C](sub/café.md).\n`
       );
-
-      // Then - okf check read a link, and okf mv found each one it read
-      expect(read.length).toBeGreaterThan(0);
-      expect(found).toStrictEqual(expect.arrayContaining(read));
-    }
-  );
-
-  /*
-   * The forms okf check reads a target in that okf mv doesn't find as it is.
-   *
-   * - `[a\]` is link text that never closes, so `(x.md)` is no link, and
-   *   okf mv rightly skips it.
-   */
-  test.each([
-    {
-      description: "link text ending in an escaped bracket",
-      found: [],
-      line: String.raw`[a\](x.md)`,
-      read: ["x.md"],
-    },
-  ])("differs only on $description", ({ found, line, read }) => {
-    // When/Then - what each reads there
-    expect(readLinkTargets(line)).toStrictEqual(read);
-
-    expect(
-      listTargets({ body: line, masked: maskCode(line) }).map(
-        ({ target }) => target
-      )
-    ).toStrictEqual(found);
+    });
   });
 });

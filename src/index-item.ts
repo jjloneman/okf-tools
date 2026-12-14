@@ -127,6 +127,38 @@ const BLOCK_START =
   /^[\t ]*(?:(?:[*+-]|\d{1,9}[.)])(?:[\t ]|$)|#{1,6}(?:[\t ]|$)|>|<!--)/u;
 
 /**
+ * Whether a link's path names a file: spelled as the file's path, or by
+ * `toPathKey` where the disk finds the link's own spelling as the file.
+ *
+ * - §6 says nothing of Unicode forms, so another form names the file only
+ *   where the disk resolves it to that file, as macOS does; a disk that
+ *   keeps both forms apart, as Linux does, has no such file, or another one.
+ */
+export function doesNamePath(params: {
+  /**
+   * Whether the disk finds a path from the repo root, spelled as given, as
+   * the file: `okf index` asks only that it's on disk, and `okf mv` that
+   * it's the moved record's own file.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
+  doesFind: (filePath: string) => boolean;
+
+  /** The file's path from the repo root. @example "docs/café.md" */
+  filePath: string;
+
+  /** The path the link names, from the repo root. @example "docs/a.md" */
+  linkedPath: string;
+}): boolean {
+  const { doesFind, filePath, linkedPath } = params;
+
+  return (
+    linkedPath === filePath ||
+    (toPathKey(linkedPath) === toPathKey(filePath) && doesFind(linkedPath))
+  );
+}
+
+/**
  * Join a record line and the lines it wraps onto as one line, each wrap a
  * single space, so a wrapped line reads as the line it would be unwrapped.
  */
@@ -349,11 +381,8 @@ export function toBareTarget(target: string): string {
 
 /**
  * Find the record a link names: by its path as spelled, or else by
- * `toPathKey`, but only where the disk finds the link's own spelling.
- *
- * - §6 says nothing of Unicode forms, so another form names the record only
- *   where the disk resolves it to the record's file, as macOS does; a disk
- *   that keeps both forms apart, as Linux does, has no such file.
+ * `toPathKey`, but only where the disk finds the link's own spelling, as
+ * `doesNamePath` reads it.
  */
 function findRecord(params: {
   /**
@@ -370,15 +399,13 @@ function findRecord(params: {
   lookup: RecordLookup;
 }): IndexRecord | undefined {
   const { doesExist, linkedPath, lookup } = params;
-  const exact = lookup.byPath.get(linkedPath);
+  const record =
+    lookup.byPath.get(linkedPath) ?? lookup.byKey.get(toPathKey(linkedPath));
 
-  if (exact !== undefined) {
-    return exact;
-  }
-
-  const record = lookup.byKey.get(toPathKey(linkedPath));
-
-  return record !== undefined && doesExist(linkedPath) ? record : undefined;
+  return record !== undefined &&
+    doesNamePath({ doesFind: doesExist, filePath: record.path, linkedPath })
+    ? record
+    : undefined;
 }
 
 /**

@@ -13,6 +13,9 @@ tags:
   - okf-mv
   - paths
 sources:
+  - id: exact-paths
+    resource: ../../src/exact-paths.ts
+    title: src/exact-paths.ts, whether the disk finds a spelling as a file
   - id: mv
     resource: ../../src/mv.ts
     title: src/mv.ts, the okf mv command
@@ -28,7 +31,7 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:47:10Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
@@ -50,6 +53,10 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - **It rewrites every link to the record in every Markdown file in the bundles**, records, indexes and `log.md` alike: inline links and images, link reference definitions, and each frontmatter path field, such as `superseded_by` and a `sources` `resource`.[^mv-plan]
   - Each is resolved to a path in the repo, from its file's folder, or from the bundle root with a leading `/`, so a link from another bundle is followed too, and written anew in the same form, keeping a `#fragment`, angle brackets, a leading `./` and a trailing `/`, and percent-encoding a character a link can't hold, a space inside angle brackets included (§6, [#385]).
   - When the record changes folders, its own relative links and path fields are rewritten to name the same files from its new folder, including those that leave the bundle, such as a `sources` path to the code, and those that climb out of the repo ([#385]).
+  - A link or path field spelling the record's path in another Unicode form, such as a decomposed `café.md`, names the record only where the disk finds that spelling as the record's own file, the same device and inode by `lstat`, as macOS does, and is rewritten to the new path like any other ([#412]).[^mv-plan][^exact-paths]
+    - §6 says nothing of Unicode forms, so another form is the record only where the disk makes it one: a disk that keeps the forms apart, as Linux does, finds another file there, or none, and the link is left alone.
+    - It asks more than `okf index` asks of a record line, that the disk finds the spelling at all (see [How okf index keeps an index.md in step with its records](index-sync.md)), since a move rewrites the link, and a link to another file must keep naming that file.
+    - **Rejected:** matching every link by its Unicode form alone, which on Linux would point a link to a separate file at the moved record.
   - Links in code are masked, as `okf migrate` masks them; a URL, a bare fragment, and a `sources` `resource` holding whitespace, a scope descriptor, are left alone; any other path field is a path (§6.2), so a raw space in it is rewritten percent-encoded ([#385]).
   - As of [#404], it reads where a block starts as CommonMark does, as `okf check`'s trivial-edit reading does, so each link it rewrites keeps the record's sign-off under `T006` (see [How okf check judges whether a sign-off still holds](trust-rules.md)): a link in indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, so it leaves both alone.
     - Until `okf check` reads them the same way, its `W115` still reads such a line, or a link in indented code, as a link, and warns when the path names no file once the record moves.
@@ -57,8 +64,8 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - **It refuses a bundle declared before OKF v0.3**, or with no version it can read, since v0.2 read a bare link from the bundle root too, so a link's target can't be told from its text: `okf migrate` rewrites those links first (see [How okf migrate moves a bundle to OKF v0.3](migrate.md)).[^mv]
   - **Rejected:** reading such a bundle's links through v0.2's fallback, which `okf migrate` already settles once for the whole bundle.
 - **It syncs the index lines as `okf index` would**, with `syncIndex`, over the texts it plans, so it also rewrites any other line in those indexes that's out of date and adds any record no line lists.[^mv-index]
-  - When the record's nearest `index.md` stays the same, its line is rewritten like any other link, keeping its place.
-  - When it changes, the old index's line is left out of the rewrite, and both indexes are synced seeing the old path as gone, in either Unicode form, since macOS finds it by either until the move ([#403]), so the old one drops the line and the new one adds it, rather than listing the record twice.
+  - When the record's nearest `index.md` stays the same, its line is rewritten like any other link, in another Unicode form too, keeping its place and the lines indented under it ([#412]).
+  - When it changes, the old index's line is left out of the rewrite, and both indexes are synced seeing the old path as gone, in each spelling the disk finds as the record, since macOS finds it by either Unicode form until the move ([#403], [#412]), so the old one drops the line and the new one adds it, rather than listing the record twice.
   - An index it can't sync, a symlink or one listing a record that can't be read, refuses the move, as it refuses `okf index`.
   - It syncs only the indexes the bundle holds, by the rule `okf index` and `okf check` share, so an `index.md` git ignores or `okf.exclude` leaves out keeps its line to the old path ([#256]).
   - **Rejected:** leaving the index to a second `okf index` run, which leaves the index wrong between the two.
@@ -94,6 +101,9 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - [#385] — percent-encoding inside angle brackets, links out of the repo, and scope descriptors in `sources` only.
 - [#403], which drops the old index's line when it names the record in another Unicode form.
 - [#404] — indented code, and a definition-shaped line inside a paragraph, left alone, as CommonMark reads them.
+- [#412], which rewrites a link spelling the record in another Unicode form where the disk finds it as the record's file.
+
+[^exact-paths]: `src/exact-paths.ts`, `makeSameFileProbe`, the same file by device and inode.
 
 [^mv]: `src/mv.ts`, the command: resolving the move, the plan, the re-stamps, and the writes.
 
@@ -112,3 +122,4 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#403]: https://github.com/jjloneman/okf-tools/issues/403
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
+[#412]: https://github.com/jjloneman/okf-tools/issues/412

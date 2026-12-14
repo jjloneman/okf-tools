@@ -11,8 +11,8 @@ import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { makeExactProbe } from "./exact-paths.ts";
-import { toPathKey } from "./git.ts";
 import { NO_SIGNER, toIndexRecord } from "./index-command.ts";
+import { doesNamePath } from "./index-item.ts";
 import { syncIndex } from "./index-sync.ts";
 import { loadCandidates } from "./repo.ts";
 
@@ -91,6 +91,14 @@ export function planMoveIndexes(params: {
   indexes: MoveIndexes;
 
   /**
+   * Whether the disk finds a path from the repo root, spelled as given, as
+   * the record's own file, as `planMoveEdits` asks.
+   *
+   * @example `makeSameFileProbe({ filePath: from, repoRoot })`
+   */
+  isRecordFile: (filePath: string) => boolean;
+
+  /**
    * The texts the move plans, by path from the repo root, before the index
    * sync, each index's included; an index with no text here isn't synced.
    *
@@ -101,7 +109,7 @@ export function planMoveIndexes(params: {
   /** Its path after the move. @example "docs/decisions/sub/a.md" */
   to: string;
 }): Outcome<Map<string, string>> {
-  const { context, findIndex, from, indexes, texts, to } = params;
+  const { context, findIndex, from, indexes, isRecordFile, texts, to } = params;
   const { bundleDirs, excludeGlobs, repoRoot } = context;
   const indexTexts = [...texts].filter(
     ([filePath]) => filePath === indexes.before || filePath === indexes.after
@@ -131,11 +139,19 @@ export function planMoveIndexes(params: {
   });
   const isOnDisk = makeExactProbe(repoRoot);
 
-  // The record leaves `from` in either Unicode form, since the disk that
-  // finds it by another form finds it there only until the move.
+  /*
+   * The record leaves `from` in each spelling the disk finds it by, which
+   * finds it there only until the move, by the rule `planMoveEdits` reads
+   * a link to it by.
+   */
   const doesExist = (filePath: string): boolean =>
     filePath === to ||
-    (toPathKey(filePath) !== toPathKey(from) && isOnDisk(filePath));
+    (!doesNamePath({
+      doesFind: isRecordFile,
+      filePath: from,
+      linkedPath: filePath,
+    }) &&
+      isOnDisk(filePath));
 
   for (const [indexPath, text] of indexTexts) {
     const reason = findSyncProblem({
