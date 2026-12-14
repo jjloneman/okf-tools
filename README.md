@@ -849,7 +849,8 @@ pnpm okf format
 - **A record whose body changed since the base branch under a sign-off from before the change that still counts is an error** (`T006`), as when `generated.at` wasn't re-stamped.
   - A trivial edit isn't a change, since OKF v0.3 §5.2 keeps `generated.at` for one: formatting, whitespace, or link repair.
     - The two bodies are compared after dropping, outside code, each inline link's or image's target, each link reference definition that starts a block, apart from its title, the brackets around link text, emphasis delimiters, escapes, bullet markers, blockquote markers, and the spaces around a table's pipes, and reading setext headings as `#` ones, every thematic break and table rule alike, and every run of whitespace as one space.
-    - Fenced code keeps each line, blank ones included, and its indentation, apart from trailing whitespace; inline code keeps every character but its whitespace.
+    - Fenced and indented code keep each line, blank ones included, and its indentation, apart from trailing whitespace and, for indented code, its list item's indentation; inline code keeps every character but its whitespace.
+    - Blocks are read as CommonMark reads them, so a line that only looks like a link reference definition inside a paragraph is text, which `okf mv` and `okf migrate` leave alone too.
     - So a re-wrap, `okf format`'s issue links, and `okf mv`'s and `okf migrate`'s link rewrites pass, while any other word, a heading's level, a footnote, a link's title or an autolink's URL counts.
     - It can't tell a link repaired from one pointed at another file, so both pass.
   - The base is where the branch left `origin/HEAD`, else `origin/main`, else `main`, as for `okf verify --changed`; with none, uncommitted changes are compared with `HEAD`.

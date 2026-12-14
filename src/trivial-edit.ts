@@ -17,9 +17,15 @@
  *   table rules and the spaces around a table's pipes.
  *
  * - Whitespace is every run of it in prose, line breaks included; fenced
- *   code keeps its lines and their indentation, since there it can change
- *   what the code means.
+ *   and indented code keep their lines and their indentation, since there
+ *   it can change what the code means.
  */
+import {
+  type BlockLine,
+  dropColumns,
+  findDefinitions,
+  readBlockLines,
+} from "./markdown-blocks.ts";
 import {
   findBodyStart,
   listFencedLines,
@@ -28,34 +34,8 @@ import {
 } from "./markdown.ts";
 import { listTargets } from "./migrate-paths.ts";
 
-/** A stretch of the text, such as a link reference definition. */
-type Span = {
-  /** How long it is, its line break apart. @example 52 */
-  length: number;
-
-  /** Where it starts. @example 120 */
-  start: number;
-};
-
 /** Stands for one character of inline code while prose is normalized. */
 const CODE_MARK = "\uE000";
-
-/**
- * A link reference definition, its target on the label's line or the next,
- * with at most a title after it, which is kept as text; a footnote's
- * `[^label]:` isn't one.
- */
-const DEFINITION = new RegExp(
-  [
-    String.raw`^ {0,3}\[(?!\^)(?:\\.|[^\n\\\]])+\]:`,
-    String.raw`[\t ]*\n?[\t ]*(?:<[^<>\n]*>|\S+)`,
-    String.raw`(?:[\t ]+(?<title>"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?[\t ]*$`,
-  ].join(""),
-  "gmu"
-);
-
-/** An ATX heading's line, after which a new block starts. */
-const ATX_HEADING = /^ {0,3}#{1,6}(?:[\t ]|$)/u;
 
 /** A blockquote's markers, at the start of a line. */
 const QUOTE_MARKERS = /^[\t ]*(?:>[\t ]?)+/gmu;
@@ -141,36 +121,60 @@ export function isTrivialRecordEdit(params: {
 
 /**
  * Normalize a body for `isTrivialEdit`: prose with its markup, link
- * targets and whitespace dropped, and each line of fenced code kept, its
- * trailing whitespace apart, each on a line of its own.
+ * targets and whitespace dropped, and each line of code kept, its trailing
+ * whitespace apart, each on a line of its own.
+ *
+ * - Fenced code keeps its indentation as written, and indented code only
+ *   what's past its container, such as a list item's content, so a list
+ *   re-indented by a formatter still reads alike.
  */
 export function normalizeBody(body: string): string {
   const text = body.replaceAll("\r\n", "\n");
+  const masked = maskCode(text);
+  const blocks = readBlockLines(text);
   const fenced = listFencedLines(text);
+  const isDropped = findDropped({ blocks, masked, text });
   const pieces: string[] = [];
-  let prose: string[] = [];
+  let proseStart = 0;
+  let offset = 0;
 
-  // Prose between two fenced lines is often only a blank line, which
-  // leaves nothing, while a fenced line is kept even when it's blank.
-  const flushProse = (): void => {
-    const normalized = normalizeProse(prose.join(""));
+  // Prose between two code lines is often only a blank line, which leaves
+  // nothing, while a code line is kept even when it's blank.
+  const flushProse = (end: number): void => {
+    const normalized = normalizeProse({
+      isDropped: isDropped.slice(proseStart, end),
+      masked: masked.slice(proseStart, end),
+      prose: text.slice(proseStart, end),
+    });
 
     if (normalized !== "") {
       pieces.push(normalized);
     }
-    prose = [];
   };
 
   for (const [index, line] of splitLines(text).entries()) {
+    const start = offset;
+    const codeIndent = blocks[index]?.codeIndent;
+
+    offset += line.content.length + line.ending.length;
+
     if (fenced[index] === true) {
-      flushProse();
+      flushProse(start);
       pieces.push(line.content.trimEnd());
-    } else {
-      prose.push(`${line.content}\n`);
+
+      proseStart = offset;
+    } else if (codeIndent !== undefined) {
+      flushProse(start);
+
+      pieces.push(
+        dropColumns({ columns: codeIndent, content: line.content }).trimEnd()
+      );
+
+      proseStart = offset;
     }
   }
 
-  flushProse();
+  flushProse(offset);
 
   return pieces.join("\n");
 }
@@ -195,47 +199,48 @@ function dropDelimiters(text: string): string {
 }
 
 /**
- * Find each link reference definition that starts a block, its title
- * apart, which stays as text.
- *
- * - It starts a block on the text's first line, or after a blank line, a
- *   heading or another definition.
+ * Say of each character of a body whether link repair drops it: each link
+ * reference definition that starts a block, its title apart, each full or
+ * collapsed reference's label, and each inline link's target.
  *
  * - A definition can't interrupt a paragraph, where a re-wrap can put a
- *   line such as `[#92]: no` that only looks like one.
+ *   line such as `[#92]: no` that only looks like one, as `readBlockLines`
+ *   reads it.
  */
-function findDefinitions(masked: string): Span[] {
-  const found: Span[] = [];
-  let lastEnd = -1;
+function findDropped(params: {
+  /** The body's lines, as `readBlockLines` reads them. @example `[…]` */
+  blocks: readonly BlockLine[];
 
-  for (const match of masked.matchAll(DEFINITION)) {
-    const start = match.index;
-    const lineBefore = masked.slice(
-      masked.lastIndexOf("\n", start - 2) + 1,
-      start - 1
-    );
+  /** The body with its code blanked out. @example `"See [a](a.md).\n"` */
+  masked: string;
 
-    if (
-      start === 0 ||
-      start === lastEnd + 1 ||
-      lineBefore.trim() === "" ||
-      ATX_HEADING.test(lineBefore)
-    ) {
-      const [definition, title] = match;
+  /** The body as written. @example `"See [a](a.md).\n"` */
+  text: string;
+}): boolean[] {
+  const { blocks, masked, text } = params;
+  const isDropped = Array.from({ length: masked.length }, () => false);
+  const drop = (start: number, length: number): void => {
+    isDropped.fill(true, start, start + length);
+  };
 
-      found.push({
-        length:
-          title === undefined
-            ? definition.length
-            : definition.lastIndexOf(title),
-        start,
-      });
+  for (const { length, start } of findDefinitions({ lines: blocks, masked })) {
+    drop(start, length);
+  }
 
-      lastEnd = start + match[0].length;
+  // Dropped here, not with the markup below, so inline code in a label
+  // goes with it rather than shifting the code after it.
+  for (const match of masked.matchAll(REFERENCE_LABEL)) {
+    drop(match.index, match[0].length);
+  }
+
+  // A reference's target goes with its whole definition, above.
+  for (const { start, target } of listTargets({ body: text, masked })) {
+    if (isInlineTarget({ masked, start })) {
+      drop(start, target.length);
     }
   }
 
-  return found;
+  return isDropped;
 }
 
 /** Whether a character is whitespace, or none, at either end of the text. */
@@ -265,37 +270,29 @@ function isInlineTarget(params: {
 }
 
 /**
- * Normalize prose: drop link targets and definitions, then markup, then
+ * Normalize prose: drop what link repair dropped, then markup, then
  * collapse whitespace, keeping inline code's characters as written.
  */
-function normalizeProse(prose: string): string {
+function normalizeProse(params: {
+  /** Which of its characters link repair drops. @example `[false, …]` */
+  isDropped: readonly boolean[];
+
+  /** The prose with its code blanked out. @example "Run    ." */
+  masked: string;
+
+  /** The prose as written. @example "Run `a`." */
+  prose: string;
+}): string {
+  const { isDropped } = params;
+
+  // Each line ends in a break, so a hard break's `\` on the last reads so.
+  const ending = params.prose.endsWith("\n") ? "" : "\n";
+  const masked = `${params.masked}${ending}`;
+  const prose = `${params.prose}${ending}`;
+
   // Text that already holds the mark is compared as written.
   if (prose.includes(CODE_MARK)) {
     return prose;
-  }
-
-  const masked = maskCode(prose);
-  const isDropped = Array.from({ length: prose.length }, () => false);
-  const drop = (start: number, length: number): void => {
-    isDropped.fill(true, start, start + length);
-  };
-
-  for (const { length, start } of findDefinitions(masked)) {
-    drop(start, length);
-  }
-
-  // Dropped here, not with the markup below, so inline code in a label
-  // goes with it rather than shifting the code after it.
-  for (const match of masked.matchAll(REFERENCE_LABEL)) {
-    drop(match.index, match[0].length);
-  }
-
-  // A reference's target goes with its whole definition, above, and only
-  // where one can start, which `listTargets` doesn't judge.
-  for (const { start, target } of listTargets(masked)) {
-    if (isInlineTarget({ masked, start })) {
-      drop(start, target.length);
-    }
   }
 
   let code = "";

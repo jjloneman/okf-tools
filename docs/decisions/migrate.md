@@ -6,6 +6,7 @@ tags:
   - exit-codes
   - frontmatter
   - links
+  - markdown
   - okf-migrate
   - paths
   - refusals
@@ -42,8 +43,10 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a preview prints
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:16:53Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+  - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3
@@ -57,7 +60,8 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - **A bare path that names a file only from the bundle root is rewritten**, in the same step as the version bump, to the shortest relative path that names the same file from its own folder.
   - It covers the path fields v0.3 lists[^okf-spec] and every Markdown link and link reference in a record's body, and in every other Markdown file in a subfolder that git doesn't ignore, such as a folder's `index.md` or `log.md`; a URL, a `/` path, a bare fragment, and a path opening with `./` or `../` read the same under both rules and are never touched, nor is a footnote or anything in fenced or inline code. A path's own `#fragment` or `?query` is kept.
   - v0.2's own text already read a bare Markdown link from its file[^okf-spec-v02], so a body link is rewritten only when it names nothing from its folder but a file from the root: a repair, never a change of meaning under v0.2's text. A link that names a file from its folder is kept, whatever the root holds.
-  - Indented code blocks, and fences inside a list or a blockquote, aren't recognized as code, as of 2026-11-25, since telling them apart from list text needs a full Markdown parser.
+  - As of [#404], indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, both left alone, read as CommonMark reads them, as `okf mv` and `okf check`'s trivial-edit reading do (see [How okf check judges whether a sign-off still holds](trust-rules.md)); until `okf check` reads them the same way, its `W115` still reads them as links.
+  - Fences inside a list item, indented four or more columns, or inside a blockquote, aren't recognized as code, as of 2026-12-14.
   - **Rejected:** rewriting to a `/` path, which v0.3's examples use for path fields; the issue chose the relative form, which also keeps a bundle readable when it's copied into a subfolder.
   - **Rejected:** relying on v0.3's fallback, which lets a consumer try the root only for a bundle that declares 0.2 or earlier[^okf-spec]; declaring 0.3 turns it off.
 - **A path field that names one file from the root and another from its own folder refuses the whole bundle**, with both files named, so a person picks; so does no root `index.md` to declare the version in, a declared version newer than 0.3, a file it can't read, and frontmatter whose changed value an anchor or alias shares. A refused bundle changes nothing.
@@ -93,6 +97,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - [#379] — a null or empty `okf_version` read as none, as OKF v0.3 §11.2 says.
 - [#387] — `T006` passing `okf migrate`'s link rewrites under a sign-off.
 - [#218] — the split of `src/migrate-plan.ts` into the root `index.md`'s plan, the path rewrites, and the edits.
+- [#404] — indented code, and a definition-shaped line inside a paragraph, left alone, as CommonMark reads them.
 - [Which OKF spec okf-tools follows](spec-pin.md) — the pin this follows.
 
 [^okf-spec]: OKF v0.3 §5.2, a trivial edit such as link repair doesn't change `generated.at`; §6 and §6.2, one resolution rule for links and the path fields; and §12.1, the root fallback for bundles that declare 0.2 or earlier.
@@ -119,3 +124,4 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 [#218]: https://github.com/jjloneman/okf-tools/issues/218
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#404]: https://github.com/jjloneman/okf-tools/issues/404

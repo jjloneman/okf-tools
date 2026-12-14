@@ -527,8 +527,8 @@ describe("planMoveEdits finds every link okf check reads", () => {
     ({ line }) => {
       // When - reading the line as okf check does, and as okf mv does
       const read = readLinkTargets(line);
-      const found = listTargets(maskCode(line)).map(({ target }) =>
-        target.replace(/^<(?<inner>.*)>$/u, "$<inner>")
+      const found = listTargets({ body: line, masked: maskCode(line) }).map(
+        ({ target }) => target.replace(/^<(?<inner>.*)>$/u, "$<inner>")
       );
 
       // Then - okf check read a link, and okf mv found each one it read
@@ -555,7 +555,9 @@ describe("planMoveEdits finds every link okf check reads", () => {
     expect(readLinkTargets(line)).toStrictEqual(read);
 
     expect(
-      listTargets(maskCode(line)).map(({ target }) => target)
+      listTargets({ body: line, masked: maskCode(line) }).map(
+        ({ target }) => target
+      )
     ).toStrictEqual(found);
   });
 });
