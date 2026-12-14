@@ -1,0 +1,5 @@
+---
+"@jjloneman/okf-tools": minor
+---
+
+Count as a record only what OKF v0.3 §3.2 calls a concept, as `okf check` already does: an `.md` file whose frontmatter has a non-empty `type`, other than `index.md` and `log.md`, and not under a file or folder whose name starts with `.` below its bundle. `okf status`, `okf tags`, `okf index` and `okf verify --changed` no longer list a file with no `type` or an empty one, or a file under a dot-folder, so `okf index` stops adding them to `index.md`. Frontmatter that isn't a mapping is now reported as invalid, as invalid YAML is, so `okf status` lists it under Skipped and `okf index`, `okf new` and `okf mv` refuse the bundle until it's fixed, as `okf check` reports it as `E002`. `okf verify`, `okf verify --revoke`, `okf touch`, `okf mv`, `okf deprecate`, `okf diff` and `okf sign-off` refuse such a file when it's named, saying why, and `okf new` and `okf mv` refuse a new path under a dot-folder. `okf check` still warns about a file with no `type` as `W120`.

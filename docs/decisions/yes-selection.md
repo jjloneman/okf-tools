@@ -33,7 +33,7 @@ sources:
   - id: working-directory
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:46:59Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
@@ -59,6 +59,10 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
   - or one or more record paths, relative to where the command runs, each an existing `.md` file directly inside a bundle, other than `index.md`.
     - As of 2026-11-25, other than `log.md` too, the other file name OKF reserves (issue [#31]).
     - As of 2026-11-25, at any depth inside a bundle, other than `index.md` and `log.md` at every level, and other than a path `okf.exclude` matches, which is refused as excluded (issue [#42]; see [Which files in a bundle are records](bundle-contents.md)).
+    - As of 2026-12-14, only a file OKF v0.3 §3.2 calls a concept, as `okf check` reads it ([#381]):
+      - a path under a file or folder whose name starts with `.` below its bundle isn't a record path, and is refused as one;
+      - a file with no frontmatter block, or with no non-empty `type` in it, is refused with a line saying which, and fails the run;
+      - `--changed` leaves both out, as it leaves out `index.md`.
     - Under pnpm or npm, that's the folder the script was called from (`INIT_CWD`) only when it's in the package's repo; otherwise, as with `pnpm --dir <package>` from another repo, it's the package root.
     - As of 2026-11-25, a record path and a configured bundle may take any spelling the disk resolves to the same file, such as another case on macOS: each is kept as given when git's index holds that spelling, and otherwise spelled as the disk spells it, since git compares paths byte for byte and, after a rename only in case, follows the index (issue [#30]).
       - As of 2026-11-25, name by name, folders first: a name git's index doesn't hold as given takes the spelling of an index entry in the same folder that differs from it only in case or Unicode form, when the disk resolves both to the same file, so a record or bundle folder renamed only in case on disk without `git mv` is spelled as git knows it, the interactive checklist lists such a record as changed, and a new record in such a folder is in its bundle (issue [#100]).
@@ -134,6 +138,7 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 - [#366] — `--changed` and a named record including a signed-off record whose cited file changed.
 - [#386] — judging "since" to the millisecond.
 - [#383] — refusing a `generated.at` OKF v0.3 can't read when the record is listed.
+- [#381] — counting only what §3.2 calls a concept as a record.
 - [#241] — what an unparseable `generated.at` means for the tier, left open for the spec.
 
 [^non-interactive]: `src/non-interactive.ts`, the `--yes` verify mode.
@@ -164,5 +169,6 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#241]: https://github.com/jjloneman/okf-tools/issues/241
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#381]: https://github.com/jjloneman/okf-tools/issues/381
 [#383]: https://github.com/jjloneman/okf-tools/issues/383
 [#386]: https://github.com/jjloneman/okf-tools/issues/386

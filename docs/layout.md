@@ -139,8 +139,8 @@ It ships one binary, `okf`, whose first argument names a command: `okf verify`, 
     - `git-paths.ts` — the working tree and index reads: which paths git tracks, ignores, or sees changed.
     - `git-blobs.ts` — a file's text as a commit holds it, and its diff since one, from the path it had there.
   - `repo.ts` — the file-system work on records: listing changed records, loading candidates (read-only for `status`, `index`, and `tags`, which skip the edits' refusals), and reading a record's text.
-    - `record-text.ts` — `checkRecordText`, the checks on a record's text that decide whether `okf verify` lists it, shared with `okf sign-off`, which reads the text through GitHub's API.
-    - `repo-paths.ts` — resolving bundles and paths, and finding the deepest bundle that owns a path.
+    - `record-text.ts` — `checkRecordText`, the checks on a record's text that decide whether it's a record at all, the half of §3.2's concept test that reads `type` as `okf check`'s `W120` does, and whether `okf verify` lists it, shared with `okf sign-off`, which reads the text through GitHub's API.
+    - `repo-paths.ts` — resolving bundles and paths, and finding the deepest bundle that owns a path; `isRecordName` is the other half of the concept test, leaving out `index.md`, `log.md` and anything under a name starting with `.`.
     - `exact-paths.ts` — `makeExactProbe`, whether a path a record names is on disk spelled as the disk spells it, so a link or path field is case-sensitive on every OS (§6), for `okf check`, `okf index`, `okf migrate` and `okf mv`.
     - `repo-spelling.ts` — spelling a path as git's index or the disk does.
     - `repo-write.ts` — writing records, all or nothing, and creating or removing a new one for `okf new`.
