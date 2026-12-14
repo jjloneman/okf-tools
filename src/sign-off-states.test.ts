@@ -11,7 +11,7 @@ import {
   sourceChanged,
 } from "#test/review";
 
-import type { CheckFinding } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 import type { DraftLine, LeftBy } from "./sign-off-lines.ts";
 
 import { listRecordStates, type RecordState } from "./sign-off-states.ts";

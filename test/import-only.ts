@@ -12,7 +12,7 @@ import {
   type FileChange,
   readCheckedFile,
   type UnseenCommits,
-} from "../src/check-engine.ts";
+} from "../src/check-file.ts";
 import { readSourceHistory } from "../src/check-history.ts";
 import { readSourcePaths } from "../src/source-rules.ts";
 import { CITING } from "./source-history.ts";

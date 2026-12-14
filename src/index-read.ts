@@ -13,7 +13,12 @@
 
 import type { IndexRecord } from "./index-sync.ts";
 
-import { readItem, readSeparator, takeItemLines } from "./index-item.ts";
+import {
+  lookUpRecords,
+  readItem,
+  readSeparator,
+  takeItemLines,
+} from "./index-item.ts";
 import { resolveTarget } from "./index-links.ts";
 import {
   type BodyLine,
@@ -258,8 +263,9 @@ export function readPieces(params: {
     | undefined;
 }): {
   /**
-   * Every path a list line links to, folded to lower case, outside fenced
-   * code and the tag index: top-level or nested, bulleted or numbered.
+   * Every path a list line links to outside fenced code and the tag index,
+   * top-level or nested, bulleted or numbered, as written, and each record
+   * line's record by its own path.
    *
    * @example `new Set(["docs/decisions/a.md"])`
    */
@@ -269,7 +275,7 @@ export function readPieces(params: {
   pieces: BodyPiece[];
 } {
   const { body, masked, region } = params;
-  const byPath = new Map(params.records.map((record) => [record.path, record]));
+  const lookup = lookUpRecords(params.records);
   const linked = new Set<string>();
   const lines = splitMaskedLines({ body, masked });
   const pieces: BodyPiece[] = [];
@@ -278,7 +284,11 @@ export function readPieces(params: {
 
   /** Add the path a line links to, when it links to one. */
   function addLinkedKey(line: MaskedLine): void {
-    const key = readLinkedKey({ ...params, byPath, masked: line.masked });
+    const key = readLinkedKey({
+      ...params,
+      byPath: lookup.byPath,
+      masked: line.masked,
+    });
 
     if (key !== undefined) {
       linked.add(key);
@@ -331,11 +341,17 @@ export function readPieces(params: {
       continue;
     }
 
-    const item = readItem({ ...params, byPath, line });
+    const item = readItem({ ...params, line, lookup });
 
     if (item === undefined) {
       pieces.push({ kind: "line", line });
       continue;
+    }
+
+    // A record line in another Unicode form lists its record, since it's
+    // rewritten in the record's spelling, which every disk finds.
+    if (item.record !== undefined) {
+      linked.add(item.record.path);
     }
 
     const { children, continuation } = takeItemLines({
@@ -408,6 +424,9 @@ export function readPieces(params: {
 /**
  * Read the path a list line links to, as written, or `undefined`
  * for a line that links to nothing in the bundles or on disk.
+ *
+ * - Only as written, so a nested line in another Unicode form, which is
+ *   never rewritten, lists no record on any disk.
  */
 function readLinkedKey(params: {
   /**

@@ -11,18 +11,18 @@
  *   the last change is, so a later spec that moves it to a new key changes
  *   one function.
  */
+
+import type { CheckRule, RuleHit } from "./check-engine.ts";
+import type { FindingSource } from "./check-report.ts";
 import type { DraftPolicy } from "./config.ts";
 import type { DraftChange } from "./draft-facts.ts";
 
 import { isSameActor } from "./actor.ts";
 import {
   type CheckedFile,
-  type CheckRule,
-  type FindingSource,
   readCheckedFile,
   readNodeLine,
-  type RuleHit,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import { nameSources, readCitedSources } from "./cited-sources.ts";
 import {
   isGeneratedAhead,

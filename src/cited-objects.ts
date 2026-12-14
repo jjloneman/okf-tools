@@ -21,7 +21,7 @@
 import type { GitHubClient } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { readCheckedFile } from "./check-engine.ts";
+import { readCheckedFile } from "./check-file.ts";
 import { readCitedSources } from "./cited-sources.ts";
 import { readRepoText, type RepoFile } from "./github-contents.ts";
 import { findOwningBundle } from "./repo-paths.ts";

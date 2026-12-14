@@ -6,17 +6,18 @@
  * - The histories are the slow part, so a run that reports on one file,
  *   such as `okf hook`'s, reads only that file's.
  */
+
+import type { CheckedBundle } from "./check-engine.ts";
+import type { CheckSkipped } from "./check-report.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import {
-  type CheckedBundle,
   type CheckedFile,
-  type CheckSkipped,
   type FileChange,
   readCheckedFile,
   type UnseenCommits,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import { type CitingFile, readSourceHistory } from "./check-history.ts";
 import { makeExactProbe } from "./exact-paths.ts";
 import { readTextAt } from "./git-blobs.ts";

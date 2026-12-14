@@ -28,7 +28,7 @@ import type {
   FileChange,
   StampCommit,
   UnseenCommits,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { toSeconds } from "./frontmatter/shared.ts";

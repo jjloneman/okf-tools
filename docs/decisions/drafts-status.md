@@ -38,7 +38,7 @@ sources:
     title: src/sign-off-lines.ts, the left, blocked and unreachable lines
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:05:07Z }
-verified: { by: human:jjloneman, at: 2026-12-13T18:58:12Z }
+verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait

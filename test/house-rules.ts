@@ -4,13 +4,11 @@
  */
 import path from "node:path";
 
+import type { CheckReport } from "../src/check-report.ts";
 import type { HouseRules } from "../src/house-rules-config.ts";
 
-import {
-  buildCheckReport,
-  type CheckReport,
-  readCheckedFile,
-} from "../src/check-engine.ts";
+import { buildCheckReport } from "../src/check-engine.ts";
+import { readCheckedFile } from "../src/check-file.ts";
 import { buildHouseRules } from "../src/house-rules.ts";
 import { buildIndexLister, type IndexLister } from "../src/index-nearest.ts";
 import { concept } from "./repo.ts";

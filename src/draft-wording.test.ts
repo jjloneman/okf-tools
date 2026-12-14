@@ -3,11 +3,10 @@ import { describe, expect, test } from "vitest";
 import { record } from "#test/repo";
 import { DRAFT, FACTS, NEW_DRAFT } from "#test/review";
 
-import {
-  buildCheckReport,
-  type CheckFinding,
-  readCheckedFile,
-} from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
+
+import { buildCheckReport } from "./check-engine.ts";
+import { readCheckedFile } from "./check-file.ts";
 import {
   formatDay,
   formatOwnText,

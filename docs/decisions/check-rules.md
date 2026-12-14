@@ -19,12 +19,21 @@ sources:
   - id: check-engine
     resource: ../../src/check-engine.ts
     title: src/check-engine.ts, the check engine
+  - id: check-file
+    resource: ../../src/check-file.ts
+    title: src/check-file.ts, a file read once for every rule
+  - id: check-report
+    resource: ../../src/check-report.ts
+    title: src/check-report.ts, the JSON report's shape
   - id: frontmatter-build-problems
     resource: ../../src/frontmatter/build-problems.ts
     title: src/frontmatter/build-problems.ts, what stops PyYAML building the values
   - id: frontmatter-core-schema
     resource: ../../src/frontmatter/core-schema.ts
     title: src/frontmatter/core-schema.ts, keys and tags by YAML 1.2's core schema
+  - id: frontmatter-parse-problems
+    resource: ../../src/frontmatter/parse-problems.ts
+    title: src/frontmatter/parse-problems.ts, what stops PyYAML loading the block
   - id: frontmatter-shared
     resource: ../../src/frontmatter/shared.ts
     title: src/frontmatter/shared.ts, the frontmatter parse and its alias and anchor checks
@@ -44,8 +53,10 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T23:01:36Z" }
-verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T02:49:36Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
+  - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -54,16 +65,16 @@ verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
 
 ## Decision
 
-As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`[^spec-rules] (since [#220], with the checks it calls in `src/spec-checks.ts`[^spec-checks]), `src/check.ts`, and `src/options.ts` (since [#200], `src/options/check.ts`[^options-check]):
+As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with the file it reads in `src/check-file.ts`[^check-file], the report's shape in `src/check-report.ts`[^check-report], and what stops frontmatter loading in `src/frontmatter/parse-problems.ts`[^frontmatter-parse-problems]), `src/spec-rules.ts`[^spec-rules] (since [#220], with the checks it calls in `src/spec-checks.ts`[^spec-checks]), `src/check.ts`, and `src/options.ts` (since [#200], `src/options/check.ts`[^options-check]):
 
-- **Rules run on a pure engine.** A rule gets one file, read once with the frontmatter parser `okf verify` uses, or a whole bundle, and returns lines and messages; the engine adds its code, name, severity, and path. Later rule sets, such as #45's trust rules, add to a list.
+- **Rules run on a pure engine.** A rule gets one file, read once with the frontmatter parser `okf verify` uses[^check-file], or a whole bundle, and returns lines and messages; the engine adds its code, name, severity, and path. Later rule sets, such as #45's trust rules, add to a list.
 - **Each rule takes the code, severity, and wording of upstream's `validate.py`** at the pinned commit, and a kebab-case name beside it, so the two tools report a finding the same way.
   - **Rejected:** okf-tools' own codes. Two checkers that number the same rule differently make a user map one to the other.
 - **An error is only what §11.1 of the spec[^okf-spec] makes a conformance failure:** frontmatter that doesn't parse as a YAML mapping (`E002`), a key given twice (`E007`), frontmatter on an `index.md` below the bundle root (`E004`) or on a `log.md` (`E006`), and a `log.md` heading that isn't a real `YYYY-MM-DD` date (`E005`). Everything else is a warning.
   - As of 2026-11-28, an alias whose anchor isn't set before it, below it or nowhere, is an `E002` too (#164): the yaml package parses it without an error, but can't load it[^frontmatter-shared], and PyYAML raises on it, which `validate.py` reports as `E002`. `okf check` puts it on the alias's line, where `validate.py` puts every `E002` on line 1.
-  - As of 2026-11-28, an anchor set a second time, such as `title: &t A` above `description: &t B`, is an `E002` too (#169), on the line of its second `&`[^check-engine]: PyYAML refuses it (tried, PyYAML 6.0.3), which `validate.py` reports as `E002`.
+  - As of 2026-11-28, an anchor set a second time, such as `title: &t A` above `description: &t B`, is an `E002` too (#169), on the line of its second `&`[^frontmatter-parse-problems]: PyYAML refuses it (tried, PyYAML 6.0.3), which `validate.py` reports as `E002`.
     - **Rejected:** YAML 1.2's reading, which lets an anchor be set again and is how the yaml package reads it. The spec says only that frontmatter is valid YAML, but a record `okf check` passes would then fail upstream's checker, and an anchor set twice is never needed in frontmatter.
-    - **Its second `&` is read from the yaml package's tokens** (#186)[^check-engine]: the block is parsed again into the parser's CST, whose tokens give each `&` that sets an anchor where it starts, so a comment or a quoted string naming the anchor is never taken for it. Which anchor is set twice still comes from the finder in `src/frontmatter/shared.ts`[^frontmatter-shared] the edits share.
+    - **Its second `&` is read from the yaml package's tokens** (#186)[^frontmatter-parse-problems]: the block is parsed again into the parser's CST, whose tokens give each `&` that sets an anchor where it starts, so a comment or a quoted string naming the anchor is never taken for it. Which anchor is set twice still comes from the finder in `src/frontmatter/shared.ts`[^frontmatter-shared] the edits share.
       - **Rejected:** searching the text back from the node that sets it again. A block collection's range starts at its first key, after any comment, so a comment naming the anchor, or that key's own anchor of the same name, took the finding (tried on 2026-11-28).
       - **Rejected:** the node's own `srcToken`, kept with `keepSourceTokens`. A node's token holds no anchor, which sits in its parent's tokens, so reading it needs a case for each kind of parent, and the root has none.
       - **Rejected:** a forward search that skips comments. It would still have to skip a quoted string or a block scalar that names the anchor, which the tokens already do.
@@ -82,7 +93,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
       - It accepts `!!binary`, `!!timestamp`, `!!set`, `!!omap` and `!!pairs`, and reads `!!bool yes` and `!!null a`; `okf check` reports each as `E002`.
       - On a core tag that can't read its value, such as `!!int abc`, it stops with a Python error rather than an `E002`.
       - It reports a `<<` or `=` key as `E002`, having no constructor for YAML 1.1's merge and value tags, and stops with a Python error on a collection key; `okf check` reads each as YAML 1.2 does.
-  - **When frontmatter has more than one problem, `okf check` reports the code `validate.py` does** (#169)[^check-engine]. PyYAML reads the whole block before it builds a value, so a syntax error, an alias whose anchor isn't set before it, or an anchor set again is reported first, whichever comes first in the text, as an `E002`.
+  - **When frontmatter has more than one problem, `okf check` reports the code `validate.py` does** (#169)[^frontmatter-parse-problems]. PyYAML reads the whole block before it builds a value, so a syntax error, an alias whose anchor isn't set before it, or an anchor set again is reported first, whichever comes first in the text, as an `E002`.
     - A key given twice (`E007`) or a tag the core schema can't read (`E002`) is reported only when nothing else is wrong, in the order PyYAML builds the values (#382)[^frontmatter-build-problems]: a level at a time, each mapping's keys, each checked for a repeat as it's built, before its values, and a nested mapping or list only once every node above it is built. A node tagged `!!map` or `!!seq` waits the same way even when it isn't one, since PyYAML checks its kind only as it builds it.
     - Among the `E002`s, the reason and line can still differ from `validate.py`'s, since the yaml package doesn't always place a syntax error where PyYAML gives up.
     - As of 2026-11-28, `okf verify` and the other edits refuse an anchor set twice before any edit, found by the same finder in `src/frontmatter/shared.ts`[^frontmatter-shared], so they never write a record this rule fails (#177; see [How okf-verify writes and commits records](writes.md)).
@@ -116,7 +127,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 ## Consequences
 
 - When the pin moves, `SPEC_RULES` and the checks it calls in `src/spec-checks.ts` move to that commit's `validate.py` in the same PR, as AGENTS.md's spec watch section says.
-- A change to the JSON report's shape bumps `CHECK_SCHEMA_VERSION`, and is a breaking change.
+- A change to the JSON report's shape bumps `CHECK_SCHEMA_VERSION`[^check-report], and is a breaking change.
   - Version 2 added `sources` to a finding that names cited sources, as `T001` does, for a review comment to link each one to its diff, and as of [#329] the sign-off comment (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
 
 ## Links
@@ -135,12 +146,19 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 - [#220] — the split of `src/spec-rules.ts`, which moved the checks `SPEC_RULES` calls to `src/spec-checks.ts`.
 - [#382] — keys and tags read by YAML 1.2's core schema: `E007` by each key's value, and a tag it can't read as `E002`.
 - [#385] — `W115` without the fallback for links, with reference definitions, and case-sensitive.
+- [#407] — the split of `src/check-engine.ts`, which moved the file it reads, the report's shape and what stops frontmatter loading to modules of their own.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
 [^validate-py]: The checker in the spec repo's `okf-generate` skill, Python and PyYAML.
 
 [^check-engine]: `src/check-engine.ts`, the check engine.
+
+[^check-file]: `src/check-file.ts`, a file read once for every rule.
+
+[^check-report]: `src/check-report.ts`, the JSON report's shape.
+
+[^frontmatter-parse-problems]: `src/frontmatter/parse-problems.ts`, what stops PyYAML loading the block.
 
 [^frontmatter-build-problems]: `src/frontmatter/build-problems.ts`, what stops PyYAML building the values.
 
@@ -168,3 +186,4 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine], `src/spec-rules.ts`
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#382]: https://github.com/jjloneman/okf-tools/issues/382
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
+[#407]: https://github.com/jjloneman/okf-tools/issues/407

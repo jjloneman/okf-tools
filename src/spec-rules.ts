@@ -15,7 +15,9 @@
  */
 import { isSeq } from "yaml";
 
-import { type CheckRule, readNodeLine, type RuleHit } from "./check-engine.ts";
+import type { CheckRule, RuleHit } from "./check-engine.ts";
+
+import { readNodeLine } from "./check-file.ts";
 import { getRecordState, isStale } from "./frontmatter/read.ts";
 import { isBlank, readTimestamp } from "./frontmatter/values.ts";
 import {

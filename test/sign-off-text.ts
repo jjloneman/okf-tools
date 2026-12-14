@@ -11,7 +11,7 @@
 import fc from "fast-check";
 import { DateTime } from "luxon";
 
-import type { CheckFinding } from "../src/check-engine.ts";
+import type { CheckFinding } from "../src/check-report.ts";
 import type { RecordState } from "../src/sign-off-states.ts";
 
 import { wordSignOffComment } from "../src/sign-off-comment-text.ts";

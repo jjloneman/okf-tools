@@ -39,7 +39,7 @@
 import type { CitingFile } from "./check-history.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { readCheckedFile, type UnseenCommits } from "./check-engine.ts";
+import { readCheckedFile, type UnseenCommits } from "./check-file.ts";
 import { readTextsAt } from "./git-blobs.ts";
 import {
   chainRenames,

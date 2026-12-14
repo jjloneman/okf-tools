@@ -24,7 +24,7 @@
  * - A name whose module changed counts unless the module it comes from now
  *   is the old module moved whole, by `isMovedModule`.
  */
-import type { UnseenCommits } from "./check-engine.ts";
+import type { UnseenCommits } from "./check-file.ts";
 import type { CitingFile } from "./check-history.ts";
 
 import { readTextsAt } from "./git-blobs.ts";

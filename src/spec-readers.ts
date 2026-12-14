@@ -11,7 +11,8 @@
  */
 import { isMap, isSeq } from "yaml";
 
-import type { CheckedFile, RuleHit } from "./check-engine.ts";
+import type { RuleHit } from "./check-engine.ts";
+import type { CheckedFile } from "./check-file.ts";
 
 import { readTime, resolveAlias } from "./frontmatter/shared.ts";
 import {

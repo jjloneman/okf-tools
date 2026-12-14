@@ -6,15 +6,12 @@ import { ISSUES } from "#test/house-rules";
 import { ROOT_INDEX } from "#test/records";
 import { isRoot, record, unwrap, useTestRepo } from "#test/repo";
 
+import type { CheckedBundle } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 import type { IndexLister } from "./index-nearest.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import {
-  type CheckedBundle,
-  type CheckedFile,
-  type CheckFinding,
-  readCheckedFile,
-} from "./check-engine.ts";
+import { type CheckedFile, readCheckedFile } from "./check-file.ts";
 import { applyFixes } from "./fix.ts";
 import { readHeldIndexes } from "./index-command.ts";
 

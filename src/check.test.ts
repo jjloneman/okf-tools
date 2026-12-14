@@ -10,7 +10,7 @@ import {
   CHECK_SCHEMA_VERSION,
   type CheckFinding,
   type CheckReport,
-} from "./check-engine.ts";
+} from "./check-report.ts";
 import { formatAnnotation, formatFinding, formatSummary } from "./check.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
 

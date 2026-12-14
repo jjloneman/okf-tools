@@ -27,7 +27,7 @@ sources:
     title: src/spec-rules.ts, the rules the spec states
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
-verified: { by: human:jjloneman, at: 2026-12-10T15:53:51Z }
+verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
 ---
 
 # Who owns the spec rules `okf check` runs

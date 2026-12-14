@@ -6,7 +6,8 @@ import { concept } from "#test/repo";
 
 import type { HouseRules } from "./house-rules-config.ts";
 
-import { buildCheckReport, readCheckedFile } from "./check-engine.ts";
+import { buildCheckReport } from "./check-engine.ts";
+import { readCheckedFile } from "./check-file.ts";
 import { buildHouseRules } from "./house-rules.ts";
 
 describe("H007, H008 and H009 index entries", () => {
