@@ -8,6 +8,7 @@ tags:
   - config
   - git
   - links
+  - markdown
   - okf-check
   - okf-verify
   - pull-requests
@@ -25,6 +26,9 @@ sources:
   - id: code-layout
     resource: ../../src/code-layout.ts
     title: src/code-layout.ts, whether two versions of a module differ only in layout
+  - id: commonmark
+    resource: https://spec.commonmark.org/0.31.2/
+    title: CommonMark specification, version 0.31.2
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
@@ -49,6 +53,9 @@ sources:
   - id: import-split
     resource: ../../src/import-split.ts
     title: src/import-split.ts, a module's named imports split from the rest of its text
+  - id: markdown-blocks
+    resource: ../../src/markdown-blocks.ts
+    title: src/markdown-blocks.ts, where a body's blocks start, as CommonMark reads them
   - id: moved-code
     resource: ../../src/moved-code.ts
     title: src/moved-code.ts, whether a moved name's new module is its old module moved whole
@@ -89,10 +96,11 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:17:29Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -143,13 +151,20 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - A sign-off made on the branch came after the change, so it covers it.
   - **Rejected:** comparing the frontmatter too. Re-stamping and signing off change it themselves, and a key-by-key list of what counts as content would drift from the spec.
   - **A trivial edit isn't a change**, as of [#387]: OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`"[^okf-spec], so a sign-off still covers the body after one. Each body is normalized, and the two compared exactly, by `isTrivialEdit`[^trivial-edit]:
-    - link repair: each inline link's or image's target, as `listTargets` finds the ones `okf mv` and `okf migrate` rewrite, each link reference definition that starts a block, after a blank line, a heading or another definition, its target on its line or the next and its title kept as text, and the brackets around link text, so a link added around text already there, as `okf format` links an issue, is trivial too;
+    - link repair: each inline link's or image's target, as `listTargets` finds the ones `okf mv` and `okf migrate` rewrite, each link reference definition that starts a block, its target on its line or the next and its title, on its target's line or the next, kept as text, and the brackets around link text, so a link added around text already there, as `okf format` links an issue, is trivial too;
     - formatting: emphasis delimiters, apart from one alone between spaces or inside a word, backslash escapes and hard breaks, bullet markers, blockquote markers, setext headings read as `#` ones, thematic breaks and table rules read alike, and the spaces around a table's pipes;
     - whitespace: in prose, every run of it, line breaks included, reads as one space;
-    - code keeps its characters: a fenced line, a blank one included, keeps its indentation, only its trailing whitespace dropped, and inline code only its whitespace collapsed.
+    - code keeps its characters: a fenced line, a blank one included, keeps its indentation, only its trailing whitespace dropped, an indented code line keeps the columns past its container's, such as a list item's content, so a list re-indented with its code still reads alike, and inline code only its whitespace collapsed.
+    - **Where a block starts is read as CommonMark 0.31.2 reads it**, as of [#404], by `readBlockLines`[^markdown-blocks], which `listTargets` reads too, so what `okf mv` and `okf migrate` rewrite is what link repair drops[^commonmark]:
+      - indented code is a line four or more columns past its container that doesn't continue a paragraph, with the blank lines between two such lines (§4.4), and keeps every character past the container's columns, a tab included; a list item's content starts after its marker and one to four columns of space, tabs read to their stops, or opens with code past five or more, so a nested item's continuation line is text (§5.2), and a footnote definition holds its lines four columns in, as GitHub reads one;
+      - a block four or more columns past its container can't interrupt a paragraph, nor a list item that is empty or numbered other than 1, unless it sits outside the paragraph's list item, as a sibling does (§5.3);
+      - a link reference definition can't interrupt a paragraph (§4.7), so it starts only on the first line, or after a blank line, a heading, a thematic break, a setext underline, code, an HTML comment, an empty quote line or list item, a list item that is a definition, or another definition, its title included, which may escape its quote or span lines; a line inside a paragraph that only looks like one, such as `[a]: a.md` after a line of text or a footnote's, is text, which `okf mv` and `okf migrate` leave alone.
+      - **Known limitation:** a blockquote holds no code, and a fence indented four or more columns inside a list item, as Prettier writes one at `tabWidth: 4`, isn't read as a fence, so its lines read as prose.
     - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
-    - Tried on 2026-12-13 against every record in this repo's two bundles: Prettier's re-wrap at 40 columns, `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings all read as trivial.
+    - Tried on 2026-12-14 against every record in this repo's two bundles: Prettier's re-wrap at 40 and 20 columns with `proseWrap: "always"`, and at 80 with `proseWrap: "never"`, all read as trivial, and so did a set of bodies holding indented code in lists, tabs, nested items and definitions inside paragraphs. At `tabWidth: 4`, Prettier indents a fence inside a list item past three columns, which reads as a change in `tags-layout.md`, as on `main` before [#404]. Tried on 2026-12-13: `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings, all read as trivial.
     - **Known limitation:** a link target pointed at another file reads as a repair, since the check can't tell the two apart without resolving both.
+    - **Rejected, in [#404]:** keeping `okf mv`'s rewrite of a definition-shaped line inside a paragraph and dropping its target as link repair. A re-wrap that moves a line such as `[#92]: no` to a line's start would then drop `no` on one side only, and CommonMark reads such a line as text, not a link.
+    - **Rejected, in [#404]:** reading indented code in `maskCode` for every reader, such as `W115` and `okf format`, in the same change: a wider change, left to [#415], with fences inside list items and code inside blockquotes.
     - **Rejected:** the exact comparison it made before [#387], which failed a whitespace-only or link-only edit under a sign-off, and every record `okf migrate --write` or `okf mv` repaired a link in, against §5.2.
     - **Rejected:** whitespace alone, which leaves out link repair, the edit `okf mv`, `okf migrate` and `okf format` make.
     - **Rejected:** comparing Markdown syntax trees from a parser such as remark, a new dependency for the same verdicts on the edits the tools make.
@@ -332,6 +347,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#379] — a `generated` with no `by` ignored, as OKF v0.3 §11.2 says.
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp, as OKF v0.3 §5.2 defines `generated.at`.
 - [#386] — every `verified` event counted, history included, to the millisecond, with the clock only in okf-tools' own rules.
+- [#404] — indented code read as code, and a definition-shaped line inside a paragraph read as text, as CommonMark reads them, in the trivial-edit check and in what `okf mv` and `okf migrate` rewrite.
+- [#415] — indented code, fences inside list items and code inside blockquotes read as code by every other reader, such as `W115` and `okf format`.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
@@ -357,6 +374,10 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^trust-rules]: `src/trust-rules.ts`, the trust rules.
 
 [^trivial-edit]: `src/trivial-edit.ts`, whether two bodies differ only by a trivial edit.
+
+[^markdown-blocks]: `src/markdown-blocks.ts`, where a body's blocks start, as CommonMark reads them.
+
+[^commonmark]: The CommonMark specification, version 0.31.2, the version `readBlockLines` follows.
 
 [^source-rules]: `src/source-rules.ts`, the rules on a record's sources.
 
@@ -413,3 +434,5 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#404]: https://github.com/jjloneman/okf-tools/issues/404
+[#415]: https://github.com/jjloneman/okf-tools/issues/415

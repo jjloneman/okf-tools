@@ -265,6 +265,29 @@ describe("planBundle, on a record's links", () => {
     expect(notes).toStrictEqual([]);
   });
 
+  test("leaves indented code and a paragraph's definition-shaped line", () => {
+    // Given - a link in indented code, and a line inside a paragraph
+    const body = [
+      "",
+      "Text:",
+      "",
+      "    [A](a.md)",
+      "",
+      "Some text",
+      "[b]: a.md",
+      "",
+    ].join("\n");
+
+    // When - planning it
+    const { after, notes } = planRecord({
+      text: recordText({ body, frontmatter: ["type: Decision"] }),
+    });
+
+    // Then - neither is a link, as CommonMark reads them, so none changed
+    expect(after).toBeUndefined();
+    expect(notes).toStrictEqual([]);
+  });
+
   test("asks a person to look at a link that names no file", () => {
     // Given/When - a link that resolves under neither rule
     const { notes, plan } = planRecord({
