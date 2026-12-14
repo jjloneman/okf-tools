@@ -47,19 +47,14 @@ import {
   readBinding,
   splitImports,
 } from "./import-split.ts";
+import { type Comparison, comparisonKey } from "./module-loads.ts";
 import {
   isModulePath,
   listModulePaths,
   MODULE_KEY_SEPARATOR,
   readModuleKey,
 } from "./moved-code.ts";
-import {
-  type Comparison,
-  comparisonKey,
-  judgeMoves,
-  type Move,
-  type MoveVerdicts,
-} from "./moved-groups.ts";
+import { judgeMoves, type Move, type MoveVerdicts } from "./moved-groups.ts";
 
 /** A cited file's change between two commits, but for its named imports. */
 type ImportChange = {
