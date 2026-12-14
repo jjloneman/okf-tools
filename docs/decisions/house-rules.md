@@ -66,8 +66,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T20:10:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
@@ -113,7 +113,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - **Rejected:** quoting only `description`. `title` carries the same risks.
   - §4 also says a producer "SHOULD NOT re-serialize values that it did not change"[^okf-spec]: the fix rewrites only the values the rules report, by position, so this is a trade-off a repo takes by turning them on.
 - **`link-definitions-sorted` reads only the definitions that end a body**, as of 2026-12-14 ([#401]), from `src/link-definitions.ts`[^link-definitions]: each whole on one line, unindented, after the body's last other block, with blank lines allowed between them.
-  - Labels sort as CommonMark matches them, ignoring case, a run of digits by its value and the rest by code unit, as `tags-sorted` compares, with no locale, so `[#9]` comes before `[#10]` on every machine.
+  - Labels sort as CommonMark matches them, ignoring case, a run of digits by its value and the rest by code unit, with no locale, unlike `tags-sorted`, which compares by code unit alone, so `[#9]` comes before `[#10]` on every machine.
   - **Rejected:** `Intl.Collator` or `localeCompare`. The order would follow the machine's ICU data, so two machines could sort the same lines apart.
   - **Rejected:** sorting footnote definitions too, by label or by first citation. The trivial-edit check reads a footnote's text as content, so moving one fails `T006` on a signed-off record, tried; GitHub numbers footnotes by first citation, so their order never shows.
 - **`sources-sorted` is off by default, like the rest**, though this repo turns it on: some repos list a record's main source first, and that order carries meaning.

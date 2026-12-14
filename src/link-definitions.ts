@@ -64,7 +64,7 @@ const LABEL_SPACE = /[\t\n\r ]+/gu;
 
 /**
  * Compare two labels: piece by piece, a run of digits in both by its value,
- * anything else by code unit, as `tags-sorted` compares tags.
+ * anything else by code unit, with no locale.
  *
  * @example `compareLabelKeys("#9", "#10")` // -1
  */
