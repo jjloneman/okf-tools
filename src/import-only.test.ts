@@ -465,6 +465,39 @@ describe("markImportOnlyPaths", () => {
     expect(unseen.get("kb/a.md")?.importOnlyPaths).toStrictEqual(new Set());
   });
 
+  test("doesn't mark a source whose commits git lists none of", () => {
+    // Given - a record whose cited module an unseen commit changed, after a
+    // merge, with the re-stamp at `HEAD`, so git lists no commit to judge
+    const { changed, file, unseen } = fabricateUnseen();
+    const head = repo.git("rev-parse", "HEAD").trim();
+
+    for (const [filePath, commits] of unseen) {
+      unseen.set(filePath, { ...commits, restamps: [head] });
+    }
+
+    // When - marking its import-only paths
+    const failures = markImportOnlyPaths({
+      cited: [{ file, paths: ["src/a.ts"] }],
+      isLinear: false,
+      pathChanges: new Map([
+        [
+          "src/a.ts",
+          {
+            commits: [{ committedAt: 1790000000, parents: [], ...changed }],
+            isAdded: false,
+            isDirty: false,
+          },
+        ],
+      ]),
+      repoRoot: repo.root,
+      unseen,
+    });
+
+    // Then - nothing judged it, so it isn't marked
+    expect(failures).toStrictEqual([]);
+    expect(unseen.get("kb/a.md")?.importOnlyPaths).toStrictEqual(new Set());
+  });
+
   test("says when git can't read the modules", () => {
     // Given - a record whose cited module an unseen commit changed, in a
     // folder git can't run in

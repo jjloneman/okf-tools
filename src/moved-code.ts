@@ -64,6 +64,9 @@ const SUFFIXES: readonly string[] = [".ts", ".js", "/index.ts", "/index.js"];
 /** Slashes at the end of a path, which `path.posix.normalize` keeps. */
 const TRAILING_SLASHES = /\/+$/u;
 
+/** What joins the paths a module's key holds, which no path holds. */
+export const MODULE_KEY_SEPARATOR = "\u0000";
+
 /**
  * Say whether a path names a JavaScript or TypeScript module.
  *
@@ -164,6 +167,29 @@ export function listModulePaths(params: {
   return extension === ""
     ? SUFFIXES.map((suffix) => `${resolved}${suffix}`)
     : [resolved];
+}
+
+/**
+ * Name the file a module's import loads, as the paths it may be at joined
+ * by `MODULE_KEY_SEPARATOR`, or as the specifier itself when it isn't
+ * relative.
+ *
+ * @example `readModuleKey({ filePath: "src/a.ts", specifier: "./b.ts" })`
+ */
+export function readModuleKey(params: {
+  /** The importing module's path from the repo root. @example "src/a.ts" */
+  filePath: string;
+
+  /** The specifier. @example "./b.ts" */
+  specifier: string;
+}): string {
+  const { filePath, specifier } = params;
+
+  return (
+    listModulePaths({ from: filePath, specifier })?.join(
+      MODULE_KEY_SEPARATOR
+    ) ?? `specifier:${specifier}`
+  );
 }
 
 /**

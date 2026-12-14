@@ -108,9 +108,10 @@ export const IMPORTS_PLACEHOLDER = "\u0000";
 /**
  * What a run of imports is read as when the rest is lexed: a statement's
  * end, then a comment that marks it, so a `/` after it starts a regex, as
- * it does after the import statements it stands for.
+ * it does after the import statements it stands for; the comment holds
+ * `IMPORTS_PLACEHOLDER`.
  */
-const IMPORTS_STAND_IN = `;/*${IMPORTS_PLACEHOLDER}*/`;
+export const IMPORTS_STAND_IN = ";/*\u0000*/";
 
 /**
  * What follows an import statement and goes with it: its semicolon and the
@@ -132,7 +133,7 @@ const FROM_KEYWORD = "from";
  * What stands in the rest for the module an import left in it names, which
  * `order` compares instead.
  */
-const SPECIFIER_PLACEHOLDER = "\u0001";
+export const SPECIFIER_PLACEHOLDER = "\u0001";
 
 /** A name in quotes, which an import must rename with `as`. */
 const QUOTED_NAME = /^["']/u;
@@ -172,6 +173,28 @@ export function haveSameCode(params: {
       before: before.rest.replaceAll(IMPORTS_PLACEHOLDER, IMPORTS_STAND_IN),
     })
   );
+}
+
+/**
+ * Read the local name a binding of `ImportSplit.bindings` binds, and the
+ * name it imports.
+ *
+ * @param binding - The binding. @example "type c=b"
+ */
+export function readBinding(binding: string): {
+  /** The name it imports, `default` or `*` for those. @example "b" */
+  imported: string;
+
+  /** The name it binds in the module. @example "c" */
+  local: string;
+} {
+  const [names = ""] = binding.replace(TYPE_KEYWORD, "").split(" ");
+  const separator = names.indexOf("=");
+
+  return {
+    imported: names.slice(separator + 1),
+    local: names.slice(0, separator),
+  };
 }
 
 /**

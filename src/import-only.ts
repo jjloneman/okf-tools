@@ -8,65 +8,136 @@
  *   change made and reverted is judged by what the file holds, not by which
  *   commits touched it.
  *
+ * - When that doesn't clear a file whose code changed only in its imports,
+ *   such as one whose name moved to a module edited since, each unseen
+ *   commit that changed it is compared with its parent instead, as git
+ *   already listed them, so a later edit to the code that moved notes only
+ *   the records that cite that code.
+ *
  * - With a merge, the newest re-stamp isn't the only one the record's text
  *   was written against, so each commit that changed the file outside the
  *   history of every re-stamp, by `git log --full-history`, is compared
- *   with every one of its parents instead.
+ *   with every one of its parents.
  *
  * - The names must match, each local name bound to the same imported name,
  *   as a type or a value, with the same import attributes, and the modules
  *   imported must run in the same order once each moved module takes the
- *   old one's place, so a name pointed at other code by its import line
+ *   old one's place, and each module of inert declarations, which runs
+ *   nothing as it loads, such as a split's, read as the modules it loads in
+ *   turn, so a name pointed at other code by its import line
  *   alone, such as `import { sortDesc as sort }` for
  *   `import { sortAsc as sort }`, a new import that hides a global, or a
  *   module dropped or reordered, still counts.
  *
- * - A name whose module changed counts unless the module it comes from now
- *   is the old module moved whole, by `isMovedModule`.
+ * - A name whose module changed counts unless it still names the code it
+ *   did, by `judgeMoves`: its module moved whole, or split.
  */
 import type { UnseenCommits } from "./check-file.ts";
 import type { CitingFile } from "./check-history.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
-import { listUnseenFileCommits, type PathChanges } from "./git-history.ts";
+import {
+  listUnseenFileCommits,
+  type PathChanges,
+  type PathCommit,
+} from "./git-history.ts";
 import {
   haveSameCode,
   type ImportSplit,
+  readBinding,
   splitImports,
 } from "./import-split.ts";
 import {
   isModulePath,
-  isMovedModule,
   listModulePaths,
-  type ModuleText,
+  MODULE_KEY_SEPARATOR,
+  readModuleKey,
 } from "./moved-code.ts";
+import {
+  type Comparison,
+  comparisonKey,
+  judgeMoves,
+  type Move,
+  type MoveVerdicts,
+} from "./moved-groups.ts";
 
-/** Two commits a cited module is compared at. */
-type Comparison = {
-  /** The later commit, by hash or `HEAD`. @example "HEAD" */
-  after: string;
+/** A cited file's change between two commits, but for its named imports. */
+type ImportChange = {
+  /** The two commits. @example `{ after: "HEAD", before: "5e6f7a8b…" }` */
+  comparison: Comparison;
 
-  /** The earlier commit, by hash. @example "5e6f7a8b…" */
-  before: string;
+  /** The names whose module changed. @example `[{ from, imported, to, … }]` */
+  moves: readonly Move[];
+
+  /**
+   * The files the modules it loads name, in the order they run, at each
+   * commit, by `readModuleKey`.
+   *
+   * @example `{ after: ["src/b.ts"], before: ["src/a.ts"] }`
+   */
+  order: ModuleOrder;
 };
 
-/** A name a cited module imports from another module at the later commit. */
-type Move = {
-  /**
-   * The paths the module it came from may be at, in the order TypeScript
-   * tries them.
-   *
-   * @example `["src/a.ts"]`
-   */
-  from: readonly string[];
+/** What judging a set of records found. */
+type Judged = {
+  /** Why git couldn't read the files, one line a record. @example [] */
+  failures: string[];
 
   /**
-   * The paths the module it comes from now may be at, in that order.
+   * Each record's paths that changed only in layout and imports, by its
+   * path.
    *
-   * @example `["src/lib/a.ts"]`
+   * @example `new Map([["kb/a.md", new Set(["src/a.ts"])]])`
    */
-  to: readonly string[];
-} & Comparison;
+  kept: Map<string, Set<string>>;
+
+  /**
+   * Each record's paths that changed only in layout and where their named
+   * imports come from, but with a name that couldn't be followed, by its
+   * path.
+   *
+   * @example `new Map([["kb/a.md", ["src/a.ts"]]])`
+   */
+  retry: Map<string, string[]>;
+};
+
+/** The files the modules a cited file loads name, at each commit. */
+type ModuleOrder = {
+  /** At the later commit. @example `["src/b.ts"]` */
+  after: readonly string[];
+
+  /** At the earlier commit. @example `["src/a.ts"]` */
+  before: readonly string[];
+};
+
+/** A cited path and the commits it's compared at. */
+type PathCheck = {
+  /** Each pair of commits. @example `[{ after: "HEAD", before: "5e6f…" }]` */
+  comparisons: readonly Comparison[];
+
+  /** Its path from the repo root. @example "src/a.ts" */
+  filePath: string;
+
+  /**
+   * The pairs to judge it by when `comparisons` don't keep it: each unseen
+   * commit and its parent, in a history with no merge, or none.
+   *
+   * @example `[{ after: "1a2b…", before: "5e6f…" }]`
+   */
+  retry: readonly Comparison[];
+};
+
+/** A record and the cited paths it has to judge. */
+type RecordCheck = {
+  /** Its cited paths. @example `[{ comparisons, filePath: "src/a.ts" }]` */
+  checks: readonly PathCheck[];
+
+  /** Its unseen commits. @example `{ lastSeen, restamps, unseen, … }` */
+  commits: UnseenCommits;
+
+  /** Its path from the repo root. @example "kb/a.md" */
+  filePath: string;
+};
 
 /**
  * Mark the cited paths of each record in `unseen` that its unseen commits
@@ -81,7 +152,7 @@ type Move = {
  *
  * - The versions of every path are read in one `git cat-file --batch`, each
  *   lexed once however many records cite it, then the modules its moved
- *   names come from in one more, only when a name moved.
+ *   names come from in one more a round, only when a name moved.
  *
  * @returns why git couldn't read the versions, one line a record, which
  *   then keeps its warnings.
@@ -149,114 +220,54 @@ export function markImportOnlyPaths(params: {
 
       if (isLinear) {
         return [
-          { comparisons: [{ after: "HEAD", before: lastSeen.hash }], filePath },
+          {
+            comparisons: [{ after: "HEAD", before: lastSeen.hash }],
+            filePath,
+            retry: listComparisons(
+              changes.commits.filter(({ hash }) => commits.unseen.has(hash))
+            ),
+          },
         ];
       }
 
-      const listed = listUnseenFileCommits({
+      return listCommitChecks({
+        commits,
+        failures,
         filePath,
-        from: commits.restamps,
+        record: file.filePath,
         repoRoot,
       });
-
-      if (!listed.isOk) {
-        failures.push(
-          describeFailure({ filePath: file.filePath, reason: listed.reason })
-        );
-
-        return [];
-      }
-
-      const comparisons = listed.value.flatMap(({ hash, parents }) =>
-        (parents.length === 0 ? [`${hash}^`] : parents).map((parent) => ({
-          after: hash,
-          before: parent,
-        }))
-      );
-
-      return [{ comparisons, filePath }];
     });
 
     return checks.length === 0
       ? []
       : [{ checks, commits, filePath: file.filePath }];
   });
-  const versions = readVersions({
-    names: records.flatMap(({ checks }) =>
-      checks.flatMap(({ comparisons, filePath }) =>
-        comparisons.flatMap(({ after, before }) => [
-          `${before}:${filePath}`,
-          `${after}:${filePath}`,
-        ])
-      )
-    ),
-    repoRoot,
+  const first = judgeRecords({ records, repoRoot });
+  const retried = records.flatMap(({ checks, commits, filePath }) => {
+    const paths = new Set(first.retry.get(filePath));
+    const again = checks
+      .filter((check) => paths.has(check.filePath))
+      .map((check) => ({
+        comparisons: check.retry,
+        filePath: check.filePath,
+        retry: [],
+      }));
+
+    return again.length === 0 ? [] : [{ checks: again, commits, filePath }];
   });
+  const second = judgeRecords({ records: retried, repoRoot });
 
-  if (!versions.isOk) {
-    return [
-      ...failures,
-      ...records.map(({ filePath }) =>
-        describeFailure({ filePath, reason: versions.reason })
-      ),
-    ];
-  }
-
-  const splits = new Map(
-    [...versions.value].map(([name, text]) => [
-      name,
-      text === undefined ? undefined : splitImports(text),
-    ])
-  );
-  const judged = records.map((entry) => ({
-    ...entry,
-    checks: entry.checks.map(({ comparisons, filePath }) => ({
-      filePath,
-      moves: comparisons.map((comparison) =>
-        listMoves({
-          after: splits.get(`${comparison.after}:${filePath}`),
-          before: splits.get(`${comparison.before}:${filePath}`),
-          comparison,
-          filePath,
-        })
-      ),
-    })),
-  }));
-  const allMoves = judged.flatMap(({ checks }) =>
-    checks.flatMap(({ moves }) => moves.flatMap((list) => list ?? []))
-  );
-  const modules = readVersions({
-    names: allMoves.flatMap(({ after, before, from, to }) => [
-      ...from.map((filePath) => `${before}:${filePath}`),
-      ...to.map((filePath) => `${after}:${filePath}`),
-    ]),
-    repoRoot,
-  });
-  for (const { checks, commits, filePath } of judged) {
-    const hasMoves = checks.some(({ moves }) =>
-      moves.some((list) => list !== undefined && list.length > 0)
-    );
-
-    if (hasMoves && !modules.isOk) {
-      failures.push(describeFailure({ filePath, reason: modules.reason }));
-    }
-
-    const texts = modules.isOk ? modules.value : new Map<string, undefined>();
-    const importOnlyPaths = new Set(
-      checks
-        .filter(({ moves }) =>
-          moves.every(
-            (list) =>
-              list?.every((move) => isMoveKept({ move, texts })) === true
-          )
-        )
-        .map((check) => check.filePath)
-    );
+  for (const { commits, filePath } of records) {
+    const importOnlyPaths = new Set([
+      ...(first.kept.get(filePath) ?? []),
+      ...(second.kept.get(filePath) ?? []),
+    ]);
 
     unseen.set(filePath, { ...commits, importOnlyPaths });
   }
 
-  return failures;
+  return [...failures, ...first.failures, ...second.failures];
 }
 
 /** Say why git couldn't read the versions a record's sources are judged by. */
@@ -273,48 +284,193 @@ function describeFailure(params: {
 }
 
 /**
- * Say whether a moved name's new module is its old module moved whole, by
- * `isMovedModule`, reading each module at the one path it's at, so a
- * specifier that could name two files fails.
+ * Read the modules a file loads, in the order they first run, reading each
+ * module of inert declarations as the modules it loads in turn.
  */
-function isMoveKept(params: {
-  /** The moved name. @example `{ after: "HEAD", before, from, to }` */
-  move: Move;
+function expandLoads(params: {
+  /** The modules it loads, by `readModuleKey`. @example `["src/b.ts"]` */
+  keys: readonly string[];
 
   /**
-   * Each module's text, by `<commit>:<path>`.
+   * What each module of inert declarations loads, by its path.
    *
-   * @example `new Map([["HEAD:src/lib/a.ts", "export const a = 1;"]])`
+   * @example `new Map([["src/b.ts", ["src/c.ts"]]])`
    */
-  texts: ReadonlyMap<string, string | undefined>;
-}): boolean {
-  const { move, texts } = params;
-  const readOnly = (
-    commit: string,
-    filePaths: readonly string[]
-  ): ModuleText | undefined => {
-    const found = filePaths.flatMap((filePath) => {
-      const text = texts.get(`${commit}:${filePath}`);
+  loads: ReadonlyMap<string, readonly string[]>;
+}): string[] {
+  const { keys, loads } = params;
+  const seen = new Set<string>();
+  const order: string[] = [];
+  const visit = (key: string): void => {
+    const [inert] = key.split(MODULE_KEY_SEPARATOR).flatMap((filePath) => {
+      const next = loads.get(filePath);
 
-      return text === undefined ? [] : [{ filePath, text }];
+      return next === undefined ? [] : [{ filePath, next }];
     });
 
-    return found.length === 1 ? found[0] : undefined;
+    if (inert === undefined) {
+      order.push(key);
+    } else if (!seen.has(inert.filePath)) {
+      seen.add(inert.filePath);
+
+      for (const next of inert.next) {
+        visit(next);
+      }
+    }
   };
-  const before = readOnly(move.before, move.from);
-  const now = readOnly(move.after, move.to);
+
+  for (const key of keys) {
+    visit(key);
+  }
+
+  return [...new Set(order)];
+}
+
+/**
+ * Say whether a cited file's change keeps the modules it loads running in
+ * the same order: a module of inert declarations, which runs nothing as it
+ * loads, is read as the modules it loads in turn, and each module moved
+ * whole stands where the old one stood.
+ */
+function isOrderKept(params: {
+  /** The change. @example `{ comparison, moves, order }` */
+  change: ImportChange;
+
+  /** Which moved names were followed. @example `{ kept, loads }` */
+  verdicts: MoveVerdicts;
+}): boolean {
+  const { change, verdicts } = params;
+  const loads = verdicts.loads.get(comparisonKey(change.comparison));
+  const renames = new Map(
+    change.moves.map((move) => [
+      move.from.join(MODULE_KEY_SEPARATOR),
+      move.to.join(MODULE_KEY_SEPARATOR),
+    ])
+  );
+  const before = expandLoads({
+    keys: change.order.before,
+    loads: loads?.before ?? new Map(),
+  });
+  const after = expandLoads({
+    keys: change.order.after,
+    loads: loads?.after ?? new Map(),
+  });
 
   return (
-    before !== undefined && now !== undefined && isMovedModule({ before, now })
+    before.map((key) => renames.get(key) ?? key).join("\n") === after.join("\n")
   );
 }
 
 /**
- * List the names a module imports from another module at the later commit
- * than the earlier one, or say `undefined` when it changed in more than
- * where its named imports come from, or can't be read.
+ * Judge records' cited paths, each at its pairs of commits: the files'
+ * versions in one read, then the modules their moved names come from.
  */
-function listMoves(params: {
+function judgeRecords(params: {
+  /** The records. @example `[{ checks, commits, filePath: "kb/a.md" }]` */
+  records: readonly RecordCheck[];
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): Judged {
+  const { records, repoRoot } = params;
+  const judged: Judged = { failures: [], kept: new Map(), retry: new Map() };
+  const versions = readVersions({
+    names: records.flatMap(({ checks }) =>
+      checks.flatMap(({ comparisons, filePath }) =>
+        comparisons.flatMap(({ after, before }) => [
+          `${before}:${filePath}`,
+          `${after}:${filePath}`,
+        ])
+      )
+    ),
+    repoRoot,
+  });
+
+  if (!versions.isOk) {
+    judged.failures = records.map(({ filePath }) =>
+      describeFailure({ filePath, reason: versions.reason })
+    );
+
+    return judged;
+  }
+
+  const splits = new Map(
+    [...versions.value].map(([name, text]) => [
+      name,
+      text === undefined ? undefined : splitImports(text),
+    ])
+  );
+  const changed = records.map((record) => ({
+    ...record,
+    checks: record.checks.map(({ comparisons, filePath }) => ({
+      changes: comparisons.map((comparison) =>
+        listChange({
+          after: splits.get(`${comparison.after}:${filePath}`),
+          before: splits.get(`${comparison.before}:${filePath}`),
+          comparison,
+          filePath,
+        })
+      ),
+      filePath,
+    })),
+  }));
+  const moves = changed.flatMap(({ checks }) =>
+    checks.flatMap(({ changes }) =>
+      changes.flatMap((change) => change?.moves ?? [])
+    )
+  );
+  const read = moves.length === 0 ? undefined : judgeMoves({ moves, repoRoot });
+  const verdicts: MoveVerdicts =
+    read?.isOk === true ? read.value : { kept: new Set(), loads: new Map() };
+
+  for (const { checks, filePath } of changed) {
+    const hasMoves = checks.some(({ changes }) =>
+      changes.some((change) => (change?.moves.length ?? 0) > 0)
+    );
+
+    if (hasMoves && read?.isOk === false) {
+      judged.failures.push(describeFailure({ filePath, reason: read.reason }));
+    }
+
+    const kept = new Set<string>();
+    const retry: string[] = [];
+
+    for (const check of checks) {
+      const isImportOnly = check.changes.every(
+        (change) => change !== undefined
+      );
+
+      // A file no comparison judged, such as one whose commits git didn't
+      // list, isn't kept.
+      const isKept =
+        check.changes.length > 0 &&
+        check.changes.every(
+          (change) =>
+            change !== undefined &&
+            change.moves.every((move) => verdicts.kept.has(move)) &&
+            isOrderKept({ change, verdicts })
+        );
+
+      if (isKept) {
+        kept.add(check.filePath);
+      } else if (isImportOnly && read?.isOk !== false) {
+        retry.push(check.filePath);
+      }
+    }
+
+    judged.kept.set(filePath, kept);
+    judged.retry.set(filePath, retry);
+  }
+
+  return judged;
+}
+
+/**
+ * List a module's change between two commits but for its named imports:
+ * the names whose module changed, and the modules it loads in order, or
+ * say `undefined` when it changed in more, or can't be read.
+ */
+function listChange(params: {
   /** It at the later commit. @example `{ bindings, order, rest, sources }` */
   after: ImportSplit | undefined;
 
@@ -326,7 +482,7 @@ function listMoves(params: {
 
   /** Its path from the repo root. @example "src/a.ts" */
   filePath: string;
-}): Move[] | undefined {
+}): ImportChange | undefined {
   const { after, before, comparison, filePath } = params;
 
   if (after === undefined || before === undefined) {
@@ -338,7 +494,6 @@ function listMoves(params: {
   }
 
   const moves: Move[] = [];
-  const renames = new Map<string, string>();
 
   for (const [index, specifier] of after.sources.entries()) {
     const was = before.sources[index];
@@ -354,22 +509,74 @@ function listMoves(params: {
       return undefined;
     }
 
-    renames.set(from.join(" "), specifier);
-    moves.push({ ...comparison, from, to });
+    moves.push({
+      ...comparison,
+      from,
+      imported: readBinding(String(after.bindings[index])).imported,
+      to,
+    });
   }
 
-  // Each moved module takes the old one's place, and every other module
-  // keeps its own, so a module dropped or run in another order counts.
-  const order = new Set(
-    before.order.map(
-      (specifier) =>
-        renames.get(
-          listModulePaths({ from: filePath, specifier })?.join(" ") ?? ""
-        ) ?? specifier
-    )
-  );
+  const keys = (order: readonly string[]): string[] =>
+    order.map((specifier) => readModuleKey({ filePath, specifier }));
 
-  return [...order].join("\n") === after.order.join("\n") ? moves : undefined;
+  return {
+    comparison,
+    moves,
+    order: { after: keys(after.order), before: keys(before.order) },
+  };
+}
+
+/**
+ * List each commit that changed a cited path outside the history of every
+ * re-stamp of the record, each compared with every one of its parents, or
+ * none when git can't list them, saying why in `failures`.
+ */
+function listCommitChecks(params: {
+  /** The record's unseen commits. @example `{ restamps, unseen, … }` */
+  commits: UnseenCommits;
+
+  /** Where a failure goes, one line a record. @example [] */
+  failures: string[];
+
+  /** The cited path from the repo root. @example "src/a.ts" */
+  filePath: string;
+
+  /** The record's path from the repo root. @example "kb/a.md" */
+  record: string;
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): PathCheck[] {
+  const { commits, failures, filePath, record, repoRoot } = params;
+  const listed = listUnseenFileCommits({
+    filePath,
+    from: commits.restamps,
+    repoRoot,
+  });
+
+  if (!listed.isOk) {
+    failures.push(describeFailure({ filePath: record, reason: listed.reason }));
+
+    return [];
+  }
+
+  return [{ comparisons: listComparisons(listed.value), filePath, retry: [] }];
+}
+
+/**
+ * Pair each commit with every one of its parents, or a root commit with
+ * the commit before it, which git reads as missing.
+ */
+function listComparisons(
+  commits: readonly Pick<PathCommit, "hash" | "parents">[]
+): Comparison[] {
+  return commits.flatMap(({ hash, parents }) =>
+    (parents.length === 0 ? [`${hash}^`] : parents).map((parent) => ({
+      after: hash,
+      before: parent,
+    }))
+  );
 }
 
 /**
