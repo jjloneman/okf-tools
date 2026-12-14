@@ -29,7 +29,7 @@ sources:
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:16:53Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:47:10Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
