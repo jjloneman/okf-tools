@@ -31,12 +31,13 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T22:57:54Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:58:44Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T23:21:51Z" }
 ---
 
 # How okf mv moves a record and fixes the links to it
