@@ -15,7 +15,9 @@ import {
   isNode,
   isScalar,
   isSeq,
+  parseDocument,
   Scalar,
+  stringify,
   visit,
   YAMLMap,
   YAMLSeq,
@@ -35,6 +37,7 @@ import {
   findUnresolvedAlias,
   type Frontmatter,
   FRONTMATTER_KEYS,
+  parseFrontmatter,
   resolveAlias,
   type ResolveAliasParams,
 } from "./shared.ts";
@@ -46,6 +49,12 @@ import { isEmptyScalar, isNullScalar } from "./values.ts";
  * string, which the failsafe schema would otherwise make it.
  */
 const NULL_MEANING = Symbol("null");
+
+/**
+ * An escape double quotes write for anything but a `"`, which Prettier keeps
+ * in double quotes.
+ */
+const OTHER_ESCAPE = /\\[^"]/u;
 
 /** Why a record whose aliases resolve past the parser's limit is refused. */
 export const TOO_MANY_ALIASES =
@@ -220,13 +229,80 @@ export function findAmbiguity(doc: Document): string | undefined {
   }
 }
 
-/** Make a double-quoted scalar of the text given. */
+/**
+ * Whether two YAML texts mean the same, as written apart: each valid and
+ * clear, and read alike by the YAML 1.2 core schema, as OKF reads it (§4),
+ * and as text, by the failsafe schema, so a value quoted one way or another,
+ * or not at all where it reads as text, counts as the same.
+ *
+ * @example `isSameMeaning({ left: "title: A", right: 'title: "A"' })` // true
+ */
+export function isSameMeaning(params: {
+  /** One text. @example "title: A" */
+  left: string;
+
+  /** The other. @example 'title: "A"' */
+  right: string;
+}): boolean {
+  const { left, right } = params;
+
+  if (left === right) {
+    return true;
+  }
+
+  const leftDoc = parseFrontmatter(left);
+  const rightDoc = parseFrontmatter(right);
+
+  if (
+    [leftDoc, rightDoc].some(
+      (doc) => doc.errors.length > 0 || findAmbiguity(doc) !== undefined
+    )
+  ) {
+    return false;
+  }
+
+  try {
+    return (
+      isDeepStrictEqual(leftDoc.toJS(), rightDoc.toJS()) &&
+      isDeepStrictEqual(readCore(left), readCore(right))
+    );
+  } catch {
+    // The parser refuses to expand an alias used too many times.
+    return false;
+  }
+}
+
+/**
+ * Make a quoted scalar of the text given, in the quotes Prettier leaves as
+ * they are, so a hook that runs both never flips it.
+ *
+ * - Double quotes, unless the text holds a `"` and nothing else double
+ *   quotes would escape, such as `\`, a tab or a line break; then single
+ *   quotes, as Prettier's YAML printer rewrites `"A \"word\""`.
+ */
 export function toQuoted(text: string): Scalar {
   const scalar = new Scalar(text);
 
   scalar.type = Scalar.QUOTE_DOUBLE;
 
+  if (text.includes('"') && !OTHER_ESCAPE.test(writeQuoted(scalar))) {
+    scalar.type = Scalar.QUOTE_SINGLE;
+  }
+
   return scalar;
+}
+
+/**
+ * Write text as a quoted value on one line, as `toQuoted` picks its quotes.
+ *
+ * - A line break is written as `\n`: yaml folds a long double-quoted value
+ *   onto lines of its own, unindented, which a key's value can't be.
+ */
+export function writeQuoted(text: Scalar | string): string {
+  return stringify(typeof text === "string" ? toQuoted(text) : text, {
+    doubleQuotedMinMultiLineLength: Number.POSITIVE_INFINITY,
+    lineWidth: 0,
+  }).trimEnd();
 }
 
 /**
@@ -306,6 +382,11 @@ function hasEqualKeys(doc: Document): boolean {
   });
 
   return isFound;
+}
+
+/** Read YAML by the YAML 1.2 core schema, as OKF reads it (§4). */
+function readCore(text: string): unknown {
+  return parseDocument(text, { schema: "core" }).toJS();
 }
 
 /**

@@ -159,6 +159,21 @@ describe("mergeVerified", () => {
     },
     {
       description:
+        "single-quotes an actor holding a double quote, as Prettier leaves it",
+      expected: [
+        "verified:",
+        `  - ${OLD}`,
+        `  - { by: 'human:Ada "A" L', at: "2026-10-05T00:00:00Z" }`,
+      ],
+      ours: [`verified: ${OLD}`],
+      theirs: [
+        "verified:",
+        `  - ${OLD}`,
+        String.raw`  - { by: "human:Ada \"A\" L", at: 2026-10-05T00:00:00Z }`,
+      ],
+    },
+    {
+      description:
         "escapes the characters a YAML 1.1 reader takes as line breaks",
       expected: [
         "verified:",

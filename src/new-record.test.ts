@@ -33,8 +33,8 @@ useClock(STAMP_AT);
 const NEW_RECORD = [
   "---",
   "type: Decision",
-  "title: New",
-  "description: The new one.",
+  'title: "New"',
+  'description: "The new one."',
   "tags:",
   "  - cli",
   "status: draft",

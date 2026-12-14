@@ -12,10 +12,12 @@
  *   the current side's first, merges the `verified` events three ways
  *   with `mergeVerified`, and re-stamps the record with `touchRecord`, a
  *   `stable` one as a draft, unless both sides hold the merged text, up to
- *   a trivial edit, and the same `generated`.
+ *   a trivial edit, and a `generated` that means the same.
  *
  * - A trivial edit is formatting, whitespace or link repair, which OKF v0.3
- *   §5.2 says keeps `generated.at`, as `isTrivialRecordEdit` judges it.
+ *   §5.2 says keeps `generated.at`, as `isTrivialRecordEdit` judges it; a
+ *   value quoted on one side only, as `okf format` quotes it, the order of
+ *   the keys and a YAML comment in the frontmatter are formatting.
  *
  * - Anything else, a file it can't read as a record included, gets git's
  *   own merge with its markers, and exits `1`, so git stops the merge.
@@ -33,6 +35,7 @@ import type { MergeDriverOptions } from "./options/merge-driver.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import { isSameMeaning } from "./frontmatter/meaning.ts";
 import { mergeVerified } from "./frontmatter/merge-verified.ts";
 import {
   type MaskedRecord,
@@ -334,9 +337,13 @@ function mergeStamps(params: MergeParams): Outcome<MergedStamps> {
 
   const generated = FRONTMATTER_KEYS.generated;
   const ourGenerated = ours.stamps.get(generated)?.text;
+  const theirGenerated = theirs.stamps.get(generated)?.text;
+
+  // A stamp quoted on one side only still names the same writer and time.
   const isCovered =
     ourGenerated !== undefined &&
-    ourGenerated === theirs.stamps.get(generated)?.text &&
+    theirGenerated !== undefined &&
+    isSameMeaning({ left: ourGenerated, right: theirGenerated }) &&
     [ours.text, theirs.text].every((side) =>
       isTrivialRecordEdit({ after: mergedText, before: side })
     );

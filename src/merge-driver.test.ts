@@ -541,6 +541,51 @@ describe("runMergeDriver", () => {
     ]);
   });
 
+  test("keeps a sign-off when one side only quoted values", () => {
+    // Given - a signed-off record; we only quoted its title and generated,
+    // and they renewed the sign-off
+    const base = signOff({
+      at: "2026-10-02T00:00:00Z",
+      by: "human:a",
+      text: BASE,
+    });
+    const ours = base
+      .replace("title: Title", 'title: "Title"')
+      .replace(
+        "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+        'generated: { by: "claude-code/2.1.316", at: "2026-10-01T15:00:00Z" }'
+      );
+    const theirs = base.replace(
+      "at: 2026-10-02T00:00:00Z",
+      "at: 2026-10-03T00:00:00Z"
+    );
+
+    // When - merging
+    const { code, merged } = merge({ base, ours, theirs });
+
+    // Then - our quoted values under their renewed sign-off, still signed
+    // off rather than re-stamped
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(merged).toBe(
+      [
+        "---",
+        "type: Decision",
+        'title: "Title"',
+        "status: stable",
+        'generated: { by: "claude-code/2.1.316", at: "2026-10-01T15:00:00Z" }',
+        "verified:",
+        '  - { by: "human:a", at: "2026-10-03T00:00:00Z" }',
+        "---",
+        ...BODY,
+      ].join("\n")
+    );
+
+    expect(errors).toStrictEqual([
+      "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps, keeping both sides' sign-offs, since both sides hold the same text.",
+    ]);
+  });
+
   test("re-stamps a stamp merge when neither side has generated", () => {
     // Given - a record with no generated, signed off on both sides
     const base = BASE.replace(

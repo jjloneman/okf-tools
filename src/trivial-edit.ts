@@ -19,7 +19,14 @@
  * - Whitespace is every run of it in prose, line breaks included; fenced
  *   and indented code keep their lines and their indentation, since there
  *   it can change what the code means.
+ *
+ * - A whole record's frontmatter must mean the same, by the YAML 1.2 core
+ *   schema and as text, so a value quoted where it wasn't, as `okf format`
+ *   quotes it, is formatting too, and so are the order of its keys and its
+ *   YAML comments, which change no value.
  */
+import { splitFrontmatter } from "./frontmatter/fence.ts";
+import { isSameMeaning } from "./frontmatter/meaning.ts";
 import {
   type BlockLine,
   dropColumns,
@@ -96,8 +103,9 @@ export function isTrivialEdit(params: {
 }
 
 /**
- * Whether two versions of a whole record differ only by a trivial edit to
- * the body: the frontmatter, before the body, must be the same.
+ * Whether two versions of a whole record differ only by a trivial edit: the
+ * frontmatter, before the body, must be the same, or mean the same, and the
+ * body differ only by a trivial edit.
  */
 export function isTrivialRecordEdit(params: {
   /** The record after the edit. @example `"---\ntype: Decision\n---\nB\n"` */
@@ -111,7 +119,10 @@ export function isTrivialRecordEdit(params: {
   const beforeStart = findBodyStart(before);
 
   return (
-    after.slice(0, afterStart) === before.slice(0, beforeStart) &&
+    isSameHead({
+      after: after.slice(0, afterStart),
+      before: before.slice(0, beforeStart),
+    }) &&
     isTrivialEdit({
       after: after.slice(afterStart),
       before: before.slice(beforeStart),
@@ -267,6 +278,29 @@ function isInlineTarget(params: {
   }
 
   return index >= 2 && masked.slice(index - 2, index) === "](";
+}
+
+/**
+ * Whether two records' heads, the text before the body, are the same, or
+ * hold frontmatter that means the same, written apart.
+ */
+function isSameHead(params: {
+  /** The head after the edit. @example `'---\ntitle: "A"\n---\n'` */
+  after: string;
+
+  /** The head before it. @example `"---\ntitle: A\n---\n"` */
+  before: string;
+}): boolean {
+  const { after, before } = params;
+  const afterBlock = splitFrontmatter(after);
+  const beforeBlock = splitFrontmatter(before);
+
+  return (
+    after === before ||
+    (afterBlock !== undefined &&
+      beforeBlock !== undefined &&
+      isSameMeaning({ left: afterBlock.text, right: beforeBlock.text }))
+  );
 }
 
 /**

@@ -316,6 +316,36 @@ describe("isTrivialEdit", () => {
     // Then - the edit counts
     expect(isTrivial).toBe(false);
   });
+
+  test.each([
+    {
+      after: '---\ntitle: "A"\ngenerated: { by: "a/1" }\n---\n\nText.\n',
+      before: "---\ntitle: A\ngenerated: { by: a/1 }\n---\n\nText.\n",
+      description: "yes for values quoted where they weren't",
+      isTrivial: true,
+    },
+    {
+      after: '---\ntitle: "1.0"\n---\n\nText.\n',
+      before: "---\ntitle: 1.0\n---\n\nText.\n",
+      description: "no for a number quoted into text",
+      isTrivial: false,
+    },
+    {
+      after: "Text.\n",
+      before: "---\ntitle: A\n---\nText.\n",
+      description: "no for frontmatter taken out",
+      isTrivial: false,
+    },
+    {
+      after: "---\ntitle: A\n---\nText.\n",
+      before: "Text.\n",
+      description: "no for frontmatter added",
+      isTrivial: false,
+    },
+  ])("says $description", ({ after, before, isTrivial }) => {
+    // When/Then - whether the frontmatter means the same
+    expect(isTrivialRecordEdit({ after, before })).toBe(isTrivial);
+  });
 });
 
 describe("isTrivialRecordEdit", () => {

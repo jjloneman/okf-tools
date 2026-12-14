@@ -4,11 +4,11 @@
  * is rewritten.
  */
 
-import { type Scalar, stringify } from "yaml";
+import type { Scalar } from "yaml";
 
 import type { Placed, TextParams } from "./shared.ts";
 
-import { toQuoted } from "./meaning.ts";
+import { writeQuoted } from "./meaning.ts";
 import { readContentEnd } from "./position.ts";
 
 /** The quote each quoted scalar style opens and closes with. */
@@ -54,8 +54,9 @@ export type TextEdit = {
 /** What `writeScalar` needs: the scalar, its text, and the new value. */
 export type WriteScalarParams = {
   /**
-   * Whether to write the value double-quoted, in place of the scalar's own
-   * quotes, for a value such as an actor that may hold any character.
+   * Whether to write the value quoted, as `toQuoted` picks the quotes, in
+   * place of the scalar's own, for a value such as an actor that may hold
+   * any character.
    *
    * @example true
    */
@@ -107,14 +108,12 @@ export function writeOverEmpty(params: WriteScalarParams): TextEdit {
 
 /**
  * Plan the edit that overwrites a scalar, keeping its quotes unless
- * `isQuoted` asks for double quotes, or fills an empty one after its key.
+ * `isQuoted` asks for new ones, or fills an empty one after its key.
  */
 export function writeScalar(params: WriteScalarParams): TextEdit {
   const { isQuoted = false, node, text, value } = params;
   const [start, end] = node.range;
-  const written = isQuoted
-    ? stringify(toQuoted(value), { lineWidth: 0 }).trimEnd()
-    : value;
+  const written = isQuoted ? writeQuoted(value) : value;
 
   if (start === end) {
     const keyEnd = readContentEnd({ index: start, text });

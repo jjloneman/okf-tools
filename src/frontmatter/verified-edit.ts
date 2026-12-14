@@ -19,7 +19,7 @@ import { isMap, stringify } from "yaml";
 import type { EditableLayout, Entry } from "./layout-types.ts";
 
 import { readEntries } from "./layout.ts";
-import { createEntry, toQuoted } from "./meaning.ts";
+import { createEntry, writeQuoted } from "./meaning.ts";
 import { findLineEnd, readIndent, readLineBreak } from "./position.ts";
 import {
   ENTRY_KEYS,
@@ -348,9 +348,4 @@ function renewOwnEntry(params: RenewParams): TextEdit {
   return entry.at === undefined
     ? addTimestamp(params)
     : writeScalar({ isQuoted: true, node: entry.at, text, value: at });
-}
-
-/** Write a value double-quoted, as a new `by` or `at` is written. */
-function writeQuoted(value: string): string {
-  return stringify(toQuoted(value), { lineWidth: 0 }).trimEnd();
 }

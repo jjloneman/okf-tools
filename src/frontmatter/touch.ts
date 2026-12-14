@@ -29,7 +29,7 @@ import {
 } from "../actor.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { removeField, writeFields } from "./fields.ts";
-import { createEntry, findAmbiguity, toQuoted } from "./meaning.ts";
+import { createEntry, findAmbiguity, writeQuoted } from "./meaning.ts";
 import { findLineEnd, readIndent, readLineBreak } from "./position.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
@@ -407,9 +407,7 @@ function planGeneratedFields(params: {
     const pair = findPair({ key, map });
 
     if (pair === undefined) {
-      missing.push(
-        `${key}: ${stringify(toQuoted(value), { lineWidth: 0 }).trimEnd()}`
-      );
+      missing.push(`${key}: ${writeQuoted(value)}`);
 
       continue;
     }
