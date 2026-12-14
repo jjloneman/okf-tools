@@ -27,7 +27,7 @@ import {
   readNodeLine,
   type RuleHit,
 } from "./check-engine.ts";
-import { orderKeyNames } from "./frontmatter/format.ts";
+import { orderKeyNames } from "./frontmatter/format-keys.ts";
 import { readRecordSummary } from "./frontmatter/read.ts";
 import { readString, readTimestamp } from "./frontmatter/values.ts";
 import {
