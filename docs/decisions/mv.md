@@ -27,8 +27,8 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T22:50:48Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T02:51:24Z" }
 verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
 ---
 
