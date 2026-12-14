@@ -145,7 +145,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - **Rejected:** leaving the gap, since it opens on most pull requests with review fixes: records are re-stamped after the code, and a later fix to a cited file left the comment as it was.
 - **The sign-off is made in memory and committed through GitHub's API, with no checkout**[^sign-off-records][^github-contents], as the owner asked in review on [#57] and [#227] settled on 2026-12-03.
   - Each record is read at the head through the contents API, `GET /repos/{owner}/{repo}/contents/{path}?ref=<head>`, and signed off with `signOffRecord`, the edit `okf verify` makes, at the run's time.
-  - It refuses what `okf verify --yes` would refuse or skip, by the same checks on the text `okf verify` lists records by[^record-text], each record on its own so one doesn't stop the rest: a path outside `okf.bundles` or inside `okf.exclude`, read from the head's `package.json`; a symlink; text that isn't UTF-8; frontmatter it can't read or edit; a `generated.at` ahead of the clock; and a record already signed off by the signer, unless its line is an `okf-renew` line at its blob, which the comment marks "verify again" for a cited file's change, as of [#378], and which it signs off again as `okf verify` does since [#366][^sign-off-renewal]. A sign-off ahead of the clock is renewed, as `okf verify` renews one.
+  - It refuses what `okf verify --yes` would refuse or skip, by the same checks on the text `okf verify` lists records by[^record-text], each record on its own so one doesn't stop the rest: a path outside `okf.bundles` or inside `okf.exclude`, read from the head's `package.json`; a symlink; text that isn't UTF-8; frontmatter it can't read or edit; a `generated.at` ahead of the clock, or, as of 2026-12-13, one in no form OKF v0.3 reads (§5), which `okf touch` stamps again ([#383]); and a record already signed off by the signer, unless its line is an `okf-renew` line at its blob, which the comment marks "verify again" for a cited file's change, as of [#378], and which it signs off again as `okf verify` does since [#366][^sign-off-renewal]. A sign-off ahead of the clock is renewed, as `okf verify` renews one.
   - A symlink is found by its blob: the contents API answers a symlink to a file in the repo with the target's text under the link's own blob, as probed on 2026-12-03 against a public repo's symlink, so text whose git blob ID isn't the one GitHub names is refused.
   - A record over 1 megabyte is refused, since the contents API sends no text for one, as its docs say, read on 2026-12-03; so is one GitHub fails to send, on its own.
   - Only the records the run could sign are read, those asked for that the sign-off comment lists, ten at a time, so a pull request with many drafts costs no more reads than the records asked for[^sign-off-plan].
@@ -262,6 +262,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [probe run] — the throwaway run that showed `required` accepts a secret passed by name that only the environment holds.
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp.
 - [#378] — the GitHub sign-off's refusal and comment for a record whose cited file changed, which settled on 2026-12-12 that okf-check moves the line's commit, that `all` and the box sign "verify again" records, and the box's new label.
+- [#383] — reading every timestamp strictly, which added the refusal of a `generated.at` OKF v0.3 can't read.
 - [#386] — keeping each sign-off in a record's history; a renewal still renews the signer's event in place, since a renewal leaves `generated` as it was, so `src/sign-off-renewal.ts` didn't change.
 
 [^cited-objects]: `src/cited-objects.ts`, the comparison of a record's cited files.
@@ -332,4 +333,5 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
 [#378]: https://github.com/jjloneman/okf-tools/issues/378
+[#383]: https://github.com/jjloneman/okf-tools/issues/383
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
