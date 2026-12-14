@@ -111,6 +111,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `aliases` — Other names a command runs under, such as `okf-verify`.
 - `api` — The library's exported functions and types.
 - `approvals` — Who must approve a pull request before it merges, and who may approve it for the owner.
+- `attested-computations` — OKF v0.3's Attested Computation concepts (§10), and how the tool checks them.
 - `branches` — Which branch a change is judged against.
 - `branding` — How the project looks: its logo, colors and type.
 - `bundles` — What a bundle holds, and which of its files are records.

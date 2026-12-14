@@ -3,11 +3,13 @@ type: Decision
 title: Who owns the spec rules `okf check` runs
 description: okf-tools builds the spec rules into `okf check` itself, on the frontmatter reader `okf verify` uses; a trial of okfit, okf-lint and okf-kit on a fabricated bundle rejected adopting any of them, and adopting one is revisited if v0.3 grows the spec rules well past what okf-tools reads.
 tags:
+  - attested-computations
   - checks
   - frontmatter
   - landscape
   - node
   - okf-check
+  - sources
   - spec
   - upstream
   - validation
@@ -22,9 +24,15 @@ sources:
   - id: okfit
     resource: https://www.npmjs.com/package/@okfit/cli/v/0.16.7
     title: "@okfit/cli 0.16.7 on npm"
+  - id: spec-computation
+    resource: ../../src/spec-computation.ts
+    title: src/spec-computation.ts, the rules on an Attested Computation
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
+  - id: spec-sources
+    resource: ../../src/spec-sources.ts
+    title: src/spec-sources.ts, the rules on sources
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:40Z }
 verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
@@ -46,6 +54,8 @@ As of 2026-11-25, from the trial in #40:
   - each `index.md` line links to a record that exists, which okf-lint and okf-kit caught and okfit missed;
   - a key the spec doesn't define, such as the `integrity` key okfit writes, passes without a finding, so a repo can use both tools.
 - **None of the three is a dependency**, at run time or in development.
+- **`okf check` runs every rule upstream's `validate.py` runs at the pinned commit but `I203`**, as of 2026-12-14 and [#384]: the `sources` rules[^spec-sources], every path field, and the Attested Computation rules[^spec-computation] came in with the codes, severities and wording upstream gives them, so a bundle `okf check` passes has no finding from `validate.py` either, apart from the differences [How okf check numbers, ranks and reports its rules](check-rules.md) lists.
+  - **`I203` stays out**, which notes every key the spec doesn't define without an `x-` prefix: §11.2 says consumers "MUST NOT reject keys that they do not know", and this record keeps such a key free of findings, so a repo can use okf-tools beside a tool that adds its own keys, such as okfit's `integrity`.
 
 ## Why
 
@@ -72,12 +82,13 @@ As of 2026-11-25, on one fabricated git repo with two bundles, every file hashed
 
 - #44 builds the spec rules, the engine, and the two rules above, with a fixture for each.
 - When the pin moves to v0.3, the spec rules change in the same PR.
-- **Revisit** if v0.3 grows the spec rules well past what okf-tools reads, such as `sources` and computations, and okf-lint or another tool keeps up with it.
+- **Revisit** if a later spec grows the rules well past what okf-tools reads, and okf-lint or another tool keeps up with it. v0.3's rules on `sources` and computations, which this line first named, are built in as of [#384].
 
 ## Links
 
 - [#40] — the trial, with its findings table.
 - [#44] — the engine and the spec rules.
+- [#384] — every rule `validate.py` runs but `I203`, and why `I203` stays out.
 
 [^okfit]: The okfit command line, the version tried; MIT, one maintainer, 57 releases from 2026-09-04 to 2026-11-25.
 
@@ -87,5 +98,10 @@ As of 2026-11-25, on one fabricated git repo with two bundles, every file hashed
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
 
+[^spec-sources]: `src/spec-sources.ts`, the rules on `sources`.
+
+[^spec-computation]: `src/spec-computation.ts`, the rules on an Attested Computation.
+
 [#40]: https://github.com/jjloneman/okf-tools/issues/40
 [#44]: https://github.com/jjloneman/okf-tools/issues/44
+[#384]: https://github.com/jjloneman/okf-tools/issues/384
