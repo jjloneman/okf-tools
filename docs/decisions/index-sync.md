@@ -52,8 +52,10 @@ sources:
     resource: ../../src/tags.ts
     title: src/tags.ts, the okf tags command
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:38:22Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T22:48:11Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T02:51:24Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-13T22:48:11Z }
+  - { by: "human:jjloneman", at: "2026-12-14T03:58:44Z" }
 ---
 
 # How okf index keeps an index.md in step with its records
@@ -85,6 +87,9 @@ As of 2026-12-10, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
   - **Rejected:** counting every `index.md` on disk, as `okf index` did; an index git ignores or `okf.exclude` leaves out isn't part of the bundle `okf check` judges.
   - A line linking to any record is rewritten wherever it is, so a record listed in two indexes stays in both.
   - A record any list line already links to, nested or numbered, isn't added again; a line spelling its path in another case names another file, since paths are case-sensitive on every OS (§6), so the record gets its own line ([#385]).
+    - A record line spelling its path in another Unicode form, such as a decomposed `café.md`, names the record only where the disk finds that spelling, as macOS does, by `src/index-item.ts`[^index-item]; §6 says nothing of Unicode forms, so another form is the same file only where the disk makes it one ([#403]).
+    - Its target is rewritten in the record's own spelling, each name in it taking the record's, so a leading `/` or `./` and a `#fragment` stay; the index then reads the same on a disk that keeps the forms apart, as Linux does, where the line names no file and is dropped as gone.
+    - A nested or numbered line, which is never rewritten, lists the record only as spelled, so the record gets its own line on every disk.
 - **A target is written as §6 says** ([#385]): relative to the index, and percent-encoded, such as `my%20record.md`, where a space was once written in `<…>`.
   - A record line's target in `<…>` is read as stale and rewritten bare, so `okf index --check` and the index rules report such a line once.
   - A target with a leading `/` resolves from the index's bundle root, so its line is synced like any other.
@@ -131,6 +136,7 @@ As of 2026-12-10, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 - [How a record's tags are laid out](tags-layout.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [#385] — targets percent-encoded and read from the bundle root, and paths case-sensitive.
+- [#403] — a line naming a record in another Unicode form lists it where the disk finds that spelling, rewritten in the record's own.
 
 [^index-sync]: `src/index-sync.ts`, the rewrite of one `index.md`.
 
@@ -167,3 +173,4 @@ As of 2026-12-10, from `src/index-sync.ts`[^index-sync] (since [#219], with `src
 [#270]: https://github.com/jjloneman/okf-tools/issues/270
 [#290]: https://github.com/jjloneman/okf-tools/issues/290
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
+[#403]: https://github.com/jjloneman/okf-tools/issues/403

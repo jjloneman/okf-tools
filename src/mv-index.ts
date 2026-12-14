@@ -11,6 +11,7 @@ import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { makeExactProbe } from "./exact-paths.ts";
+import { toPathKey } from "./git.ts";
 import { NO_SIGNER, toIndexRecord } from "./index-command.ts";
 import { syncIndex } from "./index-sync.ts";
 import { loadCandidates } from "./repo.ts";
@@ -129,8 +130,12 @@ export function planMoveIndexes(params: {
     return record.path === from ? { ...record, path: to } : record;
   });
   const isOnDisk = makeExactProbe(repoRoot);
+
+  // The record leaves `from` in either Unicode form, since the disk that
+  // finds it by another form finds it there only until the move.
   const doesExist = (filePath: string): boolean =>
-    filePath === to || (filePath !== from && isOnDisk(filePath));
+    filePath === to ||
+    (toPathKey(filePath) !== toPathKey(from) && isOnDisk(filePath));
 
   for (const [indexPath, text] of indexTexts) {
     const reason = findSyncProblem({

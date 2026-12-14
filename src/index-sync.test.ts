@@ -11,8 +11,34 @@ import {
   sync,
 } from "#test/index-sync";
 
+import { toPathKey } from "./git.ts";
 import { findIndexDrift } from "./index-sync.ts";
 import { TAG_INDEX_END, TAG_INDEX_START } from "./index-write.ts";
+
+/** A record's name composed (NFC), as git on macOS prints it. */
+const COMPOSED_NAME = "café.md";
+
+/** The same name decomposed (NFD), as some tools write it. */
+const DECOMPOSED_NAME = "café.md";
+
+/** The decomposed name's path from the repo root. */
+const DECOMPOSED_PATH = `docs/decisions/${DECOMPOSED_NAME}`;
+
+/** A record whose name has a composed letter. */
+const CAFE = makeRecord({
+  description: "Kept.",
+  path: `docs/decisions/${COMPOSED_NAME}`,
+  title: "Café",
+});
+
+/**
+ * Find a path in either Unicode form, as macOS does.
+ *
+ * @param filePath - The path from the repo root.
+ */
+function findEitherForm(filePath: string): boolean {
+  return toPathKey(filePath) === CAFE.path;
+}
 
 describe("syncIndex", () => {
   describe("review fixes", () => {
@@ -135,6 +161,140 @@ describe("syncIndex", () => {
       const synced = sync(text, { doesExist: () => true, records: [A] });
 
       // Then - the index as written
+      expect(synced).toBe(text);
+    });
+  });
+
+  describe("Unicode forms", () => {
+    test("reads a decomposed link as its record where the disk finds it", () => {
+      // Given - a decomposed link to a composed record, as macOS finds it
+      const text = `# Decisions\n\n- [Old](${DECOMPOSED_NAME})\n`;
+
+      // When - syncing it, then syncing the result
+      const synced = sync(text, { doesExist: findEitherForm, records: [CAFE] });
+      const again = sync(synced, {
+        doesExist: findEitherForm,
+        records: [CAFE],
+      });
+
+      // Then - one line, spelled as the record, and nothing left to change
+      expect(synced).toBe(
+        `# Decisions\n\n- [Café](${COMPOSED_NAME}) - Kept.\n`
+      );
+
+      expect(again).toBe(synced);
+    });
+
+    test("lists the record again where the disk keeps both forms apart", () => {
+      // Given - a decomposed link, which a disk such as Linux's lacks
+      const text = `# Decisions\n\n- [Old](${DECOMPOSED_NAME})\n`;
+
+      // When - syncing it
+      const synced = sync(text, {
+        doesExist: (filePath) => filePath === CAFE.path,
+        records: [CAFE],
+      });
+
+      // Then - the gone line dropped and the record listed as spelled
+      expect(synced).toBe(
+        `# Decisions\n\n- [Café](${COMPOSED_NAME}) - Kept.\n\n`
+      );
+    });
+
+    test.each([
+      {
+        description: "percent-encoded, with a fragment",
+        target: `${encodeURIComponent(DECOMPOSED_NAME)}#top`,
+        written: `${COMPOSED_NAME}#top`,
+      },
+      {
+        description: "in angle brackets, with a fragment a bare one can't hold",
+        target: `<${DECOMPOSED_NAME}#a b>`,
+        written: `<${COMPOSED_NAME}#a b>`,
+      },
+      {
+        description: "from the bundle root",
+        target: `/${DECOMPOSED_NAME}`,
+        written: `/${COMPOSED_NAME}`,
+      },
+      {
+        description: "with a leading ./",
+        target: `./${DECOMPOSED_NAME}`,
+        written: `./${COMPOSED_NAME}`,
+      },
+      {
+        description: "through its folder's parent",
+        target: `../decisions/${DECOMPOSED_NAME}`,
+        written: `../decisions/${COMPOSED_NAME}`,
+      },
+    ])(
+      "spells a decomposed link $description as its record",
+      ({ target, written }) => {
+        // Given - a decomposed link with a suffix
+        const text = `- [Old](${target})\n`;
+
+        // When - syncing it, as macOS finds it
+        const synced = sync(text, {
+          doesExist: findEitherForm,
+          records: [CAFE],
+        });
+
+        // Then - the record's spelling, the suffix kept
+        expect(synced).toBe(`- [Café](${written}) - Kept.\n`);
+      }
+    );
+
+    test("lists a record a nested line links decomposed, on every disk", () => {
+      // Given - a decomposed link that isn't a record line, so it's never
+      // rewritten
+      const text = `# Decisions\n\n- Group\n    - [Old](${DECOMPOSED_NAME})\n`;
+
+      // When - syncing it as macOS finds it, and as Linux does
+      const mac = sync(text, { doesExist: findEitherForm, records: [CAFE] });
+      const linux = sync(text, {
+        doesExist: (filePath) => filePath === CAFE.path,
+        records: [CAFE],
+      });
+
+      // Then - the record gets its own line on both, the nested one kept
+      expect(mac).toBe(
+        `# Decisions\n\n- [Café](${COMPOSED_NAME}) - Kept.\n\n- Group\n    - [Old](${DECOMPOSED_NAME})\n`
+      );
+
+      expect(linux).toBe(mac);
+    });
+
+    test("spells a composed link as a record git holds decomposed", () => {
+      // Given - a record whose path is decomposed, linked composed
+      const record = { ...CAFE, path: DECOMPOSED_PATH };
+      const text = `- [Old](${COMPOSED_NAME})\n`;
+
+      // When - syncing it, as macOS finds it
+      const synced = sync(text, {
+        doesExist: findEitherForm,
+        records: [record],
+      });
+
+      // Then - the record's own spelling
+      expect(synced).toBe(`- [Café](${DECOMPOSED_NAME}) - Kept.\n`);
+    });
+
+    test("keeps two records whose names differ only in form apart", () => {
+      // Given - both forms on a disk that keeps them apart, each linked
+      const decomposed = {
+        ...CAFE,
+        description: "Apart.",
+        path: DECOMPOSED_PATH,
+      };
+      const text = `- [Café](${DECOMPOSED_NAME}) - Apart.\n- [Café](${COMPOSED_NAME}) - Kept.\n`;
+
+      // When - syncing it
+      const synced = sync(text, {
+        doesExist: () => true,
+        records: [CAFE, decomposed],
+      });
+
+      // Then - each line its own record's, and none added
       expect(synced).toBe(text);
     });
   });

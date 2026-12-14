@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { MOVE_FROM } from "#test/records";
-import { isRoot, record, unwrap, useTestRepo } from "#test/repo";
+import { DISK_SPELLING, isRoot, record, unwrap, useTestRepo } from "#test/repo";
 
 import type { IndexLister } from "./index-nearest.ts";
 import type { BundleContext } from "./run-context.ts";
@@ -45,10 +45,13 @@ function makeContext(): BundleContext {
 }
 
 /**
- * Find the indexes for a move from `MOVE_FROM` to `to`, then sync them over the
+ * Find the indexes for a move from `from` to `to`, then sync them over the
  * texts given, and each other index's text on disk.
  */
 function planFor(params: {
+  /** Where the record moves from, `MOVE_FROM` by default. @example "a.md" */
+  from?: string;
+
   /** The texts the move plans, by path. @example `new Map()` */
   texts?: ReadonlyMap<string, string>;
 
@@ -61,10 +64,10 @@ function planFor(params: {
   /** The sync's outcome. @example `{ isOk: true, value: new Map() }` */
   planned: ReturnType<typeof planMoveIndexes>;
 } {
-  const { texts = new Map<string, string>(), to } = params;
+  const { from = MOVE_FROM, texts = new Map<string, string>(), to } = params;
   const context = makeContext();
   const findIndex = findIndexHeld();
-  const indexes = findMoveIndexes({ findIndex, from: MOVE_FROM, to });
+  const indexes = findMoveIndexes({ findIndex, from, to });
   const allTexts = new Map(
     [indexes.before, indexes.after]
       .filter((indexPath) => indexPath !== undefined)
@@ -80,7 +83,7 @@ function planFor(params: {
     planned: planMoveIndexes({
       context,
       findIndex,
-      from: MOVE_FROM,
+      from,
       indexes,
       texts: allTexts,
       to,
@@ -197,6 +200,34 @@ describe("planMoveIndexes", () => {
       ]),
     });
   });
+
+  test.skipIf(!DISK_SPELLING.isNormalizationInsensitive)(
+    "drops the old line when it names the record decomposed",
+    () => {
+      // Given - a record linked decomposed, which macOS finds, and a
+      // subfolder index
+      const from = "docs/decisions/café.md";
+
+      repo.write(from, titled("Café"));
+      repo.write(ROOT_INDEX, "# Decisions\n\n- [Café](café.md)\n");
+      repo.write(SUB_INDEX, "# Sub\n");
+
+      // When - planning a move into the subfolder
+      const { planned } = planFor({
+        from,
+        to: "docs/decisions/sub/café.md",
+      });
+
+      // Then - the record leaves the old index in either form
+      expect(planned).toStrictEqual({
+        isOk: true,
+        value: new Map([
+          [ROOT_INDEX, "# Decisions\n\n"],
+          [SUB_INDEX, "# Sub\n\n- [Café](café.md) - About Café.\n"],
+        ]),
+      });
+    }
+  );
 
   test("keeps a line in the old index that already names the new path", () => {
     // Given - a root index whose line was rewritten to the subfolder, which

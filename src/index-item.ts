@@ -10,6 +10,7 @@
 import type { RecordItem } from "./index-read.ts";
 import type { IndexRecord } from "./index-sync.ts";
 
+import { toPathKey } from "./git.ts";
 import { resolveTarget } from "./index-links.ts";
 import {
   type BodyLine,
@@ -19,6 +20,23 @@ import {
   splitSuffix,
 } from "./markdown.ts";
 import { isRecordFileName } from "./repo-paths.ts";
+
+/** The bundles' records, by path as spelled and by `toPathKey`. */
+export type RecordLookup = {
+  /**
+   * Every record, by its path's `toPathKey`.
+   *
+   * @example `new Map([["docs/decisions/café.md", { … }]])`
+   */
+  byKey: ReadonlyMap<string, IndexRecord>;
+
+  /**
+   * Every record, by its path.
+   *
+   * @example `new Map([["docs/decisions/a.md", { … }]])`
+   */
+  byPath: ReadonlyMap<string, IndexRecord>;
+};
 
 /** The named groups `ITEM_LINE` captures. */
 type ItemGroups = {
@@ -79,6 +97,12 @@ const ITEM_LINE = new RegExp(
   "u"
 );
 
+/**
+ * The path segments that name no file or folder of their own: an empty one,
+ * as a leading `/` leaves, `.` and `..`.
+ */
+const NOT_NAMES: ReadonlySet<string> = new Set(["", ".", ".."]);
+
 /** A separator at the start of what follows the link, such as ` - `. */
 const SEPARATOR = /^[\t ]+[:–—-][\t ]+|^:[\t ]+/u;
 
@@ -124,6 +148,18 @@ export function joinItemLines(params: {
 }
 
 /**
+ * Index the bundles' records by path as spelled and by `toPathKey`.
+ *
+ * @param records - The records, each with its path from the repo root.
+ */
+export function lookUpRecords(records: readonly IndexRecord[]): RecordLookup {
+  return {
+    byKey: new Map(records.map((record) => [toPathKey(record.path), record])),
+    byPath: new Map(records.map((record) => [record.path, record])),
+  };
+}
+
+/**
  * Read a line as a record line: a top-level list item opening with a link to
  * a record, or to a gone Markdown file this index would list.
  *
@@ -138,13 +174,6 @@ export function readItem(params: {
    * @example "docs/decisions"
    */
   bundleDir: string | undefined;
-
-  /**
-   * Every record in the bundles, by its path.
-   *
-   * @example `new Map([["docs/decisions/a.md", { … }]])`
-   */
-  byPath: ReadonlyMap<string, IndexRecord>;
 
   /**
    * Whether a path from the repo root exists on disk.
@@ -169,6 +198,9 @@ export function readItem(params: {
 
   /** The line to read. @example `{ content: "- [A](a.md)", ending: "\n" }` */
   line: BodyLine;
+
+  /** The bundles' records. @example `lookUpRecords(records)` */
+  lookup: RecordLookup;
 }):
   | ({
       /**
@@ -189,7 +221,7 @@ export function readItem(params: {
       "children" | "continuation" | "read" | "record" | "separator"
     >)
   | undefined {
-  const { bundleDir, byPath, doesExist, indexDir, isListedHere, line } = params;
+  const { bundleDir, doesExist, indexDir, isListedHere, line, lookup } = params;
   const groups = ITEM_LINE.exec(line.content)?.groups;
 
   if (groups === undefined) {
@@ -204,7 +236,7 @@ export function readItem(params: {
     return undefined;
   }
 
-  const record = byPath.get(linkedPath);
+  const record = findRecord({ doesExist, linkedPath, lookup });
 
   // A record's name ends in `.md` exactly, so a gone `.MD` was never one,
   // and neither was a gone `index.md` or `log.md`.
@@ -218,7 +250,18 @@ export function readItem(params: {
     return undefined;
   }
 
-  return { bullet, indent, record, rest, target: toBareTarget(target) };
+  // A link in another Unicode form takes the record's own spelling, so the
+  // line reads alike on a disk that keeps both forms apart.
+  return {
+    bullet,
+    indent,
+    record,
+    rest,
+    target:
+      record === undefined || record.path === linkedPath
+        ? toBareTarget(target)
+        : respellTarget({ recordPath: record.path, target }),
+  };
 }
 
 /**
@@ -302,6 +345,71 @@ export function toBareTarget(target: string): string {
   return !target.startsWith("<") || UNSAFE_SUFFIX.test(suffix)
     ? target
     : `${encodePath({ value: decodePath(value) })}${suffix}`;
+}
+
+/**
+ * Find the record a link names: by its path as spelled, or else by
+ * `toPathKey`, but only where the disk finds the link's own spelling.
+ *
+ * - §6 says nothing of Unicode forms, so another form names the record only
+ *   where the disk resolves it to the record's file, as macOS does; a disk
+ *   that keeps both forms apart, as Linux does, has no such file.
+ */
+function findRecord(params: {
+  /**
+   * Whether a path from the repo root exists on disk.
+   *
+   * @example `(filePath) => existsSync(path.join(repoRoot, filePath))`
+   */
+  doesExist: (filePath: string) => boolean;
+
+  /** The path the link names, from the repo root. @example "docs/a.md" */
+  linkedPath: string;
+
+  /** The bundles' records. @example `lookUpRecords(records)` */
+  lookup: RecordLookup;
+}): IndexRecord | undefined {
+  const { doesExist, linkedPath, lookup } = params;
+  const exact = lookup.byPath.get(linkedPath);
+
+  if (exact !== undefined) {
+    return exact;
+  }
+
+  const record = lookup.byKey.get(toPathKey(linkedPath));
+
+  return record !== undefined && doesExist(linkedPath) ? record : undefined;
+}
+
+/**
+ * Write a target in its record's own spelling, as `toBareTarget` would
+ * write it: each name after the last `.`, `..` or empty one takes the
+ * record's name in its place, so a leading `/` or `./`, and a `#fragment`
+ * or `?query`, stay as written.
+ */
+function respellTarget(params: {
+  /** The record's path from the repo root. @example "docs/decisions/a.md" */
+  recordPath: string;
+
+  /** The link target as written. @example "a.md#top" */
+  target: string;
+}): string {
+  const { recordPath, target } = params;
+  const { suffix, value } = splitSuffix(target.replace(/^<|>$/gu, ""));
+  const names = decodePath(value).split("/");
+  const start = names.reduce(
+    (after, name, index) => (NOT_NAMES.has(name) ? index + 1 : after),
+    0
+  );
+  const recordNames = recordPath.split("/");
+  const respelled = [
+    ...names.slice(0, start),
+    ...recordNames.slice(recordNames.length - (names.length - start)),
+  ].join("/");
+
+  return toBareTarget(
+    `<${encodePath({ isAngled: true, value: respelled })}${suffix}>`
+  );
 }
 
 /** Take every line indented under a record line. */
