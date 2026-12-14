@@ -25,20 +25,19 @@
  */
 import { writeFileSync } from "node:fs";
 
+import type {
+  CheckFinding,
+  CheckReport,
+  CheckSeverity,
+} from "./check-report.ts";
 import type { DraftPolicy } from "./config.ts";
 import type { HouseRules } from "./house-rules-config.ts";
 import type { IndexLister } from "./index-nearest.ts";
 import type { CheckFormat } from "./options/check.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import {
-  buildCheckReport,
-  type CheckFinding,
-  type CheckReport,
-  type CheckRule,
-  type CheckSeverity,
-  readCheckedFile,
-} from "./check-engine.ts";
+import { buildCheckReport, type CheckRule } from "./check-engine.ts";
+import { readCheckedFile } from "./check-file.ts";
 import { readBundles, type ReadBundles } from "./check-read.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { applyFixes } from "./fix.ts";

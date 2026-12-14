@@ -2,7 +2,8 @@
  * The spec rules run over a scratch bundle, for their tests, imported as
  * `#test/spec-rules`.
  */
-import { buildCheckReport, readCheckedFile } from "../src/check-engine.ts";
+import { buildCheckReport } from "../src/check-engine.ts";
+import { readCheckedFile } from "../src/check-file.ts";
 import { SPEC_RULES } from "../src/spec-rules.ts";
 
 export { ROOT_INDEX } from "./records.ts";

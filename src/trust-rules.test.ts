@@ -5,11 +5,8 @@ import { concept } from "#test/repo";
 import type { DraftPolicy } from "./config.ts";
 import type { DraftFacts } from "./draft-facts.ts";
 
-import {
-  buildCheckReport,
-  type FileChange,
-  readCheckedFile,
-} from "./check-engine.ts";
+import { buildCheckReport } from "./check-engine.ts";
+import { type FileChange, readCheckedFile } from "./check-file.ts";
 import { buildTrustRules } from "./trust-rules.ts";
 
 /** A `generated` a month before the sign-offs below. */

@@ -9,7 +9,7 @@ import {
   RUN_LENGTH,
 } from "#test/timing";
 
-import { type CheckedFile, readCheckedFile } from "./check-engine.ts";
+import { type CheckedFile, readCheckedFile } from "./check-file.ts";
 import { checkIssueLinks, linkIssues } from "./issue-links.ts";
 import { isTrivialRecordEdit } from "./trivial-edit.ts";
 

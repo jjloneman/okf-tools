@@ -1,3 +1,6 @@
+import type { CheckRule, RuleHit } from "./check-engine.ts";
+import type { FindingSource } from "./check-report.ts";
+
 /*
  * The trust rules `okf check` runs beside the spec rules: whether a record's
  * sign-off still means what it says, which no general OKF checker judges.
@@ -17,12 +20,9 @@ import type { DraftChange } from "./draft-facts.ts";
 import { isSameActor } from "./actor.ts";
 import {
   type CheckedFile,
-  type CheckRule,
-  type FindingSource,
   readCheckedFile,
   readNodeLine,
-  type RuleHit,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import { nameSources, readCitedSources } from "./cited-sources.ts";
 import {
   isGeneratedAhead,

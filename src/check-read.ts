@@ -1,3 +1,6 @@
+import type { CheckedBundle } from "./check-engine.ts";
+import type { CheckSkipped } from "./check-report.ts";
+
 /*
  * The reading half of `okf check`: every Markdown file in the bundles that
  * git would track, each changed one also as the branch's merge base holds
@@ -10,13 +13,11 @@ import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import {
-  type CheckedBundle,
   type CheckedFile,
-  type CheckSkipped,
   type FileChange,
   readCheckedFile,
   type UnseenCommits,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import { type CitingFile, readSourceHistory } from "./check-history.ts";
 import { makeExactProbe } from "./exact-paths.ts";
 import { readTextAt } from "./git-blobs.ts";

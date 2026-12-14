@@ -11,7 +11,7 @@ export type {
   CheckSeverity,
   CheckSkipped,
   FindingSource,
-} from "./check-engine.ts";
+} from "./check-report.ts";
 export type { RunParams } from "./cli.ts";
 export { run } from "./cli.ts";
 export type { DraftChange, DraftFacts } from "./draft-facts.ts";

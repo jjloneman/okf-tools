@@ -9,13 +9,9 @@
 import path from "node:path";
 import { isScalar } from "yaml";
 
-import {
-  type BundleHit,
-  type CheckedBundle,
-  type CheckedFile,
-  readNodeLine,
-  type RuleHit,
-} from "./check-engine.ts";
+import type { BundleHit, CheckedBundle, RuleHit } from "./check-engine.ts";
+
+import { type CheckedFile, readNodeLine } from "./check-file.ts";
 import { isBlank, readTimestamp } from "./frontmatter/values.ts";
 import { decodePath, hasScheme, maskFences, splitLines } from "./markdown.ts";
 import {

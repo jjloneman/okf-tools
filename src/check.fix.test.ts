@@ -6,7 +6,7 @@ import { useCheck } from "#test/check";
 import { ROOT_INDEX } from "#test/records";
 import { isRoot, record } from "#test/repo";
 
-import type { CheckReport } from "./check-engine.ts";
+import type { CheckReport } from "./check-report.ts";
 import type { HouseRules } from "./house-rules-config.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";

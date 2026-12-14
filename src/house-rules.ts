@@ -16,17 +16,16 @@
  */
 import { isSeq } from "yaml";
 
+import type {
+  BundleHit,
+  CheckedBundle,
+  CheckRule,
+  RuleHit,
+} from "./check-engine.ts";
+import type { CheckSeverity } from "./check-report.ts";
 import type { IndexLister } from "./index-nearest.ts";
 
-import {
-  type BundleHit,
-  type CheckedBundle,
-  type CheckedFile,
-  type CheckRule,
-  type CheckSeverity,
-  readNodeLine,
-  type RuleHit,
-} from "./check-engine.ts";
+import { type CheckedFile, readNodeLine } from "./check-file.ts";
 import { orderKeyNames } from "./frontmatter/format.ts";
 import { readRecordSummary } from "./frontmatter/read.ts";
 import { readString, readTimestamp } from "./frontmatter/values.ts";

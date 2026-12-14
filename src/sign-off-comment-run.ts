@@ -21,7 +21,7 @@
  */
 import type { DateTime } from "luxon";
 
-import type { CheckFinding } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 import type { CommitStatus, GitHubClient } from "./github-client.ts";
 import type { ChangedFiles } from "./github-files.ts";
 

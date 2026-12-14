@@ -25,7 +25,8 @@
  * - The writes are all or nothing, never through a symlink, and only over a
  *   file still holding the text the check read.
  */
-import type { CheckedBundle, CheckFinding } from "./check-engine.ts";
+import type { CheckedBundle } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 import type { HouseRules } from "./house-rules-config.ts";
 import type { IndexLister } from "./index-nearest.ts";
 import type { IndexDrift } from "./index-sync.ts";

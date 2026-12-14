@@ -10,7 +10,7 @@ import {
   type FileChange,
   readCheckedFile,
   type UnseenCommits,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import { readWorkingTree } from "./git-renames.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
 

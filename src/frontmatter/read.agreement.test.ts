@@ -9,7 +9,7 @@ import { findLines } from "#test/house-rules";
 import { concept } from "#test/repo";
 import { findHits } from "#test/spec-rules";
 
-import { readCheckedFile } from "../check-engine.ts";
+import { readCheckedFile } from "../check-file.ts";
 import { isConcept, readParsed } from "../spec-readers.ts";
 import { readCurrentEvents } from "../trust-rules.ts";
 import { getTrustTier, readRecordSummary } from "./read.ts";

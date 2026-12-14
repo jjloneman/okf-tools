@@ -22,7 +22,7 @@ import type {
   CheckFinding,
   CheckSeverity,
   FindingSource,
-} from "./check-engine.ts";
+} from "./check-report.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
