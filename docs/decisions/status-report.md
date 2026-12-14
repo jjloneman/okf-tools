@@ -41,7 +41,7 @@ sources:
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:50:50Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
 ---
 

@@ -34,7 +34,7 @@ sources:
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:50:50Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
 ---
 

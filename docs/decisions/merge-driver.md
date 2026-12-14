@@ -42,7 +42,7 @@ sources:
     resource: ../../src/frontmatter/verified-events.ts
     title: src/frontmatter/verified-events.ts, which reads each version's verified events
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:50:50Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
 verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
 ---
 
