@@ -43,7 +43,7 @@ sources:
     title: src/touch.ts, the okf touch command
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+verified: { by: human:jjloneman, at: "2026-12-14T06:05:40Z" }
 ---
 
 # How okf new and okf touch stamp generated
