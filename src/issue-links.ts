@@ -1,5 +1,3 @@
-import type { RuleHit } from "./check-engine.ts";
-
 /*
  * The `issue-links` house rule, `H014`, and its fix: an issue a record's
  * body cites as `#N`, outside code, that no link there points to.
@@ -22,6 +20,8 @@ import type { RuleHit } from "./check-engine.ts";
  *   link added to text already there is a link repair, which OKF v0.3
  *   §5.2 says keeps `generated.at`, and `T006` passes.
  */
+
+import type { RuleHit } from "./check-engine.ts";
 import type { CheckedFile } from "./check-file.ts";
 import type { Outcome } from "./outcome.ts";
 

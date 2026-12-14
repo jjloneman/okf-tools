@@ -1,6 +1,3 @@
-import type { CheckedBundle } from "./check-engine.ts";
-import type { CheckSkipped } from "./check-report.ts";
-
 /*
  * The reading half of `okf check`: every Markdown file in the bundles that
  * git would track, each changed one also as the branch's merge base holds
@@ -9,6 +6,9 @@ import type { CheckSkipped } from "./check-report.ts";
  * - The histories are the slow part, so a run that reports on one file,
  *   such as `okf hook`'s, reads only that file's.
  */
+
+import type { CheckedBundle } from "./check-engine.ts";
+import type { CheckSkipped } from "./check-report.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
