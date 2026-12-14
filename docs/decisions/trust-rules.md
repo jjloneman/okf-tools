@@ -62,6 +62,9 @@ sources:
   - id: module-chunks
     resource: ../../src/module-chunks.ts
     title: src/module-chunks.ts, a module read as whole top-level declarations
+  - id: module-loads
+    resource: ../../src/module-loads.ts
+    title: src/module-loads.ts, what each module of inert declarations loads
   - id: moved-code
     resource: ../../src/moved-code.ts
     title: src/moved-code.ts, whether a moved name's new module is its old module moved whole
@@ -108,7 +111,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T21:26:12Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T21:34:59Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -259,7 +262,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - An import whose names it can't read, such as one with a comment among them, stays in what's compared, so a change to it counts.
     - It still counts for any file that isn't `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, a file the lexer can't parse in either version, a record no commit re-stamped or signed off, and a file with uncommitted changes, so `okf check` on a reformat not yet committed reports it until it is.
       - YAML, Markdown, JSON and every other file keep the exact rule, since indentation and blank lines carry meaning in YAML and Markdown.
-    - The versions are read in one `git cat-file --batch`, and only for a path an unseen commit changed[^git-blobs]; with no uncommitted changes, `HEAD` holds what the working tree does. The modules a name moved between are read in one more `git cat-file --batch` a round, only when a name moved, and so, at both commits, is each module an inert one loads, up to 8 rounds, so both sides' orders are read through the same modules; as of 2026-12-14, [#407]'s split needed one.
+    - The versions are read in one `git cat-file --batch`, and only for a path an unseen commit changed[^git-blobs]; with no uncommitted changes, `HEAD` holds what the working tree does. The modules a name moved between are read in one more `git cat-file --batch` a round, only when a name moved, and so, at both commits, is each module an inert one loads, up to 8 rounds, so both sides' orders are read through the same modules; as of 2026-12-14, [#407]'s split needed one.[^module-loads]
     - It skips the finding entirely, rather than reporting it at a lower severity: a finding only a sign-off clears would show on every run until the record's next real change, and teach people to stop reading the output. Gerrit carries a vote forward on a trivial rebase, and GitHub keeps an approval while the diff is unchanged, each by proving a narrow kind of change mechanically.
     - **Known limitation:** JSX in a `.js`, `.mjs` or `.cjs` file is read as code, so a change to the whitespace in its text, which renders, reads as layout.
     - **Known limitations that report a change when they needn't:** a call or a list rewrapped across lines; a file with a byte order mark, whose imports es-module-lexer doesn't find; a template literal's line endings changed from CRLF to LF; an import added below other code; a split whose modules hold anything but whole declarations, or whose commit also changed the moved code, such as a magic number pulled into a `const`, which needs a parser to prove the same; a split across more than 32 modules; the same file named two ways, such as `./a.js` and `./a.ts`; and, in a history with a merge, a merge commit that brought in a change only the other side's re-stamp saw, which also keeps a branch forked before the record's last change and merged with a merge commit from skipping.
@@ -434,6 +437,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^moved-sources]: `src/moved-sources.ts`, which cited modules git moved with only their layout and imports changed.
 
 [^moved-groups]: `src/moved-groups.ts`, which moved names still name the code they did.
+
+[^module-loads]: `src/module-loads.ts`, what each module of inert declarations loads, at both commits.
 
 [^module-chunks]: `src/module-chunks.ts`, a module read as whole top-level declarations.
 
