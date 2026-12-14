@@ -6,7 +6,7 @@ import { readRenamed } from "#test/renamed-sources";
 import { useTestRepo } from "#test/repo";
 import { CITING, CITING_NEW } from "#test/source-history";
 
-import type { UnseenCommits } from "./check-engine.ts";
+import type { UnseenCommits } from "./check-file.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
 import { markMovedModules, type MoveCandidate } from "./moved-sources.ts";

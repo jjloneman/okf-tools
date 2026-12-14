@@ -26,7 +26,7 @@
  */
 import type { DateTime } from "luxon";
 
-import type { CheckFinding } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 import type { RecordState } from "./sign-off-states.ts";
 
 import {

@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { record } from "#test/repo";
 import { concept, GENERATED } from "#test/source-rules";
 
-import { readCheckedFile } from "./check-engine.ts";
+import { readCheckedFile } from "./check-file.ts";
 import { readSourcePaths, readStamp, SOURCE_RULES } from "./source-rules.ts";
 
 /** A `verified` with two sign-offs. */

@@ -11,7 +11,7 @@ import {
   type FileChange,
   readCheckedFile,
   type UnseenCommits,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import { readSourceHistory } from "./check-history.ts";
 import { readSourcePaths } from "./source-rules.ts";
 

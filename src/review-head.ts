@@ -14,7 +14,7 @@
  * - A commit git can't place, such as a head the clone lacks, is left
  *   unmarked, which the comment takes as held.
  */
-import type { CheckFinding } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 
 import { readActionsEvent } from "./actions-env.ts";
 import { readGitFailure, runGit } from "./git.ts";

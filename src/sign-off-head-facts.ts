@@ -18,7 +18,7 @@
  * - Whether the head holds a `T007` commit comes from `okf check`, in the
  *   finding, never from GitHub (see `review-head.ts`).
  */
-import type { CheckFinding } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 import type { GitHubClient } from "./github-client.ts";
 import type { RepoFile } from "./github-contents.ts";
 import type { ChangedFiles } from "./github-files.ts";

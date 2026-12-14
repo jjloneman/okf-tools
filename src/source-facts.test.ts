@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { record } from "#test/repo";
 
-import { readCheckedFile } from "./check-engine.ts";
+import { readCheckedFile } from "./check-file.ts";
 import {
   buildSourceChangeFacts,
   isReviewFinding,

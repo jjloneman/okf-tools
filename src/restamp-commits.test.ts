@@ -12,7 +12,7 @@ import {
 
 import type { Outcome } from "./outcome.ts";
 
-import { readCheckedFile } from "./check-engine.ts";
+import { readCheckedFile } from "./check-file.ts";
 import { revokeRecord } from "./frontmatter/revoke.ts";
 import { listPathChanges } from "./git-history.ts";
 import { type HeadChanges, readWorkingTree } from "./git-renames.ts";

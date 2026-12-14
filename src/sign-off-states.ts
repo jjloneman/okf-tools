@@ -10,7 +10,7 @@
  * - The comment's lines are its memory of what it listed, so a record that
  *   was a draft and no longer is keeps its row, as settled or removed.
  */
-import type { CheckFinding } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 import type { ChangedFiles } from "./github-files.ts";
 import type { DraftLine, LeftBy } from "./sign-off-lines.ts";
 

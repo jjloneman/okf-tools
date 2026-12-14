@@ -12,7 +12,7 @@
 import path from "node:path";
 import { isSeq } from "yaml";
 
-import type { CheckedFile } from "./check-engine.ts";
+import type { CheckedFile } from "./check-file.ts";
 import type { ParsedFile } from "./spec-readers.ts";
 
 import { readTimestamp } from "./frontmatter/values.ts";

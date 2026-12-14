@@ -14,7 +14,7 @@ import {
   type FileChange,
   readCheckedFile,
   type UnseenCommits,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
 
 /** The current test's scratch repo, fresh for each test. */

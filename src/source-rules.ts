@@ -22,13 +22,13 @@
  */
 import { DateTime } from "luxon";
 
+import type { CheckRule, RuleHit } from "./check-engine.ts";
+
 import {
   type CheckedFile,
-  type CheckRule,
   type FileChange,
   readNodeLine,
-  type RuleHit,
-} from "./check-engine.ts";
+} from "./check-file.ts";
 import { readCitedSources, writeSourceResource } from "./cited-sources.ts";
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { isGeneratedAhead, isVerifiedAhead } from "./frontmatter/read.ts";

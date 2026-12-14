@@ -7,7 +7,7 @@ import { describe, expect, test } from "vitest";
 
 import { concept } from "#test/repo";
 
-import { readCheckedFile } from "./check-engine.ts";
+import { readCheckedFile } from "./check-file.ts";
 import { readParsed } from "./spec-readers.ts";
 import { readCurrentEvents } from "./trust-rules.ts";
 

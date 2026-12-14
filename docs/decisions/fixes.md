@@ -32,7 +32,7 @@ sources:
     title: src/issue-links.ts, the issue-links rule and its fix
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
 ---
 
 # What okf check --fix fixes, and how it writes

@@ -20,7 +20,9 @@
  *   link added to text already there is a link repair, which OKF v0.3
  *   §5.2 says keeps `generated.at`, and `T006` passes.
  */
-import type { CheckedFile, RuleHit } from "./check-engine.ts";
+
+import type { RuleHit } from "./check-engine.ts";
+import type { CheckedFile } from "./check-file.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readMarkdownLines } from "./markdown-lines.ts";

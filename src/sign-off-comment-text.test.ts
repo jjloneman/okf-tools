@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { DRAFT, FACTS, HEAD_COMMIT, NEW_DRAFT } from "#test/review";
 import { COMMENT_CASE_ARB, PULL_URL, wordCase } from "#test/sign-off-text";
 
-import type { CheckFinding } from "./check-engine.ts";
+import type { CheckFinding } from "./check-report.ts";
 import type { RecordState } from "./sign-off-states.ts";
 
 import { formatCheckboxLine, readTicked } from "./sign-off-checkbox.ts";
