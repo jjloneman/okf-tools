@@ -112,6 +112,8 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
     - **Rejected:** renewing in place and keeping the history nowhere, as before; a bundle shipped as a tarball or zip (§3) has no git log to recover it from.
   - The choice reads only the text, never the clock, so a sign-off redone later, as a re-run redoes one left on disk, makes the same choice.
   - When the `at` given falls in the same second as a later `generated.at`, such as another tool's `…42.900Z`, it's written with that time's milliseconds, so a sign-off made now is always current.
+    - A `generated.at` written past the millisecond, such as `…42.123456Z`, is taken up to the next millisecond, `…42.124Z`, so a reader that compares every digit, as Python's `datetime` does, still finds the sign-off at or after it.
+    - **Rejected:** copying `generated.at`'s digits as written, which luxon can't convert to UTC past the millisecond.
   - `verifyRecord` refuses an `at` still before `generated.at`, as `invalidParams`, since that event would never be current; the CLI already refuses a record whose `generated.at` is ahead of the clock.
     - **Rejected:** renewing the signer's latest event in place for such an `at`, which drops a sign-off made before the change from the history.
   - An earlier event is never rewritten, and an old unquoted one stays unquoted, since §4 says a producer "SHOULD NOT re-serialize values that it did not change"; a renewed `at` is written double-quoted.

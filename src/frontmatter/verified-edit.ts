@@ -48,6 +48,13 @@ import { planAppend } from "./verified-append.ts";
  */
 const MILLISECOND_TIMESTAMP = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 
+/**
+ * A time's fraction of a second past its milliseconds, such as `456` in
+ * `…42.123456Z`, which luxon drops when it reads the time; a comma may stand
+ * for the point, as luxon and ISO 8601 allow.
+ */
+const SUB_MILLISECOND = /[.,]\d{3}(?<rest>\d+)/u;
+
 /** What `planVerifiedEdit` needs: the parse, its layout, who, when, how. */
 export type PlanVerifiedEditParams = {
   /**
@@ -288,6 +295,10 @@ function isRenewal(params: {
  * Read the `at` to write: as given, or with milliseconds when, as given, it
  * falls in the same second as a later `generated.at`, which it then takes,
  * so the sign-off is current.
+ *
+ * - A `generated.at` written past the millisecond, such as `…42.123456Z`, is
+ *   taken up to the next millisecond, `…42.124Z`, so a reader that compares
+ *   every digit still finds the sign-off at or after it.
  */
 function readSignOffTime(params: {
   /** The `at` asked for. @example "2026-12-12T19:57:42Z" */
@@ -302,14 +313,26 @@ function readSignOffTime(params: {
 }): Timestamp {
   const { at, generatedAt } = params;
   const time = readTime(at);
-  const generatedTime =
+  const readGenerated =
     generatedAt === undefined ? undefined : readTime(generatedAt);
+  const hasSubMillisecond = /[1-9]/u.test(
+    SUB_MILLISECOND.exec(generatedAt ?? "")?.groups?.rest ?? ""
+  );
 
+  // The second is judged before rounding, so `…42.999999Z` still takes an
+  // `at` of `…42Z`, written as `…43.000Z`.
   if (
-    generatedTime?.isValid !== true ||
-    generatedTime.toMillis() <= time.toMillis() ||
-    toSeconds(generatedTime) !== toSeconds(time)
+    readGenerated?.isValid !== true ||
+    toSeconds(readGenerated) !== toSeconds(time)
   ) {
+    return at;
+  }
+
+  const generatedTime = hasSubMillisecond
+    ? readGenerated.plus({ milliseconds: 1 })
+    : readGenerated;
+
+  if (generatedTime.toMillis() <= time.toMillis()) {
     return at;
   }
 

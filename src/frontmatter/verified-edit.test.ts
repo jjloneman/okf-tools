@@ -448,9 +448,34 @@ describe("verifyRecord's sign-off time", () => {
       generatedAt: "2026-10-02T15:30:00.900+02:00",
     },
     {
+      description: "a generated.at past the millisecond, rounded up",
+      expected: "2026-10-02T13:30:00.124Z",
+      generatedAt: "2026-10-02T13:30:00.123456Z",
+    },
+    {
+      description: "a generated.at past the millisecond, with a comma",
+      expected: "2026-10-02T13:30:00.124Z",
+      generatedAt: '"2026-10-02T13:30:00,123456Z"',
+    },
+    {
+      description: "a generated.at whose digits past the millisecond are 0",
+      expected: "2026-10-02T13:30:00.123Z",
+      generatedAt: "2026-10-02T13:30:00.123000Z",
+    },
+    {
+      description: "a generated.at rounded up into the next second",
+      expected: "2026-10-02T13:30:01.000Z",
+      generatedAt: "2026-10-02T13:30:00.999999Z",
+    },
+    {
       description: "a generated.at in an earlier second",
       expected: SIGNED_AT,
       generatedAt: "2026-10-02T13:29:59.500Z",
+    },
+    {
+      description: "a generated.at past the millisecond in an earlier second",
+      expected: SIGNED_AT,
+      generatedAt: "2026-10-02T13:29:59.999999Z",
     },
   ])("writes the at for $description", ({ expected, generatedAt }) => {
     // Given - a record generated near the sign-off time
@@ -465,6 +490,27 @@ describe("verifyRecord's sign-off time", () => {
       text: record([
         generated,
         `verified: { by: "${VERIFIED_BY}", at: "${expected}" }`,
+      ]),
+    });
+  });
+
+  test("keeps an at already after generated.at in the same second", () => {
+    // Given - a record generated earlier in the sign-off's second
+    const generated = "generated: { by: a/1, at: 2026-10-02T13:30:00.123456Z }";
+
+    // When - signing it off later in that second
+    const result = signOff({
+      at: "2026-10-02T13:30:00.500Z",
+      lines: [generated],
+      style: "inline",
+    });
+
+    // Then - the at as given
+    expect(result).toStrictEqual({
+      isOk: true,
+      text: record([
+        generated,
+        `verified: { by: "${VERIFIED_BY}", at: "2026-10-02T13:30:00.500Z" }`,
       ]),
     });
   });
