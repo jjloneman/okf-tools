@@ -89,7 +89,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - **Rejected:** writing the merged list again from scratch, which re-serializes events neither side changed, as OKF v0.3 §4 advises against.
   - **Rejected:** keeping the side with the newer sign-off, which is no more right, since neither side signed off the merged text.
 - **When both sides hold the merged text, up to a trivial edit, and the same `generated`, it keeps those stamps**, as of [#387], such as two branches that each signed off the same text: a sign-off on either side covers that text, as §5.2 reads, so the record stays signed off.[^merge-driver]
-  - The note says it kept the current side's stamps; both sides' `verified` events are still merged, as above, so the other side's sign-off stays as history.
+  - It keeps the current side's other stamps, and merges both sides' `verified` events, as above, so the note says it kept both sides' sign-offs.
   - Two different `generated` stamps mean one side re-stamped the text as changed, so the merge is re-stamped, below, rather than keep a sign-off from before that change.
   - **Rejected:** re-stamping every stamp-only merge, the owner's call on #163, reversed on #387 by §5.2's text: it sent a record two branches had each signed off, unchanged, back for a third sign-off.
 - **Otherwise it re-stamps the record as `okf touch --draft` would, with a reason**, so the merge comes out to be signed off again.[^frontmatter-touch]

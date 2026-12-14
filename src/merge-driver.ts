@@ -499,7 +499,7 @@ function planStampMerge(params: {
     code: EXIT_CODES.ok,
     note: stamped.value.isRestamped
       ? `Merged ${name}, whose only conflict was its sign-off stamps, and re-stamped it as changed; sign it off again.`
-      : `Merged ${name}, whose only conflict was its sign-off stamps, keeping the current side's, since both sides hold the same text.`,
+      : `Merged ${name}, whose only conflict was its sign-off stamps, keeping both sides' sign-offs, since both sides hold the same text.`,
     text: Buffer.from(stamped.value.text, "utf8"),
   };
 }

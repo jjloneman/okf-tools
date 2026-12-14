@@ -170,6 +170,21 @@ function spread(params: {
   ].join("\n");
 }
 
+/**
+ * Our sign-off, `human:a`'s, with `human:b`'s after it as history, as a merge
+ * of two sign-offs of one text writes it.
+ */
+function withTheirSignOff(ours: string): string {
+  return ours.replace(
+    "verified: { by: human:a, at: 2026-10-02T00:00:00Z }",
+    [
+      "verified:",
+      "  - { by: human:a, at: 2026-10-02T00:00:00Z }",
+      '  - { by: "human:b", at: "2026-10-03T00:00:00Z" }',
+    ].join("\n")
+  );
+}
+
 describe("runMergeDriver", () => {
   test("keeps git's own merge when it's clean", () => {
     // Given - one side edits the body, the other nothing
@@ -406,9 +421,9 @@ describe("runMergeDriver", () => {
     // When - merging with an empty ancestor
     const { code, merged } = merge({ base: "", ours, theirs });
 
-    // Then - our side, signed off as it was
+    // Then - our side, signed off, with their sign-off as history
     expect(code).toBe(EXIT_CODES.ok);
-    expect(merged).toBe(ours);
+    expect(merged).toBe(withTheirSignOff(ours));
   });
 
   test.each([
@@ -479,8 +494,7 @@ describe("runMergeDriver", () => {
     // When - merging
     const { code, merged } = merge({ base: BASE, ours, theirs });
 
-    // Then - both sign-offs kept as history, ours as written and theirs after
-    // it, set back to draft, and re-stamped with why
+    // Then - our sign-off kept, set back to draft, and re-stamped with why
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(merged).toBe(
@@ -490,9 +504,7 @@ describe("runMergeDriver", () => {
         "title: Title",
         "status: draft",
         `generated: { by: "${BY}", at: "${AT}" }`,
-        "verified:",
-        "  - { by: human:a, at: 2026-10-02T00:00:00Z }",
-        '  - { by: "human:b", at: "2026-10-03T00:00:00Z" }',
+        "verified: { by: human:a, at: 2026-10-02T00:00:00Z }",
         `x-okf-restamp-reason: ${MERGE_REASON}`,
         "---",
         ...BODY,
@@ -520,12 +532,12 @@ describe("runMergeDriver", () => {
     // When - merging
     const { code, merged } = merge({ base: BASE, ours, theirs });
 
-    // Then - our side as it was, still signed off, and why
+    // Then - our side, still signed off, with both sign-offs, and why
     expect(code).toBe(EXIT_CODES.ok);
-    expect(merged).toBe(ours);
+    expect(merged).toBe(withTheirSignOff(ours));
 
     expect(errors).toStrictEqual([
-      "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps, keeping the current side's, since both sides hold the same text.",
+      "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps, keeping both sides' sign-offs, since both sides hold the same text.",
     ]);
   });
 
@@ -577,9 +589,9 @@ describe("runMergeDriver", () => {
     // When - merging
     const { code, merged } = merge({ base: draft(before), ours, theirs });
 
-    // Then - the repaired link, under our sign-off as it was
+    // Then - the repaired link, under our sign-off, with theirs as history
     expect(code).toBe(EXIT_CODES.ok);
-    expect(merged).toBe(ours);
+    expect(merged).toBe(withTheirSignOff(ours));
   });
 
   test("re-stamps a stamp merge that combined a real edit", () => {
@@ -1113,11 +1125,11 @@ describe("okf merge-driver under git", () => {
     // When - merging the branch
     const isMerged = mergeBranches({ ours, theirs });
 
-    // Then - committed, with no markers, our sign-off kept
+    // Then - committed, with no markers, both sign-offs kept
     const merged = repo.read(RECORD);
 
     expect(isMerged).toBe(true);
-    expect(merged).toBe(ours);
+    expect(merged).toBe(withTheirSignOff(ours));
   });
 
   test("merges a sign-off and a re-stamp with no markers, as a draft", () => {
