@@ -18,10 +18,10 @@ import {
   parseFrontmatter,
   readField,
   readNodeEnd,
-  readTime,
   resolveAlias,
   toSeconds,
 } from "./shared.ts";
+import { readTime } from "./timestamps.ts";
 import { readTrustTimes } from "./trust-times.ts";
 import {
   type RecordStatus,

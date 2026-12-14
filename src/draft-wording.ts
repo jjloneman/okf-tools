@@ -10,7 +10,7 @@
 import type { CheckFinding } from "./check-report.ts";
 import type { DraftFacts } from "./draft-facts.ts";
 
-import { readTime } from "./frontmatter/shared.ts";
+import { readTime } from "./frontmatter/timestamps.ts";
 import { toTerminalLine } from "./output.ts";
 
 /** What follows an `@` so it mentions no one, written as its code point. */

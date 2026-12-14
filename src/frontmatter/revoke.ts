@@ -43,11 +43,11 @@ import {
   type Placed,
   readField,
   readNodeEnd,
-  readTime,
   resolveAlias,
   type TextParams,
 } from "./shared.ts";
 import { applyEdits, type TextEdit, writeScalar } from "./text-edit.ts";
+import { readTime } from "./timestamps.ts";
 import { readTrustTimes } from "./trust-times.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
 import { readString, readTimestamp } from "./values.ts";

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { isValidTimestamp } from "../spec-readers.ts";
-import { isWritableTimestamp, readTime } from "./shared.ts";
+import { isWritableTimestamp, readTime } from "./timestamps.ts";
 
 /**
  * Timestamps in every shape a record has held, each with whether §5 reads it

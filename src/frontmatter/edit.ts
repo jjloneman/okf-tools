@@ -25,10 +25,10 @@ import {
   describeYamlErrors,
   ENTRY_STYLE_NAMES,
   isEntryStyle,
-  isWritableTimestamp,
   parseFrontmatter,
 } from "./shared.ts";
 import { applyEdits, writeScalar } from "./text-edit.ts";
+import { isWritableTimestamp } from "./timestamps.ts";
 import {
   ENTRY_STYLES,
   RECORD_STATUSES,

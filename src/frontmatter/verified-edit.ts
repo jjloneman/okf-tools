@@ -29,11 +29,11 @@ import {
   FRONTMATTER_KEYS,
   isSignersBy,
   readNodeEnd,
-  readTime,
   type TextParams,
   toSeconds,
 } from "./shared.ts";
 import { type TextEdit, writeScalar } from "./text-edit.ts";
+import { readTime } from "./timestamps.ts";
 import { readTrustTimes } from "./trust-times.ts";
 import {
   ENTRY_STYLES,
