@@ -43,7 +43,7 @@ sources:
     resource: ../../src/staged-sign-offs.ts
     title: src/staged-sign-offs.ts, the sign-offs git's index still holds
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T01:44:48Z" }
 verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
 ---
 
