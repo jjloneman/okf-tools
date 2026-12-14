@@ -44,7 +44,8 @@ export const REFUSAL_KINDS = {
 /**
  * Why `verifyRecord` refused a record.
  *
- * - `invalidParams`: the signer's name or the timestamp can't be written.
+ * - `invalidParams`: the signer's name or the timestamp can't be written, or
+ *   the timestamp is before `generated.at`.
  * - `invalidYaml`: the frontmatter isn't valid YAML.
  * - `noFrontmatter`: the text has no frontmatter block.
  * - `unsupportedLayout`: the frontmatter is valid but needs a hand edit.

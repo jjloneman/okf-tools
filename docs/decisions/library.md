@@ -30,8 +30,10 @@ sources:
     resource: ../../src/index.ts
     title: src/index.ts, the library's exports
 status: stable
-generated: { by: okf-tools/0.6.0, at: 2026-12-13T03:27:13Z }
-verified: { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+  - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
 ---
 
 # What the library accepts, and how it refuses
@@ -49,7 +51,7 @@ As of 2026-11-25, from `src/frontmatter/edit.ts`[^frontmatter-edit], `read.ts`[^
   - **Rejected:** basic form (`20261002T133000Z`), week dates, and ordinal dates. They're valid ISO 8601, but no record uses them and the CLI never writes them.
   - **Rejected:** a branded `Timestamp` type. It would break every caller passing a string, and still not check the value.
 - **`verifyRecord` takes an optional `style`** for a new entry, from the exported `ENTRY_STYLES` (`match`, `inline`, `block`), and `match` when it's left out, so existing callers keep working; see [How okf-verify writes and commits records](writes.md) (issue #48).
-- **Every refusal carries a `kind`** beside its `reason`, from the exported `REFUSAL_KINDS`: `invalidParams` (the signer or the timestamp), `noFrontmatter`, `invalidYaml`, or `unsupportedLayout` (valid, but it needs a hand edit).
+- **Every refusal carries a `kind`** beside its `reason`, from the exported `REFUSAL_KINDS`: `invalidParams` (the signer, or the timestamp, which may not be before `generated.at`), `noFrontmatter`, `invalidYaml`, or `unsupportedLayout` (valid, but it needs a hand edit).
 - **`findFrontmatterProblem` and `findEditProblem` are exported**, so a tool can tell frontmatter that isn't valid YAML from a readable record, since `readRecordSummary` still reads what it can of either.
 - **`RecordSummary.writtenStatus`** holds the `status` as written, so an absent, empty, or null status (`undefined`) differs from one OKF doesn't define, such as `wip`. `status` keeps its meaning: a status OKF defines, or `undefined`.
   - `getRecordState` takes only `generatedAt` and `verifiedAt` (`RecordTimes`), so a caller that builds a summary by hand needn't add the new field.
@@ -57,7 +59,7 @@ As of 2026-11-25, from `src/frontmatter/edit.ts`[^frontmatter-edit], `read.ts`[^
 - **`signOffRecord` is exported as the sign-off `okf verify` makes**, and `findSignOffProblem` as its listing check, from `src/frontmatter/sign-off.ts`[^frontmatter-sign-off], as of 2026-11-28 (issue #172). It runs `verifyRecord`, then takes out the reason the last re-stamp gave, `x-okf-restamp-reason`, which [How okf new and okf touch stamp generated](new-and-touch.md) says never outlives the review it was written for (issue #161).
   - `verifyRecord` and `findEditProblem` stay the bare edit of `status` and `verified`, and their doc comments point at `signOffRecord`, so a tool that already calls them gets the same text it always did. Adding two exports is a `patch` in 0.x.
   - **Rejected:** having `verifyRecord` take the reason out too. It would change the text an existing export returns, and add a refusal, a reason whose layout `removeField` can't edit, to a function callers already switch on: a breaking change, for a field only a re-stamp with a reason writes, such as the merge driver's.
-- **A backdated `at` renews the signer's latest entry but may not become it.** With two entries for the signer, an `at` earlier than the other stays behind it, and the reads still judge by the later one. The CLI always stamps the current time, so it never meets this.
+- **A backdated `at` is written as given.** As of 2026-12-13, `verifyRecord` renews or appends by the text alone, as [How okf-verify writes and commits records](writes.md) says, so an `at` earlier than the signer's other events may not become their latest, and one earlier than `generated.at`, outside its second, writes an event that isn't current. The CLI always stamps the current time, so it never meets this.
 
 ## Why
 

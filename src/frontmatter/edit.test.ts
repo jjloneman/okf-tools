@@ -11,8 +11,14 @@ import {
 import { findEditProblem, verifyRecord } from "./edit.ts";
 import { readRecordSummary } from "./read.ts";
 
-/** An earlier sign-off time, from before `SIGNED_AT`. */
-const OLD_AT = "2026-09-28T09:00:00Z";
+/**
+ * An earlier sign-off time, after the drafts' `generated.at` and before
+ * `SIGNED_AT`, so signing off again renews it rather than adding an event.
+ */
+const OLD_AT = "2026-10-01T16:00:00Z";
+
+/** How a renewed `at` is written: `SIGNED_AT`, double-quoted. */
+const RENEWED_AT = `"${SIGNED_AT}"`;
 
 /** How a refusal's reason ends when it asks for a hand edit. */
 const HAND_EDIT_HINT = "edit the record by hand";
@@ -89,7 +95,7 @@ describe("verifyRecord", () => {
       ...DRAFT_LINES.slice(0, 2),
       "status: stable",
       DRAFT_LINES[3] ?? "",
-      `verified: { by: ${VERIFIED_BY}, at: 2026-09-28T09:00:00Z }`,
+      `verified: { by: ${VERIFIED_BY}, at: ${OLD_AT} }`,
     ]);
 
     // When - verifying it again
@@ -98,7 +104,7 @@ describe("verifyRecord", () => {
     // Then - the entry's timestamp is renewed, not duplicated
     expect(result).toStrictEqual({
       isOk: true,
-      text: text.replace("2026-09-28T09:00:00Z", SIGNED_AT),
+      text: text.replace(OLD_AT, RENEWED_AT),
     });
   });
 
@@ -107,7 +113,7 @@ describe("verifyRecord", () => {
       description: "the latest of the owner's entries",
       expected: [
         `  - { by: ${VERIFIED_BY}, at: 2026-09-01T00:00:00Z }`,
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: ${VERIFIED_BY}, at: ${RENEWED_AT} }`,
       ],
       lines: [
         `  - { by: ${VERIFIED_BY}, at: 2026-09-01T00:00:00Z }`,
@@ -117,7 +123,7 @@ describe("verifyRecord", () => {
     {
       description: "the first owner entry when none reads",
       expected: [
-        `  - { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+        `  - { by: ${VERIFIED_BY}, at: ${RENEWED_AT} }`,
         `  - { by: ${VERIFIED_BY}, at: soon }`,
       ],
       lines: [
@@ -148,11 +154,11 @@ describe("verifyRecord", () => {
   test.each([
     {
       description: "at before by",
-      entry: `{ at: 2026-09-28T09:00:00Z, by: ${VERIFIED_BY} }`,
+      entry: `{ at: ${OLD_AT}, by: ${VERIFIED_BY} }`,
     },
     {
       description: "a quoted actor",
-      entry: `{ by: "${VERIFIED_BY}", at: 2026-09-28T09:00:00Z }`,
+      entry: `{ by: "${VERIFIED_BY}", at: ${OLD_AT} }`,
     },
   ])(
     "renews an inline entry written with $description in place",
@@ -166,7 +172,7 @@ describe("verifyRecord", () => {
       // Then - only the timestamp changes, with no second entry
       expect(result).toStrictEqual({
         isOk: true,
-        text: text.replace("2026-09-28T09:00:00Z", SIGNED_AT),
+        text: text.replace(OLD_AT, RENEWED_AT),
       });
     }
   );
@@ -175,7 +181,7 @@ describe("verifyRecord", () => {
     {
       description: "no at key",
       entry: `{ by: ${VERIFIED_BY} }`,
-      expected: `{ by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+      expected: `{ by: ${VERIFIED_BY}, at: ${RENEWED_AT} }`,
     },
     {
       description: "an empty quoted at",
@@ -185,12 +191,12 @@ describe("verifyRecord", () => {
     {
       description: "a null at",
       entry: `{ by: ${VERIFIED_BY}, at: ~ }`,
-      expected: `{ by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+      expected: `{ by: ${VERIFIED_BY}, at: ${RENEWED_AT} }`,
     },
     {
       description: "quoted values holding braces, commas, and at:",
       entry: `{ note: "{x}, at: 2020", by: ${VERIFIED_BY}, at: ${OLD_AT} }`,
-      expected: `{ note: "{x}, at: 2020", by: ${VERIFIED_BY}, at: ${SIGNED_AT} }`,
+      expected: `{ note: "{x}, at: 2020", by: ${VERIFIED_BY}, at: ${RENEWED_AT} }`,
     },
   ])(
     "renews an inline owner entry with $description in place",
@@ -215,7 +221,7 @@ describe("verifyRecord", () => {
       ...DRAFT_LINES,
       "verified:",
       "  - { by: human:someone, at: 2026-09-01T00:00:00Z }",
-      `  - { by: ${VERIFIED_BY}, at: 2026-09-28T09:00:00Z }`,
+      `  - { by: ${VERIFIED_BY}, at: ${OLD_AT} }`,
       "tags: [a]",
     ]);
 
@@ -226,7 +232,7 @@ describe("verifyRecord", () => {
     expect(result).toStrictEqual({
       isOk: true,
       text: text
-        .replace("2026-09-28T09:00:00Z", SIGNED_AT)
+        .replace(OLD_AT, RENEWED_AT)
         .replace("status: draft", "status: stable"),
     });
   });
@@ -295,7 +301,7 @@ describe("verifyRecord", () => {
     // When - verifying it
     const result = verifyRecord({ ...VERIFY_OPTIONS, text });
 
-    // Then - the verified field follows the whole block, as a block too
+    // Then - the verified field follows the whole block, as a list
     expect(result).toStrictEqual({
       isOk: true,
       text: record([
@@ -305,8 +311,7 @@ describe("verifyRecord", () => {
         "  by: claude-code/model",
         "  at: 2026-10-01T15:00:00Z",
         "verified:",
-        `  - by: "${VERIFIED_BY}"`,
-        `    at: "${SIGNED_AT}"`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "tags: [a]",
       ]),
     });
@@ -349,8 +354,8 @@ describe("verifyRecord", () => {
     },
     {
       description: "the owner's entry among others in a flow sequence",
-      expected: `[{ by: human:someone, at: 2026-09-01T00:00:00Z }, { by: ${VERIFIED_BY}, at: ${SIGNED_AT} }]`,
-      verified: `[{ by: human:someone, at: 2026-09-01T00:00:00Z }, { by: ${VERIFIED_BY}, at: 2026-09-28T09:00:00Z }]`,
+      expected: `[{ by: human:someone, at: 2026-09-01T00:00:00Z }, { by: ${VERIFIED_BY}, at: ${RENEWED_AT} }]`,
+      verified: `[{ by: human:someone, at: 2026-09-01T00:00:00Z }, { by: ${VERIFIED_BY}, at: ${OLD_AT} }]`,
     },
   ])(
     "keeps the flow-sequence form for $description",
@@ -382,7 +387,7 @@ describe("verifyRecord", () => {
       "  - by: human:someone",
       "    at: 2026-09-01T00:00:00Z",
       `  - by: ${VERIFIED_BY}`,
-      "    at: 2026-09-28T09:00:00Z",
+      `    at: ${OLD_AT}`,
       "tags: [a]",
     ]);
 
@@ -393,7 +398,7 @@ describe("verifyRecord", () => {
     expect(result).toStrictEqual({
       isOk: true,
       text: text
-        .replace("2026-09-28T09:00:00Z", SIGNED_AT)
+        .replace(OLD_AT, RENEWED_AT)
         .replace("status: draft", "status: stable"),
     });
   });
@@ -449,7 +454,7 @@ describe("verifyRecord", () => {
     // Given - the owner's entry with a quoted timestamp
     const text = record([
       ...DRAFT_LINES,
-      `verified: { by: ${VERIFIED_BY}, at: "2026-09-28T09:00:00Z" }`,
+      `verified: { by: ${VERIFIED_BY}, at: "${OLD_AT}" }`,
     ]);
 
     // When - verifying it
@@ -459,7 +464,7 @@ describe("verifyRecord", () => {
     expect(result).toStrictEqual({
       isOk: true,
       text: text
-        .replace("2026-09-28T09:00:00Z", SIGNED_AT)
+        .replace(`"${OLD_AT}"`, RENEWED_AT)
         .replace("status: draft", "status: stable"),
     });
   });
@@ -482,7 +487,7 @@ describe("verifyRecord", () => {
     expect(result).toStrictEqual({
       isOk: true,
       text: text
-        .replace(`${OLD_AT}${tail}`, SIGNED_AT)
+        .replace(`${OLD_AT}${tail}`, RENEWED_AT)
         .replace("status: draft", "status: stable"),
     });
   });
@@ -513,7 +518,7 @@ describe("verifyRecord", () => {
       ...DRAFT_LINES,
       "verified:",
       `  - by: ${VERIFIED_BY}`,
-      "    at: 2026-09-28T09:00:00Z # first pass",
+      `    at: ${OLD_AT} # first pass`,
     ]);
 
     // When - verifying it
@@ -523,7 +528,7 @@ describe("verifyRecord", () => {
     expect(result).toStrictEqual({
       isOk: true,
       text: text
-        .replace("2026-09-28T09:00:00Z", SIGNED_AT)
+        .replace(OLD_AT, RENEWED_AT)
         .replace("status: draft", "status: stable"),
     });
   });
@@ -683,7 +688,7 @@ describe("verifyRecord", () => {
         "verified:",
         `  - by: ${VERIFIED_BY}`,
         "    note: forgot the time",
-        `    at: ${SIGNED_AT}`,
+        `    at: ${RENEWED_AT}`,
       ]),
     });
   });
@@ -709,12 +714,12 @@ describe("verifyRecord", () => {
 
   test.each([
     {
-      after: `    at: ${SIGNED_AT}`,
+      after: `    at: ${RENEWED_AT}`,
       before: "    at:",
       description: "an empty value",
     },
     {
-      after: `    at: ${SIGNED_AT} # when`,
+      after: `    at: ${RENEWED_AT} # when`,
       before: "    at:  # when",
       description: "only a comment",
     },
@@ -724,7 +729,7 @@ describe("verifyRecord", () => {
       description: "a quoted value holding a space",
     },
     {
-      after: `    at: ${SIGNED_AT} # renewed`,
+      after: `    at: ${RENEWED_AT} # renewed`,
       before: "    at: NULL # renewed",
       description: "a null spelled NULL",
     },
@@ -772,7 +777,7 @@ describe("verifyRecord", () => {
         `  - by: ${VERIFIED_BY}`,
         "    source:",
         "      at: 2020-01-01T00:00:00Z",
-        `    at: ${SIGNED_AT}`,
+        `    at: ${RENEWED_AT}`,
       ]),
     });
   });
@@ -828,7 +833,7 @@ describe("verifyRecord", () => {
     // Then - only the owner's timestamp changes
     expect(result).toStrictEqual({
       isOk: true,
-      text: text.replace("2026-09-28T09:00:00Z", SIGNED_AT),
+      text: text.replace(OLD_AT, RENEWED_AT),
     });
   });
 
@@ -851,7 +856,7 @@ describe("verifyRecord", () => {
         "status: stable",
         "verified:",
         `  - by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `    at: ${RENEWED_AT}`,
         "tags: [a]",
       ]),
     });
@@ -876,12 +881,12 @@ describe("verifyRecord", () => {
   test.each([
     {
       description: "a trailing comma",
-      expected: [`verified: { by: ${VERIFIED_BY}, at: ${SIGNED_AT}, }`],
+      expected: [`verified: { by: ${VERIFIED_BY}, at: ${RENEWED_AT}, }`],
       lines: [`verified: { by: ${VERIFIED_BY}, }`],
     },
     {
       description: "a key with no value last",
-      expected: [`verified: { by: ${VERIFIED_BY}, note, at: ${SIGNED_AT} }`],
+      expected: [`verified: { by: ${VERIFIED_BY}, note, at: ${RENEWED_AT} }`],
       lines: [`verified: { by: ${VERIFIED_BY}, note }`],
     },
   ])(
@@ -978,8 +983,7 @@ describe("verifyRecord", () => {
       text: record([
         ...lines,
         "verified:",
-        `  - by: "${VERIFIED_BY}"`,
-        `    at: "${SIGNED_AT}"`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "title: T",
       ]),
     });
@@ -1223,11 +1227,6 @@ describe("verifyRecord", () => {
       reason: "`verified` holds a single value, not an entry or a list",
     },
     {
-      description: "a nested mapping without the owner",
-      lines: ["verified:", "  by: human:someone", "  at: 2026-09-01T00:00:00Z"],
-      reason: "`verified` is a nested mapping, not a list",
-    },
-    {
       description: "an entry spread over two lines",
       lines: [`verified: { by: ${VERIFIED_BY},`, `  at: ${OLD_AT} }`],
       reason: "`verified` spans several lines",
@@ -1339,7 +1338,7 @@ describe("verifyRecord", () => {
       isOk: true,
       text: record([
         "status: stable",
-        `verified: {by: ${VERIFIED_BY}, at: ${SIGNED_AT}}`,
+        `verified: {by: ${VERIFIED_BY}, at: ${RENEWED_AT}}`,
       ]),
     });
   });
@@ -1353,7 +1352,7 @@ describe("verifyRecord", () => {
       "    at: 2026-09-01T00:00:00Z",
       "    review:",
       `      by: ${VERIFIED_BY}`,
-      "      at: 2026-09-28T09:00:00Z",
+      `      at: ${OLD_AT}`,
     ]);
 
     // When - verifying it
@@ -1369,7 +1368,7 @@ describe("verifyRecord", () => {
         "    at: 2026-09-01T00:00:00Z",
         "    review:",
         `      by: ${VERIFIED_BY}`,
-        "      at: 2026-09-28T09:00:00Z",
+        `      at: ${OLD_AT}`,
         `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ]),
     });
@@ -1398,7 +1397,7 @@ describe("verifyRecord", () => {
         "status: stable",
         "verified:",
         `  - by: ${VERIFIED_BY}`,
-        "    at: 2026-09-28T09:00:00Z",
+        `    at: ${OLD_AT}`,
       ]),
     ];
 
@@ -1483,8 +1482,7 @@ describe("verifyRecord", () => {
         "  generated:",
         "    at:",
         "  verified:",
-        `    - by: "${VERIFIED_BY}"`,
-        `      at: "${SIGNED_AT}"`,
+        `    - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "  # a comment",
         "  title: x",
       ],
@@ -1496,7 +1494,7 @@ describe("verifyRecord", () => {
         "  verified:",
         `    by: ${VERIFIED_BY}`,
         "    note:",
-        `    at: ${SIGNED_AT}`,
+        `    at: ${RENEWED_AT}`,
         "  title: x",
       ],
       lines: [
@@ -1672,7 +1670,7 @@ describe("verifyRecord", () => {
         "verified:",
         "  - &k note: x",
         `    by: ${VERIFIED_BY}`,
-        `    at: ${SIGNED_AT}`,
+        `    at: ${RENEWED_AT}`,
       ],
       lines: ["verified:", "  - &k note: x", `    by: ${VERIFIED_BY}`],
     },
@@ -1682,7 +1680,7 @@ describe("verifyRecord", () => {
         "verified:",
         "  !!str note: x",
         `  by: ${VERIFIED_BY}`,
-        `  at: ${SIGNED_AT}`,
+        `  at: ${RENEWED_AT}`,
       ],
       lines: ["verified:", "  !!str note: x", `  by: ${VERIFIED_BY}`],
     },
@@ -2008,7 +2006,7 @@ describe("verifyRecord", () => {
       expected: [
         "verified:",
         `  by: ${VERIFIED_BY}`,
-        `  at: ${SIGNED_AT}`,
+        `  at: ${RENEWED_AT}`,
         "type: x",
       ],
       lines: ["verified:", `  by: ${VERIFIED_BY}`, "type: x"],
@@ -2067,7 +2065,7 @@ describe("verifyRecord", () => {
   });
 });
 
-describe("verifyRecord's new entry style", () => {
+describe("verifyRecord's first entry style", () => {
   test.each([
     {
       description: "match, with an inline generated",
@@ -2115,8 +2113,7 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
         "verified:",
-        `  - by: "${VERIFIED_BY}"`,
-        `    at: "${SIGNED_AT}"`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       generated: [
         "generated: { by: claude-code/model, at: 2026-10-01T15:00:00Z }",
@@ -2213,7 +2210,7 @@ describe("verifyRecord's new entry style", () => {
     }
   );
 
-  test("writes a new block entry's at double-quoted too", () => {
+  test("writes a first list item's at double-quoted too", () => {
     // Given - a block generated with a quoted at
     const text = record([
       "generated:",
@@ -2224,9 +2221,9 @@ describe("verifyRecord's new entry style", () => {
     // When - verifying it, matching generated
     const result = verifyRecord({ ...VERIFY_OPTIONS, text });
 
-    // Then - a block entry with its at double-quoted
+    // Then - a one-line list item with its at double-quoted
     expect(result.isOk && result.text).toContain(
-      `verified:\n  - by: "${VERIFIED_BY}"\n    at: "${SIGNED_AT}"\n`
+      `verified:\n  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\n`
     );
   });
 
@@ -2284,8 +2281,7 @@ describe("verifyRecord's new entry style", () => {
       text: record([
         "status: stable",
         ...expected,
-        `  - by: "${VERIFIED_BY}"`,
-        `    at: "${SIGNED_AT}"`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
         "title: T",
       ]),
     });
@@ -2296,8 +2292,7 @@ describe("verifyRecord's new entry style", () => {
       description: "nothing",
       expected: [
         "verified:",
-        `  - by: "${VERIFIED_BY}"`,
-        `    at: "${SIGNED_AT}"`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: [],
     },
@@ -2306,8 +2301,7 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "# a comment",
         "verified:",
-        `  - by: "${VERIFIED_BY}"`,
-        `    at: "${SIGNED_AT}"`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["# a comment"],
     },
@@ -2331,8 +2325,7 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "verified:",
         "- { by: human:someone, at: 2026-10-01T16:00:00Z }",
-        `- by: "${VERIFIED_BY}"`,
-        `  at: "${SIGNED_AT}"`,
+        `- { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["verified:", "- { by: human:someone, at: 2026-10-01T16:00:00Z }"],
     },
@@ -2341,8 +2334,7 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "verified: # theirs",
         "  - { by: human:someone, at: 2026-10-01T16:00:00Z }",
-        `  - by: "${VERIFIED_BY}"`,
-        `    at: "${SIGNED_AT}"`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: [
         "verified: { by: human:someone, at: 2026-10-01T16:00:00Z } # theirs",
@@ -2353,24 +2345,23 @@ describe("verifyRecord's new entry style", () => {
       expected: [
         "verified:",
         "  - { by: human:someone, at: 2026-10-01T16:00:00Z }",
-        `  - by: "${VERIFIED_BY}"`,
-        `    at: "${SIGNED_AT}"`,
+        `  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`,
       ],
       lines: ["verified:", "  { by: human:someone, at: 2026-10-01T16:00:00Z }"],
     },
-  ])("adds a block entry to $description", ({ expected, lines }) => {
+  ])("adds a list item to $description", ({ expected, lines }) => {
     // Given - someone else's sign-off
     const text = record(lines);
 
     // When - verifying it as a block
     const result = verifyRecord({ ...VERIFY_OPTIONS, style: "block", text });
 
-    // Then - a block item aligned under its list marker
+    // Then - a one-line item, aligned with any item before it
     expect(result).toStrictEqual({ isOk: true, text: record(expected) });
   });
 
   test("writes an inline entry into an inline list, even as a block", () => {
-    // Given - an inline list, which can't hold a block mapping
+    // Given - an inline list, which a new item joins on its line
     const text = record([
       "verified: [{ by: human:someone, at: 2026-10-01T16:00:00Z }]",
     ]);
@@ -2387,7 +2378,7 @@ describe("verifyRecord's new entry style", () => {
     });
   });
 
-  test("writes a block entry's lines with the record's CRLF breaks", () => {
+  test("writes a list item with the record's CRLF breaks", () => {
     // Given - a CRLF record with a null verified
     const text = "---\r\nstatus: draft\r\nverified: ~\r\n---\r\nbody\r\n";
 
@@ -2397,7 +2388,7 @@ describe("verifyRecord's new entry style", () => {
     // Then - every new line ends in CRLF
     expect(result).toStrictEqual({
       isOk: true,
-      text: `---\r\nstatus: stable\r\nverified:\r\n  - by: "${VERIFIED_BY}"\r\n    at: "${SIGNED_AT}"\r\n---\r\nbody\r\n`,
+      text: `---\r\nstatus: stable\r\nverified:\r\n  - { by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }\r\n---\r\nbody\r\n`,
     });
   });
 
@@ -2413,10 +2404,10 @@ describe("verifyRecord's new entry style", () => {
     // When - verifying it again as a block
     const result = verifyRecord({ ...VERIFY_OPTIONS, style: "block", text });
 
-    // Then - only its at changes, quotes kept
+    // Then - only its at changes, still double-quoted
     expect(result).toStrictEqual({
       isOk: true,
-      text: text.replace(OLD_AT, SIGNED_AT),
+      text: text.replace(`"${OLD_AT}"`, RENEWED_AT),
     });
   });
 });

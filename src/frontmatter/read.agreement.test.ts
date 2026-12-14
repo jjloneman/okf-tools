@@ -7,6 +7,7 @@ import { describe, expect, test } from "vitest";
 
 import { findLines } from "#test/house-rules";
 import { concept } from "#test/repo";
+import { findHits } from "#test/spec-rules";
 
 import { readCheckedFile } from "../check-engine.ts";
 import { isConcept, readParsed } from "../spec-readers.ts";
@@ -15,6 +16,92 @@ import { getTrustTier, readRecordSummary } from "./read.ts";
 
 /** Whose sign-off the summaries are read for. */
 const SIGNER = "human:a";
+
+/**
+ * Generated times and events on which the trust tier, `I204` and the trust
+ * rules must agree, none ahead of the clock, where they differ by design.
+ */
+const TRUST_CORPUS = [
+  {
+    description: "history before the change and a current event",
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05T00:00:00Z }",
+      "verified:",
+      `  - { by: ${SIGNER}, at: 2026-12-02T00:00:00Z }`,
+      `  - { by: ${SIGNER}, at: 2026-12-06T00:00:00Z }`,
+    ],
+  },
+  {
+    description: "only history",
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05T00:00:00Z }",
+      "verified:",
+      `  - { by: ${SIGNER}, at: 2026-12-02T00:00:00Z }`,
+      "  - { by: team:b, at: 2026-12-03T00:00:00Z }",
+    ],
+  },
+  {
+    description: "an event earlier in the second of a sub-second change",
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05T00:00:00.900Z }",
+      `verified: { by: ${SIGNER}, at: 2026-12-05T00:00:00Z }`,
+    ],
+  },
+  {
+    description: "an event at the change's millisecond",
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05T00:00:00.900Z }",
+      `verified: { by: ${SIGNER}, at: 2026-12-05T00:00:00.900Z }`,
+    ],
+  },
+  {
+    description: "a date-only event on the change's day",
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05 }",
+      `verified: { by: ${SIGNER}, at: 2026-12-05 }`,
+    ],
+  },
+  {
+    description: "an event with an offset after the change",
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05T00:00:00Z }",
+      `verified: { by: ${SIGNER}, at: 2026-12-05T02:00:00+01:00 }`,
+    ],
+  },
+  {
+    description: "an event with no at beside history",
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05T00:00:00Z }",
+      `verified: [ { by: ${SIGNER} }, { by: ${SIGNER}, at: 2026-12-01T00:00:00Z } ]`,
+    ],
+  },
+  {
+    description: "an unreadable event",
+    isDated: false,
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05T00:00:00Z }",
+      `verified: { by: ${SIGNER}, at: soon }`,
+    ],
+  },
+  {
+    description: "two actors, one current",
+    lines: [
+      "generated: { by: a/1, at: 2026-12-05T00:00:00Z }",
+      "verified:",
+      `  - { by: ${SIGNER}, at: 2026-12-01T00:00:00Z }`,
+      "  - { by: team:b, at: 2026-12-06T00:00:00Z }",
+    ],
+  },
+] satisfies readonly {
+  /** What the record holds. @example "only history" */
+  description: string;
+
+  /** Whether any event can be dated, so `I204` can judge. @example false */
+  isDated?: boolean;
+
+  /** Its frontmatter lines. @example `["generated: { … }"]` */
+  lines: readonly string[];
+}[];
 
 /** Read a record's text as `okf check`'s rules read it. */
 function readAsCheck(text: string): ReturnType<typeof readParsed> {
@@ -94,6 +181,51 @@ describe("readRecordSummary, beside okf check's readers", () => {
       );
     }
   );
+
+  test.each(TRUST_CORPUS)(
+    "agrees with I204 and the trust rules on $description",
+    ({ isDated = true, lines }) => {
+      // Given - a record with that generated and those events
+      const text = concept(lines);
+
+      // When - reading the trust tier, the events the trust rules count,
+      // and okf check's findings
+      const summary = readRecordSummary({ text, verifiedBy: SIGNER });
+      const parsed = readAsCheck(text);
+      const isCurrent = getTrustTier(summary ?? { generatedAt: undefined });
+      const hits = findHits({ code: "I204", files: { "kb/a.md": text } });
+
+      /*
+       * Then - a current event for the tier exactly when the trust rules
+       * count one, and I204 exactly when there's none but one can be dated,
+       * since W101 reports a time that can't be read
+       */
+      expect(isCurrent !== "unverified").toBe(
+        parsed !== undefined && readCurrentEvents(parsed).length > 0
+      );
+
+      expect(hits.length > 0).toBe(isCurrent === "unverified" && isDated);
+    }
+  );
+
+  test("counts an event ahead of the clock for the tier, not the trust rules", () => {
+    // Given - the only event dated ahead of the clock
+    const text = concept([
+      "generated: { by: a/1, at: 2026-12-01T00:00:00Z }",
+      `verified: { by: ${SIGNER}, at: 2999-01-01T00:00:00Z }`,
+    ]);
+
+    // When - reading the tier and the events the trust rules count
+    const summary = readRecordSummary({ text, verifiedBy: SIGNER });
+    const parsed = readAsCheck(text);
+
+    // Then - current by §5.3, which reads no clock, but not okf-tools'
+    expect(getTrustTier(summary ?? { generatedAt: undefined })).toBe(
+      "human-reviewed"
+    );
+
+    expect(parsed === undefined ? [] : readCurrentEvents(parsed)).toEqual([]);
+  });
 
   test.each([
     { description: "a null", value: "~" },

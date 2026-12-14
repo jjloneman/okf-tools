@@ -85,8 +85,9 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - The owner moves a record to `stable` once they've reviewed it.
 - **`okf verify` makes that sign-off one step:**
   - **It sets `status: draft` to `stable`.** Any other status is left alone.
-  - **It adds or renews the signer's `verified` entry** with the current UTC time.
-    - A new entry is written in the record's own style (see [Install](#-install)).
+  - **It adds a `verified` event** with the current UTC time, and keeps the signer's earlier ones as history, as [OKF v0.3 §5.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#53-trust-tiers) says.
+    - When nothing changed since the signer's latest event, its `at` at or after `generated.at`, that event's `at` is renewed instead, so a re-run adds no line.
+    - A new event is written on one line, both values double-quoted (see [Install](#-install)).
   - **It takes out `x-okf-restamp-reason`**, the reason a re-stamp gave, such as the merge driver's, with its whole line.
     - So an old reason never outlives the review it was written for.
     - It refuses one in a flow mapping, or with an anchor or tag before its key.
@@ -106,18 +107,17 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - **`verified`:**
     - absent;
     - empty or null (`~`, `null`, `""`);
-    - one `{ by, at }` entry, inline, or a block mapping when it's the signer's;
+    - one `{ by, at }` event, inline or a block mapping, which becomes a `-` list when an event is added to it;
     - an inline list on one line;
     - or a `-` list.
-  - **Every entry's `by`, and the signer's own `at`:** one value on one line, quoted or not, empty (`at:`), or absent.
+  - **Every event's `by`, and the signer's own `at`:** one value on one line, quoted or not, empty (`at:`), or absent.
     - A bare key with no colon, `{ by: x, at }`, is refused.
 
 - **It refuses:**
   - an anchor, alias, or tag on any of these;
   - a value spread over several lines;
   - a quoted or `?` key for `status` or `verified`;
-  - a `verified` holding a single value;
-  - and someone else's entry written as a block mapping when it's the whole `verified` value (in a `-` list it's fine).
+  - and a `verified` holding a single value.
 - **It also refuses, anywhere in the frontmatter:**
   - a carriage return that doesn't end a line;
   - an alias whose anchor isn't set before it;
@@ -164,27 +164,26 @@ Then configure it in `package.json`:
   - Every one is off until named.
 - **`okf.signers`** (optional) maps each GitHub login that may sign records off from GitHub to the actor its `verified` entries name, such as `{ "jjloneman": "human:jjloneman" }` (see [Signing off from GitHub](#️-signing-off-from-github)).
   - Unset, no one can.
-- **`okf.style`** is how a new `verified` entry is laid out, and is optional:
-  - `match`, the default, writes it as the record writes `generated`: a block when `generated` is a block mapping, else inline;
-  - `inline` always writes `{ by, at }` on one line;
-  - `block` always writes `by` and `at` on lines of their own.
+- **`okf.style`** is where a record's first `verified` event goes, and is optional:
+  - `match`, the default, follows how the record writes `generated`: in a `-` list when `generated` is a block mapping, else bare;
+  - `inline` always writes it bare, `verified: { by, at }`;
+  - `block` always writes it in a `-` list.
 
 - **`okf init --bundle docs/decisions --by human:jjloneman` writes `okf.bundles` and `okf.verifiedBy` for you** (see [Setting up](#-setting-up)).
   - Both can be given on the command line instead (`--bundle`, `--by`); there is no default for either.
   - `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag.
   - `okf.exclude` applies to `--bundle` too.
 
-- **A block entry goes in a `-` list, even when it's the only one**, since a bare block mapping can't take a second signer's entry (see the layouts above):
+- **Every new event is one line**, in every style, with its `by` and `at` double-quoted, so YAML reads an actor in any script back as written, and the timestamp as text:
 
 ```yaml
 verified:
-  - by: human:jjloneman
-    at: 2026-10-02T13:30:00Z
+  - { by: "human:jjloneman", at: "2026-10-02T13:30:00Z" }
+  - { by: "human:José García", at: "2026-10-09T08:15:00Z" }
 ```
 
-- **An inline list keeps inline entries**, whatever the style, since it can't hold a block one.
-- **A new entry's `by` and `at` are double-quoted**, `{ by: "human:José García", at: "2026-10-02T13:30:00Z" }`, so YAML reads an actor in any script back as written, and the timestamp as text.
-- **An existing entry keeps its layout**; only its `at` changes.
+- **A later event goes after the last one**, as a `- { … }` line in a `-` list or an item in an inline list; a bare event becomes a `-` list first.
+- **An earlier event keeps its layout**, and a renewed one only its `at`, written double-quoted.
 
 - **Node 22 or later, and git, are required.**
 
@@ -337,11 +336,12 @@ To take your own sign-off back, such as one made by mistake, name the records wi
 pnpm okf:verify --yes --revoke docs/decisions/package-promise.md
 ```
 
-- **It takes out every `verified` entry of the signer's**, `okf.verifiedBy` or `--by`, and sets a `stable` record back to `status: draft`, unless another signer's sign-off is still current.
+- **It takes out every current `verified` event of the signer's**, `okf.verifiedBy` or `--by`, and sets a `stable` record back to `status: draft`, unless another event is still current.
+  - An event of theirs older than `generated.at` stays, as the record's history.
   - Any other status stays as it is.
-  - Another signer's entry is never touched.
-  - The whole `verified` field goes when every entry in it was the signer's.
-- **A record with no entry of the signer's is reported and left alone**, and exit code `2` says there was nothing to revoke.
+  - Another signer's event is never touched.
+  - The whole `verified` field goes when every event in it came out.
+- **A record with no current event of the signer's is reported and left alone**, and exit code `2` says there was nothing to revoke.
 - **It edits under the same refusals as a sign-off**, and writes nothing when any record refuses.
 - **It commits just those files, as a sign-off does**, or with `--no-commit` leaves committing to you.
   - After a rejected commit, the same command commits the revocation left on disk.
@@ -471,11 +471,11 @@ pnpm okf status
 - **`state`** is where the record stands with the signer's sign-off: `changed`, `unverified`, or `verified`, as `getRecordState` judges it, except that a `verified.at` ahead of the clock counts as `changed`, as it does for `okf verify`.
 - **`isStale`** is whether the record is past its `staleAfter`, whatever its group.
 - **`tier`** is the record's trust tier as OKF v0.3 names and calculates it, so a tool that reads v0.3's tiers needn't translate:
-  - it counts each actor's latest `verified` event, not only the signer's, when it's at or after `generated.at`, compared to the second;
+  - it counts every `verified` event, not only the signer's, history included, when it's at or after `generated.at`, compared to the millisecond;
   - `human-reviewed` when one of them is from a `human:` actor;
   - `machine-confirmed` when they're all from other actors, `team:` included;
   - `unverified` when there are none;
-  - an event ahead of the clock doesn't count, a missing or unreadable `generated.at` lets every other event count, and otherwise one whose `at` can't be read doesn't, as `state` judges them.
+  - an event ahead of the clock counts, as v0.3 reads no clock, a missing or unreadable `generated.at` lets every event count, and otherwise one whose `at` can't be read doesn't.
 - **`status`** is the `status` as written, even one OKF doesn't define.
   - `null` means none, which OKF reads as `stable`.
   - Every other field the record doesn't have is `null` too.
@@ -714,6 +714,10 @@ docs/decisions/**/*.md merge=okf
     - So a sign-off's `verified` on one side and a re-stamp's reason on the other, both added after `generated`, don't conflict either.
 - **When only the stamps conflicted**, it keeps the current side's stamps.
   - It adds each stamp field only the other side has, unless one side took out a field the common ancestor had.
+  - It merges the `verified` events one by one, so the record keeps both sides' sign-offs as history:
+    - an event only one side added goes in, after the others, on one line;
+    - one the common ancestor had and one side renewed or revoked stays out;
+    - an event is the same on both sides when it names the same actor and the same instant.
   - When both sides hold the merged text, up to a trivial edit, and the same `generated`, such as two branches that each signed off the same text, it stops there, and the record stays signed off.
   - Otherwise it re-stamps the record as `okf touch --draft` would, with a reason:
     - `generated.by` is `okf-tools/<version>`;
@@ -724,6 +728,10 @@ docs/decisions/**/*.md merge=okf
 - **Anything else gets git's own merge, markers and all**, and stops the merge:
   - a conflict in the body or any other field;
   - a file with no frontmatter or that isn't UTF-8 text;
+  - a `verified` its events can't be merged around, in any version, the common ancestor's included, unless every version writes it the same:
+    - one with an anchor, alias, tag or comment;
+    - an event that isn't a mapping of text or null values, such as one with a number, or one written twice;
+    - one event two versions write with different fields;
   - a record the re-stamp refuses.
   - A file both sides added merges the same way, with nothing for its ancestor.
 - **Git doesn't pass a driver its `-X` options**, such as `-X theirs`.
@@ -837,7 +845,7 @@ pnpm okf format
   - The bundle still conforms.
 - **`info` needs no fix**, such as a record past its `stale_after`, and never fails the run.
 - **The trust rules judge each record's sign-off**, which no general OKF checker does (see [Trust rules](#-trust-rules)), and the house rules a repo turns on check conventions the spec leaves open (see [House rules](#-house-rules)).
-  - A sign-off is current as OKF v0.3 counts one: at or after `generated.at`, to the whole second, and not ahead of the clock.
+  - A sign-off is current as OKF v0.3 counts one: at or after `generated.at`, to the millisecond. The trust rules also skip one ahead of the clock, which `T004` warns about.
 - **A record whose body changed since the base branch under a sign-off from before the change that still counts is an error** (`T006`), as when `generated.at` wasn't re-stamped.
   - A trivial edit isn't a change, since OKF v0.3 §5.2 keeps `generated.at` for one: formatting, whitespace, or link repair.
     - The two bodies are compared after dropping, outside code, each inline link's or image's target, each link reference definition that starts a block, apart from its title, the brackets around link text, emphasis delimiters, escapes, bullet markers, blockquote markers, and the spaces around a table's pipes, and reading setext headings as `#` ones, every thematic break and table rule alike, and every run of whitespace as one space.
@@ -1571,6 +1579,7 @@ import {
 - **`verifyRecord` takes the sign-off's `at` as RFC 3339 profiles ISO 8601:** a date, `T`, a time to the minute or finer, and a zone, such as `2026-10-02T13:30:00Z` or `2026-10-02T15:30+02:00`.
   - It refuses any other, so every sign-off it writes can be dated.
 - **A refusal has a `kind` to switch on**, one of `REFUSAL_KINDS` (`invalidParams`, `invalidYaml`, `noFrontmatter`, `unsupportedLayout`), beside its `reason` in words.
+  - `invalidParams` also covers an `at` before the record's `generated.at`, since that sign-off would never be current.
 - **`readRecordSummary` reads what it can even of frontmatter that isn't valid YAML.**
   - `findFrontmatterProblem` says when it isn't, or when a block is almost right.
   - `findEditProblem` says why `verifyRecord` would refuse a record.
@@ -1578,7 +1587,7 @@ import {
   - `writtenStatus` is the status as written, `undefined` when there's none (or it's empty or null).
 - **`getRecordState` needs only a summary's `generatedAt` and `verifiedAt` (`RecordTimes`)**, and never reads the clock: a `generated.at` ahead of it is judged like any other.
 - **`getTrustTier` calculates a record's tier**, one of `TRUST_TIERS` (`unverified`, `machine-confirmed`, `human-reviewed`), from a summary's `generatedAt` and `verifications` (`TrustTimes`), every `verified` event with a `by` and an `at`.
-  - It reads the clock, so a sign-off ahead of it doesn't count.
+  - It counts every current event, history included, to the millisecond, and never reads the clock, as OKF v0.3 §5.3 says.
 
 - **A summary's `staleAfter` is the record's `stale_after` as written, or `undefined`.**
   - Its `description` is the record's `description`, and its `tags` the record's tags, each once, whatever the list's layout.

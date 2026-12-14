@@ -99,7 +99,7 @@ describe("signRecords", () => {
 
     // Then - signed again, at the real time
     expect(signed.refused).toStrictEqual([]);
-    expect(signed.files[0]?.text).toContain(`at: ${AT}`);
+    expect(signed.files[0]?.text).toContain(`at: "${AT}"`);
   });
 
   test("signs a verified record again when its line asks to", () => {

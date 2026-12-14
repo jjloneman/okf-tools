@@ -34,8 +34,10 @@ sources:
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T05:42:41Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
+  - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
 ---
 
 # Which actors can sign a record
@@ -53,7 +55,7 @@ As of 2026-12-13, from `src/actor.ts`[^actor] and `src/config.ts`[^config]:
   - `<producer>/<version>`, such as `claude-code/2.1.316`, with a producer holding no whitespace, `:` or `/`;
   - `<scheme>:<id>`, such as `human:jjloneman` or `process:nightly job`, with a scheme that starts with a letter and holds no whitespace, `:` or `/`.
 - **The id, or the version, is an opaque string:** any script, such as `human:José García`, `human:Иван Петров` or `human:राम`, and any punctuation, spaces, quotes, `#` and commas included. It can't be empty.
-- **It may hold no control character, C0 or C1, no bidirectional override or isolate (U+202A to U+202E, U+2066 to U+2069), and no half of a surrogate pair.** The zero-width joiner and non-joiner are kept, since Hindi, Persian and other scripts need them.
+- **It may hold no control character, C0 or C1, no line or paragraph separator (U+2028, U+2029), which YAML 1.1 readers read as a line break, no bidirectional override or isolate (U+202A to U+202E, U+2066 to U+2069), and no half of a surrogate pair.** The zero-width joiner and non-joiner are kept, since Hindi, Persian and other scripts need them.
 - **Anything else is refused** before a record is touched, with an error that shows each refused character as an escape.
 - **Every `by` and `at` okf-tools writes is double-quoted**, following the owner's decision in issue [#386]: a new `verified` entry, `{ by: "human:José García", at: "2026-12-12T19:57:42Z" }`[^frontmatter-meaning], and `generated` from `okf new`, `okf touch`, `okf mv`, `okf deprecate` and the merge driver[^frontmatter-touch]. Only `\` and `"` are escaped, and other characters are written as UTF-8.
   - Renewing a signer's existing entry rewrites only its `at`, keeping that value's quotes[^frontmatter-edit].

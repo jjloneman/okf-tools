@@ -28,6 +28,9 @@ sources:
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
+  - id: frontmatter-read
+    resource: ../../src/frontmatter/read.ts
+    title: src/frontmatter/read.ts, getTrustTier, isCurrentVerification and isStandingSignOff
   - id: git
     resource: ../../src/git.ts
     title: src/git.ts, running git, its config and base ref, and commits
@@ -86,8 +89,10 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+  - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -98,9 +103,12 @@ verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
 
 As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`[^source-rules], `src/spec-rules.ts`[^spec-rules], `src/check-history.ts`[^check-history], `src/restamp-commits.ts`[^restamp-commits], `src/check.ts`, and `src/config.ts`[^config]:
 
-- **A sign-off is current as OKF v0.3 counts one**[^okf-spec]: its `at` is at or after `generated.at`, to the whole second, and not ahead of the clock. §5.3's "only current verifications count" is the basis for "changed since sign-off", not house policy.
-  - A sign-off ahead of the clock isn't current, as [#92] settled for listings.
-  - Only each actor's latest sign-off counts, as `getTrustTier` reads them, since `okf verify` renews only that one.
+- **A sign-off is current as OKF v0.3 counts one**[^okf-spec]: as of 2026-12-13, its `at` is at or after `generated.at`, to the millisecond, or `generated.at` is missing or can't be read (§5.3). §5.3's "Consumers MUST calculate the trust tier only from current events" is the basis for "changed since sign-off", not house policy.
+  - Every event counts, history included, by any actor, as `getTrustTier` and `I204` read them, since `okf verify` keeps the signer's earlier events beside the latest one ([#386]).[^frontmatter-read]
+  - §5.3 reads no clock, so the trust tier counts an event dated ahead of it, and `T004` warns about it.
+  - **okf-tools' own rules add the clock:** `T002`, `T005`, `T006` and the source rules count an event only when it's current and not ahead of the clock (`isStandingSignOff`), as [#92] settled for listings, so an event dated years ahead can't keep them quiet through every later re-stamp. They report each actor once, by its latest event that counts.
+    - **Rejected:** counting events ahead of the clock in these rules too, as §5.3 does for the tier; a wrong time zone would then hide every change from them until the clock passed it.
+  - **Rejected:** comparing to the whole second, as before [#386]: a sign-off at `…00.100Z` read as current against a `generated.at` of `…00.900Z`, raising the tier.
   - `readChangedAt` alone reads the last change time, `generated.at`, so a spec that moves it to a new key (upstream issue 28) changes one function.
   - As of 2026-12-13, it reads it only from a `generated` with a `by`, through `readGeneratedAt`, as `I204` does, since OKF ignores a family entry missing its required key (§5.2, §11.2) ([#379]).[^trust-rules]
     - So a `generated` with no `by`, or a null or empty one, judges no sign-off for `T001`, `T002`, `T003`, `T006` or the source rules, and `okf status` and `okf verify --revoke` read it the same way.
@@ -323,6 +331,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#329] — removing the review thread for each draft, so `T001`'s facts are laid out in the sign-off comment.
 - [#379] — a `generated` with no `by` ignored, as OKF v0.3 §11.2 says.
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp, as OKF v0.3 §5.2 defines `generated.at`.
+- [#386] — every `verified` event counted, history included, to the millisecond, with the clock only in okf-tools' own rules.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
@@ -340,6 +349,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^moved-code]: `src/moved-code.ts`, whether a moved name's new module is its old module moved whole.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
+
+[^frontmatter-read]: `src/frontmatter/read.ts`, `getTrustTier`, `isCurrentVerification` and `isStandingSignOff`.
 
 [^validate-py]: The checker in the spec repo's `okf-generate` skill.
 
@@ -400,4 +411,5 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
+[#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387

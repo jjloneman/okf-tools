@@ -202,8 +202,9 @@ export function findFrontmatterProblem(text: string): string | undefined {
  * - `verified` means it was signed off and not touched since, or that the
  *   generation time can't be read, since no sign-off could ever follow it.
  *
- * - Times are compared at whole seconds, since a sign-off is stamped to the
- *   second.
+ * - Times are compared to the millisecond, as OKF v0.3 compares them; a
+ *   sign-off made in the same second as a later `generated.at` is written
+ *   with milliseconds, so it isn't judged older.
  *
  * - It never reads the clock: a `generated.at` or `verified.at` ahead of it
  *   is judged like any other. A listing refuses the first with
@@ -223,26 +224,22 @@ export function getRecordState(summary: RecordTimes): RecordState {
 }
 
 /**
- * Calculate a record's trust tier as OKF v0.3 does, from its current
- * `verified` events, by any actor.
+ * Calculate a record's trust tier as OKF v0.3 does, from every current
+ * `verified` event, by any actor, history included (§5.3).
  *
- * - Each actor's latest event counts, as `findOwnEntry` picks the signer's,
- *   so the signer's part agrees with `getRecordState` whenever each of its
- *   events has an `at`.
+ * - An event is current as `isCurrentVerification` says: at or after
+ *   `generated.at`, to the millisecond, or with a missing or unreadable
+ *   `generated.at`.
  *
- * - That event is current when `getRecordState` would call it `verified`:
- *   at or after `generated.at`, to the whole second, or with a missing or
- *   unreadable `generated.at`.
- *
- * - One ahead of the clock isn't current, as a listing treats such a
- *   sign-off as `changed`; so, like `isStale`, it reads the clock.
+ * - It never reads the clock, as §5.3 doesn't: an event dated ahead of it
+ *   counts, and `okf check`'s `T004` warns about it.
  *
  * - Only a `human:<id>` actor earns `human-reviewed`; any other, `team:`
  *   included, earns `machine-confirmed`.
  */
 export function getTrustTier(summary: TrustTimes): TrustTier {
   const { generatedAt, verifications = [] } = summary;
-  const current = readLatestByActor(verifications).filter(({ at }) =>
+  const current = verifications.filter(({ at }) =>
     isCurrentVerification({ at, generatedAt })
   );
 
@@ -256,15 +253,14 @@ export function getTrustTier(summary: TrustTimes): TrustTier {
 }
 
 /**
- * Whether a `verified` event is current, as OKF v0.3 counts one: at or after
- * `generated.at`, to the whole second, and not ahead of the clock.
+ * Whether a `verified` event is current, as OKF v0.3 counts one (§5.3): at
+ * or after `generated.at`, to the millisecond.
  *
  * - A missing or unreadable `generated.at` can't be compared, so any
- *   readable sign-off not ahead of the clock is current, as
- *   `getRecordState` has it.
+ *   readable sign-off is current, as `getRecordState` has it.
  *
- * - It reads the clock, so a sign-off ahead of it isn't current, as a
- *   listing treats such a sign-off as `changed`.
+ * - It never reads the clock; `isStandingSignOff` is okf-tools' own rule,
+ *   which does.
  */
 export function isCurrentVerification(params: {
   /**
@@ -281,7 +277,7 @@ export function isCurrentVerification(params: {
    */
   generatedAt: Timestamp | undefined;
 }): boolean {
-  return !isAhead(params.at) && isAtOrAfterGeneration(params);
+  return isAtOrAfterGeneration(params);
 }
 
 /**
@@ -300,7 +296,7 @@ export function isGeneratedAhead(summary: RecordTimes): boolean {
  * flagged: current, or dated ahead of the clock, which `okf check`'s `T004`
  * flags instead.
  *
- * - It reads the clock, as `isCurrentVerification` does.
+ * - It reads the clock, as `isStandingSignOff` does.
  */
 export function isHeldSignOff(params: {
   /**
@@ -343,6 +339,35 @@ export function isStale(summary: Pick<RecordSummary, "staleAfter">): boolean {
 }
 
 /**
+ * Whether a sign-off counts for okf-tools' own checks: current as OKF v0.3
+ * counts one, and not ahead of the clock.
+ *
+ * - `okf check`'s `T002`, `T005`, `T006` and `T007` judge by it, so an event
+ *   dated ahead of the clock, which `T004` warns about, can't keep them
+ *   quiet through every later re-stamp.
+ *
+ * - It reads the clock, as a listing does when it treats such a sign-off as
+ *   `changed`.
+ */
+export function isStandingSignOff(params: {
+  /**
+   * When the event says it signed the record off.
+   *
+   * @example "2026-10-02T13:30:00Z"
+   */
+  at: Timestamp;
+
+  /**
+   * When the record was last generated, if it says.
+   *
+   * @example "2026-10-01T15:00:00Z"
+   */
+  generatedAt: Timestamp | undefined;
+}): boolean {
+  return !isAhead(params.at) && isAtOrAfterGeneration(params);
+}
+
+/**
  * Whether the signer's latest `verified.at` is later than now, to the second,
  * as a wrong time zone writes it.
  *
@@ -358,8 +383,9 @@ export function isVerifiedAhead(summary: RecordTimes): boolean {
  * Keep each actor's latest event, in the order each actor first appears:
  * the one whose `at` is latest once read, as `findLatestIndex` picks it.
  *
- * - `okf verify` renews only the signer's latest event, so an older one is
- *   history, never a sign-off of its own.
+ * - A check that reports each actor once reads its events through it, after
+ *   picking the ones it counts, since an actor's earlier events stay as
+ *   history beside its latest.
  */
 export function readLatestByActor<T extends Verification>(
   verifications: readonly T[]
@@ -488,8 +514,7 @@ function isAhead(timestamp: Timestamp | undefined): boolean {
  *
  * - An unreadable sign-off time doesn't hold, so it's signed again.
  *
- * - Times are compared at whole seconds, since a sign-off is stamped to the
- *   second.
+ * - Times are compared to the millisecond (§5.3).
  */
 function isAtOrAfterGeneration(params: {
   /** The sign-off time to judge. @example "2026-11-25T21:24:51Z" */
@@ -512,7 +537,7 @@ function isAtOrAfterGeneration(params: {
 
   const time = readTime(at);
 
-  return time.isValid && toSeconds(generatedTime) <= toSeconds(time);
+  return time.isValid && generatedTime.toMillis() <= time.toMillis();
 }
 
 /** Whether an actor is a person: `human:` with an id after it. */

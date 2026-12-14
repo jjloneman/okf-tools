@@ -34,8 +34,10 @@ sources:
     resource: ../../src/working-directory.ts
     title: src/working-directory.ts, which resolves the working directory
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
-verified: { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-13T03:53:01Z }
+  - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
 ---
 
 # What `--yes` verifies, and how it exits
@@ -48,7 +50,7 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 
 - **`--yes` needs exactly one selection:**
   - `--changed`: every changed record in the configured bundles that still needs a sign-off, either never verified by the signer, regenerated since they verified it, or citing a file that changed in a commit since, as `T007` reports it, which a signed-off record citing a file the branch changed adds to the changed records ([#366]);
-    - as of 2026-11-25, "since" is judged against the signer's latest readable `at` among their entries, comparing whole seconds, since a sign-off is stamped to the second;
+    - as of 2026-11-25, "since" is judged against the signer's latest readable `at` among their entries; as of 2026-12-13, to the millisecond, as OKF v0.3 §5.3 compares them, so a sign-off earlier in the second a record was regenerated in, such as `…42Z` against `…42.900Z`, no longer reads as current ([#386]);
     - a `generated.at` that can't be read can't be judged, so the record counts as unchanged once signed;
     - as of 2026-11-25, a `generated.at` ahead of the clock, such as one written in the wrong time zone, is judged like any other, and the record is refused when it's listed instead (issue [#77]);
     - as of 2026-11-25, a latest sign-off whose `verified.at` is ahead of the clock counts as changed when the record is listed, whatever its `generated.at`, so the record is offered again and a fresh sign-off renews that entry with the real time (issue [#92]);
@@ -125,6 +127,7 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 - [#100] — following git's spelling after a rename only in case.
 - [#105] — finding new records in a bundle folder renamed only in case.
 - [#366] — `--changed` and a named record including a signed-off record whose cited file changed.
+- [#386] — judging "since" to the millisecond.
 
 [^non-interactive]: `src/non-interactive.ts`, the `--yes` verify mode.
 
@@ -153,3 +156,4 @@ As of 2026-11-12, from `src/options.ts` (since [#200], `src/options/verify.ts`[^
 [#105]: https://github.com/jjloneman/okf-tools/issues/105
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#386]: https://github.com/jjloneman/okf-tools/issues/386

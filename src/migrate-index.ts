@@ -8,13 +8,13 @@ import { isMap, isScalar } from "yaml";
 import type { MigrateNote } from "./migrate-plan.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { writeOverEmpty } from "./frontmatter/edit.ts";
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 import {
   describeYamlErrors,
   isPlaced,
   parseFrontmatter,
 } from "./frontmatter/shared.ts";
+import { writeOverEmpty } from "./frontmatter/text-edit.ts";
 import {
   isBlank,
   isEmptyScalar,

@@ -20,18 +20,13 @@
 import { isDeepStrictEqual } from "node:util";
 import { isMap, isScalar, stringify, type YAMLMap } from "yaml";
 
+import type { RecordVerification } from "./edit.ts";
+
 import {
   hasUnwritableCharacter,
   normalizeActor,
   UNWRITABLE_ACTOR,
 } from "../actor.ts";
-import {
-  applyEdits,
-  type RecordVerification,
-  type TextEdit,
-  writeOverEmpty,
-  writeScalar,
-} from "./edit.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { removeField, writeFields } from "./fields.ts";
 import { createEntry, findAmbiguity, toQuoted } from "./meaning.ts";
@@ -49,6 +44,12 @@ import {
   type Placed,
   readNodeEnd,
 } from "./shared.ts";
+import {
+  applyEdits,
+  type TextEdit,
+  writeOverEmpty,
+  writeScalar,
+} from "./text-edit.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
 import { isEmptyScalar, readString } from "./values.ts";
 

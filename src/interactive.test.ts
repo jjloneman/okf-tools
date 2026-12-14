@@ -555,7 +555,7 @@ describe("runInteractive", () => {
   });
 
   test("warns about a record the edits refuse, and verifies the rest", async () => {
-    // Given - a draft whose verified key is a nested mapping
+    // Given - a draft whose verified key holds a single value
     repo.write("docs/references/c.md", refusedRecord("Reference"));
 
     // When - running and accepting every prompt

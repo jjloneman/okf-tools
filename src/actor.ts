@@ -13,13 +13,15 @@
 /**
  * A character no actor may hold: a control character, C0 or C1, which a
  * writer would have to escape; half of a surrogate pair, which UTF-8 can't
- * hold; or a bidirectional override or isolate, which shows a name in
- * another order than it's stored.
+ * hold; a line or paragraph separator, U+2028 or U+2029, which a writer
+ * leaves as it is and a YAML 1.1 reader reads as a line break; or a
+ * bidirectional override or isolate, which shows a name in another order
+ * than it's stored.
  *
  * - The zero-width joiner and non-joiner aren't here, since Hindi, Persian
  *   and other scripts need them.
  */
-const UNWRITABLE = /[\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]/u;
+const UNWRITABLE = /[\p{Cc}\p{Cs}\u2028\u2029\u202A-\u202E\u2066-\u2069]/u;
 
 /** The base a `\u` escape writes a code point in. */
 const HEX = 16;

@@ -635,9 +635,18 @@ describe("okf init's merge driver under git", () => {
     // When - merging the branch
     repo.git("merge", "--no-edit", "side");
 
-    // Then - merged with no markers, our sign-off kept as it was
+    // Then - merged with no markers, our sign-off kept, theirs after it
     const merged = repo.read(record);
 
-    expect(merged).toBe(verifiedRecord({ by: "human:a", title: "A" }));
+    expect(merged).toBe(
+      verifiedRecord({ by: "human:a", title: "A" }).replace(
+        "verified: { by: human:a, at: 2026-10-02T13:30:00Z }",
+        [
+          "verified:",
+          "  - { by: human:a, at: 2026-10-02T13:30:00Z }",
+          '  - { by: "human:b", at: "2026-10-02T13:30:00Z" }',
+        ].join("\n")
+      )
+    );
   });
 });

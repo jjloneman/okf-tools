@@ -43,8 +43,10 @@ sources:
     resource: ../../src/staged-sign-offs.ts
     title: src/staged-sign-offs.ts, the sign-offs git's index still holds
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T22:50:48Z" }
-verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T01:44:48Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
+  - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle
@@ -70,10 +72,12 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
   - It applies to the interactive mode too, and a re-run after a rejected commit still recognizes a sign-off with its `stale_after` as one, and commits it as it is.
 - **Both edit through `writeFields`**[^frontmatter-fields], which overwrites a field that holds one value, keeping its quotes, or adds it on a line of its own, and refuses whatever `verifyRecord` refuses, a field that isn't a single value, and a result that means more than the fields written.
 - **Neither adds or changes `verified` on its own account, and `okf deprecate` never commits**, writing nothing when any record refuses.
-- **`okf verify --revoke <record>...`**[^revoke] takes the signer's own sign-off back, as [#212] asks: every `verified` entry whose `by` is `okf.verifiedBy`, or `--by`, comes out, and a `stable` record goes back to `draft`, as `okf touch --draft` sets it, unless another signer's sign-off is still current; any other status stays.
-  - A `stable` record stays `stable` while another signer's latest sign-off is current, or dated ahead of the clock, which `T004` flags instead, as `okf check`'s `T002` reads one. **Rejected:** always setting `draft`, as [#212] first asked, which `okf check`'s `T002` would then flag as a draft with a current sign-off, and which `okf verify` would set `stable` again.
-  - Every entry of the signer's comes out, not only the latest. **Rejected:** only the entry a record's state is judged by, which would leave an older one that could still read as a sign-off.
-  - Another signer's entry is never touched; `--by` only names whose sign-off comes out.
+- **`okf verify --revoke <record>...`**[^revoke] takes the signer's own sign-off back, as [#212] asks: as of 2026-12-13, every current `verified` event whose `by` is `okf.verifiedBy`, or `--by`, comes out, and a `stable` record goes back to `draft`, as `okf touch --draft` sets it, unless another signer's sign-off is still current; any other status stays.
+  - A `stable` record stays `stable` while any other event is current, history included, as OKF v0.3 §5.3 counts them, a date ahead of the clock included, which `T004` flags instead. **Rejected:** always setting `draft`, as [#212] first asked, which `okf check`'s `T002` would then flag as a draft with a current sign-off, and which `okf verify` would set `stable` again.
+  - Every current event of the signer's comes out, not only the latest, and so does one with no `at`, or one that can't be read, since it could read as current; with no readable `generated.at`, every event of theirs is current, so all come out. **Rejected:** only the event a record's state is judged by, which would leave an older current one that still reads as a sign-off.
+  - The signer's events older than `generated.at` stay, as §5.3's history ("Earlier events stay in the file as history"), since they say what was signed off before the change, following the owner's choice in [#386]. **Rejected:** taking out every event of the signer's, as before [#386], which erases that history.
+    - A record holding only the signer's history is skipped, as `no current sign-off by <signer>; earlier ones stay as history`, so a re-run never reports it as a revocation left on disk.[^staged-sign-offs]
+  - Another signer's event is never touched; `--by` only names whose sign-off comes out.
   - When no entry is left, the whole `verified` field goes, with the indented comment lines the parser reads as trailing it; a comment at the start of its line belongs to the next field, and stays. **Rejected:** leaving `verified: []`, which means no more than no field, and which a lone entry never had.
   - A record with no entry of the signer's is reported and left alone, and a run with nothing to revoke exits `2`, as a sign-off with nothing to verify does.
   - It edits through `revokeRecord`[^frontmatter-revoke], under `verifyRecord`'s refusals and layout allowlist, and refuses a result that doesn't mean the original without those entries. A `stable` status with an anchor, an alias or a tag is refused too, since setting it back could change another field.
@@ -106,6 +110,7 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 - [#63] — the ideas seen in other OKF tools, which `--revoke` was split out of.
 - [#212] — adding `okf verify --revoke`.
 - [#264] — staging the revocation of a sign-off git's index still holds.
+- [#386] — keeping the signer's earlier sign-offs as history when revoking.
 - [#387] — grounding the deprecation's re-stamp in OKF v0.3 §5.2, beside a trivial edit, which keeps `generated`.
 - [OKF v0.3 §5.4 and §5.5](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#54-lifecycle-status-and-superseded_by)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
@@ -133,4 +138,5 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 [#212]: https://github.com/jjloneman/okf-tools/issues/212
 [#264]: https://github.com/jjloneman/okf-tools/issues/264
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
+[#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387

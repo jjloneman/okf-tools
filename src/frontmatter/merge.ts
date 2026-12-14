@@ -18,7 +18,6 @@
  */
 import { isMap, isScalar } from "yaml";
 
-import { applyEdits, type TextEdit } from "./edit.ts";
 import { parseRecord } from "./fields.ts";
 import { findLineEnd, LF, readLineStart } from "./position.ts";
 import {
@@ -27,6 +26,7 @@ import {
   isPlaced,
   readNodeEnd,
 } from "./shared.ts";
+import { applyEdits, type TextEdit } from "./text-edit.ts";
 import { RECORD_STATUSES } from "./types.ts";
 import { readString } from "./values.ts";
 
@@ -263,6 +263,10 @@ export function maskStamps(params: MaskStampsParams): MaskedRecord {
  *   it has the field, unless the ancestor had it and one side took it out,
  *   as a sign-off takes out a re-stamp's reason.
  *
+ * - `verified` always goes back when either side has it, since a side that
+ *   took it out took out only the events it held, which `mergeVerified`
+ *   then takes out of it, event by event.
+ *
  * - A field goes in the placeholder the current side wrote it under, else
  *   the one the other side did, else the first the merge kept, such as when
  *   one side added a field above the run, which renames its placeholder.
@@ -282,7 +286,10 @@ export function restoreStamps(params: RestoreStampsParams): string | undefined {
   const placed = new Map<string, readonly [string, string]>();
 
   for (const [name, stamp] of [...ours, ...theirs]) {
-    const isTakenOut = base.has(name) && !(ours.has(name) && theirs.has(name));
+    const isTakenOut =
+      name !== FRONTMATTER_KEYS.verified &&
+      base.has(name) &&
+      !(ours.has(name) && theirs.has(name));
 
     if (placed.has(name) || isTakenOut) {
       continue;

@@ -42,7 +42,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
 
     test("fails without touching anything when a named record refuses the edit", async () => {
-      // Given - a record whose verified key is a nested mapping, which the editor refuses
+      // Given - a record whose verified key holds a single value, which the editor refuses
       repo.write("docs/decisions/e.md", refusedRecord("Decision"));
 
       // When - naming it with a good one
@@ -209,7 +209,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(repo.git("status", "--porcelain")).toBe("");
 
       expect(repo.read("docs/decisions/a.md")).toMatch(
-        /^verified:\n {2}- by: "human:jjloneman"\n {4}at: "\S+"\n/mu
+        /^verified:\n {2}- \{ by: "human:jjloneman", at: "\S+" \}\n/mu
       );
 
       expect(infos).toContain(

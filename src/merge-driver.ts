@@ -9,8 +9,9 @@
  *
  * - On a conflict, it masks each side's stamps with `maskStamps` and merges
  *   again; when that's clean, it puts the stamps back with `restoreStamps`,
- *   the current side's first, and re-stamps the record with `touchRecord`,
- *   a `stable` one as a draft, unless both sides hold the merged text, up to
+ *   the current side's first, merges the `verified` events three ways
+ *   with `mergeVerified`, and re-stamps the record with `touchRecord`, a
+ *   `stable` one as a draft, unless both sides hold the merged text, up to
  *   a trivial edit, and the same `generated`.
  *
  * - A trivial edit is formatting, whitespace or link repair, which OKF v0.3
@@ -32,6 +33,7 @@ import type { MergeDriverOptions } from "./options/merge-driver.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import { mergeVerified } from "./frontmatter/merge-verified.ts";
 import {
   type MaskedRecord,
   maskStamps,
@@ -250,11 +252,13 @@ function mergeInScratch(params: MergeParams): Outcome<MergedFile> {
 
 /**
  * Merge the three versions with their stamps masked, then put the stamps
- * back, the current side's first, and re-stamp the record.
+ * back, the current side's first, merge the `verified` events three ways,
+ * and re-stamp the record.
  *
  * - When both sides hold the merged text, up to a trivial edit, and the same
  *   `generated`, such as two sign-offs of the same text, it keeps the
- *   stamps as they are, since a sign-off on either side covers that text.
+ *   stamps, both sides' `verified` events included, since a sign-off on
+ *   either side covers that text.
  *
  * @returns the merged record, or why only git's own merge will do.
  */
@@ -314,6 +318,20 @@ function mergeStamps(params: MergeParams): Outcome<MergedStamps> {
     };
   }
 
+  const withHistory = mergeVerified({
+    base: inputs.base.toString("utf8"),
+    ours: inputs.ours.toString("utf8"),
+    text: restored,
+    theirs: inputs.theirs.toString("utf8"),
+  });
+
+  if (!withHistory.isOk) {
+    return {
+      isOk: false,
+      reason: `its \`verified\` events can't be merged one by one, since ${withHistory.reason}`,
+    };
+  }
+
   const generated = FRONTMATTER_KEYS.generated;
   const ourGenerated = ours.stamps.get(generated)?.text;
   const isCovered =
@@ -324,10 +342,13 @@ function mergeStamps(params: MergeParams): Outcome<MergedStamps> {
     );
 
   if (isCovered) {
-    return { isOk: true, value: { isRestamped: false, text: restored } };
+    return {
+      isOk: true,
+      value: { isRestamped: false, text: withHistory.value },
+    };
   }
 
-  const restamped = restamp(restored);
+  const restamped = restamp(withHistory.value);
 
   return restamped.isOk
     ? { isOk: true, value: { isRestamped: true, text: restamped.value } }
@@ -478,7 +499,7 @@ function planStampMerge(params: {
     code: EXIT_CODES.ok,
     note: stamped.value.isRestamped
       ? `Merged ${name}, whose only conflict was its sign-off stamps, and re-stamped it as changed; sign it off again.`
-      : `Merged ${name}, whose only conflict was its sign-off stamps, keeping the current side's, since both sides hold the same text.`,
+      : `Merged ${name}, whose only conflict was its sign-off stamps, keeping both sides' sign-offs, since both sides hold the same text.`,
     text: Buffer.from(stamped.value.text, "utf8"),
   };
 }
