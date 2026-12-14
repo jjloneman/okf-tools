@@ -19,6 +19,9 @@ sources:
   - id: frontmatter-read
     resource: ../../src/frontmatter/read.ts
     title: src/frontmatter/read.ts, the record state and trust tier reads
+  - id: frontmatter-shared
+    resource: ../../src/frontmatter/shared.ts
+    title: src/frontmatter/shared.ts, the one timestamp reader
   - id: frontmatter-trust-times
     resource: ../../src/frontmatter/trust-times.ts
     title: src/frontmatter/trust-times.ts, the generated.at and sign-off times
@@ -40,7 +43,7 @@ sources:
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
@@ -59,31 +62,37 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - `changed`: signed off, then regenerated since, whatever its `status`; a sign-off ahead of the clock counts, as it does for `okf verify`;
   - `draft`: `status: draft`, with no sign-off it has changed since;
   - `unverified`, worded "Never signed off by `<signer>`": no entry from the signer, and not a draft;
-  - `stale`: signed off and unchanged, but past its `stale_after`;
+  - `stale`: signed off and unchanged, but past its `stale_after`, or with one that can't be read;
   - `settled`: signed off, unchanged, and not stale.
   - `changed` comes first, since a sign-off that no longer holds is the one an agent could mistake for agreement; a draft regenerated after its sign-off is both, and lists there.
   - **Rejected:** listing a record under every group it fits, which repeats it, and a separate flag per fact in the text, which buries the one that matters.
-- **The JSON keeps every fact beside the group**: `state`, `status`, `isStale`, and the times, so a program needn't rely on the order.
+- **The JSON keeps every fact beside the group**: `state`, `status`, `isStale`, `isStaleAfterMalformed`, and the times, so a program needn't rely on the order.
 - **Each JSON record also carries `tier`, OKF v0.3's trust tier by its own names**, `unverified`, `machine-confirmed`, or `human-reviewed`, so a tool that reads v0.3's tiers, such as upstream's `okf-consume` skill, needn't translate okf-tools' states[^okf-spec].
   - It follows v0.3's rule: only `verified` events at or after `generated.at` count, from any actor, not only the signer; one from a `human:<id>` actor makes it `human-reviewed`, and others only, `team:` included, `machine-confirmed`.
   - As of 2026-12-13, every current event counts, history included, as §5.3 says, so an actor's older event that's still current counts beside their latest, and the tier can rise for a record whose latest event by one actor isn't current ([#386]).
   - Times compare to the millisecond, as `state` compares them, and §5.3 reads no clock, so an event dated ahead of it counts, which `okf check`'s `T004` warns about. An `at` that can't be read doesn't count, and a missing or unreadable `generated.at` lets every event count.
+    - As of 2026-12-13, a time is read only in §5's two forms, a date-time with an offset or a date alone, by the one reader `okf check`'s `W101` uses too, so a time with no offset, a space before it, or no seconds can't be read ([#383]).[^frontmatter-shared] What an unreadable `generated.at` means for the tier is left to [#241], which waits on the spec.
+      - Until then, a record whose `generated.at` can't be read has no generation time to compare, so its sign-off still counts and it never lists as changed, even after a regeneration in a lax form such as `2026-12-10 10:00:00`, which read as changed before; `okf check`'s `W101` flags the time, `okf verify` refuses the record, and `okf touch` stamps it again.
     - **Rejected:** a `schemaVersion` bump for the tier counting more events: `tier` keeps its type and values, and v0.3's rule is what it always claimed to follow.
   - As of 2026-12-13, a `generated` with no `by` has no `generated.at`, since OKF ignores a family entry missing its required key (§5.2, §11.2), as `okf check`'s trust rules judge it ([#379]).[^frontmatter-trust-times]
   - It sits beside `state` and the groups, which stay okf-tools' own, and the text output doesn't show it.
   - **Rejected:** renaming okf-tools' states to v0.3's tiers, since `state` answers a different question: whether the signer's sign-off still holds.
   - It landed before `okf status` was first released, so `schemaVersion` stays `1`: no program has read a shape without it.
-- **Filters match those facts, not the group, and add up**: `--draft` is `status: draft`, `--changed` is changed since the sign-off, and `--stale` is past `stale_after`, so `--stale` finds a stale draft too; two filters list records matching either.
+- **Filters match those facts, not the group, and add up**: `--draft` is `status: draft`, `--changed` is changed since the sign-off, and `--stale` is past `stale_after` or unable to read it, so `--stale` finds a stale draft too; two filters list records matching either.
 - **The signer is `okf.verifiedBy` or `--by`**, as for `okf verify`, and has no default; another actor's entry doesn't count.
   - **Rejected:** counting any actor's sign-off, which would call a record settled that the person never agreed to.
-- **`stale_after` is stale from that instant on**, compared to the millisecond so never early, as the spec's `now >= stale_after` says[^okf-spec]; one that can't be read as a time isn't stale.
+- **`stale_after` is stale from that instant on**, compared to the millisecond so never early, as the spec's `now >= stale_after` says[^okf-spec].
+  - As of 2026-12-13, one that's there but can't be read as a time, text in no form §5 allows, or a list or mapping, is stale too, since a consumer never reads it as fresh (§5.5, §11.2); `isStaleAfterMalformed` says so in the JSON, and the record's line says so in the text, in whichever group it's listed ([#383]).
+    - **Rejected:** a sixth group for it: a record takes the first group that fits, so a changed, draft or never-signed-off one would never reach it, and the line has to say why anyway.
+    - **Rejected:** `isStale` alone, with no new field: it would change meaning with no version to show it, and a list `stale_after` would read `staleAfter: null` beside `isStale: true`, which a program can't explain.
 - **It writes nothing, and exits `0` whatever it finds.** A usage error, a config it can't use, a named path that isn't a record in the bundles, or a bundle it can't list exits `1`.
   - **Rejected:** a non-zero exit when records need attention, which would make a report a gate; a check command is its own issue.
 - **It reads records read-only**: a layout the edits refuse, or a `generated.at` ahead of the clock, which `okf verify` refuses, is still reported, since reading it is enough. A file it can't read as a record, from a near-miss block, invalid YAML, a symlink, or bytes it can't read, is listed under Skipped with why, and never filtered out.
 - **`--format json` prints one document to stdout with no `[okf]` prefix**, through `output.data`, since a prefix would stop it parsing.
   - Its keys are always present, `null` for what the record doesn't have; `status` is as written, even one OKF doesn't define.
     - As of 2026-12-13, a null or empty value is one the record doesn't have (§11.2), so `type: ~` reports `null`, and so does a `title` or `type` of only whitespace ([#375]).
-  - **The shape is public API**: it carries `schemaVersion`, now `1`, and a change to it bumps that number and ships as a breaking change. `StatusReport` types it in the library.
+  - **The shape is public API**: it carries `schemaVersion`, and a change to it bumps that number and ships as a breaking change. `StatusReport` types it in the library.
+    - As of 2026-12-13 it's `2`, which added `isStaleAfterMalformed` and counts a `stale_after` that can't be read as stale ([#383]).
 - **`status` runs only under `okf`**; the `okf-verify` alias stays `okf verify` alone.
 
 ## Why
@@ -100,12 +109,14 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - [#222], which split `src/cli.ts` by command
 - [#375] — a null `description` and `type` read as none.
 - [#379] — a `generated` with no `by` ignored, as OKF v0.3 §11.2 says.
+- [#383] — one strict reader for §5's timestamps, and a `stale_after` that can't be read counted as stale, with `schemaVersion` 2.
 - [#386] — the tier counting every current event, history included, to the millisecond.
+- [#241] — what an unparseable `generated.at` means for the tier, left open for the spec.
 - [How okf-tools lays out its commands](command-layout.md)
 - [Who verifies a record](who-verifies.md)
 - [Which actors can sign a record](actor.md)
 
-[^okf-spec]: OKF v0.3: §5.5, `stale_after`, an absolute instant, stale when `now >= stale_after`; §5.3, Trust tiers; and §7, which gives only the `human:` scheme the human-reviewed tier.
+[^okf-spec]: OKF v0.3: §5, the two timestamp forms; §5.5, `stale_after`, an absolute instant, stale when `now >= stale_after`, and never fresh when it can't be parsed; §5.3, Trust tiers; §7, which gives only the `human:` scheme the human-reviewed tier; and §11.2's consumer rules.
 
 [^status]: `src/status.ts`, the `okf status` command.
 
@@ -114,6 +125,8 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 [^repo-paths]: `src/repo-paths.ts`, resolving bundles and record paths.
 
 [^frontmatter-read]: `src/frontmatter/read.ts`, the record state and trust tier reads.
+
+[^frontmatter-shared]: `src/frontmatter/shared.ts`, `readTime`, the one timestamp reader.
 
 [^frontmatter-trust-times]: `src/frontmatter/trust-times.ts`, `generated.at` and the sign-off times the state is judged by.
 
@@ -127,6 +140,8 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 [#115]: https://github.com/jjloneman/okf-tools/issues/115
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
+[#241]: https://github.com/jjloneman/okf-tools/issues/241
 [#375]: https://github.com/jjloneman/okf-tools/issues/375
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
+[#383]: https://github.com/jjloneman/okf-tools/issues/383
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
