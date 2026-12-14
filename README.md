@@ -685,13 +685,11 @@ pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md
 - With `--dry-run`, it prints each edit as a diff, and writes nothing.
 - Exit codes: `0` worked, `1` failed.
 
-| Flag              | Does                                                                 |
-| ----------------- | -------------------------------------------------------------------- |
-| `--by <producer>` | Who moved the record, an actor. Required.                            |
-| `--draft`         | Set each `stable` record it rewrites back to `status: draft`.        |
-| `--dry-run`       | Print each edit as a diff, and write nothing.                        |
-| `--bundle <dir>`  | A bundle the record is in, relative to where you run it; repeatable. |
-| `--help`, `-h`    | Print the usage.                                                     |
+| Flag             | Does                                                                 |
+| ---------------- | -------------------------------------------------------------------- |
+| `--dry-run`      | Print each edit as a diff, and write nothing.                        |
+| `--bundle <dir>` | A bundle the record is in, relative to where you run it; repeatable. |
+| `--help`, `-h`   | Print the usage.                                                     |
 
 ## 🔀 Merge driver
 
