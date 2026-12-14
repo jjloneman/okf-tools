@@ -163,7 +163,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - Tried on 2026-12-14 against every record in this repo's two bundles: Prettier's re-wrap at 40 and 20 columns with `proseWrap: "always"`, and at 80 with `proseWrap: "never"`, all read as trivial, and so did a set of bodies holding indented code in lists, tabs, nested items and definitions inside paragraphs. At `tabWidth: 4`, Prettier indents a fence inside a list item past three columns, which reads as a change in `tags-layout.md`, as on `main` before [#404]. Tried on 2026-12-13: `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings, all read as trivial.
     - **Known limitation:** a link target pointed at another file reads as a repair, since the check can't tell the two apart without resolving both.
     - **Rejected, in [#404]:** keeping `okf mv`'s rewrite of a definition-shaped line inside a paragraph and dropping its target as link repair. A re-wrap that moves a line such as `[#92]: no` to a line's start would then drop `no` on one side only, and CommonMark reads such a line as text, not a link.
-    - **Rejected, in [#404]:** reading indented code in `maskCode` for every reader, such as `W115` and `okf format`, in the same change: a wider change, left to its own issue.
+    - **Rejected, in [#404]:** reading indented code in `maskCode` for every reader, such as `W115` and `okf format`, in the same change: a wider change, left to [#415], with fences inside list items and code inside blockquotes.
     - **Rejected:** the exact comparison it made before [#387], which failed a whitespace-only or link-only edit under a sign-off, and every record `okf migrate --write` or `okf mv` repaired a link in, against §5.2.
     - **Rejected:** whitespace alone, which leaves out link repair, the edit `okf mv`, `okf migrate` and `okf format` make.
     - **Rejected:** comparing Markdown syntax trees from a parser such as remark, a new dependency for the same verdicts on the edits the tools make.
@@ -347,6 +347,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp, as OKF v0.3 §5.2 defines `generated.at`.
 - [#386] — every `verified` event counted, history included, to the millisecond, with the clock only in okf-tools' own rules.
 - [#404] — indented code read as code, and a definition-shaped line inside a paragraph read as text, as CommonMark reads them, in the trivial-edit check and in what `okf mv` and `okf migrate` rewrite.
+- [#415] — indented code, fences inside list items and code inside blockquotes read as code by every other reader, such as `W115` and `okf format`.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
@@ -433,3 +434,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
+[#415]: https://github.com/jjloneman/okf-tools/issues/415
