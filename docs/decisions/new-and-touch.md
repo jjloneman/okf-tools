@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf new and okf touch stamp generated
-description: "`okf new` writes a draft record's frontmatter and syncs its index, and `okf touch` re-stamps `generated` in place, both from the clock with no flag for the time; neither adds `verified` or commits, and each writes nothing when any part refuses; a change to `tags` alone, or to the order of `sources` or of the top-level keys alone, isn't re-stamped."
+description: "`okf new` writes a draft record's frontmatter and syncs its index, and `okf touch` re-stamps `generated` in place, both from the clock with no flag for the time; neither adds `verified` or commits, and each writes nothing when any part refuses; a change to `tags` alone, or to the order of `sources` or of the top-level keys alone, or a trivial edit such as a link repair, isn't re-stamped."
 tags:
   - agents
   - frontmatter
@@ -42,8 +42,8 @@ sources:
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T03:26:56Z }
-verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
+verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
 ---
 
 # How okf new and okf touch stamp generated
@@ -90,6 +90,8 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
   - A rename with any other change is re-stamped as before, since the file no longer says what the record was checked against.
 - **A record whose cited file changed isn't re-stamped for that** ([#366]): its text is as it was, so its `generated.at` stays, and the agent rules, the `okf-record` skill and `okf touch --help` say to check it still holds and leave it for `okf verify` to sign off again, or to edit it and re-stamp it when it no longer holds (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - **Rejected:** re-stamping it to say it still holds, as the rules said before [#366]. It sent a signed-off record back to draft with no change to read, and dated a content change that never happened.
+- **A trivial edit isn't re-stamped either** ([#387]): formatting or whitespace, a link or path field repaired to follow the file it names, or a link added around text already there, as `okf mv` and `okf format` make one. OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`", so the agent rules and the `okf-record` skill name it beside the other exceptions, and `okf check`'s `T006` judges it, as [How okf check judges whether a sign-off still holds](trust-rules.md) says, so an agent can check its own call.
+  - **Rejected:** re-stamping a link-only edit, as the rules said before [#387], which sent a signed-off record back for sign-off over a link, against §5.2.
 
 ## Why
 
@@ -97,7 +99,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - Reusing the editor and the index sync means a scaffolded or re-stamped record reads the same to every other command, and inherits their refusals.
 - Tags help a reader find a record, while a sign-off confirms what the record says against its sources, which a tag can't change.
   - As of 2026-11-25, upstream's okf-generate skill re-stamps `generated.at` only for a change in meaning, and keeps it for a move, which changes how a record is found but not what it says; a retag is the same kind of change.
-  - The CLI needed no change for it: a sign-off is judged by `generated.at`, and `okf check`'s `T006` gate compares only the body.
+  - The CLI needed no change for it: a sign-off is judged by `generated.at`, and `okf check`'s `T006` gate compares only the body, apart from a trivial edit to it.
 - A reason in the frontmatter is there before any commit, so `okf check`, a pre-commit hook and the sign-off comment on the pull request, as of [#329], can quote it, and taking it out on sign-off means a reason is only ever read beside the stamp it explains.
 - All-or-nothing writes match `okf verify`'s (see [How okf-verify writes and commits records](writes.md)).
 
@@ -112,6 +114,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [#242], which named the exception for a `sources` path that follows its file's rename
 - [#263], which widened it to a module moved with only its imports changed
 - [#265], which widened it to the same path in the entry's `title`
+- [#387], which named the exception for a trivial edit, per OKF v0.3 §5.2
 - [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
@@ -150,3 +153,4 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [#265]: https://github.com/jjloneman/okf-tools/issues/265
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#387]: https://github.com/jjloneman/okf-tools/issues/387

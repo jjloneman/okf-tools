@@ -48,6 +48,9 @@ const BODY = ["# Title", "", "First paragraph.", "", "Last paragraph.", ""];
 /** A fabricated draft, never signed off, the common ancestor in most tests. */
 const BASE = draft(BODY);
 
+/** The base re-stamped with no change to its text, as `okf touch` does. */
+const RESTAMPED = BASE.replace("2026-10-01T15:00:00Z", "2026-10-02T15:00:00Z");
+
 afterEach(() => {
   vi.unstubAllEnvs();
 
@@ -327,6 +330,28 @@ describe("runMergeDriver", () => {
     expect(errors).toStrictEqual([]);
   });
 
+  test("keeps a clean merge of two trivial edits under a sign-off", () => {
+    // Given - a signed-off record; we repaired a link, they re-wrapped a line
+    const body = BODY.map((line) =>
+      line.replace("First paragraph.", "See [the record](a.md).")
+    );
+    const base = signOff({
+      at: "2026-10-02T00:00:00Z",
+      by: "human:a",
+      text: draft(body),
+    });
+    const ours = base.replace("(a.md)", "(sub/a.md)");
+    const theirs = base.replace("Last paragraph.", "Last\nparagraph.");
+
+    // When - merging
+    const { code, merged } = merge({ base, ours, theirs });
+
+    // Then - both edits, the sign-off kept, and nothing re-stamped
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(merged).toBe(ours.replace("Last paragraph.", "Last\nparagraph."));
+    expect(errors).toStrictEqual([]);
+  });
+
   test("re-stamps a clean merge it can't mask, under a current sign-off", () => {
     // Given - a tag before `status`, and each side editing apart
     const base = spread({
@@ -345,6 +370,27 @@ describe("runMergeDriver", () => {
   });
 
   test("merges stamps in a file both sides added", () => {
+    // Given - the same new record, signed off on one side, re-stamped on the
+    // other
+    const ours = signOff({
+      at: "2026-10-02T00:00:00Z",
+      by: "human:a",
+      text: BASE,
+    });
+    const theirs = RESTAMPED;
+
+    // When - merging with an empty ancestor
+    const { code, merged } = merge({ base: "", ours, theirs });
+
+    // Then - merged, as a draft
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(merged).toContain(
+      `status: draft\ngenerated: { by: "${BY}", at: "${AT}" }\n`
+    );
+  });
+
+  test("keeps our stamps in a file both sides added and signed off", () => {
     // Given - the same new record, signed off on each side
     const ours = signOff({
       at: "2026-10-02T00:00:00Z",
@@ -360,12 +406,9 @@ describe("runMergeDriver", () => {
     // When - merging with an empty ancestor
     const { code, merged } = merge({ base: "", ours, theirs });
 
-    // Then - merged, as a draft
+    // Then - our side, signed off as it was
     expect(code).toBe(EXIT_CODES.ok);
-
-    expect(merged).toContain(
-      `status: draft\ngenerated: { by: "${BY}", at: "${AT}" }\n`
-    );
+    expect(merged).toBe(ours);
   });
 
   test.each([
@@ -400,11 +443,7 @@ describe("runMergeDriver", () => {
           by: "human:a",
           text: BASE,
         }),
-        theirs: signOff({
-          at: "2026-10-03T00:00:00Z",
-          by: "human:b",
-          text: BASE,
-        }),
+        theirs: RESTAMPED,
       },
     },
   ])(
@@ -429,17 +468,13 @@ describe("runMergeDriver", () => {
   );
 
   test("merges a record whose only conflict is its stamps, as a draft", () => {
-    // Given - both sides signed the draft off, at different times
+    // Given - we signed the draft off; they re-stamped it
     const ours = signOff({
       at: "2026-10-02T00:00:00Z",
       by: "human:a",
       text: BASE,
     });
-    const theirs = signOff({
-      at: "2026-10-03T00:00:00Z",
-      by: "human:b",
-      text: BASE,
-    });
+    const theirs = RESTAMPED;
 
     // When - merging
     const { code, merged } = merge({ base: BASE, ours, theirs });
@@ -467,6 +502,106 @@ describe("runMergeDriver", () => {
     expect(errors).toStrictEqual([
       "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps, and re-stamped it as changed; sign it off again.",
     ]);
+  });
+
+  test("keeps our stamps when both sides signed off the same text", () => {
+    // Given - both sides signed the draft off, at different times
+    const ours = signOff({
+      at: "2026-10-02T00:00:00Z",
+      by: "human:a",
+      text: BASE,
+    });
+    const theirs = signOff({
+      at: "2026-10-03T00:00:00Z",
+      by: "human:b",
+      text: BASE,
+    });
+
+    // When - merging
+    const { code, merged } = merge({ base: BASE, ours, theirs });
+
+    // Then - our side as it was, still signed off, and why
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(merged).toBe(ours);
+
+    expect(errors).toStrictEqual([
+      "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps, keeping the current side's, since both sides hold the same text.",
+    ]);
+  });
+
+  test("re-stamps a stamp merge when neither side has generated", () => {
+    // Given - a record with no generated, signed off on both sides
+    const base = BASE.replace(
+      "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }\n",
+      ""
+    );
+    const ours = base.replace(
+      "status: draft",
+      "status: stable\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }"
+    );
+    const theirs = base.replace(
+      "status: draft",
+      "status: stable\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }"
+    );
+
+    // When - merging
+    const { code } = merge({ base, ours, theirs });
+
+    // Then - re-stamped, since no generated says both sides match
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(errors).toStrictEqual([
+      "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps, and re-stamped it as changed; sign it off again.",
+    ]);
+  });
+
+  test("keeps our stamps beside a link repaired on one side", () => {
+    // Given - both sides signed off, and ours also repaired a link
+    const linked = BODY.map((line) =>
+      line.replace("First paragraph.", "See [the record](sub/a.md).")
+    );
+    const before = BODY.map((line) =>
+      line.replace("First paragraph.", "See [the record](a.md).")
+    );
+    const ours = signOff({
+      at: "2026-10-02T00:00:00Z",
+      by: "human:a",
+      text: draft(linked),
+    });
+    const theirs = signOff({
+      at: "2026-10-03T00:00:00Z",
+      by: "human:b",
+      text: draft(before),
+    });
+
+    // When - merging
+    const { code, merged } = merge({ base: draft(before), ours, theirs });
+
+    // Then - the repaired link, under our sign-off as it was
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(merged).toBe(ours);
+  });
+
+  test("re-stamps a stamp merge that combined a real edit", () => {
+    // Given - both sides signed off, and ours also reworded a line
+    const ours = signOff({
+      at: "2026-10-02T00:00:00Z",
+      by: "human:a",
+      text: draft(BODY.map((line) => line.replace("First", "Our first"))),
+    });
+    const theirs = signOff({
+      at: "2026-10-03T00:00:00Z",
+      by: "human:b",
+      text: BASE,
+    });
+
+    // When - merging
+    const { code, merged } = merge({ base: BASE, ours, theirs });
+
+    // Then - our edit, re-stamped as a draft
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(merged).toContain("Our first paragraph.");
+    expect(merged).toContain(`x-okf-restamp-reason: ${MERGE_REASON}\n`);
   });
 
   test("takes the other side's stamp where ours has none", () => {
@@ -740,6 +875,7 @@ describe("runMergeDriver", () => {
       );
     const theirs = base
       .replace("status: draft", "status: stable")
+      .replace("2.1.316]", "2.1.317]")
       .replace(
         "]\n",
         "]\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\n"
@@ -961,7 +1097,7 @@ describe("okf merge-driver under git", () => {
     }
   }
 
-  test("merges two sign-offs of the same record with no markers, as a draft", () => {
+  test("merges two sign-offs of the same record with no markers, signed off", () => {
     // Given - both branches signed the draft off, at different times
     const ours = signOff({
       at: "2026-10-02T00:00:00Z",
@@ -976,6 +1112,24 @@ describe("okf merge-driver under git", () => {
 
     // When - merging the branch
     const isMerged = mergeBranches({ ours, theirs });
+
+    // Then - committed, with no markers, our sign-off kept
+    const merged = repo.read(RECORD);
+
+    expect(isMerged).toBe(true);
+    expect(merged).toBe(ours);
+  });
+
+  test("merges a sign-off and a re-stamp with no markers, as a draft", () => {
+    // Given - one branch signed the draft off; the other re-stamped it
+    const ours = signOff({
+      at: "2026-10-02T00:00:00Z",
+      by: "human:a",
+      text: BASE,
+    });
+
+    // When - merging the branch
+    const isMerged = mergeBranches({ ours, theirs: RESTAMPED });
 
     // Then - committed, with no markers, and the record a draft
     const merged = repo.read(RECORD);

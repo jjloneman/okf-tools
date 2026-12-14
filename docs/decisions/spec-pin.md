@@ -27,8 +27,8 @@ sources:
     resource: ../../src/version.ts
     title: src/version.ts, the spec version okf-tools supports
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T10:04:28Z }
-verified: { by: human:jjloneman, at: 2026-12-12T19:57:43Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
+verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
 ---
 
 # Which OKF spec okf-tools follows
@@ -49,8 +49,9 @@ As of 2026-11-25, from `spec/upstream.json`[^upstream-pin] and issues #89 and #5
   - v0.3's other rules, such as `team:` actors and `superseded_by` checks, belong to `okf check`, not to the pin.
 - **Every spec link is a permalink to the pinned commit**, in the README, AGENTS.md, and this bundle; a new pin re-pins them all.
   - **Rejected:** keeping signed-off records on the old permalink, which still resolves to the same text, since links that don't match the pin would hide which text a record was judged against.
-- **A re-pinned signed-off record goes back to `status: draft`**, keeping its `verified` entry, and is verified again; `okf-verify` sets it to `stable` on sign-off.
-  - **Rejected:** keeping `stable` for a link-only edit. v0.3 §5.2 says a trivial edit, such as link repair, doesn't change `generated.at`, but this repo re-stamps `generated` on every edit apart from a change to `tags` alone, to the order of `sources` alone, or to the order of the top-level keys alone, so a signed-off record shows as changed, and one rule for those edits is simpler to follow (see [How okf new and okf touch stamp generated](new-and-touch.md)).
+- **A re-pinned signed-off record keeps `generated` and `status` when its spec links are all that change**, as of [#387]: OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`"[^okf-spec], and `okf check`'s `T006` reads a changed link target as one (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
+  - A record whose text the new pin makes wrong, such as a section number or a rule that moved, is edited and re-stamped as usual, and goes back to `status: draft` until it's verified again (see [How okf new and okf touch stamp generated](new-and-touch.md)).
+  - **Rejected:** setting every re-pinned signed-off record back to `status: draft`, re-stamped, as this record said until [#387], on the reading that one rule for every edit was simpler to follow than §5.2's. It sent each record back for sign-off over a link, against §5.2's text.
 - **`candidates` is empty after the move**, since the only candidate became the home and no other is known.
   - The spec watch still looks for the next home without one, as #91 added: repos a new notice links to, and new repos beside the home.
 
@@ -62,12 +63,13 @@ As of 2026-11-25, from `spec/upstream.json`[^upstream-pin] and issues #89 and #5
 ## Consequences
 
 - The spec watch now compares against `527e81a`, so its next report is whatever comes after v0.3.
-- Re-pinning a record's spec source is an edit, so a signed-off record shows as changed, and reads as `draft`, until it's verified again.
+- Re-pinning a record's spec source alone is a link repair, so a signed-off record stays signed off; one whose text the new pin changes shows as changed until it's verified again.
 - The spec watch now reports moves like these two, as #91 added, including a move a notice in the spec's own folder announces.
 
 ## Links
 
 - [#89] — the first spec-watch run, which found the move.
+- [#387] — keeping a re-pinned record's sign-off when only its links change, per OKF v0.3 §5.2.
 - [#91] — the moves the spec watch didn't report.
 - [#59] — adopting v0.3, with `okf migrate`.
 
@@ -84,3 +86,4 @@ As of 2026-11-25, from `spec/upstream.json`[^upstream-pin] and issues #89 and #5
 [#59]: https://github.com/jjloneman/okf-tools/issues/59
 [#89]: https://github.com/jjloneman/okf-tools/issues/89
 [#91]: https://github.com/jjloneman/okf-tools/issues/91
+[#387]: https://github.com/jjloneman/okf-tools/issues/387

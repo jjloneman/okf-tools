@@ -1,12 +1,13 @@
 ---
 type: Decision
 title: How okf check judges whether a sign-off still holds
-description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from or a rename with no change but a module's layout and where its imports come from, and fails when it's gone, naming where git renamed it; `--changed` reports only on what the branch changed."
+description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from or a rename with no change but a module's layout and where its imports come from, and fails when it's gone, naming where git renamed it; `--changed` reports only on what the branch changed."
 tags:
   - change-detection
   - ci
   - config
   - git
+  - links
   - okf-check
   - okf-verify
   - pull-requests
@@ -78,6 +79,9 @@ sources:
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
+  - id: trivial-edit
+    resource: ../../src/trivial-edit.ts
+    title: src/trivial-edit.ts, whether two bodies differ only by a trivial edit
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the trust rules
@@ -86,7 +90,7 @@ sources:
     title: Upstream's validate.py, at the pinned commit
 status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:50:50Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T18:07:16Z }
+verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -136,6 +140,19 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - The body is everything after the frontmatter, its line breaks compared as LF.
   - A sign-off made on the branch came after the change, so it covers it.
   - **Rejected:** comparing the frontmatter too. Re-stamping and signing off change it themselves, and a key-by-key list of what counts as content would drift from the spec.
+  - **A trivial edit isn't a change**, as of [#387]: OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`"[^okf-spec], so a sign-off still covers the body after one. Each body is normalized, and the two compared exactly, by `isTrivialEdit`[^trivial-edit]:
+    - link repair: each inline link's or image's target, as `listTargets` finds the ones `okf mv` and `okf migrate` rewrite, each link reference definition that starts a block, after a blank line, a heading or another definition, its target on its line or the next and its title kept as text, and the brackets around link text, so a link added around text already there, as `okf format` links an issue, is trivial too;
+    - formatting: emphasis delimiters, apart from one alone between spaces or inside a word, backslash escapes and hard breaks, bullet markers, blockquote markers, setext headings read as `#` ones, thematic breaks and table rules read alike, and the spaces around a table's pipes;
+    - whitespace: in prose, every run of it, line breaks included, reads as one space;
+    - code keeps its characters: a fenced line, a blank one included, keeps its indentation, only its trailing whitespace dropped, and inline code only its whitespace collapsed.
+    - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
+    - Tried on 2026-12-13 against every record in this repo's two bundles: Prettier's re-wrap at 40 columns, `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings all read as trivial.
+    - **Known limitation:** a link target pointed at another file reads as a repair, since the check can't tell the two apart without resolving both.
+    - **Rejected:** the exact comparison it made before [#387], which failed a whitespace-only or link-only edit under a sign-off, and every record `okf migrate --write` or `okf mv` repaired a link in, against §5.2.
+    - **Rejected:** whitespace alone, which leaves out link repair, the edit `okf mv`, `okf migrate` and `okf format` make.
+    - **Rejected:** comparing Markdown syntax trees from a parser such as remark, a new dependency for the same verdicts on the edits the tools make.
+    - **Rejected:** dropping every whitespace character, which would read `no thing` and `nothing` alike.
+    - **Rejected:** dropping every `*` and `_`, and every line that looks like a link reference definition, which read `snake_case` and `snakecase` alike, and dropped a re-wrapped line such as `[#92]: no` mid-paragraph.
 - **`T007 source-changed` notes when a file in the repo that `sources` cites changed since the record was last written or signed off**, as [#52] asked, so a record written from code shows when the code moved on.
   - A `resource` counts when it resolves by §6's rules[^okf-spec] to a path in the repo, a folder included, even outside the bundle: a record about code cites the code. Only the path's git history, whether it exists, and, for a module an unseen commit changed, its text at two commits and the text of the modules a name it imports moved between are read, the text from git's objects, never the file on disk, which §6 keeps a consumer from reading outside the bundle.[^import-only]
   - A URL is skipped, and so is a value with a space, which §6 has a path percent-encode, so it's a scope descriptor.
@@ -253,7 +270,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - When git renamed the file with no change, by the test `T007` uses above, it names the new path, written as a `resource` relative to the record's folder, or from the bundle root when the old one was and the new path is in the bundle, keeping a `#` or `?` suffix, and says `okf format` cites it there, keeping `generated` and `status`, only when the fix would make every rename of the record, since it refuses the whole record when it refuses one (see [What okf check --fix fixes, and how it writes](fixes.md)).[^cited-sources][^source-rules]
     - A new path with any character other than a letter, a digit, `_`, `-`, `.` or `/` is named from the repo root instead, to cite by hand, since it would need a percent escape or YAML quotes.
   - It stays an error until `sources` names the new path, since the record still cites a file that's gone.
-  - **Rejected:** rewriting the record's body links to the file, which `W115` reports, in the same pass. A body edit changes the text under the sign-off, which `T006` fails, so it can't keep `generated`; renaming a file and fixing the links to it is [#214]'s `okf mv`.
+  - **Rejected:** rewriting the record's body links to the file, which `W115` reports, in the same pass. `T008` judges `sources` alone, and as of [#387] a link repair keeps `generated` anyway, so a body link is fixed by hand or, for a record, by [#214]'s `okf mv`.
 - **The `v0.2` fallback that tries a path from the bundle root is not applied** to `sources`, as [#52] didn't ask for it; `/` resolves from the bundle root either way.
 - **The base is the merge base with the ref `okf verify --changed` diffs against**, as [What a record counts as changed against](base-ref.md) says; with none, such as a repo with no `main` or remote, uncommitted changes are compared with `HEAD`[^git].
 - **The gate runs on every `okf check`**, over the files changed since the base, so a hook catches the change before a pull request does.
@@ -302,6 +319,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#239] — the PR that made the skip, whose reviews tightened it to a whole module moved.
 - [#242] — following a cited file git renamed with no change, with the options rejected.
 - [#214] — `okf mv`, which renames a record and fixes the links to it.
+- [#387] — a trivial edit, formatting, whitespace or link repair, keeping a sign-off under `T006`, per OKF v0.3 §5.2.
 - [#260] — the rename diffs, measured: the working tree is diffed once, and each re-stamp only against `HEAD`.
 - [#262] — a sign-off only taken out, such as by `okf verify --revoke`, not counting as a sign-off for `T007`.
 - [#274] — following a record's own renames with no change when reading its re-stamps and sign-offs for `T007`.
@@ -335,6 +353,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^validate-py]: The checker in the spec repo's `okf-generate` skill.
 
 [^trust-rules]: `src/trust-rules.ts`, the trust rules.
+
+[^trivial-edit]: `src/trivial-edit.ts`, whether two bodies differ only by a trivial edit.
 
 [^source-rules]: `src/source-rules.ts`, the rules on a record's sources.
 
@@ -390,3 +410,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
+[#387]: https://github.com/jjloneman/okf-tools/issues/387

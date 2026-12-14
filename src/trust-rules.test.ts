@@ -554,7 +554,7 @@ describe("T006 unstamped-change", () => {
     expect(
       findHits({ baseText: signed, code: "T006", text: edited })
     ).toStrictEqual([
-      "4: error the body changed since the base branch, but human:a's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
+      "4: error the body changed since the base branch beyond formatting, whitespace and link repair, but human:a's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
     ]);
   });
 
@@ -574,7 +574,7 @@ describe("T006 unstamped-change", () => {
 
     // When/Then - the same sign-off, still counting
     expect(findHits({ baseText: base, code: "T006", text })).toStrictEqual([
-      "4: error the body changed since the base branch, but human:José's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
+      "4: error the body changed since the base branch beyond formatting, whitespace and link repair, but human:José's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
     ]);
   });
 
@@ -584,7 +584,7 @@ describe("T006 unstamped-change", () => {
 
     // When/Then - the error, on the first line
     expect(findHits({ baseText: signed, code: "T006", text })).toStrictEqual([
-      "1: error the body changed since the base branch, but human:a's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
+      "1: error the body changed since the base branch beyond formatting, whitespace and link repair, but human:a's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
     ]);
   });
 
@@ -598,6 +598,11 @@ describe("T006 unstamped-change", () => {
       baseText: signed.replaceAll("\n", "\r\n"),
       description: "a body that changed only in its line breaks",
       text: signed,
+    },
+    {
+      baseText: `${signed}\nSee [the record](a.md), as #10 says.\n`,
+      description: "a link repaired and an issue linked, under the sign-off",
+      text: `${signed}\nSee [the record](sub/a.md), as\n[#10] says.\n\n[#10]: https://github.com/o/r/issues/10\n`,
     },
     {
       baseText: concept(["status: stable", "tags: [cli]", GENERATED, SIGNED]),

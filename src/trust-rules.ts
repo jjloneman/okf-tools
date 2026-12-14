@@ -45,6 +45,7 @@ import {
   readParsed,
   withConcept,
 } from "./spec-readers.ts";
+import { isTrivialEdit } from "./trivial-edit.ts";
 
 /** A `verified` event with a `by` and an `at` that can be read as text. */
 export type TrustEvent = {
@@ -299,14 +300,17 @@ function checkSelfVerified(file: CheckedFile): RuleHit[] {
  * Fail a record whose body changed since the base while a sign-off the base
  * already held is still current, so it looks as if it covers the change.
  *
+ * - A trivial edit, formatting, whitespace or link repair, isn't a change,
+ *   since OKF v0.3 §5.2 keeps `generated.at` for one, by `isTrivialEdit`.
+ *
  * - A sign-off made on the branch came after the change, so it covers it.
  *
  * - Whether `generated.at` changed doesn't matter, only whether the old
  *   sign-off still counts: a re-stamp to a time before it, or a removed or
  *   unreadable one, leaves it current.
  *
- * - Line endings are compared as LF, so a checkout that writes CRLF doesn't
- *   read as a change.
+ * - Line endings read as LF, so a checkout that writes CRLF doesn't read as
+ *   a change.
  */
 function checkUnstampedChange(file: CheckedFile): RuleHit[] {
   return withConcept(file, (parsed) => {
@@ -325,7 +329,10 @@ function checkUnstampedChange(file: CheckedFile): RuleHit[] {
 
     if (
       base === undefined ||
-      readBody(base.file.text) === readBody(file.text)
+      isTrivialEdit({
+        after: readBody(file.text),
+        before: readBody(base.file.text),
+      })
     ) {
       return [];
     }
@@ -341,7 +348,7 @@ function checkUnstampedChange(file: CheckedFile): RuleHit[] {
       )
       .map(({ at, by }) => ({
         line: readNodeLine({ file, node: readChangedAt(parsed) }),
-        message: `the body changed since the base branch, but ${by}'s sign-off at ${at}, from before the change, still counts; re-stamp generated with okf touch, and sign it off again`,
+        message: `the body changed since the base branch beyond formatting, whitespace and link repair, but ${by}'s sign-off at ${at}, from before the change, still counts; re-stamp generated with okf touch, and sign it off again`,
       }));
   });
 }

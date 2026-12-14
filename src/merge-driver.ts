@@ -3,14 +3,19 @@
  * conflict is its sign-off stamps, and re-stamps it as changed.
  *
  * - It first merges as git would, with `git merge-file`. A clean merge is
- *   kept as git made it, unless it combined both sides' edits under a
- *   sign-off that still reads as current, which it re-stamps.
+ *   kept as git made it, unless it combined both sides' edits, beyond a
+ *   trivial edit, under a sign-off that still reads as current, which it
+ *   re-stamps.
  *
  * - On a conflict, it masks each side's stamps with `maskStamps` and merges
  *   again; when that's clean, it puts the stamps back with `restoreStamps`,
  *   the current side's first, merges the `verified` events three ways
- *   with `mergeVerified`, and re-stamps the record with `touchRecord`,
- *   a `stable` one as a draft.
+ *   with `mergeVerified`, and re-stamps the record with `touchRecord`, a
+ *   `stable` one as a draft, unless both sides hold the merged text, up to
+ *   a trivial edit, and the same `generated`.
+ *
+ * - A trivial edit is formatting, whitespace or link repair, which OKF v0.3
+ *   §5.2 says keeps `generated.at`, as `isTrivialRecordEdit` judges it.
  *
  * - Anything else, a file it can't read as a record included, gets git's
  *   own merge with its markers, and exits `1`, so git stops the merge.
@@ -35,11 +40,13 @@ import {
   restoreStamps,
 } from "./frontmatter/merge.ts";
 import { getTrustTier, readRecordSummary } from "./frontmatter/read.ts";
+import { FRONTMATTER_KEYS } from "./frontmatter/shared.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { TRUST_TIERS } from "./frontmatter/types.ts";
 import { type MergedFile, mergeFile } from "./git.ts";
 import { describeError, type Output, toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
+import { isTrivialRecordEdit } from "./trivial-edit.ts";
 import { readPackageVersion } from "./version.ts";
 
 /**
@@ -51,6 +58,15 @@ export const MERGE_REASON =
 
 /** An actor no record names, since every side's sign-offs are read alike. */
 const ANY_SIGNER = "okf:merge-driver";
+
+/** A stamp merge's record, and whether it was re-stamped. */
+type MergedStamps = {
+  /** Whether it was re-stamped as changed. @example true */
+  isRestamped: boolean;
+
+  /** The merged record. @example `"---\ntype: Decision\n…"` */
+  text: string;
+};
 
 /** The three versions of the file, as git passed them. */
 type MergeInputs = {
@@ -236,11 +252,17 @@ function mergeInScratch(params: MergeParams): Outcome<MergedFile> {
 
 /**
  * Merge the three versions with their stamps masked, then put the stamps
- * back, the current side's first, and re-stamp the record.
+ * back, the current side's first, merge the `verified` events three ways,
+ * and re-stamp the record.
+ *
+ * - When both sides hold the merged text, up to a trivial edit, and the same
+ *   `generated`, such as two sign-offs of the same text, it keeps the
+ *   stamps, both sides' `verified` events included, since a sign-off on
+ *   either side covers that text.
  *
  * @returns the merged record, or why only git's own merge will do.
  */
-function mergeStamps(params: MergeParams): Outcome<string> {
+function mergeStamps(params: MergeParams): Outcome<MergedStamps> {
   const { inputs } = params;
   const token = `okf-merge-${randomUUID()}`;
   const base = maskVersion({ bytes: inputs.base, token });
@@ -280,10 +302,11 @@ function mergeStamps(params: MergeParams): Outcome<string> {
     return { isOk: false, reason: "more than its sign-off stamps conflict" };
   }
 
+  const mergedText = merged.value.merged.toString("utf8");
   const restored = restoreStamps({
     base: base.stamps,
     ours: ours.stamps,
-    text: merged.value.merged.toString("utf8"),
+    text: mergedText,
     theirs: theirs.stamps,
     token,
   });
@@ -302,18 +325,40 @@ function mergeStamps(params: MergeParams): Outcome<string> {
     theirs: inputs.theirs.toString("utf8"),
   });
 
-  return withHistory.isOk
-    ? restamp(withHistory.value)
-    : {
-        isOk: false,
-        reason: `its \`verified\` events can't be merged one by one, since ${withHistory.reason}`,
-      };
+  if (!withHistory.isOk) {
+    return {
+      isOk: false,
+      reason: `its \`verified\` events can't be merged one by one, since ${withHistory.reason}`,
+    };
+  }
+
+  const generated = FRONTMATTER_KEYS.generated;
+  const ourGenerated = ours.stamps.get(generated)?.text;
+  const isCovered =
+    ourGenerated !== undefined &&
+    ourGenerated === theirs.stamps.get(generated)?.text &&
+    [ours.text, theirs.text].every((side) =>
+      isTrivialRecordEdit({ after: mergedText, before: side })
+    );
+
+  if (isCovered) {
+    return {
+      isOk: true,
+      value: { isRestamped: false, text: withHistory.value },
+    };
+  }
+
+  const restamped = restamp(withHistory.value);
+
+  return restamped.isOk
+    ? { isOk: true, value: { isRestamped: true, text: restamped.value } }
+    : restamped;
 }
 
 /**
  * Keep git's clean merge, but re-stamp it when it differs from both sides
- * beyond their stamps and a sign-off in it still reads as current, since
- * neither side signed off the merged text.
+ * beyond their stamps and a trivial edit, and a sign-off in it still reads
+ * as current, since neither side signed off the merged text.
  */
 function planCleanMerge(params: {
   /** The three versions. @example `{ base: Buffer.from("---\n…"), … }` */
@@ -343,18 +388,26 @@ function planCleanMerge(params: {
   const text = merged.merged.toString("utf8");
   const token = `okf-merge-${randomUUID()}`;
   const masked = maskVersion({ bytes: merged.merged, token });
-  const isStampsOnly =
+  const isCovered =
     masked.isOk &&
     [inputs.ours, inputs.theirs].every((bytes) => {
       const side = maskVersion({ bytes, token });
 
-      return side.isOk && side.text === masked.text;
+      return (
+        side.isOk &&
+        isTrivialRecordEdit({ after: masked.text, before: side.text })
+      );
     });
   const summary = readRecordSummary({ text, verifiedBy: ANY_SIGNER });
 
-  // Apart from the stamps, both sides hold the merge's text, such as two
-  // sign-offs renewed on lines apart, so either side's sign-off holds.
-  if (isStampsOnly) {
+  /*
+   * Apart from the stamps and a trivial edit, both sides hold the merge's
+   * text, so either side's sign-off holds.
+   *
+   * - Such as two sign-offs renewed on lines apart, or a link repaired beside
+   *   a sign-off.
+   */
+  if (isCovered) {
     return kept;
   }
 
@@ -434,17 +487,21 @@ function planStampMerge(params: {
   const { merge, merged, name } = params;
   const stamped = mergeStamps(merge);
 
-  return stamped.isOk
-    ? {
-        code: EXIT_CODES.ok,
-        note: `Merged ${name}, whose only conflict was its sign-off stamps, and re-stamped it as changed; sign it off again.`,
-        text: Buffer.from(stamped.value, "utf8"),
-      }
-    : {
-        code: EXIT_CODES.failure,
-        note: `Left conflict markers in ${name}: ${toTerminalLine(stamped.reason)}.`,
-        text: merged.merged,
-      };
+  if (!stamped.isOk) {
+    return {
+      code: EXIT_CODES.failure,
+      note: `Left conflict markers in ${name}: ${toTerminalLine(stamped.reason)}.`,
+      text: merged.merged,
+    };
+  }
+
+  return {
+    code: EXIT_CODES.ok,
+    note: stamped.value.isRestamped
+      ? `Merged ${name}, whose only conflict was its sign-off stamps, and re-stamped it as changed; sign it off again.`
+      : `Merged ${name}, whose only conflict was its sign-off stamps, keeping the current side's, since both sides hold the same text.`,
+    text: Buffer.from(stamped.value.text, "utf8"),
+  };
 }
 
 /**

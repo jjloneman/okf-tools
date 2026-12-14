@@ -35,7 +35,7 @@ sources:
     title: YAML 1.2.2 specification
 status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:50:50Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+verified: { by: human:jjloneman, at: 2026-12-13T21:43:51Z }
 ---
 
 # Which actors can sign a record

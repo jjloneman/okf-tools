@@ -42,8 +42,8 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a preview prints
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T05:37:21Z }
-verified: { by: human:jjloneman, at: 2026-12-13T05:52:49Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
+verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3
@@ -64,6 +64,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - **`--write` is all or nothing for a bundle**, through the same rollback `okf verify` writes with, and writes the root `index.md` last, so a bundle never declares v0.3 over paths left as they were.
 - **A path that names no file under either rule is reported, not changed**, since v0.3 accepts broken links; a value with whitespace in `sources[].resource` is a scope descriptor, not a path, and isn't reported.
 - **`generated` and `verified` are never touched.** v0.3 moves `generated.at` only for a meaningful change, not link repair[^okf-spec], so every signed-off record stays signed off.
+  - As of [#387], `okf check`'s `T006` reads its link rewrites as a trivial edit too, so a migrated signed-off record passes it (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - **Rejected:** re-stamping `generated` on each rewritten record, which would send every migrated record back for sign-off over edits that change no meaning.
 - **The root `index.md` gets `okf_version: "0.3"`, and a missing `title` and `description`** from its first heading and the paragraph right after it, each reported as filled in; with no heading or paragraph, the key is left for a person.
   - As of 2026-12-13, a null or empty `okf_version`, such as `okf_version:` or `~`, declares none, read as 0.2, with the version written in its place, since OKF reads such a value as absent (§11.2) ([#379]); one written as a block scalar, or with a tag, such as `!!null ~`, is still refused, since the edit would keep its tag.
@@ -90,6 +91,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - [#59] — the migration, and the v0.3 pin.
 - [#132] — migrating this repo's own `docs/decisions`.
 - [#379] — a null or empty `okf_version` read as none, as OKF v0.3 §11.2 says.
+- [#387] — `T006` passing `okf migrate`'s link rewrites under a sign-off.
 - [#218] — the split of `src/migrate-plan.ts` into the root `index.md`'s plan, the path rewrites, and the edits.
 - [Which OKF spec okf-tools follows](spec-pin.md) — the pin this follows.
 
@@ -116,3 +118,4 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#218]: https://github.com/jjloneman/okf-tools/issues/218
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
+[#387]: https://github.com/jjloneman/okf-tools/issues/387
