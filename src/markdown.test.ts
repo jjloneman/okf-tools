@@ -5,6 +5,7 @@ import {
   encodePath,
   findBodyStart,
   hasScheme,
+  listFenceStarts,
   maskCode,
   maskFences,
   splitLines,
@@ -149,6 +150,34 @@ describe("maskCode", () => {
     // Then - the code blanked, at the same length
     expect(masked).toBe(expected);
     expect(masked).toHaveLength(body.length);
+  });
+});
+
+describe("listFenceStarts", () => {
+  test.each([
+    {
+      body: "a\n```sql\nx\n```\n```\ny\n```\n",
+      description: "two fences, one right after the other",
+      expected: [1, 4],
+    },
+    {
+      body: "~~~~\n```\nx\n~~~~\n",
+      description: "a fence that holds another fence's mark",
+      expected: [0],
+    },
+    {
+      body: "```\nnever closed\n",
+      description: "a fence that never closes",
+      expected: [0],
+    },
+    {
+      body: "no code\n",
+      description: "no fence",
+      expected: [],
+    },
+  ])("lists $description", ({ body, expected }) => {
+    // Given/When/Then - the 0-based line each fence opens on
+    expect(listFenceStarts(body)).toStrictEqual(expected);
   });
 });
 

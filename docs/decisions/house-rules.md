@@ -67,8 +67,10 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T23:01:36Z" }
-verified: { by: human:jjloneman, at: "2026-12-14T06:05:40Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-14T18:13:10Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
@@ -149,7 +151,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - **A link resolves as v0.3 reads it**[^spec-checks]: from its file's folder, or from the bundle root with a leading `/` (§6), in every bundle; v0.2's fallback to the bundle root is for path fields only (§6.2), as [#385] settled.
   - **Rejected:** accepting both readings in every bundle, as #46 first planned. v0.3 settled the question, and v0.2's reading is only a fallback.
   - **Rejected:** falling back for links too in a v0.2 bundle, as [#46]'s owner-approved comment on v0.3 had it, so an old bundle's links didn't all warn. §6.2 gives the fallback to path fields only, upstream reads a link from its file alone, and `okf migrate` rewrites such links once ([#385]).
-- **`superseded_by` must resolve**: `W116` when it resolves to nothing, `W119` when it resolves only through v0.2's fallback, and `W123` when the record isn't `status: deprecated`, as `validate.py` reports them.
+- **`superseded_by` must resolve**: `W116` when it resolves to nothing, `W119` when it resolves only through v0.2's fallback, and `W123` when the record isn't `status: deprecated`, as `validate.py` reports them; as of [#384], `W116` and `W119` check every path field §6.2 names, not only `superseded_by` (see [How okf check numbers, ranks and reports its rules](check-rules.md)).
 
 ## Why
 
@@ -184,6 +186,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#314] — this repo turns the three index rules on at `error`.
 - [#382] — frontmatter read by the YAML 1.2 core schema, which is why an unquoted value can read as a number.
 - [#385] — links read without v0.2's fallback, as §6.2 says.
+- [#384] — `W116` and `W119` on every path field, not only `superseded_by`.
 - [#401] — the `recommended` preset, the quoting rules and `link-definitions-sorted`.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
@@ -238,5 +241,6 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#312]: https://github.com/jjloneman/okf-tools/pull/312
 [#314]: https://github.com/jjloneman/okf-tools/issues/314
 [#382]: https://github.com/jjloneman/okf-tools/issues/382
+[#384]: https://github.com/jjloneman/okf-tools/issues/384
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
 [#401]: https://github.com/jjloneman/okf-tools/issues/401

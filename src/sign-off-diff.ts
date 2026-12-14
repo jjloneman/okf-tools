@@ -10,7 +10,8 @@ import {
   readRecordSummary,
   type RecordSummary,
 } from "./frontmatter/read.ts";
-import { readTime, toSeconds } from "./frontmatter/shared.ts";
+import { toSeconds } from "./frontmatter/shared.ts";
+import { readTime } from "./frontmatter/timestamps.ts";
 import { diffSince, readTextAt } from "./git-blobs.ts";
 import { listPathChanges } from "./git-history.ts";
 import { readWorkingTree } from "./git-renames.ts";

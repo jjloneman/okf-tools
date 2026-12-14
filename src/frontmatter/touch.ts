@@ -39,7 +39,6 @@ import {
   type Frontmatter,
   FRONTMATTER_KEYS,
   isPlaced,
-  isWritableTimestamp,
   parseFrontmatter,
   type Placed,
   readNodeEnd,
@@ -50,6 +49,7 @@ import {
   writeOverEmpty,
   writeScalar,
 } from "./text-edit.ts";
+import { isWritableTimestamp } from "./timestamps.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
 import { isEmptyScalar, readString } from "./values.ts";
 
