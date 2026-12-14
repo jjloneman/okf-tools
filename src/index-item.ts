@@ -9,9 +9,15 @@
 
 import type { RecordItem } from "./index-read.ts";
 import type { IndexRecord } from "./index-sync.ts";
-import type { BodyLine, MaskedLine } from "./markdown.ts";
 
 import { resolveTarget } from "./index-links.ts";
+import {
+  type BodyLine,
+  decodePath,
+  encodePath,
+  type MaskedLine,
+  splitSuffix,
+} from "./markdown.ts";
 import { isRecordFileName } from "./repo-paths.ts";
 
 /** The named groups `ITEM_LINE` captures. */
@@ -77,6 +83,12 @@ const ITEM_LINE = new RegExp(
 const SEPARATOR = /^[\t ]+[:–—-][\t ]+|^:[\t ]+/u;
 
 /**
+ * What a `#fragment` or `?query` can't hold outside `<…>` without ending or
+ * breaking the link: whitespace, quotes, brackets and backslashes.
+ */
+const UNSAFE_SUFFIX = /[\s"()<>[\\\]`]/u;
+
+/**
  * A line that opens a block of its own, so a wrapped record line never
  * continues onto it: a list item, a heading, a block quote, or an HTML
  * comment, each of which ends a paragraph in Markdown.
@@ -119,6 +131,14 @@ export function joinItemLines(params: {
  * other line.
  */
 export function readItem(params: {
+  /**
+   * The index's bundle from the repo root, which a link with a leading `/`
+   * resolves from, or `undefined` outside any bundle.
+   *
+   * @example "docs/decisions"
+   */
+  bundleDir: string | undefined;
+
   /**
    * Every record in the bundles, by its path.
    *
@@ -169,7 +189,7 @@ export function readItem(params: {
       "children" | "continuation" | "read" | "record" | "separator"
     >)
   | undefined {
-  const { byPath, doesExist, indexDir, isListedHere, line } = params;
+  const { bundleDir, byPath, doesExist, indexDir, isListedHere, line } = params;
   const groups = ITEM_LINE.exec(line.content)?.groups;
 
   if (groups === undefined) {
@@ -178,7 +198,7 @@ export function readItem(params: {
 
   // Every group is in the pattern, so a match has each one.
   const { bullet, indent, rest, target } = groups as ItemGroups;
-  const linkedPath = resolveTarget({ indexDir, target });
+  const linkedPath = resolveTarget({ bundleDir, indexDir, target });
 
   if (linkedPath === undefined) {
     return undefined;
@@ -198,7 +218,7 @@ export function readItem(params: {
     return undefined;
   }
 
-  return { bullet, indent, record, rest, target };
+  return { bullet, indent, record, rest, target: toBareTarget(target) };
 }
 
 /**
@@ -266,6 +286,22 @@ export function takeItemLines(params: {
   const continuation = indented.slice(0, wrapEnd < 0 ? undefined : wrapEnd);
 
   return { children: indented.slice(continuation.length), continuation };
+}
+
+/**
+ * Write a target in `<…>` bare, percent-encoded as `okf index` writes one
+ * (§6), keeping its `#fragment` or `?query`, so a line written in `<…>`
+ * reads as stale; a bare target, or one whose fragment holds a character a
+ * bare target can't, such as a space or `)`, stays as written.
+ *
+ * @param target - The link target as written.
+ */
+export function toBareTarget(target: string): string {
+  const { suffix, value } = splitSuffix(target.replace(/^<|>$/gu, ""));
+
+  return !target.startsWith("<") || UNSAFE_SUFFIX.test(suffix)
+    ? target
+    : `${encodePath({ value: decodePath(value) })}${suffix}`;
 }
 
 /** Take every line indented under a record line. */

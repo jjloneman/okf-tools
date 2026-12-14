@@ -29,9 +29,22 @@ describe("resolveTarget", () => {
     { expected: "docs/x.md", target: "../x.md#part" },
     { expected: undefined, target: "https://x.test/a.md" },
     { expected: undefined, target: "../../../x.md" },
+    { expected: "docs/x.md", target: "/x.md" },
+    { expected: "docs/a b.md", target: "/a%20b.md#top" },
+    { expected: undefined, target: "/../x.md" },
+    { expected: undefined, target: "//example.com/x.md" },
   ])("resolves $target to $expected", ({ expected, target }) => {
     // Given/When/Then - the path from the repo root, or none
-    expect(resolveTarget({ indexDir: "docs/d", target })).toBe(expected);
+    expect(
+      resolveTarget({ bundleDir: "docs", indexDir: "docs/d", target })
+    ).toBe(expected);
+  });
+
+  test("resolves no leading / outside a bundle", () => {
+    // Given/When/Then - no bundle root to read it from
+    expect(
+      resolveTarget({ bundleDir: undefined, indexDir: ".", target: "/x.md" })
+    ).toBeUndefined();
   });
 });
 

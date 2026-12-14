@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   A,
   B,
+  BUNDLE_DIRS,
   C,
   INDEX_PATH,
   listOnly,
@@ -38,6 +39,19 @@ describe("syncIndex", () => {
       // Then - the gone line dropped and the record listed, the blank line
       // the gone run sat before kept
       expect(synced).toBe("# Decisions\n\n- [A](a.md) - The first.\n\n");
+    });
+
+    test("lists a record that another line names only in another case", () => {
+      // Given - a link to a file that differs from the record only in case
+      const text = "# Decisions\n\n- [Other](A.md)\n";
+
+      // When - syncing with that file on disk too
+      const synced = sync(text, { doesExist: () => true, records: [A] });
+
+      // Then - paths are case-sensitive (§6), so the record gets its own line
+      expect(synced).toBe(
+        "# Decisions\n\n- [A](a.md) - The first.\n\n- [Other](A.md)\n"
+      );
     });
 
     test("leaves a fence opened under a record line as written", () => {
@@ -113,7 +127,6 @@ describe("syncIndex", () => {
         line: "- Group\n    - [Old](a.md)",
       },
       { description: "in a numbered list", line: "1. [Old](a.md)" },
-      { description: "spelled in another case", line: "- [Old](A.md)" },
     ])("adds no second line for a record linked $description", ({ line }) => {
       // Given - an index linking a record in a form that isn't a record line
       const text = `# Decisions\n\n${line}\n`;
@@ -297,6 +310,7 @@ describe("findIndexDrift", () => {
     // When/Then - the problem, as syncIndex gives it
     expect(
       findIndexDrift({
+        bundleDirs: BUNDLE_DIRS,
         doesExist: () => false,
         findIndex: listOnly([A]),
         indexPath: INDEX_PATH,
@@ -317,6 +331,7 @@ describe("findIndexDrift", () => {
     // When/Then - nothing out of order
     expect(
       findIndexDrift({
+        bundleDirs: BUNDLE_DIRS,
         doesExist: () => false,
         findIndex: listOnly([B, C]),
         indexPath: INDEX_PATH,
@@ -342,6 +357,7 @@ describe("findIndexDrift", () => {
     // When/Then - the drift okf index --check would see
     expect(
       findIndexDrift({
+        bundleDirs: BUNDLE_DIRS,
         doesExist: () => false,
         findIndex: listOnly([A, B]),
         indexPath: INDEX_PATH,
@@ -361,6 +377,7 @@ describe("findIndexDrift", () => {
     // When/Then - A, on line 3, not B, which is in order with C
     expect(
       findIndexDrift({
+        bundleDirs: BUNDLE_DIRS,
         doesExist: () => false,
         findIndex: listOnly([A, B, C]),
         indexPath: INDEX_PATH,
@@ -380,6 +397,7 @@ describe("findIndexDrift", () => {
 
     // When - finding the drift with every record in scope
     const drift = findIndexDrift({
+      bundleDirs: BUNDLE_DIRS,
       doesExist: () => false,
       findIndex: listOnly(records),
       indexPath: INDEX_PATH,

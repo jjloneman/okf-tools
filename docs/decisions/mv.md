@@ -4,6 +4,7 @@ title: How okf mv moves a record and fixes the links to it
 description: "`okf mv` moves a record within its bundle and rewrites every link to it, its own links when it changes folders, and its index line, all or nothing, keeping every record's `generated` and `status`, since each edit it makes is a link repair."
 tags:
   - dry-run
+  - encoding
   - generated
   - git
   - links
@@ -27,8 +28,8 @@ sources:
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:54:56Z" }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T22:50:48Z" }
+verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
 ---
 
 # How okf mv moves a record and fixes the links to it
@@ -43,9 +44,9 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - It refuses the same path, and one that differs from it only in case, which a case-insensitive disk would read as the record itself.
   - **Rejected:** moving a record into another bundle. Links between bundles leave each bundle, which OKF doesn't resolve, so the record would lose its bundle's links.
 - **It rewrites every link to the record in every Markdown file in the bundles**, records, indexes and `log.md` alike: inline links and images, link reference definitions, and each frontmatter path field, such as `superseded_by` and a `sources` `resource`.[^mv-plan]
-  - Each is resolved to a path in the repo, from its file's folder, or from the bundle root with a leading `/`, so a link from another bundle is followed too, and written anew in the same form, keeping a `#fragment`, angle brackets, a leading `./` and a trailing `/`, and percent-encoding a character a link can't hold.
-  - When the record changes folders, its own relative links and path fields are rewritten to name the same files from its new folder, including those that leave the bundle, such as a `sources` path to the code.
-  - Links in code are masked, as `okf migrate` masks them; a URL, a bare fragment, and a path field holding whitespace, a scope descriptor, are left alone.
+  - Each is resolved to a path in the repo, from its file's folder, or from the bundle root with a leading `/`, so a link from another bundle is followed too, and written anew in the same form, keeping a `#fragment`, angle brackets, a leading `./` and a trailing `/`, and percent-encoding a character a link can't hold, a space inside angle brackets included (§6, [#385]).
+  - When the record changes folders, its own relative links and path fields are rewritten to name the same files from its new folder, including those that leave the bundle, such as a `sources` path to the code, and those that climb out of the repo ([#385]).
+  - Links in code are masked, as `okf migrate` masks them; a URL, a bare fragment, and a `sources` `resource` holding whitespace, a scope descriptor, are left alone; any other path field is a path (§6.2), so a raw space in it is rewritten percent-encoded ([#385]).
   - A path field in a block scalar, or frontmatter with a YAML anchor or alias, refuses the move when it needs a rewrite, as `okf migrate` refuses them.
 - **It refuses a bundle declared before OKF v0.3**, or with no version it can read, since v0.2 read a bare link from the bundle root too, so a link's target can't be told from its text: `okf migrate` rewrites those links first (see [How okf migrate moves a bundle to OKF v0.3](migrate.md)).[^mv]
   - **Rejected:** reading such a bundle's links through v0.2's fallback, which `okf migrate` already settles once for the whole bundle.
@@ -84,6 +85,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - [How okf index keeps an index.md in step with its records](index-sync.md)
 - [How okf migrate moves a bundle to OKF v0.3](migrate.md)
 - [How okf-tools lays out its commands](command-layout.md)
+- [#385] — percent-encoding inside angle brackets, links out of the repo, and scope descriptors in `sources` only.
 
 [^mv]: `src/mv.ts`, the command: resolving the move, the plan, the re-stamps, and the writes.
 
@@ -98,4 +100,5 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 [#63]: https://github.com/jjloneman/okf-tools/issues/63
 [#214]: https://github.com/jjloneman/okf-tools/issues/214
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
+[#385]: https://github.com/jjloneman/okf-tools/issues/385
 [#387]: https://github.com/jjloneman/okf-tools/issues/387

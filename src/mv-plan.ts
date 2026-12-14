@@ -15,6 +15,7 @@ import { parseFrontmatter } from "./frontmatter/shared.ts";
 import { findLinkedTarget } from "./index-read.ts";
 import {
   decodePath,
+  encodePath,
   findBodyStart,
   hasScheme,
   maskCode,
@@ -28,7 +29,12 @@ import {
   hasAnchors,
   type IntendedChange,
 } from "./migrate-edits.ts";
-import { listPathFields, listTargets, writeScalar } from "./migrate-paths.ts";
+import {
+  isScopeDescriptor,
+  listPathFields,
+  listTargets,
+  writeScalar,
+} from "./migrate-paths.ts";
 
 /** One rewrite in a file's text, with the line it's on. */
 export type MoveEdit = {
@@ -122,12 +128,6 @@ export type PlanMoveParams = {
   to: string;
 };
 
-/** The characters a link target can't hold as they are, outside `<…>`. */
-const UNSAFE_BARE = /[\s"%()<>[\\\]`]/gu;
-
-/** The characters a link target can't hold as they are, inside `<…>`. */
-const UNSAFE_ANGLED = /[\n\r%<>]/gu;
-
 /**
  * Plan one file's rewrites for a move: each link and path field that names
  * the moved record, and, in the moved record, each that names another file
@@ -162,7 +162,7 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
       // A block scalar's value ends in a line break, which isn't part of
       // the path it may hold.
       const written = isBlock ? String(node.value).trim() : String(node.value);
-      const rewritten = /\s/u.test(written)
+      const rewritten = isScopeDescriptor({ keys, written })
         ? undefined
         : retarget({ ...params, written });
 
@@ -238,23 +238,6 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
   return { edits, isOk: true };
 }
 
-/** Percent-encode the characters a link target can't hold as they are. */
-function encodeTarget(params: {
-  /** Whether the target sits in `<…>`. @example false */
-  isAngled: boolean;
-
-  /** The path to encode. @example "../a b.md" */
-  value: string;
-}): string {
-  const { isAngled, value } = params;
-
-  return value.replaceAll(isAngled ? UNSAFE_ANGLED : UNSAFE_BARE, (char) =>
-    [...Buffer.from(char)]
-      .map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`)
-      .join("")
-  );
-}
-
 /**
  * List where each list line's first link target starts in a masked body, as
  * `index-read.ts` reads a record line.
@@ -277,9 +260,36 @@ function listRecordLineStarts(masked: string): Set<number> {
 }
 
 /**
+ * The relative path from one path from the repo root to another, either of
+ * which may climb out of the repo, as `path.posix.relative` gives it inside.
+ */
+function relateInRepo(params: {
+  /** The folder to start from. @example "docs/decisions/sub" */
+  from: string;
+
+  /** The path to reach. @example "../x.md" */
+  to: string;
+}): string {
+  const { from, to } = params;
+
+  // Both sit under a folder deep enough for every leading `..`, so none is
+  // lost at the file system's root.
+  const climbs = to.split("/").filter((name) => name === "..").length;
+  const root = `/${"_/".repeat(climbs)}`;
+
+  return path.posix.relative(
+    path.posix.join(root, from),
+    path.posix.join(root, to)
+  );
+}
+
+/**
  * Resolve a link or path field as written to a path from the repo root, or
- * `undefined` when it names nothing there: a URL, a bare fragment, a path
- * that climbs out of the repo, or one from the bundle root outside a bundle.
+ * `undefined` when it names no path: a URL, a bare fragment, or one from the
+ * bundle root outside a bundle.
+ *
+ * - A path that climbs out of the repo keeps its leading `..`, so a moved
+ *   record's link to it can name the same place from its new folder.
  */
 function resolveWritten(
   params: {
@@ -331,12 +341,8 @@ function resolveWritten(
     base = bundleDir;
   }
 
-  const resolved = path.posix.join(base, clean).replace(/\/+$/u, "");
-
   // `.` is the repo root itself, which a moved record's link may name.
-  return resolved === ".." || resolved.startsWith("../")
-    ? undefined
-    : { base, resolved };
+  return { base, resolved: path.posix.join(base, clean).replace(/\/+$/u, "") };
 }
 
 /**
@@ -384,7 +390,7 @@ function retarget(
   if (isFromRoot) {
     rewritten = `/${path.posix.relative(base, target)}`;
   } else {
-    const relative = path.posix.relative(newFolder, target) || ".";
+    const relative = relateInRepo({ from: newFolder, to: target }) || ".";
 
     rewritten =
       clean.startsWith("./") && relative !== "." && !relative.startsWith("../")
@@ -398,5 +404,5 @@ function retarget(
 
   return rewritten === clean
     ? undefined
-    : `${encodeTarget({ isAngled, value: rewritten })}${suffix}`;
+    : `${encodePath({ isAngled, value: rewritten })}${suffix}`;
 }

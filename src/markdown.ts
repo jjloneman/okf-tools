@@ -51,6 +51,20 @@ const BACKTICKS = /`+/gu;
 const SCHEME = /^[a-z][\d+.a-z-]*:/iu;
 
 /**
+ * The characters a path okf-tools writes can't hold as they are, outside
+ * `<…>`: whitespace, which §6 says to percent-encode, `%`, `#` and `?`,
+ * which a reader decodes or cuts at, `:`, which would read as a URL's
+ * scheme in the first name (RFC 3986), and what ends a Markdown link target.
+ */
+const UNSAFE_BARE = /[\s"#%():<>?[\\\]`]/gu;
+
+/**
+ * The characters a link target can't hold as they are inside `<…>`, which
+ * keeps the rest as written; `:` is one of them, as it is outside.
+ */
+const UNSAFE_ANGLED = /[\s#%:<>?]/gu;
+
+/**
  * Decode a link's or path field's percent escapes, or keep it as written
  * when they're bad.
  */
@@ -60,6 +74,26 @@ export function decodePath(target: string): string {
   } catch {
     return target;
   }
+}
+
+/**
+ * Percent-encode, as UTF-8 bytes, the characters a link target or path field
+ * can't hold as they are, so `decodePath` reads the same path back (§6).
+ */
+export function encodePath(params: {
+  /** Whether the target sits in `<…>`. @example false */
+  isAngled?: boolean;
+
+  /** The path to encode. @example "../a b.md" */
+  value: string;
+}): string {
+  const { isAngled = false, value } = params;
+
+  return value.replaceAll(isAngled ? UNSAFE_ANGLED : UNSAFE_BARE, (char) =>
+    [...Buffer.from(char)]
+      .map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`)
+      .join("")
+  );
 }
 
 /**

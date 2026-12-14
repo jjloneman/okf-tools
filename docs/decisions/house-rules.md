@@ -9,6 +9,7 @@ tags:
   - index
   - links
   - okf-check
+  - paths
   - spec
   - tags
   - upstream
@@ -57,8 +58,8 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T01:21:48Z }
-verified: { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T23:01:36Z" }
+verified: { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
@@ -115,9 +116,9 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - a footnote with no `sources` entry by that `id` is `W108`, always on;
   - a broken link is `W115`, now in records' bodies too, not only in `index.md`;
   - **Rejected:** keeping house versions of both, as #46 first planned. Two rules for one problem report it twice, or disagree.
-- **A link resolves as v0.3 reads it**[^spec-checks]: from its file's folder, or from the bundle root with a leading `/` (§6). In a bundle declared v0.2 or earlier, or undeclared, a bare link that resolves only from the bundle root passes too.
+- **A link resolves as v0.3 reads it**[^spec-checks]: from its file's folder, or from the bundle root with a leading `/` (§6), in every bundle; v0.2's fallback to the bundle root is for path fields only (§6.2), as [#385] settled.
   - **Rejected:** accepting both readings in every bundle, as #46 first planned. v0.3 settled the question, and v0.2's reading is only a fallback.
-  - Upstream reads a link from its file alone in every bundle; okf-tools falls back for links too in a v0.2 bundle, as #46's owner-approved comment on v0.3 says, so an old bundle's links don't all warn.
+  - **Rejected:** falling back for links too in a v0.2 bundle, as [#46]'s owner-approved comment on v0.3 had it, so an old bundle's links didn't all warn. §6.2 gives the fallback to path fields only, upstream reads a link from its file alone, and `okf migrate` rewrites such links once ([#385]).
 - **`superseded_by` must resolve**: `W116` when it resolves to nothing, `W119` when it resolves only through v0.2's fallback, and `W123` when the record isn't `status: deprecated`, as `validate.py` reports them.
 
 ## Why
@@ -151,6 +152,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#311] — the issue [#312] closed.
 - [#312] — the PR whose reworded `description` left an index line stale, which only review caught.
 - [#314] — this repo turns the three index rules on at `error`.
+- [#385] — links read without v0.2's fallback, as §6.2 says.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -197,3 +199,4 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#311]: https://github.com/jjloneman/okf-tools/issues/311
 [#312]: https://github.com/jjloneman/okf-tools/pull/312
 [#314]: https://github.com/jjloneman/okf-tools/issues/314
+[#385]: https://github.com/jjloneman/okf-tools/issues/385

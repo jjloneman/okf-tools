@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   A,
   B,
+  BUNDLE_DIRS,
   C,
   INDEX_PATH,
   listOnly,
@@ -111,12 +112,12 @@ describe("syncIndex", () => {
     test.each([
       {
         description: "a space",
-        expected: "- [Mine](<my record.md>)\n",
+        expected: "- [Mine](my%20record.md)\n",
         path: "docs/decisions/my record.md",
       },
       {
         description: "a parenthesis",
-        expected: "- [Mine](<a(1).md>)\n",
+        expected: "- [Mine](a%281%29.md)\n",
         path: "docs/decisions/a(1).md",
       },
       {
@@ -133,6 +134,20 @@ describe("syncIndex", () => {
 
       // Then - a target the link can hold
       expect(synced).toBe(row.expected);
+    });
+
+    test("rewrites a line in <…> with a space as percent-encoded", () => {
+      // Given - a current line, its target in angle brackets
+      const record = makeRecord({
+        path: "docs/decisions/my record.md",
+        title: "Mine",
+      });
+
+      // When - syncing it
+      const synced = sync("- [Mine](<my record.md>)\n", { records: [record] });
+
+      // Then - stale, so written as §6 says
+      expect(synced).toBe("- [Mine](my%20record.md)\n");
     });
   });
 
@@ -207,7 +222,7 @@ describe("syncIndex", () => {
 
       // Then - only the scoped one, its title escaped, its target bracketed
       expect(synced).toBe(
-        `${TAG_INDEX_START}\n\n- \`cli\`\n  - [\\[Draft\\] X](<sub dir/x.md>)\n\n${TAG_INDEX_END}\n\n- [\\[Draft\\] X](<sub dir/x.md>)\n`
+        `${TAG_INDEX_START}\n\n- \`cli\`\n  - [\\[Draft\\] X](sub%20dir/x.md)\n\n${TAG_INDEX_END}\n\n- [\\[Draft\\] X](sub%20dir/x.md)\n`
       );
     });
 
@@ -383,6 +398,7 @@ describe("syncIndex", () => {
     ])("refuses $description", ({ problem, text }) => {
       // When - syncing an index with malformed markers
       const result = syncIndex({
+        bundleDirs: BUNDLE_DIRS,
         doesExist: () => false,
         findIndex: listOnly([A]),
         indexPath: INDEX_PATH,

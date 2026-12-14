@@ -373,6 +373,7 @@ export function judgeIndexes(params: {
     .filter((file) => file.kind === "index")
     .map((index) => ({
       found: findIndexDrift({
+        bundleDirs: [bundle.bundleDir],
         doesExist: index.doesExist,
         findIndex,
         indexPath: index.filePath,

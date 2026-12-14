@@ -304,10 +304,8 @@ export const SPEC_RULES: readonly CheckRule[] = [
     checkBundle: (bundle) =>
       withEachFile({
         bundle,
-        check: (file, canFallBack) =>
-          file.kind === "index" || isConceptFile(file)
-            ? checkLinks({ canFallBack, file })
-            : [],
+        check: (file) =>
+          file.kind === "index" || isConceptFile(file) ? checkLinks(file) : [],
       }),
     code: "W115",
     name: "link-target",

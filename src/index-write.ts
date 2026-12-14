@@ -7,9 +7,9 @@ import path from "node:path";
 
 import type { BodyPiece, RecordItem } from "./index-read.ts";
 import type { IndexRecord } from "./index-sync.ts";
-import type { MaskedLine } from "./markdown.ts";
 
 import { DEFAULT_STYLE, joinItemLines, takeItemLines } from "./index-item.ts";
+import { encodePath, type MaskedLine } from "./markdown.ts";
 
 /** A tag the tag index lists, as written there. */
 type WrittenTag = {
@@ -58,9 +58,8 @@ const TAG_LINE =
  * Add each scoped record no line links to: to the first run, or as a new run
  * under the first heading, or at the end of the body with none.
  *
- * - Any list line linking to it counts, nested, numbered, or spelled in
- *   another case as a case-insensitive disk takes it, so no record is listed
- *   twice.
+ * - Any list line linking to it counts, nested or numbered, so no record is
+ *   listed twice; a line spelling it in another case names no file (§6).
  */
 export function addMissingRecords(params: {
   /** The index's path from the repo root. @example "docs/decisions/index.md" */
@@ -92,9 +91,7 @@ export function addMissingRecords(params: {
 }): void {
   const { indexPath, lineBreak, linked, pieces, scoped } = params;
   const runs = pieces.filter((piece) => piece.kind === "run");
-  const missing = scoped.filter(
-    (record) => !linked.has(record.path.toLowerCase())
-  );
+  const missing = scoped.filter((record) => !linked.has(record.path));
 
   if (missing.length === 0) {
     return;
@@ -444,8 +441,8 @@ function sortRecords<T>(params: {
 }
 
 /**
- * Write a link target for a record, relative to the index, in angle brackets
- * when it holds a space or a bracket a bare target can't.
+ * Write a link target for a record, relative to the index, percent-encoding
+ * a space or any other character a bare target can't hold (§6).
  */
 function toTarget(params: {
   /** The index's path from the repo root. @example "docs/index.md" */
@@ -456,15 +453,9 @@ function toTarget(params: {
 }): string {
   const { indexPath, recordPath } = params;
 
-  // A target is read back percent-decoded and cut at `#` or `?`, so those
-  // three are encoded for it to resolve to the record again.
-  const target = path.posix
-    .relative(path.posix.dirname(indexPath), recordPath)
-    .replaceAll("%", "%25")
-    .replaceAll("#", "%23")
-    .replaceAll("?", "%3F");
-
-  return /[\s()<>]/u.test(target) ? `<${target}>` : target;
+  return encodePath({
+    value: path.posix.relative(path.posix.dirname(indexPath), recordPath),
+  });
 }
 
 /**

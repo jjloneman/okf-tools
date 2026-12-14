@@ -15,6 +15,7 @@ import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { deprecateRecord } from "./frontmatter/deprecate.ts";
 import { toPathKey } from "./git.ts";
 import { NO_SIGNER } from "./index-command.ts";
+import { encodePath } from "./markdown.ts";
 import { toTerminalLine } from "./output.ts";
 import { currentTimestamp, type RecordEdit } from "./records.ts";
 import { findBundleDir, resolveRecordPaths } from "./repo-paths.ts";
@@ -244,6 +245,6 @@ function resolveReplacement(params: {
 
   return {
     isOk: true,
-    value: `/${path.posix.relative(bundleDir, target)}`,
+    value: `/${encodePath({ value: path.posix.relative(bundleDir, target) })}`,
   };
 }
