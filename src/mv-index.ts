@@ -139,11 +139,8 @@ export function planMoveIndexes(params: {
   });
   const isOnDisk = makeExactProbe(repoRoot);
 
-  /*
-   * The record leaves `from` in each spelling the disk finds it by, which
-   * finds it there only until the move, by the rule `planMoveEdits` reads
-   * a link to it by.
-   */
+  // After the move, no spelling of `from` that names the record is on disk,
+  // by the same test `planMoveEdits` rewrites a link to it by.
   const doesExist = (filePath: string): boolean =>
     filePath === to ||
     (!doesNamePath({

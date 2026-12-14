@@ -1,3 +1,5 @@
+import { linkSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
@@ -152,6 +154,56 @@ describe("runMv", () => {
 
         expect(repo.read("docs/decisions/b.md")).toBe(
           REFERRER.replace(DECOMPOSED, "sub/café.md")
+        );
+      });
+    }
+  );
+
+  describe.skipIf(DISK_SPELLING.isNormalizationInsensitive)(
+    "a link spelling the record in another Unicode form, which Linux keeps apart",
+    () => {
+      test("leaves a link to a separate file in the other form", () => {
+        // Given - the record, and a separate record at its decomposed name,
+        // which the link and the index line name
+        writeBundle(COMPOSED);
+        repo.write(`docs/decisions/${DECOMPOSED}`, RECORD);
+
+        // When - renaming the record in its folder
+        const code = mv("docs/decisions/crème.md");
+
+        // Then - the links still name the other file, and the index lists
+        // both records
+        expect(code).toBe(EXIT_CODES.ok);
+        expect(repo.read("docs/decisions/b.md")).toBe(REFERRER);
+
+        expect(repo.read("docs/decisions/index.md")).toContain(
+          `- [Café](${DECOMPOSED}) - About Café.\n  - A note on it.\n`
+        );
+
+        expect(repo.read("docs/decisions/index.md")).toContain(
+          "- [Café](crème.md) - About Café.\n"
+        );
+      });
+
+      test("rewrites a link to a hard link of the record", () => {
+        // Given - the record, hard linked at its decomposed name, which the
+        // link names
+        writeBundle(COMPOSED);
+
+        linkSync(
+          path.join(repo.root, FROM),
+          path.join(repo.root, `docs/decisions/${DECOMPOSED}`)
+        );
+
+        // When - renaming the record in its folder
+        const code = mv("docs/decisions/crème.md");
+
+        // Then - the disk finds that name as the record's own file, so the
+        // link follows the move
+        expect(code).toBe(EXIT_CODES.ok);
+
+        expect(repo.read("docs/decisions/b.md")).toBe(
+          REFERRER.replace(DECOMPOSED, "crème.md")
         );
       });
     }
