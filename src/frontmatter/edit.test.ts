@@ -1387,6 +1387,9 @@ describe("verifyRecord", () => {
     { at: "2026-10-02 13:30:00", description: "a space before the time" },
     { at: "2026-10-02T13:30:00 # utc", description: "a trailing comment" },
     { at: "2026-10-02T13:30:00,5Z", description: "a decimal comma" },
+    { at: "2026-10-02T13:30Z", description: "a time without seconds" },
+    { at: "2026-10-02T15:30+02:00", description: "an offset, without seconds" },
+    { at: "2026-10-02t13:30:00z", description: "a lower-case t and z" },
     { at: "20261002T133000Z", description: "ISO 8601's basic form" },
     { at: "2026-02-30T00:00:00Z", description: "a day the month lacks" },
   ])("refuses $description as the timestamp", ({ at }) => {
@@ -1410,14 +1413,13 @@ describe("verifyRecord", () => {
     const refusal = {
       isOk: false,
       kind: "invalidParams",
-      reason: `the timestamp ${JSON.stringify(at)} isn't an RFC 3339 date and time with a zone, such as 2026-10-02T13:30:00Z`,
+      reason: `the timestamp ${JSON.stringify(at)} isn't an RFC 3339 date and time with seconds and a zone, such as 2026-10-02T13:30:00Z`,
     };
 
     expect(results).toStrictEqual([refusal, refusal]);
   });
 
   test.each([
-    { at: "2026-10-02T13:30Z", description: "a time without seconds" },
     { at: "2026-10-02T13:30:00.250Z", description: "a fraction of a second" },
     { at: "2026-10-02T15:30:00+02:00", description: "an offset" },
     { at: "2026-10-02T08:00:00-05:30", description: "a negative offset" },

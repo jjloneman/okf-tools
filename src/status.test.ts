@@ -14,7 +14,7 @@ import {
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { STATUS_USAGE } from "./options/status.ts";
-import { groupRecord } from "./status.ts";
+import { groupRecord, type StatusReport } from "./status.ts";
 
 /** Each test repo's `package.json`: one bundle, `VERIFIED_BY` its signer. */
 const CONFIG = JSON.stringify({
@@ -173,6 +173,7 @@ describe("okf status", () => {
             "generatedAt": "2026-10-05T09:00:00Z",
             "group": "changed",
             "isStale": false,
+            "isStaleAfterMalformed": false,
             "path": "docs/decisions/changed.md",
             "staleAfter": null,
             "state": "changed",
@@ -186,6 +187,7 @@ describe("okf status", () => {
             "generatedAt": "2026-10-01T15:00:00Z",
             "group": "stale",
             "isStale": true,
+            "isStaleAfterMalformed": false,
             "path": "docs/decisions/stale.md",
             "staleAfter": "2026-10-10T00:00:00Z",
             "state": "verified",
@@ -196,7 +198,7 @@ describe("okf status", () => {
             "verifiedAt": "2026-10-02T13:30:00Z",
           },
         ],
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "skipped": [
           {
             "path": "docs/decisions/broken.md",
@@ -575,6 +577,119 @@ describe("okf status", () => {
       `[okf] Never signed off by ${VERIFIED_BY} (1)`,
       "[okf]   docs/decisions/ahead.md: status stable, never signed off, generated 2999-01-01T00:00:00Z",
     ]);
+  });
+
+  test("lists a stale_after it can't read as stale, in any group", async () => {
+    // Given - unreadable stale_after values, on signed-off records and a
+    // draft, beside a readable future one
+    repo.write(
+      "docs/decisions/a-prose.md",
+      signedRecord(["stale_after: next tuesday"])
+    );
+
+    repo.write(
+      "docs/decisions/b-no-offset.md",
+      signedRecord(["stale_after: 2999-01-01 10:00:00"])
+    );
+
+    repo.write(
+      "docs/decisions/c-list.md",
+      signedRecord(["stale_after: [2999-01-01]"])
+    );
+
+    repo.write(
+      "docs/decisions/d-draft.md",
+      record([
+        "type: Decision",
+        "status: draft",
+        "stale_after: 2999-01-01T00:00",
+      ])
+    );
+
+    repo.write(
+      "docs/decisions/e-fresh.md",
+      signedRecord(["stale_after: 2999-01-01"])
+    );
+
+    // When - listing them as text, as JSON, and with --stale
+    await runStatus([]);
+    const text = infos.splice(0).join("\n").split("\n");
+    await runStatus(["--format", "json"]);
+    const report = JSON.parse(infos.splice(0).join("\n")) as StatusReport;
+    await runStatus(["--stale"]);
+    const stale = infos.splice(0).join("\n").split("\n");
+
+    // Then - none reads as fresh, each says why, and --stale finds the draft
+    const malformed = (value: string): string =>
+      `stale_after ${value} can't be read as a time, so it counts as stale`;
+    const signed = `status stable, signed off ${SIGNED_AT}, generated ${GENERATED}`;
+
+    expect(text).toStrictEqual([
+      "[okf] Draft (1)",
+      `[okf]   docs/decisions/d-draft.md: status draft, never signed off, ${malformed("2999-01-01T00:00")}`,
+      "[okf]",
+      "[okf] Stale (3)",
+      `[okf]   docs/decisions/a-prose.md: ${signed}, ${malformed("next tuesday")}`,
+      `[okf]   docs/decisions/b-no-offset.md: ${signed}, ${malformed("2999-01-01 10:00:00")}`,
+      `[okf]   docs/decisions/c-list.md: ${signed}, stale_after isn't one value, so it counts as stale`,
+      "[okf]",
+      "[okf] Settled (1)",
+      `[okf]   docs/decisions/e-fresh.md: ${signed}`,
+    ]);
+
+    expect(
+      report.records.map(
+        ({ group, isStale, isStaleAfterMalformed, path, staleAfter }) => ({
+          group,
+          isStale,
+          isStaleAfterMalformed,
+          path,
+          staleAfter,
+        })
+      )
+    ).toStrictEqual([
+      {
+        group: "stale",
+        isStale: true,
+        isStaleAfterMalformed: true,
+        path: "docs/decisions/a-prose.md",
+        staleAfter: "next tuesday",
+      },
+      {
+        group: "stale",
+        isStale: true,
+        isStaleAfterMalformed: true,
+        path: "docs/decisions/b-no-offset.md",
+        staleAfter: "2999-01-01 10:00:00",
+      },
+      {
+        group: "stale",
+        isStale: true,
+        isStaleAfterMalformed: true,
+        path: "docs/decisions/c-list.md",
+        staleAfter: null,
+      },
+      {
+        group: "draft",
+        isStale: true,
+        isStaleAfterMalformed: true,
+        path: "docs/decisions/d-draft.md",
+        staleAfter: "2999-01-01T00:00",
+      },
+      {
+        group: "settled",
+        isStale: false,
+        isStaleAfterMalformed: false,
+        path: "docs/decisions/e-fresh.md",
+        staleAfter: "2999-01-01",
+      },
+    ]);
+
+    expect(stale).toContain(
+      `[okf]   docs/decisions/d-draft.md: status draft, never signed off, ${malformed("2999-01-01T00:00")}`
+    );
+
+    expect(stale).not.toContain(`[okf]   docs/decisions/e-fresh.md: ${signed}`);
   });
 
   test("prints its usage for --help", async () => {

@@ -1615,11 +1615,9 @@ describe("the state right after a sign-off", () => {
     .tuple(
       timeArb,
       fc.constantFrom(
-        "yyyy-MM-dd'T'HH:mm'Z'",
         "yyyy-MM-dd'T'HH:mm:ss'Z'",
         "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-        "yyyy-MM-dd'T'HH:mm:ssZZ",
-        "yyyy-MM-dd'T'HH:mmZZ"
+        "yyyy-MM-dd'T'HH:mm:ssZZ"
       ),
       fc.constantFrom("UTC", "UTC+5:30", "UTC-11")
     )

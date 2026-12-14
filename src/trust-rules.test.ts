@@ -185,7 +185,7 @@ describe("T001 draft", () => {
       ]),
     },
     {
-      description: "a draft whose sign-off in SQL form is current",
+      description: "a draft whose only sign-off is in SQL form",
       text: concept([
         "status: draft",
         GENERATED,
@@ -227,16 +227,16 @@ describe("T001 draft", () => {
     const outdated =
       "3: info the record was marked as changed at 2026-10-03T15:00:00Z, after human:a's sign-off at 2026-10-02T15:00:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft";
 
-    test("names a sign-off in SQL form", () => {
-      // Given - a sign-off time that T002 reads too
+    test("passes over a sign-off in SQL form for the latest one it can read", () => {
+      // Given - the latest sign-off in SQL form, which §5 can't read
       const text = restamped.replace(
         "at: 2026-10-02T15:00:00Z",
         'at: "2026-10-02 15:00:00"'
       );
 
-      // When/Then - it names that time as written
+      // When/Then - it names the older sign-off it can read
       expect(findHits({ code: "T001", text })).toStrictEqual([
-        "3: info the record was marked as changed at 2026-10-03T15:00:00Z, after human:a's sign-off at 2026-10-02 15:00:00, so that sign-off no longer covers the record (§5.3) and its status is back to draft; okf verify signs it off again",
+        "3: info the record was marked as changed at 2026-10-03T15:00:00Z, after human:b's sign-off at 2026-09-30T15:00:00Z, so that sign-off no longer covers the record (§5.3) and its status is back to draft; okf verify signs it off again",
       ]);
     });
 

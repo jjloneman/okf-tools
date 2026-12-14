@@ -183,7 +183,7 @@ export function touchRecord(params: TouchRecordParams): RecordVerification {
     return {
       isOk: false,
       kind: REFUSAL_KINDS.invalidParams,
-      reason: `the timestamp ${JSON.stringify(at)} isn't an RFC 3339 date and time with a zone, such as 2026-10-02T13:30:00Z`,
+      reason: `the timestamp ${JSON.stringify(at)} isn't an RFC 3339 date and time with seconds and a zone, such as 2026-10-02T13:30:00Z`,
     };
   }
 

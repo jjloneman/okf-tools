@@ -75,7 +75,8 @@ options:
                      (default: \`okf.verifiedBy\` in package.json)
   --changed          only records changed since their sign-off
   --draft            only records with \`status: draft\`
-  --stale            only records past their \`stale_after\`
+  --stale            only records past their \`stale_after\`, or whose
+                     \`stale_after\` can't be read
   --format <format>  text (the default) or json
   --help, -h         print this help
 

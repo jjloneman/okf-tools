@@ -287,7 +287,7 @@ describe("touchRecord", () => {
       isOk: false,
       kind: "invalidParams",
       reason:
-        'the timestamp "2026-11-25" isn\'t an RFC 3339 date and time with a zone, such as 2026-10-02T13:30:00Z',
+        'the timestamp "2026-11-25" isn\'t an RFC 3339 date and time with seconds and a zone, such as 2026-10-02T13:30:00Z',
     });
   });
 

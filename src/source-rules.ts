@@ -32,7 +32,7 @@ import {
 import { readCitedSources, writeSourceResource } from "./cited-sources.ts";
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { isGeneratedAhead, isVerifiedAhead } from "./frontmatter/read.ts";
-import { parseFrontmatter, toSeconds } from "./frontmatter/shared.ts";
+import { parseFrontmatter, readTime, toSeconds } from "./frontmatter/shared.ts";
 import {
   citeRenamedSources,
   type SourceRename,
@@ -42,7 +42,6 @@ import { toPathKey } from "./git.ts";
 import { isPlainObject } from "./json.ts";
 import { buildSourceChangeFacts } from "./source-facts.ts";
 import {
-  isValidTimestamp,
   type ParsedFile,
   readEvents,
   readParsed,
@@ -546,11 +545,11 @@ function readWrittenAt(parsed: ParsedFile): number | undefined {
       ? []
       : [generatedAt]),
     ...signedAt,
-  ].flatMap((value) =>
-    value !== undefined && isValidTimestamp(value)
-      ? [toSeconds(DateTime.fromISO(value, { zone: "utc" }))]
-      : []
-  );
+  ].flatMap((value) => {
+    const time = value === undefined ? undefined : readTime(value);
+
+    return time?.isValid === true ? [toSeconds(time)] : [];
+  });
 
   return times.length === 0 ? undefined : Math.max(...times);
 }

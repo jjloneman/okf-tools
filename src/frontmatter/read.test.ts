@@ -198,6 +198,7 @@ describe("readRecordSummary", () => {
     expect(summary).toStrictEqual({
       description: undefined,
       generatedAt: "2026-10-01T15:00:00Z",
+      isStaleAfterMalformed: false,
       staleAfter: "2027-01-01T00:00:00Z",
       status: "draft",
       tags: [],
@@ -514,6 +515,7 @@ describe("readRecordSummary", () => {
     expect(summary).toStrictEqual({
       description: undefined,
       generatedAt: "2026-10-01T15:00:00Z",
+      isStaleAfterMalformed: false,
       staleAfter: undefined,
       status: "draft",
       tags: [],
@@ -660,6 +662,7 @@ describe("readRecordSummary", () => {
     expect(summary).toStrictEqual({
       description: undefined,
       generatedAt: undefined,
+      isStaleAfterMalformed: false,
       staleAfter: undefined,
       status: "draft",
       tags: [],
@@ -670,6 +673,58 @@ describe("readRecordSummary", () => {
       writtenStatus: "draft",
     });
   });
+
+  test.each([
+    { description: "a missing one", isMalformed: false, line: "status: draft" },
+    { description: "a null one", isMalformed: false, line: "stale_after: ~" },
+    {
+      description: "an empty one",
+      isMalformed: false,
+      line: 'stale_after: ""',
+    },
+    {
+      description: "an empty list",
+      isMalformed: false,
+      line: "stale_after: []",
+    },
+    {
+      description: "a readable one",
+      isMalformed: false,
+      line: 'stale_after: "2027-01-01"',
+    },
+    {
+      description: "prose",
+      isMalformed: true,
+      line: "stale_after: next tuesday",
+    },
+    {
+      description: "a time with no offset",
+      isMalformed: true,
+      line: "stale_after: 2027-01-01 10:00:00",
+    },
+    {
+      description: "a list",
+      isMalformed: true,
+      line: "stale_after: [2020-01-01]",
+    },
+    {
+      description: "a mapping",
+      isMalformed: true,
+      line: "stale_after: { at: 2020-01-01 }",
+    },
+  ])(
+    "reads $description stale_after as malformed: $isMalformed",
+    ({ isMalformed, line }) => {
+      // Given - a record with that stale_after
+      const text = record(["status: stable", line]);
+
+      // When - reading its summary
+      const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
+
+      // Then - only a value that's there and can't be read is malformed
+      expect(summary?.isStaleAfterMalformed).toBe(isMalformed);
+    }
+  );
 
   test.each([
     {
@@ -929,16 +984,22 @@ describe("getRecordState", () => {
       verifiedAt: "2026-10-02T15:00:00Z",
     },
     {
-      description: "generated later, with a space before the time",
-      expected: "changed",
+      description: "generated later, but with a space before the time",
+      expected: "verified",
       generatedAt: "2026-11-13 00:00:00Z",
       verifiedAt: "2026-11-12T00:00:00Z",
     },
     {
-      description: "verified later, with a space and no zone",
-      expected: "verified",
+      description: "verified later, but with a space and no zone",
+      expected: "changed",
       generatedAt: "2026-11-12T00:00:00Z",
       verifiedAt: "2026-11-13 00:00:00",
+    },
+    {
+      description: "verified later, but without seconds",
+      expected: "changed",
+      generatedAt: "2026-11-12T00:00:00Z",
+      verifiedAt: "2026-11-13T00:00Z",
     },
     {
       description: "verified earlier in the second it was generated",
@@ -978,8 +1039,8 @@ describe("getRecordState", () => {
       verifiedAt: "soon",
     },
     {
-      description: "generated later, in ISO basic format",
-      expected: "changed",
+      description: "generated later, but in ISO basic format",
+      expected: "verified",
       generatedAt: "20261113T000000Z",
       verifiedAt: "2026-11-12T00:00:00Z",
     },
@@ -1203,8 +1264,28 @@ describe("isStale", () => {
     },
     {
       description: "an unreadable one",
-      shouldBeStale: false,
+      shouldBeStale: true,
       staleAfter: "next year",
+    },
+    {
+      description: "a future one with no seconds",
+      shouldBeStale: true,
+      staleAfter: "2099-01-01T00:00Z",
+    },
+    {
+      description: "a future one with a space and no zone",
+      shouldBeStale: true,
+      staleAfter: "2099-01-01 00:00:00",
+    },
+    {
+      description: "a date that doesn't exist",
+      shouldBeStale: true,
+      staleAfter: "2026-13-45",
+    },
+    {
+      description: "a future date alone",
+      shouldBeStale: false,
+      staleAfter: "2099-01-01",
     },
     {
       description: "one in the next second",
@@ -1244,6 +1325,25 @@ describe("isStale", () => {
     // Then - it is from that instant on
     expect(isPast).toBe(shouldBeStale);
   });
+
+  test.each([
+    {
+      description: "a readable future one",
+      staleAfter: "2099-01-01T00:00:00Z",
+    },
+    { description: "none", staleAfter: undefined },
+  ])(
+    "is true for a malformed one, whatever staleAfter reads: $description",
+    ({ staleAfter }) => {
+      // Given - a summary that marks its stale_after malformed
+
+      // When - asking whether the record is past its stale_after
+      const isPast = isStale({ isStaleAfterMalformed: true, staleAfter });
+
+      // Then - it's stale, since OKF never reads such a value as fresh
+      expect(isPast).toBe(true);
+    }
+  );
 });
 
 describe("isVerifiedAhead", () => {

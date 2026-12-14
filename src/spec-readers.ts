@@ -9,12 +9,11 @@
  * - `isDateOnly` is the spec rules' alone, kept beside `isValidTimestamp`,
  *   which shares §5's timestamp forms with it.
  */
-import { DateTime } from "luxon";
 import { isMap, isSeq } from "yaml";
 
 import type { CheckedFile, RuleHit } from "./check-engine.ts";
 
-import { resolveAlias } from "./frontmatter/shared.ts";
+import { readTime, resolveAlias } from "./frontmatter/shared.ts";
 import {
   isBlank,
   readFilledText,
@@ -60,10 +59,6 @@ export type ParsedFile = {
    */
   resolve: (node: unknown) => unknown;
 };
-
-/** A date-time with an offset, in RFC 3339's form. */
-const DATE_TIME =
-  /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/u;
 
 /** A date alone, as a `log.md` heading and a date-only timestamp write it. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
@@ -132,12 +127,12 @@ export function isDateOnly(value: string): boolean {
   return DATE.test(value) && isValidTimestamp(value);
 }
 
-/** Whether a timestamp is in one of §5's forms and names a real instant. */
+/**
+ * Whether a timestamp is in one of §5's forms and names a real instant: what
+ * `readTime` reads, so `W101` and the trust reads never disagree.
+ */
 export function isValidTimestamp(value: string): boolean {
-  return (
-    (DATE_TIME.test(value) || DATE.test(value)) &&
-    DateTime.fromISO(value, { zone: "utc" }).isValid
-  );
+  return readTime(value).isValid;
 }
 
 /** Blank out each inline link on a line, keeping every offset. */

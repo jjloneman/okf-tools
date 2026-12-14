@@ -33,6 +33,23 @@ describe("W101 timestamp-format", () => {
       lines: ["generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00 }"],
     },
     {
+      description: "a generated.at with no seconds",
+      expected: ["kb/a.md:3"],
+      lines: ["generated: { by: claude-code/1.0, at: 2026-10-01T15:00Z }"],
+    },
+    {
+      description: "a generated.at at hour 24",
+      expected: ["kb/a.md:3"],
+      lines: ["generated: { by: claude-code/1.0, at: 2026-10-01T24:00:00Z }"],
+    },
+    {
+      description: "a generated.at with an offset out of range",
+      expected: ["kb/a.md:3"],
+      lines: [
+        "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00+99:99 }",
+      ],
+    },
+    {
       description: "a generated.at that isn't a real date",
       expected: ["kb/a.md:3"],
       lines: ["generated: { by: claude-code/1.0, at: 2026-02-30 }"],

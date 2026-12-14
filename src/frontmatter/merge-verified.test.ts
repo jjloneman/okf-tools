@@ -115,6 +115,21 @@ describe("mergeVerified", () => {
       ],
     },
     {
+      description:
+        "keeps an event in a time §5 can't read apart from the one it means",
+      expected: [
+        "verified:",
+        `  - ${OLD}`,
+        '  - { by: "human:a", at: "2026-10-02T00:00Z" }',
+      ],
+      ours: [`verified: ${OLD}`],
+      theirs: [
+        "verified:",
+        `  - ${OLD}`,
+        "  - { by: human:a, at: 2026-10-02T00:00Z }",
+      ],
+    },
+    {
       description: "writes a null value and a key that needs quotes",
       expected: [
         "verified:",
