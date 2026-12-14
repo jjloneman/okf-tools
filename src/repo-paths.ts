@@ -27,6 +27,11 @@ export const LINK_EXPLANATION =
  */
 const RESERVED_FILES: ReadonlySet<string> = new Set(["index.md", "log.md"]);
 
+/** Say why a path under a name starting with `.` isn't a record. */
+export function describeDotName(recordPath: string): string {
+  return `${recordPath} is under a name starting with ".", and OKF leaves those out of the bundle (§3.2).`;
+}
+
 /**
  * Find the first bundle that holds a path from the repo root, at any depth.
  *
@@ -113,8 +118,10 @@ export function isDotPath(params: {
 }): boolean {
   const { bundleDir, filePath } = params;
 
+  // Compared as keys, since a name git printed can differ from the
+  // configured bundle's in Unicode form, and `..` would read as a dot-path.
   return path.posix
-    .relative(bundleDir, filePath)
+    .relative(toPathKey(bundleDir), toPathKey(filePath))
     .split("/")
     .some((part) => part.startsWith("."));
 }
@@ -171,7 +178,8 @@ export function isRecordFileName(filePath: string): boolean {
 /**
  * Whether a path from the repo root is named like a record: an `.md` at any
  * depth inside a bundle, other than `index.md` and `log.md`, which OKF
- * reserves at every level.
+ * reserves at every level (§3.1), and not under a name starting with `.`
+ * below that bundle, which isn't part of it (§3.2).
  */
 export function isRecordName(params: {
   /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
@@ -186,8 +194,35 @@ export function isRecordName(params: {
   const key = toPathKey(filePath);
 
   return (
-    bundleDirs.some((bundleDir) => isInsideBundle({ bundleDir, key })) &&
-    isRecordFileName(filePath)
+    bundleDirs.some(
+      (bundleDir) =>
+        isInsideBundle({ bundleDir, key }) &&
+        !isDotPath({ bundleDir, filePath })
+    ) && isRecordFileName(filePath)
+  );
+}
+
+/**
+ * Whether a path from the repo root is named like a record and inside a
+ * bundle, but under a name starting with `.` below it, which isn't part of
+ * the bundle (§3.2); a reserved name, such as `index.md`, never is.
+ */
+export function isUnderDotName(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
+  bundleDirs: readonly string[];
+
+  /** The path from the repo root. @example "docs/decisions/.drafts/a.md" */
+  filePath: string;
+}): boolean {
+  const { bundleDirs, filePath } = params;
+  const key = toPathKey(filePath);
+
+  return (
+    isRecordFileName(filePath) &&
+    bundleDirs.some(
+      (bundleDir) =>
+        isInsideBundle({ bundleDir, key }) && isDotPath({ bundleDir, filePath })
+    )
   );
 }
 
@@ -368,7 +403,10 @@ export function resolveRecordPaths(params: {
     if (filePath === undefined || !isRecordName({ bundleDirs, filePath })) {
       return {
         isOk: false,
-        reason: `${recordPath} isn't a record in ${bundleDirs.join(", ")}.`,
+        reason:
+          filePath !== undefined && isUnderDotName({ bundleDirs, filePath })
+            ? describeDotName(recordPath)
+            : `${recordPath} isn't a record in ${bundleDirs.join(", ")}.`,
       };
     }
 

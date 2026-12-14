@@ -198,7 +198,8 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       },
       {
         description: "a file with no frontmatter",
-        error: "docs/decisions/plain.md has no frontmatter block.",
+        error:
+          "docs/decisions/plain.md has no frontmatter block, so it isn't a record (§3.2).",
         path: "docs/decisions/plain.md",
       },
     ])("fails on $description", async ({ error, path: recordPath }) => {

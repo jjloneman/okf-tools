@@ -115,7 +115,8 @@ export type StatusRecord = {
   title: null | string;
 
   /**
-   * Its `type`, or `null`.
+   * Its `type`, which every listed record has (§3.2); `null` stays in the
+   * type only so the report's shape doesn't change.
    *
    * @example "Decision"
    */
@@ -545,7 +546,7 @@ function toStatusRecord(candidate: Candidate): StatusRecord {
     status: status === undefined || status === "" ? null : status,
     tier: getTrustTier(summary),
     title: summary.title ?? null,
-    type: summary.type ?? null,
+    type: summary.type,
     verifiedAt: summary.verifiedAt ?? null,
   };
 }

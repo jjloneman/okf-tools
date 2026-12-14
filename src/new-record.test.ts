@@ -450,6 +450,30 @@ describe("runNew", () => {
     expect(infos).toStrictEqual([]);
   });
 
+  test.each([
+    { description: "a dot-folder", recordPath: "docs/decisions/.drafts/x.md" },
+    { description: "a dot-file", recordPath: "docs/decisions/.x.md" },
+  ])(
+    "refuses a path under $description, which isn't part of the bundle",
+    ({ recordPath }) => {
+      // Given - a dot-folder in the bundle
+      writeBundle();
+      mkdirSync(path.join(repo.root, "docs/decisions/.drafts"));
+
+      // When - writing a record there
+      const code = runNewRecord({ options: { recordPath } });
+
+      // Then - refused, nothing written
+      expect(code).toBe(EXIT_CODES.failure);
+
+      expect(errors).toStrictEqual([
+        `${recordPath} is under a name starting with ".", and OKF leaves those out of the bundle (§3.2).`,
+      ]);
+
+      expect(existsSync(path.join(repo.root, recordPath))).toBe(false);
+    }
+  );
+
   test("refuses an excluded path", () => {
     // Given - an excluded templates folder
     writeBundle();

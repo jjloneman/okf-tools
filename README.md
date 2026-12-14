@@ -147,7 +147,8 @@ Then configure it in `package.json`:
 ```
 
 - **`okf.bundles`** lists the bundle directories, relative to the repo root.
-  - Records are the `.md` files at any depth inside each, other than `index.md` and `log.md` at every level, which [OKF reserves](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#31-reserved-filenames).
+  - Records are what [OKF calls concepts](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#32-concepts-assets-and-other-files): the `.md` files at any depth inside each whose frontmatter has a non-empty `type`, other than `index.md` and `log.md` at every level, which [OKF reserves](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#31-reserved-filenames), and anything under a name starting with `.`.
+  - A listing skips any other `.md` file, and a command that edits or diffs one refuses it when named, while `okf status` lists it under Skipped; `okf check` warns about one with no `type` as `W120`.
   - A bundle inside another counts each record once.
   - A folder git ignores or that holds only ignored files, `.git`, a folder holding another clone, and a symlink to a folder are never read.
 - **`okf.verifiedBy`** is the OKF actor each `verified` entry names.
@@ -427,7 +428,8 @@ pnpm okf status
 - **It writes nothing**, and exits `0` whatever it finds: it reports, it doesn't judge.
   - Only a usage error, a config it can't use, a named path that isn't a record, or a bundle it can't list exits `1`.
 - **It reports a record `okf verify` would refuse to edit**, such as one in a layout the edits don't take, or one generated ahead of the clock, since reading it is enough.
-- **A file it can't read as a record** is listed under Skipped, with why: one that can't be read, is reached through a symlink, has a near-miss frontmatter block, or isn't valid YAML.
+- **A file it can't read as a record** is listed under Skipped, with why: one that can't be read, is reached through a symlink, has a near-miss frontmatter block, or isn't valid YAML or a mapping.
+  - A file that isn't a concept, with no frontmatter or no `type` in it, isn't listed at all, unless you name it.
 
 | Flag                | Does                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------ |
@@ -519,7 +521,7 @@ pnpm okf index --check
 - **A record no line lists is added** to the first run, or under the first heading when the index has none.
   - The index that lists a record is the nearest `index.md` the bundle holds in its folder or a folder above it, inside the bundle.
     - One git would track that `okf.exclude` and a dot-folder don't leave out, the same index `okf check`'s index rules judge.
-  - A record in a dot-folder, or one `okf.exclude` leaves out, has no index.
+  - A file in a dot-folder isn't a record, and one `okf.exclude` leaves out has no index.
   - A record another list line already links to, nested or numbered, isn't added again.
   - A line spelling its path in another case names another file, since paths are case-sensitive on every OS (§6), so the record gets a line of its own.
   - A new line's target is relative to the index and percent-encoded where §6 says, such as `my%20record.md`.

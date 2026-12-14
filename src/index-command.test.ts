@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
+import { NON_CONCEPTS } from "#test/records";
 import { DISK_SPELLING, isRoot, record, useTestRepo } from "#test/repo";
 
 import type { BundleContext } from "./run-context.ts";
@@ -115,6 +116,31 @@ describe("runIndex", () => {
 
     expect(repo.read("docs/decisions/index.md")).toBe(
       "# Decisions\n\n- [A](a.md) - The first.\n- [B](b.md) - The second.\n"
+    );
+  });
+
+  test("adds no line for a file §3.2 doesn't call a concept", () => {
+    // Given - the bundle, files that aren't concepts, and an index line
+    // already linking one of them
+    writeBundle();
+
+    for (const [filePath, text] of Object.entries(NON_CONCEPTS)) {
+      repo.write(filePath, text);
+    }
+
+    repo.write(
+      "docs/decisions/index.md",
+      "# Decisions\n\n- [Old](b.md)\n\nSee [no type](no-type.md).\n"
+    );
+
+    // When - syncing it
+    const code = syncBundles({ bundleDirs: ["docs/decisions"] });
+
+    // Then - only the concepts listed, the line linking the other kept
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(repo.read("docs/decisions/index.md")).toBe(
+      "# Decisions\n\n- [A](a.md) - The first.\n- [B](b.md) - The second.\n\nSee [no type](no-type.md).\n"
     );
   });
 

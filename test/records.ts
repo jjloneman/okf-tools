@@ -44,6 +44,19 @@ export const MOVE_FROM = "docs/decisions/a.md";
 /** The record every `okf new` test writes, unless it names another. */
 export const NEW_RECORD_PATH = "docs/decisions/new.md";
 
+/**
+ * Drafts in `docs/decisions` that OKF v0.3 §3.2 doesn't call concepts, by
+ * path: no `type`, an empty or null one, and one under a dot-folder or named
+ * with a dot, each of which every listing leaves out.
+ */
+export const NON_CONCEPTS: Readonly<Record<string, string>> = {
+  "docs/decisions/.dotted.md": draftRecord("Dotted"),
+  "docs/decisions/.drafts/hidden.md": draftRecord("Hidden"),
+  "docs/decisions/empty-type.md": record(['type: ""', "status: draft"]),
+  "docs/decisions/no-type.md": record(['title: "No type"', "status: draft"]),
+  "docs/decisions/null-type.md": record(["type: ~", "status: draft"]),
+};
+
 /** The `generated` mapping a record holds before it's re-stamped. */
 export const OLD_STAMP = "{ by: claude-code/2.1.0, at: 2026-10-01T15:00:00Z }";
 
