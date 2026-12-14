@@ -46,7 +46,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:16:53Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
-  - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3
