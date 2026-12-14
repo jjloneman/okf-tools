@@ -46,7 +46,6 @@ import {
   isConceptFile,
   type ParsedFile,
   readFootnotes,
-  readParsed,
   readProseLines,
   readSourceIds,
   withConcept,
@@ -566,12 +565,14 @@ function findUnsorted(params: {
   return [];
 }
 
-/** Read a file as `okf index` lists it, or nothing for a non-record. */
+/**
+ * Read a file as `okf index` lists it, or nothing for a file that isn't a
+ * concept (§3.2), which `okf index` skips too.
+ */
 function readIndexRecord(file: CheckedFile): IndexRecord[] {
-  const summary =
-    file.kind === "markdown" && readParsed(file) !== undefined
-      ? readRecordSummary({ text: file.text, verifiedBy: NO_SIGNER })
-      : undefined;
+  const summary = isConceptFile(file)
+    ? readRecordSummary({ text: file.text, verifiedBy: NO_SIGNER })
+    : undefined;
 
   return summary === undefined
     ? []

@@ -6,8 +6,11 @@
  * - Nothing here touches the file system; only the state and the
  *   generation time read the clock.
  */
+import { isMap } from "yaml";
+
 import type { Candidate } from "./records.ts";
 
+import { splitFrontmatter } from "./frontmatter/fence.ts";
 import {
   findFrontmatterProblem,
   getRecordState,
@@ -17,6 +20,7 @@ import {
   type RecordState,
   type RecordTimes,
 } from "./frontmatter/read.ts";
+import { parseFrontmatter } from "./frontmatter/shared.ts";
 import { findSignOffProblem } from "./frontmatter/sign-off.ts";
 import { readTime } from "./frontmatter/timestamps.ts";
 import { toTerminalLine } from "./output.ts";
@@ -40,15 +44,23 @@ export type CheckedText =
     }
   | {
       /**
-       * It has no frontmatter block, so it isn't a record.
+       * It isn't a concept, so it isn't a record (§3.2).
        *
        * @example "notRecord"
        */
       kind: "notRecord";
+
+      /**
+       * Why, as a clause.
+       *
+       * @example "has no frontmatter block"
+       */
+      problem: string;
     }
   | {
       /**
-       * Its frontmatter can't be read, or the sign-off would refuse it.
+       * Its frontmatter can't be read or isn't a mapping, or the sign-off would
+       * refuse it.
        *
        * @example "invalid"
        */
@@ -82,7 +94,7 @@ export function checkRecordText(params: {
   verifiedBy: string;
 }): CheckedText {
   const { isReadOnly, text, verifiedBy } = params;
-  const problem = findFrontmatterProblem(text);
+  const problem = findFrontmatterProblem(text) ?? findShapeProblem(text);
 
   if (problem !== undefined) {
     return { kind: "invalid", problem };
@@ -91,10 +103,24 @@ export function checkRecordText(params: {
   const summary = readRecordSummary({ text, verifiedBy });
 
   if (summary === undefined) {
-    return { kind: "notRecord" };
+    return { kind: "notRecord", problem: "has no frontmatter block" };
   }
 
-  const record = { state: readListedState(summary), summary, text };
+  // The same read of `type` as `okf check`'s W120, so the two agree.
+  const { type } = summary;
+
+  if (type === undefined) {
+    return {
+      kind: "notRecord",
+      problem: "has no `type` in its frontmatter, or an empty one",
+    };
+  }
+
+  const record = {
+    state: readListedState(summary),
+    summary: { ...summary, type },
+    text,
+  };
 
   // A report only reads the record, so what would stop an edit doesn't
   // matter to it.
@@ -130,6 +156,20 @@ export function checkRecordText(params: {
         problem: "generated.at is ahead of the clock; fix its time zone",
       }
     : { kind: "record", record };
+}
+
+/**
+ * Find frontmatter that parses but isn't a mapping, such as a list, which
+ * `okf check` reports as `E002` rather than as no concept.
+ */
+function findShapeProblem(text: string): string | undefined {
+  const block = splitFrontmatter(text);
+  const contents =
+    block === undefined ? null : parseFrontmatter(block.text).contents;
+
+  return contents === null || isMap(contents)
+    ? undefined
+    : "frontmatter isn't a mapping of keys to values";
 }
 
 /**

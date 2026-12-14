@@ -336,3 +336,138 @@ describe("W116 path-target and W119 path-root-fallback on superseded_by", () => 
     ]);
   });
 });
+
+describe("W116 path-target and W119 path-root-fallback on every path field", () => {
+  test.each([
+    {
+      description: "a resource that doesn't exist",
+      expected: { W116: ["kb/sub/a.md:3"], W119: [] },
+      lines: ["type: Decision", "resource: /gone.md"],
+      version: '"0.3"',
+    },
+    {
+      description: "a bare root resource in a v0.2 bundle",
+      expected: { W116: [], W119: ["kb/sub/a.md:3"] },
+      lines: ["type: Decision", "resource: b.md"],
+      version: '"0.2"',
+    },
+    {
+      description: "a number, which isn't text to YAML's core schema",
+      expected: { W116: [], W119: [] },
+      lines: ["type: Decision", "resource: 123"],
+      version: '"0.3"',
+    },
+    {
+      description: "a number tagged as text",
+      expected: { W116: ["kb/sub/a.md:3"], W119: [] },
+      lines: ["type: Decision", "resource: !!str 123"],
+      version: '"0.3"',
+    },
+    {
+      description: "a value tagged as a number",
+      expected: { W116: [], W119: [] },
+      lines: ["type: Decision", "resource: !!int 123"],
+      version: '"0.3"',
+    },
+    {
+      description: "a quoted number, which is text",
+      expected: { W116: ["kb/sub/a.md:3"], W119: [] },
+      lines: ["type: Decision", 'resource: "123"'],
+      version: '"0.3"',
+    },
+    {
+      description: "a sources[].resource that doesn't exist",
+      expected: { W116: ["kb/sub/a.md:4"], W119: [] },
+      lines: ["type: Decision", "sources:", "  - resource: gone.md"],
+      version: '"0.3"',
+    },
+    {
+      description: "a scope descriptor, which isn't a path",
+      expected: { W116: [], W119: [] },
+      lines: ["type: Decision", "sources:", "  - resource: all queries in X"],
+      version: '"0.3"',
+    },
+    {
+      description: "a sources[].resource outside the bundle",
+      expected: { W116: [], W119: [] },
+      lines: ["type: Decision", "sources:", "  - resource: ../../src/a.ts"],
+      version: '"0.3"',
+    },
+    {
+      description: "a computation that doesn't exist",
+      expected: { W116: ["kb/sub/a.md:3"], W119: [] },
+      lines: ["type: Attested Computation", "computation: gone.sql"],
+      version: '"0.3"',
+    },
+    {
+      description: "a computation in a concept of another type",
+      expected: { W116: [], W119: [] },
+      lines: ["type: Decision", "computation: gone.sql"],
+      version: '"0.3"',
+    },
+    {
+      description: "a bare root executor.resource in a v0.2 bundle",
+      expected: { W116: [], W119: ["kb/sub/a.md:3"] },
+      lines: ["type: Attested Computation", "executor: { resource: b.md }"],
+      version: '"0.2"',
+    },
+    {
+      description: "an attester.resource that doesn't exist",
+      expected: { W116: ["kb/sub/a.md:4"], W119: [] },
+      lines: ["type: Attested Computation", "attester:", "  resource: /x.py"],
+      version: '"0.3"',
+    },
+    {
+      description: "an executor as text, which W114 reports",
+      expected: { W116: [], W119: [] },
+      lines: ["type: Attested Computation", "executor: gone.md"],
+      version: '"0.3"',
+    },
+  ])("checks $description", ({ expected, lines, version }) => {
+    // Given - a subfolder concept and a root concept
+    const files = {
+      "kb/b.md": concept([]),
+      "kb/index.md": `---\nokf_version: ${version}\n---\n`,
+      "kb/sub/a.md": `---\n${lines.join("\n")}\n---\n# A\n`,
+    };
+
+    // When/Then - what each rule reports
+    expect({
+      W116: findLines({ code: "W116", files }),
+      W119: findLines({ code: "W119", files }),
+    }).toStrictEqual(expected);
+  });
+
+  test("names each field", () => {
+    // Given - a missing sources[].resource and executor.resource
+    const files = {
+      "kb/a.md": [
+        "---",
+        "type: Attested Computation",
+        "executor: { resource: /run.md }",
+        "sources:",
+        "  - resource: gone.md",
+        "---",
+        "# A",
+        "",
+      ].join("\n"),
+      "kb/index.md": ROOT_INDEX,
+    };
+
+    // When/Then - the messages
+    expect(findHits({ code: "W116", files })).toStrictEqual([
+      {
+        line: 3,
+        message:
+          'executor.resource "/run.md" does not resolve to a file in the bundle (§6.2)',
+        path: "kb/a.md",
+      },
+      {
+        line: 5,
+        message:
+          'sources[0].resource "gone.md" does not resolve to a file in the bundle (§6.2)',
+        path: "kb/a.md",
+      },
+    ]);
+  });
+});

@@ -35,18 +35,27 @@ function toCandidate(params: {
   const { filePath, text } = params;
   const summary = readRecordSummary({ text, verifiedBy: VERIFIED_BY });
 
-  if (summary === undefined) {
-    throw new Error(`${filePath} has no frontmatter`);
+  if (summary?.type === undefined) {
+    throw new Error(`${filePath} isn't a concept`);
   }
 
-  return { filePath, state: getRecordState(summary), summary, text };
+  return {
+    filePath,
+    state: getRecordState(summary),
+    summary: { ...summary, type: summary.type },
+    text,
+  };
 }
 
 describe("applyVerification", () => {
   test("writes nothing when a record refuses the edit at write time", () => {
     // Given - a plan holding a record the edits refuse, which listing would
     // have left out, beside a good one
-    const refused = record(["status: draft", "verified: someone"]);
+    const refused = record([
+      "type: Decision",
+      "status: draft",
+      "verified: someone",
+    ]);
 
     repo.write("docs/decisions/a.md", draftRecord("A"));
     repo.write("docs/decisions/b.md", refused);

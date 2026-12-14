@@ -41,11 +41,15 @@ export type Candidate = {
   state: RecordState;
 
   /**
-   * The frontmatter fields shown and decided on.
+   * The frontmatter fields shown and decided on, with the non-empty `type`
+   * that makes the file a concept, and so a record (§3.2).
    *
-   * @example `{ status: "draft", title: "What every export promises" }`
+   * @example `{ status: "draft", title: "What every export promises", … }`
    */
-  summary: RecordSummary;
+  summary: {
+    /** The record's `type`, never empty. @example "Decision" */
+    type: string;
+  } & RecordSummary;
 
   /**
    * The record as it is on disk.

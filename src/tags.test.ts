@@ -3,9 +3,9 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { useOutput } from "#test/output";
+import { NON_CONCEPTS } from "#test/records";
 import { record, useTestRepo } from "#test/repo";
 
-import type { RecordSummary } from "./frontmatter/read.ts";
 import type { Candidate } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
@@ -41,7 +41,7 @@ function candidate(params: {
   tags: readonly string[] | undefined;
 }): Candidate {
   const { filePath, tags } = params;
-  const summary: RecordSummary = {
+  const summary: Candidate["summary"] = {
     generatedAt: undefined,
     staleAfter: undefined,
     status: undefined,
@@ -186,6 +186,25 @@ describe("runTags", () => {
     ]);
 
     expect(data).toStrictEqual([]);
+  });
+
+  test("counts no tag from a file §3.2 doesn't call a concept", () => {
+    // Given - one tagged concept, and tagged files that aren't concepts
+    repo.write(
+      "docs/decisions/a.md",
+      record(["type: Decision", "tags: [cli]"])
+    );
+
+    for (const [filePath, text] of Object.entries(NON_CONCEPTS)) {
+      repo.write(filePath, text.replace("---\n", "---\ntags: [hidden]\n"));
+    }
+
+    // When - listing them
+    const code = listTags("text");
+
+    // Then - only the concept's tag, with nothing skipped
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(infos).toStrictEqual(["cli (1)"]);
   });
 
   test("prints the report as JSON data", () => {

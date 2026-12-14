@@ -19,9 +19,11 @@ import type { RecordEdit } from "./records.ts";
 
 import { describeError } from "./output.ts";
 import {
+  describeDotName,
   findLinkedPath,
   isDirectory,
   isRecordName,
+  isUnderDotName,
   LINK_EXPLANATION,
   matchExcluded,
   toRepoPath,
@@ -123,8 +125,8 @@ export function removeRecordFile(params: {
  * root.
  *
  * - It must be named like a record, an `.md` at any depth inside a bundle
- *   other than `index.md` and `log.md`, and not be a path `excludeGlobs`
- *   matches.
+ *   other than `index.md` and `log.md`, not under a name starting with `.`,
+ *   and not be a path `excludeGlobs` matches.
  *
  * - Nothing may be at the path yet, not even a broken symlink, and its folder
  *   must already exist at its own path, not through a symlink, since git
@@ -186,7 +188,10 @@ export function resolveNewRecordPath(params: {
   if (filePath === undefined || !isRecordName({ bundleDirs, filePath })) {
     return {
       isOk: false,
-      reason: `${recordPath} isn't a record path in ${bundleDirs.join(", ")}.`,
+      reason:
+        filePath !== undefined && isUnderDotName({ bundleDirs, filePath })
+          ? describeDotName(recordPath)
+          : `${recordPath} isn't a record path in ${bundleDirs.join(", ")}.`,
     };
   }
 

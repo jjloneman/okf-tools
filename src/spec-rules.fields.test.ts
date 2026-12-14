@@ -344,8 +344,10 @@ describe("W108 footnote-source", () => {
       description: "a bare mapping as the one source",
       expected: [],
       text:
-        record(["type: Decision", "sources: { id: spec }"]) +
-        "\nA claim.[^spec]\n",
+        record([
+          "type: Decision",
+          "sources: { id: spec, resource: https://example.com }",
+        ]) + "\nA claim.[^spec]\n",
     },
     {
       description: "a footnote with no source, once",
@@ -420,6 +422,16 @@ describe("W117 string-quoted", () => {
       lines: ["title: Plain words"],
     },
     { description: "a quoted number", expected: [], lines: ['title: "1.0"'] },
+    {
+      description: "a number tagged as text",
+      expected: [],
+      lines: ["title: !!str 1.0"],
+    },
+    {
+      description: "a value tagged as a number",
+      expected: ["kb/a.md:3"],
+      lines: ["title: !!float 1.0"],
+    },
     { description: "a mapping", expected: [], lines: ["title: { a: 1 }"] },
     { description: "a number", expected: ["kb/a.md:3"], lines: ["title: 1.0"] },
     {

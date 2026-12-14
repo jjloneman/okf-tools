@@ -46,7 +46,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T01:44:48Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-14T01:33:40Z }
-  - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle

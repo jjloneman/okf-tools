@@ -7,13 +7,15 @@
  *   with `SPEC_RULES`, in the same PR.
  */
 import path from "node:path";
-import { isScalar } from "yaml";
+import { isMap, isScalar } from "yaml";
 
 import type { BundleHit, CheckedBundle, RuleHit } from "./check-engine.ts";
 
 import { type CheckedFile, readNodeLine } from "./check-file.ts";
 import { isBlank, readTimestamp } from "./frontmatter/values.ts";
 import { decodePath, hasScheme, maskFences, splitLines } from "./markdown.ts";
+import { isScopeDescriptor } from "./migrate-paths.ts";
+import { isAttestedComputation, RESOURCE_HOLDERS } from "./spec-computation.ts";
 import {
   isDateOnly,
   isValidTimestamp,
@@ -23,7 +25,7 @@ import {
   readParsed,
   readProseLines,
   readReferenceTargets,
-  readSourceIds,
+  readSources,
   withConcept,
 } from "./spec-readers.ts";
 
@@ -52,6 +54,16 @@ const CORE_NON_STRING = new RegExp(
     String.raw`)$`,
   "u"
 );
+
+/**
+ * The core schema's tags for a number or a boolean, as the parser reports
+ * them.
+ */
+const NON_STRING_TAGS: ReadonlySet<string> = new Set([
+  "tag:yaml.org,2002:bool",
+  "tag:yaml.org,2002:float",
+  "tag:yaml.org,2002:int",
+]);
 
 /** Warn about an actor in neither of §7's forms. */
 export function checkActor(params: {
@@ -92,9 +104,18 @@ export function checkBundleVersion(bundle: CheckedBundle): BundleHit[] {
       ];
 }
 
-/** Warn about each footnote label no `sources` entry has as its `id` (§5.1). */
+/**
+ * Warn about each footnote label that is no `id` of a `sources` entry with a
+ * `resource` (§5.1).
+ */
 export function checkFootnotes(parsed: ParsedFile): RuleHit[] {
-  const ids = new Set(readSourceIds(parsed).map(({ id }) => id));
+  // An entry without a `resource` is one consumers ignore (§11.2), so its
+  // `id` attributes nothing, as upstream reads it.
+  const ids = new Set(
+    readSources(parsed).flatMap(({ hasResource, id }) =>
+      hasResource && id !== undefined ? [id] : []
+    )
+  );
   const reported = new Set<string>();
 
   // Each label once, at its first use, a definition counted as one, as
@@ -141,6 +162,44 @@ export function checkLinks(file: CheckedFile): RuleHit[] {
   );
 }
 
+/**
+ * Warn about each of a concept's path fields (§6.2) that resolves to no file
+ * in the bundle, or, apart, each that resolves only through v0.2's fallback.
+ */
+export function checkPathFields(params: {
+  /**
+   * Whether a bare path that resolves only from the bundle root is read as
+   * `fallback`, not `missing`, as in a bundle declared v0.2 or earlier.
+   *
+   * @example false
+   */
+  canFallBack: boolean;
+
+  /** The file being checked. @example `readCheckedFile({ … })` */
+  file: CheckedFile;
+
+  /** Which of the two findings to report. @example "missing" */
+  kind: "fallback" | "missing";
+}): RuleHit[] {
+  const { canFallBack, file, kind } = params;
+
+  return withConcept(file, (parsed) =>
+    readPathFields(parsed).flatMap(({ field, node, value }) =>
+      resolvePath({ canFallBack, file, target: value }) === kind
+        ? [
+            {
+              line: readNodeLine({ file, node }),
+              message:
+                kind === "missing"
+                  ? `${field} "${value}" does not resolve to a file in the bundle (§6.2)`
+                  : `${field} "${value}" resolves only from the bundle root, through the v0.2 fallback; write it as /${value} (§6.2)`,
+            },
+          ]
+        : []
+    )
+  );
+}
+
 /** Warn about a text key written so YAML's core schema reads a non-string. */
 export function checkQuoted(params: {
   /** The file being checked. @example `readCheckedFile({ … })` */
@@ -154,14 +213,11 @@ export function checkQuoted(params: {
 }): RuleHit[] {
   const { file, key, node } = params;
 
-  return isScalar(node) &&
-    node.type === "PLAIN" &&
-    typeof node.value === "string" &&
-    CORE_NON_STRING.test(node.value)
+  return isCoreNonString(node)
     ? [
         {
           line: readNodeLine({ file, node }),
-          message: `quote ${key}: YAML's core schema reads ${node.value} as a number or a boolean, not a string (§4)`,
+          message: `quote ${key}: YAML's core schema reads ${String(readTimestamp(node))} as a number or a boolean, not a string (§4)`,
         },
       ]
     : [];
@@ -185,50 +241,6 @@ export function checkStaleAfter(params: {
           message: `stale_after does not parse, so consumers never treat the concept as fresh (§5.5); found ${describeValue(node)}`,
         },
       ];
-}
-
-/**
- * Warn about a concept's `superseded_by` that resolves to no file in the
- * bundle, or, apart, one that resolves only through v0.2's fallback.
- */
-export function checkSupersededBy(params: {
-  /**
-   * Whether a bare path that resolves only from the bundle root is read as
-   * `fallback`, not `missing`, as in a bundle declared v0.2 or earlier.
-   *
-   * @example false
-   */
-  canFallBack: boolean;
-
-  /** The file being checked. @example `readCheckedFile({ … })` */
-  file: CheckedFile;
-
-  /** Which of the two findings to report. @example "missing" */
-  kind: "fallback" | "missing";
-}): RuleHit[] {
-  const { canFallBack, file, kind } = params;
-
-  return withConcept(file, (parsed) => {
-    const node = parsed.get("superseded_by");
-    const value = readTimestamp(node);
-
-    if (
-      value === undefined ||
-      resolvePath({ canFallBack, file, target: value }) !== kind
-    ) {
-      return [];
-    }
-
-    return [
-      {
-        line: readNodeLine({ file, node }),
-        message:
-          kind === "missing"
-            ? `superseded_by "${value}" does not resolve to a file in the bundle (§6.2)`
-            : `superseded_by "${value}" resolves only from the bundle root, through the v0.2 fallback; write it as /${value} (§6.2)`,
-      },
-    ];
-  });
 }
 
 /** Warn about a timestamp in neither of §5's forms. */
@@ -312,6 +324,73 @@ export function readLogHeadings(file: CheckedFile): {
         line: index + 1,
       },
     ];
+  });
+}
+
+/**
+ * Read a concept's path fields that hold text (§6.2), as upstream's
+ * `validate.py` checks them.
+ *
+ * - A `sources[].resource` is one only on an entry consumers read, and only
+ *   when it holds no whitespace, which makes it a scope descriptor (§5.1).
+ *
+ * - `computation`, `executor.resource` and `attester.resource` are read
+ *   only in an Attested Computation (§10.2), and the last two only in a
+ *   mapping.
+ */
+export function readPathFields(parsed: ParsedFile): {
+  /** The key, for the message. @example "sources[0].resource" */
+  field: string;
+
+  /** The value's node. @example `new Scalar("/a.md")` */
+  node: unknown;
+
+  /** The value as written. @example "/a.md" */
+  value: string;
+}[] {
+  const fields: {
+    /** The key, for the message. @example "resource" */
+    field: string;
+
+    /** The value's node, whatever it holds. @example `new YAMLMap()` */
+    node: unknown;
+  }[] = [
+    { field: "superseded_by", node: parsed.get("superseded_by") },
+    { field: "resource", node: parsed.get("resource") },
+    ...readSources(parsed).flatMap(({ field, hasResource, read }, index) => {
+      const node = read("resource");
+      const written = readTimestamp(node) ?? "";
+
+      return hasResource &&
+        !isScopeDescriptor({ keys: ["sources", index, "resource"], written })
+        ? [{ field: `${field}.resource`, node }]
+        : [];
+    }),
+  ];
+
+  if (isAttestedComputation(parsed)) {
+    fields.push({ field: "computation", node: parsed.get("computation") });
+
+    for (const holder of RESOURCE_HOLDERS) {
+      const node = parsed.get(holder);
+
+      if (isMap(node)) {
+        fields.push({
+          field: `${holder}.resource`,
+          node: parsed.read(node, "resource"),
+        });
+      }
+    }
+  }
+
+  // A plain `123` or `true`, or one tagged `!!int`, isn't text to YAML's
+  // core schema, so upstream reads no path in it.
+  return fields.flatMap(({ field, node }) => {
+    const value = readTimestamp(node);
+
+    return value === undefined || isCoreNonString(node)
+      ? []
+      : [{ field, node, value }];
   });
 }
 
@@ -443,4 +522,19 @@ function describeValue(node: unknown): string {
   const value = readTimestamp(node);
 
   return value === undefined ? "a value that isn't text" : `"${value}"`;
+}
+
+/**
+ * Whether a value is one YAML's core schema reads as a number or a boolean,
+ * not text: a plain `123` or `true`, or one tagged `!!int`, `!!float` or
+ * `!!bool`. Any other tag, such as `!!str 123`, makes it no number.
+ */
+function isCoreNonString(node: unknown): boolean {
+  if (!isScalar(node) || typeof node.value !== "string") {
+    return false;
+  }
+
+  return node.tag === undefined
+    ? node.type === "PLAIN" && CORE_NON_STRING.test(node.value)
+    : NON_STRING_TAGS.has(node.tag);
 }

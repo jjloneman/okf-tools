@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Which files in a bundle are records
-description: "Every `.md` file at any depth under a configured bundle is a record, other than `index.md` and `log.md` at every level and the paths `okf.exclude` matches; a bundle inside another counts each record once, and a symlink to a folder is never followed."
+description: "A record is what OKF v0.3 §3.2 calls a concept: an `.md` file at any depth under a configured bundle whose frontmatter has a non-empty `type`, other than `index.md` and `log.md` at every level, anything under a name starting with `.`, and the paths `okf.exclude` matches; a bundle inside another counts each record once, and a symlink to a folder is never followed."
 tags:
   - bundles
   - config
@@ -20,6 +20,9 @@ sources:
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification
+  - id: record-text
+    resource: ../../src/record-text.ts
+    title: src/record-text.ts, the checks on a record's text before it's listed
   - id: repo
     resource: ../../src/repo.ts
     title: src/repo.ts, loading records
@@ -27,8 +30,10 @@ sources:
     resource: ../../src/repo-paths.ts
     title: src/repo-paths.ts, resolving bundles and record paths
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:12:36Z }
-verified: { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:37:27Z" }
+verified:
+  - { by: human:jjloneman, at: 2026-12-13T05:49:50Z }
+  - { by: "human:jjloneman", at: "2026-12-14T06:29:20Z" }
 ---
 
 # Which files in a bundle are records
@@ -41,6 +46,12 @@ As of 2026-11-25, from `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], a
 
 - **A record is any `.md` file at any depth under a configured bundle**, both when the bundle is listed and when a path is named or found by `--changed`.
   - **Rejected:** only the files directly inside a bundle, as before, since a bundle that groups its records in folders had none of them offered.
+  - As of 2026-12-14, only what OKF v0.3 §3.2 calls a concept is a record[^okf-spec], one test shared by every command that lists or names records, `okf status`, `okf tags`, `okf index`, `okf verify` and its `--revoke`, `okf touch`, `okf mv`, `okf deprecate`, `okf diff` and `okf sign-off`, from `src/record-text.ts`[^record-text] and `src/repo-paths.ts`[^repo-paths] ([#381]):
+    - a file with no frontmatter block, or whose frontmatter has no `type` or an empty one, isn't a record: a listing skips it, and a command that names it refuses it, saying which, while `okf status` lists a named one under Skipped;
+    - frontmatter that isn't a mapping is reported as invalid, as invalid YAML is, since `okf check` reports it as `E002` rather than as no concept;
+    - a path under a file or folder whose name starts with `.` below its bundle isn't a record, and `okf new` and `okf mv` refuse to write one there;
+    - `okf check` reads `type` the same way, and keeps warning about such a file as `W120`, as §3.2 asks validators to.
+    - **Rejected:** keeping any `.md` with a frontmatter block as a record, as before, since `okf check` already skipped the rest, so a file it never checked could be listed, indexed and signed off.
 - **`index.md` and `log.md` are never records, at any level.**
 - **`okf.exclude` lists globs, relative to the repo root, of paths that aren't records.**
   - A path is excluded when it, or a folder above it, matches one, so `docs/decisions/drafts` excludes that folder without a `/**`, and an excluded folder isn't read at all.
@@ -71,8 +82,11 @@ As of 2026-11-25, from `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], a
 ## Links
 
 - [#42] — reading bundles recursively, reserving `log.md`, and adding `okf.exclude`.
+- [#381] — counting only what §3.2 calls a concept as a record, in every command.
 
-[^okf-spec]: OKF v0.3 §3, the bundle layout, §3.1, the reserved file names, and §9, `log.md` at any level of the hierarchy.
+[^okf-spec]: OKF v0.3 §3, the bundle layout, §3.1, the reserved file names, §3.2, which files are concepts and which aren't part of the bundle, and §9, `log.md` at any level of the hierarchy.
+
+[^record-text]: `src/record-text.ts`, the checks on a record's text before it's listed.
 
 [^repo]: `src/repo.ts`, loading records.
 
@@ -81,3 +95,4 @@ As of 2026-11-25, from `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], a
 [^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
 
 [#42]: https://github.com/jjloneman/okf-tools/issues/42
+[#381]: https://github.com/jjloneman/okf-tools/issues/381

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 
+import { concept } from "#test/records";
 import { draftRecord, record, refusedRecord } from "#test/repo";
+import { findHits } from "#test/spec-rules";
 
 import { checkRecordText } from "./record-text.ts";
 
@@ -42,8 +44,24 @@ describe("checkRecordText", () => {
     },
     {
       description: "no frontmatter",
-      expected: { kind: "notRecord" },
+      expected: { kind: "notRecord", problem: "has no frontmatter block" },
       text: "# A\n",
+    },
+    {
+      description: "frontmatter with no type",
+      expected: {
+        kind: "notRecord",
+        problem: "has no `type` in its frontmatter, or an empty one",
+      },
+      text: record(["title: A"]),
+    },
+    {
+      description: "frontmatter that's a list",
+      expected: {
+        kind: "invalid",
+        problem: "frontmatter isn't a mapping of keys to values",
+      },
+      text: "---\n- type: Decision\n---\n",
     },
     {
       description: "a layout the sign-off refuses",
@@ -96,5 +114,40 @@ describe("checkRecordText", () => {
     expect(
       checkRecordText({ isReadOnly: true, text, verifiedBy: "human:jj" })
     ).toMatchObject({ kind: "record" });
+  });
+
+  test.each([
+    { description: "a concept", text: concept([]) },
+    { description: "no frontmatter", text: "# A\n" },
+    { description: "an empty block", text: "---\n---\n# A\n" },
+    { description: "no type", text: record(["title: A"]) },
+    { description: "an empty type", text: record(['type: ""']) },
+    { description: "a null type", text: record(["type: ~"]) },
+    { description: "a blank type", text: record(['type: "  "']) },
+    { description: "a number type", text: record(["type: 5"]) },
+    { description: "a boolean type", text: record(["type: true"]) },
+    { description: "a list type", text: record(["type: [Decision]"]) },
+    { description: "a mapping type", text: record(["type: { a: b }"]) },
+    { description: "a type by alias", text: record(["x: &t D", "type: *t"]) },
+    { description: "a list block", text: "---\n- type: Decision\n---\n" },
+    { description: "a scalar block", text: "---\nDecision\n---\n" },
+  ])("agrees with okf check on $description", ({ text }) => {
+    // When - listing it, and checking it as okf check does
+    const { kind } = checkRecordText({
+      isReadOnly: true,
+      text,
+      verifiedBy: "human:jj",
+    });
+    const files = { "kb/a.md": text };
+
+    // Then - not a record exactly when W120 says it isn't a concept, and
+    // refused exactly when E002 says its frontmatter isn't a mapping
+    expect({
+      isInvalid: kind === "invalid",
+      isNotRecord: kind === "notRecord",
+    }).toStrictEqual({
+      isInvalid: findHits({ code: "E002", files }).length > 0,
+      isNotRecord: findHits({ code: "W120", files }).length > 0,
+    });
   });
 });

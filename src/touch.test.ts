@@ -209,7 +209,7 @@ describe("runTouch", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(errors).toStrictEqual([
-      "docs/decisions/a.md has no frontmatter block.",
+      "docs/decisions/a.md has no frontmatter block, so it isn't a record (§3.2).",
       "Nothing was written.",
     ]);
 
