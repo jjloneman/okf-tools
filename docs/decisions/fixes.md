@@ -37,7 +37,7 @@ sources:
     resource: ../../src/link-definitions.ts
     title: src/link-definitions.ts, the link-definitions-sorted rule and its fix
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
 verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
 ---
 
