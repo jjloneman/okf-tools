@@ -31,11 +31,8 @@ import {
   isVerifiedAhead,
   readLatestByActor,
 } from "./frontmatter/read.ts";
-import {
-  findLatestIndex,
-  FRONTMATTER_KEYS,
-  readTime,
-} from "./frontmatter/shared.ts";
+import { findLatestIndex, FRONTMATTER_KEYS } from "./frontmatter/shared.ts";
+import { readTime } from "./frontmatter/timestamps.ts";
 import { readTimestamp } from "./frontmatter/values.ts";
 import { findBodyStart } from "./markdown.ts";
 import { readGeneratedAt } from "./spec-checks.ts";

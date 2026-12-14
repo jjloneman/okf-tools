@@ -17,8 +17,8 @@ import {
   type RecordState,
   type RecordTimes,
 } from "./frontmatter/read.ts";
-import { readTime } from "./frontmatter/shared.ts";
 import { findSignOffProblem } from "./frontmatter/sign-off.ts";
+import { readTime } from "./frontmatter/timestamps.ts";
 import { toTerminalLine } from "./output.ts";
 
 /** What a record's text is, for a listing. */

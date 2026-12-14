@@ -24,7 +24,7 @@ import { currentTimestamp } from "../records.ts";
 import { verifyRecord } from "./edit.ts";
 import { getRecordState, getTrustTier, readRecordSummary } from "./read.ts";
 import { revokeRecord } from "./revoke.ts";
-import { readTime } from "./shared.ts";
+import { readTime } from "./timestamps.ts";
 
 /** One `verified` entry, any of whose keys may be missing. */
 type EntryModel = {

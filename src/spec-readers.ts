@@ -14,7 +14,8 @@ import { isMap, isSeq } from "yaml";
 import type { RuleHit } from "./check-engine.ts";
 import type { CheckedFile } from "./check-file.ts";
 
-import { readTime, resolveAlias } from "./frontmatter/shared.ts";
+import { resolveAlias } from "./frontmatter/shared.ts";
+import { readTime } from "./frontmatter/timestamps.ts";
 import {
   isBlank,
   readFilledText,

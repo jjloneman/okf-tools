@@ -29,8 +29,8 @@ import {
   type Frontmatter,
   FRONTMATTER_KEYS,
   readNodeEnd,
-  readTime,
 } from "./shared.ts";
+import { readTime } from "./timestamps.ts";
 import { isNullScalar, readString } from "./values.ts";
 
 /**
