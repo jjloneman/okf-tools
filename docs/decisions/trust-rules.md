@@ -100,7 +100,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:17:29Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
-  - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
+  - { by: "human:jjloneman", at: "2026-12-14T04:13:48Z" }
 ---
 
 # How okf check judges whether a sign-off still holds

@@ -49,7 +49,7 @@ sources:
     title: src/trust-rules.ts, the T rules, which word T001
 status: stable
 generated: { by: okf-tools/0.6.0, at: 2026-12-13T18:05:13Z }
-verified: { by: human:jjloneman, at: "2026-12-14T03:55:38Z" }
+verified: { by: human:jjloneman, at: "2026-12-14T04:13:48Z" }
 ---
 
 # How okf-check.yml shows drafts on a pull request
