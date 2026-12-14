@@ -33,7 +33,7 @@ verified: { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
 
 # Who verifies a record
 
-A `verified` entry says a person reviewed a record[^okf-spec]. The question is who may write it: only a person at a terminal prompt, or an agent too.
+A `verified` entry says who or what confirmed a record: a `human:` actor's earns the human-reviewed tier, and a process's, such as a nightly check, only the machine-confirmed one[^okf-spec]. In this repo a sign-off is the person's, so the `human:` entry is the one that matters. The question is who may write it: only a person at a terminal prompt, or an agent too.
 
 ## Decision
 
@@ -66,7 +66,7 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts` (since [#222], `src/cli/
 - [#222], which split `src/cli.ts` by command
 - [#227] — the sign-off from GitHub made in memory and committed through GitHub's API, no longer through `okf verify` itself.
 
-[^okf-spec]: OKF v0.3 §5.3's trust tiers derive from the current `verified` events: unverified, machine-confirmed, or human-reviewed.
+[^okf-spec]: OKF v0.3 §5.2's `verified` events, by a person or a process, and §5.3's trust tiers derive from the current `verified` events: unverified, machine-confirmed, or human-reviewed.
 
 [^bin]: `src/bin.ts`, the `okf-verify` entry.
 

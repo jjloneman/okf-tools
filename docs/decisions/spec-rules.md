@@ -42,7 +42,7 @@ verified:
 
 # Who owns the spec rules `okf check` runs
 
-`okf check` (#44) runs the rules the OKF spec states, such as a present `type` and an offset on every timestamp, beside okf-tools' own trust and house rules. Several npm packages already check a bundle against the spec, so #40 tried three of them before #44 was built.
+`okf check` (#44) runs the rules the OKF spec states, such as a present `type` and an offset on every timestamp that has a time, since v0.3 also takes a date alone (§5), beside okf-tools' own trust and house rules. Several npm packages already check a bundle against the spec, so #40 tried three of them before #44 was built.
 
 ## Decision
 
@@ -83,7 +83,7 @@ As of 2026-11-25, on one fabricated git repo with two bundles, every file hashed
 ## Consequences
 
 - #44 builds the spec rules, the engine, and the two rules above, with a fixture for each.
-- When the pin moves to v0.3, the spec rules change in the same PR.
+- When the pin moves, the spec rules change in the same PR, as they did when it moved to v0.3 ([#384]).
 - **Revisit** if a later spec grows the rules well past what okf-tools reads, and okf-lint or another tool keeps up with it. v0.3's rules on `sources` and computations, which this line first named, are built in as of [#384].
 
 ## Links

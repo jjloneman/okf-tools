@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf deprecate, --stale-in and --revoke write a record's lifecycle"
-description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`; `okf verify --stale-in` writes `stale_after` as an ISO 8601 duration past the sign-off, in UTC; and `okf verify --revoke` takes the signer's own sign-off out of named records, setting `stable` back to `draft`."
+description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`; `okf verify --stale-in` writes `stale_after` as the absolute UTC instant an ISO 8601 duration past the sign-off; and `okf verify --revoke` takes the signer's own sign-off out of named records, setting `stable` back to `draft`."
 tags:
   - commits
   - deprecation

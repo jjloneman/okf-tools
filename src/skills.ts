@@ -82,7 +82,7 @@ const RECORD_BODY = [
   "",
   "## Rules",
   "",
-  "1. **okf-tools never writes `verified`, and neither do you.** Never add, change, or remove a `verified` entry, even when the person says the content is right. Signing a record off is the person's call, made with `okf verify`.",
+  "1. **Only `okf verify` signs a record off, and you never write `verified`.** Never add, change, or remove a `verified` entry, even when the person says the content is right. Signing a record off is the person's call, made with `okf verify`.",
   "   - okf-generate differs here: it records a `human:<id>` verification once the person confirms the content. In this repo, tell them to run `okf verify` instead.",
   "   - Run `okf verify --yes <record>...` only when the person asks you to verify, naming the records they approved; pass `--changed` instead only when they asked for every changed record. Never verify a record as a side effect of writing it.",
   "2. **The CLI owns the clock.** Never type `generated.at`, or any other timestamp: a wrong time makes a record look changed, or signed off, when it isn't. `okf new` and `okf touch` take the time from the clock.",

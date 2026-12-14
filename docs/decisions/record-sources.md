@@ -13,6 +13,9 @@ sources:
   - id: ci-workflow
     resource: ../../.github/workflows/ci.yml
     title: .github/workflows/ci.yml, the CI workflow
+  - id: okf-spec
+    resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
+    title: Open Knowledge Format specification
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
@@ -44,6 +47,12 @@ As of 2026-11-26:
   - `README.md` and `AGENTS.md`, which change in most PRs.
   - **Rejected:** citing them anyway, which would teach a reviewer to re-stamp records without re-reading them.
 - **A file several records cite stays cited**, such as `src/config.ts` and `src/repo.ts` (four records each): a PR that changes one re-stamps the records citing it, and the owner signs them off again, which is the drift check doing its job.
+- **A cited repo file is outside the bundle root, and okf-tools checks it on disk anyway**, as of 2026-12-14, a deliberate difference from OKF v0.3 §6, which calls such a path external and says a consumer must not read it from the local file system[^okf-spec]:
+  - `okf check` is the repo's own tool, checking records against the code beside them, not a consumer reading a bundle it was handed;
+  - `T007` reads a cited file's text from git objects, never from disk, but asks git whether the working tree has uncommitted changes to it;
+  - `T008` tests whether the path exists in the working tree[^source-rules];
+  - a consumer that follows §6 gets the path and title and reads nothing behind them.
+  - **Rejected:** testing existence against git's index or `HEAD` instead of the working tree, which would change what `T008` reports for a delete or an add not yet committed, a behavior change outside [#389]'s docs-only scope.
 - **The okf-record skill says to cite a record's repo files**, and this repo's AGENTS.md states the rule with the files it leaves out; `okf guide`'s rules carry it in [#135].
 
 ## Why
@@ -66,12 +75,15 @@ As of 2026-11-26:
 - [#225], which stopped `T007` warning when only where a file's named imports come from changed
 - [#242], which followed a cited file git renamed with no change
 - [#311], which stopped `T007` warning when only a module's layout changed
+- [#389], whose v0.3 doc audit squared citing repo files with §6
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 
 [^source-rules]: `src/source-rules.ts`, the rules on a record's sources.
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
+
+[^okf-spec]: OKF v0.3 §6: a value that resolves outside the bundle root is external, and a consumer must not read it from the local file system.
 
 [#124]: https://github.com/jjloneman/okf-tools/issues/124
 [#133]: https://github.com/jjloneman/okf-tools/issues/133
@@ -83,3 +95,4 @@ As of 2026-11-26:
 [#225]: https://github.com/jjloneman/okf-tools/issues/225
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
 [#311]: https://github.com/jjloneman/okf-tools/issues/311
+[#389]: https://github.com/jjloneman/okf-tools/issues/389
