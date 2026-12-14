@@ -26,7 +26,7 @@ import type { CheckSeverity } from "./check-report.ts";
 import type { IndexLister } from "./index-nearest.ts";
 
 import { type CheckedFile, readNodeLine } from "./check-file.ts";
-import { orderKeyNames } from "./frontmatter/format.ts";
+import { orderKeyNames } from "./frontmatter/format-keys.ts";
 import { readRecordSummary } from "./frontmatter/read.ts";
 import { readString, readTimestamp } from "./frontmatter/values.ts";
 import {
