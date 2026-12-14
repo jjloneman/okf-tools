@@ -4,6 +4,7 @@
  * - A name, level or option it doesn't know is refused, so a typo can't
  *   silently turn a rule off.
  */
+import { expandPreset } from "./house-rules-preset.ts";
 import { isPlainObject } from "./json.ts";
 import { hasScheme } from "./markdown.ts";
 
@@ -70,6 +71,13 @@ export type HouseRules = {
     /** The keys, in the order they belong. @example ["type", "title"] */
     order: readonly string[];
   };
+
+  /**
+   * Link reference definitions ending a record's body, out of order by label.
+   *
+   * @example "error"
+   */
+  "link-definitions-sorted"?: HouseLevel;
 
   /**
    * A `sources` entry no footnote in the body cites by its `id`.
@@ -149,6 +157,20 @@ export type HouseRules = {
   };
 
   /**
+   * A top-level `title` or `description` written unquoted.
+   *
+   * @example "error"
+   */
+  "text-quoted"?: HouseLevel;
+
+  /**
+   * A `by` or `at` in `generated` or a `verified` event written unquoted.
+   *
+   * @example "error"
+   */
+  "trust-quoted"?: HouseLevel;
+
+  /**
    * A `[[wikilink]]` in a body, which OKF doesn't read as a link (§6.1).
    *
    * @example "warn"
@@ -211,6 +233,7 @@ export const HOUSE_RULE_NAMES = [
   "index-entry-stale",
   "issue-links",
   "key-order",
+  "link-definitions-sorted",
   "source-uncited",
   "sources-sorted",
   "tags-count",
@@ -219,6 +242,8 @@ export const HOUSE_RULE_NAMES = [
   "tags-required",
   "tags-sorted",
   "tags-vocabulary",
+  "text-quoted",
+  "trust-quoted",
   "wikilink",
 ] as const;
 
@@ -241,7 +266,8 @@ const RULE_OPTIONS: Readonly<
 
 /**
  * Read `okf.rules`: each rule's level, `off`, `warn` or `error`, or a
- * `[level, options]` pair, as ESLint takes them.
+ * `[level, options]` pair, as ESLint takes them, on top of the preset it
+ * names, if any.
  *
  * - A rule set to `off`, like one not named, isn't run.
  *
@@ -253,16 +279,18 @@ export function readHouseRules(value: unknown): HouseRulesResult {
     return { isOk: true, rules: {} };
   }
 
-  if (!isPlainObject(value)) {
+  const expanded = expandPreset(value);
+
+  if (!expanded.isOk) {
     return {
       isOk: false,
-      reason: "`okf.rules` in package.json must be an object of rule levels.",
+      reason: `\`okf.rules\` in package.json ${expanded.reason}`,
     };
   }
 
   const rules: Record<string, unknown> = {};
 
-  for (const [name, setting] of Object.entries(value)) {
+  for (const [name, setting] of Object.entries(expanded.settings)) {
     const read = readHouseRule({ name, setting });
 
     if (!read.isOk) {

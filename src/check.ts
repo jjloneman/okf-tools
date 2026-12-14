@@ -273,8 +273,9 @@ export function runCheck(params: {
     /*
      * A record with a stale source is fixed like any other.
      *
-     * - A fix never edits `generated` or `verified`, so its commit never
-     *   counts to `T007` as the record having seen its sources.
+     * - A fix never changes what `generated` or `verified` say, only how
+     *   their `by` and `at` are quoted, which `T007` reads past, so its
+     *   commit never counts as the record having seen its sources.
      *
      * - Nor does it before it's committed, since `T007` falls back to the clock
      *   only while a record has an uncommitted re-stamp or sign-off.

@@ -12,6 +12,23 @@ import {
 const ISSUE_LINKS_REASON =
   '`okf.rules` in package.json: "issue-links" needs the URL an issue\'s number follows, ending in "/", as [level, { "url": "https://github.com/<owner>/<repo>/issues/" }].';
 
+/** The rules `"recommended"` turns on, as `readHouseRules` reads them. */
+const RECOMMENDED_RULES: HouseRules = {
+  "index-entry-missing": "error",
+  "index-entry-order": "error",
+  "index-entry-stale": "error",
+  "key-order": {
+    level: "error",
+    order: ["type", "title", "description", "resource", "tags"],
+  },
+  "link-definitions-sorted": "error",
+  "sources-sorted": "error",
+  "tags-layout": { layout: "block", level: "error" },
+  "tags-sorted": "error",
+  "text-quoted": "error",
+  "trust-quoted": "error",
+};
+
 describe("readHouseRules", () => {
   test.each([
     { description: "no rules", expected: {}, value: undefined },
@@ -66,6 +83,35 @@ describe("readHouseRules", () => {
       expected: {},
       value: { "tags-vocabulary": ["off", { tags: [] }] },
     },
+    {
+      description: "the recommended preset",
+      expected: RECOMMENDED_RULES,
+      value: "recommended",
+    },
+    {
+      description: "overrides on top of the recommended preset",
+      expected: Object.fromEntries(
+        Object.entries({
+          ...RECOMMENDED_RULES,
+          "key-order": { level: "warn", order: ["title"] },
+          "tags-sorted": "warn",
+        }).filter(([name]) => name !== "tags-layout")
+      ),
+      value: {
+        extends: "recommended",
+        "key-order": ["warn", { order: ["title"] }],
+        "tags-layout": "off",
+        "tags-sorted": "warn",
+      },
+    },
+    {
+      description: "a level alone over a preset rule with options",
+      expected: {
+        ...RECOMMENDED_RULES,
+        "tags-layout": { layout: "block", level: "warn" },
+      },
+      value: { extends: "recommended", "tags-layout": "warn" },
+    },
   ])("reads $description", ({ expected, value }) => {
     // When/Then - the rules turned on
     expect(readHouseRules(value)).toStrictEqual({
@@ -77,13 +123,14 @@ describe("readHouseRules", () => {
   test.each([
     {
       description: "a value that isn't an object",
-      reason: "`okf.rules` in package.json must be an object of rule levels.",
+      reason:
+        '`okf.rules` in package.json must be "recommended" or an object of rule levels.',
       value: ["wikilink"],
     },
     {
       description: "an unknown rule",
       reason:
-        "`okf.rules` in package.json: there's no house rule \"tag-case\"; they're index-entry-missing, index-entry-order, index-entry-stale, issue-links, key-order, source-uncited, sources-sorted, tags-count, tags-kebab-case, tags-layout, tags-required, tags-sorted, tags-vocabulary, wikilink.",
+        "`okf.rules` in package.json: there's no house rule \"tag-case\"; they're index-entry-missing, index-entry-order, index-entry-stale, issue-links, key-order, link-definitions-sorted, source-uncited, sources-sorted, tags-count, tags-kebab-case, tags-layout, tags-required, tags-sorted, tags-vocabulary, text-quoted, trust-quoted, wikilink.",
       value: { "tag-case": "warn" },
     },
     {
@@ -209,6 +256,24 @@ describe("readHouseRules", () => {
       reason:
         '`okf.rules` in package.json: "tags-vocabulary" needs its tags, as [level, { "tags": [...] }].',
       value: { "tags-vocabulary": ["warn", { tags: [1] }] },
+    },
+    {
+      description: "an extends that isn't text",
+      reason:
+        '`okf.rules` in package.json must name a preset in "extends", such as "recommended".',
+      value: { extends: 1 },
+    },
+    {
+      description: "a preset that doesn't exist",
+      reason:
+        '`okf.rules` in package.json names no preset "strict"; the one preset is "recommended".',
+      value: "strict",
+    },
+    {
+      description: "a bad override on top of a preset",
+      reason:
+        '`okf.rules` in package.json: "tags-sorted" must be "off", "warn", "error", or [level, { options }].',
+      value: { extends: "recommended", "tags-sorted": "warning" },
     },
   ])("refuses $description", ({ reason, value }) => {
     // When/Then - refused, naming the rule
