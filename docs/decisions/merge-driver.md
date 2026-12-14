@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: How okf merge-driver merges a record whose only conflict is its stamps
-description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the current side's stamps when both sides hold the same text, up to a trivial edit, and the same `generated`, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
+description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the current side's stamps when both sides hold the same text, up to a trivial edit, and a `generated` that means the same, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
 tags:
   - frontmatter
   - git
@@ -41,7 +41,7 @@ sources:
   - id: verified-events
     resource: ../../src/frontmatter/verified-events.ts
     title: src/frontmatter/verified-events.ts, which reads each version's verified events
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T00:57:05Z" }
 verified:
   - { by: human:jjloneman, at: 2026-12-13T22:46:12Z }
@@ -65,7 +65,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - **It merges as git would first**, with `git merge-file`, run from the repo so its `merge.conflictStyle` applies, and with the histogram diff, which git's own `ort` merge uses, and keeps a clean merge as git made it, with one exception; a conflict sends it on to the stamps.[^git]
   - **The exception:** a clean merge that differs from either side beyond the stamps and a trivial edit, under a sign-off that still reads as current by OKF v0.3's trust tier, is re-stamped as a stamp-only merge is, below.[^frontmatter-read] When that re-stamp refuses, it exits `1`, so git stops rather than commit a sign-off over text no one reviewed. That happens when the stamp lines aren't adjacent, such as one side re-stamping a body edit while the other signs off the old body: git merges them cleanly, and the result would read as signed off for a text no one reviewed.
   - A clean merge equal to a side, or to both apart from the stamps and a trivial edit, such as two sign-offs renewed on lines apart, or a link repaired on one side and a sign-off on the other, or with no current sign-off, is kept byte for byte, so a file that isn't a record merges as it always did.
-  - A trivial edit is formatting, whitespace or link repair in the body, which OKF v0.3 §5.2 says doesn't change `generated.at`[^okf-spec], judged as `okf check`'s `T006` judges it, so a merge it keeps passes `T006` (see [How okf check judges whether a sign-off still holds](trust-rules.md)); the frontmatter apart from the stamps must be the same.[^trivial-edit]
+  - A trivial edit is formatting, whitespace or link repair in the body, which OKF v0.3 §5.2 says doesn't change `generated.at`[^okf-spec], judged as `okf check`'s `T006` judges it, so a merge it keeps passes `T006` (see [How okf check judges whether a sign-off still holds](trust-rules.md)); the frontmatter apart from the stamps must be the same, or mean the same, read by the YAML 1.2 core schema and as text, as of [#401], so a side that only quoted values, as `okf format` quotes them, or only reordered keys or edited a YAML comment in the frontmatter, still holds the merged text.[^trivial-edit]
   - An edit the re-stamp rules exempt, such as a change to `tags` alone, still counts as an edit here, so it can send a clean merge back for sign-off; that's left, since telling one apart needs the whole diff of both sides.
   - **Rejected:** keeping every clean merge as git made it, which left that case reading as signed off.
   - Git doesn't pass a driver its `-X` options, such as `-X theirs`, so a conflict one of them would have settled stops at markers instead.
@@ -84,13 +84,14 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - **`verified` merges event by event, three ways**, as of 2026-12-13, since OKF v0.3 §5.3 keeps each sign-off as history and the owner chose in [#386] that okf-tools keeps it, so a merge keeps both sides' sign-offs.[^merge-verified]
   - An event is the same on every side when its `by` names the same actor and its `at` the same instant, however each is written.
   - An event only one side added goes in; one the ancestor had and one side took out, as a renewal or a revocation does, stays out.
-  - The current side's events keep their text, and each added one is written on one line after them, every value double-quoted, as `okf verify` writes one; a bare event becomes a `-` list first.
+  - The current side's events keep their text, and each added one is written on one line after them, every value quoted, as `okf verify` writes one; a bare event becomes a `-` list first.
   - The record is edited in a fixed number of steps, one per event it should hold, then the removals, then a check that it holds those events and every other field as before, so no input can keep it editing.
   - A `verified` holding an anchor, alias, tag or comment in any version, the common ancestor's included, a value that isn't text or null, such as a number, or an event written twice, or one event two versions write with different fields, leaves git's markers for a person, since the edits can't carry them across unchanged and either copy of a changed event loses the other's change; a `verified` every version writes the same is kept as it is, whatever it holds.[^verified-events]
   - **Rejected:** keeping only the current side's `verified`, as before [#386], which lost the other side's sign-off from the history, though the re-stamp after the merge leaves neither current.
   - **Rejected:** writing the merged list again from scratch, which re-serializes events neither side changed, as OKF v0.3 §4 advises against.
   - **Rejected:** keeping the side with the newer sign-off, which is no more right, since neither side signed off the merged text.
-- **When both sides hold the merged text, up to a trivial edit, and the same `generated`, it keeps those stamps**, as of [#387], such as two branches that each signed off the same text: a sign-off on either side covers that text, as §5.2 reads, so the record stays signed off.[^merge-driver]
+- **When both sides hold the merged text, up to a trivial edit, and a `generated` that means the same, it keeps those stamps**, as of [#387], such as two branches that each signed off the same text: a sign-off on either side covers that text, as §5.2 reads, so the record stays signed off.[^merge-driver]
+  - Since [#401], `generated` is read by what it means, so one quoted on one side only, as `okf format` quotes it, is the same.
   - It keeps the current side's other stamps, and merges both sides' `verified` events, as above, so the note says it kept both sides' sign-offs.
   - Two different `generated` stamps mean one side re-stamped the text as changed, so the merge is re-stamped, below, rather than keep a sign-off from before that change.
   - **Rejected:** re-stamping every stamp-only merge, the owner's call on #163, reversed on #387 by §5.2's text: it sent a record two branches had each signed off, unchanged, back for a third sign-off.
@@ -122,6 +123,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - [Issue #198][#198], setting the driver up from `okf init`
 - [Issue #386][#386], keeping every `verified` event as history, so a merge keeps both sides' sign-offs
 - [Issue #387][#387], which keeps the stamps when both sides hold the same text, per OKF v0.3 §5.2
+- [Issue #401][#401], which reads a value quoted on one side only as the same value
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
@@ -151,3 +153,4 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [#198]: https://github.com/jjloneman/okf-tools/issues/198
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#401]: https://github.com/jjloneman/okf-tools/issues/401

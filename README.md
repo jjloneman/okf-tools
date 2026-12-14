@@ -87,7 +87,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - **It sets `status: draft` to `stable`.** Any other status is left alone.
   - **It adds a `verified` event** with the current UTC time, and keeps the signer's earlier ones as history, as [OKF v0.3 §5.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#53-trust-tiers) says.
     - When nothing changed since the signer's latest event, its `at` at or after `generated.at`, that event's `at` is renewed instead, so a re-run adds no line.
-    - A new event is written on one line, both values double-quoted (see [Install](#-install)).
+    - A new event is written on one line, both values quoted (see [Install](#-install)).
   - **It takes out `x-okf-restamp-reason`**, the reason a re-stamp gave, such as the merge driver's, with its whole line.
     - So an old reason never outlives the review it was written for.
     - It refuses one in a flow mapping, or with an anchor or tag before its key.
@@ -162,7 +162,7 @@ Then configure it in `package.json`:
   - `block` an error, for a branch that must not merge drafts;
   - unset, it's a notice.
 - **`okf.rules`** (optional) turns on the house rules `okf check` runs, each `off`, `warn` or `error`, or `[level, { options }]` for one that takes options, as ESLint takes them (see [House rules](#-house-rules)).
-  - Every one is off until named.
+  - Every one is off until named, or until `"recommended"` turns it on.
 - **`okf.signers`** (optional) maps each GitHub login that may sign records off from GitHub to the actor its `verified` entries name, such as `{ "jjloneman": "human:jjloneman" }` (see [Signing off from GitHub](#️-signing-off-from-github)).
   - Unset, no one can.
 - **`okf.style`** is where a record's first `verified` event goes, and is optional:
@@ -175,7 +175,7 @@ Then configure it in `package.json`:
   - `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag.
   - `okf.exclude` applies to `--bundle` too.
 
-- **Every new event is one line**, in every style, with its `by` and `at` double-quoted, so YAML reads an actor in any script back as written, and the timestamp as text:
+- **Every new event is one line**, in every style, with its `by` and `at` quoted, so YAML reads an actor in any script back as written, and the timestamp as text: in double quotes, or single ones for an actor holding a `"`, as Prettier leaves it:
 
 ```yaml
 verified:
@@ -184,7 +184,7 @@ verified:
 ```
 
 - **A later event goes after the last one**, as a `- { … }` line in a `-` list or an item in an inline list; a bare event becomes a `-` list first.
-- **An earlier event keeps its layout**, and a renewed one only its `at`, written double-quoted.
+- **An earlier event keeps its layout**, and a renewed one only its `at`, written quoted.
 
 - **Node 22 or later, and git, are required.**
 
@@ -1259,38 +1259,62 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 
 - **Conventions the spec leaves open, which a repo turns on in `okf.rules`.**
   - Their `H` codes upstream doesn't use.
-  - Every one is off until named:
+  - Every one is off until named, or until the `recommended` preset turns it on.
+- **`"recommended"` turns on every rule whose fix is safe to run with no one watching**, each at `error`, so CI catches drift and one `okf check --fix` clears it:
+  - `tags-sorted`, `sources-sorted`, and `tags-layout` with `block`;
+  - `key-order` with `type`, `title`, `description`, `resource` and `tags` first, as §4.1's template lists them;
+  - `index-entry-missing`, `index-entry-order` and `index-entry-stale`;
+  - `text-quoted`, `trust-quoted` and `link-definitions-sorted`.
+- **The rules that need your judgment or your repo's options stay off**: `tags-vocabulary`, `tags-kebab-case`, `tags-count`, `tags-required`, `source-uncited`, `wikilink` and `issue-links`.
+
+```json
+{
+  "okf": {
+    "rules": "recommended"
+  }
+}
+```
+
+- **`"extends": "recommended"` adds your own settings on top**, as ESLint reads them:
+  - a level alone, such as `"warn"`, keeps the preset's options;
+  - `[level, { options }]` replaces them;
+  - `"off"` turns the rule off.
 
 ```json
 {
   "okf": {
     "rules": {
-      "index-entry-missing": "error",
-      "tags-count": ["warn", { "max": 10, "min": 5 }],
-      "tags-layout": ["warn", { "layout": "block" }],
-      "tags-sorted": "error",
+      "extends": "recommended",
+      "issue-links": [
+        "error",
+        { "url": "https://github.com/<owner>/<repo>/issues/" }
+      ],
+      "tags-layout": "warn",
       "tags-vocabulary": ["error", { "tags": ["checks", "cli", "spec"] }]
     }
   }
 }
 ```
 
-| Code | Rule                  | Options                                  | Finds                                                                                                          |
-| ---- | --------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| H001 | `tags-required`       |                                          | A record with no tags.                                                                                         |
-| H002 | `tags-sorted`         |                                          | Tags out of alphabetical order, at the first out of place.                                                     |
-| H003 | `tags-kebab-case`     |                                          | A tag that isn't lower-case words of letters and digits joined by `-`.                                         |
-| H004 | `tags-vocabulary`     | `tags`, the vocabulary; required         | A tag the vocabulary doesn't list.                                                                             |
-| H005 | `tags-layout`         | `layout`: `block`, `flow`, or `any`      | `tags` written in the other layout; `any`, the default, finds nothing.                                         |
-| H006 | `tags-count`          | `min` and `max`, by default `5` and `10` | A record with fewer or more tags.                                                                              |
-| H007 | `index-entry-missing` |                                          | A record no line in its nearest `index.md` links to.                                                           |
-| H008 | `index-entry-stale`   |                                          | A record whose index line differs from the title and description it now has.                                   |
-| H009 | `index-entry-order`   |                                          | A record whose index line sorts before the line above it, by title ignoring case.                              |
-| H010 | `source-uncited`      |                                          | A `sources` entry no footnote in the body cites by its `id`.                                                   |
-| H011 | `wikilink`            |                                          | A `[[wikilink]]` in a record's body, which OKF doesn't read as a link (§6.1).                                  |
-| H012 | `key-order`           | `order`, the keys to put first; required | A top-level key out of that order; keys it doesn't list belong after it, as they were.                         |
-| H013 | `sources-sorted`      |                                          | A `sources` entry whose `id` sorts before the one above it, at the first out of place.                         |
-| H014 | `issue-links`         | `url`, the issues' URL; required         | An issue cited as `#N` in a record's body, outside code, HTML comments and tags, that no link there points to. |
+| Code | Rule                      | Options                                  | Finds                                                                                                          |
+| ---- | ------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| H001 | `tags-required`           |                                          | A record with no tags.                                                                                         |
+| H002 | `tags-sorted`             |                                          | Tags out of alphabetical order, at the first out of place.                                                     |
+| H003 | `tags-kebab-case`         |                                          | A tag that isn't lower-case words of letters and digits joined by `-`.                                         |
+| H004 | `tags-vocabulary`         | `tags`, the vocabulary; required         | A tag the vocabulary doesn't list.                                                                             |
+| H005 | `tags-layout`             | `layout`: `block`, `flow`, or `any`      | `tags` written in the other layout; `any`, the default, finds nothing.                                         |
+| H006 | `tags-count`              | `min` and `max`, by default `5` and `10` | A record with fewer or more tags.                                                                              |
+| H007 | `index-entry-missing`     |                                          | A record no line in its nearest `index.md` links to.                                                           |
+| H008 | `index-entry-stale`       |                                          | A record whose index line differs from the title and description it now has.                                   |
+| H009 | `index-entry-order`       |                                          | A record whose index line sorts before the line above it, by title ignoring case.                              |
+| H010 | `source-uncited`          |                                          | A `sources` entry no footnote in the body cites by its `id`.                                                   |
+| H011 | `wikilink`                |                                          | A `[[wikilink]]` in a record's body, which OKF doesn't read as a link (§6.1).                                  |
+| H012 | `key-order`               | `order`, the keys to put first; required | A top-level key out of that order; keys it doesn't list belong after it, as they were.                         |
+| H013 | `sources-sorted`          |                                          | A `sources` entry whose `id` sorts before the one above it, at the first out of place.                         |
+| H014 | `issue-links`             | `url`, the issues' URL; required         | An issue cited as `#N` in a record's body, outside code, HTML comments and tags, that no link there points to. |
+| H015 | `text-quoted`             |                                          | A top-level `title` or `description` written unquoted.                                                         |
+| H016 | `trust-quoted`            |                                          | A `by` or `at` written unquoted, in `generated` or a `verified` event.                                         |
+| H017 | `link-definitions-sorted` |                                          | The link definitions ending a record's body, such as `[#12]: <url>`, out of order by label.                    |
 
 - **`warn` reports a warning, and `error` an error,** which fails the run.
 - **A name, level, or option `okf check` doesn't know is refused**, so a typo can't turn a rule off unnoticed.
@@ -1305,6 +1329,13 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
   - An autolink, `<url>`, counts as a link.
   - `okf check --fix` links it reference-style: `#12` becomes `[#12]`, with `[#12]: <url>12` at the end of the record.
   - A `## Links` line on what the issue settled is still yours to write.
+- **`text-quoted` and `trust-quoted` ask for quotes, of either kind,** since an unquoted value can read as something else (§4):
+  - `1.0` and `true` read as a number and a boolean under YAML 1.2, and `null`, `~` or nothing as no value at all (§11.2);
+  - a `: ` or ` #` inside a value breaks it, or cuts it short.
+  - A block scalar, `>-` or `|`, reads as written, and so does a null or empty value, so neither is reported.
+- **`link-definitions-sorted` reads only the run of definitions that ends the body**: each on one line, unindented, with nothing but blank lines between them.
+  - Labels sort as Markdown matches them, ignoring case, with a run of digits by its value, so `[#9]` comes before `[#10]`, and the rest by code unit, with no locale.
+  - A footnote's definition isn't one, and stays where it is.
 - **A footnote with no source and a broken link are spec rules**, `W108` and `W115`, since upstream checks both.
 
 ### 🧹 Fixes
@@ -1326,25 +1357,33 @@ pnpm okf format --changed
 [okf] 12 files checked: 0 errors, 0 warnings, 0 info.
 ```
 
-| Rule                  | Fix                                                                                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tags-sorted`         | Sorts `tags` in place, flow or block, keeping each tag's quotes.                                                                                               |
-| `tags-layout`         | With `block`, rewrites a flow list as a block list; a comment after it moves to `tags:`.                                                                       |
-| `sources-sorted`      | Sorts `sources` by `id`, moving each entry as written, comments inside it included.                                                                            |
-| `key-order`           | Moves each top-level key, with its lines, into the order `order` lists.                                                                                        |
-| `index-entry-missing` | Writes the record's nearest `index.md` as `okf index` would.                                                                                                   |
-| `index-entry-stale`   | The same.                                                                                                                                                      |
-| `index-entry-order`   | The same.                                                                                                                                                      |
-| `issue-links`         | Writes each bare `#N` as `[#N]`, and defines `[#N]: <url>N` once at the end of the record.                                                                     |
-| `source-gone`         | Points the `resource` at the path git renamed the file to with no change, keeping its quotes, and rewrites the old path wherever the entry's `title` names it. |
+| Rule                      | Fix                                                                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tags-sorted`             | Sorts `tags` in place, flow or block, keeping each tag's quotes.                                                                                               |
+| `tags-layout`             | With `block`, rewrites a flow list as a block list; a comment after it moves to `tags:`.                                                                       |
+| `sources-sorted`          | Sorts `sources` by `id`, moving each entry as written, comments inside it included.                                                                            |
+| `key-order`               | Moves each top-level key, with its lines, into the order `order` lists.                                                                                        |
+| `index-entry-missing`     | Writes the record's nearest `index.md` as `okf index` would.                                                                                                   |
+| `index-entry-stale`       | The same.                                                                                                                                                      |
+| `index-entry-order`       | The same.                                                                                                                                                      |
+| `issue-links`             | Writes each bare `#N` as `[#N]`, and defines `[#N]: <url>N` once at the end of the record.                                                                     |
+| `link-definitions-sorted` | Sorts the definitions ending the body by label, dropping the blank lines between them; it runs after `issue-links`, so the lines it adds land in order.        |
+| `text-quoted`             | Quotes the value as written, in double quotes, or single ones when it holds a `"`, as Prettier leaves them.                                                    |
+| `trust-quoted`            | The same.                                                                                                                                                      |
+| `source-gone`             | Points the `resource` at the path git renamed the file to with no change, keeping its quotes, and rewrites the old path wherever the entry's `title` names it. |
 
 - **It fixes only what `okf check` reported**, so `okf.rules` and `okf.exclude` decide what it touches.
   - Under `--changed`, it fixes the files the branch changed, the indexes that list them, and the records reported for citing a changed file.
   - It fixes a record with a `T007` finding too, and once the fix is committed the finding stays, since only a re-stamp or a sign-off counts as the record having seen its sources.
   - It stays before the fix is committed, too: an uncommitted fix leaves `generated` and `verified` as they were, so an uncommitted change to the source still counts.
   - An index fix writes the index as `okf index` would, so its other stale lines and its tag index are synced too.
-- **It never edits `generated` or `verified`**, and commits nothing.
-  - Every fix leaves a sign-off holding: a frontmatter or index fix changes no body, and linking an issue is a link repair, which `T006` passes.
+- **It never changes what `generated` or `verified` say**, only how their `by` and `at` are quoted, and commits nothing.
+  - Every fix leaves a sign-off holding: a frontmatter or index fix changes no body, and linking an issue or sorting the link definitions is a link repair, which `T006` passes.
+  - A merge where one side only quoted values keeps the sign-off too, since `okf merge-driver` reads a quoted value as the same value.
+- **It refuses what it can't fix without changing a meaning**, and keeps the finding:
+  - a value that would read as something else quoted, such as `title: 1.0`, which you quote by hand if text was meant;
+  - a value carrying an anchor or a tag;
+  - a label defined twice at the end of the body, or a sort that would move one definition's title past another's, since a title counts as text, so moving it would need a new sign-off.
 - **It moves text as written**, with no YAML round-trip.
   - So a fixed record's diff shows only the fix.
   - Every key is kept, unknown and `x-` keys included.

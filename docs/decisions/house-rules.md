@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Which house rules okf check runs, and how a repo turns them on
-description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks and unlinked issues, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
+description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks, unlinked issues, unquoted values and unsorted link definitions, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules, or its `recommended` preset turns it on; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
 tags:
   - checks
   - config
@@ -18,12 +18,18 @@ sources:
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
+  - id: format-quotes
+    resource: ../../src/frontmatter/format-quotes.ts
+    title: src/frontmatter/format-quotes.ts, the quoting rules' reader and fix
   - id: house-rules
     resource: ../../src/house-rules.ts
     title: src/house-rules.ts, the opt-in house rules
   - id: house-rules-config
     resource: ../../src/house-rules-config.ts
     title: src/house-rules-config.ts, which reads okf.rules
+  - id: house-rules-preset
+    resource: ../../src/house-rules-preset.ts
+    title: src/house-rules-preset.ts, the recommended preset
   - id: index-nearest
     resource: ../../src/index-nearest.ts
     title: src/index-nearest.ts, the one rule for which index lists a path
@@ -39,6 +45,9 @@ sources:
   - id: issue-links
     resource: ../../src/issue-links.ts
     title: src/issue-links.ts, the issue-links rule and its fix
+  - id: link-definitions
+    resource: ../../src/link-definitions.ts
+    title: src/link-definitions.ts, the link-definitions-sorted rule and its fix
   - id: markdown-lines
     resource: ../../src/markdown-lines.ts
     title: src/markdown-lines.ts, a body's lines with code and HTML masked
@@ -57,7 +66,7 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T23:01:36Z" }
 verified: { by: human:jjloneman, at: "2026-12-14T06:05:40Z" }
 ---
@@ -70,7 +79,15 @@ Repos enforce conventions the spec leaves open by hand: tags from one vocabulary
 
 As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with reading `okf.rules` in `src/house-rules-config.ts`[^house-rules-config]), `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules] (since [#220], with its checks in `src/spec-checks.ts`[^spec-checks]), `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), and `src/config.ts`[^config]:
 
-- **Every house rule is off until `okf.rules` names it**, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
+- **Every house rule is off until `okf.rules` names it**, or its `recommended` preset turns it on, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
+- **`okf.rules` can name the `recommended` preset**, as of 2026-12-14 ([#401]), from `src/house-rules-preset.ts`[^house-rules-preset]: `"recommended"` alone, or an object with `"extends": "recommended"` and the repo's own settings on top.
+  - It turns on, each at `error`, every rule whose fix runs safely with no one watching and keeps a sign-off: `tags-sorted`, `sources-sorted`, `tags-layout` with `block`, `key-order` with `type`, `title`, `description`, `resource` and `tags` first, as §4.1's template lists them[^okf-spec], the three index rules, `text-quoted`, `trust-quoted` and `link-definitions-sorted`.
+  - The rules that need a person's judgment or the repo's own option stay off: `tags-vocabulary`, `tags-kebab-case`, `tags-count`, `tags-required`, `source-uncited`, `wikilink` and `issue-links`, which needs the repo's issues URL.
+  - A setting on top wins, as ESLint reads its configs: a level alone keeps the preset's options, `[level, { options }]` replaces them, and `"off"` turns the rule off. An unknown preset is refused, as an unknown rule is.
+  - It's expanded before the rules are read one by one, so every reader of `okf.rules` sees plain settings.
+  - **Rejected:** the preset at `warn`. A warning never fails CI, so a repo adopting it would never learn its records drifted; every rule in it has a fix, so `error` costs one `okf check --fix` run.
+  - **Rejected:** `tags-layout` with `flow`, as §4's examples write tags. The fix writes only block lists.
+  - This repo turns it on, with `issue-links` on top, as of [#401].
 - **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in the `okf` block of `package.json`.
   - **Rejected:** a key per rule at the top of the `okf` block, such as `okf.tagVocabulary`. The block would grow a key for every rule, and nothing would group them.
   - **Rejected:** an object per rule, `{ "level": "warn", "max": 10 }`. ESLint's pair is the shape users already know, and a level alone stays a string.
@@ -82,7 +99,20 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - keys: `key-order` with its `order`, from #47 (see [What okf check --fix fixes, and how it writes](fixes.md));
   - index: `index-entry-missing`, `index-entry-stale` and `index-entry-order`;
   - sources: `source-uncited`, a `sources` entry no footnote cites, and `sources-sorted`, the first entry whose `id` sorts before the one above it, from #150;
-  - links: `wikilink`, a `[[wikilink]]`, which §6.1 says isn't a link[^okf-spec], and `issue-links` with its `url`, an issue cited as `#N` that no link points to, from #168.
+  - links: `wikilink`, a `[[wikilink]]`, which §6.1 says isn't a link[^okf-spec], and `issue-links` with its `url`, an issue cited as `#N` that no link points to, from #168, and `link-definitions-sorted`, from [#401];
+  - quoting: `text-quoted`, an unquoted top-level `title` or `description`, and `trust-quoted`, an unquoted `by` or `at` in `generated` or a `verified` event, from [#401].
+- **`text-quoted` and `trust-quoted` ask for quotes of either kind**, as of 2026-12-14 ([#401]), from `src/frontmatter/format-quotes.ts`[^format-quotes]:
+  - §4 says producers "SHOULD quote values that look like numbers or booleans"[^okf-spec]; read by the YAML 1.2 core schema ([#382]), an unquoted `1.0` or `true` is one, and an unquoted `null`, `~` or nothing is no value at all (§11.2), while a `: ` or ` #` inside a value breaks it. A quoted value always reads as written.
+  - A plain scalar is unquoted; a block scalar and either quote style read as written, and a null or empty value reads as absent, so none is reported.
+  - The fix writes double quotes, or single ones when the text holds a `"` and nothing else needs an escape, the quotes Prettier 3's YAML printer leaves as they are, read from its source on 2026-12-14; every value okf-tools writes quoted goes through the same writer.
+  - **Rejected:** requiring double quotes always, as [#401] first said. Prettier rewrites `"A \"word\""` as `'A "word"'`, tried, so a hook running both would flip it forever.
+  - **Rejected:** requiring exactly the form Prettier's defaults leave. `okf verify` and `okf touch` would have to write it too, and a repo with Prettier's `singleQuote: true` would fight it forever, tried.
+  - **Rejected:** quoting only `description`. `title` carries the same risks.
+  - §4 also says a producer "SHOULD NOT re-serialize values that it did not change"[^okf-spec]: the fix rewrites only the values the rules report, by position, so this is a trade-off a repo takes by turning them on.
+- **`link-definitions-sorted` reads only the definitions that end a body**, as of 2026-12-14 ([#401]), from `src/link-definitions.ts`[^link-definitions]: each whole on one line, unindented, after the body's last other block, with blank lines allowed between them.
+  - Labels sort as CommonMark matches them, ignoring case, a run of digits by its value and the rest by code unit, as `tags-sorted` compares, with no locale, so `[#9]` comes before `[#10]` on every machine.
+  - **Rejected:** `Intl.Collator` or `localeCompare`. The order would follow the machine's ICU data, so two machines could sort the same lines apart.
+  - **Rejected:** sorting footnote definitions too, by label or by first citation. The trivial-edit check reads a footnote's text as content, so moving one fails `T006` on a signed-off record, tried; GitHub numbers footnotes by first citation, so their order never shows.
 - **`sources-sorted` is off by default, like the rest**, though this repo turns it on: some repos list a record's main source first, and that order carries meaning.
   - It compares `id`s by code unit, as `tags-sorted` compares tags, and passes over an entry with no `id`[^spec-readers].
 - **`issue-links` takes the URL an issue's number follows**, such as `https://github.com/jjloneman/okf-tools/issues/`, and has no default, so a repo names its own tracker; this repo turns it on at `error`, after #167's review found a `#160` with no link.
@@ -152,7 +182,9 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#311] — the issue [#312] closed.
 - [#312] — the PR whose reworded `description` left an index line stale, which only review caught.
 - [#314] — this repo turns the three index rules on at `error`.
+- [#382] — frontmatter read by the YAML 1.2 core schema, which is why an unquoted value can read as a number.
 - [#385] — links read without v0.2's fallback, as §6.2 says.
+- [#401] — the `recommended` preset, the quoting rules and `link-definitions-sorted`.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -161,6 +193,12 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [^house-rules]: `src/house-rules.ts`, the opt-in house rules.
 
 [^house-rules-config]: `src/house-rules-config.ts`, which reads `okf.rules`.
+
+[^house-rules-preset]: `src/house-rules-preset.ts`, the `recommended` preset and its expansion.
+
+[^format-quotes]: `src/frontmatter/format-quotes.ts`, the quoting rules' reader and fix.
+
+[^link-definitions]: `src/link-definitions.ts`, the `link-definitions-sorted` rule and its fix.
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
 
@@ -199,4 +237,6 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#311]: https://github.com/jjloneman/okf-tools/issues/311
 [#312]: https://github.com/jjloneman/okf-tools/pull/312
 [#314]: https://github.com/jjloneman/okf-tools/issues/314
+[#382]: https://github.com/jjloneman/okf-tools/issues/382
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
+[#401]: https://github.com/jjloneman/okf-tools/issues/401
