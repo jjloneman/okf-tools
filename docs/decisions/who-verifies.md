@@ -26,8 +26,8 @@ sources:
   - id: options-verify
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:35:37Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
 verified: { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
 ---
 
