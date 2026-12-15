@@ -64,6 +64,7 @@ export function readRenamed(params: {
     hasHead: true,
     history,
     repoRoot: repo.root,
+    shouldCountUncommitted: true,
     unseen,
   });
 

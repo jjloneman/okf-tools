@@ -1,7 +1,7 @@
 /*
  * The records `okf verify` signs off again because a file they cite changed
  * since their last re-stamp or sign-off, found by running `T007` itself, so
- * verify and `okf check` never disagree about which records those are.
+ * verify and `okf check` agree on what each commit to a cited file means.
  *
  * - A sign-off commit counts to `T007` as the record having seen its
  *   sources, so renewing the signer's entry clears the finding once it's
@@ -10,6 +10,10 @@
  * - An uncommitted change to a cited file isn't one: no sign-off commit
  *   clears it, so every run would sign the record off again. Once the file
  *   is committed, the record is signed off again for that commit.
+ *
+ * - So `T007` runs on each cited file as `HEAD` holds it, rather than have
+ *   its finding dropped, since it names only a path's newest change, and an
+ *   uncommitted one would hide a commit under it.
  */
 
 import type { Outcome } from "./outcome.ts";
@@ -20,7 +24,6 @@ import { buildCheckReport } from "./check-engine.ts";
 import { readBundles } from "./check-read.ts";
 import { toPathKey } from "./git.ts";
 import { toTerminalLine } from "./output.ts";
-import { UNCOMMITTED_CHANGE } from "./source-messages.ts";
 import { SOURCE_CHANGED_ADVICE, SOURCE_CHANGED_RULE } from "./source-rules.ts";
 
 /** The records whose cited files changed since they were last seen. */
@@ -135,6 +138,7 @@ function readSourceChanges(context: BundleContext): Outcome<SourceChanges> {
   const read = readBundles({
     context,
     onlyPath: undefined,
+    shouldCountUncommitted: false,
     shouldReadBranch: true,
   });
 
@@ -151,11 +155,7 @@ function readSourceChanges(context: BundleContext): Outcome<SourceChanges> {
   const changes = new Map<string, string[]>();
   const citingPaths = new Set<string>();
 
-  const committed = report.findings.filter(
-    ({ message }) => !message.includes(UNCOMMITTED_CHANGE)
-  );
-
-  for (const { message, path } of committed) {
+  for (const { message, path } of report.findings) {
     const key = toPathKey(path);
     const found = changes.get(key) ?? [];
 

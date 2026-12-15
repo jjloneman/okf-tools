@@ -150,7 +150,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T18:13:53Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-15T18:17:18Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -168,6 +168,8 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T15:52:16Z" }
   - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -422,6 +424,10 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - Before [#366] it was a warning, and `okf touch` was the only way to clear one, so an agent re-stamped every record whose cited file changed, sending its sign-off back to draft with no change to read; [#200] re-stamped 15 records that way, and [#69] 32.
     - **`okf verify` signs such a record off again**, naming each change before it does: a signed-off record `T007` reports counts as needing a sign-off, `--changed` and the prompts add each signed-off record that cites a file the branch changed, and a run that names records reads `T007` only when one of them is already signed off.[^source-changes] The renewal replaces the signer's own `at`, as any renewal does, and keeps `generated` and `status`, so the commit that makes it is a sign-off, which clears the finding once committed.
       - A cited file's uncommitted changes don't count for it, since no sign-off commit clears them, so every run would sign the record off again; once the file is committed, the record is signed off again for that commit.
+        - As of 2026-12-15, `okf verify` and `okf status` run `T007` on each cited file as `HEAD` holds it, so a commit under an uncommitted or staged edit still counts, even when the edit puts the file back as the sign-off saw it, and a reformat, rename or split `T007` skips is still skipped under one ([#445]).[^check-history][^source-changes] A cited path gone from the working tree stays `T008`'s.
+        - **Rejected:** dropping the finding for uncommitted changes, as before [#445]. `T007` names only a path's newest change, so the edit hid the commit under it.
+        - **Rejected:** leaving uncommitted changes out of the list of changes alone, as `okf status` did since [#437]. A reformat or rename isn't recognized in a file with uncommitted changes, so one `T007` skips read as a change.
+        - Under `--changed`, an uncommitted edit still counts as the branch changing the file, as it does for `okf check --changed`, so a record whose cited file changed in a commit the base already has is signed off again once the branch edits that file.
       - A draft the branch didn't touch stays out of `--changed`, as before, so a branch that only changes a cited file never gives a record its first sign-off.
     - Only a sign-off clears it: `okf touch` is for a record whose text changed, and takes no `--reason` since [#366] (see [How okf new and okf touch stamp generated](new-and-touch.md)).
     - **Known limitation:** a record that cites another record is noted again when that record is signed off, since the sign-off is a commit to the cited file; signing it off again is the answer, as for any other change. None of this repo's records cite a record.
@@ -510,6 +516,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#435] — following a record's history past a stub.
 - [#448] — following a record moved and edited in one commit, which `okf diff` read as unchanged.
 - [#436] — a footnote that follows its source through a split or a rename, read by `T006` as link repair.
+- [#445] — a commit to a cited file signed off again under an uncommitted edit.
+- [#437] — `okf status` listing as `renew` what `okf verify` signs off again.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
@@ -644,7 +652,9 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#434]: https://github.com/jjloneman/okf-tools/issues/434
 [#435]: https://github.com/jjloneman/okf-tools/issues/435
 [#436]: https://github.com/jjloneman/okf-tools/issues/436
+[#437]: https://github.com/jjloneman/okf-tools/issues/437
 [#439]: https://github.com/jjloneman/okf-tools/issues/439
+[#445]: https://github.com/jjloneman/okf-tools/issues/445
 [#448]: https://github.com/jjloneman/okf-tools/issues/448
 [#451]: https://github.com/jjloneman/okf-tools/issues/451
 [#456]: https://github.com/jjloneman/okf-tools/pull/456

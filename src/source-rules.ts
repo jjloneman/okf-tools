@@ -196,6 +196,8 @@ export function readStamp(text: string | undefined): RecordStamp | undefined {
  * - Uncommitted changes count unless the record has an uncommitted re-stamp
  *   or sign-off too; an uncommitted edit that is neither, such as an
  *   `okf format` fix, is judged as its commit will be, so it hides nothing.
+ *   `okf verify` and `okf status` leave them out, as `readBundles` says, and
+ *   judge the file as `HEAD` holds it.
  *
  * - A JavaScript or TypeScript file that, with no uncommitted changes,
  *   differs from what the record's newest re-stamp or sign-off held only in

@@ -58,7 +58,8 @@ export type ExactRename = {
 /** `HEAD`'s commit, and what changed from it to the working tree. */
 export type HeadChanges = {
   /**
-   * What changed from `HEAD` to the working tree.
+   * What changed from `HEAD` to the working tree, or nothing where files are
+   * judged as `HEAD` holds them, as `readHeadAlone` reads it.
    *
    * @example `{ renames: [], touched: new Set(["src/a.ts"]) }`
    */
@@ -346,6 +347,24 @@ export function listSimilarRenames(params: {
   }
 
   return { isOk: true, value: renames };
+}
+
+/**
+ * Read `HEAD`'s commit with nothing changed since it, for judging files as
+ * `HEAD` holds them, whatever the working tree does.
+ */
+export function readHeadAlone(repoRoot: string): Outcome<HeadChanges> {
+  const head = readHeadCommit(repoRoot);
+
+  return head.isOk
+    ? {
+        isOk: true,
+        value: {
+          changes: { renames: [], touched: new Set() },
+          head: head.value,
+        },
+      }
+    : head;
 }
 
 /**
