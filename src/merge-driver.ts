@@ -19,6 +19,10 @@
  *   value quoted on one side only, as `okf format` quotes it, the order of
  *   the keys and a YAML comment in the frontmatter are formatting.
  *
+ * - When one side moved the record and left a stub, as `okf mv --stub` does,
+ *   it writes git's own merge, clean or not, and exits `1`, since the other
+ *   side's change belongs at the new path.
+ *
  * - Anything else, a file it can't read as a record included, gets git's
  *   own merge with its markers, and exits `1`, so git stops the merge.
  *
@@ -48,9 +52,12 @@ import { FRONTMATTER_KEYS } from "./frontmatter/shared.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { TRUST_TIERS } from "./frontmatter/types.ts";
 import { type MergedFile, mergeFile } from "./git.ts";
+import { decodePath } from "./markdown.ts";
+import { readStubTarget } from "./mv-stub.ts";
 import { describeError, type Output, toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
 import { isTrivialRecordEdit } from "./trivial-edit.ts";
+import { readBody } from "./trust-rules.ts";
 import { readPackageVersion } from "./version.ts";
 
 /**
@@ -102,7 +109,7 @@ type MergeParams = {
 /** What the driver writes over the current side's file, and says about it. */
 type MergePlan = {
   /**
-   * The exit code: `0` for a clean merge, `1` when it left markers.
+   * The exit code: `0` for a clean merge, `1` for one a person finishes.
    *
    * @example 0
    */
@@ -128,8 +135,8 @@ type MergePlan = {
  * current side's file, git's `%A`.
  *
  * - Exits `0` for a clean merge, re-stamped as changed when it needs a new
- *   sign-off, and `1` when it left conflict markers, or couldn't merge at
- *   all, which git reads as a conflict too.
+ *   sign-off, and `1` when it left conflict markers, found a stub on one
+ *   side, or couldn't merge at all, which git reads as a conflict too.
  */
 export function runMergeDriver(params: {
   /** Where git ran the driver, which its paths are from. @example "/repo" */
@@ -199,6 +206,23 @@ export function runMergeDriver(params: {
   }
 
   return plan.code;
+}
+
+/**
+ * Find where the record went when exactly one side moved it and left a stub
+ * here; when both did, git merges the two stubs like any file.
+ *
+ * @returns the stub's `superseded_by`, or `undefined` for any other merge.
+ */
+function findStubbedMove(inputs: MergeInputs): string | undefined {
+  const base = inputs.base.toString("utf8");
+  const [ours, theirs] = [inputs.ours, inputs.theirs].map((side) =>
+    readNewStub({ base, side: side.toString("utf8") })
+  );
+
+  return ours === undefined || theirs === undefined
+    ? (ours ?? theirs)
+    : undefined;
 }
 
 /**
@@ -449,6 +473,9 @@ function planCleanMerge(params: {
  * Plan what to write: git's clean merge, re-stamped when it needs a new
  * sign-off, or on a conflict, the stamp merge or git's markers.
  *
+ * - A stub on one side exits `1` whichever git's merge is, and a clean one
+ *   has no markers, so its note never says it left any.
+ *
  * - Anything thrown while planning, such as a scratch folder that can't be
  *   made, keeps git's merge, so git's own result is never lost, and exits
  *   `1`, since a clean merge it couldn't judge may need a new sign-off.
@@ -466,6 +493,16 @@ function planMerge(params: {
   const { merge, merged, name } = params;
 
   try {
+    const target = findStubbedMove(merge.inputs);
+
+    if (target !== undefined) {
+      return {
+        code: EXIT_CODES.failure,
+        note: `Stopped the merge of ${name}: one side moved the record to ${toTerminalLine(decodePath(target))} in its bundle, and left a stub here. Keep the stub, and make the other side's change at the new path.`,
+        text: merged.merged,
+      };
+    }
+
     return merged.conflicts === 0
       ? planCleanMerge({ inputs: merge.inputs, merged, name })
       : planStampMerge({ merge, merged, name });
@@ -510,6 +547,30 @@ function planStampMerge(params: {
       : `Merged ${name}, whose only conflict was its sign-off stamps, keeping both sides' sign-offs, since both sides hold the same text.`,
     text: Buffer.from(stamped.value.text, "utf8"),
   };
+}
+
+/**
+ * Read where a side's stub says the record went, when that side put the stub
+ * in the record's place.
+ *
+ * - A record retired in place, with no body of its own, reads as a stub too,
+ *   so one whose `description` is still the ancestor's isn't one, and
+ *   neither is a stub the ancestor already was.
+ */
+function readNewStub(params: {
+  /** The common ancestor's text. @example `"---\ntype: Decision\n---\n"` */
+  base: string;
+
+  /** The side's text. @example `"---\nstatus: deprecated\n---\n"` */
+  side: string;
+}): string | undefined {
+  const { base, side } = params;
+  const describe = (text: string): string | undefined =>
+    readRecordSummary({ text, verifiedBy: ANY_SIGNER })?.description;
+
+  return readBody(base).trim() === "" && describe(base) === describe(side)
+    ? undefined
+    : readStubTarget(side);
 }
 
 /**

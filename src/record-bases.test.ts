@@ -163,6 +163,37 @@ describe("readSignedBases", () => {
     expect(files.map(({ baseText }) => baseText)).toStrictEqual([undefined]);
   });
 
+  test.each([
+    {
+      description: "never signed off",
+      stub: "---\ntype: Decision\nstatus: deprecated\n---\n",
+    },
+    {
+      description: "signed off since",
+      stub: signed({ at: "2026-11-01T00:00:00Z", body: "\n" }),
+    },
+  ])(
+    "gives a moved record with no body its base past a stub $description",
+    ({ stub }) => {
+      // Given - a signed-off record with no body, moved, then given one,
+      // with a file that has no body either left where it was
+      const before = signed({ body: "\n" });
+      const baseCommit = commitBase({ "kb/a.md": before });
+
+      repo.write("kb/a.md", stub);
+      repo.write("kb/b.md", signed({ body: "\nA new claim.\n" }));
+
+      // When - reading its signed base
+      const { files } = readBases({
+        baseCommit,
+        files: [readFile({ filePath: "kb/b.md" })],
+      });
+
+      // Then - the record at its old path, though the body there is the same
+      expect(files.map(({ baseText }) => baseText)).toStrictEqual([before]);
+    }
+  );
+
   test("keeps a record's own copy when no base record holds its sign-off", () => {
     // Given - a record signed off on the branch, one whose sign-off is
     // another actor's at a shared time, and one whose base copy settles it

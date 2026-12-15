@@ -30,6 +30,14 @@ export type MvOptions = {
   isDryRun: boolean;
 
   /**
+   * Whether `--stub` asked to leave a deprecated record at the old path,
+   * naming the new one.
+   *
+   * @example false
+   */
+  shouldStub: boolean;
+
+  /**
    * Where to move it, relative to where the command was run: a new record
    * path, or a folder that keeps its file name.
    *
@@ -57,10 +65,19 @@ export const MV_USAGE = `usage: okf mv <record> <to> [options]
 - It lists links to the record from files outside the bundles, such as a
   README, for you to fix.
 
+- With \`--stub\`, it leaves a short deprecated record at the old path,
+  whose \`superseded_by\` names the new one, so those links keep working.
+
+  - Use it for a record something outside the repo may link to.
+
+  - It stages the stub when git tracks the record.
+
 - It writes nothing when any file refuses, never adds or changes
   \`verified\`, and commits nothing.
 
 options:
+  --stub           leave a deprecated record at the old path that names the
+                   new one
   --dry-run        print each edit as a diff, and write nothing
   --bundle <dir>   a bundle directory the record is in; repeat for more
                    (default: \`okf.bundles\` in package.json)
@@ -71,6 +88,7 @@ const MV_FLAGS = {
   bundle: { multiple: true, type: "string" },
   "dry-run": { type: "boolean" },
   help: { short: "h", type: "boolean" },
+  stub: { type: "boolean" },
 } as const satisfies CommandFlags;
 
 /** Read `okf mv`'s command line into options, or say why it can't run. */
@@ -101,6 +119,7 @@ export function parseMvArgs(args: readonly string[]): ParsedArgs<MvOptions> {
           bundles,
           from,
           isDryRun: values["dry-run"] === true,
+          shouldStub: values.stub === true,
           to,
         },
       }

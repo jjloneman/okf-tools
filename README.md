@@ -393,6 +393,7 @@ pnpm exec okf diff docs/decisions/package-promise.md
   - A move with a change, or one in a merge, isn't followed, so the commit that moved it counts as the sign-off, and the diff starts there.
   - Nor is an uncommitted `git mv` with an edit on top, so it prints the whole record.
   - When git can't pair the old path with the new one, such as when it tracks another file at the old path, it says so and prints the whole record.
+  - A record moved with `okf mv --stub` isn't followed either, since the stub is a file at its old path: once the move is committed, that commit counts as the sign-off, and the diff says the record is unchanged.
 - **When no commit shows what was signed, it says so and prints the whole record:**
   - a sign-off made by hand and not committed;
   - or one committed in a record generated again after it, such as a sign-off restored by hand after a regeneration.
@@ -669,6 +670,9 @@ pnpm okf deprecate docs/decisions/caching.md --by claude-code/2.1.316 \
 ```sh
 # Rename a record, or move it to another folder of its bundle
 pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md
+
+# The same, leaving a short deprecated record at the old path
+pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md --stub
 ```
 
 - **Renaming a record by hand breaks every relative link to it**, its line in its `index.md`, and any `superseded_by` naming it.
@@ -684,6 +688,16 @@ pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md
   - Links in code are left alone.
 - **It syncs the index line**: the index that listed the record drops its line and the one that now lists it adds one, as `okf index` would.
 - **It lists the links to the record from outside the bundles**, such as in a README, by file and line, for you to fix.
+- **With `--stub`, it leaves a short deprecated record at the old path**, as OKF v0.3 §5.4 suggests, so those links keep working.
+  - Use it for a record something outside the repo may link to.
+  - The stub's `superseded_by` names the new path, and follows the record when it moves again.
+  - It has the record's `type`, its title with ` (moved)` after it, and no body, tags or sign-off.
+  - Its index line goes in the index that lists the old path, in that index's first list.
+  - It's staged when git tracks the record, so a commit of the move holds it.
+  - It's refused when git ignores the old path, since a clone would never get the stub.
+  - To move the record back, delete the stub first, since `okf mv` refuses a destination that exists.
+  - A repo that turns on `tags-required` or `tags-count` fails the stub until you add a tag.
+  - A notice that a file the record cites changed before the move (`T007`) goes away once the move is committed, so verify the record before you move it.
 - **It keeps every record's `generated` and `status`**, the moved record's included, so a signed-off record stays signed off.
   - A rewritten link is a link repair, which OKF v0.3 §5.2 says doesn't change `generated.at`, and `okf check` passes it (see [Trust rules](#-trust-rules)).
 - **It refuses**, writing nothing:
@@ -692,12 +706,13 @@ pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md
   - a bundle declared before OKF v0.3, where a bare link may name a file from the bundle root: run `okf migrate` first;
   - a file whose rewrite it can't make safely, such as a path field in a block scalar or frontmatter with a YAML anchor.
 - **It never adds or changes `verified`, and never commits.**
-  - When a write fails, it writes the files back and moves the record back.
+  - When a write fails, it writes the files back, removes any stub, and moves the record back.
 - With `--dry-run`, it prints each edit as a diff, and writes nothing.
 - Exit codes: `0` worked, `1` failed.
 
 | Flag             | Does                                                                 |
 | ---------------- | -------------------------------------------------------------------- |
+| `--stub`         | Leave a deprecated record at the old path that names the new one.    |
 | `--dry-run`      | Print each edit as a diff, and write nothing.                        |
 | `--bundle <dir>` | A bundle the record is in, relative to where you run it; repeatable. |
 | `--help`, `-h`   | Print the usage.                                                     |
@@ -744,6 +759,9 @@ docs/decisions/**/*.md merge=okf
     - a `stable` record goes back to `status: draft`;
     - `x-okf-restamp-reason` says a merge combined two versions, which `okf check` quotes.
   - Neither side signed off the merged text, so it shows as changed until it's signed off again.
+- **When one side moved the record with `okf mv --stub`, it stops the merge**, and its note names the new path.
+  - The other side's sign-off or edit belongs to the record there, not to the stub.
+  - Keep the stub, then make the other side's change at the new path.
 - **Anything else gets git's own merge, markers and all**, and stops the merge:
   - a conflict in the body or any other field;
   - a file with no frontmatter or that isn't UTF-8 text;
@@ -765,7 +783,7 @@ docs/decisions/**/*.md merge=okf
   - On a git that doesn't fill them, drop those three flags, and the markers say `base`, `ours` and `theirs`.
   - Each flag takes its value after `=`, so a label that starts with `-`, such as a patch's subject in `git am -3`, still reads as one.
 - **It needs a git whose `merge-file` takes `--diff-algorithm`**, as git 2.56 does.
-- Exit codes: `0` merged cleanly, `1` left conflict markers, or a merge it couldn't re-stamp, or couldn't merge, which git reads as a conflict.
+- Exit codes: `0` merged cleanly, `1` left conflict markers, found a stub on one side, left a merge it couldn't re-stamp, or couldn't merge, which git reads as a conflict.
 
 | Flag                     | Does                                                     |
 | ------------------------ | -------------------------------------------------------- |
