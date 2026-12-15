@@ -1,4 +1,4 @@
-import { linkSync } from "node:fs";
+import { existsSync, linkSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -21,6 +21,12 @@ const COMPOSED = "café.md";
 
 /** The same name decomposed (NFD), as some tools write it. */
 const DECOMPOSED = "café.md";
+
+/** A new name for the record, composed (NFC). */
+const NEW_COMPOSED = "crème.md";
+
+/** The same new name decomposed (NFD), as a path typed decomposed. */
+const NEW_DECOMPOSED = "crème.md";
 
 /** The record that moves, from the repo root, composed. */
 const FROM = `docs/decisions/${COMPOSED}`;
@@ -126,6 +132,81 @@ describe("runMv", () => {
         );
       });
 
+      test("plans an untracked record stored decomposed once", () => {
+        // Given - the record untracked, stored decomposed, linking itself,
+        // which git lists composed, and a subfolder with an index of its own
+        writeBundle(DECOMPOSED);
+
+        repo.write(
+          `docs/decisions/${DECOMPOSED}`,
+          `${RECORD}\nSee [this](${COMPOSED}) and [B](b.md).\n`
+        );
+
+        repo.write("docs/decisions/sub/index.md", "# Sub\n");
+
+        // When - moving it into the subfolder
+        const code = mv("docs/decisions/sub/café.md");
+
+        // Then - nothing is left at the old path, each file is rewritten
+        // once, and the new index lists the record
+        expect(code).toBe(EXIT_CODES.ok);
+        expect(errors).toStrictEqual([]);
+        expect(existsSync(path.join(repo.root, FROM))).toBe(false);
+
+        expect(
+          infos.filter((line) => line.startsWith("Rewrote "))
+        ).toStrictEqual([
+          "Rewrote docs/decisions/b.md.",
+          "Rewrote docs/decisions/index.md.",
+          "Rewrote docs/decisions/sub/index.md.",
+          `Rewrote docs/decisions/sub/${COMPOSED}.`,
+        ]);
+
+        expect(repo.read("docs/decisions/sub/index.md")).toBe(
+          "# Sub\n\n- [Café](café.md) - About Café.\n"
+        );
+
+        expect(repo.read("docs/decisions/b.md")).toBe(
+          REFERRER.replace(DECOMPOSED, "sub/café.md")
+        );
+      });
+
+      test("refuses a <to> spelling the record itself in the other form", () => {
+        // Given - the record stored decomposed
+        writeBundle(DECOMPOSED);
+
+        // When - moving it to its own name, typed decomposed
+        const code = mv(`docs/decisions/${DECOMPOSED}`);
+
+        // Then - it's already there, and nothing moves
+        expect(code).toBe(EXIT_CODES.failure);
+
+        expect(errors).toStrictEqual([
+          `docs/decisions/${DECOMPOSED} is already there.`,
+          "Nothing was written.",
+        ]);
+
+        expect(repo.read("docs/decisions/b.md")).toBe(REFERRER);
+      });
+
+      test("refuses a rename only in case across Unicode forms", () => {
+        // Given - the record stored decomposed, where git lists names
+        // composed
+        writeBundle(DECOMPOSED);
+        repo.git("config", "core.precomposeUnicode", "true");
+
+        // When - renaming it only in case, typed decomposed
+        const code = mv("docs/decisions/Cafe\u0301.md");
+
+        // Then - git mv by hand, and nothing moves
+        expect(code).toBe(EXIT_CODES.failure);
+
+        expect(errors).toStrictEqual([
+          `docs/decisions/Cafe\u0301.md differs from docs/decisions/${DECOMPOSED} only in case; rename it with git mv by hand.`,
+          "Nothing was written.",
+        ]);
+      });
+
       test("drops the old index's line when the record changes index", () => {
         // Given - the record listed decomposed, with no note, and a
         // subfolder with an index of its own
@@ -159,6 +240,70 @@ describe("runMv", () => {
     }
   );
 
+  describe("a <to> typed decomposed", () => {
+    test.each([
+      {
+        description: "spells it composed where git lists names composed",
+        expected: NEW_COMPOSED,
+        precompose: "true",
+      },
+      {
+        description: "keeps it as typed where git lists names as the disk does",
+        expected: NEW_DECOMPOSED,
+        precompose: "false",
+      },
+    ])("$description", ({ expected, precompose }) => {
+      // Given - the record committed, linked composed, as a disk that
+      // keeps the forms apart finds it, and git's precompose setting
+      writeBundle(COMPOSED);
+      repo.write("docs/decisions/b.md", REFERRER.replace(DECOMPOSED, COMPOSED));
+
+      repo.write(
+        "docs/decisions/index.md",
+        INDEX.replace(DECOMPOSED, COMPOSED)
+      );
+
+      repo.commitAll("add records");
+      repo.git("config", "core.precomposeUnicode", precompose);
+
+      // When - renaming it to a name typed decomposed
+      const code = mv(`docs/decisions/${NEW_DECOMPOSED}`);
+
+      // Then - each link, and the path git stages, in that spelling
+      expect(code).toBe(EXIT_CODES.ok);
+
+      expect(repo.read("docs/decisions/b.md")).toBe(
+        REFERRER.replace(DECOMPOSED, expected)
+      );
+
+      expect(repo.read("docs/decisions/index.md")).toContain(
+        `- [Café](${expected}) - About Café.\n`
+      );
+
+      expect(
+        repo.git("diff", "--cached", "--name-only", "-z").split("\0")
+      ).toContain(`docs/decisions/${expected}`);
+    });
+
+    test("names a taken <to> by the relative path typed", () => {
+      // Given - the new name taken, where git lists names composed
+      writeBundle(COMPOSED);
+      repo.write(`docs/decisions/${NEW_COMPOSED}`, RECORD);
+      repo.git("config", "core.precomposeUnicode", "true");
+
+      // When - renaming the record to it, typed decomposed
+      const code = mv(`docs/decisions/${NEW_DECOMPOSED}`);
+
+      // Then - the refusal names it from the repo root, not the disk's root
+      expect(code).toBe(EXIT_CODES.failure);
+
+      expect(errors).toStrictEqual([
+        `docs/decisions/${NEW_COMPOSED} already exists.`,
+        "Nothing was written.",
+      ]);
+    });
+  });
+
   describe.skipIf(DISK_SPELLING.isNormalizationInsensitive)(
     "a link spelling the record in another Unicode form, which Linux keeps apart",
     () => {
@@ -183,6 +328,23 @@ describe("runMv", () => {
         expect(repo.read("docs/decisions/index.md")).toContain(
           "- [Café](crème.md) - About Café.\n"
         );
+      });
+
+      test("renames the record to its own name in the other form", () => {
+        // Given - the record stored composed, where git lists names as the
+        // disk spells them
+        writeBundle(COMPOSED);
+        repo.commitAll("add records");
+        repo.git("config", "core.precomposeUnicode", "false");
+
+        // When - renaming it to the same name, decomposed
+        const code = mv(`docs/decisions/${DECOMPOSED}`);
+
+        // Then - it moves, as to any other name
+        expect(code).toBe(EXIT_CODES.ok);
+        expect(errors).toStrictEqual([]);
+        expect(existsSync(path.join(repo.root, FROM))).toBe(false);
+        expect(repo.read(`docs/decisions/${DECOMPOSED}`)).toBe(RECORD);
       });
 
       test("rewrites a link to a hard link of the record", () => {
