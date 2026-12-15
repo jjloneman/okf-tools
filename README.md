@@ -418,6 +418,10 @@ pnpm okf status
     - a sign-off ahead of the clock, or one whose time can't be read, counts too;
   - **Draft:** `status: draft`, with no sign-off it has changed since;
   - **Never signed off:** no `verified` entry from the signer, and not a draft;
+  - **Cited file changed since sign-off:** signed off and unchanged, but a file it cites in `sources` changed in a commit since, as `okf check`'s `T007` notes, so it needs signing off again with `okf verify`;
+    - its line names the files, and so does a draft's when the same holds for it;
+    - an uncommitted change doesn't count, as it doesn't for `okf verify`;
+    - in a shallow clone, or when git can't read a file's history, it can't tell, and says why on stderr;
   - **Stale:** signed off and unchanged, but past its [`stale_after`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#55-lifecycle-stale_after), the instant OKF says it goes stale;
     - a `stale_after` that can't be read as a time counts too, since OKF never reads one as fresh, and its line says so, in any group;
   - **Settled:** signed off, unchanged, and not stale.
@@ -425,6 +429,7 @@ pnpm okf status
   - Any other, such as one with no offset or a space before the time, can't be read, as `okf check`'s `W101` warns.
   - A record whose `generated.at` can't be read has no generation time to compare, so any sign-off it has still counts, and it never lists as changed, even after a regeneration: `okf touch` stamps it again, after which it reads as changed until it's signed off.
 - **The signer is `okf.verifiedBy`**, or `--by`, as for `okf verify`: another actor's sign-off doesn't count.
+  - The one exception is a cited file's change: `T007` counts it as seen once anyone re-stamps or signs off the record after it, as `okf verify` does.
 - **It writes nothing**, and exits `0` whatever it finds: it reports, it doesn't judge.
   - Only a usage error, a config it can't use, a named path that isn't a record, or a bundle it can't list exits `1`.
 - **It reports a record `okf verify` would refuse to edit**, such as one in a layout the edits don't take, or one generated ahead of the clock, since reading it is enough.
@@ -443,6 +448,7 @@ pnpm okf status
 | `--help`, `-h`      | Print the usage.                                                                           |
 
 - **Filters add up:** `--changed --stale` lists the records that match either.
+- **No filter picks out a `renew` record:** `--changed` means the record itself changed since its sign-off.
 - **`okf status --changed` is not `okf verify --changed`:** status means changed since the sign-off, and verify means changed on the branch.
 
 ### 🧾 JSON
@@ -453,6 +459,7 @@ pnpm okf status
 {
   "records": [
     {
+      "changedSources": [],
       "generatedAt": "2026-10-05T09:00:00Z",
       "group": "changed",
       "isStale": false,
@@ -467,7 +474,8 @@ pnpm okf status
       "verifiedAt": "2026-10-02T13:30:00Z"
     }
   ],
-  "schemaVersion": 2,
+  "renewalFailures": [],
+  "schemaVersion": 3,
   "skipped": [{ "path": "docs/decisions/broken.md", "reason": "…" }],
   "verifiedBy": "human:jjloneman"
 }
@@ -475,8 +483,11 @@ pnpm okf status
 
 - **`records`** holds the records listed, after any filters, in the order the bundles list them.
   - `path` is from the repo root.
-- **`group`** is one of `changed`, `draft`, `unverified` (never signed off), `stale`, or `settled`.
-- **`state`** is where the record stands with the signer's sign-off: `changed`, `unverified`, or `verified`, as `getRecordState` judges it, except that a `verified.at` ahead of the clock counts as `changed`, as it does for `okf verify`.
+- **`group`** is one of `changed`, `draft`, `unverified` (never signed off), `renew` (a cited file changed since the sign-off), `stale`, or `settled`.
+- **`state`** is where the record stands with the signer's sign-off: `changed`, `unverified`, `verified`, or `renew`, as `getRecordState` judges it, except that a `verified.at` ahead of the clock counts as `changed`, as it does for `okf verify`, and a current sign-off that a cited file changed since is `renew`, whatever the group, so a draft can be `renew` too.
+- **`changedSources`** lists the files a `renew` record cites that changed since, from the repo root, and is empty for any other.
+- **`renewalFailures`** lists why some records couldn't be judged for `renew`, such as a shallow clone or a history git couldn't read, and is empty when every record git lists was; a record in a file git ignores is never judged.
+  - `schemaVersion` 3 added both, and the `renew` state and group.
 - **`isStale`** is whether the record is past its `staleAfter`, or its `stale_after` can't be read, whatever its group.
 - **`isStaleAfterMalformed`** is whether its `stale_after` is there but can't be read as a time: text in no form OKF v0.3 allows, or a list or mapping, which leaves `staleAfter` `null`.
   - `schemaVersion` 2 added it.
@@ -1676,7 +1687,7 @@ import {
 
 - **A summary's `staleAfter` is the record's `stale_after` as written, or `undefined`.**
   - Its `description` is the record's `description`, and its `tags` the record's tags, each once, whatever the list's layout.
-- **`StatusReport`**, with `StatusRecord`, `StatusGroup`, and `StatusSkipped`, types what `okf status --format json` prints.
+- **`StatusReport`**, with `StatusRecord`, `StatusGroup`, `StatusSkipped`, and `StatusState`, types what `okf status --format json` prints.
 - **`TagsReport`**, with `TagCount` and `TagsSkipped`, types what `okf tags --format json` prints.
 
 - **`run` is the CLI itself**, for calling it in-process.

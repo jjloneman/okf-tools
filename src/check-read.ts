@@ -30,6 +30,7 @@ import {
   listHeldIndexes,
 } from "./index-nearest.ts";
 import { describeError } from "./output.ts";
+import { readSignedBases } from "./record-bases.ts";
 import { findOwningBundle, isHeldFile, matchExcluded } from "./repo-paths.ts";
 import { listBundleChanges, readRecordText } from "./repo.ts";
 import { readSourcePaths } from "./source-rules.ts";
@@ -86,7 +87,9 @@ export type ReadBundles = {
  * changed.
  *
  * - A changed file is also read as the branch's merge base holds it, or
- *   `HEAD` when there's no base to diff against.
+ *   `HEAD` when there's no base to diff against. When its own copy doesn't
+ *   settle whether its sign-off covers its body, `readSignedBases` looks for
+ *   the base record the sign-off came from, and skips it when git can't.
  *
  * - Under `onlyPath`, only that file's cited paths have their history read,
  *   and only it is read as the base holds it, so the source rules, the
@@ -117,7 +120,8 @@ export function readBundles(params: {
   const { bundleDirs, excludeGlobs, repoRoot } = context;
   const isExcluded = matchExcluded(excludeGlobs);
   const doesExist = makeExactProbe(repoRoot);
-  const files: CheckedFile[] = [];
+  const read: CheckedFile[] = [];
+  const comparedPaths = new Set<string>();
   const history = new Map<string, readonly FileChange[]>();
   const readChanges = (filePath: string): readonly FileChange[] =>
     history.get(filePath) ?? [];
@@ -168,12 +172,14 @@ export function readBundles(params: {
     }
 
     const key = toPathKey(filePath);
+    const comparedAt =
+      changedKeys.has(key) && (onlyKey === undefined || key === onlyKey)
+        ? baseCommit
+        : undefined;
     const baseText: Outcome<string | undefined> =
-      baseCommit === undefined ||
-      !changedKeys.has(key) ||
-      (onlyKey !== undefined && key !== onlyKey)
+      comparedAt === undefined
         ? { isOk: true, value: undefined }
-        : readTextAt({ filePath, ref: baseCommit, repoRoot });
+        : readTextAt({ filePath, ref: comparedAt, repoRoot });
 
     if (!baseText.isOk) {
       skipped.push({ path: filePath, reason: baseText.reason });
@@ -181,8 +187,12 @@ export function readBundles(params: {
       continue;
     }
 
+    if (comparedAt !== undefined) {
+      comparedPaths.add(filePath);
+    }
+
     try {
-      files.push(
+      read.push(
         readCheckedFile({
           baseText: baseText.value,
           bundleDir,
@@ -201,6 +211,14 @@ export function readBundles(params: {
       });
     }
   }
+
+  const signed =
+    baseCommit === undefined
+      ? { files: read, skipped: [] }
+      : readSignedBases({ baseCommit, comparedPaths, files: read, repoRoot });
+  const { files } = signed;
+
+  skipped.push(...signed.skipped);
 
   const cited = files
     .filter(

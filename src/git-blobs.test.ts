@@ -3,7 +3,11 @@ import { describe, expect, test } from "vitest";
 
 import { useTestRepo } from "#test/repo";
 
-import { readCommittedText, readTextsAt } from "./git-blobs.ts";
+import {
+  listFilesHolding,
+  readCommittedText,
+  readTextsAt,
+} from "./git-blobs.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -120,6 +124,88 @@ describe("readTextsAt", () => {
     expect(texts).toStrictEqual({
       isOk: false,
       reason: expect.stringContaining("ENOENT") as unknown,
+    });
+  });
+});
+
+describe("listFilesHolding", () => {
+  test("lists the Markdown files a commit holds with any of the strings", () => {
+    // Given - files holding the strings on a commit, a text file and an
+    // uncommitted record holding one too, and a record holding neither
+    repo.write("kb/a.md", "at: 2026-10-02T13:30:00Z\n");
+    repo.write("docs/b.md", "at: 2026-10-03T13:30:00Z\n");
+    repo.write("kb/c.md", "at: 2026-10-04T13:30:00Z\n");
+    repo.write("notes.txt", "at: 2026-10-02T13:30:00Z\n");
+    repo.commitAll("add them");
+    const commit = repo.git("rev-parse", "HEAD").trim();
+
+    repo.write("kb/d.md", "at: 2026-10-02T13:30:00Z\n");
+
+    // When - listing the files holding two of the times
+    const listed = listFilesHolding({
+      commit,
+      repoRoot: repo.root,
+      texts: ["2026-10-02T13:30:00Z", "2026-10-03T13:30:00Z"],
+    });
+
+    // Then - the committed Markdown files holding them, wherever they are
+    expect(listed).toStrictEqual({
+      isOk: true,
+      value: ["docs/b.md", "kb/a.md"],
+    });
+  });
+
+  test("lists a file .gitattributes marks -diff, as git reads a binary one", () => {
+    // Given - a repo whose Markdown is kept out of diffs
+    repo.write(".gitattributes", "*.md -diff\n");
+    repo.write("kb/a.md", "at: 2026-10-02T13:30:00Z\n");
+    repo.commitAll("add it");
+
+    // When - listing the files holding its time
+    const listed = listFilesHolding({
+      commit: repo.git("rev-parse", "HEAD").trim(),
+      repoRoot: repo.root,
+      texts: ["2026-10-02T13:30:00Z"],
+    });
+
+    // Then - the record all the same
+    expect(listed).toStrictEqual({ isOk: true, value: ["kb/a.md"] });
+  });
+
+  test("lists none when no file holds them", () => {
+    // Given - a commit with one record
+    repo.write("kb/a.md", "at: 2026-10-02T13:30:00Z\n");
+    repo.commitAll("add it");
+
+    // When - listing the files holding another time
+    const listed = listFilesHolding({
+      commit: repo.git("rev-parse", "HEAD").trim(),
+      repoRoot: repo.root,
+      texts: ["2026-10-09T13:30:00Z"],
+    });
+
+    // Then - none
+    expect(listed).toStrictEqual({ isOk: true, value: [] });
+  });
+
+  test("says why git couldn't search", () => {
+    // Given - a commit git doesn't have
+    repo.write("kb/a.md", "a\n");
+    repo.commitAll("add it");
+
+    // When - searching it
+    const listed = listFilesHolding({
+      commit: "0".repeat(40),
+      repoRoot: repo.root,
+      texts: ["a"],
+    });
+
+    // Then - why
+    expect(listed).toStrictEqual({
+      isOk: false,
+      reason: expect.stringMatching(
+        /^Couldn't search the files at 0{40}: /u
+      ) as unknown,
     });
   });
 });

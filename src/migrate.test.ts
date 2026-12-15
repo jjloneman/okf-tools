@@ -7,10 +7,11 @@ import { useOutput } from "#test/output";
 import { record, useTestRepo, VERIFIED_BY } from "#test/repo";
 
 import type { RunContext } from "./run-context.ts";
+import type { StatusReport } from "./status.ts";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { type MigrateMode, runMigrate } from "./migrate.ts";
-import { runStatus, type StatusReport } from "./status.ts";
+import { runStatus } from "./status-run.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();

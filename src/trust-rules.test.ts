@@ -555,6 +555,16 @@ describe("T006 unstamped-change", () => {
     ]);
   });
 
+  test("passes a body changed since a base copy whose frontmatter doesn't parse", () => {
+    // Given - a base copy whose frontmatter is broken YAML
+    const base = "---\ntype: [\n---\n\nThe old body.\n";
+
+    // When/Then - no sign-off the base held, so nothing to report
+    expect(
+      findHits({ baseText: base, code: "T006", text: edited })
+    ).toStrictEqual([]);
+  });
+
   test("fails a sign-off the base holds with its accent typed another way", () => {
     // Given - the base's sign-off decomposed, the head's composed
     const decomposed = `human:Jose${String.fromCodePoint(0x3_01)}`;

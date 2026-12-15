@@ -65,8 +65,9 @@ export const STATUS_FORMATS = ["json", "text"] as const;
 export const STATUS_USAGE = `usage: okf status [options] [<record>...]
 
 Lists every record's trust state: changed since its sign-off, draft, never
-signed off, stale, or settled. It writes nothing, and exits 0 whatever it
-finds. Name records to list only those.
+signed off, a cited file changed since its sign-off, stale, or settled. It
+writes nothing, and exits 0 whatever it finds. Name records to list only
+those.
 
 options:
   --bundle <dir>     a bundle directory to scan; repeat for more

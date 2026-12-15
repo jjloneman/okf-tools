@@ -1,7 +1,7 @@
 import type { ExitCode } from "../exit-codes.ts";
 
 import { parseStatusArgs, STATUS_USAGE } from "../options/status.ts";
-import { runStatus } from "../status.ts";
+import { runStatus } from "../status-run.ts";
 import { buildContext, type CommandParams } from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
