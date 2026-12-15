@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { VERIFIED_BY } from "#test/records";
 import {
   GROWTH_FACTOR,
+  LINEAR_TIME_OPTIONS,
   MAX_GROWTH_RATIO,
   measureGrowth,
   RUN_LENGTH,
@@ -290,38 +291,45 @@ describe("revokeRecord", () => {
     expect(result).toMatchObject({ isOk: false, ...expected });
   });
 
-  test("takes an item out of an inline list with long runs of blanks in linear time", () => {
-    // Given - #352's probe: runs of spaces and tabs inside an inline list
-    const run = " \t".repeat(RUN_LENGTH / 2);
-    const textWith = (blanks: string): string =>
-      withFences([
-        "status: stable",
-        `verified: [ { by: human:a },${blanks}{ by: ${VERIFIED_BY} }${blanks}]`,
-      ]);
+  test(
+    "takes an item out of an inline list with long runs of blanks in linear time",
+    LINEAR_TIME_OPTIONS,
+    () => {
+      // Given - #352's probe: runs of spaces and tabs inside an inline list
+      const run = " \t".repeat(RUN_LENGTH / 2);
+      const textWith = (blanks: string): string =>
+        withFences([
+          "status: stable",
+          `verified: [ { by: human:a },${blanks}{ by: ${VERIFIED_BY} }${blanks}]`,
+        ]);
 
-    // When - revoking the signer's sign-off, timed at two sizes
-    const result = revokeRecord({
-      text: textWith(run),
-      verifiedBy: VERIFIED_BY,
-    });
-    const growth = measureGrowth({
-      call: (pairs) =>
-        revokeRecord({
-          text: textWith(" \t".repeat(pairs)),
-          verifiedBy: VERIFIED_BY,
-        }),
-      size: RUN_LENGTH / 2 / GROWTH_FACTOR,
-    });
+      // When - revoking the signer's sign-off, timed at two sizes
+      const result = revokeRecord({
+        text: textWith(run),
+        verifiedBy: VERIFIED_BY,
+      });
+      const growth = measureGrowth({
+        call: (pairs) =>
+          revokeRecord({
+            text: textWith(" \t".repeat(pairs)),
+            verifiedBy: VERIFIED_BY,
+          }),
+        size: RUN_LENGTH / 2 / GROWTH_FACTOR,
+      });
 
-    // Then - the item gone, the blanks around the list kept, and the time
-    // grew with the input
-    expect(result).toStrictEqual({
-      isOk: true,
-      text: withFences(["status: draft", `verified: [ { by: human:a }${run}]`]),
-    });
+      // Then - the item gone, the blanks around the list kept, and the time
+      // grew with the input
+      expect(result).toStrictEqual({
+        isOk: true,
+        text: withFences([
+          "status: draft",
+          `verified: [ { by: human:a }${run}]`,
+        ]),
+      });
 
-    expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
-  });
+      expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
+    }
+  );
 
   test("refuses a record with no frontmatter", () => {
     // When - revoking a sign-off from a file with none

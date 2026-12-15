@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   GROWTH_FACTOR,
+  LINEAR_TIME_OPTIONS,
   MAX_GROWTH_RATIO,
   measureGrowth,
   RUN_LENGTH,
@@ -526,16 +527,20 @@ describe("readLayoutTokens", () => {
       description: "a directive's dashes",
       textWith: (length: number) => `// ${"a-".repeat(length / 2)}\n`,
     },
-  ])("reads a long run of $description in linear time", ({ textWith }) => {
-    // Given - a module that holds a long run
+  ])(
+    "reads a long run of $description in linear time",
+    LINEAR_TIME_OPTIONS,
+    ({ textWith }) => {
+      // Given - a module that holds a long run
 
-    // When - reading its tokens, timed at two sizes
-    const growth = measureGrowth({
-      call: (length) => readLayoutTokens(textWith(length)),
-      size: RUN_LENGTH / GROWTH_FACTOR,
-    });
+      // When - reading its tokens, timed at two sizes
+      const growth = measureGrowth({
+        call: (length) => readLayoutTokens(textWith(length)),
+        size: RUN_LENGTH / GROWTH_FACTOR,
+      });
 
-    // Then - the time grew with the input
-    expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
-  });
+      // Then - the time grew with the input
+      expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
+    }
+  );
 });
