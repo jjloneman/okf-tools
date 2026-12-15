@@ -14,6 +14,9 @@ import { makeExactProbe } from "./exact-paths.ts";
 import { NO_SIGNER, toIndexRecord } from "./index-command.ts";
 import { doesNamePath } from "./index-item.ts";
 import { syncIndex } from "./index-sync.ts";
+import { applyEdits } from "./migrate-edits.ts";
+import { planBodyEdits } from "./mv-plan.ts";
+import { findOwningBundle } from "./repo-paths.ts";
 import { loadCandidates } from "./repo.ts";
 
 /**
@@ -163,23 +166,58 @@ export function planMoveIndexes(params: {
       return { isOk: false, reason: `${indexPath} can't be synced: ${reason}` };
     }
 
-    const result = syncIndex({
-      bundleDirs,
-      doesExist,
-      findIndex,
-      indexPath,
-      records,
-      text,
-    });
+    /*
+     * The index the record leaves is synced twice: the sync drops a line
+     * to the old path, but keeps one it doesn't read as a record line.
+     *
+     * - Such as one with a note under it, which is the person's own, or a
+     *   nested or numbered one.
+     *
+     * - Each is rewritten to the new path between the two syncs, so the
+     *   second reads it as listing the record, as `okf index` would.
+     */
+    const passes =
+      indexPath === indexes.before && indexes.before !== indexes.after ? 2 : 1;
+    let current = text;
 
-    if (!result.isOk) {
-      return {
-        isOk: false,
-        reason: `${indexPath} can't be synced: it ${result.problem}`,
-      };
+    for (let pass = 1; pass <= passes; pass += 1) {
+      const result = syncIndex({
+        bundleDirs,
+        doesExist,
+        findIndex,
+        indexPath,
+        records,
+        text: current,
+      });
+
+      if (!result.isOk) {
+        return {
+          isOk: false,
+          reason: `${indexPath} can't be synced: it ${result.problem}`,
+        };
+      }
+
+      current =
+        pass < passes
+          ? applyEdits({
+              edits: planBodyEdits({
+                bundleDir: findOwningBundle({
+                  bundleDirs,
+                  filePath: indexPath,
+                }),
+                filePath: indexPath,
+                from,
+                isRecordFile,
+                shouldKeepRecordLine: false,
+                text: result.text,
+                to,
+              }),
+              text: result.text,
+            })
+          : result.text;
     }
 
-    synced.set(indexPath, result.text);
+    synced.set(indexPath, current);
   }
 
   return { isOk: true, value: synced };
