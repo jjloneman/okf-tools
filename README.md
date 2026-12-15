@@ -699,6 +699,7 @@ pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md --stub
   - Use it for a record something outside the repo may link to.
   - The stub's `superseded_by` names the new path, and follows the record when it moves again.
   - It has the record's `type`, its title with ` (moved)` after it, and no body, tags or sign-off.
+    - The stub of an `Attested Computation` is a `Reference` instead, since OKF v0.3 §10.2 requires a `runtime` of that type.
   - Its index line goes in the index that lists the old path, in that index's first list.
   - It's staged when git tracks the record, so a commit of the move holds it.
   - It's refused when git ignores the old path, since a clone would never get the stub.

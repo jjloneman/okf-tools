@@ -30,6 +30,7 @@ import {
 } from "./frontmatter/types.ts";
 import { readText } from "./frontmatter/values.ts";
 import { encodePath } from "./markdown.ts";
+import { ATTESTED_COMPUTATION } from "./spec-computation.ts";
 import { readBody } from "./trust-rules.ts";
 import { readPackageVersion } from "./version.ts";
 
@@ -40,9 +41,18 @@ import { readPackageVersion } from "./version.ts";
 const STUB_DESCRIPTION = "Moved; superseded_by names where it is now.";
 
 /**
+ * The `type` of an Attested Computation's stub, one of OKF v0.3 §4.1's own
+ * examples, which needs no other field.
+ */
+const COMPUTATION_STUB_TYPE = "Reference";
+
+/**
  * Plan the stub's text: the moved record's `type` and title, deprecated and
  * superseded by the new path, with okf-tools as the producer, since it
  * writes every word of it.
+ *
+ * - An Attested Computation's stub is a `Reference` instead, since §10.2
+ *   requires a `runtime` of that type, and a stub holds no computation.
  *
  * - A path git ignores is refused, one holding a tracked record included,
  *   since a clone's index would name a stub the clone doesn't have.
@@ -89,7 +99,10 @@ export function planStub(params: {
       description: STUB_DESCRIPTION,
       tags: [],
       title: toStubTitle(summary.title),
-      type: summary.type,
+      type:
+        summary.type === ATTESTED_COMPUTATION
+          ? COMPUTATION_STUB_TYPE
+          : summary.type,
     }),
   });
 }

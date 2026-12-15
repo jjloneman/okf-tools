@@ -91,6 +91,11 @@ describe("planStub", () => {
       params: { type: "no" },
     },
     {
+      description: "an Attested Computation, as a type that needs no runtime",
+      expected: stub({ type: "type: Reference" }),
+      params: { type: "Attested Computation" },
+    },
+    {
       description: "a record moved into a subfolder",
       expected: stub({ target: "superseded_by: /sub/a.md" }),
       params: { to: "docs/decisions/sub/a.md" },

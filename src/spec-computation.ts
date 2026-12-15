@@ -25,7 +25,7 @@ const ATX_HEADING =
   /^ {0,3}(?<marks>#{1,6})(?:[\t ]+(?<text>.*?))?(?:[\t ]+#+)?[\t ]*$/u;
 
 /** The `type` §10.1 gives a sanctioned computation. */
-const ATTESTED_COMPUTATION = "Attested Computation";
+export const ATTESTED_COMPUTATION = "Attested Computation";
 
 /** The contract keys whose value is a mapping with a `resource` (§10.2). */
 export const RESOURCE_HOLDERS = ["attester", "executor"] as const;
