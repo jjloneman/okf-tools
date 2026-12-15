@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 
 import type { Outcome } from "./outcome.ts";
 
-import { describeGitFailure, runGit } from "./git.ts";
+import { describeGitFailure, readGitFailure, runGit } from "./git.ts";
 
 /**
  * The similarity git needs to pair a file's old path with its new one, as
@@ -14,6 +14,9 @@ import { describeGitFailure, runGit } from "./git.ts";
  * share anything, since the diff names no other path to pair them with.
  */
 const RENAME_SIMILARITY = "1%";
+
+/** The status `git grep` exits with when no file matches. */
+const NO_MATCH_STATUS = 1;
 
 /**
  * Diff a file from a commit to the working tree, as plain text: no color, no
@@ -72,6 +75,73 @@ export function diffSince(params: {
       reason: `Couldn't diff ${filePath} since ${commit}: ${describeGitFailure(error)}`,
     };
   }
+}
+
+/**
+ * List the Markdown files a commit holds that contain any of some strings,
+ * anywhere in the repo, in one `git grep`.
+ *
+ * - The strings are matched as they are, with `-F`, whatever `grep.*` config
+ *   says, and a commit's tree is read, never the working tree.
+ *
+ * - Every file is searched and only `.md` paths kept, since `runGit`'s
+ *   `--literal-pathspecs` would read a `*.md` pathspec as a name.
+ *
+ * - Binary files aren't left out with `-I`, which would also skip Markdown
+ *   that `.gitattributes` marks `-diff`.
+ *
+ * @returns each file's path, from the repo root.
+ */
+export function listFilesHolding(params: {
+  /** The commit to search, as a full hash. @example "5e6f7a8b…" */
+  commit: string;
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+
+  /**
+   * The strings to look for.
+   *
+   * @example `["2026-10-02T13:30:00Z"]`
+   */
+  texts: readonly string[];
+}): Outcome<string[]> {
+  const { commit, repoRoot, texts } = params;
+  let output: string;
+
+  try {
+    output = runGit({
+      args: [
+        "grep",
+        "--files-with-matches",
+        "--fixed-strings",
+        "--no-color",
+        "--no-textconv",
+        "-z",
+        ...texts.flatMap((text) => ["-e", text]),
+        commit,
+        "--",
+      ],
+      repoRoot,
+    });
+  } catch (error) {
+    if (readGitFailure(error).status === NO_MATCH_STATUS) {
+      return { isOk: true, value: [] };
+    }
+
+    return {
+      isOk: false,
+      reason: `Couldn't search the files at ${commit}: ${describeGitFailure(error)}`,
+    };
+  }
+
+  return {
+    isOk: true,
+    value: output
+      .split("\0")
+      .map((name) => name.slice(`${commit}:`.length))
+      .filter((name) => name.endsWith(".md")),
+  };
 }
 
 /**

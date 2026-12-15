@@ -148,6 +148,65 @@ export function buildTrustRules(drafts: DraftPolicy | undefined): CheckRule[] {
   ];
 }
 
+/** Say whether one of some events is the given one, by the same actor. */
+export function holdsEvent(params: {
+  /** The event to look for. @example `{ at: "2026-10-02T13:30:00Z", … }` */
+  event: TrustEvent;
+
+  /** The events to look in. @example `[{ at: "2026-10-02T13:30:00Z", … }]` */
+  events: readonly TrustEvent[];
+}): boolean {
+  const { event, events } = params;
+
+  return events.some(
+    ({ at, by }) =>
+      at === event.at && isSameActor({ actor: by, other: event.by })
+  );
+}
+
+/** Say whether a record's body is its base copy's, trivial edits aside. */
+export function isSameBody(params: {
+  /** The base copy's text. @example `"---\ntype: Decision\n---\n\nA.\n"` */
+  base: string;
+
+  /** The record's text. @example `"---\ntype: Decision\n---\n\nA.\n"` */
+  text: string;
+}): boolean {
+  return isTrivialEdit({
+    after: readBody(params.text),
+    before: readBody(params.base),
+  });
+}
+
+/**
+ * Read the `verified` events a base copy of a record holds, read at the
+ * record's path, or none when it doesn't parse.
+ */
+export function readBaseEvents(params: {
+  /** The record. @example `readCheckedFile({ … })` */
+  file: CheckedFile;
+
+  /** The base copy's text. @example `"---\ntype: Decision\n---\n"` */
+  text: string;
+}): TrustEvent[] {
+  const { file, text } = params;
+  const base = readParsed(
+    readCheckedFile({
+      bundleDir: file.bundleDir,
+      doesExist: file.doesExist,
+      filePath: file.filePath,
+      text,
+    })
+  );
+
+  return base === undefined ? [] : readEvents(base).flatMap(readTrustEvent);
+}
+
+/** Read a body, everything after the frontmatter, with LF line breaks. */
+export function readBody(text: string): string {
+  return text.slice(findBodyStart(text)).replaceAll("\r\n", "\n");
+}
+
 /**
  * Read a record's last change time, `generated.at`, as its node.
  *
@@ -297,6 +356,10 @@ function checkSelfVerified(file: CheckedFile): RuleHit[] {
  * Fail a record whose body changed since the base while a sign-off the base
  * already held is still current, so it looks as if it covers the change.
  *
+ * - The base copy is the one `record-bases.ts` chose, so a record moved or
+ *   swapped is judged against the base record its sign-off came from,
+ *   wherever that was.
+ *
  * - A trivial edit, formatting, whitespace or link repair, isn't a change,
  *   since OKF v0.3 §5.2 keeps `generated.at` for one, by `isTrivialEdit`.
  *
@@ -312,37 +375,18 @@ function checkSelfVerified(file: CheckedFile): RuleHit[] {
 function checkUnstampedChange(file: CheckedFile): RuleHit[] {
   return withConcept(file, (parsed) => {
     const { baseText } = file;
-    const base =
-      baseText === undefined
-        ? undefined
-        : readParsed(
-            readCheckedFile({
-              bundleDir: file.bundleDir,
-              doesExist: file.doesExist,
-              filePath: file.filePath,
-              text: baseText,
-            })
-          );
 
     if (
-      base === undefined ||
-      isTrivialEdit({
-        after: readBody(file.text),
-        before: readBody(base.file.text),
-      })
+      baseText === undefined ||
+      isSameBody({ base: baseText, text: file.text })
     ) {
       return [];
     }
 
-    const baseEvents = readEvents(base).flatMap(readTrustEvent);
+    const baseEvents = readBaseEvents({ file, text: baseText });
 
     return readCurrentEvents(parsed)
-      .filter(({ at, by }) =>
-        baseEvents.some(
-          (event) =>
-            event.at === at && isSameActor({ actor: event.by, other: by })
-        )
-      )
+      .filter((event) => holdsEvent({ event, events: baseEvents }))
       .map(({ at, by }) => ({
         line: readNodeLine({ file, node: readChangedAt(parsed) }),
         message: `the body changed since the base branch beyond formatting, whitespace and link repair, but ${by}'s sign-off at ${at}, from before the change, still counts; re-stamp generated with okf touch, and sign it off again`,
@@ -440,11 +484,6 @@ function describeTextChange(parsed: ParsedFile): TextChange {
     clause: `${same} ${named} changed on this branch, so check the record still holds against ${pronoun}`,
     sources,
   };
-}
-
-/** Read a body, everything after the frontmatter, with LF line breaks. */
-function readBody(text: string): string {
-  return text.slice(findBodyStart(text)).replaceAll("\r\n", "\n");
 }
 
 /** Read who last changed a record, `generated.by`, as text. */

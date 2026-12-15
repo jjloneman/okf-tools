@@ -359,6 +359,30 @@ describe("runCheck", () => {
     ]);
   });
 
+  test("fails a record moved and edited on the branch, but not one only moved", () => {
+    // Given - two signed-off records on main, and a branch that moves both,
+    // editing one's body without re-stamping it
+    repo.write("kb/a.md", SIGNED);
+    repo.write("kb/b.md", verifiedRecord({ by: VERIFIED_BY, title: "B" }));
+    repo.commitAll("add the records");
+    repo.git("switch", "--quiet", "-c", "move");
+    repo.git("mv", "kb/a.md", "kb/a2.md");
+    repo.git("mv", "kb/b.md", "kb/b2.md");
+    repo.write("kb/a2.md", `${SIGNED}\nA new paragraph.\n`);
+    repo.commitAll("move them");
+
+    // When - checking only what the branch changed
+    const code = check({ isChanged: true });
+
+    // Then - the gate's error for the edited one alone
+    expect(code).toBe(EXIT_CODES.failure);
+
+    expect(infos).toStrictEqual([
+      "kb/a2.md:5: error T006 unstamped-change: the body changed since the base branch beyond formatting, whitespace and link repair, but human:jjloneman's sign-off at 2026-10-02T13:30:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
+      "2 files checked: 1 error, 0 warnings, 0 info.",
+    ]);
+  });
+
   test("blocks a draft under okf.drafts block", () => {
     // Given - a draft
     repo.write("kb/index.md", ROOT_INDEX);
