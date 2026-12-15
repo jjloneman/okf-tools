@@ -25,7 +25,7 @@ sources:
     resource: ../../scripts/owner-approval.test.ts
     title: scripts/owner-approval.test.ts, the workflow's test
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:48:40Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
 verified: { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 

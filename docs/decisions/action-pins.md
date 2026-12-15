@@ -37,7 +37,7 @@ sources:
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:48:40Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }

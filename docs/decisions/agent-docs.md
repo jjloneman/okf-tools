@@ -18,7 +18,7 @@ sources:
     resource: https://github.com/jjloneman/jj-kit/blob/be7283aba64ce4142891320c25c97965b8f1fa63/packages/agents-size/README.md
     title: jj-kit, the jj-kit-agents-size command at 0.1.0
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:51:37Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
 verified: { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
 ---
 

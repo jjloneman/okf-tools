@@ -45,7 +45,7 @@ sources:
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:48:40Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
