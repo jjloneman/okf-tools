@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How the repo's own checks catch problems before CI"
-description: "Every test but the linear-time ones gets a 20-second timeout, three times the slowest measured under two coverage runs at once; every ci.yml job with steps of its own sets timeout-minutes; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included."
+description: "Every test but the linear-time ones gets a 20-second timeout, three times the slowest measured under two coverage runs at once; vitest's forks pool is set by name; every ci.yml job with steps of its own sets timeout-minutes; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included."
 tags:
   - ci
   - eslint
@@ -26,7 +26,7 @@ sources:
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:00:24Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:05:42Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:58:37Z" }
@@ -48,10 +48,12 @@ As of 2026-11-28:
     - They are synchronous, and vitest can't interrupt a synchronous test: its timeout only fails one that has already finished. So it was a wall-clock budget, and turning it off loses no protection from a hang, which only the CI job's `timeout-minutes` ends, as below.
     - **Rejected:** a longer timeout, which is the same budget, crossed at a higher load.
     - **Rejected:** smaller inputs for the slowest one, where the linear work on each line hides a quadratic scan.
-    - They read the CPU time of the whole process, so `vitest.config.ts` sets `pool: "forks"`, which never runs two test files at once in one process, as `threads` does ([#471]).[^vitest-config] It's the default of vitest 5.0.4 too, so it changes nothing today.
-    - **Rejected:** leaving the pool to vitest's default. A new default would add other files' work to the reading, and the tests could fail or pass wrongly with no hint why.
   - **Rejected:** a timeout on the five `*.property.test.ts` files alone, by a vitest project of their own or a per-file option, which misses `src/repo.test.ts`, the slowest of all, and any property test written in a unit test's file later.
   - **Rejected:** a smaller `numRuns`, which tests less to save time only on a busy machine.
+- **The tests run in vitest's `forks` pool, set by name** in `vitest.config.ts`, as of 2026-12-15 ([#471]).[^vitest-config]
+  - The linear-time tests read the CPU time of the whole process[^timing], and `forks` never runs two test files at once in one process, as `threads` does.
+  - It's the default of vitest 5.0.4 too, so it changes nothing today.
+  - **Rejected:** leaving it to vitest's default. A new default could add other files' work to the reading, and the tests could fail or pass wrongly with no hint why.
 - **Every `ci.yml` job with steps of its own sets `timeout-minutes`**, as of 2026-12-15, in place of GitHub's default of 6 hours: 15 for `🧪 Tests`, and 10 for `🦋 Changeset`, `🧹 Lint & format`, `📦 Package` and `🔷 Typecheck` ([#470]).[^ci-workflow]
   - In the 76 runs that passed among the last 100 on 2026-12-15, the slowest tests job took 130 seconds and the slowest of the others, lint, 80, so each limit leaves about 7 times that or more for a slow runner.
   - `📚 Decision records` sets none: it calls `okf-check.yml`, and GitHub takes no `timeout-minutes` on [a job that calls a reusable workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations). The jobs inside `okf-check.yml` keep the 6 hours, since a limit there would reach every caller's runs too.
