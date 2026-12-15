@@ -231,7 +231,7 @@ It ships one binary, `okf`, whose first argument names a command: `okf verify`, 
 - `test/review-run.ts` — `useReviewRun`, a fake GitHub that answers in order and records each request, and a runner of `okf review-comments` against it, for its tests, imported as `#test/review-run`.
 - `test/init.ts` — the `.gitattributes` lines, merge driver and Claude Code hook command `okf init` writes, for its tests, imported as `#test/init`.
 - `test/workflows.ts` — a fabricated release stamp and the helpers the workflow callers' tests share, imported as `#test/workflows`.
-- `test/timing.ts` — `RUN_LENGTH`, `TIME_BUDGET_MS`, `timeCall` and `measureGrowth`, the hostile run, the budget, the timer and the growth ratio the linear-time tests share, the last so a test needs no wall-clock budget ([#376]), for the scans that replaced end-anchored regexes, imported as `#test/timing`.
+- `test/timing.ts` — `RUN_LENGTH`, `GROWTH_FACTOR`, `MAX_GROWTH_RATIO`, `LINEAR_TIME_OPTIONS` and `measureGrowth`, the hostile run, how much larger the second input is, the most the time may grow, the options that turn the timeout off, and the growth in CPU time the linear-time tests share, so none has a wall-clock budget ([#376], [#450]), for the scans that replaced end-anchored regexes, imported as `#test/timing`.
 - `test/arbitraries.ts` — the `fast-check` arbitraries the property tests share, imported as `#test/arbitraries`.
 - `test/check.ts` — `useCheck`, a scratch repo and an `okf check` runner that keeps the lines it prints, for `okf check`'s tests, imported as `#test/check`.
 - `test/clack.ts` — `mockClack`, the stand-in for clack's prompts that `vi.mock` takes, and `CANCEL`, its cancel value, for the tests of `interactive.ts`, imported as `#test/clack`.
@@ -264,3 +264,4 @@ It ships one binary, `okf`, whose first argument names a command: `okf verify`, 
 - `dist/` — build output (gitignored), the only directory published; `CHANGELOG.md` is published beside it.
 
 [#376]: https://github.com/jjloneman/okf-tools/issues/376
+[#450]: https://github.com/jjloneman/okf-tools/issues/450

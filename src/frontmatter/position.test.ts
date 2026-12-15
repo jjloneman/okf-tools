@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   GROWTH_FACTOR,
+  LINEAR_TIME_OPTIONS,
   MAX_GROWTH_RATIO,
   measureGrowth,
   RUN_LENGTH,
@@ -35,6 +36,7 @@ describe("readContentEnd", () => {
     { blank: " \t", description: "spaces and tabs" },
   ])(
     "skips back over a long run of $description in linear time",
+    LINEAR_TIME_OPTIONS,
     ({ blank }) => {
       // Given - #352's probe: a long run between two keys, read up to each
       const read = (length: number): number[] => {

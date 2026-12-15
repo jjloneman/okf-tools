@@ -4,6 +4,7 @@ import { ISSUES } from "#test/house-rules";
 import { record, VERIFIED_BY, verifiedRecord } from "#test/repo";
 import {
   GROWTH_FACTOR,
+  LINEAR_TIME_OPTIONS,
   MAX_GROWTH_RATIO,
   measureGrowth,
   RUN_LENGTH,
@@ -560,35 +561,41 @@ describe("linkIssues", () => {
     expect(linked).toStrictEqual({ isOk: false, reason });
   });
 
-  test("links an issue before a long run of blank lines in linear time", () => {
-    /*
-     * Given - #352's probe: blank lines inside the body, read first.
-     *
-     * - The larger size is half of `RUN_LENGTH`, since linking reads each
-     *   line, which takes about a second on CI at the full length.
-     */
-    const run = "\n".repeat(RUN_LENGTH / 2);
-    const file = readRecord(`${CONCEPT}\nSee #12.${run}More.\n`);
+  test(
+    "links an issue before a long run of blank lines in linear time",
+    LINEAR_TIME_OPTIONS,
+    () => {
+      /*
+       * Given - #352's probe: blank lines inside the body, read first.
+       *
+       * - The larger size is half of `RUN_LENGTH`, since linking reads each
+       *   line, which takes about a second on CI at the full length.
+       */
+      const run = "\n".repeat(RUN_LENGTH / 2);
+      const file = readRecord(`${CONCEPT}\nSee #12.${run}More.\n`);
 
-    // When - linking its issues, and timing it at two sizes
-    const linked = linkIssues({ file, url: ISSUES });
-    const growth = measureGrowth({
-      call: (blanks) =>
-        linkIssues({
-          file: readRecord(`${CONCEPT}\nSee #12.${"\n".repeat(blanks)}More.\n`),
-          url: ISSUES,
-        }),
-      size: RUN_LENGTH / 2 / GROWTH_FACTOR,
-    });
+      // When - linking its issues, and timing it at two sizes
+      const linked = linkIssues({ file, url: ISSUES });
+      const growth = measureGrowth({
+        call: (blanks) =>
+          linkIssues({
+            file: readRecord(
+              `${CONCEPT}\nSee #12.${"\n".repeat(blanks)}More.\n`
+            ),
+            url: ISSUES,
+          }),
+        size: RUN_LENGTH / 2 / GROWTH_FACTOR,
+      });
 
-    // Then - linked, the run inside kept, and the time grew with the input
-    expect(linked).toStrictEqual({
-      isOk: true,
-      value: `${CONCEPT}\nSee [#12].${run}More.\n\n[#12]: ${ISSUES}12\n`,
-    });
+      // Then - linked, the run inside kept, and the time grew with the input
+      expect(linked).toStrictEqual({
+        isOk: true,
+        value: `${CONCEPT}\nSee [#12].${run}More.\n\n[#12]: ${ISSUES}12\n`,
+      });
 
-    expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
-  });
+      expect(growth).toBeLessThan(MAX_GROWTH_RATIO);
+    }
+  );
 
   test("leaves a record with nothing to link as it is", () => {
     // Given - a record whose only issue is linked
