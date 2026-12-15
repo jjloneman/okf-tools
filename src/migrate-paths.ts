@@ -29,9 +29,8 @@ import type {
 } from "./migrate-plan.ts";
 
 import { isPlaced, type Placed } from "./frontmatter/shared.ts";
-import { findLines, readBlockLines } from "./markdown-blocks.ts";
 import { decodePath, hasScheme, splitSuffix } from "./markdown.ts";
-import { findReferenceTargets } from "./spec-readers.ts";
+import { findReferences } from "./spec-readers.ts";
 
 /** Where a frontmatter path field sits: its keys from the top, and its node. */
 export type PathField = {
@@ -201,7 +200,7 @@ export function listPathFields(doc: Document): PathField[] {
  *   container (§4.4, §4.5).
  *
  * - A reference's only where its definition starts a block, since one
- *   can't interrupt a paragraph (§4.7).
+ *   can't interrupt a paragraph, on the label's line or the next (§4.7).
  */
 export function listTargets(params: {
   /** The body as written. @example "See [a](a.md)." */
@@ -215,22 +214,16 @@ export function listTargets(params: {
   masked: string;
 }): TargetMatch[] {
   const { body, masked } = params;
-  const references = findReferenceTargets(masked);
-
-  // The references come in order, as `findLines` needs them.
-  const found = findLines({
-    lines: readBlockLines(body),
-    offsets: references.map(({ start }) => start),
-  });
 
   return [
     ...[...masked.matchAll(INLINE_TARGET)].map((match) => ({
       start: match.index,
       target: match[0],
     })),
-    ...references.filter(
-      (_target, index) => found[index]?.definitionLength !== undefined
-    ),
+    ...findReferences({ body, masked }).map(({ start, target }) => ({
+      start,
+      target,
+    })),
   ];
 }
 

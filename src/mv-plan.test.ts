@@ -22,6 +22,11 @@ describe("planMoveEdits", () => {
         text: "See [A][a].\n\n[a]: a.md\n",
       },
       {
+        description: "a definition whose target is on its next line",
+        expected: "See [A][a].\n\n[a]:\n  sub/a.md\n  'A'\n",
+        text: "See [A][a].\n\n[a]:\n  a.md\n  'A'\n",
+      },
+      {
         description: "a #fragment, kept",
         expected: "See [A](sub/a.md#why).\n",
         text: "See [A](a.md#why).\n",

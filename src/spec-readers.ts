@@ -84,35 +84,78 @@ const LINK = new RegExp(
 );
 
 /**
- * A link reference definition's target, in `<…>` or bare, followed by a
- * title or the line's end, as CommonMark reads one; a footnote's `[^label]:`
- * isn't one, and neither is `[note]: see below`.
+ * A whole link reference definition, up to its title: its label, and its
+ * target, in `<…>` or bare, on the label's line or the next (§4.7).
  */
-const REFERENCE_TARGET = new RegExp(
-  String.raw`(?<=^ {0,3}\[(?!\^)(?:\\.|[^\n\\\]])+\]:[\t ]*)` +
-    String.raw`(?:<[^<>\n]*>|\S+)` +
-    String.raw`(?=[\t ]*$|[\t ]+["'(])`,
-  "gmu"
+const REFERENCE = new RegExp(
+  String.raw`^(?<head> {0,3}\[(?<label>(?:\\.|[^\n\\\]])+)\]:\s*)` +
+    String.raw`(?<target><[^<>\n]*>|\S+)\s*$`,
+  "u"
 );
 
 /**
- * Find each link reference definition's target in a text, as written, `<…>`
- * included, and where it starts; `listTargets` keeps those that start a
- * block, which `okf migrate` and `okf mv` rewrite.
+ * Find each link reference definition in a body that starts a block, as
+ * `readBlockLines` reads them (§4.7), the one reading `W115`, the house
+ * rules, `okf mv` and `okf migrate` share.
  *
- * @param text - The masked text to search.
+ * @example `findReferences({ body, masked })[0]?.target` // "a.md"
  */
-export function findReferenceTargets(text: string): {
-  /** Where the target starts in the text. @example 5 */
+export function findReferences(params: {
+  /** The body as written. @example `"[a]: a.md\n"` */
+  body: string;
+
+  /**
+   * The same body as `maskCode` blanks its code out.
+   *
+   * @example `"[a]: a.md\n"`
+   */
+  masked: string;
+}): {
+  /** Its label, as written. @example "a" */
+  label: string;
+
+  /** The 0-based line of the body it starts on. @example 0 */
+  line: number;
+
+  /** Where its target starts in the body. @example 5 */
   start: number;
 
-  /** The target as written, in any angle brackets. @example "a.md" */
+  /** Its target as written, in any angle brackets. @example "a.md" */
   target: string;
+
+  /** The 0-based line its target is on, `line` or the next. @example 0 */
+  targetLine: number;
 }[] {
-  return [...text.matchAll(REFERENCE_TARGET)].map((match) => ({
-    start: match.index,
-    target: match[0],
-  }));
+  const { body, masked } = params;
+
+  return readBlockLines(body).flatMap(({ definitionLength, start }, line) => {
+    const match =
+      definitionLength === undefined
+        ? null
+        : REFERENCE.exec(masked.slice(start, start + definitionLength));
+
+    if (match === null) {
+      return [];
+    }
+
+    const [, head = "", label = "", target = ""] = match;
+    const targetStart = start + head.length;
+    const around = [targetStart - 1, targetStart + target.length + 1] as const;
+
+    // Masked code in the target or right beside it is part of it, so what's
+    // left isn't the whole target.
+    return body.slice(...around) === masked.slice(...around)
+      ? [
+          {
+            label,
+            line,
+            start: targetStart,
+            target,
+            targetLine: head.includes("\n") ? line + 1 : line,
+          },
+        ]
+      : [];
+  });
 }
 
 /** Whether a parsed file is a concept: its `type` is non-empty text (§3.2). */
@@ -267,8 +310,7 @@ export function readParsed(file: CheckedFile): ParsedFile | undefined {
 
 /**
  * Read a body's lines with its code blanked out, fenced, indented and
- * inline, each with its 1-based line in the file and whether a link
- * reference definition starts on it.
+ * inline, each with its 1-based line in the file.
  */
 export function readProseLines(file: CheckedFile): {
   /** The line's text, with code blanked out. @example "See [A](a.md)." */
@@ -276,36 +318,47 @@ export function readProseLines(file: CheckedFile): {
 
   /** The 1-based line of the file it came from. @example 12 */
   line: number;
-
-  /**
-   * Whether a link reference definition starts on it, which one inside a
-   * paragraph can't (§4.7).
-   *
-   * @example false
-   */
-  startsDefinition: boolean;
 }[] {
   const bodyStart = findBodyStart(file.text);
   const body = file.text.slice(bodyStart);
-  const lineOffset = file.text.slice(0, bodyStart).split("\n").length - 1;
-  const blocks = readBlockLines(body);
+  const firstLine = file.text.slice(0, bodyStart).split("\n").length;
 
   return splitLines(maskCode(body)).map(({ content }, index) => ({
     content,
-    line: lineOffset + index + 1,
-    startsDefinition: blocks[index]?.definitionLength !== undefined,
+    line: firstLine + index,
   }));
 }
 
 /**
- * Read the target of each link reference definition on a line, outside any
- * `<…>`, as `[label]: target` (§6.1).
+ * Read each link reference definition in a file's body, its target outside
+ * any `<…>`, as `[label]: target` (§6.1), with its lines in the file.
  *
- * @param content - The line, with code blanked out.
+ * @param text - The file's text, frontmatter and all.
  */
-export function readReferenceTargets(content: string): string[] {
-  return findReferenceTargets(content).map(({ target }) =>
-    target.replace(/^<(?<inner>.*)>$/u, "$<inner>")
+export function readReferences(text: string): {
+  /** Its label, as written. @example "a" */
+  label: string;
+
+  /** The 1-based line of the file it starts on. @example 12 */
+  line: number;
+
+  /** Its target, outside any angle brackets. @example "a.md" */
+  target: string;
+
+  /** The 1-based line of the file its target is on. @example 12 */
+  targetLine: number;
+}[] {
+  const bodyStart = findBodyStart(text);
+  const body = text.slice(bodyStart);
+  const firstLine = text.slice(0, bodyStart).split("\n").length;
+
+  return findReferences({ body, masked: maskCode(body) }).map(
+    ({ label, line, target, targetLine }) => ({
+      label,
+      line: firstLine + line,
+      target: target.replace(/^<(?<inner>.*)>$/u, "$<inner>"),
+      targetLine: firstLine + targetLine,
+    })
   );
 }
 

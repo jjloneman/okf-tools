@@ -8,7 +8,6 @@
  */
 import { readBlockLines } from "./markdown-blocks.ts";
 import { maskCode } from "./markdown-code.ts";
-import { type HtmlOpen, readHtmlBlockStart } from "./markdown-leaves.ts";
 import { findBodyStart, splitLines } from "./markdown.ts";
 
 /** A line of a record's body, with what Markdown reads of it. */
@@ -27,7 +26,11 @@ export type MarkdownLine = {
    */
   isBlank: boolean;
 
-  /** Whether it's inside an HTML block. @example false */
+  /**
+   * Whether it's inside an HTML block, as `readBlockLines` reads one.
+   *
+   * @example false
+   */
   isInHtmlBlock: boolean;
 
   /**
@@ -46,15 +49,10 @@ export type MarkdownLine = {
 
   /** The line as written. @example "See <b>#12</b>." */
   raw: string;
-
-  /**
-   * Whether a link reference definition starts on it, which one inside a
-   * paragraph can't (§4.7).
-   *
-   * @example false
-   */
-  startsDefinition: boolean;
 };
+
+/** What a line's HTML leaves open past it: a comment or a tag, or nothing. */
+type InlineOpen = "comment" | "tag" | undefined;
 
 /** An HTML tag, not an autolink, closed on its line. */
 const HTML_TAG = /<\/?[a-z][\da-z-]*(?=[\s/>])[^<>]*>/giu;
@@ -66,11 +64,9 @@ const OPEN_TAG = /<\/?[a-z][\da-z-]*(?:\s[^<>]*)?$/iu;
  * Read a body's lines, each with code, HTML tags and HTML comments blanked
  * out, and whether it's inside an HTML block, which Markdown doesn't read.
  *
- * - A block a tag opens ends at a blank line, and one a comment opens ends
- *   at the line that closes it, as CommonMark reads them.
- *
- * - A comment or a tag inside a paragraph ends with it, at a blank line,
- *   since inline HTML can't run past one.
+ * - A comment or a tag left open ends with the block it's in: an HTML
+ *   block's last line, or a paragraph's, at a blank line or where an HTML
+ *   block interrupts it.
  *
  * - Masking keeps every offset, so each line's offset in the text is the
  *   sum of the lengths before it.
@@ -80,35 +76,27 @@ export function readMarkdownLines(text: string): MarkdownLine[] {
   const firstLine = text.slice(0, bodyStart).split("\n").length;
   const body = text.slice(bodyStart);
   const blocks = readBlockLines(body);
-  let block: "blank" | "comment" | undefined;
-  let open: HtmlOpen;
+  let open: InlineOpen;
   let offset = bodyStart;
 
   return splitLines(maskCode(body)).map(({ content, ending }, index) => {
     const start = offset;
     const isBlank = content.trim() === "";
+    const htmlStart = blocks[index]?.htmlStart;
+    const isInHtmlBlock = htmlStart !== undefined;
 
     offset += content.length + ending.length;
 
-    if (isBlank) {
-      block = block === "comment" ? block : undefined;
-      open = block === "comment" ? open : undefined;
+    if (
+      htmlStart !== blocks[index - 1]?.htmlStart ||
+      (isBlank && !isInHtmlBlock)
+    ) {
+      open = undefined;
     }
 
-    if (block === undefined && open === undefined) {
-      const starts = readHtmlBlockStart(content);
-
-      block = starts === "tag" ? "blank" : starts;
-    }
-
-    const isInHtmlBlock = block !== undefined;
     const html = maskHtml({ content, open });
 
     open = html.open;
-
-    if (block === "comment" && open !== "comment") {
-      block = undefined;
-    }
 
     return {
       inline: html.masked,
@@ -118,7 +106,6 @@ export function readMarkdownLines(text: string): MarkdownLine[] {
       line: firstLine + index,
       offset: start,
       raw: text.slice(start, start + content.length),
-      startsDefinition: blocks[index]?.definitionLength !== undefined,
     };
   });
 }
@@ -132,7 +119,7 @@ function maskHtml(params: {
   content: string;
 
   /** What an earlier line left open. @example undefined */
-  open: HtmlOpen;
+  open: InlineOpen;
 }): {
   /** Whether part of it is inside a tag left open. @example false */
   isInOpenTag: boolean;
@@ -141,7 +128,7 @@ function maskHtml(params: {
   masked: string;
 
   /** What it leaves open at its end. @example "comment" */
-  open: HtmlOpen;
+  open: InlineOpen;
 } {
   const { content } = params;
   let { open } = params;
@@ -172,7 +159,7 @@ function maskHtml(params: {
         .slice(index, end)
         .replaceAll(HTML_TAG, (tag) => " ".repeat(tag.length));
 
-      const tagOpen: HtmlOpen = OPEN_TAG.test(text) ? "tag" : undefined;
+      const tagOpen: InlineOpen = OPEN_TAG.test(text) ? "tag" : undefined;
 
       masked += text;
       open = comment === -1 ? tagOpen : "comment";

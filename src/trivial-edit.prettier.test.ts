@@ -61,4 +61,22 @@ describe("isTrivialEdit, after Prettier at tabWidth 4", () => {
     expect(after).toContain("    items:\n        - first\n");
     expect(isTrivial).toBe(false);
   });
+
+  test.each([
+    {
+      body: "[a]:\n  b.md\n",
+      description: "a target on its label's next line",
+    },
+    { body: "> <div>\n[a]: b.md\n", description: "a definition after a quote" },
+  ])("reads $description, formatted, as trivial", async ({ body }) => {
+    // Given - the body as Prettier writes it
+    const after = await format(body, { parser: "markdown" });
+
+    // When - comparing the two
+    const isTrivial = isTrivialEdit({ after, before: body });
+
+    // Then - the definition on one line, read as formatting
+    expect(after).toContain("[a]: b.md\n");
+    expect(isTrivial).toBe(true);
+  });
 });

@@ -25,7 +25,7 @@ import {
   readLinkTargets,
   readParsed,
   readProseLines,
-  readReferenceTargets,
+  readReferences,
   readSources,
   withConcept,
 } from "./spec-readers.ts";
@@ -149,14 +149,21 @@ export function checkFootnotes(parsed: ParsedFile): RuleHit[] {
  *   a line inside a paragraph that only looks like a definition, as
  *   CommonMark reads them (§4.4, §4.5, §4.7).
  *
+ * - A definition is reported on its target's line, the label's or the next.
+ *
  * @param file - The file being checked.
  */
 export function checkLinks(file: CheckedFile): RuleHit[] {
-  return readProseLines(file).flatMap(({ content, line, startsDefinition }) =>
-    [
-      ...readLinkTargets(content),
-      ...(startsDefinition ? readReferenceTargets(content) : []),
-    ].flatMap((target) =>
+  const inline = readProseLines(file).flatMap(({ content, line }) =>
+    readLinkTargets(content).map((target) => ({ line, target }))
+  );
+  const references = readReferences(file.text).map(
+    ({ target, targetLine }) => ({ line: targetLine, target })
+  );
+
+  return [...inline, ...references]
+    .sort((left, right) => left.line - right.line)
+    .flatMap(({ line, target }) =>
       resolvePath({ canFallBack: false, file, target }) === "missing"
         ? [
             {
@@ -165,8 +172,7 @@ export function checkLinks(file: CheckedFile): RuleHit[] {
             },
           ]
         : []
-    )
-  );
+    );
 }
 
 /**

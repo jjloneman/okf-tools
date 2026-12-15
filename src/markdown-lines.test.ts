@@ -20,7 +20,6 @@ describe("readMarkdownLines", () => {
         line: 4,
         offset: 26,
         raw: "See `#1`.",
-        startsDefinition: false,
       },
       {
         inline: "Done.",
@@ -30,7 +29,6 @@ describe("readMarkdownLines", () => {
         line: 5,
         offset: 37,
         raw: "Done.",
-        startsDefinition: false,
       },
     ]);
 
@@ -103,6 +101,25 @@ describe("readMarkdownLines", () => {
     expect(lines.map(({ isInOpenTag }) => isInOpenTag)).toStrictEqual(expected);
   });
 
+  test.each([
+    {
+      description: "a list item's comment, at the item's end",
+      expected: ["- ", "#5", "-->"],
+      text: "- <!--\n#5\n-->\n",
+    },
+    {
+      description: "a comment in a paragraph, where an HTML block starts",
+      expected: ["Text", "", "#5"],
+      text: "Text <!-- a\n<div>\n#5\n",
+    },
+  ])("ends $description", ({ expected, text }) => {
+    // When - reading its lines
+    const inline = readMarkdownLines(text).map((line) => line.inline.trimEnd());
+
+    // Then - the text past the block is read
+    expect(inline).toStrictEqual(expected.map((line) => line.trimEnd()));
+  });
+
   test("reads a line of only inline HTML as not blank", () => {
     // Given - a paragraph with a line holding only a tag pair
     const text = "[see\n<span></span>\n#12 here](https://x.test)\n";
@@ -133,6 +150,16 @@ describe("readMarkdownLines", () => {
       description: "a tag inside a paragraph, which opens no block",
       expected: [false, false],
       text: "See\n<b>#1</b> too\n",
+    },
+    {
+      description: "a quoted block, up to its quote's end",
+      expected: [true, true, false],
+      text: "> <div>\n> #1\n#2\n",
+    },
+    {
+      description: "a block a masked line of code doesn't end",
+      expected: [true, true, true],
+      text: "<div>\n`code`\n#1\n",
     },
   ])("marks the lines of $description", ({ expected, text }) => {
     // When - reading its lines

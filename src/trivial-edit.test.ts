@@ -453,6 +453,12 @@ describe("isTrivialEdit, after every rewrite listTargets finds", () => {
     "[a]: `x`\nnext [y](y.md)\n",
     "<!--\n```\n-->\n[a]: a.md\n```\n[b](b.md)\n```\n",
     "-\n\n      [x](x.md)\n\n[y](y.md)\n",
+    "[a]:\n  a.md\n  'T'\n[b]:\n<b c.md>\n",
+    "- x\n\n  [a]:\na.md\n",
+    "Text\n<div>\n> ```\n> [x](x.md)\n> ```\n",
+    "> <div>\n[a]: a.md\n",
+    "> <!--\n[a]: a.md\n",
+    "- <div>\n[a]: a.md\n",
   ];
 
   test.each(

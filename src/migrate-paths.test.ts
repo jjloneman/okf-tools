@@ -218,6 +218,8 @@ describe("planBundle, on a record's links", () => {
       "Also [mine](<notes/my c.md>) and [ref][r].",
       "",
       "[r]: notes/d.md",
+      "[s]:",
+      "  notes/d.md",
       "",
     ].join("\n");
     const text = recordText({ body, frontmatter: ["type: Decision"] });
@@ -236,6 +238,8 @@ describe("planBundle, on a record's links", () => {
           "Also [mine](<../notes/my c.md>) and [ref][r].",
           "",
           "[r]: ../notes/d.md",
+          "[s]:",
+          "  ../notes/d.md",
           "",
         ].join("\n"),
         frontmatter: ["type: Decision"],
