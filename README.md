@@ -81,7 +81,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 ## 🎯 Why
 
 - **An agent can draft OKF records, but whether a record is settled is the owner's call.**
-  - OKF v0.2 reads a record with no `status` as `stable`, so a repo that keeps drafts apart writes `status: draft` on everything an agent produces.
+  - [OKF v0.3 §5.4](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#54-lifecycle-status-and-superseded_by) reads a record with no `status` as `stable`, so a repo that keeps drafts apart writes `status: draft` on everything an agent produces.
   - The owner moves a record to `stable` once they've reviewed it.
 - **`okf verify` makes that sign-off one step:**
   - **It sets `status: draft` to `stable`.** Any other status is left alone.
@@ -685,13 +685,11 @@ pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md
 - With `--dry-run`, it prints each edit as a diff, and writes nothing.
 - Exit codes: `0` worked, `1` failed.
 
-| Flag              | Does                                                                 |
-| ----------------- | -------------------------------------------------------------------- |
-| `--by <producer>` | Who moved the record, an actor. Required.                            |
-| `--draft`         | Set each `stable` record it rewrites back to `status: draft`.        |
-| `--dry-run`       | Print each edit as a diff, and write nothing.                        |
-| `--bundle <dir>`  | A bundle the record is in, relative to where you run it; repeatable. |
-| `--help`, `-h`    | Print the usage.                                                     |
+| Flag             | Does                                                                 |
+| ---------------- | -------------------------------------------------------------------- |
+| `--dry-run`      | Print each edit as a diff, and write nothing.                        |
+| `--bundle <dir>` | A bundle the record is in, relative to where you run it; repeatable. |
+| `--help`, `-h`   | Print the usage.                                                     |
 
 ## 🔀 Merge driver
 
@@ -802,7 +800,7 @@ pnpm okf migrate --check
 - **It reports what needs a person**, as `Check:` lines, without changing it:
   - a bare path that names no file under either rule;
   - an index with no heading or paragraph to fill `title` or `description` from, or with one of them present but empty;
-  - a v0.1 `timestamp` or `# Citations` list, which v0.3 no longer reads.
+  - a v0.1 `timestamp` or `# Citations` list, which readers stop falling back to once the bundle declares 0.3 (§12.1).
 - **It refuses a bundle, as `Blocked:` lines, and changes none of it** when:
   - a path field names one file from the bundle root and another from its own folder;
   - the bundle has no root `index.md` to declare the version in;
@@ -848,10 +846,13 @@ pnpm okf format
 
 - **Each finding names its file, line, severity, code, and rule.**
   - The codes and severities are those of upstream's own checker, `validate.py` in the spec repo's `okf-generate` skill, so both tools report a finding the same way.
-- **An `error` breaks the bundle's conformance**, as §11.1 defines it:
+- **An `error` breaks the bundle's conformance**, as §11.1 defines it, with two exceptions:
   - frontmatter that doesn't parse as a YAML mapping;
   - an `index.md` or `log.md` that breaks §8 or §9.
-- **A `warning` is a value the spec's other sections advise against**, such as a timestamp without an offset or an unknown `status`.
+  - **The exceptions are `E002` too, though §11.1 counts neither:**
+    - a file that opens with `---` but has no closing line that is exactly `---`, such as a closing `--- ` with a trailing space, which by §4 has no frontmatter, though such a fence almost always hides a record's frontmatter by a typo;
+    - an anchor set a second time, which YAML 1.2 reads but upstream's checker refuses.
+- **A `warning` is a value the spec calls invalid or advises against, but which doesn't break conformance**, such as a timestamp without an offset, which §5 says is no valid form, or an unknown `status` (§5.4).
   - The bundle still conforms.
 - **`info` needs no fix**, such as a record past its `stale_after`, and never fails the run.
 - **The trust rules judge each record's sign-off**, which no general OKF checker does (see [Trust rules](#-trust-rules)), and the house rules a repo turns on check conventions the spec leaves open (see [House rules](#-house-rules)).
@@ -1360,7 +1361,8 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 - **`link-definitions-sorted` reads only the run of definitions that ends the body**: each on one line, unindented, with nothing but blank lines between them.
   - Labels sort as Markdown matches them, ignoring case, with a run of digits by its value, so `[#9]` comes before `[#10]`, and the rest by code unit, with no locale.
   - A footnote's definition isn't one, and stays where it is.
-- **A footnote with no source and a broken link are spec rules**, `W108` and `W115`, since upstream checks both.
+- **A footnote with no source and a broken link are spec rules**, `W108` and `W115`, since upstream checks both, so both tools warn on the same files.
+  - The spec doesn't call either malformed: a footnote's label is only the join key into `sources` (§5.1), and a consumer must accept a broken link (§6.1, §11.2). A warning never rejects the bundle, so neither rule breaks that.
 
 ### 🧹 Fixes
 
@@ -1492,7 +1494,7 @@ Run `okf guide` through the repo's package manager, such as `pnpm exec okf guide
 | `okf-review`       | Summarize what changed in each record since its last sign-off, from `okf status` and `okf diff`, for the owner.                        |
 | `okf-architecture` | Create, update, or audit a `type: Architecture` record, written from the code it lists in `sources`.                                   |
 
-- **okf-tools never writes `verified`, and neither does any skill.**
+- **No skill writes `verified`; only `okf verify` signs a record off.**
   - The person signs a record off with `okf verify`, or an agent runs `okf verify --yes` when they ask it to, naming the records.
 - **No skill types a timestamp:** `okf new` and `okf touch` stamp `generated` from the clock.
 - **For what goes in a record**, such as sources, footnotes, and types, `okf-record` points at upstream's [okf-generate](https://github.com/open-knowledge-format/open-knowledge-format/tree/527e81aff55992be21507e97004286789126f88c/skills/okf-generate) skill.
