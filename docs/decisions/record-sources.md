@@ -24,7 +24,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T23:24:21Z" }
 ---
 
 # Which repo files a decision record cites in sources

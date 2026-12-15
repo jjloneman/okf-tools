@@ -63,7 +63,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T19:00:37Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T23:24:21Z" }
 ---
 
 # How okf-tools takes its tooling from jj-kit

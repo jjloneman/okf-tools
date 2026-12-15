@@ -116,8 +116,9 @@ const MICROSECONDS_PER_MS = 1000;
 /**
  * The CPU time this process has used, in milliseconds.
  *
- * - It counts every thread, so it relies on vitest's default `forks` pool,
- *   which gives each test file a process of its own.
+ * - It counts every thread, so it relies on the `forks` pool, which
+ *   `vitest.config.ts` sets: no other test file runs in this process at the
+ *   same time.
  */
 function readCpuTime(): number {
   const { system, user } = process.cpuUsage();

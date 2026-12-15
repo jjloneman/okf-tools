@@ -1,6 +1,6 @@
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
-/** The test config: what runs, its timeout, and the coverage gate. */
+/** The test config: what runs, its pool and timeout, and the coverage gate. */
 const CONFIG: ViteUserConfig = defineConfig({
   test: {
     /*
@@ -25,6 +25,15 @@ const CONFIG: ViteUserConfig = defineConfig({
     },
     environment: "node",
     include: ["{scripts,src}/**/*.test.ts"],
+
+    /*
+     * Vitest's default, named because `readCpuTime` in `test/timing.ts` relies
+     * on it.
+     *
+     * - It reads the CPU time of the whole process, so no other test file may
+     *   run in that process at the same time, as one would under `threads`.
+     */
+    pool: "forks",
 
     /*
      * Three times the slowest test measured under two coverage runs at once,
