@@ -94,7 +94,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - Don't bypass the hooks (`--no-verify`) without the owner's approval.
 - **`AGENTS.md`, with any nested ones down to a folder, stays under 24 KiB in bytes**, since Codex stops reading them at 32 KiB: `pnpm check` and CI run `pnpm agents:size`, which fails past it (see [How AGENTS.md stays under 24 KiB](docs/decisions/agent-docs.md)).
   - Keep here only what an agent needs on every task, and move what one area needs to a doc under `docs/` it links, rather than raise the limit.
-- **`pnpm badges`, which `pnpm check` runs, writes the README's badges between its markers**: change them in `package.json`'s `jj-kit.badges`, and the hand-kept row below them in `README.md`.
+- **`pnpm badges`, which `pnpm check` runs, writes the README's badges between its markers**: change them in `package.json`'s `jj-kit.badges`, never in `README.md`.
 
 ## 🤖 CI
 

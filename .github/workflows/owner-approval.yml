@@ -60,10 +60,10 @@ jobs:
       #   `approver-login` only names the owner in the messages.
       #
       # - `version-branch` is the PR's own branch, so the `if:` above alone
-      #   picks which PRs are judged: the action passes any other branch, and
-      #   it compares case, which the `if:` doesn't, so the branch's fixed name
-      #   here would pass a PR from `Changeset-Release/main` unapproved.
-      - uses: jjloneman/jj-kit/actions/owner-approval@1c48b5c59a2aad66dfe40ce6c816c674b4560665 # owner-approval@0.1.0
+      #   picks which PRs are judged: the action passes a PR from any other
+      #   branch, so a fixed name here that fell out of step with the `if:`
+      #   would pass the version PR unapproved.
+      - uses: jjloneman/jj-kit/actions/owner-approval@ba6e12ee835cd3666d490be60c06e291ebf246b7 # owner-approval@0.1.1
         with:
           approver-id: "16791848"
           approver-login: jjloneman

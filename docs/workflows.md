@@ -24,7 +24,7 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
   - `ci.yml` and `sign-off.yml` stay this repo's own callers, written by hand, since they call this commit's workflows rather than a release.
 - **`owner-approval.yml` runs on every PR and every submitted or dismissed review**; its one job, `🔏 Owner approval`, fails the version PR until the owner's account approves its head, and skips every other PR, which counts as passing (see [Why the version PR waits for the owner's approval](decisions/version-pr-owner-approval.md)).
   - It runs jj-kit's `owner-approval` action, pinned by commit SHA, with no checkout, so the code that judges the PR is the pin's; the workflow file itself, its pin and inputs included, comes from the PR.
-  - Its `version-branch` input is the PR's own head branch, never a fixed name: the action passes a PR from any other branch, and compares case, which the `if:` doesn't. `scripts/owner-approval.test.ts` fails on another value.
+  - Its `version-branch` input is the PR's own head branch, never a fixed name: the action passes a PR from any other branch, so the `if:` alone picks the PRs it judges. `scripts/owner-approval.test.ts` fails on another value.
   - Its job is a required check, but it runs only on PRs, never on `main`, so a PR that adds or renames a job in it reapplies the ruleset right after it merges, not once the job has reported on `main`.
 - `release.yml` runs on every push to `main` (see below).
 - `spec-watch.yml` runs daily and on demand, never on a PR (see [Spec watch](#-spec-watch)).
