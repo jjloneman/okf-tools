@@ -14,6 +14,9 @@ tags:
   - timestamps
   - verification
 sources:
+  - id: edit-stamp
+    resource: ../../src/edit-stamp.ts
+    title: src/edit-stamp.ts, the time an edit is stamped with
   - id: frontmatter-fields
     resource: ../../src/frontmatter/fields.ts
     title: src/frontmatter/fields.ts, which writes and takes out top-level fields
@@ -66,6 +69,14 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - **`okf touch <record>... --by <producer>`**[^frontmatter-touch] re-stamps `generated.by` and `generated.at` in place, with the same position-based edits and refusals as `okf verify`, adding either key, or `generated` after `status`, when missing.
   - `--draft` sets a `stable` record back to `status: draft`, only when asked, as the issue says; any other status is kept.
   - It writes nothing when any named record refuses.[^touch]
+  - **The time is the clock's whole second, or, when a `verified` event falls in that second, a time in milliseconds later than the event**, as of 2026-12-15 ([#474]): the clock's, or 1 millisecond past the latest such event when that's later.[^edit-stamp] §5.3 counts a sign-off at or after `generated.at` as current[^okf-spec], so an edit stamped in the second of a sign-off still read as `human-reviewed`, though the person never saw the new text.
+    - Any actor's event counts, history included, compared as instants, so one in another zone counts too. Each record in a run gets its own time.
+    - A sign-off made right after, in the same second, counts at once, since `okf verify` then writes `generated.at`'s milliseconds (see [How okf-verify writes and commits records](writes.md)).
+    - A `verified` time in a later second is ahead of the clock, and never moves the stamp. `okf check` warns of it (`T004`) until the clock passes it; from then on it reads as covering the edit, so correct a time `T004` names before then.
+    - **Rejected:** the next whole second, which is ahead of the clock, so until it passes `okf check` warns (`T003`) and `okf verify` refuses the record.
+    - **Rejected:** waiting for the next second, which holds each such run up for as long as a second and gains nothing over milliseconds.
+    - **Rejected:** milliseconds on every stamp, which changes how every record reads for a case that needs two commands in one second.
+    - The merge driver still stamps the whole second, as [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md) says.
 - **`x-okf-restamp-reason` says why a record was re-stamped**, as [#161] asked, for a re-stamp whose text didn't change, which no cited source the branch changed explains: the re-stamp writes `x-okf-restamp-reason: <why>` at the end of the frontmatter, taking out any old one's line first, and `okf check`'s `T001` quotes it (see [How okf check judges whether a sign-off still holds](trust-rules.md)).[^frontmatter-touch] As of [#366], only the merge driver writes one, for a record whose only conflict was its stamps (see [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)).
   - The key is an `x-` key, which the spec leaves to producers, since the spec defines no field for it, so no other OKF tool reads it.
   - `okf verify` takes it out on sign-off, with its whole line, so an old reason never outlives the review it was written for.[^records] The library exports that sign-off as `signOffRecord` (see [What the library accepts, and how it refuses](library.md)).[^frontmatter-sign-off] It refuses a record where it can't take the line out alone, such as a reason in a flow mapping, as it refuses any other layout it can't edit safely.[^frontmatter-fields]
@@ -123,6 +134,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [#387], which named the exception for a trivial edit, per OKF v0.3 §5.2
 - [#428], which named the exception for an entry that follows a module split
 - [#436], which let a footnote follow such an entry, or a renamed file's
+- [#474], which stamps an edit later than a sign-off made in the same second, and named `human:<id>` in `--by`'s help
 - [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
@@ -139,6 +151,8 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [^frontmatter-touch]: `src/frontmatter/touch.ts`, the re-stamp edit.
 
 [^touch]: `src/touch.ts`, the `okf touch` command.
+
+[^edit-stamp]: `src/edit-stamp.ts`, the time an edit is stamped with.
 
 [^frontmatter-sign-off]: `src/frontmatter/sign-off.ts`, the sign-off that takes out the reason.
 
@@ -164,3 +178,4 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
 [#436]: https://github.com/jjloneman/okf-tools/issues/436
+[#474]: https://github.com/jjloneman/okf-tools/issues/474

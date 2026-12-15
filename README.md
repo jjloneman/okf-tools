@@ -611,6 +611,7 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
   - With no index in its folder or above, it writes the record alone.
   - It writes nothing when that index can't be synced, and removes the record again if writing the index fails.
 - **`okf touch` re-stamps `generated`**: `by` from `--by` and `at` from the clock.
+  - When the record was signed off in that same second, `at` is written with milliseconds, such as `2026-12-15T21:31:33.412Z`, so that sign-off doesn't count for the new text.
   - It adds either, or `generated` itself after `status`, when it's missing.
   - With `--draft`, a `stable` record goes back to `status: draft`; any other status is kept.
   - It takes out any reason an earlier re-stamp wrote as `x-okf-restamp-reason`, such as the merge driver's, since a reason explains only the stamp it came with.
@@ -654,7 +655,7 @@ pnpm okf deprecate docs/decisions/caching.md --by claude-code/2.1.316 \
 - **`--superseded-by <record>` sets `superseded_by`** to the record that replaces it, written from the bundle root with a leading `/`, which v0.3 reads the same from any folder in the bundle, and percent-encoded where §6 says, such as `/new%20dir/b.md`.
   - The replacement must be a record in the same bundle as every record it replaces, and not one of them.
   - Without it, any `superseded_by` is left as it is.
-- **It re-stamps `generated`** as `okf touch` does, since a deprecation changes what the record means to its readers:
+- **It re-stamps `generated`** as `okf touch` does, milliseconds included, since a deprecation changes what the record means to its readers:
   - a signed-off record shows as changed until it's signed off again;
   - signing it off keeps it deprecated.
 - **It edits in place**, keeping every other byte.

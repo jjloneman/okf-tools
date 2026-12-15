@@ -1,9 +1,9 @@
 import { chmodSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 
 import { useClock, useOutput } from "#test/output";
-import { DRAFT_RECORD, STAMP_AT, STAMP_BY } from "#test/records";
+import { DRAFT_RECORD, readTier, STAMP_AT, STAMP_BY } from "#test/records";
 import { isRoot, record, useTestRepo, verifiedRecord } from "#test/repo";
 
 import type { DeprecateOptions } from "./options/deprecate.ts";
@@ -11,6 +11,8 @@ import type { BundleContext } from "./run-context.ts";
 
 import { runDeprecate } from "./deprecate.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
+import { verifyRecord } from "./frontmatter/edit.ts";
+import { readRecordSummary } from "./frontmatter/read.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -96,6 +98,57 @@ describe("runDeprecate", () => {
         "verified: { by: human:jjloneman, at: 2026-10-02T13:30:00Z }",
       ])
     );
+  });
+
+  test("re-stamps past a sign-off made in the same second, which a later one covers", () => {
+    // Given - a record signed off in the second it's deprecated in, and one
+    // signed off before
+    repo.write(
+      "docs/decisions/a.md",
+      verifiedRecord({ by: "human:jjloneman", title: "A" }).replace(
+        "2026-10-02T13:30:00Z",
+        STAMP_AT
+      )
+    );
+
+    repo.write(
+      "docs/decisions/b.md",
+      verifiedRecord({ by: "human:jjloneman", title: "B" })
+    );
+
+    // When - deprecating both
+    const code = deprecate({
+      recordPaths: ["docs/decisions/a.md", "docs/decisions/b.md"],
+    });
+
+    // Then - only the first takes milliseconds, so its sign-off is history
+    expect(code).toBe(EXIT_CODES.ok);
+
+    const text = repo.read("docs/decisions/a.md");
+    const summary = readRecordSummary({ text, verifiedBy: "human:jjloneman" });
+
+    expect(summary).toMatchObject({
+      generatedAt: "2026-11-25T10:00:00.001Z",
+      status: "deprecated",
+      verifiedAt: STAMP_AT,
+    });
+
+    expect(readTier(text)).toBe("unverified");
+
+    expect(repo.read("docs/decisions/b.md")).toContain(
+      `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`
+    );
+
+    // When - signing it off again in that same second
+    const signed = verifyRecord({
+      at: STAMP_AT,
+      text,
+      verifiedBy: "human:jjloneman",
+    });
+
+    // Then - the new sign-off is current
+    assert(signed.isOk);
+    expect(readTier(signed.text)).toBe("human-reviewed");
   });
 
   test("names the replacement from the bundle root", () => {

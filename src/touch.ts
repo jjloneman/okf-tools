@@ -5,19 +5,29 @@
  * writes nothing.
  */
 
+import { DateTime } from "luxon";
+
+import type { Timestamp } from "./frontmatter/types.ts";
 import type { TouchOptions } from "./options/touch.ts";
+import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { describeBadActor, isActor } from "./actor.ts";
+import { toEditTimestamp } from "./edit-stamp.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { toTerminalLine } from "./output.ts";
-import { currentTimestamp, type RecordEdit } from "./records.ts";
 import { resolveRecordPaths } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { loadCandidate } from "./repo.ts";
 import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
+
+/** A record's re-stamp, and the time it writes. */
+type StampedEdit = {
+  /** The time written as `generated.at`. @example "2026-12-15T06:00:00Z" */
+  at: Timestamp;
+} & RecordEdit;
 
 /**
  * Run `okf touch`: re-stamp each named record, or write none when any
@@ -65,8 +75,8 @@ export function runTouch(params: {
     return EXIT_CODES.failure;
   }
 
-  const at = currentTimestamp();
-  const edits: RecordEdit[] = [];
+  const now = DateTime.utc();
+  const edits: StampedEdit[] = [];
   const failures: string[] = [];
 
   for (const filePath of resolved.value) {
@@ -82,7 +92,9 @@ export function runTouch(params: {
       continue;
     }
 
-    const { text } = loaded.candidate;
+    const { summary, text } = loaded.candidate;
+    const { verifications = [] } = summary;
+    const at = toEditTimestamp({ now, verifications });
     const touched = touchRecord({
       at,
       by,
@@ -92,7 +104,7 @@ export function runTouch(params: {
     });
 
     if (touched.isOk) {
-      edits.push({ filePath, originalText: text, text: touched.text });
+      edits.push({ at, filePath, originalText: text, text: touched.text });
     } else {
       failures.push(`${filePath}: ${touched.reason}`);
     }
@@ -112,7 +124,7 @@ export function runTouch(params: {
   if (isDryRun) {
     printPreviews({ files: edits, say: output.info });
 
-    for (const { filePath } of edits) {
+    for (const { at, filePath } of edits) {
       output.info(`Would re-stamp ${filePath} at ${at}.`);
     }
 
@@ -129,7 +141,7 @@ export function runTouch(params: {
     return EXIT_CODES.failure;
   }
 
-  for (const { filePath } of edits) {
+  for (const { at, filePath } of edits) {
     output.info(`Re-stamped ${filePath} at ${at}.`);
   }
 
