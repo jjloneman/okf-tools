@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf-tools takes its tooling from jj-kit"
-description: "okf-tools' lint, format, tsconfig, git hooks, changelog formatter and CI setup, changeset check and release come from the owner's shared jj-kit, as exact-pinned packages and SHA-pinned actions, keeping only what this repo needs beyond them; developing needs Node 26, while the published package and its Node 22 test job stay on Node 22."
+description: "okf-tools' lint, format, tsconfig, git hooks, changelog formatter and CI setup, changeset check, release and Scorecard workflow come from the owner's shared jj-kit, as exact-pinned packages and SHA-pinned actions and workflow calls, keeping only what this repo needs beyond them; developing needs Node 26, while the published package and its Node 22 test job stay on Node 22."
 tags:
   - changelog
   - changesets
@@ -45,11 +45,14 @@ sources:
   - id: release-workflow
     resource: ../../.github/workflows/release.yml
     title: .github/workflows/release.yml, the release workflow
+  - id: scorecard-workflow
+    resource: ../../.github/workflows/scorecard.yml
+    title: .github/workflows/scorecard.yml, the caller of jj-kit's Scorecard workflow
   - id: tsconfig
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-11T18:07:47Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:36:45Z" }
 verified: { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
 ---
 
@@ -59,10 +62,12 @@ okf-tools kept its own ESLint and Prettier configs, tsconfig, git hooks, changel
 
 ## Decision
 
-As of 2026-12-10, from the configs, hooks and workflows this record cites, following jj-kit's consumer guide[^jj-kit-consuming]:
+As of 2026-12-10, from the configs, hooks and workflows this record cites, following jj-kit's consumer guide[^jj-kit-consuming], and as of 2026-12-15 for `@jjloneman/jj-kit-eslint-config` 0.4.0 and `scorecard.yml`:
 
 - **Each piece comes from a jj-kit package, pinned exactly as a dev dependency:**
   - `eslint.config.ts` is `createConfig({ tsconfigRootDir, vitest: true })` from `@jjloneman/jj-kit-eslint-config`[^eslint-config], which brings the plugins, `no-dotted-jsdoc-param` among them, that this repo listed itself;
+    - Its 0.4.0, taken in [#443], turned on two rules about comments: `jj-kit/max-comment-length` keeps each within 80 columns, and `jj-kit/header-comment-spacing` wants a blank line between a file's header comment and its first import, so a sorted import never moves above the header ([#418]).
+    - **Rejected:** turning `jj-kit/max-comment-length` off until its comments were wrapped; its fixer wrapped most, and the other 40 were wrapped by hand in the same PR.
   - `prettier.config.ts` re-exports `@jjloneman/jj-kit-prettier-config`[^prettier-config];
   - `tsconfig.json` extends `@jjloneman/jj-kit-tsconfig`'s `lib.json`, then `node.json`[^tsconfig], since the package is published and `pnpm okf:verify` also runs `src/bin.ts` under Node's type stripping, which needs `.ts` imports;
   - each git hook is one line, `jj-kit-pre-commit`[^pre-commit] and `jj-kit-pre-push`[^pre-push], from `@jjloneman/jj-kit-git-hooks`;
@@ -75,6 +80,7 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
     - Both pass `cache: false` to `setup`, and the release job keeps the whole install, not `install: root`, since the Changesets CLI and the changelog formatter `version-or-release` runs are dev dependencies.
   - The `release` script, which ran `changeset publish` on a local build, is gone with the step that called it.
   - Every job keeps its name, so the ruleset's required checks are unchanged.
+- **The Scorecard job comes from a jj-kit reusable workflow**, which `scorecard.yml` calls by commit SHA[^scorecard-workflow] (see [How okf-tools scans its own security](security-scanning.md)).
 - **What stays local:**
   - the `jsdoc/require-jsdoc` block, since the kit doesn't bring `eslint-plugin-jsdoc` (see [How the repo's own checks catch problems before CI](tooling.md)), and `vitest/expect-expect` taking `fc.assert` and `expectTypeOf` as assertions[^eslint-config];
   - `lib` and `target` at `ES2022` in `tsconfig.json`, for the `engines.node` floor of 22, below the kit's `es2025`[^tsconfig];
@@ -105,6 +111,8 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 
 - [#69] — the issue that moved this repo onto jj-kit.
 - [#324] — the jj-kit bump that dropped the two disable comments.
+- [#418] — adopting the header-comment rule.
+- [#443] — the Scorecard workflow, and the lint bump its pin needed.
 - [jj-kit#122] — `jj-kit/pinned-uses` accepting the kit's own pin comment.
 - [jj-kit#136] — the kit's `lines-around-comment` fix that stops it fighting Prettier over a union member's doc comment.
 
@@ -126,9 +134,13 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 
 [^release-workflow]: `.github/workflows/release.yml`, the release workflow.
 
+[^scorecard-workflow]: `.github/workflows/scorecard.yml`, the caller of jj-kit's Scorecard workflow.
+
 [^pnpm-workspace]: `pnpm-workspace.yaml`, the install settings.
 
 [#69]: https://github.com/jjloneman/okf-tools/issues/69
 [#324]: https://github.com/jjloneman/okf-tools/issues/324
+[#418]: https://github.com/jjloneman/okf-tools/issues/418
+[#443]: https://github.com/jjloneman/okf-tools/issues/443
 [jj-kit#122]: https://github.com/jjloneman/jj-kit/issues/122
 [jj-kit#136]: https://github.com/jjloneman/jj-kit/pull/136

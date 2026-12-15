@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf-tools pins its actions"
-description: "Every action in every okf-tools workflow is pinned by full commit SHA with its tag in a comment, since okf-check.yml and okf-sign-off.yml run in their callers' repos, where no lockfile of this repo applies; GitHub's workflow lockfile, which jj-kit adopted, was rejected, since its tool rewrites those SHA pins to tags."
+description: "Every action and outside reusable workflow in every okf-tools workflow is pinned by full commit SHA with its tag in a comment, since okf-check.yml and okf-sign-off.yml run in their callers' repos, where no lockfile of this repo applies; GitHub's workflow lockfile, which jj-kit adopted, was rejected, since its tool rewrites those SHA pins to tags."
 tags:
   - ci
   - github-actions
@@ -25,16 +25,19 @@ sources:
     resource: ../../.github/workflows/okf-sign-off.yml
     title: .github/workflows/okf-sign-off.yml, the reusable sign-off workflow
   - id: pinned-uses
-    resource: https://github.com/jjloneman/jj-kit/blob/8b2362fced2dcdab15da6411ab69a84a5f46abff/packages/eslint-plugin/docs/rules/pinned-uses.md
+    resource: https://github.com/jjloneman/jj-kit/blob/57b7f6e61b54b2e6e5ebd257d3a51cf9b9955b10/packages/eslint-plugin/docs/rules/pinned-uses.md
     title: jj-kit, the jj-kit/pinned-uses rule
   - id: release-workflow
     resource: ../../.github/workflows/release.yml
     title: .github/workflows/release.yml, the release workflow
+  - id: scorecard-workflow
+    resource: ../../.github/workflows/scorecard.yml
+    title: .github/workflows/scorecard.yml, the caller of jj-kit's Scorecard workflow
   - id: spec-watch-workflow
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T07:02:28Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:36:45Z" }
 verified: { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
 ---
 
@@ -44,12 +47,14 @@ A tag in `uses:` is a git ref the action's owner can move, so every workflow pin
 
 ## Decision
 
-As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow], `okf-check.yml`[^okf-check-workflow], `okf-sign-off.yml`[^okf-sign-off-workflow] and `spec-watch.yml`[^spec-watch-workflow]:
+As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow], `okf-check.yml`[^okf-check-workflow], `okf-sign-off.yml`[^okf-sign-off-workflow] and `spec-watch.yml`[^spec-watch-workflow], and as of 2026-12-15 from `scorecard.yml`[^scorecard-workflow]:
 
 - **Every action is pinned by full commit SHA, with its tag in a comment on the same line:**
   - a third-party action as `@<sha> # vX.Y.Z`, the form `jj-kit/pinned-uses` reads and Renovate updates;
   - a jj-kit action as `@<sha> # <name>@<version>`, the form jj-kit's consumer guide gives and its Renovate preset updates.
     - `jj-kit/pinned-uses` reads that form too, as of `@jjloneman/jj-kit-eslint-plugin` 0.2.0[^pinned-uses]. Until 2026-12-10, its 0.1.0 accepted only `# vX.Y.Z`, so each kit pin had `# eslint-disable-next-line jj-kit/pinned-uses` on the line above; [#324] dropped them once [jj-kit#122] was fixed.
+  - a jj-kit reusable workflow in the same form, `jjloneman/jj-kit/.github/workflows/<name>.yml@<sha> # <name>@<version>`, which `scorecard.yml` is the first to call ([#443]); the rule reads it as of `@jjloneman/jj-kit-eslint-plugin` 0.4.0[^pinned-uses].
+    - The steps inside it aren't this repo's to pin: they're exact tags, which jj-kit says its own lockfile pins for every caller, unchecked here until the first run on `main` (see [How okf-tools scans its own security](security-scanning.md)).
   - Each SHA is the commit its tag points to, peeled for an annotated tag, as `gh api repos/<owner>/<repo>/commits/<tag> -q .sha` prints it.
   - A local reusable workflow, `./.github/workflows/okf-check.yml`, stays a `./` path, which pins it to the running commit.
 - **Rejected: GitHub's workflow lockfile**, `.github/workflows/actions.lock`, with a `🔒 Actions lockfile` check, as jj-kit adopted in [jj-kit#42][^jj-kit-action-pins]:
@@ -62,7 +67,7 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 ## Why
 
 - A SHA pin protects every repo that runs the workflow, this one and each caller, with no setting outside the file.
-- One form for every workflow is one rule to follow and check, where the old rule had a tag form and an exception.
+- One form for every workflow file in this repo is one rule to follow and check, where the old rule had a tag form and an exception.
 
 ## Consequences
 
@@ -74,10 +79,11 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 - [#69] — the issue that moved this repo onto jj-kit and asked whether to pin by SHA or adopt the lockfile.
 - [#68] — Renovate for this repo, which will update the pins.
 - [#324] — the jj-kit bump that dropped the `pinned-uses` disables above the kit pins.
+- [#443] — the first call of a jj-kit reusable workflow.
 - [jj-kit#42] — jj-kit's move to the workflow lockfile.
 - [jj-kit#122] — `jj-kit/pinned-uses` accepting the kit's own `# <name>@<version>` pin comment.
 
-[^pinned-uses]: jj-kit's `jj-kit/pinned-uses` rule, as of `@jjloneman/jj-kit-eslint-plugin` 0.2.0, passes a local path, an image pinned by digest, or a full SHA with `# vX.Y.Z` on the same line, or `# <name>@<x.y.z>` for one of jj-kit's own actions.
+[^pinned-uses]: jj-kit's `jj-kit/pinned-uses` rule, as of `@jjloneman/jj-kit-eslint-plugin` 0.5.0, passes a local path, an image pinned by tag and digest, or a full SHA with `# vX.Y.Z` on the same line, or `# <name>@<x.y.z>` for one of jj-kit's own actions or reusable workflows.
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
@@ -86,6 +92,8 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 [^okf-check-workflow]: `.github/workflows/okf-check.yml`, the reusable check workflow.
 
 [^okf-sign-off-workflow]: `.github/workflows/okf-sign-off.yml`, the reusable sign-off workflow.
+
+[^scorecard-workflow]: `.github/workflows/scorecard.yml`, the caller of jj-kit's Scorecard workflow.
 
 [^spec-watch-workflow]: `.github/workflows/spec-watch.yml`, the spec watch.
 
@@ -96,5 +104,6 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 [#68]: https://github.com/jjloneman/okf-tools/issues/68
 [#69]: https://github.com/jjloneman/okf-tools/issues/69
 [#324]: https://github.com/jjloneman/okf-tools/issues/324
+[#443]: https://github.com/jjloneman/okf-tools/issues/443
 [jj-kit#42]: https://github.com/jjloneman/jj-kit/issues/42
 [jj-kit#122]: https://github.com/jjloneman/jj-kit/issues/122
