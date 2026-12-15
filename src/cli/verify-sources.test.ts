@@ -141,7 +141,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     // Then - its line ends with where the code went
     expect(infos).toContainEqual(
       expect.stringMatching(
-        /a split moved code from it to src\/b\.ts, so .+ that code$/u
+        /moved code from it to src\/b\.ts, from the repo .+ that code$/u
       )
     );
   });

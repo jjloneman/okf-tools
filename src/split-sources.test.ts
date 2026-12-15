@@ -203,7 +203,7 @@ describe("markSplitSources", () => {
     ]);
 
     expect(findings[0]).toContain(
-      "; a split moved code from it to src/b.ts, so cite there each claim about that code; check the record still holds, "
+      "; a split moved code from it to src/b.ts, from the repo root, so cite there each claim about that code; check the record still holds, "
     );
   });
 
@@ -225,7 +225,7 @@ describe("markSplitSources", () => {
 
     // Then - the error names both modules
     expect(findings).toStrictEqual([
-      "T008 source ../src/a.ts no longer exists, though git history has it; a split moved its code to src/b.ts and src/c.ts, so cite there each claim about that code, and remove this source",
+      "T008 source ../src/a.ts no longer exists, though git history has it; a split moved its code to src/b.ts and src/c.ts, from the repo root, so cite there each claim about that code, and remove this source",
     ]);
   });
 
@@ -333,7 +333,9 @@ describe("markSplitSources", () => {
 
     // Then - the notice names the third alone
     expect(findings).toStrictEqual([
-      expect.stringContaining("; a split moved code from it to src/c.ts, so "),
+      expect.stringContaining(
+        "; a split moved code from it to src/c.ts, from the repo root, so "
+      ),
     ]);
   });
 
@@ -466,7 +468,9 @@ describe("markSplitSources", () => {
 
     // Then - the one it still cites is noted, with where its code went
     expect(findings).toStrictEqual([
-      expect.stringContaining("; a split moved code from it to src/b.ts, "),
+      expect.stringContaining(
+        "; a split moved code from it to src/b.ts, from the repo root, "
+      ),
     ]);
   });
 

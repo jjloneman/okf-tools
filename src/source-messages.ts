@@ -99,7 +99,7 @@ export function describeChange(params: {
 
   return splitTargets.length === 0
     ? unseen
-    : `${unseen}; a split moved code from it to ${LIST_FORMAT.format(splitTargets)}, so cite there each claim about that code`;
+    : `${unseen}; a split moved code from it to ${LIST_FORMAT.format(splitTargets)}, from the repo root, so cite there each claim about that code`;
 }
 
 /**
@@ -144,7 +144,7 @@ export function describeGone(params: {
 
     return splitTargets.length === 0
       ? `${gone}; cite where it is now, or remove the source`
-      : `${gone}; a split moved its code to ${LIST_FORMAT.format(splitTargets)}, so cite there each claim about that code, and remove this source`;
+      : `${gone}; a split moved its code to ${LIST_FORMAT.format(splitTargets)}, from the repo root, so cite there each claim about that code, and remove this source`;
   }
 
   const { isImportOnly, renamedTo, written } = renamed;

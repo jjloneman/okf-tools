@@ -107,6 +107,9 @@ sources:
   - id: source-changes
     resource: ../../src/source-changes.ts
     title: src/source-changes.ts, the records okf verify signs off again for a cited file's change
+  - id: source-messages
+    resource: ../../src/source-messages.ts
+    title: src/source-messages.ts, what T007 and T008 say of a cited file
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
@@ -135,7 +138,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T04:02:05Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T04:39:02Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -354,7 +357,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - **Rejected:** judging the split commit by commit, as the import-only skip does. It reads every module of the group at each commit, and still notes `b.ts` when one commit both splits and edits.
     - The inert rule isn't asked: it protects what a caller sees run as it loads, while a record rests on what the code says. [#410]'s split holds a `new Set([…])`, which isn't inert, and passes only without it. A `const` or `let` of several names still fails its module, since only its first name is read.[^module-chunks]
     - A group joins the modules a declaration moved between. When a declaration left every module the record cites, each module changed since the re-stamp or sign-off is searched for it, since nothing the record cites need import the new one.[^split-groups]
-    - For any other split module, `T007` names the modules its declarations went to that the record doesn't cite yet, and `T008` names them all when the split deleted it.[^source-rules]
+    - For any other split module, `T007` names the modules its declarations went to that the record doesn't cite yet, and `T008` names them all when the split deleted it, each from the repo root.[^source-rules][^source-messages]
     - A probe on 2026-12-14 put a fabricated record before each of [#407]'s and [#410]'s splits, then pointed its source at one new module, or at every one: none was noted, where each was before.
     - **Known limitation:** a claim pointed at the wrong module of the same split keeps its sign-off, and so does one about a header comment the split changed, since headers aren't compared. `T007` works at file level, and the pull request's diff shows a reviewer the new path.
     - **Known limitation:** a footnote moved to a new entry, or its definition reworded to name the new module, is still a body change, which `T006` fails until the record is re-stamped; [#436] is to settle that.
@@ -376,7 +379,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - A `generated.at` or sign-off later than now doesn't count, as `T003` and `T004` warn, so it can't hide a source change until the clock passes it.
   - **Rejected:** comparing `sources[].last_modified`. It's the source's own recency signal, written by hand, and goes stale the same way.
 - **`T008 source-gone` fails a cited path that git history has but the working tree doesn't**, as when the cited file was deleted or moved. A path git never had is skipped, since it may be a scope descriptor without a space, or knowledge not written yet.
-  - When git renamed the file with no change, by the test `T007` uses above, it names the new path, written as a `resource` relative to the record's folder, or from the bundle root when the old one was and the new path is in the bundle, keeping a `#` or `?` suffix, and says `okf format` cites it there, keeping `generated` and `status`, only when the fix would make every rename of the record, since it refuses the whole record when it refuses one (see [What okf check --fix fixes, and how it writes](fixes.md)).[^cited-sources][^source-rules]
+  - When git renamed the file with no change, by the test `T007` uses above, it names the new path, written as a `resource` relative to the record's folder, or from the bundle root when the old one was and the new path is in the bundle, keeping a `#` or `?` suffix, and says `okf format` cites it there, keeping `generated` and `status`, only when the fix would make every rename of the record, since it refuses the whole record when it refuses one (see [What okf check --fix fixes, and how it writes](fixes.md)).[^cited-sources][^source-rules][^source-messages]
     - A new path with any character other than a letter, a digit, `_`, `-`, `.` or `/` is named from the repo root instead, to cite by hand, since it would need a percent escape or YAML quotes.
   - It stays an error until `sources` names the new path, since the record still cites a file that's gone.
   - **Rejected:** rewriting the record's body links to the file, which `W115` reports, in the same pass. `T008` judges `sources` alone, and as of [#387] a link repair keeps `generated` anyway, so a body link is fixed by hand or, for a record, by [#214]'s `okf mv`.
@@ -489,6 +492,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^commonmark]: The CommonMark specification, version 0.31.2, the version `readBlockLines` follows.
 
 [^source-rules]: `src/source-rules.ts`, the rules on a record's sources.
+
+[^source-messages]: `src/source-messages.ts`, what `T007` and `T008` say of a cited file.
 
 [^source-changes]: `src/source-changes.ts`, the records `okf verify` signs off again for a cited file's change.
 

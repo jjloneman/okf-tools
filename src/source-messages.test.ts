@@ -24,7 +24,7 @@ describe("describeChange", () => {
     {
       description: "the modules a split moved code to",
       expected:
-        /; a split moved code from it to src\/b\.ts and src\/c\.ts, so /u,
+        /moved code from it to src\/b\.ts and src\/c\.ts, from the repo root/u,
       splitTargets: ["src/b.ts", "src/c.ts"],
     },
   ])("says $description", ({ expected, splitTargets }) => {
@@ -57,7 +57,7 @@ describe("describeGone", () => {
     },
     {
       expected:
-        "; a split moved its code to src/b.ts, so cite there each claim about that code, and remove this source",
+        "; a split moved its code to src/b.ts, from the repo root, so cite there each claim about that code, and remove this source",
       splitTargets: ["src/b.ts"],
     },
   ])("says $expected", ({ expected, splitTargets }) => {

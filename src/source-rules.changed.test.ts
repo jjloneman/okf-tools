@@ -119,7 +119,7 @@ describe("T007 source-changed", () => {
 
     // Then - only the other is noted, with where its code went
     expect(hits).toStrictEqual([
-      "5: info source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; a split moved code from it to src/c.ts, so cite there each claim about that code; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
+      "5: info source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; a split moved code from it to src/c.ts, from the repo root, so cite there each claim about that code; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
     ]);
   });
 
