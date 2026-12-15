@@ -50,7 +50,7 @@ sources:
   - id: status-run
     resource: ../../src/status-run.ts
     title: src/status-run.ts, okf status's run
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:56:31Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T18:07:16Z" }
@@ -58,6 +58,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T01:55:55Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
 ---
 
 # How okf status reports a bundle's trust state
