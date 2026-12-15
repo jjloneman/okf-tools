@@ -146,8 +146,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:09:39Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:58:38Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
