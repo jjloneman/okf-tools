@@ -14,6 +14,13 @@ concurrency:
 # Nothing by default; each job grants only what it uses.
 permissions: {}
 
+# Each job with steps of its own sets `timeout-minutes`, in place of GitHub's 6
+# hours, so a hang ends soon.
+#
+# - Each limit is about 7 times the job's slowest run or more, so a slow runner
+#   still passes (see docs/decisions/tooling.md).
+#
+# - `okf` sets none: GitHub takes none on a job that calls a reusable workflow.
 jobs:
   changeset:
     name: 🦋 Changeset
@@ -28,6 +35,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # The full history, so the base branch exists to diff against.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +56,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,6 +109,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,6 +129,7 @@ jobs:
         # The `engines.node` floor, and the newest Node, which also measures
         # coverage.
         node: [22, 26]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,6 +163,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How the repo's own checks catch problems before CI"
-description: "Every test but the linear-time ones gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included."
+description: "Every test but the linear-time ones gets a 20-second timeout, three times the slowest measured under two coverage runs at once; every ci.yml job with steps of its own sets timeout-minutes; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included."
 tags:
   - ci
   - eslint
@@ -25,8 +25,8 @@ sources:
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:45:21Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:59:03Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:58:37Z" }
@@ -45,11 +45,16 @@ As of 2026-11-28:
   - 20 seconds is three times the slowest, and still ends a hung asynchronous test well inside CI's job.
   - **The linear-time tests, the ones that call `measureGrowth`, get none**, as of 2026-12-15: each takes `LINEAR_TIME_OPTIONS`, and `measureGrowth` throws in a test that doesn't.[^timing]
     - At a load average of about 170 on the same Mac, `src/issue-links.test.ts`'s failed 3 runs of 3 with "Test timed out in 20000ms", while the growth it measures read 6 to 10 times, against a limit of 32 ([#450]).
-    - They are synchronous, and vitest can't interrupt a synchronous test: its timeout only fails one that has already finished. So it was a wall-clock budget, and turning it off loses no protection from a hang, which only the CI job's limit ends, GitHub's default of 6 hours, since `ci.yml` sets none.
+    - They are synchronous, and vitest can't interrupt a synchronous test: its timeout only fails one that has already finished. So it was a wall-clock budget, and turning it off loses no protection from a hang, which only the CI job's `timeout-minutes` ends, as below.
     - **Rejected:** a longer timeout, which is the same budget, crossed at a higher load.
     - **Rejected:** smaller inputs for the slowest one, where the linear work on each line hides a quadratic scan.
   - **Rejected:** a timeout on the five `*.property.test.ts` files alone, by a vitest project of their own or a per-file option, which misses `src/repo.test.ts`, the slowest of all, and any property test written in a unit test's file later.
   - **Rejected:** a smaller `numRuns`, which tests less to save time only on a busy machine.
+- **Every `ci.yml` job with steps of its own sets `timeout-minutes`**, as of 2026-12-15, in place of GitHub's default of 6 hours: 15 for `🧪 Tests`, and 10 for `🦋 Changeset`, `🧹 Lint & format`, `📦 Package` and `🔷 Typecheck` ([#470]).[^ci-workflow]
+  - In the 76 runs that passed among the last 100 on 2026-12-15, the slowest tests job took 130 seconds and the slowest of the others, lint, 80, so each limit leaves about 7 times that or more for a slow runner.
+  - `📚 Decision records` sets none: it calls `okf-check.yml`, and GitHub takes no `timeout-minutes` on [a job that calls a reusable workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations). The jobs inside `okf-check.yml` keep the 6 hours, since a limit there would reach every caller's runs too.
+  - **Rejected:** a limit on `🧪 Tests` alone. An install or a download that hangs holds any of the others just as long.
+  - **Rejected:** 5 minutes for every job, as `owner-approval.yml` sets, only about twice the slowest tests job.
 - **`pnpm check` ends with `pnpm okf:check`**, which runs `okf check --strict` on `okf.bundles`, both bundles, as CI's `📚 Decision records` job does.[^ci-workflow]
   - Locally it compares against `origin/HEAD`, as [What a record counts as changed against](base-ref.md) says, where CI first points `origin/HEAD` at the pull request's base, so a stale local `origin/HEAD` can judge a different base.
   - It runs last, after `lint:fix` and `format` have rewritten what they will, so it judges the files as they'll be committed.
@@ -97,6 +102,7 @@ As of 2026-11-28:
 - [Issue #191][#191], which added a doc comment on every top-level `const` and `let`
 - [Issue #450][#450], whose linear-time tests crossed the timeout on a loaded machine
 - [#366] — `T007` as a notice, so a cited file's change no longer fails `pnpm okf:check`.
+- [Issue #470][#470], which set `ci.yml`'s job limits
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
@@ -121,3 +127,4 @@ As of 2026-11-28:
 [#191]: https://github.com/jjloneman/okf-tools/issues/191
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
 [#450]: https://github.com/jjloneman/okf-tools/issues/450
+[#470]: https://github.com/jjloneman/okf-tools/issues/470
