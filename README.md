@@ -918,7 +918,9 @@ pnpm okf format
     - A record no commit re-stamped or signed off, such as one not committed yet, is judged by that time alone.
     - An uncommitted edit that does neither, such as an `okf format` fix, is judged as its commit will be.
   - A JavaScript or TypeScript file (`.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`) that those commits changed only in its layout and where its named imports come from doesn't count, so moving or renaming a module, splitting one into several, or reformatting it, isn't noted.
-    - Layout is indentation, spaces, blank lines and trailing whitespace.
+    - Layout is indentation, spaces, blank lines, trailing whitespace, and where a comment wraps.
+      - A comment is compared by its words, so one wrapped onto more lines isn't noted, and one with a changed word is.
+      - A comment a tool may read as a directive, such as `@ts-ignore`, `eslint-disable` or `prettier-ignore`, still counts when it's wrapped, and so does a comment after code that continues on the next line.
     - A line break added or removed between two tokens, and whitespace in a string, a template literal or a regex, still count, and so does merging `import type { A }` into `import { type A, b }` from the same module only when it changes which modules load or their order.
     - A name may move to a module that's the old one moved whole, or to one of a group of modules that hold the same declarations, split differently, such as a module split in two.
       - Every module of the group must be whole top-level declarations and nothing else, such as a statement or a side-effect import.

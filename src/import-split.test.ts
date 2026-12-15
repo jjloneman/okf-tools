@@ -319,6 +319,12 @@ describe("haveSameCode", () => {
       want: true,
     },
     {
+      after: 'import { a } from "./a.ts";\n\n// Run it,\n// once.\nrun(a);\n',
+      before: 'import { a } from "./a.ts";\n\n// Run it, once.\nrun(a);\n',
+      description: "a comment after the imports, wrapped",
+      want: true,
+    },
+    {
       after: 'import { a as b } from "./a.ts";\nrun(b);\n',
       before: 'import { b } from "./a.ts";\nrun(b);\n',
       description: "a name bound to another import",

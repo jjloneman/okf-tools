@@ -1,8 +1,9 @@
 /*
  * A property test of `isLayoutOnlyChange` against TypeScript's own parser:
- * insert whitespace anywhere in a module, inside strings, templates, regexes
- * and comments too, and whenever the change reads as layout only, the
- * module must transpile to the same code.
+ * insert whitespace, or a line break and what opens a comment's next line,
+ * anywhere in a module, inside strings, templates, regexes and comments too,
+ * and whenever the change reads as layout only, the module must transpile to
+ * the same code.
  *
  * - Comments are left out of the transpiled code, since their text is the
  *   one thing the comparison reads apart from what the code does.
@@ -51,10 +52,31 @@ const MODULES: readonly string[] = [
     "const half = box.value / 2 / 1;",
     "throw new Error(`${half}`)",
   ].join("\n"),
+  [
+    "// Count the",
+    "// jobs left.",
+    "let left = 2 // two jobs",
+    "// and no more",
+    "const read = () => {",
+    "  return /* the jobs left */ left",
+    "}",
+    "left /* take one */ --",
+    "// then read",
+    "read()",
+  ].join("\n"),
 ];
 
-/** The whitespace inserted. */
-const WHITESPACE: readonly string[] = [" ", "  ", "\t", "\n", "\n\n", "\r\n"];
+/** The whitespace inserted, and the line breaks that wrap a comment. */
+const INSERTS: readonly string[] = [
+  " ",
+  "  ",
+  "\t",
+  "\n",
+  "\n\n",
+  "\r\n",
+  "\n * ",
+  "\n// ",
+];
 
 /** The seed and run count; put a failure's seed and path here to replay. */
 const RUN_OPTIONS = { numRuns: 500, seed: 311 };
@@ -72,12 +94,12 @@ function transpile(text: string): string {
 
 describe("isLayoutOnlyChange", () => {
   test("never calls a change layout when it transpiles differently", () => {
-    // Given - a module with whitespace inserted at random places
+    // Given - a module with whitespace and wraps inserted at random places
     const edits = fc.record({
       inserts: fc.array(
         fc.record({
           at: fc.nat(),
-          whitespace: fc.constantFrom(...WHITESPACE),
+          text: fc.constantFrom(...INSERTS),
         }),
         { maxLength: 6, minLength: 1 }
       ),
@@ -88,10 +110,10 @@ describe("isLayoutOnlyChange", () => {
       fc.property(edits, ({ inserts, module }) => {
         let changed = module;
 
-        for (const { at, whitespace } of inserts) {
+        for (const { at, text } of inserts) {
           const index = at % (changed.length + 1);
 
-          changed = changed.slice(0, index) + whitespace + changed.slice(index);
+          changed = changed.slice(0, index) + text + changed.slice(index);
         }
 
         // When - comparing the two

@@ -217,6 +217,22 @@ describe("readDeclarations", () => {
     ]);
   });
 
+  test("keys a declaration the same when its comments are wrapped", () => {
+    // Given - a module after a comment at a line's end, and one wrapped
+    const text = "const a = 1; // One.\n// Two, twice.\nconst b = 2;\n";
+    const wrapped = "const a = 1; // One.\n// Two,\n// twice.\nconst b = 2;\n";
+
+    // When - their declarations are read
+    const [was, is] = [text, wrapped].map((version) =>
+      readDeclarations({ isInertRequired: true, text: version })
+    );
+
+    // Then - the same two, each with its own comment
+    expect(is?.chunks).toStrictEqual(was?.chunks);
+    expect(was?.chunks[0]?.key).toContain("// One.");
+    expect(was?.chunks[1]?.key).toContain("// Two, twice.");
+  });
+
   test("keys a declaration the same with or without its export", () => {
     // Given - a helper, private and exported
     const [privately, exported] = ["const a = 1;", "export const a = 1;"].map(
