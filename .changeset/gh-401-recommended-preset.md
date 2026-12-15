@@ -1,5 +1,0 @@
----
-"@jjloneman/okf-tools": patch
----
-
-Add the `recommended` preset and three house rules, each fixed by `okf check --fix`. Set `okf.rules` to `"recommended"`, or to an object with `"extends": "recommended"` and your own settings on top, to turn on every rule whose fix is safe to run unwatched, each at `error`: `tags-sorted`, `sources-sorted`, `tags-layout` as a block list, `key-order` with `type`, `title`, `description`, `resource` and `tags` first, the three index rules, and the new ones. `text-quoted` (`H015`) finds an unquoted `title` or `description`, `trust-quoted` (`H016`) an unquoted `by` or `at` in `generated` or `verified`, and `link-definitions-sorted` (`H017`) the link definitions ending a body out of order by label, `[#9]` before `[#10]`. The fixes quote a value as written, or sort the definitions, keeping a sign-off, and refuse a value that would read as something else quoted, such as `title: 1.0`. `okf new` now quotes `title` and `description`, every value okf-tools writes quoted takes single quotes when it holds a `"`, as Prettier leaves it, and `okf merge-driver` keeps a sign-off when one side only quoted values.
