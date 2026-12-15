@@ -46,8 +46,9 @@ export type PlannedConfig = {
  * Plan the `okf` block of `package.json`: the flags over what's there.
  *
  * - `--bundle` replaces `okf.bundles`, stored from the repo root; `--by`
- *   replaces `okf.verifiedBy`. Every other key is kept, in its place, and
- *   only the `okf` member's text changes (see `writeJsonMember`).
+ *   replaces `okf.verifiedBy`, and `--skip` replaces `okf.skip`. Every other
+ *   key is kept, in its place, and only the `okf` member's text changes (see
+ *   `writeJsonMember`).
  *
  * - `package.json` is read as the instruction files are, so one linked from
  *   outside the repo is refused rather than written through.
@@ -152,6 +153,7 @@ export function planConfig(params: {
   const next = {
     ...current,
     ...(options.bundles.length > 0 ? { bundles: bundles.value } : {}),
+    ...(options.skippedParts.length > 0 ? { skip: options.skippedParts } : {}),
     ...(verifiedBy === undefined
       ? {}
       : { verifiedBy: normalizeActor(verifiedBy) }),

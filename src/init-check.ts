@@ -3,6 +3,7 @@
  * clone's git config, is current, writing nothing.
  */
 
+import type { InitPartName } from "./init-parts.ts";
 import type { MergeSetting } from "./merge-config.ts";
 import type { Output } from "./output.ts";
 
@@ -10,6 +11,7 @@ import { findBlock, writeBlock } from "./agent-block.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { checkClaudeHook, type HookPlan } from "./init-hook.ts";
 import { checkGitattributes, checkSettings } from "./init-merge.ts";
+import { reportSkipped } from "./init-skip.ts";
 import {
   type CallerTargets,
   checkCallers,
@@ -73,6 +75,9 @@ export const SKILL_PROBLEMS = {
  * is current, and the clone's git config turns the driver on, writing
  * nothing.
  *
+ * - A part the repo skips isn't checked: the caller leaves it out of
+ *   `targets`, `skills` and `settings`.
+ *
  * @returns `0` when every one is current, else `1`.
  */
 export function checkAll(params: {
@@ -109,12 +114,26 @@ export function checkAll(params: {
    */
   skills: readonly SkillTarget[];
 
+  /** The parts the repo leaves out. @example ["merge-driver"] */
+  skippedParts: readonly InitPartName[];
+
   /** The instruction files to check, each with its text. @example [] */
   targets: readonly Target[];
 }): ExitCode {
-  const { ask, callers, hook, output, repoRoot, settings, skills, targets } =
-    params;
+  const {
+    ask,
+    callers,
+    hook,
+    output,
+    repoRoot,
+    settings,
+    skills,
+    skippedParts,
+    targets,
+  } = params;
   let isCurrent = true;
+
+  reportSkipped({ output, repoRoot, skippedParts });
 
   for (const { filePath, text } of targets) {
     const problem = findCheckProblem(text);
@@ -138,7 +157,9 @@ export function checkAll(params: {
     }
   }
 
-  const hasCurrentLines = checkGitattributes({ output, repoRoot });
+  const hasCurrentLines =
+    skippedParts.includes("merge-driver") ||
+    checkGitattributes({ output, repoRoot });
   const hasCurrentHook = checkClaudeHook({ hook, output });
   const hasCurrentCallers = checkCallers({
     ask,

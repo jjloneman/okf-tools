@@ -30,7 +30,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
 ---
 
 # Who verifies a record

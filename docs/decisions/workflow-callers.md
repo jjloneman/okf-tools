@@ -37,10 +37,11 @@ sources:
     resource: ../../src/workflow-callers.ts
     title: src/workflow-callers.ts, how a caller is read back and written
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:08:44Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:24:20Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T03:47:27Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
 ---
 
 # How okf init writes the workflow callers
@@ -87,6 +88,7 @@ As of 2026-12-13, from `src/init-workflows.ts`[^init-workflows], `src/workflow-c
 - **`okf init --check` fails a caller**, naming its first reason and going on to the rest, when it's missing though `--workflows` asks for it, or the sign-off caller exists without it; isn't okf's; can't be refreshed, as above; is pinned to another release, or there's no stamp to compare with; passes an input the release doesn't declare; grants less than the release's jobs ask for; or differs from what a refresh would write, compared after normalizing line endings, so a CRLF checkout passes.
   - It also fails a check caller with `sign-off-checkbox: true` when no caller of `okf-sign-off.yml` answers the checkbox, the pairing `okf-check.yml`'s input describes: the sign-off caller with `checkbox: true`, or, when there's none of okf's, a file at its path that okf didn't write, or any other workflow file that calls `okf-sign-off.yml`, whose inputs are the repo's to keep right.
   - A bump of `@jjloneman/okf-tools` alone fails it until `okf init` runs in the same pull request, which moves the pins with it: the drift check working.
+  - **A repo can keep only the callers**, as of 2026-12-15 ([#475]): it lists `agent-block`, `merge-driver` and `skills` in `okf.skip`, and `okf init --check` then passes while its callers are current, and fails when one isn't. Until then it failed for the files the repo left out (see [What `okf init` writes](init.md)).
 - **Another workflow file that calls either reusable workflow is named**, found by a `uses:` line, not commented out, naming `jjloneman/okf-tools/.github/workflows/<file>@`, with a line saying both run and which job to remove; it's never edited.[^other-callers]
 - **A caller path `okf init` can't read, such as a symlink to outside the repo, a broken one, or a folder, is refused only when `okf init` would write it**, as every file `okf init` writes is: the check caller's when the flags ask for the callers or the sign-off caller is okf's, and the sign-off caller's when the flags ask. Otherwise that path reads as a file `okf init` didn't write, which it leaves alone and which answers the checkbox, and the other is still read, so a repo that never asked for the callers runs `okf init` and `--check` as before.
 - **The inputs, permissions and secrets `okf init` writes are constants, `CHECK_WORKFLOW` and `SIGN_OFF_WORKFLOW`**, which a test reads both reusable workflows against: each input's name, type and `required`, the highest access per scope across each workflow's jobs, and the secrets' names, so a release never writes a caller its own workflow refuses.
@@ -103,6 +105,7 @@ As of 2026-12-13, from `src/init-workflows.ts`[^init-workflows], `src/workflow-c
 
 - [Issue #374][#374], which asked for the callers, with the owner's calls on where they live, which flag writes which, and the check caller's `okf-version`
 - [jj-kit#112][jj-kit#112], which adopts the sign-off setup with callers from `okf init`
+- [Issue #475][#475], which let a repo keep only the callers
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf-check.yml shows drafts on a pull request](review-comments.md)
 - [How a record is signed off from GitHub](sign-off-from-github.md)
@@ -125,4 +128,5 @@ As of 2026-12-13, from `src/init-workflows.ts`[^init-workflows], `src/workflow-c
 [^release-stamp-script]: `scripts/release-stamp/stamp.ts`, which decides whether a build is a release and writes the stamp.
 
 [#374]: https://github.com/jjloneman/okf-tools/issues/374
+[#475]: https://github.com/jjloneman/okf-tools/issues/475
 [jj-kit#112]: https://github.com/jjloneman/jj-kit/issues/112

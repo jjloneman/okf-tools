@@ -4,6 +4,7 @@ import {
   findSigner,
   listSigners,
   readOkfConfig,
+  readSkippedParts,
   resolveSettings,
 } from "./config.ts";
 
@@ -132,6 +133,12 @@ describe("readOkfConfig", () => {
       reason: "`okf.drafts` in package.json must be one of allow, block, warn.",
       text: JSON.stringify({ okf: { drafts } }),
     })),
+    ...["skills", ["skills", "bogus"], ["Skills"], [3], null].map((skip) => ({
+      description: `the skipped parts ${JSON.stringify(skip)}`,
+      reason:
+        "`okf.skip` in package.json must be a list of the parts okf init leaves out, each one of agent-block, merge-driver, skills.",
+      text: JSON.stringify({ okf: { skip } }),
+    })),
     ...[
       { signers: ["human:jjloneman"], what: "a list" },
       { signers: { jjloneman: "jjloneman" }, what: "an actor that isn't one" },
@@ -159,6 +166,34 @@ describe("readOkfConfig", () => {
   ])("rejects $description", ({ reason, text }) => {
     // When/Then - why it can't be read
     expect(readOkfConfig(text)).toStrictEqual({ isOk: false, reason });
+  });
+});
+
+describe("readSkippedParts", () => {
+  test.each([
+    { description: "no package.json", parts: [], text: undefined },
+    { description: "no list", parts: [], text: '{"okf":{}}' },
+    { description: "an empty list", parts: [], text: '{"okf":{"skip":[]}}' },
+    {
+      description: "a list beside a key this version can't read",
+      parts: ["agent-block", "skills"],
+      text: '{"okf":{"style":1,"skip":["skills","agent-block","skills"]}}',
+    },
+  ])("reads $description, sorted", ({ parts, text }) => {
+    // When/Then - the parts, each once
+    expect(readSkippedParts(text)).toStrictEqual({ isOk: true, value: parts });
+  });
+
+  test.each([
+    { description: "a package.json that isn't JSON", text: "{" },
+    { description: "an unknown part", text: '{"okf":{"skip":["bogus"]}}' },
+    { description: "a null list", text: '{"okf":{"skip":null}}' },
+  ])("says why it can't read $description", ({ text }) => {
+    // When/Then - the same reason readOkfConfig gives
+    const read = readSkippedParts(text);
+
+    expect(read.isOk).toBe(false);
+    expect(read).toStrictEqual(readOkfConfig(text));
   });
 });
 

@@ -19,6 +19,7 @@ import {
 } from "#test/repo";
 
 import { EXIT_CODES } from "./exit-codes.ts";
+import { checkGitattributes } from "./init-merge.ts";
 import { runInit as runInitWith } from "./init.ts";
 import { MERGE_DRIVER_ARGUMENTS, OKF_BIN_PATH } from "./merge-config.ts";
 import { createOutput } from "./output.ts";
@@ -559,6 +560,22 @@ describe("okf init --check's merge driver", () => {
     // Then - a refusal
     expect(code).toBe(EXIT_CODES.failure);
     expect(errors).toContain("[okf] package.json isn't a file.");
+  });
+
+  test("fails the lines on their own for a package.json it can't read", () => {
+    // Given - a folder in its place
+    rmSync(path.join(repo.root, "package.json"));
+    mkdirSync(path.join(repo.root, "package.json"));
+
+    // When - checking only .gitattributes
+    const isCurrent = checkGitattributes({
+      output: createOutput("okf"),
+      repoRoot: repo.root,
+    });
+
+    // Then - a refusal
+    expect(isCurrent).toBe(false);
+    expect(errors).toStrictEqual(["[okf] package.json isn't a file."]);
   });
 
   test("fails on a .gitattributes it can't read", async () => {

@@ -26,6 +26,7 @@ const OPTIONS: InitOptions = {
   shouldWriteCopilot: false,
   shouldWriteWorkflows: false,
   signOffEnvironment: undefined,
+  skippedParts: [],
 };
 
 describe("planConfig", () => {
@@ -134,6 +135,31 @@ describe("planConfig", () => {
     expect(JSON.parse(planned.text ?? "{}")).toMatchObject({
       okf: { bundles: ["refs"], verifiedBy: "human:someone" },
     });
+  });
+
+  test("replaces the skipped parts with the flag's, keeping the rest", () => {
+    // Given - a config that skips the skills, between two other keys
+    repo.write(
+      "package.json",
+      '{ "okf": { "bundles": ["kb"], "skip": ["skills"], "style": "block" } }\n'
+    );
+
+    repo.write("kb/index.md", "# Index\n");
+
+    // When - planning it with another part skipped
+    const planned = unwrap(
+      planConfig({
+        cwd: repo.root,
+        options: { ...OPTIONS, skippedParts: ["agent-block"] },
+        output,
+        repoRoot: repo.root,
+      })
+    );
+
+    // Then - the list is the flag's, in its place
+    expect(planned.text).toBe(
+      '{ "okf": {"bundles":["kb"],"skip":["agent-block"],"style":"block"} }\n'
+    );
   });
 
   test("writes the signer composed, however --by types its accent", () => {

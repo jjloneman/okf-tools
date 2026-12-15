@@ -46,12 +46,13 @@ sources:
     resource: ../../src/frontmatter/verified-events.ts
     title: src/frontmatter/verified-events.ts, which reads each version's verified events
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:47:11Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:24:20Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps
@@ -68,6 +69,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - **Rejected:** `.gitattributes` alone, with a README step for each clone, which a clone that skips it gets wrong silently: git ignores `merge=okf` and merges the records as text.
   - **Rejected:** a committed file each clone pulls in with `include.path`, which still takes one `git config` per clone.
   - The driver runs `node_modules/.bin/okf`, or `node src/okf-bin.ts` in okf-tools' own clone, and `git merge-file` when that can't start, so git stops with its own markers rather than the current side alone. okf-tools turns it on for `docs/decisions` and `docs/references`, and its `prepare` script sets each clone up on `pnpm install`.
+  - As of 2026-12-15 ([#475]), a repo that lists `merge-driver` in `okf.skip` gets neither the lines nor the git config, and `okf init --check` passes without them. `okf init` removes neither, so a clone already set up keeps its driver.
 - **It merges as git would first**, with `git merge-file`, run from the repo so its `merge.conflictStyle` applies, and with the histogram diff, which git's own `ort` merge uses, and keeps a clean merge as git made it, with one exception; a conflict sends it on to the stamps.[^git]
   - **The exception:** a clean merge that differs from either side beyond the stamps and a trivial edit, under a sign-off that still reads as current by OKF v0.3's trust tier, is re-stamped as a stamp-only merge is, below.[^frontmatter-read] When that re-stamp refuses, it exits `1`, so git stops rather than commit a sign-off over text no one reviewed. That happens when the stamp lines aren't adjacent, such as one side re-stamping a body edit while the other signs off the old body: git merges them cleanly, and the result would read as signed off for a text no one reviewed.
   - A clean merge equal to a side, or to both apart from the stamps and a trivial edit, such as two sign-offs renewed on lines apart, or a link repaired on one side and a sign-off on the other, or with no current sign-off, is kept byte for byte, so a file that isn't a record merges as it always did.
@@ -136,6 +138,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - [Issue #387][#387], which keeps the stamps when both sides hold the same text, per OKF v0.3 §5.2
 - [Issue #401][#401], which reads a value quoted on one side only as the same value
 - [Issue #390][#390], which made a merge stop at a stub
+- [Issue #475][#475], which let a repo leave the driver out of `okf init`
 - [How okf mv moves a record and fixes the links to it](mv.md)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
@@ -170,3 +173,4 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#390]: https://github.com/jjloneman/okf-tools/issues/390
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
+[#475]: https://github.com/jjloneman/okf-tools/issues/475

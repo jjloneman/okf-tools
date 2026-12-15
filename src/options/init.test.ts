@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { parseInitArgs } from "./init.ts";
+import { INIT_PARTS } from "../init-parts.ts";
+import { INIT_USAGE, parseInitArgs } from "./init.ts";
 
 describe("parseInitArgs", () => {
   const INIT_DEFAULTS = {
@@ -12,6 +13,7 @@ describe("parseInitArgs", () => {
     shouldWriteCopilot: false,
     shouldWriteWorkflows: false,
     signOffEnvironment: undefined,
+    skippedParts: [],
   };
 
   test.each([
@@ -73,6 +75,11 @@ describe("parseInitArgs", () => {
         signOffEnvironment: "okf-sign-off",
       },
     },
+    {
+      args: ["--skip", "skills", "--skip", "agent-block", "--skip", "skills"],
+      description: "--skip, each part once, sorted",
+      options: { skippedParts: ["agent-block", "skills"] },
+    },
   ])("reads $description", ({ args, options }) => {
     // When - parsing the arguments
     const parsed = parseInitArgs(args);
@@ -82,6 +89,13 @@ describe("parseInitArgs", () => {
       kind: "options",
       options: { ...INIT_DEFAULTS, ...options },
     });
+  });
+
+  test("names every part --skip takes in the help", () => {
+    // When/Then - a line for each, so a new part isn't left out
+    for (const { name } of INIT_PARTS) {
+      expect(INIT_USAGE).toContain(`\n  - ${name}, `);
+    }
   });
 
   test.each([
@@ -97,11 +111,18 @@ describe("parseInitArgs", () => {
   const scope = String.raw` this clone's git config,`;
   const refused = String.raw` so it takes no --bundle,`;
   const others = String.raw` --by, --claude-hook, --copilot,`;
-  const workflowFlags = String.raw` --workflows, or --sign-off-environment\.$`;
+  const workflowFlags = String.raw` --workflows, --sign-off-environment,`;
+  const skipFlag = String.raw` or --skip\.$`;
+
+  /** The refusal of any other flag beside `--git-config-only`. */
+  const onlyRefusal = new RegExp(
+    [command, scope, refused, others, workflowFlags, skipFlag].join(""),
+    "u"
+  );
 
   const checkCommand = String.raw`^--check writes nothing,`;
   const checkRefused = String.raw` so it takes no --bundle, --by,`;
-  const checkFlag = String.raw` or --sign-off-environment;`;
+  const checkFlag = String.raw` --sign-off-environment, or --skip;`;
   const checkHint = String.raw` pass --workflows to check the callers\.$`;
 
   /** The refusal of a writing flag beside `--check`. */
@@ -109,6 +130,10 @@ describe("parseInitArgs", () => {
     `${checkCommand}${checkRefused}${checkFlag}${checkHint}`,
     "u"
   );
+
+  const skipTakes = String.raw`^--skip takes one part at a time,`;
+  const skipEach = String.raw` each one of agent-block,`;
+  const skipRest = String.raw` merge-driver, skills\.$`;
 
   const environmentNeeds = String.raw`^--sign-off-environment needs the name`;
   const environmentWhat = String.raw` of the environment that holds the`;
@@ -146,6 +171,16 @@ describe("parseInitArgs", () => {
       message: checkRefusal,
     },
     {
+      args: ["--check", "--skip", "skills"],
+      description: "--check with --skip",
+      message: checkRefusal,
+    },
+    ...["bogus", "", "Skills", "agent-block,skills"].map((part) => ({
+      args: ["--skip", "skills", "--skip", part],
+      description: `--skip ${JSON.stringify(part)}`,
+      message: new RegExp(`${skipTakes}${skipEach}${skipRest}`, "u"),
+    })),
+    {
       args: ["--sign-off-environment", " "],
       description: "a blank --sign-off-environment",
       message: new RegExp(
@@ -166,13 +201,11 @@ describe("parseInitArgs", () => {
       ["--copilot"],
       ["--workflows"],
       ["--sign-off-environment", "okf-sign-off"],
+      ["--skip", "skills"],
     ].map((flag) => ({
       args: ["--git-config-only", ...flag],
       description: `--git-config-only with ${flag[0] ?? ""}`,
-      message: new RegExp(
-        String.raw`${command}${scope}${refused}${others}${workflowFlags}`,
-        "u"
-      ),
+      message: onlyRefusal,
     })),
   ])("refuses $description", ({ args, message }) => {
     // When - parsing the arguments

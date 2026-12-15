@@ -96,7 +96,8 @@ commands:
           records' frontmatter, or check they're current
   init    write the \`okf\` config, the agent-instructions block, and the
           okf skills, or check the block and the skills are current;
-          --claude-hook adds okf hook to .claude/settings.json
+          --claude-hook adds okf hook to .claude/settings.json, and
+          --skip leaves a part out
   merge-driver
           a git merge driver that merges a record whose only conflict
           is its sign-off stamps, setting it back to draft
