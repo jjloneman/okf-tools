@@ -95,6 +95,34 @@ describe("T007 source-changed", () => {
     expect(hits).toStrictEqual([]);
   });
 
+  test("skips a split module the record follows, and names where another's code went", () => {
+    // Given - a record citing two modules a later commit split
+    const text = concept([
+      "sources:",
+      "  - resource: ../../src/a.ts",
+      "  - resource: ../../src/b.ts",
+    ]);
+    const change = {
+      at: toSeconds("2026-10-05T08:30:00Z"),
+      commit: commit("a"),
+    };
+
+    // When - checking it, with one of them followed
+    const hits = findHits({
+      code: "T007",
+      history: { "src/a.ts": [change], "src/b.ts": [change] },
+      paths: ["src/a.ts", "src/b.ts"],
+      splitPaths: ["src/b.ts"],
+      splitTargets: { "src/a.ts": ["src/c.ts"] },
+      text,
+    });
+
+    // Then - only the other is noted, with where its code went
+    expect(hits).toStrictEqual([
+      "5: info source ../../src/a.ts changed in aaaaaaa, at 2026-10-05T08:30:00Z, since the record was last written or signed off, at 2026-10-01T15:00:00Z; a split moved code from it to src/c.ts, from the repo root, so cite there each claim about that code; check the record still holds, then verify it again with okf verify, or edit it and re-stamp it if it no longer does",
+    ]);
+  });
+
   test("warns about a source with uncommitted changes", () => {
     // Given - a record citing a file with uncommitted changes
     const text = concept(["sources: [{ resource: /refs/a.md }]"]);

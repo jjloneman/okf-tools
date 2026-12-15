@@ -14,8 +14,9 @@
  *   only a list that holds one, so no phrase they build can be empty.
  *
  * - The list is built from `tags`, then the reorders, then the rename, then
- *   the trivial edit, so it holds the shape the tag rules' sentence assumes:
- *   `tags` first and alone, then the edits it lists apart from them.
+ *   the split, then the trivial edit, so it holds the shape the tag rules'
+ *   sentence assumes: `tags` first and alone, then the edits it lists apart
+ *   from them.
  */
 
 /** A list that holds at least one entry. */
@@ -80,6 +81,16 @@ const RENAME_EXCEPTION: RestampException = {
 };
 
 /**
+ * A `sources` entry that follows a module split to a module its code went to,
+ * as `split-sources.ts` judges it.
+ */
+const SPLIT_EXCEPTION: RestampException = {
+  bare: "a `sources` entry added, or repointed in its `resource` and `title`, that follows a split which only moved declarations, to the modules that took them",
+  owned:
+    "one of its `sources` entries added, or repointed in the `resource` and `title`, that follows a split which only moved declarations, to the modules that took them",
+};
+
+/**
  * A trivial edit, which OKF v0.3 §5.2 says keeps `generated.at`: formatting,
  * whitespace, or link repair, as `okf mv` and `okf format` make one.
  */
@@ -91,11 +102,12 @@ const TRIVIAL_EXCEPTION: RestampException = {
 /**
  * The edits other than to `tags` that keep `generated` and `status`, which
  * the tag rules list after them: the reorders, then a path that follows a
- * rename, then a trivial edit.
+ * rename, then an entry that follows a split, then a trivial edit.
  */
 const OTHER_EDITS: NonEmptyList<RestampException | RestampReorder> = [
   ...REORDERS,
   RENAME_EXCEPTION,
+  SPLIT_EXCEPTION,
   TRIVIAL_EXCEPTION,
 ];
 

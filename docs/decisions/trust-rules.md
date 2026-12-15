@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf check judges whether a sign-off still holds"
-description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from or a rename with no change but a module's layout and where its imports come from, and fails when it's gone, naming where git renamed it; `--changed` reports only on what the branch changed."
+description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from, a rename with no change but a module's layout and where its imports come from, or a module split the record's `sources` follow, and fails when it's gone, naming where git renamed it or a split moved its code; `--changed` reports only on what the branch changed."
 tags:
   - change-detection
   - ci
@@ -47,6 +47,9 @@ sources:
   - id: git-renames
     resource: ../../src/git-renames.ts
     title: src/git-renames.ts, the files renamed with no change, and the chain of two diffs
+  - id: group-closure
+    resource: ../../src/group-closure.ts
+    title: src/group-closure.ts, the modules a split's group takes in before it's judged
   - id: import-only
     resource: ../../src/import-only.ts
     title: src/import-only.ts, which cited files changed only in where their named imports come from
@@ -104,6 +107,9 @@ sources:
   - id: source-changes
     resource: ../../src/source-changes.ts
     title: src/source-changes.ts, the records okf verify signs off again for a cited file's change
+  - id: source-messages
+    resource: ../../src/source-messages.ts
+    title: src/source-messages.ts, what T007 and T008 say of a cited file
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
@@ -113,6 +119,15 @@ sources:
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
+  - id: split-groups
+    resource: ../../src/split-groups.ts
+    title: src/split-groups.ts, which of a record's modules a declaration moved between
+  - id: split-sources
+    resource: ../../src/split-sources.ts
+    title: src/split-sources.ts, which cited modules a split changed and the record follows
+  - id: split-trace
+    resource: ../../src/split-trace.ts
+    title: src/split-trace.ts, where each declaration of a group is at the other of two commits
   - id: trivial-edit
     resource: ../../src/trivial-edit.ts
     title: src/trivial-edit.ts, whether two bodies differ only by a trivial edit
@@ -123,7 +138,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:20:28Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T04:39:02Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -136,6 +151,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T01:57:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T03:07:16Z" }
   - { by: "human:jjloneman", at: "2026-12-15T03:57:40Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T04:46:13Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -277,7 +293,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - Before [#311], an `import type` set where its module ran in the order, so merging it into a later value import read as a reorder; with layout alone, 1 of [#69]'s 32 records would have skipped, and with both import changes, 14.
     - A name whose module changed counts unless both modules are named by relative paths, resolved as TypeScript does, from `./a.js` to `./a.ts` and from a folder to its `index.ts`, each to one file, and the module it comes from now is the old module moved whole: the same text apart from its layout and where its imports come from, the same names bound, and every import naming the same file, resolved from each module's own folder, in the same order, with no dynamic `import()` or `import.meta`.[^moved-code] A package or an import alias can't be followed, so a name moved between them counts.
     - A name may also move within a group of modules that holds the same declarations at both commits, split differently, as of 2026-12-14, as [#411] asked: [#407]'s split of `src/check-engine.ts` past the 600-line rule noted 44 records for one commit, and with this, 10, each citing a file that commit really changed, one changed before it, or one whose imports really load in another order, as [#429] found: `src/index.ts` now loads `yaml` after `cli.ts`, and `src/house-rules.ts` no longer loads `format.ts`, which runs code as it loads, and loads `luxon` later.[^moved-groups]
-      - The names moved between two commits join the modules they moved between into groups, each taking in the modules its modules import that are new, and, when that fails, those that changed too, such as one a split took a type out of, up to 32 modules, so an edit to one group's modules doesn't cost another group its names.
+      - The names moved between two commits join the modules they moved between into groups, each taking in the modules its modules import that are new, and, when that fails, those that changed too, such as one a split took a type out of, up to 32 modules, so an edit to one group's modules doesn't cost another group its names.[^group-closure]
       - Every module of the group must be whole top-level declarations, each with the comments before it, and nothing else: no statement, side-effect import, re-export, `export default` or `var`, since the code it runs or exports can't be followed.[^module-chunks]
       - Each declaration must be inert, running no code as its module loads, so moving it or loading its module in another order changes nothing a caller sees: a function, a type or an interface, or a `const`, `let`, enum or class with no call, `new`, `await` or tagged template outside a function's, arrow's or method's body, no static block, and one name to a `const` or `let`.[^load-effects] A class field's call fails it too, though it runs only when the class is built.
       - Every declaration at the earlier commit must be found exactly once at the later one, and nothing else, as the same tokens apart from layout, its doc comment included, as the owner chose on [#411]; `export` may be added to one, since a private helper moved out must be exported to be used, but not taken off.[^moved-split]
@@ -290,7 +306,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - **Rejected:** a share of the old text found, such as 90 percent. A changed line in the rest can make a claim wrong, and no threshold is principled.
       - **Rejected:** counting a module's header comment. No real split passes, since each new module needs its own.
       - **Rejected:** an agent judging whether a change matters. It would keep a person's sign-off for code no person read (OKF v0.3 §5.3), give an answer that isn't deterministic, and need a model and a key in every repo's CI.
-      - A record citing the split module itself is still noted, since its own text changed; following its claim to the module it moved into is a judgement a rename's one target doesn't need, so it waits for an issue of its own.
+      - A record citing the split module itself is judged by the split rule below, since its own text changed.
     - **Rejected:** comparing the modules a line at a time as a set. The fresh review on PR [#239] showed it passed a line dropped, such as a guard, and lines recombined into other code, and ignored the moved module's own imports.
     - An import whose names it can't read, such as one with a comment among them, stays in what's compared, so a change to it counts.
     - It still counts for any file that isn't `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, a file the lexer can't parse in either version, a record no commit re-stamped or signed off, and a file with uncommitted changes, so `okf check` on a reformat not yet committed reports it until it is.
@@ -335,6 +351,22 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Known limitation:** `isMovedModule` reads static imports only, so a `require()`, a `vi.mock()` path or `__dirname` left as it was in a moved module names another file unseen; an exact rename carries the same risk.
     - **Known limitation:** past `diff.renameLimit`, git pairs nothing by similarity and warns on stderr, so the module counts as before.
     - **Known limitation:** a module moved while the modules it imports moved too names other files, so it counts as before, as does one moved with a shim left at its old path, which git reads as a change and an addition.
+  - A JavaScript or TypeScript module a split moved declarations into or out of doesn't count either, once the record follows it, as of 2026-12-14, as [#428] asked: [#407]'s and [#410]'s splits left every record citing the split module noted, however its `sources` were pointed at the code's new module.[^split-sources]
+    - Every module the record cites now counts as seen when each declaration it holds at `HEAD` was, unchanged, in a module the record cited at its newest re-stamp or sign-off, and, for one it cited then too, when each declaration it held then is in a module the record cites now. So the record cites nothing its sign-off didn't read, and keeps a module a split shrank only beside every module its code went to.
+    - Each module is judged by its own declarations, not its group as a whole: a declaration is unchanged when it has the same tokens apart from layout and each name it uses means the same, by the tests for a moved name above.[^split-trace] So a later edit to one module of a split notes that module, and another only when it uses the declaration that changed. Code it already imported from another file isn't followed, so an edit there notes that file alone, as with no split.
+      - **Rejected:** judging the group as a whole, as a moved name's is. The first version did, and round 1 of [#428]'s review showed a later edit to `a.ts` noting `b.ts` again, even for a record that no longer cited `a.ts`; a record left unfixed by the split's own pull request would then need a sign-off for code it doesn't cite.
+      - **Rejected:** judging the split commit by commit, as the import-only skip does. It reads every module of the group at each commit, and still notes `b.ts` when one commit both splits and edits.
+    - The inert rule isn't asked: it protects what a caller sees run as it loads, while a record rests on what the code says. [#410]'s split holds a `new Set([…])`, which isn't inert, and passes only without it. A `const` or `let` of several names still fails its module, since only its first name is read.[^module-chunks]
+    - A group joins the modules a declaration moved between. When a declaration left every module the record cites, each module changed since the re-stamp or sign-off is searched for it, since nothing the record cites need import the new one.[^split-groups]
+    - For any other split module, `T007` names the modules its declarations went to that the record doesn't cite yet, and `T008` names them all when the split deleted it, each from the repo root.[^source-rules][^source-messages]
+    - A probe on 2026-12-14 put a fabricated record before each of [#407]'s and [#410]'s splits, then pointed its source at one new module, or at every one: none was noted, where each was before.
+    - **Known limitation:** a claim pointed at the wrong module of the same split keeps its sign-off, and so does one about a header comment the split changed, since headers aren't compared. `T007` works at file level, and the pull request's diff shows a reviewer the new path.
+    - **Known limitation:** a footnote moved to a new entry, or its definition reworded to name the new module, is still a body change, which `T006` fails until the record is re-stamped; [#436] is to settle that.
+    - **Known limitation:** it counts as before in a history with a merge and under an uncommitted re-stamp, as a rename does, and for a module that has uncommitted changes, holds a moved declaration the split also edited, or whose code went to a module with uncommitted changes or anything but whole declarations.
+    - **Rejected:** judging the declarations each footnoted claim names. None of the seven claims the two splits' records footnote names a declaration, so it would find nothing to judge.
+    - **Rejected:** counting any module of the group as seen. A module that already held code can join one, so code the record never read would count as read.
+    - **Rejected:** asking the record to cite exactly the code it did. [#410]'s record would cite four modules for one claim about tags.
+    - **Rejected:** `okf format` writing the new path. Which module a claim rests on is the person's call, and a module moved whole is followed already.
   - **It's a notice, not a warning, so `--strict` doesn't fail on it**, as [#366] chose: it works at file level, so a change that leaves the record true is still noted, and judging the prose is the person's, at sign-off, or the review skill's audit mode.[^source-rules]
     - OKF v0.3 §5.2[^okf-spec] makes `generated.at` "the time of the last meaningful change to the content", and says a person "can confirm facts again without a new generation". A cited file's change changes none of the record's text, so what answers it is a new sign-off, never a re-stamp.
     - Before [#366] it was a warning, and `okf touch` was the only way to clear one, so an agent re-stamped every record whose cited file changed, sending its sign-off back to draft with no change to read; [#200] re-stamped 15 records that way, and [#69] 32.
@@ -348,7 +380,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - A `generated.at` or sign-off later than now doesn't count, as `T003` and `T004` warn, so it can't hide a source change until the clock passes it.
   - **Rejected:** comparing `sources[].last_modified`. It's the source's own recency signal, written by hand, and goes stale the same way.
 - **`T008 source-gone` fails a cited path that git history has but the working tree doesn't**, as when the cited file was deleted or moved. A path git never had is skipped, since it may be a scope descriptor without a space, or knowledge not written yet.
-  - When git renamed the file with no change, by the test `T007` uses above, it names the new path, written as a `resource` relative to the record's folder, or from the bundle root when the old one was and the new path is in the bundle, keeping a `#` or `?` suffix, and says `okf format` cites it there, keeping `generated` and `status`, only when the fix would make every rename of the record, since it refuses the whole record when it refuses one (see [What okf check --fix fixes, and how it writes](fixes.md)).[^cited-sources][^source-rules]
+  - When git renamed the file with no change, by the test `T007` uses above, it names the new path, written as a `resource` relative to the record's folder, or from the bundle root when the old one was and the new path is in the bundle, keeping a `#` or `?` suffix, and says `okf format` cites it there, keeping `generated` and `status`, only when the fix would make every rename of the record, since it refuses the whole record when it refuses one (see [What okf check --fix fixes, and how it writes](fixes.md)).[^cited-sources][^source-rules][^source-messages]
     - A new path with any character other than a letter, a digit, `_`, `-`, `.` or `/` is named from the repo root instead, to cite by hand, since it would need a percent escape or YAML quotes.
   - It stays an error until `sources` names the new path, since the record still cites a file that's gone.
   - **Rejected:** rewriting the record's body links to the file, which `W115` reports, in the same pass. `T008` judges `sources` alone, and as of [#387] a link repair keeps `generated` anyway, so a body link is fixed by hand or, for a record, by [#214]'s `okf mv`.
@@ -417,7 +449,10 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#407] — the split of `src/check-engine.ts` whose 44 notices for one commit filed [#411].
 - [#411] — a name moved within a group of modules that hold the same declarations, split differently, counted as import-only, and each commit judged alone when the whole history isn't.
 - [#429] — the count of [#407]'s notices corrected to 10, with the two load-order changes that keep them.
+- [#428] — a record kept signed off when its `sources` follow a module split to the modules that took its code.
+- [#410] — the split of `src/frontmatter/format.ts` and `layout.ts`, which passes only without the inert rule.
 - [#434] — `T006` judging a body against the base record its sign-off came from, wherever it was, so a record moved and edited fails and a swap of two records signed off together passes, and why a record still at its path doesn't count.
+- [#436] — the footnote side of following a split, which `T006` still fails.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
@@ -459,6 +494,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 [^source-rules]: `src/source-rules.ts`, the rules on a record's sources.
 
+[^source-messages]: `src/source-messages.ts`, what `T007` and `T008` say of a cited file.
+
 [^source-changes]: `src/source-changes.ts`, the records `okf verify` signs off again for a cited file's change.
 
 [^check-history]: `src/check-history.ts`, the history `okf check` reads for the source rules.
@@ -488,6 +525,14 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^module-chunks]: `src/module-chunks.ts`, a module read as whole top-level declarations.
 
 [^load-effects]: `src/load-effects.ts`, whether a top-level declaration runs no code as its module loads.
+
+[^group-closure]: `src/group-closure.ts`, the modules a split's group takes in before it's judged.
+
+[^split-groups]: `src/split-groups.ts`, which of a record's modules a declaration moved between.
+
+[^split-sources]: `src/split-sources.ts`, which cited modules a split changed and the record follows.
+
+[^split-trace]: `src/split-trace.ts`, where each declaration of a group is, unchanged, at the other of two commits.
 
 [^moved-split]: `src/moved-split.ts`, whether a group of modules holds the same declarations, split differently.
 
@@ -525,8 +570,11 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#389]: https://github.com/jjloneman/okf-tools/issues/389
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
 [#407]: https://github.com/jjloneman/okf-tools/issues/407
+[#410]: https://github.com/jjloneman/okf-tools/pull/410
 [#411]: https://github.com/jjloneman/okf-tools/issues/411
 [#415]: https://github.com/jjloneman/okf-tools/issues/415
+[#428]: https://github.com/jjloneman/okf-tools/issues/428
 [#429]: https://github.com/jjloneman/okf-tools/issues/429
 [#434]: https://github.com/jjloneman/okf-tools/issues/434
+[#436]: https://github.com/jjloneman/okf-tools/issues/436
 [#439]: https://github.com/jjloneman/okf-tools/issues/439

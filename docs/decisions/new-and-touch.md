@@ -42,8 +42,10 @@ sources:
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T04:46:13Z" }
 ---
 
 # How okf new and okf touch stamp generated
@@ -76,18 +78,21 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - **`--by` is required and must be an actor**, as `okf.verifiedBy` must; it names the producer, so it never falls back to `okf.verifiedBy`.
 - **The agent rules point at both commands** in place of telling an agent to stamp `generated` itself.
 - **A change to `tags` alone isn't re-stamped:** the agent rules and the `okf-record` skill say to skip `okf touch` for it, keeping `generated` and `status`, so a signed-off record stays signed off.
-  - Any other change in the same edit, to the body or another field, is re-stamped as before, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change.
+  - Any other change in the same edit, to the body or another field, is re-stamped as before, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change, or an entry that follows a module split.
   - `title` and `description` aren't exempt, since they summarize what the record says.
   - In a tag audit, the record skill proposes every retag in one table first, so the person sees each change before it's written; a retag made in other work is shown only in its diff.
   - **Rejected:** re-stamping every edit, tags included, which sent each retagged record back for sign-off, so a bundle-wide tag audit queued every record it touched.
 - **A change to the order of `sources` alone isn't re-stamped either** (#150, #155): the agent rules and the `okf-record` skill name it beside `tags`, alone or with a `tags` change in the same edit, since a footnote cites its source by `id`, so the order changes no claim. `okf format` sorts `sources` under the `sources-sorted` house rule without re-stamping, per [What okf check --fix fixes, and how it writes](fixes.md).
-  - Adding, removing, or editing an entry is re-stamped as before, since it changes what the record rests on.
+  - Adding, removing, or editing an entry is re-stamped as before, since it changes what the record rests on, other than to follow a rename or a split, as below.
 - **A change to the order of the top-level keys alone isn't re-stamped either** (#157): the agent rules and the `okf-record` skill name it beside `tags` and the order of `sources`, since a key means the same wherever it sits. `okf format` orders the keys under the `key-order` house rule without re-stamping, per [What okf check --fix fixes, and how it writes](fixes.md).
   - As of 2026-11-28, `okf check` and `okf status` already kept a signed-off record signed off after a key reorder alone; only the rules were silent on it.
   - **Rejected:** saying that any change `okf format` alone makes keeps `generated`. It would cover a later fix too, but an agent can't tell a format-only change from a hand edit in a diff, while each exception named here can be checked from it.
 - **A path in `sources` that follows its file's rename with no change isn't re-stamped either** ([#242]): the agent rules and the `okf-record` skill name it beside the reorders, since the file at the new path holds what the record last saw at the old one. `okf format` writes it when `okf check` reports `T008` with the new path, per [What okf check --fix fixes, and how it writes](fixes.md), with the old path where its entry's `title` names it whole, as of 2026-12-09 ([#265]), and `T007` skips the new path, per [How okf check judges whether a sign-off still holds](trust-rules.md).
   - A path that follows a JavaScript or TypeScript module moved with no change but where its imports come from isn't re-stamped either, as of 2026-12-09 ([#263]): `okf check` follows it only when the module, with its named imports taken out, is the old one, every import naming the same file, so it says what it said, per [How okf check judges whether a sign-off still holds](trust-rules.md).
   - A rename with any other change is re-stamped as before, since the file no longer says what the record was checked against.
+- **An entry in `sources` that follows a module split isn't re-stamped either** ([#428]), whether it's added or an entry is repointed in its `resource` and `title`, when the split only moved declarations: the module it names holds only code the record was already checked against, which `okf check` judges, per [How okf check judges whether a sign-off still holds](trust-rules.md), so once `T007` no longer notes the record's modules, an agent knows its own call held.
+  - `okf format` doesn't write it, since which module a claim rests on is the person's call; `T007` and `T008` name the modules the code went to.
+  - A footnote moved to the new entry, or reworded, is still re-stamped, since `T006` reads it as a change to the body, until [#436] settles it.
 - **A record whose cited file changed isn't re-stamped for that** ([#366]): its text is as it was, so its `generated.at` stays, and the agent rules, the `okf-record` skill and `okf touch --help` say to check it still holds and leave it for `okf verify` to sign off again, or to edit it and re-stamp it when it no longer holds (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - **Rejected:** re-stamping it to say it still holds, as the rules said before [#366]. It sent a signed-off record back to draft with no change to read, and dated a content change that never happened.
 - **A trivial edit isn't re-stamped either** ([#387]): formatting or whitespace, a link or path field repaired to follow the file it names, or a link added around text already there, as `okf mv` and `okf format` make one. OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`", so the agent rules and the `okf-record` skill name it beside the other exceptions, and `okf check`'s `T006` judges it, as [How okf check judges whether a sign-off still holds](trust-rules.md) says, so an agent can check its own call.
@@ -115,6 +120,8 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [#263], which widened it to a module moved with only its imports changed
 - [#265], which widened it to the same path in the entry's `title`
 - [#387], which named the exception for a trivial edit, per OKF v0.3 §5.2
+- [#428], which named the exception for an entry that follows a module split
+- [#436], which is to settle the footnotes of such an entry
 - [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
@@ -154,3 +161,5 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#428]: https://github.com/jjloneman/okf-tools/issues/428
+[#436]: https://github.com/jjloneman/okf-tools/issues/436

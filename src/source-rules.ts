@@ -20,8 +20,6 @@
  *   cited file's change leaves the record's content as it was, so OKF v0.3
  *   §5.2 gives it no new `generated.at`, and only a new sign-off answers it.
  */
-import { DateTime } from "luxon";
-
 import type { CheckRule, RuleHit } from "./check-engine.ts";
 
 import {
@@ -42,6 +40,11 @@ import { readTimestamp } from "./frontmatter/values.ts";
 import { toPathKey } from "./git.ts";
 import { isPlainObject } from "./json.ts";
 import { buildSourceChangeFacts } from "./source-facts.ts";
+import {
+  describeChange,
+  describeGone,
+  type RenamedSource,
+} from "./source-messages.ts";
 import {
   type ParsedFile,
   readEvents,
@@ -64,12 +67,6 @@ export const SOURCE_CHANGED_RULE: CheckRule = {
   name: "source-changed",
   severity: "info",
 };
-
-/**
- * What `T007` says of a cited path with uncommitted changes, after the
- * path, which has no space in it, so `okf verify` can tell the case apart.
- */
-export const UNCOMMITTED_CHANGE = " has uncommitted changes";
 
 /** The source rules, by code. */
 export const SOURCE_RULES: readonly CheckRule[] = [
@@ -211,6 +208,11 @@ export function readStamp(text: string | undefined): RecordStamp | undefined {
  *   newest re-stamp or sign-off doesn't count, as
  *   `UnseenCommits.renamedPaths` says.
  *
+ * - A module a split moved code into or out of doesn't count when the record
+ *   cites only code it cited then, as `UnseenCommits.splitPaths` says; for
+ *   any other a split moved code out of, the message names the modules it
+ *   went to that the record doesn't cite yet.
+ *
  * - When git couldn't read the record's history, or say which commits it
  *   holds, the record is skipped, as `okf check` says on stderr.
  *
@@ -235,6 +237,8 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
       importOnlyPaths,
       lastSeen,
       renamedPaths,
+      splitPaths,
+      splitTargets,
       unseen,
     } = seen;
     const renamedTo = new Set([...renamedPaths.values()].map(toPathKey));
@@ -244,11 +248,15 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
         : unseen.has(commit.hash) &&
           ((!hasUncommittedStamp && lastSeen !== undefined) || at > writtenAt);
 
-    return readCitedSources(parsed).flatMap(({ node, path, resource }) => {
+    const sources = readCitedSources(parsed);
+    const citedKeys = new Set(sources.map(({ path }) => toPathKey(path)));
+
+    return sources.flatMap(({ node, path, resource }) => {
       if (
         !file.doesExist(path) ||
         importOnlyPaths.has(path) ||
-        renamedTo.has(toPathKey(path))
+        renamedTo.has(toPathKey(path)) ||
+        splitPaths.has(path)
       ) {
         return [];
       }
@@ -262,12 +270,20 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
         return [];
       }
 
-      const since = `since the record was last written or signed off, at ${formatSeconds(writtenAt)}`;
+      const described = describeChange({
+        change,
+        lastSeen,
+        resource,
+        splitTargets: (splitTargets.get(toPathKey(path)) ?? []).filter(
+          (target) => !citedKeys.has(toPathKey(target))
+        ),
+        writtenAt,
+      });
 
       return [
         {
           line: readNodeLine({ file, node }),
-          message: `${describeChange({ change, lastSeen, resource, since })}; ${SOURCE_CHANGED_ADVICE}`,
+          message: `${described}; ${SOURCE_CHANGED_ADVICE}`,
           ...(change.commit === undefined
             ? {}
             : {
@@ -289,9 +305,13 @@ function checkSourceChanged(file: CheckedFile): RuleHit[] {
  * - When git renamed it with no change since the record's newest re-stamp
  *   or sign-off, the message names the new path, written as `okf format`
  *   writes it, as `UnseenCommits.renamedPaths` says.
+ *
+ * - When a split moved its code to other modules, the message names them, as
+ *   `UnseenCommits.splitTargets` says.
  */
 function checkSourceGone(file: CheckedFile): RuleHit[] {
   return withConcept(file, (parsed) => {
+    const splitTargets = file.readUnseenCommits(file.filePath)?.splitTargets;
     const gone = readCitedSources(parsed)
       .filter(
         ({ path }) => !file.doesExist(path) && file.readChanges(path).length > 0
@@ -307,114 +327,16 @@ function checkSourceGone(file: CheckedFile): RuleHit[] {
     const isFixable =
       renames.size > 0 && citeRenamedSources({ renames, text: file.text }).isOk;
 
-    return gone.map(({ node, renamed, resource }) => ({
+    return gone.map(({ node, path, renamed, resource }) => ({
       line: readNodeLine({ file, node }),
-      message: describeGone({ isFixable, renamed, resource }),
+      message: describeGone({
+        isFixable,
+        renamed,
+        resource,
+        splitTargets: splitTargets?.get(toPathKey(path)) ?? [],
+      }),
     }));
   });
-}
-
-/**
- * Say how a cited path changed.
- *
- * - By uncommitted changes.
- *
- * - By a commit missing from the history of the record's last re-stamp or
- *   sign-off.
- *
- * - For a record no commit re-stamped or signed off, by a commit later than
- *   when it was written.
- */
-function describeChange(params: {
-  /**
-   * The change to the cited path.
-   *
-   * @example `{ at: 1790000000, commit: { hash: "1a2b…", shortHash: "1a2b" } }`
-   */
-  change: FileChange;
-
-  /**
-   * The record's last commit that re-stamped or signed it off, or
-   * `undefined` when none did.
-   *
-   * @example `{ hash: "5e6f…", shortHash: "5e6f7a8" }`
-   */
-  lastSeen: FileChange["commit"];
-
-  /** The `resource` as written. @example "../../src/check.ts" */
-  resource: string;
-
-  /**
-   * When the record was last written or signed off, as the message says it.
-   *
-   * @example "since the record was last written or signed off, at …"
-   */
-  since: string;
-}): string {
-  const { change, lastSeen, resource, since } = params;
-
-  if (change.commit === undefined) {
-    return `source ${resource}${UNCOMMITTED_CHANGE} ${since}`;
-  }
-
-  const changed = `source ${resource} changed in ${change.commit.shortHash}, at ${formatSeconds(change.at)}`;
-
-  return lastSeen === undefined
-    ? `${changed}, ${since}`
-    : `${changed}, which isn't in the history of the record's last re-stamp or sign-off, ${lastSeen.shortHash}`;
-}
-
-/**
- * Say that a cited path is gone, and where to cite it now when git renamed
- * it with no change: as `okf format` writes it, or from the repo root when
- * it can't be written as a `resource`.
- *
- * - It says to run `okf format` only when the fix would make the record's
- *   edits, as planned, so it never names a fix that's refused.
- */
-function describeGone(params: {
-  /**
-   * Whether `okf format` would cite every renamed source of the record
-   * where it is now.
-   *
-   * @example true
-   */
-  isFixable: boolean;
-
-  /**
-   * Where git renamed the path with no change, or a module with none but
-   * where its imports come from, as `readRenamedSource` reads it, or
-   * `undefined` when it didn't.
-   *
-   * @example `{ renamedTo: "src/lib/a.ts", written: "../../src/lib/a.ts" }`
-   */
-  renamed: ReturnType<typeof readRenamedSource>;
-
-  /** The `resource` as written. @example "../../src/a.ts" */
-  resource: string;
-}): string {
-  const { isFixable, renamed, resource } = params;
-
-  if (renamed === undefined) {
-    return `source ${resource} no longer exists, though git history has it; cite where it is now, or remove the source`;
-  }
-
-  const { isImportOnly, renamedTo, written } = renamed;
-  const where = written ?? `${renamedTo}, from the repo root`;
-  const moved = isImportOnly
-    ? `source ${resource} was moved to ${where}, with no change but its layout and where its imports come from`
-    : `source ${resource} was renamed with no change to ${where}`;
-
-  return isFixable && written !== undefined
-    ? `${moved}; run okf format to cite it there, which keeps generated and status`
-    : `${moved}; cite it there by hand`;
-}
-
-/** Write whole seconds since the epoch as a UTC date-time. */
-function formatSeconds(seconds: number): string {
-  return DateTime.fromSeconds(seconds, { zone: "utc" }).toFormat(
-    "yyyy-MM-dd'T'HH:mm:ss'Z'"
-  );
 }
 
 /**
@@ -432,7 +354,7 @@ function mapRenames(
      *
      * @example `{ renamedTo: "src/lib/a.ts", written: "../src/lib/a.ts" }`
      */
-    renamed: ReturnType<typeof readRenamedSource>;
+    renamed: RenamedSource | undefined;
 
     /** The `resource` as written. @example "../src/a.ts" */
     resource: string;
@@ -469,23 +391,7 @@ function readRenamedSource(params: {
 
   /** The `resource` as written. @example "../../src/a.ts" */
   resource: string;
-}):
-  | {
-      /**
-       * Whether the module changed in where its imports come from, rather
-       * than not at all.
-       *
-       * @example false
-       */
-      isImportOnly: boolean;
-
-      /** The new path, from the repo root. @example "src/lib/a.ts" */
-      renamedTo: string;
-
-      /** The `resource` naming it. @example "../../src/lib/a.ts" */
-      written: string | undefined;
-    }
-  | undefined {
+}): RenamedSource | undefined {
   const { file, path, resource } = params;
   const seen = file.readUnseenCommits(file.filePath);
   const key = toPathKey(path);

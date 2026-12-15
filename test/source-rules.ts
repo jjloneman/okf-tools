@@ -105,6 +105,22 @@ export function findHits(params: {
   renamedPaths?: Readonly<Record<string, string>>;
 
   /**
+   * The cited modules a split changed that still hold only what the record
+   * read.
+   *
+   * @example `["src/a.ts"]`
+   */
+  splitPaths?: readonly string[];
+
+  /**
+   * The cited modules a split moved code out of, each to the modules it
+   * went to.
+   *
+   * @example `{ "src/a.ts": ["src/b.ts"] }`
+   */
+  splitTargets?: Readonly<Record<string, readonly string[]>>;
+
+  /**
    * The record's text.
    *
    * @example `concept(["sources: [{ resource: ../../src/a.ts }]"])`
@@ -126,6 +142,8 @@ export function findHits(params: {
     importOnlyRenames = [],
     paths = [],
     renamedPaths = {},
+    splitPaths = [],
+    splitTargets = {},
     text,
   } = params;
   const history: Record<string, readonly FileChange[]> = {
@@ -173,6 +191,8 @@ export function findHits(params: {
                           lastSeen,
                           renamedPaths: new Map(Object.entries(renamedPaths)),
                           restamps: [],
+                          splitPaths: new Set(splitPaths),
+                          splitTargets: new Map(Object.entries(splitTargets)),
                           unseen: new Set(unseen),
                         }
                       : undefined,

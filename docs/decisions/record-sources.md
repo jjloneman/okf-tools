@@ -20,10 +20,11 @@ sources:
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T04:46:13Z" }
 ---
 
 # Which repo files a decision record cites in sources
@@ -64,6 +65,7 @@ As of 2026-11-26:
   - As of 2026-12-02, a cited JavaScript or TypeScript file whose change since the record's newest re-stamp or sign-off is only to where its named imports come from doesn't warn ([#225]), so a file stays cited when a module move would change its imports, as [#200]'s did for nine cited files, re-stamping 15 records.
     - As of 2026-12-10, a change to its layout alone doesn't warn either ([#311]), so a formatter's change keeps a record signed off, as long as each line break between two tokens stays (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - As of 2026-12-03, a cited file git renamed with no change doesn't send the record back for sign-off either ([#242]): `T008` names the new path, and `okf format` cites it there, keeping `generated` and `status`, so a file stays cited when it may be renamed.
+  - As of 2026-12-14, a cited JavaScript or TypeScript module a split moved declarations out of doesn't send the record back for sign-off either, once the record cites the modules its code went to ([#428]): `T007` and `T008` name them, and which one a claim rests on is the author's call, so a module stays cited when it may be split (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
 
 ## Links
 
@@ -78,6 +80,7 @@ As of 2026-11-26:
 - [#242], which followed a cited file git renamed with no change
 - [#311], which stopped `T007` warning when only a module's layout changed
 - [#389], whose v0.3 doc audit squared citing repo files with §6
+- [#428], which kept a sign-off when `sources` follow a module split
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 
@@ -98,3 +101,4 @@ As of 2026-11-26:
 [#242]: https://github.com/jjloneman/okf-tools/issues/242
 [#311]: https://github.com/jjloneman/okf-tools/issues/311
 [#389]: https://github.com/jjloneman/okf-tools/issues/389
+[#428]: https://github.com/jjloneman/okf-tools/issues/428

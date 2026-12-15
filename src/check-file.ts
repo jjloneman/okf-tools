@@ -307,6 +307,24 @@ export type UnseenCommits = {
   restamps: readonly string[];
 
   /**
+   * The cited modules, from the repo root, that a split moved code into or
+   * out of since the record's newest re-stamp or sign-off, leaving the
+   * record citing only code it cited then, so `T007` doesn't report them.
+   *
+   * @example `new Set(["src/a.ts", "src/b.ts"])`
+   */
+  splitPaths: ReadonlySet<string>;
+
+  /**
+   * The modules a split moved code to, from the repo root, by the cited
+   * module it left, keyed by `toPathKey`, for one `splitPaths` leaves out,
+   * so `T007` and `T008` say where the code went.
+   *
+   * @example `new Map([["src/a.ts", ["src/b.ts"]]])`
+   */
+  splitTargets: ReadonlyMap<string, readonly string[]>;
+
+  /**
    * The commits, by full hash.
    *
    * @example `new Set(["1a2b3c4d…"])`

@@ -101,6 +101,34 @@ const QUIET_KEYWORDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Say whether a `const` or `let` declares more than one name, so only its
+ * first would be read.
+ *
+ * @example `declaresSeveral({ keyword: "const", tokens })`
+ */
+export function declaresSeveral(params: {
+  /** Its keyword. @example "const" */
+  keyword: string;
+
+  /**
+   * Its tokens from its keyword, as `isInert` takes them.
+   *
+   * @example `["IdentifierName const", "IdentifierName a", "Punctuator =", …]`
+   */
+  tokens: readonly string[];
+}): boolean {
+  const { keyword, tokens } = params;
+
+  if (keyword !== "const" && keyword !== "let") {
+    return false;
+  }
+
+  const { names, value } = splitAtEquals(tokens);
+
+  return hasDeclarator(names) || hasDeclarator(value);
+}
+
+/**
  * Say whether a declaration runs no code as its module loads.
  *
  * @example `isInert({ keyword: "const", tokens })`
@@ -127,11 +155,10 @@ export function isInert(params: {
     return isQuietCode(tokens);
   }
 
-  const equals = findAtDepth({ start: 0, tokens, value: "=" });
-  const names = equals === -1 ? tokens : tokens.slice(0, equals);
-  const value = equals === -1 ? [] : tokens.slice(equals + 1);
-
-  return !hasDeclarator(names) && !hasDeclarator(value) && isQuietCode(value);
+  return (
+    !declaresSeveral({ keyword, tokens }) &&
+    isQuietCode(splitAtEquals(tokens).value)
+  );
 }
 
 /**
@@ -485,4 +512,24 @@ function skipBracket(params: {
   }
 
   return tokens.length;
+}
+
+/**
+ * Split a `const`'s or `let`'s tokens at its first `=` outside brackets, with
+ * no value when it has none.
+ *
+ * @param tokens - Its tokens from its keyword.
+ */
+function splitAtEquals(tokens: readonly string[]): {
+  /** The tokens before it. @example `["IdentifierName const", …]` */
+  names: readonly string[];
+
+  /** The tokens after it. @example `["NumericLiteral 1", "Punctuator ;"]` */
+  value: readonly string[];
+} {
+  const equals = findAtDepth({ start: 0, tokens, value: "=" });
+
+  return equals === -1
+    ? { names: tokens, value: [] }
+    : { names: tokens.slice(0, equals), value: tokens.slice(equals + 1) };
 }

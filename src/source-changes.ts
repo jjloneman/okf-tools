@@ -19,11 +19,8 @@ import { buildCheckReport } from "./check-engine.ts";
 import { readBundles } from "./check-read.ts";
 import { toPathKey } from "./git.ts";
 import { toTerminalLine } from "./output.ts";
-import {
-  SOURCE_CHANGED_ADVICE,
-  SOURCE_CHANGED_RULE,
-  UNCOMMITTED_CHANGE,
-} from "./source-rules.ts";
+import { UNCOMMITTED_CHANGE } from "./source-messages.ts";
+import { SOURCE_CHANGED_ADVICE, SOURCE_CHANGED_RULE } from "./source-rules.ts";
 
 /** The records whose cited files changed since they were last seen. */
 export type SourceChanges = {
