@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf check numbers, ranks and reports its rules"
-description: "`okf check` runs the spec rules on a pure engine, with upstream validate.py's codes and severities: an error only where OKF v0.3's §11.1 breaks conformance, a warning otherwise, and no finding for a key the spec doesn't define; it exits 1 on an error, or a warning under --strict, and annotates files in GitHub Actions."
+description: "`okf check` runs the spec rules on a pure engine, with upstream validate.py's codes and severities: an error where OKF v0.3's §11.1 breaks conformance or a frontmatter fence is a near miss or an anchor is set twice, a warning otherwise, and no finding for a key the spec doesn't define; it exits 1 on an error, or a warning under --strict, and annotates files in GitHub Actions."
 tags:
   - attested-computations
   - case-sensitivity
@@ -38,6 +38,9 @@ sources:
   - id: frontmatter-parse-problems
     resource: ../../src/frontmatter/parse-problems.ts
     title: src/frontmatter/parse-problems.ts, what stops PyYAML loading the block
+  - id: frontmatter-read
+    resource: ../../src/frontmatter/read.ts
+    title: src/frontmatter/read.ts, the frontmatter problem that a near-miss fence is
   - id: frontmatter-shared
     resource: ../../src/frontmatter/shared.ts
     title: src/frontmatter/shared.ts, the frontmatter parse and its alias and anchor checks
@@ -63,11 +66,12 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "okf-tools/0.6.0", at: "2026-12-14T18:13:11Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -82,8 +86,9 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 - **Each rule takes the code, severity, and wording of upstream's `validate.py`** at the pinned commit, and a kebab-case name beside it, so the two tools report a finding the same way.
   - **Rejected:** okf-tools' own codes. Two checkers that number the same rule differently make a user map one to the other.
 - **An error is only what §11.1 of the spec[^okf-spec] makes a conformance failure:** frontmatter that doesn't parse as a YAML mapping (`E002`), a key given twice (`E007`), frontmatter on an `index.md` below the bundle root (`E004`) or on a `log.md` (`E006`), and a `log.md` heading that isn't a real `YYYY-MM-DD` date (`E005`). Everything else is a warning.
+  - **A near-miss fence is one of two exceptions**, as of 2026-12-14, with an anchor set twice below: a file that opens with `---` but has no closing line that is exactly `---`, such as a closing `--- ` with a trailing space, is an `E002`, though by §4 such a file has no frontmatter, which §11.1 says breaks nothing ([#389]). okf-tools never takes an almost-right block for no frontmatter at all[^frontmatter-read], since the fence is almost always a typo that hides a record's frontmatter, and a warning would let it pass outside `--strict`.
   - As of 2026-11-28, an alias whose anchor isn't set before it, below it or nowhere, is an `E002` too (#164): the yaml package parses it without an error, but can't load it[^frontmatter-shared], and PyYAML raises on it, which `validate.py` reports as `E002`. `okf check` puts it on the alias's line, where `validate.py` puts every `E002` on line 1.
-  - As of 2026-11-28, an anchor set a second time, such as `title: &t A` above `description: &t B`, is an `E002` too (#169), on the line of its second `&`[^frontmatter-parse-problems]: PyYAML refuses it (tried, PyYAML 6.0.3), which `validate.py` reports as `E002`.
+  - As of 2026-11-28, an anchor set a second time, such as `title: &t A` above `description: &t B`, is an `E002` too (#169), on the line of its second `&`[^frontmatter-parse-problems]: PyYAML refuses it (tried, PyYAML 6.0.3), which `validate.py` reports as `E002`. YAML 1.2 reads it, so it's the other error §11.1 doesn't count.
     - **Rejected:** YAML 1.2's reading, which lets an anchor be set again and is how the yaml package reads it. The spec says only that frontmatter is valid YAML, but a record `okf check` passes would then fail upstream's checker, and an anchor set twice is never needed in frontmatter.
     - **Its second `&` is read from the yaml package's tokens** (#186)[^frontmatter-parse-problems]: the block is parsed again into the parser's CST, whose tokens give each `&` that sets an anchor where it starts, so a comment or a quoted string naming the anchor is never taken for it. Which anchor is set twice still comes from the finder in `src/frontmatter/shared.ts`[^frontmatter-shared] the edits share.
       - **Rejected:** searching the text back from the node that sets it again. A block collection's range starts at its first key, after any comment, so a comment naming the anchor, or that key's own anchor of the same name, took the finding (tried on 2026-11-28).
@@ -171,6 +176,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 - [#407] — the split of `src/check-engine.ts`, which moved the file it reads, the report's shape and what stops frontmatter loading to modules of their own.
 - [#384] — every rule `validate.py` runs but `I203`: the `sources` rules, every path field, and the Attested Computation rules.
 - [#415] — a fence indented under a list item, which the `Computation` section's count doesn't see yet.
+- [#389] — the v0.3 doc audit, which named the near-miss fence and an anchor set twice as the errors §11.1 doesn't count.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -189,6 +195,8 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 [^frontmatter-core-schema]: `src/frontmatter/core-schema.ts`, keys and tags by YAML 1.2's core schema.
 
 [^frontmatter-shared]: `src/frontmatter/shared.ts`, the frontmatter parse and its alias check.
+
+[^frontmatter-read]: `src/frontmatter/read.ts`, the frontmatter problem that a near-miss fence is.
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
 
@@ -215,5 +223,6 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 [#382]: https://github.com/jjloneman/okf-tools/issues/382
 [#384]: https://github.com/jjloneman/okf-tools/issues/384
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
+[#389]: https://github.com/jjloneman/okf-tools/issues/389
 [#407]: https://github.com/jjloneman/okf-tools/issues/407
 [#415]: https://github.com/jjloneman/okf-tools/issues/415

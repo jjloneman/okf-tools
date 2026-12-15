@@ -43,10 +43,11 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a preview prints
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T03:16:53Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3
@@ -63,7 +64,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
   - As of [#404], indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, both left alone, read as CommonMark reads them, as `okf mv` and `okf check`'s trivial-edit reading do (see [How okf check judges whether a sign-off still holds](trust-rules.md)); until `okf check` reads them the same way, its `W115` still reads them as links.
   - Fences inside a list item, indented four or more columns, or inside a blockquote, aren't recognized as code, as of 2026-12-14.
   - **Rejected:** rewriting to a `/` path, which v0.3's examples use for path fields; the issue chose the relative form, which also keeps a bundle readable when it's copied into a subfolder.
-  - **Rejected:** relying on v0.3's fallback, which lets a consumer try the root only for a bundle that declares 0.2 or earlier[^okf-spec]; declaring 0.3 turns it off.
+  - **Rejected:** relying on v0.3's fallback, which lets a consumer try the root for a path field, never a link, and only in a bundle that declares 0.2 or earlier, or no version[^okf-spec]; declaring 0.3 turns it off.
 - **A path field that names one file from the root and another from its own folder refuses the whole bundle**, with both files named, so a person picks; so does no root `index.md` to declare the version in, a declared version newer than 0.3, a file it can't read, and frontmatter whose changed value an anchor or alias shares. A refused bundle changes nothing.
 - **`--write` is all or nothing for a bundle**, through the same rollback `okf verify` writes with, and writes the root `index.md` last, so a bundle never declares v0.3 over paths left as they were.
 - **A path that names no file under either rule is reported, not changed**, since v0.3 accepts broken links; a value with whitespace in `sources[].resource` is a scope descriptor, not a path, and isn't reported.
@@ -75,6 +76,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
   - A `title` or `description` that's there but null, empty or only whitespace is reported for a person, as an empty one always was.
 - **Every edit replaces only the characters it changes, by position**, in the YAML style the value was written in, and the edited frontmatter must parse to the original plus the intended values, or the bundle is refused.
 - **v0.1's `timestamp` and `# Citations` are reported, not converted**, since `generated` needs a `by` the record doesn't name.
+  - A reader may fall back to either only in a bundle that declares 0.2 or earlier, or no version (§12.1, Appendix B)[^okf-spec], so once `okf migrate` declares 0.3, a record left with either has lost them; the report says so, as of 2026-12-14 ([#389]).
 - **A dry run by default**, printing each change as a diff[^text-diff]; `--write` applies it, and `--check` exits `1` while a bundle still needs migrating, for CI.
   - Bundles come from `--bundle`, like every other command, not from positional arguments as the issue sketched.
 - **`okf --version`** prints the installed version and `SUPPORTED_SPEC_VERSION`, the OKF version okf-tools follows, which a test keeps equal to `spec/upstream.json`'s `version`.
@@ -98,9 +100,10 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - [#387] — `T006` passing `okf migrate`'s link rewrites under a sign-off.
 - [#218] — the split of `src/migrate-plan.ts` into the root `index.md`'s plan, the path rewrites, and the edits.
 - [#404] — indented code, and a definition-shaped line inside a paragraph, left alone, as CommonMark reads them.
+- [#389] — the v0.3 doc audit, which squared the v0.1 report and the root fallback with §12.1.
 - [Which OKF spec okf-tools follows](spec-pin.md) — the pin this follows.
 
-[^okf-spec]: OKF v0.3 §5.2, a trivial edit such as link repair doesn't change `generated.at`; §6 and §6.2, one resolution rule for links and the path fields; and §12.1, the root fallback for bundles that declare 0.2 or earlier.
+[^okf-spec]: OKF v0.3 §5.2, a trivial edit such as link repair doesn't change `generated.at`; §6 and §6.2, one resolution rule for links and the path fields; §12.1, the root fallback for path fields, and Appendix B's for v0.1's `timestamp` and `# Citations`, both only for bundles that declare 0.2 or earlier, or no version.
 
 [^okf-spec-v02]: OKF v0.2 §6.1, a link is a `/` path or a standard relative one, and §6.3, whose examples point into `references/` from the root.
 
@@ -124,4 +127,5 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 [#218]: https://github.com/jjloneman/okf-tools/issues/218
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#389]: https://github.com/jjloneman/okf-tools/issues/389
 [#404]: https://github.com/jjloneman/okf-tools/issues/404

@@ -29,8 +29,10 @@ sources:
     title: open-knowledge-format/open-knowledge-format
 status: stable
 stale_after: 2027-02-09T22:46:32Z
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-09T22:41:34Z" }
-verified: { by: "human:jjloneman", at: "2026-12-09T22:46:32Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-09T22:46:32Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
 ---
 
 # Other OKF tools, and what okf-tools does differently
@@ -87,7 +89,7 @@ Each is a command that checks or writes a bundle, the space okf-tools works in.
   - It also ships a read-only MCP server, an LSP, and a Claude Code and Copilot plugin with hooks.
   - It needs Node 24.11 or later.
 - **Tried (0.16.7):** `sync --yes` re-stamped `generated.at` on a signed-off record, rewrote `index.md` without the records whose frontmatter was broken, and deleted a `log.md` section under a malformed heading; its checks warn on every record signed without its digest.
-- **Differently:** okf-tools' sign-off writes only spec fields, judges a sign-off by `generated.at` as v0.3 §5.3 does rather than by a digest, runs on Node 22, and never re-stamps a record a person signed.
+- **Differently:** okf-tools' sign-off writes only spec fields, judges a sign-off by `generated.at` as v0.3 §5.3 does rather than by a digest, runs on Node 22, and, as of 2026-12-14, re-stamps a record a person signed on its own only when `okf merge-driver` merges two sides whose text or `generated` differ, as a draft; `okf touch` and `okf deprecate` re-stamp one when a person runs them.
 
 ### okforest
 
@@ -119,7 +121,7 @@ Each is a command that checks or writes a bundle, the space okf-tools works in.
 - **Read:** okflint lints a bundle against its own taxonomy and manifest files, and regenerates `index.md` files as a diff unless `--apply`.
 - **Read:** okf-schema validates frontmatter against a JSON Schema per type, lints and normalizes frontmatter, updates `index.md` files and backlinks, and installs eight Agent Skills, patching `AGENTS.md`.
 - Neither README names a spec version or manages `generated`, `verified` or `stale_after`.
-- **Differently:** okf-tools adds no schema or vocabulary of its own, and writes only what the spec defines.
+- **Differently:** okf-tools adds no schema or vocabulary of its own, and writes only what the spec defines, but for one extension key, `x-okf-restamp-reason`, which `okf merge-driver` writes on a record it re-stamps, as §4.1 lets a producer (as of 2026-12-14).
 
 ### okf-mcp
 
@@ -156,7 +158,7 @@ From the above:
 
 - **Sign-off:** of the tools read, only okfit has a command that writes `verified` besides okf-tools, and it binds the sign-off to a digest under a key of its own; signed-okf signs a whole bundle with a key instead, outside the records.
 - **Pull request gate:** okforest's Action gates a pull request on its rules, and okfit warns on a body that drifted from its digest; only okf-tools fails a pull request whose body changed under a sign-off that still counts.
-- **Writes:** okf-tools writes only spec fields; okfit and okf-schema add keys or normalize frontmatter.
+- **Writes:** okf-tools writes only spec fields and one `x-okf-` extension key, which its merge driver writes; okfit and okf-schema add keys or normalize frontmatter.
 - **Spec:** okfit, okforest, W4G1/okf and okf-tools follow v0.3; okflint and okf-schema don't say, and the rest follow v0.1 or v0.2.
 - **Reach:** okf-tools ties OKPH for the fewest npm downloads here, and has no stars.
 

@@ -111,13 +111,14 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T21:56:41Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T21:39:42Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -189,6 +190,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** dropping every `*` and `_`, and every line that looks like a link reference definition, which read `snake_case` and `snakecase` alike, and dropped a re-wrapped line such as `[#92]: no` mid-paragraph.
 - **`T007 source-changed` notes when a file in the repo that `sources` cites changed since the record was last written or signed off**, as [#52] asked, so a record written from code shows when the code moved on.
   - A `resource` counts when it resolves by §6's rules[^okf-spec] to a path in the repo, a folder included, even outside the bundle: a record about code cites the code. Only the path's git history, whether it exists, and, for a module an unseen commit changed, its text at two commits and the text of the modules a name it imports moved between are read, the text from git's objects, never the file on disk, which §6 keeps a consumer from reading outside the bundle.[^import-only]
+    - Whether the path exists, for `T008`, and whether it has uncommitted changes, for `T007`, are read from the working tree, as of 2026-12-14: a deliberate difference from §6, since `okf check` checks records against the code beside them as the repo's own tool, not as a consumer of a bundle it was handed (see [Which repo files a decision record cites in sources](record-sources.md), [#389]).
   - A URL is skipped, and so is a value with a space, which §6 has a path percent-encode, so it's a scope descriptor.
   - A commit counts when it isn't in the history of any commit that re-stamped or signed off the record, changing its `generated` or adding or renewing a `verified` entry, being neither one of them nor an ancestor of one[^check-history], as [#140] and [#144] asked: what the record was built on, not when either commit landed.
     - **Rejected:** the committer time, which [#136] had chosen. A rebase resets it, so a source's commit made before the record's re-stamp in a later commit read as newer than the re-stamp and warned falsely, failing `--strict`; and `git log` on a path leaves out a merge that took the path from one side, so a branch's commit made before the re-stamp and merged after it read as seen.
@@ -385,6 +387,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#407] — the split of `src/check-engine.ts` whose 44 notices for one commit filed [#411].
 - [#411] — a name moved within a group of modules that hold the same declarations, split differently, counted as import-only, and each commit judged alone when the whole history isn't.
 - [#429] — the count of [#407]'s notices corrected to 10, with the two load-order changes that keep them.
+- [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
@@ -480,6 +483,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#379]: https://github.com/jjloneman/okf-tools/issues/379
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#389]: https://github.com/jjloneman/okf-tools/issues/389
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
 [#407]: https://github.com/jjloneman/okf-tools/issues/407
 [#411]: https://github.com/jjloneman/okf-tools/issues/411
