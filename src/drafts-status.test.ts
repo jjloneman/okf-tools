@@ -25,7 +25,7 @@ type Ruleset = {
     parameters?: {
       /** Each required check. @example `[{ context: "🔷 Typecheck", … }]` */
       required_status_checks?: {
-        /** The check's name. @example "📝 OKF drafts" */
+        /** The check's name. @example "⏳ OKF drafts" */
         context: string;
 
         /** The app that must post it. @example 15368 */
@@ -34,6 +34,13 @@ type Ruleset = {
     };
   }[];
 };
+
+/**
+ * A character past U+FFFF, 4 bytes in UTF-8, which GitHub refuses in a
+ * status's name: it answered 422 "Context doesn't accept 4-byte Unicode" to
+ * one in a probe on 2026-12-14.
+ */
+const FOUR_BYTE_CHARACTER = /[\u{10000}-\u{10FFFF}]/u;
 
 /** GitHub Actions' app ID, which a ruleset requires the status from. */
 const GITHUB_ACTIONS_ID = 15_368;
@@ -76,6 +83,17 @@ const UNBLOCKED_ARB = COMMENT_CASE_ARB.map((comment) => ({
 }));
 
 describe("DRAFTS_CONTEXT", () => {
+  test("holds no character GitHub refuses in a status's name", () => {
+    // Given - the name every run posts
+    const context = DRAFTS_CONTEXT;
+
+    // When - it's searched for a character past U+FFFF
+    const isRefused = FOUR_BYTE_CHARACTER.test(context);
+
+    // Then - it has none, which GitHub would answer with a 422
+    expect(isRefused).toBe(false);
+  });
+
   test("names the status with its emoji, as callers' rulesets require it", () => {
     // Given - the name every run posts
 
@@ -83,7 +101,7 @@ describe("DRAFTS_CONTEXT", () => {
     const context = DRAFTS_CONTEXT;
 
     // Then - it's the name a caller's ruleset must list
-    expect(context).toBe("📝 OKF drafts");
+    expect(context).toBe("⏳ OKF drafts");
   });
 
   test("is the name this repo's ruleset requires from GitHub Actions", async () => {

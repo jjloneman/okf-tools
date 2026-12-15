@@ -102,7 +102,7 @@ describe("runReviewComments", () => {
 
     expect(infos).toStrictEqual([
       "Posted the sign-off comment.",
-      "Posted 📝 OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
+      "Posted ⏳ OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
     ]);
   });
 

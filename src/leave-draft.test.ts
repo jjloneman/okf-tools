@@ -47,7 +47,7 @@ describe("runSignOff, for /okf leave-draft", () => {
 
     expect(comment.statuses).toStrictEqual([
       {
-        context: "📝 OKF drafts",
+        context: "⏳ OKF drafts",
         description: "1 draft to verify or leave with /okf leave-draft.",
         state: "failure",
         target_url: COMMENT_PAGE,
@@ -59,7 +59,7 @@ describe("runSignOff, for /okf leave-draft", () => {
     expect(HARNESS.reactions).toStrictEqual(["+1"]);
 
     expect(HARNESS.infos).toStrictEqual([
-      "Posted 📝 OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
+      "Posted ⏳ OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
       "1 left as drafts for jj, 0 not.",
     ]);
   });

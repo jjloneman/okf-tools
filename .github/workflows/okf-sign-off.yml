@@ -135,7 +135,7 @@ jobs:
         github.event.sender.id }}
     environment: ${{ inputs.environment }}
     # `GITHUB_TOKEN`, as OKF_ACTIONS_TOKEN, only edits the sign-off comment
-    # and posts the `📝 OKF drafts` status for `/okf leave-draft`, so both stay
+    # and posts the `⏳ OKF drafts` status for `/okf leave-draft`, so both stay
     # `github-actions[bot]`'s, which okf-check trusts and a ruleset can
     # require; the app's token does every other call.
     permissions:

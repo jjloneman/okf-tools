@@ -40,7 +40,7 @@ verify them.
   names anyone, the comment gives /okf verify and /okf leave-draft to
   post; otherwise it says to run okf verify in a terminal.
 
-- It posts the 📝 OKF drafts commit status on the head:
+- It posts the ⏳ OKF drafts commit status on the head:
   - failure while a draft waits to be verified or left with
     /okf leave-draft;
   - success once none does;
@@ -57,10 +57,10 @@ It runs in GitHub Actions:
 - It reads GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_EVENT_PATH.
 
 - The token needs contents: read to read okf.signers, pull-requests:
-  write for the comment, and statuses: write for the 📝 OKF drafts status.
+  write for the comment, and statuses: write for the ⏳ OKF drafts status.
 
 It exits 1 when <file> can't be read or isn't a list of findings, or
-GitHub refuses the 📝 OKF drafts status, and 0 otherwise.
+GitHub refuses the ⏳ OKF drafts status, and 0 otherwise.
 
 options:
   --sign-off-checkbox offer the checkbox that verifies every draft

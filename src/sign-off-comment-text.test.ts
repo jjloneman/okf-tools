@@ -122,7 +122,7 @@ describe("rewriteLeft", () => {
     expect(rewritten?.split("\n").slice(0, 3)).toStrictEqual([
       "## 📝 1 draft to verify",
       "",
-      "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `📝 OKF drafts` check fails.",
+      "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `⏳ OKF drafts` check fails.",
     ]);
   });
 
@@ -269,7 +269,7 @@ describe("rewriteLeft", () => {
         [
           "## 📝 1 draft to verify",
           "",
-          "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `📝 OKF drafts` check fails.",
+          "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `⏳ OKF drafts` check fails.",
           formatDraftLine({
             blob: "bbbb",
             commit: HEAD_COMMIT,
@@ -617,7 +617,7 @@ describe("wordSignOffComment's words", () => {
       [
         "## 📝 1 draft to verify",
         "",
-        "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `📝 OKF drafts` check fails.",
+        "`jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `⏳ OKF drafts` check fails.",
         "",
         `- ${LINK} · not verified: new in this pull request`,
         "",
@@ -654,21 +654,21 @@ describe("wordSignOffComment's words", () => {
     {
       description: "several signers, each as code",
       expected:
-        "`jj`, `ann` or `bo` needs to verify them, or leave them as drafts, before this pull request can merge. Until then the `📝 OKF drafts` check fails.",
+        "`jj`, `ann` or `bo` needs to verify them, or leave them as drafts, before this pull request can merge. Until then the `⏳ OKF drafts` check fails.",
       isBlocked: false,
       signers: ["jj", "ann", "bo"],
     },
     {
       description: "no signer, in a terminal",
       expected:
-        "Verify them in a terminal before this pull request can merge. Until then the `📝 OKF drafts` check fails.",
+        "Verify them in a terminal before this pull request can merge. Until then the `⏳ OKF drafts` check fails.",
       isBlocked: false,
       signers: [],
     },
     {
       description: "a repo that blocks drafts",
       expected:
-        "`jj` or `ann` needs to verify them before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so they can't merge as drafts. Until then the `📝 OKF drafts` check fails.",
+        "`jj` or `ann` needs to verify them before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so they can't merge as drafts. Until then the `⏳ OKF drafts` check fails.",
       isBlocked: true,
       signers: ["jj", "ann"],
     },
@@ -693,7 +693,7 @@ describe("wordSignOffComment's words", () => {
 
     // Then - the line under the heading, and no way to leave it
     expect(lines[2]).toBe(
-      "`jj` needs to verify it before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so it can't merge as a draft. Until then the `📝 OKF drafts` check fails."
+      "`jj` needs to verify it before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so it can't merge as a draft. Until then the `⏳ OKF drafts` check fails."
     );
 
     expect(lines).not.toContain("/okf leave-draft all");

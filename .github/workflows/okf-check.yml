@@ -43,7 +43,7 @@ on:
         description: >-
           On a pull request from the same repo, keep one comment on its
           conversation listing its drafts and how to verify them, and post
-          the `📝 OKF drafts` commit status on the head, `failure` while a draft
+          the `⏳ OKF drafts` commit status on the head, `failure` while a draft
           waits, to require in a ruleset. When the default branch's
           `okf.signers` names anyone, the comment gives `/okf verify` and
           `/okf leave-draft` to post, which okf-sign-off.yml's `commands:
@@ -192,7 +192,7 @@ jobs:
           exit "$status"
 
   # Keeps one comment on the conversation listing the drafts and how to sign
-  # them off, and posts the `📝 OKF drafts` status, with `okf review-comments`
+  # them off, and posts the `⏳ OKF drafts` status, with `okf review-comments`
   # (see its `--help`).
   #
   # - `contents: read` checks out the repo's own okf; `pull-requests: write`
@@ -205,7 +205,7 @@ jobs:
   # - It writes the comment as `github-actions[bot]`, so the run that a
   #   sign-off commit starts updates it, and a sign-off can trust its hidden
   #   lines only while that bot alone ever edited it; and it posts the
-  #   `📝 OKF drafts` status with `GITHUB_TOKEN`, so a ruleset can require it
+  #   `⏳ OKF drafts` status with `GITHUB_TOKEN`, so a ruleset can require it
   #   from GitHub Actions alone.
   comments:
     name: 💬 OKF sign-off comment
