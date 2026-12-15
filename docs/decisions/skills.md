@@ -25,8 +25,8 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:24:20Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T01:55:55Z" }
