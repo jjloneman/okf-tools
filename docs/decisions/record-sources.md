@@ -19,9 +19,11 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
-verified: { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
 ---
 
 # Which repo files a decision record cites in sources
