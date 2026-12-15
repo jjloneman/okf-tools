@@ -27,6 +27,7 @@
  * - Their order isn't compared, since a linter may sort the declarations a
  *   split moves, and inert declarations run nothing in any order.
  */
+
 import {
   type Chunk,
   KEY_SEPARATOR,

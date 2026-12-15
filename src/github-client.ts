@@ -11,6 +11,7 @@
  * - REST answers are typed by Octokit from the endpoint; GraphQL answers
  *   aren't, so each reader narrows each field it reads.
  */
+
 import { Octokit } from "@octokit/core";
 
 import type { Outcome } from "./outcome.ts";

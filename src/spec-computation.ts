@@ -9,6 +9,7 @@
  * - The `Computation` section's fences and headings are read as okf-tools
  *   reads Markdown elsewhere, by CommonMark, where upstream takes any indent.
  */
+
 import { isMap, isSeq } from "yaml";
 
 import type { CheckRule, RuleHit } from "./check-engine.ts";

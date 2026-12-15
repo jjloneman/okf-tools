@@ -7,6 +7,7 @@
  *   git's index does in `repo-spelling.ts`, and writing records in
  *   `repo-write.ts`.
  */
+
 import { isUtf8 } from "node:buffer";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

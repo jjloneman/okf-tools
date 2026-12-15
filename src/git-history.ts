@@ -2,6 +2,7 @@
  * The git calls that read history: the commits that changed a path, and which
  * commits others reach, always relative to the repo root.
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import { readStatusPaths } from "./git-paths.ts";

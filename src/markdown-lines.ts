@@ -6,6 +6,7 @@
  * - Masking keeps every offset, so a position found in a masked line is the
  *   same position in the text as written.
  */
+
 import { readBlockLines } from "./markdown-blocks.ts";
 import { maskCode } from "./markdown-code.ts";
 import { findBodyStart, splitLines } from "./markdown.ts";

@@ -2,6 +2,7 @@
  * What changed in a record since the signer last signed it off, for the
  * person to review before signing it again.
  */
+
 import type { Timestamp } from "./frontmatter/types.ts";
 import type { Outcome } from "./outcome.ts";
 

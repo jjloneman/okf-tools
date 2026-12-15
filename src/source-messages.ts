@@ -2,6 +2,7 @@
  * What `T007` and `T008` say of a cited file that changed or is gone, kept
  * apart from `source-rules.ts`, which finds them.
  */
+
 import { DateTime } from "luxon";
 
 import type { FileChange } from "./check-file.ts";

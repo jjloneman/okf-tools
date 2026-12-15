@@ -18,6 +18,7 @@
  *
  * - Code, fenced or inline, is never rewritten.
  */
+
 import path from "node:path";
 
 import { splitFrontmatter } from "./frontmatter/fence.ts";

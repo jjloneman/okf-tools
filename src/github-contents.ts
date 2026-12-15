@@ -13,6 +13,7 @@
  * - A branch's commit is read through the git refs API, which matches the
  *   ref exactly, so no branch or tag named like it stands in for it.
  */
+
 import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 

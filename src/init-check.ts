@@ -2,6 +2,7 @@
  * `okf init --check`: say whether each file `okf init` writes, and the
  * clone's git config, is current, writing nothing.
  */
+
 import type { MergeSetting } from "./merge-config.ts";
 import type { Output } from "./output.ts";
 

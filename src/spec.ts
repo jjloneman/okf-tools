@@ -3,6 +3,7 @@
  * in `spec/SPEC.md` that ships in the package, and the pure reading of its
  * numbered sections.
  */
+
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

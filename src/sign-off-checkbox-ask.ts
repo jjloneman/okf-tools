@@ -6,6 +6,7 @@
  *   tick, and when, is read from the comment's edit history once the run
  *   can call GitHub, by `sign-off-tick.ts`.
  */
+
 import type { Outcome } from "./outcome.ts";
 import type { SignOffAsk } from "./sign-off-request.ts";
 

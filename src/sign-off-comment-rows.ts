@@ -15,6 +15,7 @@
  *   facts the reason was worded from; it reads the title back from the row,
  *   since the hidden line doesn't hold it.
  */
+
 import { createHash } from "node:crypto";
 
 import type { DraftFacts } from "./draft-facts.ts";

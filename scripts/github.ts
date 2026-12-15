@@ -9,6 +9,7 @@
  *   and files that may not exist; a caller that needs the resource checks for
  *   `undefined` itself.
  */
+
 import { describeError } from "../src/output.ts";
 
 /** A failed step, with the reason to print. */

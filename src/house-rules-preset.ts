@@ -13,6 +13,7 @@
  * - It's expanded before `okf.rules` is read rule by rule, so every reader
  *   sees plain settings and refuses a bad override as it would any setting.
  */
+
 import { isPlainObject } from "./json.ts";
 
 /** The presets `okf.rules` can name, by name. */

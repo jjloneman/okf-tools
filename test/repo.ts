@@ -7,6 +7,7 @@
  * - The path is resolved through symlinks (macOS's `/var` is `/private/var`),
  *   so it matches what `git rev-parse --show-toplevel` prints.
  */
+
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,

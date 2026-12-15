@@ -12,6 +12,7 @@
  * - When a manual run asks is when the run was created, which only GitHub's
  *   API says; a comment asks when it was posted, which its event says.
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import { readActionsEvent } from "./actions-env.ts";

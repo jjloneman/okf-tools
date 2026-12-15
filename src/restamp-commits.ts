@@ -14,6 +14,7 @@
  * - The frontmatter at every commit is read in one `git cat-file --batch`
  *   for every record.
  */
+
 import type { StampCommit } from "./check-file.ts";
 import type { CitingFile } from "./check-history.ts";
 import type { PathChanges } from "./git-history.ts";

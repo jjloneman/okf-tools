@@ -5,6 +5,7 @@
  * - The fake answers only the requests a test lists, and throws for any other,
  *   so a test can never reach the real network.
  */
+
 /** A fake `fetch`, with the requests it received. */
 export type FakeFetch = {
   /**

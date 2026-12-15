@@ -15,6 +15,7 @@
  *
  * - Nothing here touches the file system, git, or the clock.
  */
+
 import { isMap, type YAMLSeq } from "yaml";
 
 import type { Outcome } from "../outcome.ts";

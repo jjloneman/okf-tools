@@ -18,6 +18,7 @@
  * - The listed commit is read too, so a commit GitHub no longer has, as
  *   after a force-push, isn't read as every path missing on both sides.
  */
+
 import type { GitHubClient } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 

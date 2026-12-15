@@ -9,6 +9,7 @@
  *   disk's is staged again, which stages only the revocation; any other is
  *   named, for the person to stage or unstage.
  */
+
 import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 

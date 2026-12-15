@@ -2,6 +2,7 @@
  * The source rules run over one fabricated record, for their tests, imported
  * as `#test/source-rules`.
  */
+
 import { DateTime } from "luxon";
 
 import { buildCheckReport } from "../src/check-engine.ts";

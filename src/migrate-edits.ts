@@ -2,6 +2,7 @@
  * The edits `okf migrate` plans for one file, applied by position, and the
  * checks that the frontmatter they leave means only what was intended.
  */
+
 import { isDeepStrictEqual } from "node:util";
 import { Document, isAlias, visit } from "yaml";
 

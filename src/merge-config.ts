@@ -13,6 +13,7 @@
  *   before an install or with no node on `PATH`, runs git's own text merge
  *   instead, so a record gets git's markers, never the current side alone.
  */
+
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

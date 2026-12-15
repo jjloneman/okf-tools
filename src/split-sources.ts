@@ -33,6 +33,7 @@
  *   a module with uncommitted changes holds nothing here, since what it holds
  *   at `HEAD` isn't what it holds now.
  */
+
 import type { UnseenCommits } from "./check-file.ts";
 import type { CitingFile } from "./check-history.ts";
 import type { HeadChanges } from "./git-renames.ts";

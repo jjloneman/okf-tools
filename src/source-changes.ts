@@ -11,6 +11,7 @@
  *   clears it, so every run would sign the record off again. Once the file
  *   is committed, the record is signed off again for that commit.
  */
+
 import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";

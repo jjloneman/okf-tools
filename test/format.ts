@@ -2,6 +2,7 @@
  * What the tests of `formatRecord` share: every fix turned off, and the key
  * order they ask for.
  */
+
 import type { FormatRecordParams } from "../src/frontmatter/format.ts";
 
 /** Every fix off, for a test to turn on the ones it needs. */

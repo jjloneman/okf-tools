@@ -2,6 +2,7 @@
  * Fabricated records and a sync over them, for the tests of `okf index`'s
  * rewrite of one index, imported as `#test/index-sync`.
  */
+
 import path from "node:path";
 
 import { buildIndexLister, type IndexLister } from "../src/index-nearest.ts";

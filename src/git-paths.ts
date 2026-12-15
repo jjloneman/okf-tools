@@ -2,6 +2,7 @@
  * The git calls that read the working tree and the index: which paths git
  * tracks, ignores, or sees changed, always relative to the repo root.
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import { describeGitFailure, readBaseRef, runGit, toPathKey } from "./git.ts";

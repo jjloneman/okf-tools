@@ -8,6 +8,7 @@
  *   the `string` annotation `isolatedDeclarations` needs, which lint drops
  *   from a template.
  */
+
 import type { VerifyRecordParams } from "../src/frontmatter/types.ts";
 
 /** The body every fabricated record shares. */

@@ -9,6 +9,7 @@
  *   code spans: a `@mention` there notifies no one, and a `#12` links to
  *   nothing in this repo.
  */
+
 import { createHash } from "node:crypto";
 
 import type { FoundHome } from "./homes.ts";

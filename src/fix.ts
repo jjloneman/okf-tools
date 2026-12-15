@@ -33,6 +33,7 @@
  * - The writes are all or nothing, never through a symlink, and only over a
  *   file still holding the text the check read.
  */
+
 import type { CheckedBundle } from "./check-engine.ts";
 import type { CheckFinding } from "./check-report.ts";
 import type { HouseRules } from "./house-rules-config.ts";

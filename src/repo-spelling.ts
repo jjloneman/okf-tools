@@ -2,6 +2,7 @@
  * Spelling a path as git's index or the disk does, for matching a name typed
  * in one Unicode form or case to the file git tracks.
  */
+
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 

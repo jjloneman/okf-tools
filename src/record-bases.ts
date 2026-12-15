@@ -17,6 +17,7 @@
  * - The search is one `git grep` for the sign-offs' times, and one
  *   `git cat-file --batch` for the files it finds, for every record at once.
  */
+
 import type { CheckedFile } from "./check-file.ts";
 import type { CheckSkipped } from "./check-report.ts";
 import type { Outcome } from "./outcome.ts";

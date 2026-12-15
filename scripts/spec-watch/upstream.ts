@@ -2,6 +2,7 @@
  * Read the upstream spec's state from GitHub: everything the watch compares
  * against the pin.
  */
+
 import type { SpecPin } from "./pin.ts";
 
 import { encodePath, type Failure, type GitHubClient } from "../github.ts";

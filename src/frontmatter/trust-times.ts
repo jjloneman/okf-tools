@@ -3,6 +3,7 @@
  * `verified` event, as OKF v0.3 counts them (§5.2, §11.2), for
  * `readRecordSummary` and `revoke.ts`.
  */
+
 import { isSeq } from "yaml";
 
 import type { Timestamp, Verification } from "./types.ts";

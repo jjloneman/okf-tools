@@ -9,6 +9,7 @@
  * - Each expression is a variable, never written into the query, since a
  *   path comes from a record's own text.
  */
+
 import type { Session } from "./github-client.ts";
 
 import { readPath } from "./json.ts";

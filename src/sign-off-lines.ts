@@ -16,6 +16,7 @@
  *   own, cut for length, so a run that reads only the lines still knows
  *   whether anything waits.
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import { formatOwnText } from "./draft-wording.ts";

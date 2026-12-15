@@ -2,6 +2,7 @@
  * The house rules run over a scratch bundle, for their tests, imported as
  * `#test/house-rules`.
  */
+
 import path from "node:path";
 
 import type { CheckReport } from "../src/check-report.ts";

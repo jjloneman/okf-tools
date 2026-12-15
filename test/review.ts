@@ -2,6 +2,7 @@
  * A draft finding and its facts, for the tests of `okf review-comments`,
  * its plan and its comment.
  */
+
 import type { CheckFinding } from "../src/check-report.ts";
 import type { DraftFacts } from "../src/draft-facts.ts";
 import type { ChangedFiles } from "../src/github-files.ts";

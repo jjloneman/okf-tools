@@ -6,6 +6,7 @@
  * - Nothing here touches the file system; only the state and the
  *   generation time read the clock.
  */
+
 import { isMap } from "yaml";
 
 import type { Candidate } from "./records.ts";

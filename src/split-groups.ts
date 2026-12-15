@@ -15,6 +15,7 @@
  * - A module that held anything but whole declarations at the commit joins no
  *   group; one that does only at `HEAD` joins the modules its code went to.
  */
+
 import type { ModuleReader } from "./group-closure.ts";
 import type { Outcome } from "./outcome.ts";
 

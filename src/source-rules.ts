@@ -20,6 +20,7 @@
  *   cited file's change leaves the record's content as it was, so OKF v0.3
  *   §5.2 gives it no new `generated.at`, and only a new sign-off answers it.
  */
+
 import type { CheckRule, RuleHit } from "./check-engine.ts";
 
 import {

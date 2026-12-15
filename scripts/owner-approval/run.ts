@@ -8,6 +8,7 @@
  *
  * - The head comes from the API, not the event, which can lag a push.
  */
+
 import { createGitHubClient, type Fetch } from "../github.ts";
 import { judgeApproval, type Owner, type Verdict } from "./verdict.ts";
 

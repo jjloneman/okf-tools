@@ -2,6 +2,7 @@
  * Read the spec in a repo other than the home, and the version line any spec
  * holds.
  */
+
 import type { SpecPin } from "./pin.ts";
 
 import { encodePath, type Failure, type GitHubClient } from "../github.ts";

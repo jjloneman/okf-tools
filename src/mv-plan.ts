@@ -8,6 +8,7 @@
  *
  * - A path field is each one `listPathFields` finds in the frontmatter.
  */
+
 import path from "node:path";
 
 import { splitFrontmatter } from "./frontmatter/fence.ts";

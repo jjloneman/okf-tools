@@ -8,6 +8,7 @@
  *   the `string` annotation `isolatedDeclarations` needs, which lint drops
  *   from a template.
  */
+
 import type { SpecPin } from "../scripts/spec-watch/pin.ts";
 
 import { API, type FakeRoute } from "./github.ts";

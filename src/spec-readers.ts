@@ -9,6 +9,7 @@
  * - `isDateOnly` is the spec rules' alone, kept beside `isValidTimestamp`,
  *   which shares §5's timestamp forms with it.
  */
+
 import { isMap, isSeq } from "yaml";
 
 import type { RuleHit } from "./check-engine.ts";

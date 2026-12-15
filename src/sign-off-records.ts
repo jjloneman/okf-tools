@@ -10,6 +10,7 @@
  *   symlink, whose text the contents API follows to its target, is refused,
  *   as `okf verify` refuses one.
  */
+
 import path from "node:path";
 
 import type { GitHubClient } from "./github-client.ts";

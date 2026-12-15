@@ -7,6 +7,7 @@
  *
  * - It never writes, and exits `0` whatever it finds.
  */
+
 import type { TagsFormat } from "./options/tags.ts";
 import type { BundleContext } from "./run-context.ts";
 

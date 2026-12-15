@@ -10,6 +10,7 @@
  * - The steps count the drafts the comment's commands act on, the waiting
  *   and the left alike, so leaving one never changes them.
  */
+
 import { formatOwnText } from "./draft-wording.ts";
 import { formatCheckboxLine } from "./sign-off-checkbox.ts";
 

@@ -7,6 +7,7 @@
  *   it whole, keeping only the choices `CallerChoices` holds and rewriting
  *   the rest, comments included.
  */
+
 import { parse, stringify } from "yaml";
 
 import type { ReleaseStamp } from "./release-stamp.ts";

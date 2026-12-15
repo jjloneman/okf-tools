@@ -5,6 +5,7 @@
  * - The lines a run prints are kept in arrays emptied before each test, so a
  *   test file reads them from one `useCheck()` at its top.
  */
+
 import { beforeEach } from "vitest";
 
 import type { DraftPolicy } from "../src/config.ts";

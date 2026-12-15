@@ -13,6 +13,7 @@
  *
  * - Nothing here touches the file system or the clock.
  */
+
 import { isDeepStrictEqual } from "node:util";
 import { type Document, isMap, isScalar, isSeq } from "yaml";
 

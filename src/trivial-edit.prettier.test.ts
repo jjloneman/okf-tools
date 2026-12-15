@@ -3,6 +3,7 @@
  * trivial edit, as long as the code in them keeps its characters, so a
  * signed-off record stays signed off after a repo's formatter runs.
  */
+
 import { format } from "prettier";
 import { describe, expect, test } from "vitest";
 

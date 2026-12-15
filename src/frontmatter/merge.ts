@@ -16,6 +16,7 @@
  *
  * - Nothing here touches the file system, git, or the clock.
  */
+
 import { isMap, isScalar } from "yaml";
 
 import { parseRecord } from "./fields.ts";

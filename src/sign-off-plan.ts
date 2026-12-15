@@ -6,6 +6,7 @@
  *   its blob at the pull request's head, and showed before the person
  *   asked, so a sign-off never lands on text the comment didn't show then.
  */
+
 import { DateTime } from "luxon";
 
 import type { Outcome } from "./outcome.ts";

@@ -15,6 +15,7 @@
  * - Only the edited file's cited paths have their history read, since the
  *   histories are a check's slow part.
  */
+
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 

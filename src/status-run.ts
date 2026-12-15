@@ -2,6 +2,7 @@
  * `okf status`'s run: load the records read-only, read which cited files
  * changed under them, then print the report `status.ts` builds.
  */
+
 import type { StatusOptions } from "./options/status.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RunContext } from "./run-context.ts";

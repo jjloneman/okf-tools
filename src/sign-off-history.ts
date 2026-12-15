@@ -19,6 +19,7 @@
  *   from when its path, blob and commit were; when it was left counts from
  *   when its `left` token was.
  */
+
 import { DateTime } from "luxon";
 
 import type { Outcome } from "./outcome.ts";

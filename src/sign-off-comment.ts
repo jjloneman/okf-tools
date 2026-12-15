@@ -25,6 +25,7 @@
  *   comment, so the two never disagree on what waits; `sign-off-comment-
  *   text.ts` words the comment.
  */
+
 import type { DateTime } from "luxon";
 
 import type { CheckFinding } from "./check-report.ts";

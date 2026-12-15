@@ -6,6 +6,7 @@
  * - The lines are planned with the other files, so a refusal writes nothing;
  *   the git config is set after every file is written.
  */
+
 import type { MergeSetting } from "./merge-config.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";

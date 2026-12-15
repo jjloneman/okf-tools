@@ -2,6 +2,7 @@
  * What the tests of `runInteractive` share: the scratch repo's records and the
  * run's context, over `#test/clack`'s stand-in for the prompts.
  */
+
 import { confirm, multiselect } from "@clack/prompts";
 import { afterEach, beforeEach, vi } from "vitest";
 

@@ -25,6 +25,7 @@
  * - Its notes go to stderr, since git passes a driver's stdout through to
  *   its own, which a program such as `git merge-tree` prints a tree on.
  */
+
 import { isUtf8 } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

@@ -36,6 +36,7 @@
  *   `moved-sources.ts` says, which is read only for those records, once a
  *   commit lies between the re-stamp and `HEAD`.
  */
+
 import type { CitingFile } from "./check-history.ts";
 import type { Outcome } from "./outcome.ts";
 

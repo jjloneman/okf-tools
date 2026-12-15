@@ -19,6 +19,7 @@
  *   a time, so a value it refuses never blocks another, and checks that the
  *   frontmatter means the same by the YAML 1.2 core schema and as text.
  */
+
 import { isMap, isScalar, isSeq, Scalar } from "yaml";
 
 import { splitFrontmatter } from "./fence.ts";

@@ -7,6 +7,7 @@
  * - A build anywhere else writes none, so a source checkout or a local build
  *   reads as unstamped.
  */
+
 import { readFileSync } from "node:fs";
 
 import type { Outcome } from "./outcome.ts";

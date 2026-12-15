@@ -5,6 +5,7 @@
  * renewal is made, such as keeping each sign-off as history, changes it
  * here alone.
  */
+
 import type { RecordState } from "./frontmatter/read.ts";
 
 /**

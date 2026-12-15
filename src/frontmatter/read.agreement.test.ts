@@ -3,6 +3,7 @@
  * readers `okf check`'s rules use, on values OKF reads as absent or as one
  * item (§11.2), so every command reads a record the same way.
  */
+
 import { describe, expect, test } from "vitest";
 
 import { findLines } from "#test/house-rules";

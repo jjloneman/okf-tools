@@ -17,6 +17,7 @@
  *   TypeScript and runs with no Wasm to load first, so the check stays
  *   synchronous.
  */
+
 import { parse } from "es-module-lexer/js";
 
 import { isLayoutOnlyChange } from "./code-layout.ts";

@@ -3,6 +3,7 @@
  * included: each actor once, by its latest event that's current and not
  * ahead of the clock.
  */
+
 import { describe, expect, test } from "vitest";
 
 import { concept } from "#test/repo";

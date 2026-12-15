@@ -9,6 +9,7 @@
  * - A code line is blanked from where its code starts, so a container's
  *   markers before it, such as a quote's `>`, stay as written.
  */
+
 import { type BlockLine, readBlockLines } from "./markdown-blocks.ts";
 import { splitLines } from "./markdown.ts";
 

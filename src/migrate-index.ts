@@ -3,6 +3,7 @@
  * v0.3 it's moved to, and the `title` and `description` filled in from its
  * first heading and the paragraph after it.
  */
+
 import { isMap, isScalar } from "yaml";
 
 import type { MigrateNote } from "./migrate-plan.ts";

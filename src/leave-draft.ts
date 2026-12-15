@@ -19,6 +19,7 @@
  * - It commits nothing, so it never needs the head to stay where it was; a
  *   push meanwhile is the next OKF check's to report.
  */
+
 import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 import type { CheckedEnd } from "./sign-off-command.ts";

@@ -4,6 +4,7 @@
  * clock, all or nothing, and commits nothing; under `--dry-run` it prints the
  * edits as diffs and writes nothing.
  */
+
 import path from "node:path";
 
 import type { DeprecateOptions } from "./options/deprecate.ts";

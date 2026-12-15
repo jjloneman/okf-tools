@@ -16,6 +16,7 @@
  *   trivial-edit check doesn't pass, such as one moving a definition's title,
  *   which is read as text, so a signed-off record stays signed off (§5.2).
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import { findDefinitions, readBlockLines } from "./markdown-blocks.ts";

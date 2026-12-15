@@ -11,6 +11,7 @@
  * - The seed is fixed so CI is deterministic; a failure prints its seed and
  *   path, which `RUN_OPTIONS` takes to replay it.
  */
+
 import fc from "fast-check";
 import { DateTime } from "luxon";
 import { afterEach, describe, expect, test, vi } from "vitest";

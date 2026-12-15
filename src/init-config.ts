@@ -2,6 +2,7 @@
  * The `okf` block of `package.json` that `okf init` plans: the flags over
  * what's there, written by position so every other byte is kept.
  */
+
 import path from "node:path";
 
 import type { InitOptions } from "./options/init.ts";

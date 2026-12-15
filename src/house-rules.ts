@@ -14,6 +14,7 @@
  * - The index rules, in `house-rules-index.ts`, judge an index against what
  *   `okf index` would write, so running it clears every one.
  */
+
 import { isSeq } from "yaml";
 
 import type { CheckRule, RuleHit } from "./check-engine.ts";

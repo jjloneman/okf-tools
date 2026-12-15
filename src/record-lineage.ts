@@ -15,6 +15,7 @@
  *   source rules, so a rename with any change, one in a merge, or one git
  *   wasn't told of counts as before: the commit that added the record.
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import {

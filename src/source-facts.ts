@@ -9,6 +9,7 @@
  *   isn't a draft has one here, so the comment can tell a signed-off record
  *   from a draft even under `okf.drafts: allow`, which reports no `T001`.
  */
+
 import type { ParsedFile } from "./spec-readers.ts";
 
 import { findLatestIndex } from "./frontmatter/shared.ts";

@@ -15,6 +15,7 @@
  *   loads, by `readComparisonLoads`, so a caller's import order can be read
  *   through it.
  */
+
 import type { SplitResolver } from "./moved-split.ts";
 import type { Outcome } from "./outcome.ts";
 

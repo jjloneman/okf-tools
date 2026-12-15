@@ -7,6 +7,7 @@
  * - It imports nothing that loads clack, since a mock factory importing a module
  *   that imports the mocked one waits on itself.
  */
+
 import type * as Clack from "@clack/prompts";
 
 import { vi } from "vitest";

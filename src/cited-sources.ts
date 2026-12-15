@@ -9,6 +9,7 @@
  * - A path may leave the bundle, since a record written from code cites the
  *   code.
  */
+
 import path from "node:path";
 import { isSeq } from "yaml";
 
