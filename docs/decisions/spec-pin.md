@@ -26,8 +26,8 @@ sources:
   - id: version
     resource: ../../src/version.ts
     title: src/version.ts, the spec version okf-tools supports
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T18:03:49Z" }
 verified: { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
 ---
 
@@ -48,6 +48,7 @@ As of 2026-11-25, from `spec/upstream.json`[^upstream-pin] and issues #89 and #5
 - **Adopting v0.3 ships with `okf migrate`**, so a bundle can follow the pin without its paths quietly changing meaning (see [How okf migrate moves a bundle to OKF v0.3](migrate.md)).
   - v0.3's other rules, such as `team:` actors and `superseded_by` checks, belong to `okf check`, not to the pin.
 - **Every spec link is a permalink to the pinned commit**, in the README, AGENTS.md, and this bundle; a new pin re-pins them all.
+  - The README's badge is written from `package.json`'s `jj-kit.badges`, as of [#462], so its link is re-pinned there, then written by `pnpm badges`, which would undo an edit made in the README alone.
   - **Rejected:** keeping signed-off records on the old permalink, which still resolves to the same text, since links that don't match the pin would hide which text a record was judged against.
 - **A re-pinned signed-off record keeps `generated` and `status` when its spec links are all that change**, as of [#387]: OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`"[^okf-spec], and `okf check`'s `T006` reads a changed link target as one (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - A record whose text the new pin makes wrong, such as a section number or a rule that moved, is edited and re-stamped as usual, and goes back to `status: draft` until it's verified again (see [How okf new and okf touch stamp generated](new-and-touch.md)).
@@ -70,6 +71,7 @@ As of 2026-11-25, from `spec/upstream.json`[^upstream-pin] and issues #89 and #5
 
 - [#89] — the first spec-watch run, which found the move.
 - [#387] — keeping a re-pinned record's sign-off when only its links change, per OKF v0.3 §5.2.
+- [#462] — the README's badges, the spec version's included, written from `package.json`.
 - [#91] — the moves the spec watch didn't report.
 - [#59] — adopting v0.3, with `okf migrate`.
 
@@ -87,3 +89,4 @@ As of 2026-11-25, from `spec/upstream.json`[^upstream-pin] and issues #89 and #5
 [#89]: https://github.com/jjloneman/okf-tools/issues/89
 [#91]: https://github.com/jjloneman/okf-tools/issues/91
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#462]: https://github.com/jjloneman/okf-tools/issues/462

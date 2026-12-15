@@ -44,8 +44,8 @@ sources:
   - id: security-md
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:56:05Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -82,7 +82,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
     - It checks the workflow file that holds the job, jj-kit's, not the caller[^scorecard-verifier].
   - **Rejected: `publish_results: false`**, which keeps the Security tab's findings but loses the badge and the public result.
   - **Rejected: a `workflow_dispatch` trigger** for a run on demand, which the action marks experimental; the push of a merge to `main` starts a run anyway.
-- **The README shows its score** through shields.io's `ossf-scorecard` route, first in the row kept by hand below the one jj-kit's `jj-kit-readme-badges` writes (see [How okf-tools takes its tooling from jj-kit](shared-tooling.md)), linking to Scorecard's viewer.
+- **The README shows its score** through shields.io's `ossf-scorecard` route, in the badge row jj-kit's `jj-kit-readme-badges` writes (see [How okf-tools takes its tooling from jj-kit](shared-tooling.md)), linking to Scorecard's viewer.
   - It has no logo, since Simple Icons has none for OpenSSF.
   - It reads "invalid repo path" until the first run on `main` publishes.
   - **Rejected: `api.scorecard.dev`'s own badge**, the action's README snippet, which shows the same score in a look unlike the rest of the row, all shields.io.

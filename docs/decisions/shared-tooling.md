@@ -57,8 +57,8 @@ sources:
   - id: tsconfig
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T18:03:49Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -71,7 +71,7 @@ okf-tools kept its own ESLint and Prettier configs, tsconfig, git hooks, changel
 
 ## Decision
 
-As of 2026-12-10, from the configs, hooks and workflows this record cites, following jj-kit's consumer guide[^jj-kit-consuming], and as of 2026-12-15 for `@jjloneman/jj-kit-eslint-config` 0.4.0, `scorecard.yml` and what [#458] took: the size check, the badges and the owner approval:
+As of 2026-12-10, from the configs, hooks and workflows this record cites, following jj-kit's consumer guide[^jj-kit-consuming], and as of 2026-12-15 for `@jjloneman/jj-kit-eslint-config` 0.4.0, `scorecard.yml` and what [#458] and [#462] took: the size check, the badges and the owner approval:
 
 - **Each piece comes from a jj-kit package, pinned exactly as a dev dependency:**
   - `eslint.config.ts` is `createConfig({ tsconfigRootDir, vitest: true })` from `@jjloneman/jj-kit-eslint-config`[^eslint-config], which brings the plugins, `no-dotted-jsdoc-param` among them, that this repo listed itself;
@@ -83,9 +83,11 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
   - changelog lines come from `@jjloneman/jj-kit-changesets-changelog`, named in `.changeset/config.json`[^changeset-config], a port of the `scripts/changelog.ts` it replaced;
   - `pnpm agents:size` runs `jj-kit-agents-size` from `@jjloneman/jj-kit-agents-size`, in place of a test of this repo's own (see [How AGENTS.md stays under 24 KiB](agent-docs.md));
   - `pnpm badges` runs `jj-kit-readme-badges` from `@jjloneman/jj-kit-readme-badges`, which writes the README's badge row between its markers from `package.json`, and `pnpm badges:check` fails a stale one in CI's `🧹 Lint & format` job[^ci-workflow].
-    - `package.json`'s `jj-kit.badges` sets `coverage: 100` and `pnpm: true`, for the two badges the package row makes only when asked.
-    - Four badges that row doesn't make stay by hand in a second row, below the markers: OpenSSF Scorecard, the spec version, the decisions bundle and TypeScript.
-    - **Rejected:** its `okf` setting in place of the hand-kept decisions badge, since it's labeled `📚 OKF`, as the spec version's badge already is.
+    - `package.json`'s `jj-kit.badges` asks for five badges the package row makes only when asked: `coverage`, `okf`, `pnpm`, `scorecard` and `typescript`.
+    - `okfLabel` names the decisions bundle's badge `📚 decisions`, since the spec version's badge is already `📚 OKF`.
+    - The spec version's badge, which the kit doesn't make, is the one entry in its `custom` list, so no badge is kept by hand. Its link is pinned to the spec's commit, so the PR that moves the pin changes the link in `package.json` and runs `pnpm badges` (see [Which OKF spec okf-tools follows](spec-pin.md)).
+    - Four badges, OpenSSF Scorecard, the spec version, the decisions bundle and TypeScript, stayed by hand in a second row until [#462] took the package's 0.2.0, which added `custom`, `okfLabel`, `scorecard` and `typescript`.
+    - **Rejected:** keeping the spec version's badge by hand, a second row for a badge `custom` writes exactly as it was.
   - **Rejected:** `tsconfig.json` extending `lib.json` alone, which needs relative imports to name the emitted `.js`.
 - **Each CI step comes from a jj-kit action, pinned by commit SHA** (see [How okf-tools pins its actions](action-pins.md)):
   - `setup` in every `ci.yml` and `release.yml` job with its own steps that installs[^ci-workflow][^release-workflow], in place of `.github/actions/setup`; `okf-check.yml` still sets up its own, since it runs in its callers' checkouts;
@@ -104,6 +106,7 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 - **What jj-kit offers that this repo doesn't take**, as of 2026-12-15:
   - its Renovate presets, which wait for Renovate itself ([#68]);
   - the workflow lockfile, with its Renovate preset and `jj-kit/pinned-uses`' `lockfile` option, which [How okf-tools pins its actions](action-pins.md) rejects;
+  - the badges `codeql`, `dependencies`, `lastCommit`, `prettier`, `release`, `stars` and `vscode` add, which the README never had; `codeql` also needs a `codeql.yml`, which GitHub's default setup doesn't have;
   - `jj-kit-pre-push --test`, since CI runs the suite and the hook only typechecks;
   - the Prettier zsh config, the bundler tsconfig and the ESLint options for TSX, extra JSONC files and module sorting, which have no files here to apply to.
 - **The owner's own packages skip the 7-day release-age floor**, by `minimumReleaseAgeExclude: ["@jjloneman/*"]`[^pnpm-workspace], so a kit fix is usable the day it ships; their own dependencies still wait.
@@ -136,6 +139,7 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 - [#418] — adopting the header-comment rule.
 - [#443] — the Scorecard workflow, and the lint bump its pin needed.
 - [#458] — the size check, the badges, the owner approval and the version bumps.
+- [#462] — the last four badges, and the owner approval's 0.1.1.
 - [jj-kit#122] — `jj-kit/pinned-uses` accepting the kit's own pin comment.
 - [jj-kit#136] — the kit's `lines-around-comment` fix that stops it fighting Prettier over a union member's doc comment.
 
@@ -169,5 +173,6 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 [#418]: https://github.com/jjloneman/okf-tools/issues/418
 [#443]: https://github.com/jjloneman/okf-tools/issues/443
 [#458]: https://github.com/jjloneman/okf-tools/issues/458
+[#462]: https://github.com/jjloneman/okf-tools/issues/462
 [jj-kit#122]: https://github.com/jjloneman/jj-kit/issues/122
 [jj-kit#136]: https://github.com/jjloneman/jj-kit/pull/136

@@ -13,8 +13,8 @@ tags:
   - version-pr
 sources:
   - id: jj-kit-owner-approval
-    resource: https://github.com/jjloneman/jj-kit/tree/1c48b5c59a2aad66dfe40ce6c816c674b4560665/actions/owner-approval
-    title: jj-kit, the owner-approval action at 0.1.0
+    resource: https://github.com/jjloneman/jj-kit/tree/ba6e12ee835cd3666d490be60c06e291ebf246b7/actions/owner-approval
+    title: jj-kit, the owner-approval action at 0.1.1
   - id: owner-approval-workflow
     resource: ../../.github/workflows/owner-approval.yml
     title: .github/workflows/owner-approval.yml, the workflow
@@ -24,8 +24,8 @@ sources:
   - id: workflow-test
     resource: ../../scripts/owner-approval.test.ts
     title: scripts/owner-approval.test.ts, the workflow's test
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T18:03:49Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
@@ -55,9 +55,11 @@ As of 2026-12-11, and as of 2026-12-15 for the action that gives the verdict:
   - A missing or malformed `approver-id`, a PR it can't read, any API failure, or an owner's deciding review with no ID or time fails the check, so the version PR waits rather than merging unapproved.
   - It needs only Node 26, which the job sets up, and `pull-requests: read`.
   - **`version-branch` is the PR's own head branch**, so the job's `if:` alone picks the PRs it judges; a test fails any other value[^workflow-test].
-    - The action passes a PR from any branch but `version-branch`, and compares case, while GitHub's `==` in the `if:` ignores it, as its docs say.
-    - **Rejected: `version-branch: changeset-release/main`**, as jj-kit's guide shows: a PR from `Changeset-Release/main` would run the job and pass unapproved.
+    - The action passes a PR from any branch but `version-branch`.
+    - **Rejected: `version-branch: changeset-release/main`**, as jj-kit's guide shows: a second copy of the name the `if:` holds, and if the two fell out of step, the job would run for the version PR and pass it unapproved.
+      - Until 0.1.1, taken in [#462], it was unsafe as it stood: the action compared letter case, which GitHub's `==` in the `if:` ignores, as its docs say, so a PR from `Changeset-Release/main` would have run the job and passed unapproved. It now ignores letter case, and spaces at either end.
   - Before the swap, both verdicts ran over the same cases, 87 whole runs and 400,000 random review lists, and the action, set up this way, passed none that the script failed; it's stricter on a malformed review and on an event the workflow doesn't use.
+    - Before the move to 0.1.1, both versions ran over the same 87 runs and 14 more with other spellings of the branch's name: behind the job's `if:` and set up this way, they gave the same verdict on every one. The code that judges the reviews is the same in both.
   - **Rejected: the verdict as inline `jq`, as jj-kit wrote it:** AGENTS.md keeps logic out of workflow YAML, under the coverage gate.
   - **Rejected: checking out the PR's merge ref:** the PR could rewrite a script that judges it, and a version PR that conflicts with `main` has no fresh merge ref; the workflow file itself, its pin included, still comes from the PR.
   - **Rejected: keeping the script beside the kit's action**, now that [jj-kit#147] has shipped it: each fix to the verdict would be made twice.
@@ -88,6 +90,7 @@ As of 2026-12-11, and as of 2026-12-15 for the action that gives the verdict:
 
 - [#335] — the issue that added the check and settled the agent rule.
 - [#458] — moving the verdict to jj-kit's action.
+- [#462] — the move to the action's 0.1.1, which ignores letter case in the branch's name.
 - [#345] — widening the agent rule to any PR or run, pinned to the head the owner read, to match jj-kit.
 - [#305] — a version PR an agent approved for the owner, at their request, before any check existed.
 - [jj-kit#146] — jj-kit's check, which this ports.
@@ -98,7 +101,7 @@ As of 2026-12-11, and as of 2026-12-15 for the action that gives the verdict:
 
 [^ruleset]: `.github/rulesets/main.json`, which protects `main`.
 
-[^jj-kit-owner-approval]: The action's inputs in `action.yml`, the PRs it skips in `src/main.ts` and how it judges the reviews in `src/verdict.ts`, read 2026-12-15 at `owner-approval@0.1.0`'s commit.
+[^jj-kit-owner-approval]: The action's inputs in `action.yml`, the PRs it skips in `src/main.ts` and how it judges the reviews in `src/verdict.ts`, read 2026-12-15 at `owner-approval@0.1.1`'s commit.
 
 [^workflow-test]: `scripts/owner-approval.test.ts`, which checks the workflow's `if:`, its job's name, its permission, its steps and the action's inputs.
 
@@ -106,6 +109,7 @@ As of 2026-12-11, and as of 2026-12-15 for the action that gives the verdict:
 [#335]: https://github.com/jjloneman/okf-tools/issues/335
 [#345]: https://github.com/jjloneman/okf-tools/issues/345
 [#458]: https://github.com/jjloneman/okf-tools/issues/458
+[#462]: https://github.com/jjloneman/okf-tools/issues/462
 [jj-kit#146]: https://github.com/jjloneman/jj-kit/issues/146
 [jj-kit#147]: https://github.com/jjloneman/jj-kit/issues/147
 [jj-kit#161]: https://github.com/jjloneman/jj-kit/issues/161
