@@ -149,7 +149,7 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: draft
+status: stable
 generated: { by: "okf-tools/0.6.0", at: "2026-12-15T18:17:18Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
@@ -169,7 +169,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+  - { by: "human:jjloneman", at: "2026-12-15T18:59:11Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
