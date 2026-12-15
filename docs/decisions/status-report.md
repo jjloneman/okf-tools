@@ -1,13 +1,14 @@
 ---
 type: Decision
 title: "How okf status reports a bundle's trust state"
-description: "`okf status` lists every record under the first group that fits, changed, draft, never signed off, stale, or settled, judged against the signer's sign-off; it writes nothing, exits `0` whatever it finds, and prints a versioned JSON shape for programs."
+description: "`okf status` lists every record under the first group that fits, changed, draft, never signed off, renew, stale, or settled, judged against the signer's sign-off; it writes nothing, exits `0` whatever it finds, and prints a versioned JSON shape for programs."
 tags:
   - agents
   - api
   - exit-codes
   - json
   - okf-status
+  - sources
   - staleness
   - status
   - trust-tiers
@@ -43,8 +44,14 @@ sources:
   - id: status
     resource: ../../src/status.ts
     title: src/status.ts, the okf status command
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T21:55:52Z" }
+  - id: status-renewal
+    resource: ../../src/status-renewal.ts
+    title: src/status-renewal.ts, the cited-file changes okf status reads
+  - id: status-run
+    resource: ../../src/status-run.ts
+    title: src/status-run.ts, okf status's run
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T01:01:49Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T18:07:16Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -64,11 +71,25 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - `changed`: signed off, then regenerated since, whatever its `status`; a sign-off ahead of the clock counts, as it does for `okf verify`;
   - `draft`: `status: draft`, with no sign-off it has changed since;
   - `unverified`, worded "Never signed off by `<signer>`": no entry from the signer, and not a draft;
+  - `renew`, worded "Cited file changed since sign-off": signed off and unchanged, but a file it cites changed since, so it needs signing off again (see below);
   - `stale`: signed off and unchanged, but past its `stale_after`, or with one that can't be read;
   - `settled`: signed off, unchanged, and not stale.
   - `changed` comes first, since a sign-off that no longer holds is the one an agent could mistake for agreement; a draft regenerated after its sign-off is both, and lists there.
   - **Rejected:** listing a record under every group it fits, which repeats it, and a separate flag per fact in the text, which buries the one that matters.
-- **The JSON keeps every fact beside the group**: `state`, `status`, `isStale`, `isStaleAfterMalformed`, and the times, so a program needn't rely on the order.
+- **As of 2026-12-14, a signed-off record a cited file changed under lists as `renew`** ([#437]), from `src/status-renewal.ts`[^status-renewal] and `src/status-run.ts`[^status-run], so a reader of `okf status` sees what `okf check`'s `T007` notes and the sign-off comment marks "verify again".
+  - The judgment is `okf verify`'s: a current sign-off by the signer, and a cited file changed in a commit since the record was last re-stamped or signed off, found by running `T007` alone, so status and verify never disagree; a cited file's sign-off backs the content against its sources, so a change to one asks for a new check (§5.2)[^okf-spec].
+  - Its `state` is `renew` whatever its group, so a draft whose sign-off is current lists under `draft` with `state: "renew"`; a `changed` record keeps its state, since it needs a sign-off for its own edit first, and so does an `unverified` one.
+  - It comes after `unverified` and before `stale`, since a sign-off fixes it and doesn't fix staleness.
+  - Each record's `changedSources` names the files, and the text line names them too.
+  - An uncommitted change to a cited file doesn't count, as it doesn't for `okf verify`, since no sign-off commit clears it.
+  - `T007` counts a change as seen once anyone re-stamps or signs off the record after it, not only the signer, as `okf verify` reads it.
+  - It differs from the sign-off comment, which works from a pull request's findings: the comment counts any actor's latest sign-off, never calls a draft `renew`, and has a `behind` state for a change only the base holds, which on the head's checkout lists as settled.
+  - The history is read only when a record's sign-off is current, and only for one named record's sources when one is named. In a shallow clone, whose history ends early, it isn't read at all; that, and a history git can't read, are said on stderr and in the report's `renewalFailures`, so a record listed as settled is known to be, unless git ignores its file, which `T007` never reads.
+  - An uncommitted change is left out of the history `T007` reads, rather than its finding dropped, since `T007` names only a path's newest change, so one would hide a committed change under it; `okf verify` still drops the finding, which hides it ([#445]).
+  - No filter picks out a `renew` record yet ([#446]); `--changed` stays a record changed since its sign-off.
+  - **Rejected:** `renew` as a state inside `settled` or `stale`, which a reader of `group` wouldn't see; leaving status as it was and reading `okf check`'s findings where needed, which keeps two lists that can disagree; and adding it without a `schemaVersion` bump, which breaks a reader that treats every state but `verified` alike.
+  - **Rejected:** widening `RecordState`, which `getRecordState` never returns as `renew`; `StatusState` adds it for the report alone.
+- **The JSON keeps every fact beside the group**: `state`, `status`, `isStale`, `isStaleAfterMalformed`, `changedSources`, and the times, so a program needn't rely on the order.
 - **Each JSON record also carries `tier`, OKF v0.3's trust tier by its own names**, `unverified`, `machine-confirmed`, or `human-reviewed`, so a tool that reads v0.3's tiers, such as upstream's `okf-consume` skill, needn't translate okf-tools' states[^okf-spec].
   - It follows v0.3's rule: only `verified` events at or after `generated.at` count, from any actor, not only the signer; one from a `human:<id>` actor makes it `human-reviewed`, and others only, `team:` included, `machine-confirmed`.
   - As of 2026-12-13, every current event counts, history included, as §5.3 says, so an actor's older event that's still current counts beside their latest, and the tier can rise for a record whose latest event by one actor isn't current ([#386]).
@@ -85,7 +106,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - **Rejected:** counting any actor's sign-off, which would call a record settled that the person never agreed to.
 - **`stale_after` is stale from that instant on**, compared to the millisecond so never early, as the spec's `now >= stale_after` says[^okf-spec].
   - As of 2026-12-13, one that's there but can't be read as a time, text in no form §5 allows, or a list or mapping, is stale too, since a consumer never reads it as fresh (§5.5, §11.2); `isStaleAfterMalformed` says so in the JSON, and the record's line says so in the text, in whichever group it's listed ([#383]).
-    - **Rejected:** a sixth group for it: a record takes the first group that fits, so a changed, draft or never-signed-off one would never reach it, and the line has to say why anyway.
+    - **Rejected:** a group of its own: a record takes the first group that fits, so a changed, draft or never-signed-off one would never reach it, and the line has to say why anyway.
     - **Rejected:** `isStale` alone, with no new field: it would change meaning with no version to show it, and a list `stale_after` would read `staleAfter: null` beside `isStale: true`, which a program can't explain.
 - **It writes nothing, and exits `0` whatever it finds.** A usage error, a config it can't use, a named path that isn't a record in the bundles, or a bundle it can't list exits `1`.
   - **Rejected:** a non-zero exit when records need attention, which would make a report a gate; a check command is its own issue.
@@ -96,6 +117,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
     - As of 2026-12-14, a file whose `type` is null, empty or only whitespace isn't a concept, so it isn't a record (§3.2): a full listing leaves it out, and one named is listed under Skipped with why, so a listed record's `type` is never `null`, which the shape keeps only so it doesn't change ([#381]).
   - **The shape is public API**: it carries `schemaVersion`, and a change to it bumps that number and ships as a breaking change. `StatusReport` types it in the library.
     - As of 2026-12-13 it's `2`, which added `isStaleAfterMalformed` and counts a `stale_after` that can't be read as stale ([#383]).
+    - As of 2026-12-14 it's `3`, which added the `renew` state and group, `changedSources`, and the report's `renewalFailures` ([#437]).
 - **`status` runs only under `okf`**; the `okf-verify` alias stays `okf verify` alone.
 
 ## Why
@@ -116,11 +138,14 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - [#383] — one strict reader for §5's timestamps, and a `stale_after` that can't be read counted as stale, with `schemaVersion` 2.
 - [#386] — the tier counting every current event, history included, to the millisecond.
 - [#241] — what an unparseable `generated.at` means for the tier, left open for the spec.
+- [#437] — a signed-off record a cited file changed under listed as `renew`, with `schemaVersion` 3.
+- [#445] — `okf verify` missing a committed change to a cited file under an uncommitted edit, left open.
+- [#446] — a `--renew` filter, left open.
 - [How okf-tools lays out its commands](command-layout.md)
 - [Who verifies a record](who-verifies.md)
 - [Which actors can sign a record](actor.md)
 
-[^okf-spec]: OKF v0.3: §5, the two timestamp forms; §5.5, `stale_after`, an absolute instant, stale when `now >= stale_after`, and never fresh when it can't be parsed; §5.3, Trust tiers; §7, which gives only the `human:` scheme the human-reviewed tier; and §11.2's consumer rules.
+[^okf-spec]: OKF v0.3: §5, the two timestamp forms; §5.2, where `verified` records a confirmation of the content against its sources; §5.5, `stale_after`, an absolute instant, stale when `now >= stale_after`, and never fresh when it can't be parsed; §5.3, Trust tiers; §7, which gives only the `human:` scheme the human-reviewed tier; and §11.2's consumer rules.
 
 [^status]: `src/status.ts`, the `okf status` command.
 
@@ -140,6 +165,10 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 
 [^cli-status]: `src/cli/status.ts`, okf status's runner.
 
+[^status-renewal]: `src/status-renewal.ts`, `readRenewals`, the cited-file changes `T007` finds.
+
+[^status-run]: `src/status-run.ts`, `runStatus`, which reads them and prints the report.
+
 [#43]: https://github.com/jjloneman/okf-tools/issues/43
 [#115]: https://github.com/jjloneman/okf-tools/issues/115
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
@@ -150,3 +179,6 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 [#381]: https://github.com/jjloneman/okf-tools/issues/381
 [#383]: https://github.com/jjloneman/okf-tools/issues/383
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
+[#437]: https://github.com/jjloneman/okf-tools/issues/437
+[#445]: https://github.com/jjloneman/okf-tools/issues/445
+[#446]: https://github.com/jjloneman/okf-tools/issues/446
