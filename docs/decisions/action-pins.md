@@ -36,8 +36,8 @@ sources:
   - id: spec-watch-workflow
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:36:45Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:48:40Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -56,7 +56,7 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
   - a jj-kit action as `@<sha> # <name>@<version>`, the form jj-kit's consumer guide gives and its Renovate preset updates.
     - `jj-kit/pinned-uses` reads that form too, as of `@jjloneman/jj-kit-eslint-plugin` 0.2.0[^pinned-uses]. Until 2026-12-10, its 0.1.0 accepted only `# vX.Y.Z`, so each kit pin had `# eslint-disable-next-line jj-kit/pinned-uses` on the line above; [#324] dropped them once [jj-kit#122] was fixed.
   - a jj-kit reusable workflow in the same form, `jjloneman/jj-kit/.github/workflows/<name>.yml@<sha> # <name>@<version>`, which `scorecard.yml` is the first to call ([#443]); the rule reads it as of `@jjloneman/jj-kit-eslint-plugin` 0.4.0[^pinned-uses].
-    - The steps inside it aren't this repo's to pin: they're exact tags, which jj-kit says its own lockfile pins for every caller, unchecked here until the first run on `main` (see [How okf-tools scans its own security](security-scanning.md)).
+    - The steps inside it aren't this repo's to pin: they're exact tags, which jj-kit's own lockfile pins for every caller, as the first run on `main` here, on 2026-12-15, logged (see [How okf-tools scans its own security](security-scanning.md)).
   - Each SHA is the commit its tag points to, peeled for an annotated tag, as `gh api repos/<owner>/<repo>/commits/<tag> -q .sha` prints it.
   - A local reusable workflow, `./.github/workflows/okf-check.yml`, stays a `./` path, which pins it to the running commit.
 - **Rejected: GitHub's workflow lockfile**, `.github/workflows/actions.lock`, with a `🔒 Actions lockfile` check, as jj-kit adopted in [jj-kit#42][^jj-kit-action-pins]:

@@ -1,21 +1,24 @@
 ---
 type: Decision
 title: "How AGENTS.md stays under 24 KiB"
-description: "AGENTS.md keeps only what an agent needs on every task, under 24 KiB in bytes with any nested AGENTS.md, which a test in pnpm test and pnpm check enforces; the file layout moved word for word to docs/layout.md, and each workflow's details and rules to docs/workflows.md, each linked with when to read it."
+description: "AGENTS.md keeps only what an agent needs on every task, under 24 KiB in bytes with any nested AGENTS.md, which jj-kit's `jj-kit-agents-size` enforces in `pnpm check` and CI; the file layout moved word for word to docs/layout.md, and each workflow's details and rules to docs/workflows.md, each linked with when to read it."
 tags:
   - agent-docs
   - ci
+  - jj-kit
   - scripts
-  - testing
 sources:
+  - id: ci-workflow
+    resource: ../../.github/workflows/ci.yml
+    title: .github/workflows/ci.yml, the CI workflow
   - id: codex-agents-md
     resource: https://learn.chatgpt.com/docs/agent-configuration/agents-md
     title: OpenAI, Custom instructions with AGENTS.md (Codex)
-  - id: size-test
-    resource: ../../scripts/agents-size.test.ts
-    title: scripts/agents-size.test.ts, the AGENTS.md size check
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:36Z" }
+  - id: jj-kit-agents-size
+    resource: https://github.com/jjloneman/jj-kit/blob/be7283aba64ce4142891320c25c97965b8f1fa63/packages/agents-size/README.md
+    title: jj-kit, the jj-kit-agents-size command at 0.1.0
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:51:37Z" }
 verified: { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
 ---
 
@@ -25,7 +28,7 @@ verified: { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
 
 ## Decision
 
-As of 2026-12-09:
+As of 2026-12-09, and as of 2026-12-15 for the size check:
 
 - **`AGENTS.md` keeps only what an agent needs on every task:** the verify command's rules, code style, commits, testing, the pre-commit checks, the CI rules every change meets, the spec pin's and the product review's rules, the dependency moratorium, changesets, records, references and deleting things, with one line per folder.
 - **What one area needs moved, word for word, to a doc `AGENTS.md` links, with when to read it:**
@@ -35,11 +38,15 @@ As of 2026-12-09:
   - **Rejected:** decision records, which say why, not where a file lives, and cover few files.
   - **Rejected:** a nested `AGENTS.md` under `src/`, which Codex counts in the same budget.
   - **Rejected:** rewording to fit, which risks changing a rule.
-- **A test fails once the `AGENTS.md` files git tracks, those still on disk, reach 24 KiB in bytes, combined**[^size-test], leaving 8 KiB below Codex's default limit.
+- **`pnpm agents:size` fails once `AGENTS.md`, with the nested ones on the way down to any folder, reaches 24 KiB in bytes**, leaving 8 KiB below Codex's default limit.
+  - It runs `jj-kit-agents-size --nested --combined-budget 24576`, from `@jjloneman/jj-kit-agents-size`[^jj-kit-agents-size], which replaced a test of this repo's own in [#458] (see [How okf-tools takes its tooling from jj-kit](shared-tooling.md)).
   - It counts bytes, not characters, since emoji take three or four bytes each.
-  - It counts any nested `AGENTS.md`, since Codex adds those from the repo root down to the working folder into the same budget[^codex-agents-md].
-  - `pnpm test` runs it, so CI fails a PR past the limit, and `pnpm check` runs it through `pnpm check:agents`, before `pnpm okf:check`, which stays last.
-  - **Rejected:** a script with its own entry, which would add code under the 100% coverage gate for what one test checks.
+  - It sums one chain at a time, since Codex adds the `AGENTS.md` files from the repo root down to the working folder into one budget[^codex-agents-md]; the test summed every file, so two sibling folders' files counted together, though no session reads both. With one `AGENTS.md`, as of 2026-12-15, the two agree.
+  - It counts an `AGENTS.md` git doesn't track yet, and fails when the root one is missing.
+  - CI's `🧹 Lint & format` job runs it, so a PR past the limit fails[^ci-workflow], and `pnpm check` runs it after the formatters; `pnpm test` no longer does.
+  - **Rejected:** `jj-kit-agents-size` without `--nested`, which would leave a nested `AGENTS.md` uncounted, or with its default combined budget of 32 KiB, which leaves no room below Codex's limit.
+  - **Rejected**, while the check was this repo's own: a script with its own entry, which would add code under the 100% coverage gate for what one test checked.
+  - **Rejected:** keeping the test beside it, a second copy of one rule, only to sum siblings.
 
 ## Why
 
@@ -57,10 +64,14 @@ As of 2026-12-09:
 
 - [#293] — the issue that set the limit and moved the text.
 - [#246] — the issue whose run found `AGENTS.md` past the limit.
+- [#458] — the issue that moved the size check to jj-kit's command.
 
 [^codex-agents-md]: OpenAI's docs for Codex: it combines `AGENTS.md` files from the repo root down to the working folder, up to `project_doc_max_bytes`, 32 KiB by default.
 
-[^size-test]: `scripts/agents-size.test.ts`, which sums the bytes of every tracked `AGENTS.md` still on disk.
+[^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
+
+[^jj-kit-agents-size]: The package's README says what the command counts, its options and its exit codes.
 
 [#246]: https://github.com/jjloneman/okf-tools/issues/246
 [#293]: https://github.com/jjloneman/okf-tools/issues/293
+[#458]: https://github.com/jjloneman/okf-tools/issues/458
