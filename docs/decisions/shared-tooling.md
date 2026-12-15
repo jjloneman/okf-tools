@@ -50,7 +50,7 @@ sources:
     title: tsconfig.json, the TypeScript config
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-11T18:07:47Z" }
-verified: { by: "human:jjloneman", at: "2026-12-11T18:15:00Z" }
+verified: { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
 ---
 
 # How okf-tools takes its tooling from jj-kit

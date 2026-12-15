@@ -64,7 +64,7 @@ commit through GitHub's API, with no checkout.
     and isn't one okf.drafts: block gave;
   - it writes left and the person's login on each record's line in the
     sign-off comment, in one edit with OKF_ACTIONS_TOKEN, then posts the
-    OKF drafts status: success once nothing is left waiting;
+    ⏳ OKF drafts status: success once nothing is left waiting;
   - a record whose line already says left counts as left, it still
     posts the status, and nothing is committed.
 
@@ -94,7 +94,7 @@ It runs in GitHub Actions:
 - A manual run's inputs are pull-request, its number, and paths, the
   records from the repo root split by commas, or all in any case.
 
-It exits 0 when it verifies or leaves any record, posting the OKF drafts
+It exits 0 when it verifies or leaves any record, posting the ⏳ OKF drafts
 status after a leave, or the event asks for none, and 1 otherwise.
 
 options:

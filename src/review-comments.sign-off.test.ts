@@ -101,7 +101,7 @@ describe("runReviewComments' sign-off comment", () => {
     });
 
     expect(requests[7]?.body).toStrictEqual({
-      context: "OKF drafts",
+      context: "⏳ OKF drafts",
       description: "1 draft to verify or leave with /okf leave-draft.",
       state: "failure",
       target_url: "https://github.com/acme/kb/pull/5",
@@ -109,7 +109,7 @@ describe("runReviewComments' sign-off comment", () => {
 
     expect(infos).toStrictEqual([
       "Posted the sign-off comment.",
-      "Posted OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
+      "Posted ⏳ OKF drafts: 1 draft to verify or leave with /okf leave-draft.",
     ]);
   });
 
@@ -324,7 +324,7 @@ describe("runReviewComments' sign-off comment", () => {
         ]);
 
         expect(requests.at(-1)?.body).toStrictEqual({
-          context: "OKF drafts",
+          context: "⏳ OKF drafts",
           description: "Couldn't check the drafts; re-run the OKF check.",
           state: "error",
         });

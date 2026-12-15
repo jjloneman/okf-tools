@@ -24,7 +24,7 @@ sources:
     title: vitest.config.ts, the test runner's config
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:26:56Z" }
-verified: { by: "human:jjloneman", at: "2026-12-13T03:53:01Z" }
+verified: { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
 ---
 
 # How the repo's own checks catch problems before CI

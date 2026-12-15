@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How a record is left as a draft from GitHub"
-description: "A /okf leave-draft comment on a pull request, answered by okf-sign-off.yml's commands input and okf sign-off, leaves a pull request's drafts as drafts for a signer who asked: once the same checks a sign-off runs pass, it writes left and the person's login on each record's line in the sign-off comment with the job's own GITHUB_TOKEN, then posts the OKF drafts status, committing nothing; it refuses a record whose line names older text, showed after they asked, or that okf.drafts: block blocks; it's the only way to leave a draft from GitHub, since review threads went in 0.5.0."
+description: "A /okf leave-draft comment on a pull request, answered by okf-sign-off.yml's commands input and okf sign-off, leaves a pull request's drafts as drafts for a signer who asked: once the same checks a sign-off runs pass, it writes left and the person's login on each record's line in the sign-off comment with the job's own GITHUB_TOKEN, then posts the ⏳ OKF drafts status, committing nothing; it refuses a record whose line names older text, showed after they asked, or that okf.drafts: block blocks; it's the only way to leave a draft from GitHub, since review threads went in 0.5.0."
 tags:
   - comments
   - github-actions
@@ -34,8 +34,10 @@ sources:
     resource: ../../src/sign-off-request.ts
     title: src/sign-off-request.ts, what a comment asks
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T10:11:17Z" }
-verified: { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:08:44Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
 ---
 
 # How a record is left as a draft from GitHub
@@ -52,7 +54,7 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
 - **It's answered by `okf-sign-off.yml` with `commands: true`, in the same job**[^okf-sign-off-yml], as the owner chose on [#303]:
   - the job's `if` also starts for a comment that starts with `/okf leave-draft`; it's still a filter, not the guard, and a test reads the prefixes from the workflow and checks every command the parser reads starts the job;
   - a caller's `okf-version` needs a release with the command, and until then an older `okf sign-off` reads the comment as no command and exits `0`;
-  - **Since [#328], a comment's run edits the sign-off comment and posts the `OKF drafts` status with the job's own `GITHUB_TOKEN`**, passed to `okf sign-off` as `OKF_ACTIONS_TOKEN`, with `pull-requests: write` and `statuses: write`: the comment must stay `github-actions[bot]`'s alone for a sign-off to trust it, and a ruleset requires the status from GitHub Actions, whose integration a `GITHUB_TOKEN` status alone carries (see [How the OKF drafts status blocks a merge while drafts wait](drafts-status.md)).
+  - **Since [#328], a comment's run edits the sign-off comment and posts the `⏳ OKF drafts` status with the job's own `GITHUB_TOKEN`**, passed to `okf sign-off` as `OKF_ACTIONS_TOKEN`, with `pull-requests: write` and `statuses: write`: the comment must stay `github-actions[bot]`'s alone for a sign-off to trust it, and a ruleset requires the status from GitHub Actions, whose integration a `GITHUB_TOKEN` status alone carries (see [How the OKF drafts status blocks a merge while drafts wait](drafts-status.md)).
     - The job asked `GITHUB_TOKEN` for nothing until then, so a caller now grants both, a breaking change.
     - `okf sign-off` makes that client only once the signer is checked, so no one else's comment gets the token used for them, and refuses, saying what to grant, when the job passes none.
   - **Rejected:** a new input or workflow, which every caller would have to copy, a breaking change for no gain.
@@ -70,7 +72,7 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
     - The title must read as the comment escapes one, with no bracket or backtick that isn't escaped, so another record's title or verifier can't hold this row's link and path and pass for it.
   - As of [#332], it keeps the comment's checkbox as someone left it, checked or not, and drops it once every ready line is left, putting "To verify, post a comment:" in place of the box and "Or post a comment:", as the next CI run would write it; until 2026-12-12 the box had a note about the GitHub mobile app, dropped with it.
   - It refuses when the comment isn't as a CI run wrote it, such as one an older okf-check wrote with a summary line in place of the heading and the line under it, as of 2026-12-12, saying to ask again once the OKF check has run again[^sign-off-comment-text], or when its edit would grow the comment past the 65,536 characters GitHub takes even with the folded blocks dropped, which it drops first, as of [#329], saying to leave fewer records at once.
-  - It then reads the comment back and posts the `OKF drafts` status: `success` only while the comment is still at the head with nothing left waiting, and the count otherwise. After a `success`, it reads the comment once more, and posts the count again when a CI run rewrote it meanwhile, so a stale `success` never stands.
+  - It then reads the comment back and posts the `⏳ OKF drafts` status: `success` only while the comment is still at the head with nothing left waiting, and the count otherwise. After a `success`, it reads the comment once more, and posts the count again when a CI run rewrote it meanwhile, so a stale `success` never stands.
   - A status GitHub refuses fails the run: it reacts with a thumbs down and says on the pull request that the merge may still wait on it.
   - **Rejected:** leaving the edit to the next CI run, as [#303] first chose, since a merge blocked by the status would then wait on a push no one needs to make.
 - **There are no review threads to leave by, as of [#329]**: until then, a reply `/okf leave-draft` in a draft's thread left its record by its threads, replying in each with who asked, then resolving it; [#329] removed it with the threads, so the sign-off comment's line is the one record of who left a draft (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
@@ -94,7 +96,7 @@ As of 2026-12-11, from `src/leave-draft.ts`[^leave-draft], `src/leave-draft-line
 
 - [#303] — the issue, where the owner chose signers only, the app's token in the same job, the reply naming the person, and the sign-off comment's commit.
 - [#332] — the checkbox, whose tick the sign-off comment's trust allows, and which `/okf leave-draft` keeps or drops.
-- [#328] — the `OKF drafts` status, where the owner chose to have a comment's run write `left` on the sign-off comment's line with the job's `GITHUB_TOKEN`, edited at once.
+- [#328] — the `⏳ OKF drafts` status, where the owner chose to have a comment's run write `left` on the sign-off comment's line with the job's `GITHUB_TOKEN`, edited at once.
 - [#257] — the end-to-end sign-off on a scratch pull request, whose run on 2026-12-12 reworded the sign-off comment with one verb, "verify", which changed the rows and the heading a leave-draft run rewrites, and its refusals.
 - [#364] — the title at the start of each row, which this finds a row by and keeps.
 - [#329] — retiring the review threads and the reply in one, so the sign-off comment's line is the only way to leave a draft, settled on 2026-12-11.

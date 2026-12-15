@@ -202,7 +202,7 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action)).toStrictEqual([
       "## 📝 1 draft to verify",
       "",
-      "`ann` or `jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `OKF drafts` check fails.",
+      "`ann` or `jj` needs to verify it, or leave it as a draft, before this pull request can merge. Until then the `⏳ OKF drafts` check fails.",
       "",
       `- ${LINK} · not verified: changed since \`human:a\` verified it on October 2, 2026`,
       ...DETAILS,
@@ -233,7 +233,7 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action).slice(0, 13)).toStrictEqual([
       "## 📝 2 drafts to verify",
       "",
-      "Verify them in a terminal before this pull request can merge. Until then the `OKF drafts` check fails.",
+      "Verify them in a terminal before this pull request can merge. Until then the `⏳ OKF drafts` check fails.",
       "",
       `- ${LINK} · not verified: edited in this pull request`,
       expect.stringMatching(B_EDITED),
@@ -284,7 +284,7 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action).slice(0, 6)).toStrictEqual([
       "## 📝 2 drafts to verify",
       "",
-      "Verify them in a terminal before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so they can't merge as drafts. Until then the `OKF drafts` check fails.",
+      "Verify them in a terminal before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so they can't merge as drafts. Until then the `⏳ OKF drafts` check fails.",
       "",
       `- ${LINK} · not verified: edited in this pull request`,
       expect.stringMatching(B_EDITED),

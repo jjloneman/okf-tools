@@ -21,7 +21,7 @@
  *   trusted again, since GitHub keeps the edit, so it's replaced by a new
  *   one, which keeps the commits of the newest text the bot alone wrote.
  *
- * - The `OKF drafts` status is planned from the same record states as the
+ * - The `⏳ OKF drafts` status is planned from the same record states as the
  *   comment, so the two never disagree on what waits; `sign-off-comment-
  *   text.ts` words the comment.
  */
@@ -303,7 +303,7 @@ export function planSignOffComment(
 }
 
 /**
- * Plan the `OKF drafts` status from the same record states the comment is
+ * Plan the `⏳ OKF drafts` status from the same record states the comment is
  * written from, so it counts what the comment says waits.
  */
 export function planSignOffStatus(
