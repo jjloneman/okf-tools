@@ -49,7 +49,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T00:20:07Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:21:01Z" }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3

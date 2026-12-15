@@ -83,7 +83,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:21:01Z" }
 ---
 
 # How okf-verify writes and commits records

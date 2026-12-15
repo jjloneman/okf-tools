@@ -41,7 +41,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T03:06:15Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:21:01Z" }
 ---
 
 # What okf check --fix fixes, and how it writes
