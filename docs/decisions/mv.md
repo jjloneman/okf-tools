@@ -1,8 +1,9 @@
 ---
 type: Decision
 title: "How okf mv moves a record and fixes the links to it"
-description: "`okf mv` moves a record within its bundle and rewrites every link to it, its own links when it changes folders, and its index line, all or nothing, keeping every record's `generated` and `status`, since each edit it makes is a link repair."
+description: "`okf mv` moves a record within its bundle and rewrites every link to it, its own links when it changes folders, and its index line, all or nothing, keeping every record's `generated` and `status`, since each edit it makes is a link repair, and `--stub` leaves a short deprecated record at the old path."
 tags:
+  - deprecation
   - dry-run
   - encoding
   - generated
@@ -19,15 +20,24 @@ sources:
   - id: mv
     resource: ../../src/mv.ts
     title: src/mv.ts, the okf mv command
+  - id: mv-apply
+    resource: ../../src/mv-apply.ts
+    title: src/mv-apply.ts, the move's writes, all or nothing
   - id: mv-index
     resource: ../../src/mv-index.ts
     title: src/mv-index.ts, the index sync a move plans
   - id: mv-plan
     resource: ../../src/mv-plan.ts
     title: src/mv-plan.ts, the link rewrites a move plans
+  - id: mv-resolve
+    resource: ../../src/mv-resolve.ts
+    title: src/mv-resolve.ts, the record and path a move resolves
   - id: mv-spelling
     resource: ../../src/mv-spelling.ts
     title: src/mv-spelling.ts, the spellings a move plans
+  - id: mv-stub
+    resource: ../../src/mv-stub.ts
+    title: src/mv-stub.ts, the stub a move leaves
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -54,7 +64,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 
 ## Decision
 
-- **`okf mv <record> <to>`** moves one record to a new path in its own bundle, with `git mv` when git tracks it, or a plain rename when it doesn't.[^mv]
+- **`okf mv <record> <to>`** moves one record to a new path in its own bundle, with `git mv` when git tracks it, or a plain rename when it doesn't.[^mv-resolve][^mv-apply]
   - `<to>` may be an existing folder, which keeps the file name, as `mv` does.
   - The destination is checked as `okf new` checks a new record's path: nothing may be there, not even a broken symlink, its folder must exist and not be a symlink, and it can't be `index.md`, `log.md`, or a path `okf.exclude` matches.
   - It refuses the same path, and one that differs from it only in case, which a case-insensitive disk would read as the record itself.
@@ -73,7 +83,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - As of [#404], it reads where a block starts as CommonMark does, as `okf check`'s trivial-edit reading does, so each link it rewrites keeps the record's sign-off under `T006` (see [How okf check judges whether a sign-off still holds](trust-rules.md)): a link in indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, so it leaves both alone.
     - `okf check`'s `W115` reads them the same way, so it never warns about a link `okf mv` left alone, such as one in indented code or in a fence inside a list item.
   - A path field in a block scalar, or frontmatter with a YAML anchor or alias, refuses the move when it needs a rewrite, as `okf migrate` refuses them.
-- **It refuses a bundle declared before OKF v0.3**, or with no version it can read, since a bare link or path field in it may name a file from the bundle root, as v0.2's examples wrote path fields, so its target can't be told from its text: `okf migrate` rewrites those first (see [How okf migrate moves a bundle to OKF v0.3](migrate.md)).[^mv]
+- **It refuses a bundle declared before OKF v0.3**, or with no version it can read, since a bare link or path field in it may name a file from the bundle root, as v0.2's examples wrote path fields, so its target can't be told from its text: `okf migrate` rewrites those first (see [How okf migrate moves a bundle to OKF v0.3](migrate.md)).[^mv-resolve]
   - **Rejected:** reading such a bundle through §12.1's root fallback, which covers path fields only, never links[^okf-spec], and which `okf migrate` already settles once for the whole bundle.
 - **It syncs the index lines as `okf index` would**, with `syncIndex`, over the texts it plans, so it also rewrites any other line in those indexes that's out of date and adds any record no line lists.[^mv-index]
   - When the record's nearest `index.md` stays the same, its line is rewritten like any other link, in another Unicode form too, keeping its place and the lines indented under it ([#412]).
@@ -88,15 +98,38 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - **Rejected:** leaving the index to a second `okf index` run, which leaves the index wrong between the two.
 - **It re-stamps nothing**, as of [#387]: every edit it makes to a record, a body link or a path field that follows the move, is a link repair, which OKF v0.3 §5.2 says doesn't change `generated.at`[^okf-spec], so every record keeps `generated` and `status`, and a signed-off one stays signed off.[^mv]
   - `okf check`'s `T006` reads a changed link target as a trivial edit, by the same finder `okf mv` rewrites with, so it passes them (see [How okf check judges whether a sign-off still holds](trust-rules.md)); the re-stamp exceptions the shipped rules quote name a trivial edit: formatting, whitespace or link repair.
-  - It takes no `--by` or `--draft`, since it writes no `generated` and sets no `status`.
+  - It takes no `--by` or `--draft`, since it changes no record's `generated` or `status`, and a stub's are okf-tools' own, below.
   - As of 2026-11-25, upstream's okf-generate keeps `generated.at` for a move too, which changes how a record is found but not what it says (see [How okf new and okf touch stamp generated](new-and-touch.md)).
-  - Upstream's same rule, as of 2026-12-07, also keeps a short deprecated record at the old path, with `superseded_by` naming the new one, as OKF v0.3 §5.4's informative guidance on moving a concept says[^okf-spec]. `okf mv` leaves nothing at the old path, since it lists the links from outside the bundles instead, as [#214] scoped them; `okf new` and `okf deprecate` can write such a record.
+  - Upstream's same rule, as of 2026-12-07, also keeps a short deprecated record at the old path, with `superseded_by` naming the new one, as OKF v0.3 §5.4's informative guidance on moving a concept says[^okf-spec]. `okf mv` leaves one when `--stub` asks, below.
   - **Rejected:** re-stamping each record whose text it changes, from the clock and `--by`, with `--draft` to set a `stable` one back to draft, as it did before [#387], when `T006` failed any body change under a sign-off. It sent every record linking to a moved one back for sign-off over a link repair, against §5.2.
   - **Rejected:** keeping `--by` and `--draft` as flags that do nothing, so an older caller's command still runs. A flag that changes nothing reads as if it did, and a usage error names the fix.
 - **It lists each link to the record from outside the bundles**, from the Markdown files git would track outside them and the files `okf.exclude` leaves out, by file and line, and leaves them for the person, as [#214] scoped them out.[^mv]
-- **It writes all files or none, and commits nothing**: it plans every file first, moves the record, then writes them with `writeRecords`, which restores what it wrote when a write fails, and then moves the record back, naming anything it couldn't restore.[^mv]
+  - Under `--stub`, each still works, so its line says the stub keeps it working, and names the new path to point it at when the person can.
+- **`--stub` leaves a short deprecated record at the old path**, as of [#390], the owner's call, so links and stored references from outside the repo keep working, as §5.4 suggests[^okf-spec].[^mv-stub]
+  - It's opt-in: a move leaves nothing at the old path without it, since most moves have nothing outside the repo linking to them, and a stub stays for good.
+  - The stub is frontmatter alone: the record's `type`, its title with ` (moved)` after it, or none when it has none, a fixed `description`, `status: deprecated`, `superseded_by` from the bundle root, and `generated`.
+    - `superseded_by` has a meaning only with `status: deprecated` (§5.4), so a stub is never a draft, and no draft check waits on it.
+    - The `description` names no path, since `okf mv` rewrites `superseded_by` when the record moves again, but never prose.
+    - `generated.by` is `okf-tools/<version>`, as `okf merge-driver` stamps what it writes, since okf-tools writes every word of it.
+    - It has no `verified`: `okf status` lists it as never signed off, and `okf verify --yes --changed` signs it off like any record.
+    - It has no `tags`, so it doesn't come up beside the record under each one; a repo that turns on `tags-required` or `tags-count` fails it until someone adds a tag.
+  - The old path's index lists it, on a line of its own: the record's line, and any note under it, follow the record.[^mv-index] The line joins the index's first list, as a record `okf new` writes does.
+  - It's staged when git tracked the record, so a commit of the move holds the file its index line names.[^mv-apply]
+  - It's refused, with nothing written, when git's ignore rules match the old path, even for a record git tracks: `git add` refuses such a stub, and an untracked one would leave each clone's index naming a file it doesn't have.
+  - Moving the record back is refused until the stub is deleted, as any move onto a file is.
+  - A signed-off record stays signed off past its stub, and an edit to it fails `T006`, since the sign-off is followed to the base record it came from (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
+  - When another branch signed off or edited the record at its old path, `okf merge-driver` stops the merge and names the new one (see [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)).
+  - **Known limitation, for [#435]:** git pairs no rename while a file is at the old path, so the record's history starts at the commit that moved it:
+    - a `T007` notice that a cited file changed before the move goes once the move is committed, and `okf status` reads the record as settled;
+    - `okf diff` reads that commit as the sign-off and says the record is unchanged since, even for an edit made before the move, or, until the stub is committed with the move, prints the whole record.
+  - **Rejected:** a stub on every move, with a `--no-stub`, which leaves a record behind for good where nothing needs one.
+  - **Rejected:** documenting `okf new` and `okf deprecate --superseded-by` as the way to write one: three commands, and nothing to stage it or list it.
+  - **Rejected:** a body with a heading and a link to the new path, since a title with brackets or a line break would break a hand-built one while `okf check` passes.
+  - **Rejected:** the record's title unchanged, which gives an index that lists both two lines that read the same.
+  - **Rejected:** a `--by` for the stub, which names someone who wrote none of it.
+- **It writes all files or none, and commits nothing**: it plans every file first, moves the record, leaves any stub, then writes the files with `writeRecords`, which restores what it wrote when a write fails, and then takes the stub out and moves the record back, naming anything it couldn't restore.[^mv-apply]
   - **Rejected:** writing first and moving last, which would leave every file written when `git mv` fails, such as on a held `index.lock`.
-- **`--dry-run` prints each edit as a diff**, the moved record's under its new path, then `Would move <from> to <to>.`, and writes nothing, as every command that writes does (see [How okf-tools lays out its commands](command-layout.md)).[^options-mv]
+- **`--dry-run` prints each edit as a diff**, the moved record's under its new path, then `Would move <from> to <to>.`, or, under `--stub`, the stub as a new file first, and `Would move <from> to <to>, and leave a stub at <from>.`, and writes nothing, as every command that writes does (see [How okf-tools lays out its commands](command-layout.md)).[^options-mv]
 
 ## Why
 
@@ -120,16 +153,25 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - [#404] — indented code, and a definition-shaped line inside a paragraph, left alone, as CommonMark reads them.
 - [#412], which rewrites a link spelling the record in another Unicode form where the disk finds it as the record's file.
 - [#431], which rewrites an old index's line that the sync keeps, such as one with a note under it, plans each file once, and spells a `<to>` typed decomposed as git will list it.
+- [#390], which added `--stub`, with the owner's picks.
+- [#435], for reading a record's history past its stub.
+- [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
 
 [^exact-paths]: `src/exact-paths.ts`, `makeSameFileProbe`, the same file by device and inode.
 
-[^mv]: `src/mv.ts`, the command: resolving the move, the plan, and the writes.
+[^mv]: `src/mv.ts`, the command: the plan and what it prints.
+
+[^mv-apply]: `src/mv-apply.ts`, the writes, and undoing them.
 
 [^mv-index]: `src/mv-index.ts`, the index sync over the planned texts.
 
 [^mv-plan]: `src/mv-plan.ts`, each file's link and path field rewrites.
 
+[^mv-resolve]: `src/mv-resolve.ts`, the record and its new path, and the moves it refuses.
+
 [^mv-spelling]: `src/mv-spelling.ts`, each file folded into one spelling, and whether git lists names composed.
+
+[^mv-stub]: `src/mv-stub.ts`, the stub's text and its index line's fields.
 
 [^options-mv]: `src/options/mv.ts`, the flags and the usage.
 
@@ -140,7 +182,9 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#390]: https://github.com/jjloneman/okf-tools/issues/390
 [#403]: https://github.com/jjloneman/okf-tools/issues/403
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
 [#412]: https://github.com/jjloneman/okf-tools/issues/412
 [#431]: https://github.com/jjloneman/okf-tools/issues/431
+[#435]: https://github.com/jjloneman/okf-tools/issues/435

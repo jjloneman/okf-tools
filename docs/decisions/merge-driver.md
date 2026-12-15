@@ -1,12 +1,13 @@
 ---
 type: Decision
 title: "How okf merge-driver merges a record whose only conflict is its stamps"
-description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the current side's stamps when both sides hold the same text, up to a trivial edit, and a `generated` that means the same, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; any other conflict keeps git's markers."
+description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the current side's stamps when both sides hold the same text, up to a trivial edit, and a `generated` that means the same, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; a stub `okf mv --stub` left on one side stops the merge, and any other conflict keeps git's markers."
 tags:
   - frontmatter
   - git
   - merges
   - okf-merge-driver
+  - okf-mv
   - refusals
   - status
   - verification
@@ -32,6 +33,9 @@ sources:
   - id: merge-verified
     resource: ../../src/frontmatter/merge-verified.ts
     title: src/frontmatter/merge-verified.ts, which merges the verified events
+  - id: mv-stub
+    resource: ../../src/mv-stub.ts
+    title: src/mv-stub.ts, which tells a stub from any other record
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -105,6 +109,11 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - The `git config` line is shared by everyone who merges in that clone, so a name in it would credit the wrong person, and git passes the driver no actor.
   - **Rejected:** keeping the current side's `generated.by`, which would credit that producer with a text it never wrote.
   - **Rejected:** a `--by` flag in the `git config` line, for the reason above.
+- **When one side moved the record and left a stub, it writes git's own merge, clean or not, and exits `1`**, as of [#390], the owner's call, so git stops the merge, with a note that names the path the record moved to.[^merge-driver]
+  - `okf mv --stub` leaves a deprecated record with no body at the old path, whose `superseded_by` names the new one (see [How okf mv moves a record and fixes the links to it](mv.md)). Merging the stamps would put the other side's sign-off on the stub, which no one signed off, and leave the moved record without it.
+  - A side counts when it's such a record, by `readStubTarget`[^mv-stub], and it took the place of the ancestor's content: the ancestor had a body, or another `description`. So a record with no body that `okf deprecate` retired in place merges as before, and so does a stub the ancestor already was.
+  - When both sides left a stub, git merges the two like any file.
+  - **Rejected:** merging it and documenting the result, which leaves a sign-off on a record its signer never read, with `okf check --strict` passing.
 - **Anything else gets git's own merge, markers and all, and exits `1`**, so git stops the merge as it would without the driver.[^merge-driver]
   - That covers a conflict in the body or in any other field, a file the pattern catches that has no frontmatter, isn't UTF-8 text, or whose frontmatter the editor refuses, and a record the re-stamp refuses. For a file both sides added, git passes an empty ancestor, which it reads as one with no stamps.
   - A file that merged cleanly is written as git merged it, whatever it holds, so a non-record the pattern catches merges as it always did.
@@ -125,6 +134,8 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - [Issue #386][#386], keeping every `verified` event as history, so a merge keeps both sides' sign-offs
 - [Issue #387][#387], which keeps the stamps when both sides hold the same text, per OKF v0.3 §5.2
 - [Issue #401][#401], which reads a value quoted on one side only as the same value
+- [Issue #390][#390], which made a merge stop at a stub
+- [How okf mv moves a record and fixes the links to it](mv.md)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
@@ -144,6 +155,8 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 
 [^merge-verified]: `src/frontmatter/merge-verified.ts`, which merges the `verified` events three ways.
 
+[^mv-stub]: `src/mv-stub.ts`, whose `readStubTarget` tells a stub from any other record.
+
 [^okf-spec]: OKF v0.3 §5.2: "A trivial edit (format, whitespace, link repair) does not change `generated.at`."
 
 [^trivial-edit]: `src/trivial-edit.ts`, whether two versions differ only by a trivial edit.
@@ -154,4 +167,5 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [#198]: https://github.com/jjloneman/okf-tools/issues/198
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#390]: https://github.com/jjloneman/okf-tools/issues/390
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
