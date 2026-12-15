@@ -1,16 +1,15 @@
 /*
  * `okf status`: every record's trust state in one read-only report, as text
- * for a person or JSON for a program.
+ * for a person or JSON for a program; `status-run.ts` runs it.
  *
  * - It never writes, and exits `0` whatever it finds: it reports, it doesn't
  *   judge.
  */
-import type { StatusFilter, StatusOptions } from "./options/status.ts";
-import type { Outcome } from "./outcome.ts";
+import type { StatusFilter } from "./options/status.ts";
 import type { Candidate } from "./records.ts";
-import type { RunContext } from "./run-context.ts";
+import type { LoadedRecords } from "./repo.ts";
+import type { Renewals } from "./status-renewal.ts";
 
-import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import {
   getTrustTier,
   isStale,
@@ -18,9 +17,8 @@ import {
   type RecordState,
 } from "./frontmatter/read.ts";
 import { RECORD_STATUSES, type TrustTier } from "./frontmatter/types.ts";
+import { toPathKey } from "./git.ts";
 import { toTerminalLine } from "./output.ts";
-import { orderRecordPaths, resolveRecordPaths } from "./repo-paths.ts";
-import { loadCandidate, loadCandidates, type LoadedRecords } from "./repo.ts";
 
 /**
  * Which group `okf status` lists a record under, the first that fits, in
@@ -30,6 +28,8 @@ import { loadCandidate, loadCandidates, type LoadedRecords } from "./repo.ts";
  *   holds, whatever its status;
  * - `draft`: `status: draft`, with no sign-off it has changed since;
  * - `unverified`: never signed off by the signer, and not a draft;
+ * - `renew`: signed off and unchanged, but a file it cites changed since,
+ *   so it needs signing off again;
  * - `stale`: signed off and unchanged, but past its `stale_after`, or with
  *   one that can't be read, which OKF never reads as fresh (§5.5);
  * - `settled`: signed off, unchanged, and not stale.
@@ -38,6 +38,15 @@ export type StatusGroup = (typeof STATUS_GROUPS)[number];
 
 /** One record in an `okf status` report. */
 export type StatusRecord = {
+  /**
+   * The files it cites, from the repo root, that changed in a commit since
+   * it was last written or signed off, sorted; empty unless its `state` is
+   * `renew`.
+   *
+   * @example ["src/status.ts"]
+   */
+  changedSources: string[];
+
   /**
    * When the record was last generated, as written, or `null`.
    *
@@ -84,11 +93,13 @@ export type StatusRecord = {
 
   /**
    * Where it stands with the signer's sign-off, as `getRecordState` judges
-   * it, with a sign-off ahead of the clock counted as `changed`.
+   * it, with a sign-off ahead of the clock counted as `changed`, and a
+   * current one that a cited file changed since as `renew`, whatever its
+   * group.
    *
    * @example "verified"
    */
-  state: RecordState;
+  state: StatusState;
 
   /**
    * Its `status` as written, even one OKF doesn't define, or `null` when it
@@ -145,9 +156,18 @@ export type StatusReport = {
   records: StatusRecord[];
 
   /**
+   * Why some or all records couldn't be judged for `renew`, such as a
+   * shallow clone or a history git couldn't read; empty when every record
+   * git lists was, which leaves out a record in a file git ignores.
+   *
+   * @example `["Couldn't read the history of src/a.ts: …"]`
+   */
+  renewalFailures: string[];
+
+  /**
    * The version of this shape.
    *
-   * @example 2
+   * @example 3
    */
   schemaVersion: typeof STATUS_SCHEMA_VERSION;
 
@@ -184,11 +204,18 @@ export type StatusSkipped = {
   reason: string;
 };
 
+/**
+ * Where a record stands with the signer's sign-off: a `RecordState`, or
+ * `renew` for a current sign-off that a cited file changed since.
+ */
+export type StatusState = "renew" | RecordState;
+
 /** The groups, in the order a record is tested against them and listed. */
 export const STATUS_GROUPS = [
   "changed",
   "draft",
   "unverified",
+  "renew",
   "stale",
   "settled",
 ] as const;
@@ -198,13 +225,17 @@ export const STATUS_GROUPS = [
  *
  * - `2` added `isStaleAfterMalformed`, and counts a malformed `stale_after`
  *   as stale.
+ *
+ * - `3` added the `renew` state and group, `changedSources`, and
+ *   `renewalFailures`.
  */
-export const STATUS_SCHEMA_VERSION = 2;
+export const STATUS_SCHEMA_VERSION = 3;
 
 /** Each group's heading in the text report. */
 const GROUP_HEADINGS: Record<StatusGroup, (verifiedBy: string) => string> = {
   changed: () => "Changed since sign-off",
   draft: () => "Draft",
+  renew: () => "Cited file changed since sign-off",
   settled: () => "Settled",
   stale: () => "Stale",
   unverified: (verifiedBy) => `Never signed off by ${verifiedBy}`,
@@ -230,16 +261,30 @@ export function buildStatusReport(params: {
   loaded: LoadedRecords;
 
   /**
+   * The cited files that changed under each record, and why any couldn't
+   * be judged.
+   *
+   * @example `{ changedSources: new Map(), failures: [] }`
+   */
+  renewals: Renewals;
+
+  /**
    * The actor whose sign-offs the report goes by.
    *
    * @example "human:jjloneman"
    */
   verifiedBy: string;
 }): StatusReport {
-  const { filters, loaded, verifiedBy } = params;
+  const { filters, loaded, renewals, verifiedBy } = params;
 
   const records = loaded.candidates
-    .map((candidate) => toStatusRecord(candidate))
+    .map((candidate) =>
+      toStatusRecord({
+        candidate,
+        changedSources:
+          renewals.changedSources.get(toPathKey(candidate.filePath)) ?? [],
+      })
+    )
     .filter(
       (record) =>
         filters.length === 0 ||
@@ -248,6 +293,7 @@ export function buildStatusReport(params: {
 
   return {
     records,
+    renewalFailures: [...renewals.failures],
     schemaVersion: STATUS_SCHEMA_VERSION,
     skipped: loaded.skipped.map(({ filePath, reason }) => ({
       path: filePath,
@@ -310,7 +356,7 @@ export function groupRecord(params: {
   isStale: boolean;
 
   /** Where the record stands against its sign-off. @example "verified" */
-  state: RecordState;
+  state: StatusState;
 
   /** The record's `status` field, if it has one. @example "draft" */
   status: string | undefined;
@@ -325,63 +371,16 @@ export function groupRecord(params: {
     return "draft";
   }
 
-  if (state === "unverified") {
-    return "unverified";
+  if (state === "unverified" || state === "renew") {
+    return state;
   }
 
   return params.isStale ? "stale" : "settled";
 }
 
 /**
- * Run `okf status`: load the records, then print the report.
- *
- * - A named path that isn't a record in the bundles fails the run, as a
- *   usage error; anything it finds in the records doesn't.
- */
-export function runStatus(params: {
-  /**
-   * The repo, bundles, and actor the run works with.
-   *
-   * @example `{ bundleDirs: ["docs/decisions"], … }`
-   */
-  context: RunContext;
-
-  /** The parsed `okf status` flags. @example `{ format: "text", … }` */
-  options: StatusOptions;
-}): ExitCode {
-  const { context, options } = params;
-  const { output, verifiedBy } = context;
-  const loaded = loadStatusRecords({
-    context,
-    recordPaths: options.recordPaths,
-  });
-
-  if (!loaded.isOk) {
-    output.error(loaded.reason);
-
-    return EXIT_CODES.failure;
-  }
-
-  const report = buildStatusReport({
-    filters: options.filters,
-    loaded: loaded.value,
-    verifiedBy,
-  });
-
-  if (options.format === "json") {
-    output.data(JSON.stringify(report, undefined, 2));
-  } else {
-    output.info(
-      formatStatusText({ hasFilters: options.filters.length > 0, report })
-    );
-  }
-
-  return EXIT_CODES.ok;
-}
-
-/**
- * Word one record's line: its path, then its status, sign-off, and
- * staleness, as far as it has them.
+ * Word one record's line: its path, then its status, sign-off, staleness,
+ * and the cited files changed since its sign-off, as far as it has them.
  */
 function describeRecord(record: StatusRecord): string {
   const details = [
@@ -393,6 +392,12 @@ function describeRecord(record: StatusRecord): string {
 
   if (record.generatedAt !== null) {
     details.push(`generated ${record.generatedAt}`);
+  }
+
+  // A draft can need signing off again too, so this isn't left to the
+  // group's heading; one detail a file, since a path can hold a space.
+  for (const changed of record.changedSources) {
+    details.push(`cited ${changed} changed since`);
   }
 
   // A malformed `stale_after` is stale too (§5.5), so it's shown as
@@ -429,77 +434,6 @@ function indentReason(reason: string): string {
     .join("\n");
 }
 
-/**
- * Load the records to report: every record in the bundles, or only the ones
- * named, each read only, so a layout the edits refuse is still reported.
- *
- * - Named records are listed in the bundles' order, as a scan lists them,
- *   not the order they were named in.
- *
- * - A named file with no frontmatter block is reported as skipped, since it
- *   was asked for.
- */
-function loadStatusRecords(params: {
-  /**
-   * The repo, bundles, and actor the run works with.
-   *
-   * @example `{ bundleDirs: ["docs/decisions"], … }`
-   */
-  context: RunContext;
-
-  /**
-   * The record paths named, or none to scan the bundles.
-   *
-   * @example ["docs/a.md"]
-   */
-  recordPaths: readonly string[];
-}): Outcome<LoadedRecords> {
-  const { context, recordPaths } = params;
-  const { bundleDirs, cwd, excludeGlobs, repoRoot, verifiedBy } = context;
-
-  if (recordPaths.length === 0) {
-    return loadCandidates({
-      bundleDirs,
-      excludeGlobs,
-      isReadOnly: true,
-      repoRoot,
-      verifiedBy,
-    });
-  }
-
-  const resolved = resolveRecordPaths({
-    bundleDirs,
-    cwd,
-    excludeGlobs,
-    recordPaths,
-    repoRoot,
-  });
-
-  if (!resolved.isOk) {
-    return resolved;
-  }
-
-  const loaded: LoadedRecords = { candidates: [], skipped: [] };
-  const filePaths = orderRecordPaths({ bundleDirs, filePaths: resolved.value });
-
-  for (const filePath of filePaths) {
-    const record = loadCandidate({
-      filePath,
-      isReadOnly: true,
-      repoRoot,
-      verifiedBy,
-    });
-
-    if (record.kind === "record") {
-      loaded.candidates.push(record.candidate);
-    } else {
-      loaded.skipped.push({ filePath, reason: record.reason });
-    }
-  }
-
-  return { isOk: true, value: loaded };
-}
-
 /** Whether a record matches one filter. */
 function matchesFilter(params: {
   /** The filter to test the record against. @example "stale" */
@@ -522,16 +456,37 @@ function matchesFilter(params: {
   return matches[filter];
 }
 
-/** Read a loaded record into the report's shape, `null` for each absence. */
-function toStatusRecord(candidate: Candidate): StatusRecord {
-  const { filePath, state, summary, text } = candidate;
+/**
+ * Read a loaded record into the report's shape, `null` for each absence,
+ * as `renew` when its sign-off is current but a cited file changed since.
+ */
+function toStatusRecord(params: {
+  /** The record, as loaded. @example `{ filePath: "docs/a.md", … }` */
+  candidate: Candidate;
+
+  /**
+   * The files it cites that changed since it was last seen, sorted.
+   *
+   * @example ["src/a.ts"]
+   */
+  changedSources: readonly string[];
+}): StatusRecord {
+  const { candidate } = params;
+  const { filePath, summary, text } = candidate;
   const isPastStale = isStale(summary);
+
+  // Only a current sign-off can be renewed: a changed record needs one for
+  // its own edit first, and an unverified one has none.
+  const isRenewal =
+    candidate.state === "verified" && params.changedSources.length > 0;
+  const state: StatusState = isRenewal ? "renew" : candidate.state;
 
   // A status OKF doesn't define, even a list, is reported as written, since
   // `null` would claim the record has none.
   const status = summary.writtenStatus ?? readStatusText(text);
 
   return {
+    changedSources: isRenewal ? [...params.changedSources] : [],
     generatedAt: summary.generatedAt ?? null,
     group: groupRecord({
       isStale: isPastStale,

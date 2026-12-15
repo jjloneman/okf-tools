@@ -170,6 +170,7 @@ describe("okf status", () => {
       {
         "records": [
           {
+            "changedSources": [],
             "generatedAt": "2026-10-05T09:00:00Z",
             "group": "changed",
             "isStale": false,
@@ -184,6 +185,7 @@ describe("okf status", () => {
             "verifiedAt": "2026-10-02T13:30:00Z",
           },
           {
+            "changedSources": [],
             "generatedAt": "2026-10-01T15:00:00Z",
             "group": "stale",
             "isStale": true,
@@ -198,7 +200,8 @@ describe("okf status", () => {
             "verifiedAt": "2026-10-02T13:30:00Z",
           },
         ],
-        "schemaVersion": 2,
+        "renewalFailures": [],
+        "schemaVersion": 3,
         "skipped": [
           {
             "path": "docs/decisions/broken.md",
@@ -835,6 +838,8 @@ describe("groupRecord", () => {
       state: "unverified",
       status: undefined,
     },
+    { expected: "draft", isStale: false, state: "renew", status: "draft" },
+    { expected: "renew", isStale: true, state: "renew", status: "stable" },
     { expected: "stale", isStale: true, state: "verified", status: "stable" },
     {
       expected: "settled",
