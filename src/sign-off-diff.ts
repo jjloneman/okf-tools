@@ -22,8 +22,11 @@ import { type LineageCommit, readRecordLineages } from "./record-lineage.ts";
 /** How a line of `git diff` that starts a hunk starts. */
 const HUNK_LINE = "@@";
 
-/** How a line of `git diff` that pairs the old path with the new starts. */
-const RENAME_LINE = "rename from ";
+/**
+ * A line of `git diff` that names the file's mode on either side, before its
+ * first hunk.
+ */
+const MODE_LINE = /^(?:old|new) mode \d+$/u;
 
 /** A carriage return's code unit. */
 const CARRIAGE_RETURN = 0x0d;
@@ -38,40 +41,6 @@ const TAB = 0x09;
 export type SignOffDiff =
   | {
       /**
-       * The commit that set the signer's `verified.at` held the record at
-       * another path, and git can't pair that path with the record's now, so
-       * its diff would show another file's changes, or no current text.
-       *
-       * @example "unpaired"
-       */
-      kind: "unpaired";
-
-      /**
-       * The record's path at that commit.
-       *
-       * @example "docs/decisions/old/a.md"
-       */
-      movedFrom: string;
-
-      /**
-       * That commit's hash as git abbreviates it.
-       *
-       * @example "1a2b3c4"
-       */
-      shortHash: string;
-
-      /**
-       * The whole record.
-       *
-       * @example
-       * ```ts
-       * "---\ntype: Decision\n---\n"
-       * ```
-       */
-      text: string;
-    }
-  | {
-      /**
        * The commit that set the signer's `verified.at` was found.
        *
        * @example "diff"
@@ -79,8 +48,7 @@ export type SignOffDiff =
       kind: "diff";
 
       /**
-       * The record's path at that commit, when git renamed it since with no
-       * change.
+       * The record's path at that commit, when it moved since.
        *
        * @example "docs/decisions/old/a.md"
        */
@@ -107,8 +75,9 @@ export type SignOffDiff =
   | {
       /**
        * The record holds a sign-off, but no commit shows what was signed: it
-       * was signed by hand and not committed, or the commit that set it holds
-       * the record generated again after it.
+       * was signed by hand and not committed, the commit that set it holds
+       * the record generated again after it, or the record moved from one that
+       * can't be told.
        *
        * @example "noCommit"
        */
@@ -204,18 +173,18 @@ export function describeSignOffDiff(params: {
  *   commit that adds the record already signed, as `okf verify` or a squash
  *   does, counts when what it adds is what was signed.
  *
- * - The record's commits are followed back across each rename git made of
- *   it with no change, as `record-lineage.ts` reads them for `okf check`,
- *   and each commit and its parents are read at the path the record had
- *   there, so a move is never taken for the sign-off.
+ * - The record's commits are followed back across its moves, as
+ *   `record-lineage.ts` reads them for `okf check`, and each commit and its
+ *   parents are read at the path the record had there, so a move is never
+ *   taken for the sign-off.
  *
  * - The diff runs from there to the disk, uncommitted changes included, from
- *   the path the record had there; when git can't pair that path with the
- *   record's now, the whole record is shown.
+ *   the path the record had there.
  *
  * - When no commit qualifies, as for a sign-off made by hand and not
- *   committed, or one a commit restored after the record was regenerated, the
- *   whole record is shown.
+ *   committed, one a commit restored after the record was regenerated, or one
+ *   on a record that moved from one that can't be told, the whole record is
+ *   shown.
  */
 export function readSignOffDiff(params: {
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
@@ -262,7 +231,9 @@ export function readSignOffDiff(params: {
     return cached;
   };
 
-  for (const { hash, parentPath, parents, path, shortHash } of commits.value) {
+  for (const commit of commits.value) {
+    const { hash, isOriginUnclear, parentPath, parents, path, shortHash } =
+      commit;
     const committed = readAt({ at: path, ref: hash });
 
     if (!committed.isOk) {
@@ -302,7 +273,7 @@ export function readSignOffDiff(params: {
 
     // A shallow clone lists its oldest commits with no parents, so one of
     // them can't be told from the commit that added the record.
-    if (parents.length === 0 && isShallowRepo(repoRoot)) {
+    if (isOriginUnclear || (parents.length === 0 && isShallowRepo(repoRoot))) {
       break;
     }
 
@@ -314,7 +285,6 @@ export function readSignOffDiff(params: {
           movedFrom: path,
           repoRoot,
           shortHash,
-          text,
         });
   }
 
@@ -345,15 +315,11 @@ function diffFromCommit(params: {
 
 /**
  * Diff a record from the commit that signed it off at the path it had
- * before git renamed it with no change.
+ * before it moved.
  *
- * - A diff with no hunk is empty, so git's rename lines alone never read as
- *   a change, even when the disk's bytes differ from the commit's only as
- *   git's line-ending conversion writes them.
- *
- * - A diff with no `rename from` line didn't pair the two paths, so the
- *   whole record is shown instead. Lines are split at line feeds alone, so
- *   a carriage return inside a record's line never starts one.
+ * - A diff with no hunk is empty, and the lines that name a mode are left
+ *   out, since this form of `git diff` reads the disk's mode whatever
+ *   `core.fileMode` says, and a mode isn't part of what was signed.
  */
 function diffFromMove(params: {
   /** The sign-off commit, as a full hash. @example "1a2b3c4d…" */
@@ -374,11 +340,8 @@ function diffFromMove(params: {
 
   /** The commit's hash as git abbreviates it. @example "1a2b3c4" */
   shortHash: string;
-
-  /** The record's text on disk. @example "---…" */
-  text: string;
 }): Outcome<SignOffDiff> {
-  const { commit, filePath, movedFrom, repoRoot, shortHash, text } = params;
+  const { commit, filePath, movedFrom, repoRoot, shortHash } = params;
   const diff = diffSince({ commit, filePath, fromPath: movedFrom, repoRoot });
 
   if (!diff.isOk) {
@@ -386,13 +349,7 @@ function diffFromMove(params: {
   }
 
   const lines = diff.value.split("\n");
-
-  if (!lines.some((line) => line.startsWith(RENAME_LINE))) {
-    return {
-      isOk: true,
-      value: { kind: "unpaired", movedFrom, shortHash, text },
-    };
-  }
+  const hunk = lines.findIndex((line) => line.startsWith(HUNK_LINE));
 
   return {
     isOk: true,
@@ -400,7 +357,12 @@ function diffFromMove(params: {
       kind: "diff",
       movedFrom,
       shortHash,
-      text: lines.some((line) => line.startsWith(HUNK_LINE)) ? diff.value : "",
+      text:
+        hunk === -1
+          ? ""
+          : lines
+              .filter((line, index) => index > hunk || !MODE_LINE.test(line))
+              .join("\n"),
     },
   };
 }
@@ -507,8 +469,8 @@ function readCommittedSummary(params: {
 }
 
 /**
- * List the record's commits, newest first, across every rename git made of
- * it with no change, each with its path there and in its parents.
+ * List the record's commits, newest first, across every move it made, each
+ * with its path there and in its parents.
  *
  * - A branch with no commits fails, as `git log` does there, so a `HEAD`
  *   git can't read is never taken for one with no history.
@@ -573,13 +535,6 @@ function wordSignOffDiff(params: {
       return {
         body: diff.text,
         heading: `${filePath}: no commit shows what ${verifiedBy} signed off, so here is the whole record`,
-      };
-    }
-
-    case "unpaired": {
-      return {
-        body: diff.text,
-        heading: `${filePath}: git can't show what changed since ${verifiedBy}'s sign-off in ${diff.shortHash}, at ${diff.movedFrom}, so here is the whole record`,
       };
     }
 

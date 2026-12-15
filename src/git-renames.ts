@@ -140,26 +140,24 @@ export function chainRenames(params: {
 }
 
 /**
- * List the files each of some commits renamed with no change from its one
- * parent, in one `git log --no-walk`.
+ * List what each of some commits changed from its one parent, with renames
+ * paired only when their content is the same, in one `git log --no-walk`.
  *
- * - `--find-renames=100%` pairs files as `listExactChanges` says, and
- *   `--diff-filter=R` leaves out every other change, and every commit that
- *   renamed nothing.
+ * - `--find-renames=100%` pairs files as `listExactChanges` says.
  *
  * - The hashes go in on stdin, so no list of them outgrows a command line.
  *
  * - A merge shows no diff, so give only commits with one parent.
  *
- * @returns each commit that renamed a file, by full hash, with its renames.
+ * @returns each commit that changed a file, by full hash, with its changes.
  */
-export function listCommitRenames(params: {
+export function listCommitChanges(params: {
   /** The commits' full hashes. @example `["1a2b3c4d…"]` */
   commits: readonly string[];
 
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
-}): Outcome<Map<string, ExactRename[]>> {
+}): Outcome<Map<string, ExactChanges>> {
   const { commits, repoRoot } = params;
   let output: string;
 
@@ -170,7 +168,6 @@ export function listCommitRenames(params: {
         "--no-walk=unsorted",
         "--stdin",
         "--find-renames=100%",
-        "--diff-filter=R",
         "--name-status",
         "--no-show-signature",
         "-z",
@@ -182,11 +179,11 @@ export function listCommitRenames(params: {
   } catch (error) {
     return {
       isOk: false,
-      reason: `Couldn't list the files renamed in a record's history: ${describeGitFailure(error)}`,
+      reason: `Couldn't list the files changed in a record's history: ${describeGitFailure(error)}`,
     };
   }
 
-  return { isOk: true, value: readCommitRenames(output) };
+  return { isOk: true, value: readCommitChanges(output) };
 }
 
 /**
@@ -394,12 +391,12 @@ function isTooLong(error: unknown): boolean {
 
 /**
  * Read `git log -z --name-status --format=%x00%H`'s output into each
- * commit's renames.
+ * commit's changes.
  *
  * - Each commit's hash follows an empty field, and its first status follows
  *   a newline.
  */
-function readCommitRenames(output: string): Map<string, ExactRename[]> {
+function readCommitChanges(output: string): Map<string, ExactChanges> {
   const fields = new Map<string, string[]>();
   let isCommitLine = false;
   let current: string[] = [];
@@ -419,7 +416,7 @@ function readCommitRenames(output: string): Map<string, ExactRename[]> {
   return new Map(
     [...fields].map(([hash, entries]) => [
       hash,
-      readNameStatus([...entries, ""].join("\0")).renames,
+      readNameStatus([...entries, ""].join("\0")),
     ])
   );
 }

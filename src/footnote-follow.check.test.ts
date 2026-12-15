@@ -79,6 +79,14 @@ const SIGNED = build({
   cited: { a: "a" },
 });
 
+/** The stub `okf mv --stub` leaves at the record's old path. */
+const STUB = record([
+  "type: Decision",
+  "status: deprecated",
+  'superseded_by: "sub/a.md"',
+  'generated: { by: "okf-tools/0.6.0", at: "2026-01-03T00:00:00Z" }',
+]);
+
 beforeEach(() => {
   repo.write("kb/index.md", ROOT_INDEX);
   repo.write("kb/a.md", SIGNED);
@@ -183,7 +191,7 @@ describe("T006 and a footnote that follows its source", () => {
     expect(readFindings()).toContain("T006 kb/a.md");
   });
 
-  test("fails a label that follows a split as its record swaps paths", () => {
+  test("keeps a sign-off when its record swaps paths with another", () => {
     // Given - another signed-off record, and a split
     const other = build({
       body: "Other.\n",
@@ -210,9 +218,69 @@ describe("T006 and a footnote that follows its source", () => {
 
     commitOnBranch("swap the records");
 
-    // Then - the swap reads as the sign-off at that path, which is after the
-    // split, so nothing says where the code was and the edit counts
-    expect(readFindings()).toContain("T006 kb/b.md");
+    // Then - its sign-off holds where it is now, and only the other record,
+    // which doesn't follow the split, is noted
+    expect(readFindings()).toStrictEqual(["T007 kb/a.md"]);
+  });
+
+  test.each([
+    { description: "in its own commit", isStubLeft: false, steps: 2 },
+    { description: "with the move", isStubLeft: false, steps: 1 },
+    { description: "past a stub", isStubLeft: true, steps: 2 },
+    { description: "with a move that left a stub", isStubLeft: true, steps: 1 },
+  ])("keeps a moved record's sign-off $description", (row) => {
+    // Given - a split, and the record moved to another folder
+    const { isStubLeft, steps } = row;
+    const moved = SIGNED.replaceAll("../src/", "../../src/");
+
+    splitModule();
+    commitOnBranch("split a");
+    repo.write("kb/sub/a.md", moved);
+
+    if (isStubLeft) {
+      repo.write("kb/a.md", STUB);
+    } else {
+      rmSync(path.join(repo.root, "kb/a.md"));
+    }
+
+    if (steps === 2) {
+      commitOnBranch("move the record");
+    }
+
+    // When - its footnote follows the split
+    repo.write(
+      "kb/sub/a.md",
+      build({
+        body: "Counts.[^b]\n\n[^b]: src/b.ts, counting\n",
+        cited: { a: "a", b: "b" },
+      }).replaceAll("../src/", "../../src/")
+    );
+
+    commitOnBranch("follow the split");
+
+    // Then - the sign-off holds where the record is now
+    expect(readFindings()).toStrictEqual([]);
+  });
+
+  test("fails a moved record's reworded claim", () => {
+    // Given - a split, and the record moved to another folder
+    splitModule();
+    commitOnBranch("split a");
+    rmSync(path.join(repo.root, "kb/a.md"));
+
+    // When - its claim changes along with its footnote
+    repo.write(
+      "kb/sub/a.md",
+      build({
+        body: "Counts twice.[^b]\n\n[^b]: src/b.ts, counting\n",
+        cited: { a: "a", b: "b" },
+      }).replaceAll("../src/", "../../src/")
+    );
+
+    commitOnBranch("move and reword the record");
+
+    // Then - the edit counts as a change
+    expect(readFindings()).toContain("T006 kb/sub/a.md");
   });
 
   test("keeps a sign-off when okf format follows a rename", () => {

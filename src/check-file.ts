@@ -18,6 +18,15 @@ import { parseFrontmatter } from "./frontmatter/shared.ts";
 /** A Markdown file in a bundle, read once for every rule. */
 export type CheckedFile = {
   /**
+   * Where `baseText` was on the base branch, from the repo root: its own
+   * path, or the one its content moved from, which its `sources` resolve
+   * against.
+   *
+   * @example "docs/decisions/a.md"
+   */
+  basePath: string;
+
+  /**
    * Its text at the commit the branch's changes are judged against, when it
    * changed since and that commit holds it.
    *
@@ -232,7 +241,7 @@ export type StampCommit = {
 
   /**
    * The record's path at that commit, from the repo root, which differs from
-   * its path now when git renamed it since with no change.
+   * its path now when it moved since.
    *
    * @example "kb/a.md"
    */
@@ -253,7 +262,7 @@ export type UnseenCommits = {
    * the working tree can be read and, against `HEAD`'s, which can be read
    * too, changes `generated` or gains or renews a `verified` entry, or no
    * commit has changed it yet and its own can be read; `HEAD`'s is at the
-   * path git's index renamed it from with no change, when it did.
+   * path an uncommitted move brought it from, when one did.
    *
    * @example true
    */
@@ -415,6 +424,7 @@ export function readCheckedFile(params: {
 
   return {
     ...params,
+    basePath: params.filePath,
     baseText: params.baseText,
     doesOpenWithFence: firstLine === "---",
     frontmatter: readFrontmatterState({

@@ -231,10 +231,10 @@ describe("readSignOffDiff", () => {
     // When - reading the diff under the new name
     const result = readMovedDiff();
 
-    // Then - from the sign-off at the old path, as one rename with both
+    // Then - from the sign-off at the old path to the new one, with both
     // edits
-    const from = String.raw`rename from docs\/decisions\/a\.md\n`;
-    const to = String.raw`rename to docs\/decisions\/c\.md\n`;
+    const from = String.raw`--- a\/docs\/decisions\/a\.md\n`;
+    const to = String.raw`\+\+\+ b\/docs\/decisions\/c\.md\n`;
     const removed = String.raw`[\s\S]*-Body text\.\n`;
     const added = String.raw`\+Edited text\.\n\+\n\+More\.`;
 
@@ -309,9 +309,15 @@ describe("readSignOffDiff", () => {
       },
       description: "its new path is out of git's index",
     },
-  ])("shows a moved, edited record whole when $description", ({ after }) => {
-    // Given - signed, moved, edited, then the case that stops git
-    // pairing the two paths
+    {
+      after: (): void => {
+        chmodSync(path.join(repo.root, MOVED_PATH), 0o755);
+      },
+      description: "its mode changed",
+    },
+  ])("diffs a moved, edited record when $description", ({ after }) => {
+    // Given - signed, moved, edited, then a case where git pairs no rename,
+    // or prints more than the edit
     writeAndCommit(draftRecord("A"));
     const signOff = writeAndCommit(signedAt(SIGNED_AT));
     repo.git("mv", FILE_PATH, MOVED_PATH);
@@ -322,14 +328,16 @@ describe("readSignOffDiff", () => {
     // When - reading the diff under the new name
     const result = readMovedDiff();
 
-    // Then - the whole record, naming the sign-off and its path
+    // Then - the edit alone, from the sign-off at the old path
     expect(result).toStrictEqual({
       isOk: true,
       value: {
-        kind: "unpaired",
+        kind: "diff",
         movedFrom: FILE_PATH,
         shortHash: signOff,
-        text: repo.read(MOVED_PATH),
+        text: expect.stringMatching(
+          /^(?!.* mode \d)[^@]*@@[\s\S]*\n-Body text\.\n\+Edited text\.\n$/u
+        ) as unknown,
       },
     });
   });
@@ -490,19 +498,44 @@ describe("readSignOffDiff", () => {
     }
   });
 
-  test("shows the whole record moved with git mv and edited, not committed", () => {
+  test("diffs a record moved with git mv and edited, not committed", () => {
     // Given - a signed record, moved with git mv and edited, neither
     // committed, which git can't read as a rename with no change
     writeAndCommit(draftRecord("A"));
-    writeAndCommit(signedAt(SIGNED_AT));
+    const signOff = writeAndCommit(signedAt(SIGNED_AT));
     repo.git("mv", FILE_PATH, MOVED_PATH);
     repo.write(MOVED_PATH, repo.read(MOVED_PATH).replace("Body", "Edited"));
 
     // When - reading the diff under the new name
     const result = readMovedDiff();
 
-    // Then - the whole record, since no commit at the new path shows what
-    // was signed
+    // Then - the edit, from the sign-off at the old path
+    expect(result).toStrictEqual({
+      isOk: true,
+      value: {
+        kind: "diff",
+        movedFrom: FILE_PATH,
+        shortHash: signOff,
+        text: expect.stringContaining("-Body text.\n+Edited text.") as unknown,
+      },
+    });
+  });
+
+  test("shows the whole record when it can't tell which one it came from", () => {
+    // Given - two records alike but for their bodies, signed off together,
+    // then both deleted as one with a third body arrives
+    const other = "docs/decisions/b.md";
+
+    repo.write(other, signedAt(SIGNED_AT).replace("Body", "Other"));
+    writeAndCommit(signedAt(SIGNED_AT));
+    repo.git("rm", "--quiet", FILE_PATH, other);
+    repo.write(MOVED_PATH, signedAt(SIGNED_AT).replace("Body", "Third"));
+    repo.commitAll("move one, delete the other");
+
+    // When - reading the diff under the new name
+    const result = readMovedDiff();
+
+    // Then - the whole record, never an empty diff from the move
     expect(result).toStrictEqual({
       isOk: true,
       value: { kind: "noCommit", text: repo.read(MOVED_PATH) },
@@ -540,7 +573,7 @@ describe("readSignOffDiff", () => {
     // When - reading the diff under the new name
     const result = readMovedDiff();
 
-    // Then - an empty diff, not git's rename lines alone
+    // Then - an empty diff, not git's header alone
     expect(result).toStrictEqual({
       isOk: true,
       value: {
@@ -552,32 +585,32 @@ describe("readSignOffDiff", () => {
     });
   });
 
-  test("shows a record whole when a carriage return in it precedes rename from", () => {
-    /*
-     * Given - a signed record whose body holds a lone carriage return before
-     * "rename from", moved, edited, and out of git's index, so git can't pair
-     * the two paths
-     */
+  test("keeps a moved record's own lines that read like git's", () => {
+    // Given - a signed record with a line like git's mode line, and one like
+    // a hunk's after a lone carriage return, moved and edited
+    const own = "old mode 100644\n\nx\r@@ y";
+
     writeAndCommit(draftRecord("A"));
     const signOff = writeAndCommit(
-      signedAt(SIGNED_AT).replace("Body text.", "x\rrename from y")
+      signedAt(SIGNED_AT).replace("Body text.", own)
     );
     repo.git("mv", FILE_PATH, MOVED_PATH);
     repo.commitAll("move");
     repo.write(MOVED_PATH, `${repo.read(MOVED_PATH)}\nMore.\n`);
-    repo.git("rm", "--quiet", "--cached", MOVED_PATH);
 
     // When - reading the diff under the new name
     const result = readMovedDiff();
 
-    // Then - the whole record, since the deleted line isn't git's own
+    // Then - each of them, with the edit
     expect(result).toStrictEqual({
       isOk: true,
       value: {
-        kind: "unpaired",
+        kind: "diff",
         movedFrom: FILE_PATH,
         shortHash: signOff,
-        text: repo.read(MOVED_PATH),
+        text: expect.stringContaining(
+          " old mode 100644\n \n x\r@@ y\n+\n+More.\n"
+        ) as unknown,
       },
     });
   });
@@ -771,19 +804,6 @@ describe("describeSignOffDiff", () => {
       expected: {
         body: "",
         heading: `${FILE_PATH}: unchanged since ${VERIFIED_BY}'s sign-off in 1a2b3c4, at docs/old/a.md`,
-      },
-    },
-    {
-      description: "a move git can't pair",
-      diff: {
-        kind: "unpaired",
-        movedFrom: "docs/old/a.md",
-        shortHash: "1a2b3c4",
-        text: "record\n",
-      },
-      expected: {
-        body: "record\n",
-        heading: `${FILE_PATH}: git can't show what changed since ${VERIFIED_BY}'s sign-off in 1a2b3c4, at docs/old/a.md, so here is the whole record`,
       },
     },
     {

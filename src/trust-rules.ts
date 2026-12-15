@@ -511,7 +511,7 @@ function isFollowingSources(params: {
   );
 }
 
-/** Read a base copy of a record at its path, or `undefined` when broken. */
+/** Read a base copy of a record where it was, or `undefined` when broken. */
 function readBase(params: {
   /** The record. @example `readCheckedFile({ … })` */
   file: CheckedFile;
