@@ -2,10 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 
-import { OWNER } from "./run.ts";
-
 /** The repo's root. */
-const ROOT = new URL("../../", import.meta.url);
+const ROOT = new URL("../", import.meta.url);
 
 /** The condition both workflows use to tell this repo's PRs from a fork's. */
 const SAME_REPO =
@@ -18,6 +16,12 @@ type Job = {
 
   /** The job's display name. @example "🔏 Owner approval" */
   name?: string;
+
+  /** What its token may do. @example `{ "pull-requests": "read" }` */
+  permissions?: Record<string, string>;
+
+  /** Its steps, in order. @example `[{ uses: "./actions/setup" }]` */
+  steps?: Step[];
 };
 
 /** One required check. */
@@ -39,6 +43,15 @@ type RulesetRule = {
     /** The checks every PR must pass. @example `[{ context: "🧪 Tests" }]` */
     required_status_checks?: RequiredCheck[];
   };
+};
+
+/** One step of a job. */
+type Step = {
+  /** The action it runs. @example "./actions/setup" */
+  uses?: string;
+
+  /** The action's inputs. @example `{ "node-version": "26" }` */
+  with?: Record<string, unknown>;
 };
 
 /** A workflow, as far as these checks read it. */
@@ -133,16 +146,36 @@ describe("owner-approval.yml", () => {
     expect(contexts).toContain(name);
   });
 
-  test("leaves the owner to the script, never the YAML", () => {
-    // Given - the workflow's text
-    const text = readText(".github/workflows/owner-approval.yml");
+  test("judges each PR its `if:` lets through, by the owner's ID", () => {
+    // Given - the owner-approval job
+    const { permissions, steps = [] } = readJob({
+      job: "owner-approval",
+      workflow: "owner-approval.yml",
+    });
 
-    // When - looking for the owner's ID or login in it
-    const owners = [String(OWNER.id), OWNER.login].filter((value) =>
-      text.includes(value)
-    );
+    // When - splitting each step into its action, without the SHA, and inputs
+    const actions = steps.map((step) => ({
+      name: step.uses?.split("@")[0],
+      with: step.with,
+    }));
 
-    // Then - neither, so the script's constant is the only one
-    expect(owners).toStrictEqual([]);
+    // Then - Node 26, which the action needs, then the action, whose branch is
+    // the PR's own, since it passes a PR from any other; and no other access
+    expect(actions).toStrictEqual([
+      {
+        name: "actions/setup-node",
+        with: { "node-version": "26", "package-manager-cache": false },
+      },
+      {
+        name: "jjloneman/jj-kit/actions/owner-approval",
+        with: {
+          "approver-id": "16791848",
+          "approver-login": "jjloneman",
+          "version-branch": "${{ github.event.pull_request.head.ref }}",
+        },
+      },
+    ]);
+
+    expect(permissions).toStrictEqual({ "pull-requests": "read" });
   });
 });
