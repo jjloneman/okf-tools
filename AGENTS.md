@@ -19,14 +19,14 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 
 - **Read the lines for the files a change touches before making it**, and update them in the same PR when a file is added, moved, renamed, split or removed, or its job changes.
 - `src/` — the package, one concern per file, each with its `*.test.ts` beside it; `src/cli/` holds each command's runner, `src/options/` each command's options and usage, and `src/frontmatter/` the pure reads and edits of a record's frontmatter.
-- `scripts/` — the spec watch, the owner-approval check and the `AGENTS.md` size check: tested and covered like `src/`, never published.
+- `scripts/` — the spec watch, the release stamp and the owner-approval workflow's test: tested and covered like `src/`, never published.
 - `test/` — the fixtures and helpers several test files share, each imported as `#test/<name>`.
 - `docs/decisions/` and `docs/references/` — the repo's two OKF bundles (see [Design decisions](#-design-decisions) and [References](#-references)).
 - `docs/layout.md`, `docs/workflows.md` and `docs/writing.md` — what each file holds, what each workflow does, with the rules for changing it, and how to word what people read.
 - `spec/` — the pin, `upstream.json`, and the pinned spec's verbatim copy, `SPEC.md`, with its license, which ship (see [Spec watch](#-spec-watch)).
 - `assets/` — the logo and the social preview card, as SVG sources and PNG renders.
 - `.changeset/`, `.github/`, `.githooks/` and `.claude/skills/` — changesets, the workflows and the ruleset, git hooks, and the product review skill.
-- **The lint, format, tsconfig, hooks, changelog formatter and CI actions come from [jj-kit](https://github.com/jjloneman/jj-kit)**, the owner's shared kit; change one there, and keep here only what this repo needs beyond it (see [How okf-tools takes its tooling from jj-kit](docs/decisions/shared-tooling.md)).
+- **The lint, format, tsconfig, hooks, changelog formatter, badge and size checks, and CI actions come from [jj-kit](https://github.com/jjloneman/jj-kit)**, the owner's shared kit; change one there, and keep here only what this repo needs beyond it (see [How okf-tools takes its tooling from jj-kit](docs/decisions/shared-tooling.md)).
 - `dist/` — build output (gitignored), the only directory published.
 
 ## 🎨 Code style
@@ -92,18 +92,19 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 - `pnpm install` points `core.hooksPath` at `.githooks/`: `pre-commit` lints and formats the staged files, and `pre-push` typechecks the project.
   - Its `prepare` script also runs `okf init --git-config-only` from source, so git merges both bundles' records with `okf merge-driver`.
 - Don't bypass the hooks (`--no-verify`) without the owner's approval.
-- **Every `AGENTS.md` file git tracks stays under 24 KiB in bytes, combined**, since Codex stops reading them at 32 KiB: `pnpm check` runs `pnpm check:agents`, and `pnpm test` runs the same test, `scripts/agents-size.test.ts`, which fails past it (see [How AGENTS.md stays under 24 KiB](docs/decisions/agent-docs.md)).
+- **`AGENTS.md`, with any nested ones down to a folder, stays under 24 KiB in bytes**, since Codex stops reading them at 32 KiB: `pnpm check` and CI run `pnpm agents:size`, which fails past it (see [How AGENTS.md stays under 24 KiB](docs/decisions/agent-docs.md)).
   - Keep here only what an agent needs on every task, and move what one area needs to a doc under `docs/` it links, rather than raise the limit.
+- **`pnpm badges`, which `pnpm check` runs, writes the README's badges between its markers**: change them in `package.json`'s `jj-kit.badges`, and the hand-kept row below them in `README.md`.
 
 ## 🤖 CI
 
 - **Read [docs/workflows.md](docs/workflows.md) before changing a workflow**, the spec pin, a product review or a release: it says what each of `okf-check.yml`, `okf-sign-off.yml`, `sign-off.yml`, `owner-approval.yml`, `release.yml`, `spec-watch.yml`, `product-review-reminder.yml` and `scorecard.yml` does, and the rules for changing it, such as which changes break their callers.
-- `ci.yml` runs on every PR and push to `main`: lint and format check, typecheck, tests on Node 22 and 26 (coverage on 26), `pnpm lint:package`, and `okf check --strict` on the decision records.
+- `ci.yml` runs on every PR and push to `main`: lint, format, badge and `AGENTS.md` size checks, typecheck, tests on Node 22 and 26 (coverage on 26), `pnpm lint:package`, and `okf check --strict` on the decision records.
 - On a PR it also runs jj-kit's `require-changeset`, which fails when the PR adds no changeset.
   - It skips the version PR (`changeset-release/main`), which only consumes changesets, and a Renovate PR that changes nothing the package ships.
 - **Keep logic out of workflow YAML.** A step's `run` holds only calls and the plumbing between them: building arguments, and passing a file or an output to the next step. Anything that parses, calls an API, or decides something goes in a tested command under `src/` or a script under `scripts/`, under the coverage gate, as the owner asked in review on PR [#147].
   - No inline `actions/github-script` or long `run` blocks: code in YAML isn't linted, typechecked, or tested, and a reviewer reads it without the tests beside it.
-  - A reusable workflow such as `okf-check.yml` can't load a file from this repo, since it runs in the caller's checkout, so its logic ships in the package as an `okf` command, such as `okf review-comments`; `spec-watch.yml` runs `scripts/spec-watch/bin.ts`, and `owner-approval.yml` runs `scripts/owner-approval/bin.ts`.
+  - A reusable workflow such as `okf-check.yml` can't load a file from this repo, since it runs in the caller's checkout, so its logic ships in the package as an `okf` command, such as `okf review-comments`; `spec-watch.yml` runs `scripts/spec-watch/bin.ts`, and `owner-approval.yml` runs jj-kit's action.
 - Every action is pinned to a full commit SHA, its tag in a comment (`@<sha> # vX.Y.Z`, or `# <name>@<version>` for a jj-kit action or reusable workflow), since a tag can be moved and the reusable workflows run in callers' repos (see [How okf-tools pins its actions](docs/decisions/action-pins.md)); and every workflow declares `permissions: {}` at the top, and every job its own `permissions`, as Scorecard's Token-Permissions check asks.
 - **Every `ci.yml` and `owner-approval.yml` job is a required check** in [.github/rulesets/main.json](.github/rulesets/main.json), by its display name; `spec-watch.yml` never runs as a PR's check, and neither do `product-review-reminder.yml`, `scorecard.yml` and `sign-off.yml`, so none is one. Renaming a job or changing the test matrix means updating `required_status_checks` there and reapplying the ruleset, or every PR waits on a check that never reports.
 
