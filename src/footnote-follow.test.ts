@@ -219,6 +219,22 @@ describe("isFootnoteFollow", () => {
       was: { a: "a" },
     },
     {
+      after: "One.[^b] Two.[^b]\n\n[^b]: src/b.ts\n",
+      before:
+        "One.[^a] Two.[^b]\n\n[^a]: src/a.ts, run once.\n\n[^b]: src/b.ts\n",
+      description: "a definition dropped for one that lacks its words",
+      now: { b: "b" },
+      was: { a: "a", b: "b" },
+    },
+    {
+      after: "One.[^b] Two.[^b]\n\n[^b]: src/b.ts\n",
+      before:
+        "One.[^a] Two.[^x]\n\n[^a]: src/a.ts\n\n[^x]: src/a.ts, run once.\n",
+      description: "two labels merged when only one's definition is kept",
+      now: { b: "b" },
+      was: { a: "a", x: "a" },
+    },
+    {
       after: "One.[^b] Two.[^a]\n",
       before: "One.[^a] Two.[^a]\n",
       description: "a label two claims share when one claim moves",

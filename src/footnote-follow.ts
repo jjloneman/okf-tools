@@ -341,6 +341,23 @@ function pairLabels(params: {
     : undefined;
 }
 
+/** Read a label's definition's text, when it has one, defined once. */
+function readDefinition(params: {
+  /** The version's footnotes. @example `readFootnotes({ body, parsed })` */
+  footnotes: Footnotes;
+
+  /** The label. @example "a" */
+  label: string;
+}): string | undefined {
+  const { footnotes, label } = params;
+  const { body, definitions } = footnotes;
+  const definition = definitions.get(label);
+
+  return definition === undefined
+    ? undefined
+    : body.slice(definition.textStart, definition.end);
+}
+
 /** Read a version's footnotes, with the source each label joins. */
 function readFootnotes({ body, parsed }: FootnoteVersion): Footnotes {
   const { definitions, references } = readFootnoteBlocks(body);
@@ -362,7 +379,8 @@ function readFootnotes({ body, parsed }: FootnoteVersion): Footnotes {
  *   that other's definition with only its path rewritten.
  *
  * - One taken out since its label has no reference left is taken out of the
- *   earlier body too, once the label that took its place has its own.
+ *   earlier body too, when the label that took its place has the same one
+ *   with only its path rewritten, so no word of it is lost.
  */
 function undoDefinitions(params: {
   /** The footnotes now. @example `readFootnotes({ body, parsed })` */
@@ -392,38 +410,36 @@ function undoDefinitions(params: {
     after: [],
     before: [],
   };
-  const readText = (
-    { body }: Footnotes,
-    { end, textStart }: FootnoteDefinition
-  ): string => body.slice(textStart, end);
+  const isFollowing = ([from, to]: readonly [string, string]): boolean => {
+    const now = readDefinition({ footnotes: after, label: to });
+    const old = readDefinition({ footnotes: before, label: from });
 
-  for (const [label, definition] of after.definitions) {
-    const { end, isWhole, start, textStart } = definition;
-    const kept = before.definitions.get(label);
-    const origins =
-      kept === undefined
-        ? [...labels].filter(([, to]) => to === label).map(([from]) => from)
-        : [label];
-    const isFollowing = origins.some((from) => {
-      const old = before.definitions.get(from);
+    return (
+      now !== undefined &&
+      old !== undefined &&
+      isSameDefinition({
+        after: now,
+        before: old,
+        spellings: listFollowed({
+          from: before.sources.get(from),
+          listOrigins,
+          to: after.sources.get(to),
+        }),
+      })
+    );
+  };
 
-      return (
-        old !== undefined &&
-        isSameDefinition({
-          after: readText(after, definition),
-          before: readText(before, old),
-          spellings: listFollowed({
-            from: before.sources.get(from),
-            listOrigins,
-            to: after.sources.get(label),
-          }),
-        })
-      );
-    });
+  for (const [label, { end, isWhole, start, textStart }] of after.definitions) {
+    const kept = readDefinition({ footnotes: before, label });
 
-    if (isFollowing && kept !== undefined) {
-      edits.after.push({ end, start: textStart, text: readText(before, kept) });
-    } else if (isFollowing && isWhole) {
+    if (kept !== undefined) {
+      if (isFollowing([label, label])) {
+        edits.after.push({ end, start: textStart, text: kept });
+      }
+    } else if (
+      isWhole &&
+      [...labels].some((pair) => pair[1] === label && isFollowing(pair))
+    ) {
       edits.after.push({ end, start, text: "" });
     }
   }
@@ -435,7 +451,7 @@ function undoDefinitions(params: {
       isWhole &&
       moved !== undefined &&
       !after.definitions.has(label) &&
-      after.definitions.has(moved)
+      isFollowing([label, moved])
     ) {
       edits.before.push({ end, start, text: "" });
     }
