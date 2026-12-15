@@ -144,7 +144,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:47:11Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T15:36:05Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -159,6 +159,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T03:57:40Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T06:52:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T15:52:16Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -284,8 +285,18 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - A JavaScript or TypeScript file that the unseen commits changed only in its layout and where its named imports come from doesn't count, as [#225] and [#311] asked, so a module move doesn't send every record citing a caller back to draft: [#200]'s split of `src/options.ts` changed nine files' imports alone, and 15 records were re-stamped for it. A module moved or renamed whole skips, and so, as of 2026-12-14, as [#411] asked, does a split into modules that hold the same declarations, as below.[^import-only]
     - Two versions are compared with each `import … from` that brings in names taken out, found by es-module-lexer, with the semicolon and whitespace after it.[^import-split]
     - What's left is compared without its layout, as of 2026-12-10, as [#311] asked, so a formatter's change doesn't send every record citing a file back for sign-off: [#69]'s lint rules changed blank lines and import lines in 106 cited files, and 32 records with unchanged text were re-stamped.[^code-layout]
-      - Each version is read as tokens by js-tokens: indentation, spaces between tokens, blank lines and trailing whitespace drop out, and the whitespace in a comment reads as one space.
-      - Whether a line break stands between two tokens still counts, since automatic semicolon insertion reads it, so `return` with its value on the next line counts, and so does a call rewrapped across lines. A block comment holding a line break counts as one.
+      - Each version is read as tokens by js-tokens: indentation, spaces between tokens, blank lines and trailing whitespace drop out.
+      - A comment is compared by its words, as of 2026-12-15, as [#457] asked, so one wrapped onto more lines doesn't count and one with a changed word does: [#456] wrapped long comments, and 25 signed-off records were noted for that alone.
+        - Its whitespace and line breaks read as one space, a list's and a paragraph's included, and the `*` that opens each line of a block comment drops out when every line after the first has it.
+        - Line comments on lines of their own, one under another, read as one. One after code isn't joined to the line below, which may describe the code under it, so wrapping it still counts.
+        - An `@example` in a code span and the same line in a `ts` code block read the same, since a long one is moved into a code block to wrap it, as [#456] did by hand; without it, 13 of the 25 records would still be noted, and with it one is, whose cited example also gained a comma. The line breaks in any other code block count.
+        - A comment a tool may read as a directive, such as `@ts-ignore`, `@jsx`, `eslint-disable`, `prettier-ignore`, `v8 ignore`, `#region` or `/// <reference`, keeps its line breaks and each `*`, and is never joined to another, since ESLint misses a directive after a `*` and TypeScript reads one by its line. It's told by its joined words, read the same on both sides, so a wrap that turns one on or off counts.
+          - **Known limitation:** the directives are a list in `src/code-layout.ts`, so wrapping one it doesn't hold isn't noted.
+        - Which kind a comment is, `//`, `/*` or `/**`, still counts.
+        - **Rejected:** leaving comments out. A record can rest on what a comment says.
+        - **Rejected:** keeping a list's or a tag's line breaks. It needs a Markdown and TSDoc reader, and a block comment with no `*` already read them as a space; TypeScript reads a tag such as `@deprecated` in the middle of a line too.
+        - **Known limitation:** a `*` that opens every line after the first is read as the comment's frame even when it's a word, such as a multiplication in commented-out code, so taking it out isn't noted.
+      - Whether a line break stands between two tokens still counts, since automatic semicolon insertion reads it, so `return` with its value on the next line counts, and so does a call rewrapped across lines. A block comment holding a line break counts as one, so wrapping it between `return` and its value counts.
       - Strings, template literal text and regexes are compared exactly, since their whitespace is what the code holds.
       - js-tokens never fails, and reads JavaScript, not TypeScript, so a version holding a token it couldn't close, or a regex it read where TypeScript may have a division, is compared exactly: after a non-null `!`, or a run of them, that follows an operand, or after a type's closing `}`, `>`, `>>` or `>>>`, as in `x as A<1> / n`. A `!` after a keyword such as `return` or `typeof` is a logical not, so a regex after it is read as one, unless the keyword is a property's name, as in `o.in!`.
       - A property test transpiles each change it calls layout only with TypeScript, comments left out, and expects the same code.
@@ -454,6 +465,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#263] — following a cited module moved with only its imports changed.
 - [#69] — adopting jj-kit's lint rules, which re-stamped 32 records whose cited files changed only in layout and import lines.
 - [#311] — skipping a cited module that changed only in its layout, and an `import type` merged into a value import.
+- [#456] — wrapping this repo's long comments, after which 25 signed-off records were noted for that alone.
+- [#457] — comparing a comment by its words, so a wrap doesn't count.
 - [#329] — removing the review thread for each draft, so `T001`'s facts are laid out in the sign-off comment.
 - [#379] — a `generated` with no `by` ignored, as OKF v0.3 §11.2 says.
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp, as OKF v0.3 §5.2 defines `generated.at`.
@@ -603,3 +616,5 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#436]: https://github.com/jjloneman/okf-tools/issues/436
 [#439]: https://github.com/jjloneman/okf-tools/issues/439
 [#448]: https://github.com/jjloneman/okf-tools/issues/448
+[#456]: https://github.com/jjloneman/okf-tools/pull/456
+[#457]: https://github.com/jjloneman/okf-tools/issues/457
