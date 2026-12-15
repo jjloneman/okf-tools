@@ -42,6 +42,9 @@ sources:
   - id: merge-config
     resource: ../../src/merge-config.ts
     title: src/merge-config.ts, the git config that turns the merge driver on
+  - id: okf-spec
+    resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
+    title: Open Knowledge Format specification, v0.3
   - id: options-init
     resource: ../../src/options/init.ts
     title: src/options/init.ts, okf init's flags and usage
@@ -71,6 +74,10 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - **The `okf` block of `package.json` takes the flags over what's there**, planned in `src/init-config.ts`[^init-config]. `--bundle` replaces `okf.bundles`, read from where it's run and stored from the repo root; `--by` sets `okf.verifiedBy`. Only the `okf` member's text changes, found by position: every other byte of the file is kept, and the new value follows the file's indent, line breaks, and whether its arrays sit on one line (a one-line file stays on one line). It's written only when the `okf` block changes.
   - **Rejected:** re-serializing the whole file with `JSON.stringify`, which reformats unrelated keys, unescapes strings, and rewrites numbers such as `1.0`, so a Prettier check fails after every run.
   - The bundles must already exist inside the repo, checked as `okf verify` checks them; `okf init` creates no folders or records.
+  - **A bundle with no root `index.md` gets a line that says how to add one**, as of 2026-12-15 ([#474]): create it with `okf_version` in its frontmatter, then run `okf index`, which lists the records. OKF v0.3 §8.1 says producers "SHOULD put a bundle-root `index.md` with `okf_version` in each bundle"[^okf-spec], and until then only `okf check` said so (`W125`).[^init-config]
+    - It's judged as `okf check` judges it, by the files git would track, so an index git ignores or `okf.exclude` leaves out counts as none. One with no `okf_version` is left to `okf check`.
+    - `okf init --check` doesn't look for it, so no repo that passes today starts to fail.
+    - **Rejected:** writing the file, since `okf init` creates no records or indexes, and how an index introduces its bundle is the person's to write.
   - **An actor is optional:** with none set, it says `okf verify` will need `--by`. One that is set, by `--by` or in the config, must be an actor a record can hold, so init never passes a config `okf verify` rejects.
     - **Rejected:** requiring one, since `okf verify --by` can name the signer, and a shared repo may leave `okf.verifiedBy` unset on purpose.
   - **Rejected:** creating a `package.json` when there's none; `okf init` refuses and says to add one.
@@ -134,6 +141,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #200][#200], which split `src/options.ts` by command
 - [Issue #215][#215], where `okf init` came to add the Claude Code hook under `--claude-hook`
 - [Issue #374][#374], where `okf init` came to write the workflow callers
+- [Issue #474][#474], where `okf init` came to name a missing root `index.md`
 - [How okf init writes the workflow callers](workflow-callers.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
@@ -161,6 +169,8 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 
 [^init-config]: `src/init-config.ts`, the `okf` block of `package.json` that `okf init` plans.
 
+[^okf-spec]: The OKF v0.3 text okf-tools follows.
+
 [^init-hook]: `src/init-hook.ts`, which plans or checks the hook in `.claude/settings.json`.
 
 [#49]: https://github.com/jjloneman/okf-tools/issues/49
@@ -173,3 +183,4 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
 [#374]: https://github.com/jjloneman/okf-tools/issues/374
+[#474]: https://github.com/jjloneman/okf-tools/issues/474

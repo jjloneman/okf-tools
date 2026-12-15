@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { useOutput } from "#test/output";
 import { unwrap, useTestRepo } from "#test/repo";
 
 import type { InitOptions } from "./options/init.ts";
@@ -11,6 +12,9 @@ import { createOutput } from "./output.ts";
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo('{ "okf": { "bundles": ["kb"] } }\n');
+
+/** The lines a plan prints, emptied before each test, and their output. */
+const { errors, infos, output } = useOutput();
 
 /** `okf init`'s flags with nothing passed. */
 const OPTIONS: InitOptions = {
@@ -25,6 +29,72 @@ const OPTIONS: InitOptions = {
 };
 
 describe("planConfig", () => {
+  test("names each bundle with no root index.md, and how to add one", () => {
+    // Given - a bundle with a root index, and one with only a nested one
+    repo.write("kb/index.md", "# KB\n");
+    repo.write("refs/sub/index.md", "# Refs\n");
+
+    // When - planning with both
+    const planned = planConfig({
+      cwd: repo.root,
+      options: { ...OPTIONS, bundles: ["kb", "refs"], by: "human:someone" },
+      output,
+      repoRoot: repo.root,
+    });
+
+    // Then - planned as usual, with a line for the second alone
+    expect(planned).toMatchObject({ isOk: true });
+    expect(errors).toStrictEqual([]);
+
+    expect(infos).toStrictEqual([
+      'refs has no root index.md, which OKF asks each bundle to have (§8.1). Create refs/index.md with okf_version: "0.3" in its frontmatter, then run okf index to list the records in it.',
+    ]);
+  });
+
+  test("names a bundle whose root index.md okf check doesn't read", () => {
+    // Given - an index git ignores, and one `okf.exclude` leaves out
+    repo.write(
+      "package.json",
+      '{ "okf": { "bundles": ["kb", "refs"], "exclude": ["refs/index.md"] } }\n'
+    );
+
+    repo.write(".gitignore", "kb/index.md\n");
+    repo.write("kb/index.md", "# KB\n");
+    repo.write("refs/index.md", "# Refs\n");
+
+    // When - planning
+    planConfig({
+      cwd: repo.root,
+      options: { ...OPTIONS, by: "human:someone" },
+      output,
+      repoRoot: repo.root,
+    });
+
+    // Then - a line for each, as okf check warns of each (W125)
+    expect(infos).toStrictEqual([
+      expect.stringMatching(/^kb has no root index\.md/u),
+      expect.stringMatching(/^refs has no root index\.md/u),
+    ]);
+  });
+
+  test("names no bundle when git can't list the files", () => {
+    // Given - a bundle with no root index, and a git index that can't be read
+    repo.write("kb/a.md", "# A\n");
+    repo.write(".git/index", "not an index");
+
+    // When - planning
+    const planned = planConfig({
+      cwd: repo.root,
+      options: { ...OPTIONS, by: "human:someone" },
+      output,
+      repoRoot: repo.root,
+    });
+
+    // Then - planned as usual, with no line
+    expect(planned).toMatchObject({ isOk: true });
+    expect(infos).toStrictEqual([]);
+  });
+
   test("keeps a config that needs no change", () => {
     // Given - a bundle folder the config names
     repo.write("kb/index.md", "# KB\n");

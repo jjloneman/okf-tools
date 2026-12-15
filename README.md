@@ -243,6 +243,7 @@ pnpm exec okf init --check --no-git-config
   - `--by` sets `okf.verifiedBy`.
   - Every other key, and the rest of the file, is kept.
   - The bundles must already exist: it doesn't create folders or records.
+    - For a bundle with no root `index.md`, which OKF v0.3 §8.1 asks for, it says how to add one; `okf init --check` doesn't fail for it, and `okf check` warns (`W125`).
   - With no `--bundle`, the configured bundles are kept, and it fails when there are none.
   - An actor is optional, since `okf verify --by` can name one instead.
 - **It writes the agent rules to `AGENTS.md`**, between `<!-- okf:start -->` and `<!-- okf:end -->` lines, creating the file when there's none (see [Agents](#-agents) for the text).

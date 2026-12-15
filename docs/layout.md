@@ -25,7 +25,7 @@ It ships one binary, `okf`, whose first argument names a command: `okf verify`, 
       - `reusable-workflows.ts` — `CHECK_WORKFLOW` and `SIGN_OFF_WORKFLOW`: the inputs, permissions and secrets of `okf-check.yml` and `okf-sign-off.yml`, which a test checks against those files, so a change to a workflow's inputs, permissions or secrets changes them in the same PR.
       - `release-stamp.ts` — `readReleaseStamp`, the commit the installed release was built from, from the `dist/release.json` its build wrote (see `scripts/release-stamp/`).
     - `init-merge.ts` — its merge-driver half: plans `.gitattributes` with `gitattributes.ts`, the pure rewrite of the okf lines between `# okf:start` and `# okf:end`, and checks or sets the clone's `merge.okf.name` and `merge.okf.driver`, which `merge-config.ts` plans, running okf as the clone has it.
-    - `init-config.ts` — `planConfig`, the `okf` block of `package.json`: the flags over what's there.
+    - `init-config.ts` — `planConfig`, the `okf` block of `package.json`: the flags over what's there, with a line for each bundle that has no root `index.md`.
     - `init-hook.ts` — its Claude Code half, under `--claude-hook`: plans or checks `.claude/settings.json` with `okf hook` as a `PostToolUse` hook, found again by the `HOOK_MARKER` comment its command ends with, and builds that command, running okf as `merge-config.ts`'s `findSourceEntry` says.
     - `repo-file.ts` — `readRepoFile`, which reads a file `okf init` may write, refusing one reached through a symlink to outside the repo.
   - `tag-rules.ts` — `TAG_RULES`, how an agent chooses and writes a record's tags, quoted word for word by the record rules and the okf-record skill, whose tag audit it guides.
