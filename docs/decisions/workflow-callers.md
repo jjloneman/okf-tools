@@ -37,7 +37,7 @@ sources:
     resource: ../../src/workflow-callers.ts
     title: src/workflow-callers.ts, how a caller is read back and written
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:53:21Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:08:44Z" }
 verified: { by: "human:jjloneman", at: "2026-12-13T03:47:27Z" }
 ---
 
