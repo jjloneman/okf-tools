@@ -65,8 +65,8 @@ sources:
   - id: sign-off-states
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:08:44Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:01:04Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
