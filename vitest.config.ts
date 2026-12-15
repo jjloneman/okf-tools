@@ -33,6 +33,8 @@ const CONFIG: ViteUserConfig = defineConfig({
      * - The slowest was `src/repo.test.ts`'s byte-reading property, at 6.8
      *   seconds, in no `*.property.test.ts` file, so the timeout is global
      *   (see docs/decisions/tooling.md).
+     *
+     * - The linear-time tests alone turn it off, with `LINEAR_TIME_OPTIONS`.
      */
     testTimeout: 20_000,
   },

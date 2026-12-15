@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How the repo's own checks catch problems before CI"
-description: "Every test gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included."
+description: "Every test but the linear-time ones gets a 20-second timeout, three times the slowest measured under two coverage runs at once; pnpm check ends with okf check --strict on both bundles, as CI runs it; and eslint-plugin-jsdoc's require-jsdoc fails a missing doc comment on an export, a function declaration, a top-level const or let, or any property of a type, inline literals included."
 tags:
   - ci
   - eslint
@@ -19,12 +19,17 @@ sources:
   - id: eslint-plugin-jsdoc
     resource: https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md
     title: eslint-plugin-jsdoc, the require-jsdoc rule
+  - id: timing
+    resource: ../../test/timing.ts
+    title: test/timing.ts, what the linear-time tests share
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:26:56Z" }
-verified: { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:45:21Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T17:58:37Z" }
 ---
 
 # How the repo's own checks catch problems before CI
@@ -35,9 +40,14 @@ A review of the sessions that shipped #132 to #150 found problems the repo's own
 
 As of 2026-11-28:
 
-- **Every test gets a 20-second timeout**, set by `testTimeout` in `vitest.config.ts`, in place of vitest's 5 seconds.[^vitest-config]
+- **Every test but the linear-time ones gets a 20-second timeout**, set by `testTimeout` in `vitest.config.ts`, in place of vitest's 5 seconds.[^vitest-config]
   - Measured on an 8-core Mac under `pnpm test:coverage`: alone, the slowest test took 2.5 seconds and the slowest property test 1.0; with a second coverage run going at once, `src/repo.test.ts`'s byte-reading fast-check property took 6.8 and 6.6 seconds, and `edit.property.test.ts`'s "changes only the signer's at when verified again" took 5.6 and 5.7. Both runs failed those two tests on the 5-second default, the same timeouts #169, #172 and #177 met.
-  - 20 seconds is three times the slowest, and still ends a hung test well inside CI's job.
+  - 20 seconds is three times the slowest, and still ends a hung asynchronous test well inside CI's job.
+  - **The linear-time tests, the ones that call `measureGrowth`, get none**, as of 2026-12-15: each takes `LINEAR_TIME_OPTIONS`, and `measureGrowth` throws in a test that doesn't.[^timing]
+    - At a load average of about 170 on the same Mac, `src/issue-links.test.ts`'s failed 3 runs of 3 with "Test timed out in 20000ms", while the growth it measures read 6 to 10 times, against a limit of 32 ([#450]).
+    - They are synchronous, and vitest can't interrupt a synchronous test: its timeout only fails one that has already finished. So it was a wall-clock budget, and turning it off loses no protection from a hang, which only the CI job's limit ends, GitHub's default of 6 hours, since `ci.yml` sets none.
+    - **Rejected:** a longer timeout, which is the same budget, crossed at a higher load.
+    - **Rejected:** smaller inputs for the slowest one, where the linear work on each line hides a quadratic scan.
   - **Rejected:** a timeout on the five `*.property.test.ts` files alone, by a vitest project of their own or a per-file option, which misses `src/repo.test.ts`, the slowest of all, and any property test written in a unit test's file later.
   - **Rejected:** a smaller `numRuns`, which tests less to save time only on a busy machine.
 - **`pnpm check` ends with `pnpm okf:check`**, which runs `okf check --strict` on `okf.bundles`, both bundles, as CI's `📚 Decision records` job does.[^ci-workflow]
@@ -85,6 +95,7 @@ As of 2026-11-28:
 - [Issue #172][#172], whose session met one too
 - [Issue #177][#177], whose session met one too, and whose review found an undocumented object parameter
 - [Issue #191][#191], which added a doc comment on every top-level `const` and `let`
+- [Issue #450][#450], whose linear-time tests crossed the timeout on a loaded machine
 - [#366] — `T007` as a notice, so a cited file's change no longer fails `pnpm okf:check`.
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
@@ -92,6 +103,8 @@ As of 2026-11-28:
 [^eslint-config]: `eslint.config.ts`, the lint config.
 
 [^eslint-plugin-jsdoc]: eslint-plugin-jsdoc's `require-jsdoc` rule.
+
+[^timing]: `test/timing.ts`, what the linear-time tests share.
 
 [^vitest-config]: `vitest.config.ts`, the test runner's config.
 
@@ -107,3 +120,4 @@ As of 2026-11-28:
 [#177]: https://github.com/jjloneman/okf-tools/issues/177
 [#191]: https://github.com/jjloneman/okf-tools/issues/191
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
+[#450]: https://github.com/jjloneman/okf-tools/issues/450
