@@ -31,7 +31,7 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: draft
+status: stable
 generated: { by: "okf-tools/0.6.0", at: "2026-12-15T00:13:10Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
@@ -40,7 +40,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T23:21:51Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
-x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
+  - { by: "human:jjloneman", at: "2026-12-15T00:20:07Z" }
 ---
 
 # How okf mv moves a record and fixes the links to it
