@@ -44,8 +44,8 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: stable
-generated: { by: "okf-tools/0.6.0", at: "2026-12-15T00:46:10Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:47:11Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
