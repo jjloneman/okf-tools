@@ -45,7 +45,7 @@ sources:
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:47:11Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:09:39Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
@@ -57,6 +57,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:40:41Z" }
   - { by: "human:jjloneman", at: "2026-12-15T01:57:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T06:52:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
 ---
 
 # How okf mv moves a record and fixes the links to it
@@ -120,9 +121,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - Moving the record back is refused until the stub is deleted, as any move onto a file is.
   - A signed-off record stays signed off past its stub, and an edit to it fails `T006`, since the sign-off is followed to the base record it came from (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - When another branch signed off or edited the record at its old path, `okf merge-driver` stops the merge and names the new one (see [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)).
-  - **Known limitation, for [#435]:** git pairs no rename while a file is at the old path, so the record's history starts at the commit that moved it:
-    - a `T007` notice that a cited file changed before the move goes once the move is committed, and `okf status` reads the record as settled;
-    - `okf diff` reads that commit as the sign-off and says the record is unchanged since, even for an edit made before the move, or, until the stub is committed with the move, prints the whole record.
+  - The record's history is followed past its stub too, as of [#435], so a `T007` notice that a cited file changed before the move stays, and `okf diff` still starts at the sign-off at the old path (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - **Rejected:** a stub on every move, with a `--no-stub`, which leaves a record behind for good where nothing needs one.
   - **Rejected:** documenting `okf new` and `okf deprecate --superseded-by` as the way to write one: three commands, and nothing to stage it or list it.
   - **Rejected:** a body with a heading and a link to the new path, since a title with brackets or a line break would break a hand-built one while `okf check` passes.
@@ -155,7 +154,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - [#412], which rewrites a link spelling the record in another Unicode form where the disk finds it as the record's file.
 - [#431], which rewrites an old index's line that the sync keeps, such as one with a note under it, plans each file once, and spells a `<to>` typed decomposed as git will list it.
 - [#390], which added `--stub`, with the owner's picks.
-- [#435], for reading a record's history past its stub.
+- [#435], which follows a record's history past its stub.
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
 
 [^exact-paths]: `src/exact-paths.ts`, `makeSameFileProbe`, the same file by device and inode.

@@ -37,7 +37,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:10:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T04:13:48Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T06:52:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
 ---
 
 # How okf hook checks a record after Claude Code edits it

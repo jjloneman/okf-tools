@@ -6,10 +6,9 @@
  *   entry gained or renewed, from what every parent held, each read by what
  *   it means, by `readStamp`; a sign-off only taken out isn't one.
  *
- * - A record's commits are followed back across each rename git made of it
- *   with no change, as `record-lineage.ts` reads them, and a commit is read
- *   against its parents at the path the record had there, so a rename with
- *   no change is no re-stamp.
+ * - A record's commits are followed back across its moves, as
+ *   `record-lineage.ts` reads them, and a commit is read against its parents
+ *   at the path the record had there, so a move is no re-stamp.
  *
  * - The frontmatter at every commit is read in one `git cat-file --batch`
  *   for every record.
@@ -56,8 +55,8 @@ export type RecordStamps = {
  * entry, against what every parent held, by `isRestamp`, in one
  * `git cat-file --batch` for them all.
  *
- * - A commit that added the record counts, unless it renamed it there with
- *   no change, and one that deleted it doesn't.
+ * - A commit that added the record counts, unless it moved it there, and one
+ *   that deleted it doesn't.
  *
  * - A commit whose parent held frontmatter that can't be read doesn't count,
  *   since what changed can't be told, so repairing a broken frontmatter
@@ -73,11 +72,11 @@ export type RecordStamps = {
  *
  * - A record with uncommitted changes counts as re-stamped in the working
  *   tree by the same test, against the newest commit that changed it, which
- *   holds it as `HEAD` does, at the path git's index renamed it from with no
- *   change when it did: its stamp there can be read and re-stamps or signs
- *   off that commit's, or no commit has changed it yet; a clean one
- *   never does, and nor does one whose newest commit has no blob for it, or
- *   one that only takes a sign-off out.
+ *   holds it as `HEAD` does, at the path an uncommitted move brought it from
+ *   when one did: its stamp there can be read and re-stamps or signs off that
+ *   commit's, or no commit has changed it yet; a clean one never does, and
+ *   nor does one whose newest commit has no blob for it, or one that only
+ *   takes a sign-off out.
  *
  * @returns each record's re-stamps and sign-offs, and why git couldn't say,
  *   for each record.
