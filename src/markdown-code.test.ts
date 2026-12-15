@@ -76,6 +76,11 @@ describe("maskCode", () => {
       description: "a blank line inside an item's indented code",
       expected: "- a\n\n       \n\n       \n",
     },
+    {
+      body: "<pre>\n\n[A](a.md)\n</pre>\n[B](b.md)\n",
+      description: "raw HTML text, past a blank line",
+      expected: "     \n\n         \n      \n[B](b.md)\n",
+    },
     { body: "", description: "an empty body", expected: "" },
   ])("blanks out $description", ({ body, expected }) => {
     // Given/When - masking the code
@@ -223,6 +228,29 @@ describe("W115 and listTargets", () => {
     { body: "> <!--\n[a]: b.md\n", expected: ["b.md"] },
     { body: "- <div>\n[a]: b.md\n", expected: ["b.md"] },
     { body: "[a]:\nb.md\n\nSee [c](c.md).\n", expected: ["b.md", "c.md"] },
+    { body: "<pre>\n\n[a]: b.md\n</pre>\n[c]: d.md\n", expected: ["d.md"] },
+    { body: "<pre>\n[x](x.md)\n</pre>\n[y](y.md)\n", expected: ["y.md"] },
+    { body: "<script>\n\n[x](x.md)\n</script>\n", expected: [] },
+    { body: "<?a\n\n[x](x.md)\n?>\n[y](y.md)\n", expected: ["y.md"] },
+    { body: "<!X\n\n[x](x.md)\n>\n[y](y.md)\n", expected: ["y.md"] },
+    {
+      body: "Text\n<![CDATA[\n\n[x](x.md)\n]]>\n[y](y.md)\n",
+      expected: ["y.md"],
+    },
+    { body: "<div>\n```\n[x](x.md)\n```\n[y](y.md)\n", expected: ["y.md"] },
+    { body: "[a]: b.md\n| - |\n\n[c]: d.md\n", expected: ["d.md"] },
+    { body: "[a]: b.md\n[c]: d.md\n| - |\n", expected: [] },
+    { body: "[a]: b.md\n'T'\n| - |\n", expected: [] },
+    { body: "[a]:\n|-|\n", expected: [] },
+    { body: "[a]: b.md\nText\n| - |\n", expected: [] },
+    { body: "[a]: b.md\nx | y\n| - |\n| - |\n", expected: ["b.md"] },
+    { body: "[a]: b.md\n| - | - |\nx\n| - |\n", expected: ["b.md"] },
+    { body: "x | y\n| - |\n\n[a]: b.md\n| - |\n", expected: [] },
+    { body: "Text\n[^1]: note\n\n    [x](x.md)\n", expected: ["x.md"] },
+    {
+      body: "| a |\n| - |\n[^1]: note\n\n    [x](x.md)\n",
+      expected: ["x.md"],
+    },
   ];
 
   test.each(

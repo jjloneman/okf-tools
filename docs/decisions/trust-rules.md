@@ -71,6 +71,9 @@ sources:
   - id: markdown-containers
     resource: ../../src/markdown-containers.ts
     title: src/markdown-containers.ts, the blockquotes and list items a line continues or opens
+  - id: markdown-html
+    resource: ../../src/markdown-html.ts
+    title: src/markdown-html.ts, the seven kinds of HTML block and what ends each
   - id: markdown-leaves
     resource: ../../src/markdown-leaves.ts
     title: src/markdown-leaves.ts, the code, fences and definitions a line starts inside its containers
@@ -147,7 +150,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:56:31Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-15T18:17:18Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -166,6 +169,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T18:59:11Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -235,7 +239,15 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - as of [#415], a fence opens inside a list item or a blockquote, read from the columns past its container, as Prettier writes one at `tabWidth: 4`, and closes when its container ends (§4.5), and a blockquote holds indented code past its `>` and one space[^markdown-containers][^markdown-leaves]; every other reader, such as `W115`, `okf format` and the spec checks, reads code the same way, through `maskCode`[^markdown-code].
       - as of [#439], an HTML block that starts with a comment, or with a tag CommonMark lists, such as `<div>`, interrupts a paragraph, and one that starts with a whole line of any other tag, such as `<span>`, doesn't (§4.6), nor right after a definition, which leaves its paragraph open (§4.7), though it does right after a GFM table's rows, as Prettier reads it; each ends when its container does, so `[a]: b.md` right after `> <div>` is a definition (§5.1)[^markdown-blocks][^markdown-leaves].
       - as of [#439], a definition's target or title is never read from a line that starts a block of its own, so `[a]:` before `> b.md` is text, and one on the line after its label is read by `W115`, `okf format`, `okf mv` and `okf migrate` alike, through `findReferences`[^spec-readers].
-      - **Known limitation:** an HTML block that starts with `<?`, `<!X` or `<![CDATA[` isn't read as one, one that starts with `<pre>`, `<script>`, `<style>` or `<textarea>` ends at a blank line, not its closing tag, and a fence line ends one that starts with a tag; a definition right above a one-column table's `| - |` row is read as one, where GFM reads a table.
+      - as of [#451], the rest of §4.6's HTML blocks are read too: one that starts with `<pre>`, `<script>`, `<style>` or `<textarea>` ends at a closing tag of any of them, not at a blank line, and one that starts with `<?`, `<!X` or `<![CDATA[` at its own `?>`, `>` or `]]>`[^markdown-html].
+        - Their lines read as code, the one that ends each whole, since a page shows their text as written or not at all: every reader leaves a link or a `#N` in it alone, and `T006` counts a change to its spacing.
+        - `<!x`, in lowercase, starts one too, as CommonMark 0.31.2 says, though GitHub showed it as text on 2026-12-15.
+      - as of [#451], a table's delimiter row makes every line of its paragraph above it text, as GitHub showed on 2026-12-15, so a definition right above a one-column table's `| - |` is its heading, and so are the definitions right before that one. Only the paragraph's first delimiter row can start a table, even when its cells don't match the line above.
+        - **Rejected:** Prettier's reading, which keeps the first of two such definitions, since GitHub is where records are read.
+      - as of [#451], a footnote definition interrupts a paragraph or a table, as GitHub showed on 2026-12-15, so the lines four columns in under one are its own, even right after a line of text. The check that a footnote only follows its source, below, still asks for a blank line or another footnote before it.
+      - **Known limitation:** a fence line ends an HTML block that starts with a tag, such as a fence right under `<details>` with no blank line, where CommonMark and GitHub show both as raw HTML.
+        - It stays so, as of [#451], since the fence's text was written as code: reading on would have `W115`, `H014` and `okf mv` act on it, and take the rest of the record for a fence once a blank line inside it ended the block.
+      - **Known limitation:** a `---` right under a definition, with no blank line, reads as a thematic break, where GitHub showed it, and the lines under it, as text on 2026-12-15, so a definition among those lines is still checked and rewritten.
       - **Known limitation:** a link reference definition after a `>` or a list marker, or indented four or more columns, as inside a list item whose content starts there, such as `-   Item` at `tabWidth: 4`, isn't read as one, by `W115` and `okf mv` alike, so neither checks nor rewrites its target.
     - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote that doesn't only follow its source, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
     - **A footnote that only follows its source is link repair too**, as of 2026-12-15, as [#436] asked: OKF v0.3 §5.1 calls the label "the join key into `sources`"[^okf-spec], so one that follows the code to the entry that cites it now repairs that join. Each such edit is undone, then the two bodies compared as above, so anything else still counts.[^footnote-follow]
@@ -493,6 +505,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#404] — indented code read as code, and a definition-shaped line inside a paragraph read as text, as CommonMark reads them, in the trivial-edit check and in what `okf mv` and `okf migrate` rewrite.
 - [#415] — indented code, fences inside list items and code inside blockquotes read as code by every reader, such as `W115` and `okf format`, through one block reading, `readBlockLines`, so `W115` and `okf mv` read the same links.
 - [#439] — HTML blocks that interrupt a paragraph and end with their container, and a definition's target on the line after its label, read as CommonMark reads them.
+- [#451] — the rest of CommonMark's HTML blocks, a table's heading and a footnote right after text read as GitHub reads them, with a fence right under a tag left as it was.
 - [#407] — the split of `src/check-engine.ts` whose 44 notices for one commit filed [#411].
 - [#411] — a name moved within a group of modules that hold the same declarations, split differently, counted as import-only, and each commit judged alone when the whole history isn't.
 - [#429] — the count of [#407]'s notices corrected to 10, with the two load-order changes that keep them.
@@ -543,6 +556,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^markdown-blocks]: `src/markdown-blocks.ts`, where a body's blocks start, as CommonMark reads them.
 
 [^markdown-containers]: `src/markdown-containers.ts`, the blockquotes and list items a line continues or opens.
+
+[^markdown-html]: `src/markdown-html.ts`, the seven kinds of HTML block and what ends each.
 
 [^markdown-leaves]: `src/markdown-leaves.ts`, the code, fences and definitions a line starts inside its containers.
 
@@ -641,5 +656,6 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#439]: https://github.com/jjloneman/okf-tools/issues/439
 [#445]: https://github.com/jjloneman/okf-tools/issues/445
 [#448]: https://github.com/jjloneman/okf-tools/issues/448
+[#451]: https://github.com/jjloneman/okf-tools/issues/451
 [#456]: https://github.com/jjloneman/okf-tools/pull/456
 [#457]: https://github.com/jjloneman/okf-tools/issues/457

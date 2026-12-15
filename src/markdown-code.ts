@@ -1,7 +1,8 @@
 /*
  * Which of a record's body is code, as `readBlockLines` reads its blocks:
- * fenced and indented code in any container, and inline code spans, so a
- * reader never takes text quoted in code as the body's own.
+ * fenced and indented code in any container, an HTML block's text kept as
+ * written, such as `<pre>`'s, and inline code spans, so a reader never takes
+ * text quoted in code as the body's own.
  *
  * - Masking keeps every offset, so a position found in the masked text is
  *   the same position in the original.
@@ -39,8 +40,9 @@ export function listFenceStarts(body: string): number[] {
 }
 
 /**
- * Blank out fenced and indented code and inline code spans, keeping every
- * offset, so nothing quoted in code is read as the body's own.
+ * Blank out fenced and indented code, an HTML block's text kept as written
+ * and inline code spans, keeping every offset, so nothing quoted in code is
+ * read as the body's own.
  *
  * - An inline span closes at the next run of as many backticks on the same
  *   line; one with no closing run is plain text, as CommonMark reads it.
@@ -59,7 +61,7 @@ export function maskFences(body: string): string {
 
 /** Whether a line is fenced code, its fence lines included. */
 function isFenced(line: BlockLine): boolean {
-  return line.code !== undefined && line.code.kind !== "indented";
+  return line.code?.kind === "fenced" || line.code?.kind === "opening";
 }
 
 /** Blank out the inline code spans on one line, keeping every offset. */

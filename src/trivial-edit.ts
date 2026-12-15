@@ -17,8 +17,9 @@
  *   table rules and the spaces around a table's pipes.
  *
  * - Whitespace is every run of it in prose, line breaks included; fenced
- *   and indented code keep their lines and their indentation, since there
- *   it can change what the code means.
+ *   and indented code, and an HTML block's text kept as written, such as
+ *   `<pre>`'s, keep their lines and their indentation, since there it can
+ *   change what they mean.
  *
  * - A whole record's frontmatter must mean the same, by the YAML 1.2 core
  *   schema and as text, so a value quoted where it wasn't, as `okf format`

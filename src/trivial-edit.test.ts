@@ -243,6 +243,21 @@ describe("isTrivialEdit", () => {
       description: "a link's title",
     },
     {
+      after: "<pre>\n\na  b\n</pre>\n",
+      before: "<pre>\n\na b\n</pre>\n",
+      description: "a space in raw HTML text, which shows as written",
+    },
+    {
+      after: "<pre>\n\n  see [x](b.md)\n</pre>\n",
+      before: "<pre>\n\n  see [x](a.md)\n</pre>\n",
+      description: "a link's target in raw HTML text",
+    },
+    {
+      after: "[a]: y.md\n| - |\n",
+      before: "[a]: x.md\n| - |\n",
+      description: "a table's heading that only looks like a definition",
+    },
+    {
       after: "following #92: yes it holds\n",
       before: "following\n[#92]: no it holds\n",
       description: "a line that only looks like a definition",
