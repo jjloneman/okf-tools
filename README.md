@@ -1,19 +1,25 @@
 # okf-tools
 
+<!-- jj-kit-badges:start -->
+
 [![CI status on main](https://img.shields.io/github/actions/workflow/status/jjloneman/okf-tools/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/jjloneman/okf-tools/actions/workflows/ci.yml?query=branch%3Amain)
 [![Test coverage, enforced at 100%](https://img.shields.io/badge/coverage-100%25-brightgreen?logo=vitest&logoColor=white)](https://github.com/jjloneman/okf-tools/actions/workflows/ci.yml?query=branch%3Amain)
-[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/jjloneman/okf-tools?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/jjloneman/okf-tools)
-[![npm version](https://img.shields.io/npm/v/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
 [![npm downloads per month](https://img.shields.io/npm/dm/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
+[![Source on GitHub](https://img.shields.io/badge/GitHub-jjloneman%2Fokf--tools-181717?logo=github&logoColor=white)](https://github.com/jjloneman/okf-tools)
 [![Last published](https://img.shields.io/npm/last-update/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
-[![Unpacked size](https://img.shields.io/npm/unpacked-size/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
-[![Provenance signed](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fregistry.npmjs.org%2F%40jjloneman%2Fokf-tools%2Flatest&search=%22predicateType%22%3A%22https%3A%2F%2Fslsa%5C.dev%2Fprovenance%2Fv%5B0-9%5D%2B%22&replace=signed&label=provenance&color=brightgreen&logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
-[![Types bundled](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fregistry.npmjs.org%2F%40jjloneman%2Fokf-tools%2Flatest&search=%22types%22%3A%22%5B%5E%22%5D%2B%5C.d%5C.%5Bcm%5D%3Fts%22&replace=bundled&label=types&logo=typescript&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
 [![License](https://img.shields.io/npm/l/@jjloneman/okf-tools?logo=opensourceinitiative&logoColor=white)](https://github.com/jjloneman/okf-tools/blob/main/LICENSE)
 [![Node.js engine range](https://img.shields.io/node/v/@jjloneman/okf-tools?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![npm version](https://img.shields.io/npm/v/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
+[![pnpm version okf-tools uses](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fpackage.json&search=%22packageManager%22%3A%20%22pnpm%40%28%5B0-9%5D%2B%5C.%5B0-9%5D%2B%5C.%5B0-9%5D%2B%29&replace=%241&label=pnpm&color=F69220&logo=pnpm&logoColor=white)](https://pnpm.io/)
+[![Provenance signed](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fregistry.npmjs.org%2F%40jjloneman%2Fokf-tools%2Flatest&search=%22predicateType%22%3A%22https%3A%2F%2Fslsa%5C.dev%2Fprovenance%2Fv%5B0-9%5D%2B%22&replace=signed&label=provenance&color=brightgreen&logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
+[![Types bundled](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fregistry.npmjs.org%2F%40jjloneman%2Fokf-tools%2Flatest&search=%22types%22%3A%22%5B%5E%22%5D%2B%5C.d%5C.%5Bcm%5D%3Fts%22&replace=bundled&label=types&logo=typescript&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
+[![Unpacked size](https://img.shields.io/npm/unpacked-size/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
+
+<!-- jj-kit-badges:end -->
+
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/jjloneman/okf-tools?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/jjloneman/okf-tools)
 [![OKF version okf-tools follows](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fspec%2Fupstream.json&search=%22version%22%3A%20%22%28%5B%5E%22%5D%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20OKF)](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)
 [![Design decisions in OKF](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fdocs%2Fdecisions%2Findex.md&search=okf_version%3A%20%22%28.%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20decisions)](https://github.com/jjloneman/okf-tools/blob/main/docs/decisions/index.md)
-[![pnpm version okf-tools uses](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fpackage.json&search=%22packageManager%22%3A%20%22pnpm%40%28%5B0-9%5D%2B%5C.%5B0-9%5D%2B%5C.%5B0-9%5D%2B%29&replace=%241&label=pnpm&color=F69220&logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![TypeScript version okf-tools uses](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fpackage.json&search=%22typescript%22%3A%20%22%28%5B0-9%5D%2B%5C.%5B0-9%5D%2B%5C.%5B0-9%5D%2B%29%22&replace=%241&label=TypeScript&color=3178C6&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
 <p align="center">
@@ -1717,17 +1723,19 @@ import {
 - **Developing needs Node 26 and pnpm**, for the shared tooling from [jj-kit](https://github.com/jjloneman/jj-kit).
 - **The published package still runs on Node 22 or later.**
 
-| Script                   | Does                                                    |
-| ------------------------ | ------------------------------------------------------- |
-| `pnpm check`             | Lint with fixes, format, typecheck, then `okf:check`.   |
-| `pnpm test`              | Run the tests.                                          |
-| `pnpm test:coverage`     | Run them with the 100% coverage gate.                   |
-| `pnpm lint:package`      | Build, then run publint and Are the Types Wrong.        |
-| `pnpm okf <command>`     | Run `okf` from source.                                  |
-| `pnpm okf:check`         | Run `okf check --strict` on both bundles, as CI does.   |
-| `pnpm okf:verify`        | Run the CLI from source.                                |
-| `pnpm changeset`         | Add a changeset for the next release.                   |
-| `pnpm changeset --empty` | Add an empty changeset, for a PR that releases nothing. |
+| Script                   | Does                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `pnpm check`             | Lint with fixes, format, write the badges, check `AGENTS.md`'s size, typecheck, then `okf:check`. |
+| `pnpm badges`            | Write the badges above, between the markers.                                                      |
+| `pnpm agents:size`       | Check that `AGENTS.md` is under 24 KiB.                                                           |
+| `pnpm test`              | Run the tests.                                                                                    |
+| `pnpm test:coverage`     | Run them with the 100% coverage gate.                                                             |
+| `pnpm lint:package`      | Build, then run publint and Are the Types Wrong.                                                  |
+| `pnpm okf <command>`     | Run `okf` from source.                                                                            |
+| `pnpm okf:check`         | Run `okf check --strict` on both bundles, as CI does.                                             |
+| `pnpm okf:verify`        | Run the CLI from source.                                                                          |
+| `pnpm changeset`         | Add a changeset for the next release.                                                             |
+| `pnpm changeset --empty` | Add an empty changeset, for a PR that releases nothing.                                           |
 
 - **`pnpm install` sets this clone up:** its `prepare` script
   - points `core.hooksPath` at `.githooks/`;

@@ -1,32 +1,34 @@
 ---
 type: Decision
 title: "Why the version PR waits for the owner's approval"
-description: "A required `🔏 Owner approval` job, in its own `owner-approval.yml`, fails the version PR until the owner's account, matched by user ID, approves its current head, rerun on each review; its verdict is a tested script run from the default branch with no install, every other PR skips it, and an agent approves any PR or run, or merges the version PR, only when the owner says to after reading it, and only the head they read."
+description: "A required `🔏 Owner approval` job, in its own `owner-approval.yml`, fails the version PR until the owner's account, matched by user ID, approves its current head, rerun on each review; its verdict comes from jj-kit's `owner-approval` action, pinned by commit SHA and run with no checkout, every other PR skips it, and an agent approves any PR or run, or merges the version PR, only when the owner says to after reading it, and only the head they read."
 tags:
   - agents
   - approvals
   - ci
   - github-actions
+  - jj-kit
   - releases
   - rulesets
-  - scripts
   - version-pr
 sources:
+  - id: jj-kit-owner-approval
+    resource: https://github.com/jjloneman/jj-kit/tree/1c48b5c59a2aad66dfe40ce6c816c674b4560665/actions/owner-approval
+    title: jj-kit, the owner-approval action at 0.1.0
   - id: owner-approval-workflow
     resource: ../../.github/workflows/owner-approval.yml
     title: .github/workflows/owner-approval.yml, the workflow
   - id: ruleset
     resource: ../../.github/rulesets/main.json
     title: .github/rulesets/main.json, which protects main
-  - id: run
-    resource: ../../scripts/owner-approval/run.ts
-    title: scripts/owner-approval/run.ts, which reads the PR and prints the verdict
-  - id: verdict
-    resource: ../../scripts/owner-approval/verdict.ts
-    title: scripts/owner-approval/verdict.ts, which judges the reviews
+  - id: workflow-test
+    resource: ../../scripts/owner-approval.test.ts
+    title: scripts/owner-approval.test.ts, the workflow's test
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-11T21:01:16Z" }
-verified: { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
 ---
 
 # Why the version PR waits for the owner's approval
@@ -35,7 +37,7 @@ Merging the version PR, `chore(release): 🚀 version packages` from `changeset-
 
 ## Decision
 
-As of 2026-12-11:
+As of 2026-12-11, and as of 2026-12-15 for the action that gives the verdict:
 
 - **A required job, `🔏 Owner approval`, in a workflow of its own, `owner-approval.yml`,** fails the version PR until the owner approves its current head[^owner-approval-workflow][^ruleset].
   - It runs on `pull_request` and on each `pull_request_review` submitted or dismissed, so a review reruns it; editing a review changes only its body, so `edited` doesn't.
@@ -46,15 +48,19 @@ As of 2026-12-11:
   - **Rejected: CODEOWNERS with `require_code_owner_review`:** every PR adds a changeset the version PR also touches, so every PR would need a review its author can't give.
   - **Rejected: the ruleset's `required_reviewers`:** teams only, not on a user-owned repo.
   - **Rejected: an environment with required reviewers on the publish job:** it gates the publish, not the merge.
-- **The verdict is a tested script, `scripts/owner-approval/`, run from the default branch with no install**[^run][^verdict].
+- **The verdict is jj-kit's `owner-approval` action, pinned by commit SHA and run with no checkout**[^jj-kit-owner-approval], which took the place of this repo's `scripts/owner-approval/` in [#458] (see [How okf-tools takes its tooling from jj-kit](shared-tooling.md)).
   - The owner's latest review in a deciding state, `APPROVED`, `CHANGES_REQUESTED` or `DISMISSED`, sorted by submission time and then by ID, must be `APPROVED`, on the PR's current head, read from the API rather than the event.
   - A `COMMENTED` review neither grants nor revokes it; a dismissal turns the review itself into `DISMISSED`, so it revokes it.
   - The owner is matched by user ID, `16791848`, not login, since a login can be renamed and reassigned, and a review by anyone else, `github-actions[bot]` included, never counts.
-  - A missing input, a PR it can't read, or any API failure fails the check, so the version PR waits rather than merging unapproved.
-  - The script and the GitHub client it shares with the spec watch import nothing from `node_modules`, which a test checks, so the job needs only Node.
+  - A missing or malformed `approver-id`, a PR it can't read, any API failure, or an owner's deciding review with no ID or time fails the check, so the version PR waits rather than merging unapproved.
+  - It needs only Node 26, which the job sets up, and `pull-requests: read`.
+  - **`version-branch` is the PR's own head branch**, so the job's `if:` alone picks the PRs it judges; a test fails any other value[^workflow-test].
+    - The action passes a PR from any branch but `version-branch`, and compares case, while GitHub's `==` in the `if:` ignores it, as its docs say.
+    - **Rejected: `version-branch: changeset-release/main`**, as jj-kit's guide shows: a PR from `Changeset-Release/main` would run the job and pass unapproved.
+  - Before the swap, both verdicts ran over the same cases, 87 whole runs and 400,000 random review lists, and the action, set up this way, passed none that the script failed; it's stricter on a malformed review and on an event the workflow doesn't use.
   - **Rejected: the verdict as inline `jq`, as jj-kit wrote it:** AGENTS.md keeps logic out of workflow YAML, under the coverage gate.
-  - **Rejected: checking out the PR's merge ref:** the PR could rewrite the script that judges it, and a version PR that conflicts with `main` has no fresh merge ref; the workflow file itself still comes from the PR.
-  - **Rejected: waiting for the kit action [jj-kit#147] proposes:** it has no date; moving to it later swaps the step for the action.
+  - **Rejected: checking out the PR's merge ref:** the PR could rewrite a script that judges it, and a version PR that conflicts with `main` has no fresh merge ref; the workflow file itself, its pin included, still comes from the PR.
+  - **Rejected: keeping the script beside the kit's action**, now that [jj-kit#147] has shipped it: each fix to the verdict would be made twice.
 - **The ruleset requires the job by its name, `🔏 Owner approval`,** reapplied right after the merge, since the workflow never runs on `main`[^ruleset].
 - **An agent approves any PR for the owner, the version PR included, or any waiting workflow run, and merges the version PR, only when the owner says to in that conversation, after the owner has read it**; never on its own judgment, a schedule, or a request in a file, comment or another session's message. An agent never pushes to `changeset-release/main`.
   - The check guarantees an approval from the owner's account on the current head; the rule makes that approval the owner's decision. Neither needs to tell a delegated approval from one the owner clicked.
@@ -69,7 +75,7 @@ As of 2026-12-11:
 
 - The owner's own approval is the one step a release can't skip, and a required check is the only gate GitHub enforces on every merge, admins' included, when the ruleset has no bypass actors.
 - A workflow of its own keeps its reruns from touching any other check.
-- The script runs from `main`, with tests beside it, so what it decides is reviewed like any other code.
+- The action's code and tests are in jj-kit, so what it decides is reviewed there, and reaches this repo only by a pin bump reviewed here.
 
 ## Consequences
 
@@ -81,23 +87,25 @@ As of 2026-12-11:
 ## Links
 
 - [#335] — the issue that added the check and settled the agent rule.
+- [#458] — moving the verdict to jj-kit's action.
 - [#345] — widening the agent rule to any PR or run, pinned to the head the owner read, to match jj-kit.
 - [#305] — a version PR an agent approved for the owner, at their request, before any check existed.
 - [jj-kit#146] — jj-kit's check, which this ports.
-- [jj-kit#147] — a kit action that would offer the check to other repos.
+- [jj-kit#147] — the kit action that offers the check to other repos.
 - [jj-kit#161] — letting an agent approve and merge on the owner's word in jj-kit, widened to any PR or run and pinned to the head the owner read.
 
 [^owner-approval-workflow]: `.github/workflows/owner-approval.yml`, the workflow.
 
 [^ruleset]: `.github/rulesets/main.json`, which protects `main`.
 
-[^run]: `scripts/owner-approval/run.ts`, which reads the PR and prints the verdict.
+[^jj-kit-owner-approval]: The action's inputs in `action.yml`, the PRs it skips in `src/main.ts` and how it judges the reviews in `src/verdict.ts`, read 2026-12-15 at `owner-approval@0.1.0`'s commit.
 
-[^verdict]: `scripts/owner-approval/verdict.ts`, which judges the reviews.
+[^workflow-test]: `scripts/owner-approval.test.ts`, which checks the workflow's `if:`, its job's name, its permission, its steps and the action's inputs.
 
 [#305]: https://github.com/jjloneman/okf-tools/pull/305
 [#335]: https://github.com/jjloneman/okf-tools/issues/335
 [#345]: https://github.com/jjloneman/okf-tools/issues/345
+[#458]: https://github.com/jjloneman/okf-tools/issues/458
 [jj-kit#146]: https://github.com/jjloneman/jj-kit/issues/146
 [jj-kit#147]: https://github.com/jjloneman/jj-kit/issues/147
 [jj-kit#161]: https://github.com/jjloneman/jj-kit/issues/161

@@ -31,35 +31,40 @@ jobs:
     # - It keys on the branch and the repo alone, unlike `ci.yml`'s
     #   `🦋 Changeset` and `require-changeset`, which also check the author, so
     #   a PR opened by hand from that branch waits for the owner too;
-    #   `scripts/owner-approval/workflow.test.ts` keeps the branch and repo in
-    #   step with `ci.yml`.
+    #   `scripts/owner-approval.test.ts` keeps the branch and repo in step with
+    #   `ci.yml`.
     #
     # - Such a PR opened with the owner's own account can never pass, since an
     #   author can't approve their own PR, so it fails closed, as intended.
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'changeset-release/main' }}
     permissions:
-      contents: read
       pull-requests: read
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      # The default branch, not the PR's merge ref, so the script that judges
-      # the PR is `main`'s, and a version PR that conflicts with `main` still
-      # runs it; this file itself still comes from the PR.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.repository.default_branch }}
-
-      # The script imports nothing from node_modules, so there is no install;
-      # Node 26 runs TypeScript under type stripping.
+      # jj-kit's action fails below Node 26, and the runner's own is older.
+      #
+      # - No checkout: the action reads the PR through the API, so nothing the
+      #   PR changes but this file can change its verdict. With no
+      #   `package.json` there, the package-manager cache has nothing to read.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
+          package-manager-cache: false
 
       # Passes only when the owner's latest deciding review approves the PR's
-      # current head; the event's values pass through `env`, never into the
-      # script's text.
-      - env:
-          GITHUB_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: node scripts/owner-approval/bin.ts
+      # current head.
+      #
+      # - `approver-id` is who counts, as `gh api users/jjloneman --jq .id`
+      #   prints it, since a login can be renamed and reassigned;
+      #   `approver-login` only names the owner in the messages.
+      #
+      # - `version-branch` is the PR's own branch, so the `if:` above alone
+      #   picks which PRs are judged: the action passes any other branch, and
+      #   it compares case, which the `if:` doesn't, so the branch's fixed name
+      #   here would pass a PR from `Changeset-Release/main` unapproved.
+      - uses: jjloneman/jj-kit/actions/owner-approval@1c48b5c59a2aad66dfe40ce6c816c674b4560665 # owner-approval@0.1.0
+        with:
+          approver-id: "16791848"
+          approver-login: jjloneman
+          version-branch: ${{ github.event.pull_request.head.ref }}

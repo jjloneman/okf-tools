@@ -209,21 +209,27 @@ importers:
       '@changesets/config':
         specifier: 4.0.1
         version: 4.0.1
+      '@jjloneman/jj-kit-agents-size':
+        specifier: 0.1.0
+        version: 0.1.0
       '@jjloneman/jj-kit-changesets-changelog':
-        specifier: 0.1.2
-        version: 0.1.2(@changesets/cli@3.0.3)
+        specifier: 0.1.3
+        version: 0.1.3(@changesets/cli@3.0.3)
       '@jjloneman/jj-kit-eslint-config':
         specifier: 0.4.0
         version: 0.4.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)
       '@jjloneman/jj-kit-git-hooks':
-        specifier: 0.1.1
-        version: 0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)
+        specifier: 0.1.2
+        version: 0.1.2(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)
       '@jjloneman/jj-kit-prettier-config':
-        specifier: 0.1.1
-        version: 0.1.1(prettier@3.9.10)
+        specifier: 0.1.2
+        version: 0.1.2(prettier@3.9.10)
+      '@jjloneman/jj-kit-readme-badges':
+        specifier: 0.1.0
+        version: 0.1.0
       '@jjloneman/jj-kit-tsconfig':
-        specifier: 0.1.1
-        version: 0.1.1(@types/node@22.20.5)(typescript@6.0.3)
+        specifier: 0.1.2
+        version: 0.1.2(@types/node@22.20.5)(typescript@6.0.3)
       '@types/luxon':
         specifier: 3.7.6
         version: 3.7.6
@@ -524,8 +530,13 @@ packages:
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
-  '@jjloneman/jj-kit-changesets-changelog@0.1.2':
-    resolution: {integrity: sha512-qsaYX7WyVUhVrmV73kNyOkcdCirRNH7+NVzJAz+Vg0wTYfw4ddD2i0aRXfB5flO7b/si8lcfa4TQFAUYmAkvTQ==}
+  '@jjloneman/jj-kit-agents-size@0.1.0':
+    resolution: {integrity: sha512-AYmFXa9zsBF0A/s1o0UnLwiePLKgxrctHa1XKjFsek6jXis2cRYx0mZIXVT+0iksHc0rH99h4txJVu5kzuG8cQ==}
+    engines: {node: '>=26'}
+    hasBin: true
+
+  '@jjloneman/jj-kit-changesets-changelog@0.1.3':
+    resolution: {integrity: sha512-E7SXuN6zqgDSzKjNfn4VpKvrFAJZyzCjitWFux7Yy2nRMneVGs5luVf5wkrOxTCeUdXC2J4qrbe1UBlLeZJy+Q==}
     engines: {node: '>=26'}
     peerDependencies:
       '@changesets/cli': ^3.0.0
@@ -556,8 +567,8 @@ packages:
       eslint-plugin-yml:
         optional: true
 
-  '@jjloneman/jj-kit-git-hooks@0.1.1':
-    resolution: {integrity: sha512-UBp04tkdcko+04TuPJ1Q1IAkqQiaMt/J1YZDvG/fwkADAyki+kv9BGKo0rQx1G5CgIjpqiaRsbzHlZYcva0fug==}
+  '@jjloneman/jj-kit-git-hooks@0.1.2':
+    resolution: {integrity: sha512-s+t3TIkHweYHmQdwz9E6EaEgyfGw2nVygq0b8BmmkSMsSNfZoH0Rs9CNqubzGE3jJKZ3dgb/vJSrTpOCvEfOWA==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
@@ -567,14 +578,19 @@ packages:
       eslint:
         optional: true
 
-  '@jjloneman/jj-kit-prettier-config@0.1.1':
-    resolution: {integrity: sha512-7xjYiQCi6xAhdn6n5citUrwa2RnEmPmUbh9FhS8cK1F+t2KI4QnG9zfF8LVUf2nM4ZhMPCJvXgF01Sbvzih4Gg==}
+  '@jjloneman/jj-kit-prettier-config@0.1.2':
+    resolution: {integrity: sha512-Q+A5Au8+6NHgQUXLPvsAaNn0+/8tl7lBuxHUxKtpXtodnTMW0TeX/vGHOMnhC//UAfk2cDEJpDD/LUQAGvgfUw==}
     engines: {node: '>=26'}
     peerDependencies:
       prettier: ^3.6.0
 
-  '@jjloneman/jj-kit-tsconfig@0.1.1':
-    resolution: {integrity: sha512-9W5y7wiC4mxCSBcS0XxL0BMFel7J0oh5iYQ1BqpdpRXO2XUstvPwdx1TwcFuu9jOnNLkADsQ/S4yHG8JmL0p8g==}
+  '@jjloneman/jj-kit-readme-badges@0.1.0':
+    resolution: {integrity: sha512-JcV3EHEeTR/gBoj94RcOK3Ao3DuZZvq8Mlcq3PydBs5qMEO7pNM1Q77Ij13WqgutfHVp9ZB2i9B8sfa0cGZzwg==}
+    engines: {node: '>=26'}
+    hasBin: true
+
+  '@jjloneman/jj-kit-tsconfig@0.1.2':
+    resolution: {integrity: sha512-QKYlsIMPA/LHWuyd9JG874hbrM/VfA2TAah+F6jtF9UoSqzykrnhOrF8BopMXJDzSxavrfciOyZiwkpC7Q4mJw==}
     engines: {node: '>=26'}
     peerDependencies:
       '@types/node': '*'
@@ -2640,7 +2656,9 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
-  '@jjloneman/jj-kit-changesets-changelog@0.1.2(@changesets/cli@3.0.3)':
+  '@jjloneman/jj-kit-agents-size@0.1.0': {}
+
+  '@jjloneman/jj-kit-changesets-changelog@0.1.3(@changesets/cli@3.0.3)':
     dependencies:
       '@changesets/cli': 3.0.3
 
@@ -2675,19 +2693,21 @@ snapshots:
       eslint-plugin-perfectionist: 5.14.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       eslint-plugin-yml: 3.10.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
 
-  '@jjloneman/jj-kit-git-hooks@0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)':
+  '@jjloneman/jj-kit-git-hooks@0.1.2(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)':
     dependencies:
       prettier: 3.9.10
     optionalDependencies:
       eslint: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
 
-  '@jjloneman/jj-kit-prettier-config@0.1.1(prettier@3.9.10)':
+  '@jjloneman/jj-kit-prettier-config@0.1.2(prettier@3.9.10)':
     dependencies:
       prettier: 3.9.10
       prettier-plugin-sh: 0.20.2(prettier@3.9.10)
       sh-syntax: 0.7.0
 
-  '@jjloneman/jj-kit-tsconfig@0.1.1(@types/node@22.20.5)(typescript@6.0.3)':
+  '@jjloneman/jj-kit-readme-badges@0.1.0': {}
+
+  '@jjloneman/jj-kit-tsconfig@0.1.2(@types/node@22.20.5)(typescript@6.0.3)':
     dependencies:
       typescript: 6.0.3
     optionalDependencies:

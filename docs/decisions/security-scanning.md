@@ -45,10 +45,11 @@ sources:
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:36:45Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
 ---
 
 # How okf-tools scans its own security
@@ -73,7 +74,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
   - jj-kit's first run on `main`, on 2026-12-11, published with `branch_protection_rule: {}` and `cache-mode: none`, so the publish API accepts both.
   - **Rejected: keeping this repo's own copy**, which takes each fix and each action bump once more here, when a pin bump brings both.
 - **The call is pinned by full commit SHA with its tag in a comment**, as every okf-tools pin is (see [How okf-tools pins its actions]); the called workflow's own actions are exact tags, which jj-kit's `actions.lock` pins for every caller, as that workflow says[^jj-kit-scorecard].
-  - okf-tools is the first repo outside jj-kit to call it, so whether a run here uses that lockfile is unchecked until the first run on `main`, which [#443] records.
+  - okf-tools is the first repo outside jj-kit to call it, and a run here uses that lockfile: [the first run on `main`](https://github.com/jjloneman/okf-tools/actions/runs/49476289982), on 2026-12-15, logged "Using locked action versions from the workflow's lockfile" and each action's commit ([#443]).
   - **The action's Docker image is pinned by tag, not digest:** its `action.yaml` names `docker://ghcr.io/ossf/scorecard-action:v2.6.0`, so neither the SHA nor the lockfile pins the image it runs.
     - It runs with `id-token: write` and `security-events: write`, accepted since that token can't publish to npm, where only `release.yml` is the trusted publisher, and the job has no `contents` write; the risk left is a forged Scorecard result or a false Security tab entry.
 - **The called workflow publishes its results** (`publish_results: true`), which the badge needs, with `fail_on_publish_error: true`, so a rejected publish fails the run instead of only warning; a network error or a 5xx still only warns[^scorecard-action].
@@ -81,7 +82,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
     - It checks the workflow file that holds the job, jj-kit's, not the caller[^scorecard-verifier].
   - **Rejected: `publish_results: false`**, which keeps the Security tab's findings but loses the badge and the public result.
   - **Rejected: a `workflow_dispatch` trigger** for a run on demand, which the action marks experimental; the push of a merge to `main` starts a run anyway.
-- **The README shows its score** through shields.io's `ossf-scorecard` route, after the coverage badge, linking to Scorecard's viewer.
+- **The README shows its score** through shields.io's `ossf-scorecard` route, first in the row kept by hand below the one jj-kit's `jj-kit-readme-badges` writes (see [How okf-tools takes its tooling from jj-kit](shared-tooling.md)), linking to Scorecard's viewer.
   - It has no logo, since Simple Icons has none for OpenSSF.
   - It reads "invalid repo path" until the first run on `main` publishes.
   - **Rejected: `api.scorecard.dev`'s own badge**, the action's README snippet, which shows the same score in a look unlike the rest of the row, all shields.io.

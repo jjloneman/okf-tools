@@ -41,7 +41,7 @@ jobs:
 
       # Fails when the PR adds no changeset; one that releases nothing adds
       # `pnpm changeset --empty`. Skips a Renovate PR that ships nothing.
-      - uses: jjloneman/jj-kit/actions/require-changeset@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # require-changeset@0.2.0
+      - uses: jjloneman/jj-kit/actions/require-changeset@d1066d7f9cbe06b0eacd9bebcee9fed941403251 # require-changeset@0.3.0
 
   lint:
     name: 🧹 Lint & format
@@ -61,6 +61,13 @@ jobs:
 
       # After ESLint, so the richer error surfaces first when both fail.
       - run: pnpm format:check
+
+      # Fails when the README's badge row isn't what package.json gives;
+      # `pnpm badges` rewrites it.
+      - run: pnpm badges:check
+
+      # Fails when AGENTS.md reaches 24 KiB, with any nested one on its path.
+      - run: pnpm agents:size
 
   okf:
     name: 📚 Decision records

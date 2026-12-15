@@ -1,8 +1,10 @@
 ---
 type: Decision
 title: "How okf-tools takes its tooling from jj-kit"
-description: "okf-tools' lint, format, tsconfig, git hooks, changelog formatter and CI setup, changeset check, release and Scorecard workflow come from the owner's shared jj-kit, as exact-pinned packages and SHA-pinned actions and workflow calls, keeping only what this repo needs beyond them; developing needs Node 26, while the published package and its Node 22 test job stay on Node 22."
+description: "okf-tools' lint, format, tsconfig, git hooks, changelog formatter, README badges and `AGENTS.md` size check, and its CI setup, changeset check, release, owner approval and Scorecard workflow, come from the owner's shared jj-kit, as exact-pinned packages and SHA-pinned actions and workflow calls, keeping only what this repo needs beyond them; developing needs Node 26, while the published package and its Node 22 test job stay on Node 22."
 tags:
+  - agent-docs
+  - approvals
   - changelog
   - changesets
   - ci
@@ -14,6 +16,7 @@ tags:
   - jj-kit
   - node
   - prettier
+  - readme
   - releases
   - testing
   - typescript
@@ -28,8 +31,11 @@ sources:
     resource: ../../eslint.config.ts
     title: eslint.config.ts, the lint config
   - id: jj-kit-consuming
-    resource: https://github.com/jjloneman/jj-kit/blob/90478f63c3309f8be8e9f3b1c6b8637c679b2368/docs/references/consuming.md
+    resource: https://github.com/jjloneman/jj-kit/blob/57b7f6e61b54b2e6e5ebd257d3a51cf9b9955b10/docs/references/consuming.md
     title: jj-kit, consuming the kit
+  - id: owner-approval-workflow
+    resource: ../../.github/workflows/owner-approval.yml
+    title: .github/workflows/owner-approval.yml, the caller of jj-kit's owner-approval action
   - id: pnpm-workspace
     resource: ../../pnpm-workspace.yaml
     title: pnpm-workspace.yaml, the install settings
@@ -52,10 +58,11 @@ sources:
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:43:50Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
 ---
 
 # How okf-tools takes its tooling from jj-kit
@@ -64,7 +71,7 @@ okf-tools kept its own ESLint and Prettier configs, tsconfig, git hooks, changel
 
 ## Decision
 
-As of 2026-12-10, from the configs, hooks and workflows this record cites, following jj-kit's consumer guide[^jj-kit-consuming], and as of 2026-12-15 for `@jjloneman/jj-kit-eslint-config` 0.4.0 and `scorecard.yml`:
+As of 2026-12-10, from the configs, hooks and workflows this record cites, following jj-kit's consumer guide[^jj-kit-consuming], and as of 2026-12-15 for `@jjloneman/jj-kit-eslint-config` 0.4.0, `scorecard.yml` and what [#458] took: the size check, the badges and the owner approval:
 
 - **Each piece comes from a jj-kit package, pinned exactly as a dev dependency:**
   - `eslint.config.ts` is `createConfig({ tsconfigRootDir, vitest: true })` from `@jjloneman/jj-kit-eslint-config`[^eslint-config], which brings the plugins, `no-dotted-jsdoc-param` among them, that this repo listed itself;
@@ -73,13 +80,19 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
   - `prettier.config.ts` re-exports `@jjloneman/jj-kit-prettier-config`[^prettier-config];
   - `tsconfig.json` extends `@jjloneman/jj-kit-tsconfig`'s `lib.json`, then `node.json`[^tsconfig], since the package is published and `pnpm okf:verify` also runs `src/bin.ts` under Node's type stripping, which needs `.ts` imports;
   - each git hook is one line, `jj-kit-pre-commit`[^pre-commit] and `jj-kit-pre-push`[^pre-push], from `@jjloneman/jj-kit-git-hooks`;
-  - changelog lines come from `@jjloneman/jj-kit-changesets-changelog`, named in `.changeset/config.json`[^changeset-config], a port of the `scripts/changelog.ts` it replaced.
+  - changelog lines come from `@jjloneman/jj-kit-changesets-changelog`, named in `.changeset/config.json`[^changeset-config], a port of the `scripts/changelog.ts` it replaced;
+  - `pnpm agents:size` runs `jj-kit-agents-size` from `@jjloneman/jj-kit-agents-size`, in place of a test of this repo's own (see [How AGENTS.md stays under 24 KiB](agent-docs.md));
+  - `pnpm badges` runs `jj-kit-readme-badges` from `@jjloneman/jj-kit-readme-badges`, which writes the README's badge row between its markers from `package.json`, and `pnpm badges:check` fails a stale one in CI's `🧹 Lint & format` job[^ci-workflow].
+    - `package.json`'s `jj-kit.badges` sets `coverage: 100` and `pnpm: true`, for the two badges the package row makes only when asked.
+    - Four badges that row doesn't make stay by hand in a second row, below the markers: OpenSSF Scorecard, the spec version, the decisions bundle and TypeScript.
+    - **Rejected:** its `okf` setting in place of the hand-kept decisions badge, since it's labeled `📚 OKF`, as the spec version's badge already is.
   - **Rejected:** `tsconfig.json` extending `lib.json` alone, which needs relative imports to name the emitted `.js`.
 - **Each CI step comes from a jj-kit action, pinned by commit SHA** (see [How okf-tools pins its actions](action-pins.md)):
   - `setup` in every `ci.yml` and `release.yml` job with its own steps that installs[^ci-workflow][^release-workflow], in place of `.github/actions/setup`; `okf-check.yml` still sets up its own, since it runs in its callers' checkouts;
   - `require-changeset` in the `🦋 Changeset` job, which also skips a Renovate PR that ships nothing; the job keeps its own `if:` that skips the version PR before any checkout;
   - `pack-release`, in a `📦 Plan and pack` job with `contents: read` alone, then `version-or-release`, in the `🦋 Version PR or publish` job that holds the write access and the OIDC token, in place of `changesets/action` and a `gh pr edit` step[^release-workflow].
     - Both pass `cache: false` to `setup`, and the release job keeps the whole install, not `install: root`, since the Changesets CLI and the changelog formatter `version-or-release` runs are dev dependencies.
+  - `owner-approval` in the `🔏 Owner approval` job[^owner-approval-workflow], in place of `scripts/owner-approval/` (see [Why the version PR waits for the owner's approval](version-pr-owner-approval.md)).
   - The `release` script, which ran `changeset publish` on a local build, is gone with the step that called it.
   - Every job keeps its name, so the ruleset's required checks are unchanged.
 - **The Scorecard job comes from a jj-kit reusable workflow**, which `scorecard.yml` calls by commit SHA[^scorecard-workflow] (see [How okf-tools scans its own security](security-scanning.md)).
@@ -88,6 +101,11 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
   - `lib` and `target` at `ES2022` in `tsconfig.json`, for the `engines.node` floor of 22, below the kit's `es2025`[^tsconfig];
   - the `eslint-plugin-tsdoc>@typescript-eslint/utils` override in `pnpm-workspace.yaml`, since pnpm reads overrides only from the root project[^pnpm-workspace];
   - `package.json`'s `okf` block, `engines`, `files`, `imports` and `publishConfig`, and `.changeset/config.json`'s `access: "public"`[^changeset-config].
+- **What jj-kit offers that this repo doesn't take**, as of 2026-12-15:
+  - its Renovate presets, which wait for Renovate itself ([#68]);
+  - the workflow lockfile, with its Renovate preset and `jj-kit/pinned-uses`' `lockfile` option, which [How okf-tools pins its actions](action-pins.md) rejects;
+  - `jj-kit-pre-push --test`, since CI runs the suite and the hook only typechecks;
+  - the Prettier zsh config, the bundler tsconfig and the ESLint options for TSX, extra JSONC files and module sorting, which have no files here to apply to.
 - **The owner's own packages skip the 7-day release-age floor**, by `minimumReleaseAgeExclude: ["@jjloneman/*"]`[^pnpm-workspace], so a kit fix is usable the day it ships; their own dependencies still wait.
 - **Developing needs Node 26, the kit's floor**, which `devEngines` enforces with an error; `engines` stays `>=22`.
   - The `🧪 Tests (Node 22)` job installs on Node 26 with `setup`, then puts Node 22 on `PATH` with `actions/setup-node` and runs Vitest's own binary with `node`, never through pnpm, which would check `devEngines` again[^ci-workflow].
@@ -114,8 +132,10 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 
 - [#69] — the issue that moved this repo onto jj-kit.
 - [#324] — the jj-kit bump that dropped the two disable comments.
+- [#68] — Renovate for this repo, which would take the kit's presets.
 - [#418] — adopting the header-comment rule.
 - [#443] — the Scorecard workflow, and the lint bump its pin needed.
+- [#458] — the size check, the badges, the owner approval and the version bumps.
 - [jj-kit#122] — `jj-kit/pinned-uses` accepting the kit's own pin comment.
 - [jj-kit#136] — the kit's `lines-around-comment` fix that stops it fighting Prettier over a union member's doc comment.
 
@@ -137,13 +157,17 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 
 [^release-workflow]: `.github/workflows/release.yml`, the release workflow.
 
+[^owner-approval-workflow]: `.github/workflows/owner-approval.yml`, the caller of jj-kit's `owner-approval` action.
+
 [^scorecard-workflow]: `.github/workflows/scorecard.yml`, the caller of jj-kit's Scorecard workflow.
 
 [^pnpm-workspace]: `pnpm-workspace.yaml`, the install settings.
 
+[#68]: https://github.com/jjloneman/okf-tools/issues/68
 [#69]: https://github.com/jjloneman/okf-tools/issues/69
 [#324]: https://github.com/jjloneman/okf-tools/issues/324
 [#418]: https://github.com/jjloneman/okf-tools/issues/418
 [#443]: https://github.com/jjloneman/okf-tools/issues/443
+[#458]: https://github.com/jjloneman/okf-tools/issues/458
 [jj-kit#122]: https://github.com/jjloneman/jj-kit/issues/122
 [jj-kit#136]: https://github.com/jjloneman/jj-kit/pull/136
