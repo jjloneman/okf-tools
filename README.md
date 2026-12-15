@@ -871,7 +871,7 @@ pnpm okf format
 - **A record whose body changed since the base branch under a sign-off from before the change that still counts is an error** (`T006`), as when `generated.at` wasn't re-stamped.
   - A trivial edit isn't a change, since OKF v0.3 §5.2 keeps `generated.at` for one: formatting, whitespace, or link repair.
     - The two bodies are compared after dropping, outside code, each inline link's or image's target, each link reference definition that starts a block, apart from its title, the brackets around link text, emphasis delimiters, escapes, bullet markers, blockquote markers, and the spaces around a table's pipes, and reading setext headings as `#` ones, every thematic break and table rule alike, and every run of whitespace as one space.
-    - Fenced and indented code keep each line, blank ones included, and its indentation, apart from trailing whitespace and, for indented code, its list item's indentation; inline code keeps every character but its whitespace.
+    - Fenced and indented code keep each line, blank ones included, and its indentation, apart from trailing whitespace, its container's indentation or `>`, and, for a fence, the fence's own indentation; inline code keeps every character but its whitespace.
     - Blocks are read as CommonMark reads them, so a line that only looks like a link reference definition inside a paragraph is text, which `okf mv` and `okf migrate` leave alone too.
     - So a re-wrap, `okf format`'s issue links, and `okf mv`'s and `okf migrate`'s link rewrites pass, while any other word, a heading's level, a footnote, a link's title or an autolink's URL counts.
     - It can't tell a link repaired from one pointed at another file, so both pass.
@@ -1361,7 +1361,7 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 - **`issue-links` judges a link by its target**, whatever its text: `url` then the number, such as `https://github.com/<owner>/<repo>/issues/` then `12`.
   - Under a `url` ending in `issues/`, the same number under `pull/` counts too, since GitHub redirects between them.
   - It reports each issue once, at its first mention.
-  - A `#N` inside a link's text, a reference-style link's only when the record defines its label, in code, right after a letter, a digit, a `/`, a `#` or `&`, as in `owner/repo#12`, or followed by a letter, a digit, or a `-` and one of those, isn't one.
+  - A `#N` inside a link's text, a reference-style link's only when the record defines its label, in code, fenced or indented, on a line inside a paragraph that only looks like a link reference definition, right after a letter, a digit, a `/`, a `#` or `&`, as in `owner/repo#12`, or followed by a letter, a digit, or a `-` and one of those, isn't one.
   - An autolink, `<url>`, counts as a link.
   - `okf check --fix` links it reference-style: `#12` becomes `[#12]`, with `[#12]: <url>12` at the end of the record.
   - A `## Links` line on what the issue settled is still yours to write.

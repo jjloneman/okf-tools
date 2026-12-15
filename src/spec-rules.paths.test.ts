@@ -112,6 +112,35 @@ describe("W115 link-target", () => {
       files: { "kb/a.md": `${concept([])}\n[^1]: missing.md\n` },
     },
     {
+      description: "indented code",
+      expected: [],
+      files: { "kb/a.md": `${concept([])}\n    [x](missing.md)\n` },
+    },
+    {
+      description: "a definition-shaped line inside a paragraph",
+      expected: [],
+      files: { "kb/a.md": `${concept([])}\nText\n[y]: missing.md\n` },
+    },
+    {
+      description: "a fence four columns into a list item",
+      expected: [],
+      files: {
+        "kb/a.md": `${concept([])}\n- a\n\n    \`\`\`\n    [z](missing.md)\n    \`\`\`\n`,
+      },
+    },
+    {
+      description: "quoted code, fenced and indented",
+      expected: [],
+      files: {
+        "kb/a.md": `${concept([])}\n> \`\`\`\n> [q](missing.md)\n> \`\`\`\n\n>     [r](missing.md)\n`,
+      },
+    },
+    {
+      description: "a quoted link outside code",
+      expected: ["kb/a.md:9"],
+      files: { "kb/a.md": `${concept([])}\n> [q](missing.md)\n` },
+    },
+    {
       description: "angle brackets around a missing path with a space",
       expected: ["kb/a.md:9"],
       files: { "kb/a.md": `${concept([])}\n[B](<b two.md>)\n` },

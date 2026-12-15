@@ -6,10 +6,10 @@
  * - Masking keeps every offset, so a position found in a masked line is the
  *   same position in the text as written.
  */
-import { findBodyStart, maskCode, splitLines } from "./markdown.ts";
-
-/** What a line's HTML leaves open past it: a comment or a tag, or nothing. */
-export type HtmlOpen = "comment" | "tag" | undefined;
+import { readBlockLines } from "./markdown-blocks.ts";
+import { maskCode } from "./markdown-code.ts";
+import { type HtmlOpen, readHtmlBlockStart } from "./markdown-leaves.ts";
+import { findBodyStart, splitLines } from "./markdown.ts";
 
 /** A line of a record's body, with what Markdown reads of it. */
 export type MarkdownLine = {
@@ -46,50 +46,21 @@ export type MarkdownLine = {
 
   /** The line as written. @example "See <b>#12</b>." */
   raw: string;
+
+  /**
+   * Whether a link reference definition starts on it, which one inside a
+   * paragraph can't (§4.7).
+   *
+   * @example false
+   */
+  startsDefinition: boolean;
 };
-
-/** CommonMark's HTML block tag names, as regex alternatives. */
-const HTML_BLOCK_TAGS = [
-  String.raw`address|article|aside|blockquote|body|center|details|dd|dialog`,
-  String.raw`div|dl|dt|figcaption|figure|footer|form|h[1-6]|header|hr|html`,
-  String.raw`li|main|nav|ol|p|pre|script|section|style|summary|table|tbody`,
-  String.raw`td|textarea|tfoot|th|thead|tr|ul`,
-].join("|");
-
-/**
- * A line that opens an HTML block, inside which Markdown isn't read: one of
- * CommonMark's block tags, or a whole line of one tag.
- */
-const HTML_BLOCK_START = new RegExp(
-  String.raw`^ {0,3}(?:` +
-    [
-      String.raw`<\/?(?:${HTML_BLOCK_TAGS})(?=[\s/>]|$)`,
-      String.raw`<\/?[a-z][\da-z-]*(?:\s[^<>]*)?\/?>\s*$`,
-    ].join("|") +
-    String.raw`)`,
-  "iu"
-);
-
-/** A line that opens an HTML comment block, which ends at its `-->`. */
-const HTML_COMMENT_START = /^ {0,3}<!--/u;
 
 /** An HTML tag, not an autolink, closed on its line. */
 const HTML_TAG = /<\/?[a-z][\da-z-]*(?=[\s/>])[^<>]*>/giu;
 
 /** An HTML tag left open at the end of its line, which may run on past it. */
 const OPEN_TAG = /<\/?[a-z][\da-z-]*(?:\s[^<>]*)?$/iu;
-
-/**
- * Say which HTML block a line opens, as CommonMark reads one: a comment,
- * which ends at its `-->`, a tag's, which ends at a blank line, or none.
- */
-export function readHtmlBlockStart(content: string): HtmlOpen {
-  if (HTML_COMMENT_START.test(content)) {
-    return "comment";
-  }
-
-  return HTML_BLOCK_START.test(content) ? "tag" : undefined;
-}
 
 /**
  * Read a body's lines, each with code, HTML tags and HTML comments blanked
@@ -107,50 +78,49 @@ export function readHtmlBlockStart(content: string): HtmlOpen {
 export function readMarkdownLines(text: string): MarkdownLine[] {
   const bodyStart = findBodyStart(text);
   const firstLine = text.slice(0, bodyStart).split("\n").length;
+  const body = text.slice(bodyStart);
+  const blocks = readBlockLines(body);
   let block: "blank" | "comment" | undefined;
   let open: HtmlOpen;
   let offset = bodyStart;
 
-  return splitLines(maskCode(text.slice(bodyStart))).map(
-    ({ content, ending }, index) => {
-      const start = offset;
-      const isBlank = content.trim() === "";
+  return splitLines(maskCode(body)).map(({ content, ending }, index) => {
+    const start = offset;
+    const isBlank = content.trim() === "";
 
-      offset += content.length + ending.length;
+    offset += content.length + ending.length;
 
-      if (isBlank) {
-        block = block === "comment" ? block : undefined;
-        open = block === "comment" ? open : undefined;
-      }
-
-      if (block === undefined && open === undefined) {
-        if (HTML_COMMENT_START.test(content)) {
-          block = "comment";
-        } else if (HTML_BLOCK_START.test(content)) {
-          block = "blank";
-        }
-      }
-
-      const isInHtmlBlock = block !== undefined;
-      const html = maskHtml({ content, open });
-
-      open = html.open;
-
-      if (block === "comment" && open !== "comment") {
-        block = undefined;
-      }
-
-      return {
-        inline: html.masked,
-        isBlank,
-        isInHtmlBlock,
-        isInOpenTag: html.isInOpenTag,
-        line: firstLine + index,
-        offset: start,
-        raw: text.slice(start, start + content.length),
-      };
+    if (isBlank) {
+      block = block === "comment" ? block : undefined;
+      open = block === "comment" ? open : undefined;
     }
-  );
+
+    if (block === undefined && open === undefined) {
+      const starts = readHtmlBlockStart(content);
+
+      block = starts === "tag" ? "blank" : starts;
+    }
+
+    const isInHtmlBlock = block !== undefined;
+    const html = maskHtml({ content, open });
+
+    open = html.open;
+
+    if (block === "comment" && open !== "comment") {
+      block = undefined;
+    }
+
+    return {
+      inline: html.masked,
+      isBlank,
+      isInHtmlBlock,
+      isInOpenTag: html.isInOpenTag,
+      line: firstLine + index,
+      offset: start,
+      raw: text.slice(start, start + content.length),
+      startsDefinition: blocks[index]?.definitionLength !== undefined,
+    };
+  });
 }
 
 /**

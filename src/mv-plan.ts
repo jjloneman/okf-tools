@@ -14,12 +14,12 @@ import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { parseFrontmatter } from "./frontmatter/shared.ts";
 import { doesNamePath } from "./index-item.ts";
 import { findLinkedTarget } from "./index-read.ts";
+import { maskCode } from "./markdown-code.ts";
 import {
   decodePath,
   encodePath,
   findBodyStart,
   hasScheme,
-  maskCode,
   splitSuffix,
 } from "./markdown.ts";
 import {

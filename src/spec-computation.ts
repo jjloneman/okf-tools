@@ -15,12 +15,8 @@ import type { CheckRule, RuleHit } from "./check-engine.ts";
 
 import { type CheckedFile, readNodeLine } from "./check-file.ts";
 import { isBlank, readTimestamp } from "./frontmatter/values.ts";
-import {
-  findBodyStart,
-  listFencedLines,
-  listFenceStarts,
-  splitLines,
-} from "./markdown.ts";
+import { listFencedLines, listFenceStarts } from "./markdown-code.ts";
+import { findBodyStart, splitLines } from "./markdown.ts";
 import { type ParsedFile, readListItems, withConcept } from "./spec-readers.ts";
 
 /** An ATX heading, up to three spaces in, with its level and its text. */

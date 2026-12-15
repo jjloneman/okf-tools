@@ -136,6 +136,12 @@ describe("W112 computation-given and W126 computation-one-fence", () => {
       lines: CONTRACT,
     },
     {
+      body: "# Rev\n\n## Computation\n\n- step\n\n    ```sql\n    A\n    ```\n\n> ```\n> B\n> ```\n",
+      description: "a fence in a list item and one in a quote, at the second",
+      expected: { W112: [], W126: ["kb/a.md:17"] },
+      lines: CONTRACT,
+    },
+    {
       body: "# Rev\n\n## Computation\n\n```\nA\n```\n\n```\nB\n```\n",
       description: "two fences and a computation file",
       expected: { W112: ["kb/a.md:6"], W126: [] },
