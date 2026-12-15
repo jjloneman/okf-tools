@@ -14,7 +14,7 @@ import type { BundleContext } from "./run-context.ts";
 import { makeExactProbe } from "./exact-paths.ts";
 import { NO_SIGNER, toIndexRecord } from "./index-command.ts";
 import { doesNamePath } from "./index-item.ts";
-import { syncIndex } from "./index-sync.ts";
+import { type IndexRecord, syncIndex } from "./index-sync.ts";
 import { applyEdits } from "./migrate-edits.ts";
 import { planBodyEdits } from "./mv-plan.ts";
 import { findOwningBundle } from "./repo-paths.ts";
@@ -64,7 +64,8 @@ export function findMoveIndexes(params: {
 
 /**
  * Sync each index a move touches, over the texts the move plans for them,
- * seeing the record at its new path and its old path as gone.
+ * seeing the record at its new path and its old path as gone, or as the
+ * stub's.
  *
  * @returns each index's synced text, by its path, or why one can't be synced:
  * it's a symlink, or a record it lists can't be read.
@@ -103,6 +104,14 @@ export function planMoveIndexes(params: {
   isRecordFile: (filePath: string) => boolean;
 
   /**
+   * The stub the move leaves at the old path, or `undefined` when it leaves
+   * none.
+   *
+   * @example `{ path: "docs/decisions/a.md", title: "A (moved)", … }`
+   */
+  stub: IndexRecord | undefined;
+
+  /**
    * The texts the move plans, by path from the repo root, before the index
    * sync, each index's included; an index with no text here isn't synced.
    *
@@ -113,7 +122,8 @@ export function planMoveIndexes(params: {
   /** Its path after the move. @example "docs/decisions/sub/a.md" */
   to: string;
 }): Outcome<Map<string, string>> {
-  const { context, findIndex, from, indexes, isRecordFile, texts, to } = params;
+  const { context, findIndex, from, indexes, isRecordFile, stub, texts, to } =
+    params;
   const { bundleDirs, excludeGlobs, repoRoot } = context;
   const indexTexts = [...texts].filter(
     ([filePath]) => filePath === indexes.before || filePath === indexes.after
@@ -142,6 +152,7 @@ export function planMoveIndexes(params: {
     return record.path === from ? { ...record, path: to } : record;
   });
   const isOnDisk = makeExactProbe(repoRoot);
+  const withStub = stub === undefined ? records : [...records, stub];
 
   // After the move, no spelling of `from` that names the record is on disk,
   // by the same test `planMoveEdits` rewrites a link to it by.
@@ -176,18 +187,23 @@ export function planMoveIndexes(params: {
      *
      * - Each is rewritten to the new path between the two syncs, so the
      *   second reads it as listing the record, as `okf index` would.
+     *
+     * - A stub joins only the last sync, once no line names the old path
+     *   for the record, so its line is its own.
      */
     const passes =
       indexPath === indexes.before && indexes.before !== indexes.after ? 2 : 1;
     let current = text;
 
     for (let pass = 1; pass <= passes; pass += 1) {
+      const isLast = pass === passes;
       const result = syncIndex({
         bundleDirs,
-        doesExist,
+        doesExist: (filePath) =>
+          (isLast && filePath === stub?.path) || doesExist(filePath),
         findIndex,
         indexPath,
-        records,
+        records: isLast ? withStub : records,
         text: current,
       });
 
@@ -198,24 +214,23 @@ export function planMoveIndexes(params: {
         };
       }
 
-      current =
-        pass < passes
-          ? applyEdits({
-              edits: planBodyEdits({
-                bundleDir: findOwningBundle({
-                  bundleDirs,
-                  filePath: indexPath,
-                }),
+      current = isLast
+        ? result.text
+        : applyEdits({
+            edits: planBodyEdits({
+              bundleDir: findOwningBundle({
+                bundleDirs,
                 filePath: indexPath,
-                from,
-                isRecordFile,
-                shouldKeepRecordLine: false,
-                text: result.text,
-                to,
               }),
+              filePath: indexPath,
+              from,
+              isRecordFile,
+              shouldKeepRecordLine: false,
               text: result.text,
-            })
-          : result.text;
+              to,
+            }),
+            text: result.text,
+          });
     }
 
     synced.set(indexPath, current);

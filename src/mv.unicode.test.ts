@@ -82,7 +82,13 @@ function mv(to: string): number {
 
   return runMv({
     context,
-    options: { bundles: [], from: FROM, isDryRun: false, to },
+    options: {
+      bundles: [],
+      from: FROM,
+      isDryRun: false,
+      shouldStub: false,
+      to,
+    },
   });
 }
 

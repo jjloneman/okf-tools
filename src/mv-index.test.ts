@@ -6,6 +6,7 @@ import { MOVE_FROM } from "#test/records";
 import { DISK_SPELLING, isRoot, record, unwrap, useTestRepo } from "#test/repo";
 
 import type { IndexLister } from "./index-nearest.ts";
+import type { IndexRecord } from "./index-sync.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { makeSameFileProbe } from "./exact-paths.ts";
@@ -53,6 +54,9 @@ function planFor(params: {
   /** Where the record moves from, `MOVE_FROM` by default. @example "a.md" */
   from?: string;
 
+  /** The stub the move leaves, none by default. @example `{ path: … }` */
+  stub?: IndexRecord;
+
   /** The texts the move plans, by path. @example `new Map()` */
   texts?: ReadonlyMap<string, string>;
 
@@ -65,7 +69,12 @@ function planFor(params: {
   /** The sync's outcome. @example `{ isOk: true, value: new Map() }` */
   planned: ReturnType<typeof planMoveIndexes>;
 } {
-  const { from = MOVE_FROM, texts = new Map<string, string>(), to } = params;
+  const {
+    from = MOVE_FROM,
+    stub,
+    texts = new Map<string, string>(),
+    to,
+  } = params;
   const context = makeContext();
   const findIndex = findIndexHeld();
   const indexes = findMoveIndexes({ findIndex, from, to });
@@ -87,6 +96,7 @@ function planFor(params: {
       from,
       indexes,
       isRecordFile: makeSameFileProbe({ filePath: from, repoRoot: repo.root }),
+      stub,
       texts: allTexts,
       to,
     }),
@@ -306,6 +316,7 @@ describe("planMoveIndexes", () => {
       from: MOVE_FROM,
       indexes: findMoveIndexes({ findIndex, from: MOVE_FROM, to }),
       isRecordFile: () => false,
+      stub: undefined,
       texts: new Map(),
       to,
     });
@@ -351,6 +362,50 @@ describe("planMoveIndexes", () => {
         new RegExp(String.raw`${index}${syncFailure}${cause}${record}`, "u")
       ) as unknown,
     });
+  });
+
+  test.each([
+    {
+      description: "the index that lists the record too",
+      expected: new Map([
+        [
+          ROOT_INDEX,
+          "# Decisions\n\n- [A](c.md) - About A.\n- [A (moved)](a.md) - Moved.\n",
+        ],
+      ]),
+      to: "docs/decisions/c.md",
+    },
+    {
+      description: "the old index alone, when the record leaves it",
+      expected: new Map([
+        [ROOT_INDEX, "# Decisions\n\n- [A (moved)](a.md) - Moved.\n\n"],
+        [SUB_INDEX, "# Sub\n\n- [A](a.md) - About A.\n"],
+      ]),
+      to: "docs/decisions/sub/a.md",
+    },
+  ])("lists a stub in $description", ({ expected, to }) => {
+    // Given - an index listing the record, and one in a subfolder
+    repo.write(MOVE_FROM, titled("A"));
+    repo.write(ROOT_INDEX, "# Decisions\n\n- [A](a.md) - About A.\n");
+    repo.write(SUB_INDEX, "# Sub\n");
+
+    // When - planning a move that leaves a stub
+    const { planned } = planFor({
+      stub: {
+        description: "Moved.",
+        path: MOVE_FROM,
+        tags: [],
+        title: "A (moved)",
+      },
+      texts:
+        to === "docs/decisions/c.md"
+          ? new Map([[ROOT_INDEX, "# Decisions\n\n- [A](c.md) - About A.\n"]])
+          : new Map(),
+      to,
+    });
+
+    // Then - each index's line for the record, and the stub's at its old path
+    expect(planned).toStrictEqual({ isOk: true, value: expected });
   });
 
   test("refuses an index whose tag index markers are malformed", () => {

@@ -155,6 +155,7 @@ function mv(
       bundles: [],
       from: MOVE_FROM,
       isDryRun: false,
+      shouldStub: false,
       to: "docs/decisions/sub/a.md",
       ...overrides,
     },

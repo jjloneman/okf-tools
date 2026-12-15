@@ -87,11 +87,14 @@ A git merge driver for records, which git runs, writing the merge over
     back to \`status: draft\`, since neither side signed off the merged
     text.
 
+- When one side moved the record with \`okf mv --stub\`, it stops git's
+  merge and names the new path, where the other side's change belongs.
+
 - Any other conflict, or a file it can't read as a record, keeps git's own
   merge, conflict markers and all.
 
-- It exits 0 for a clean merge, and 1 when it left markers or a merge it
-  couldn't re-stamp, which stops git's merge.
+- It exits 0 for a clean merge, and 1 when it left markers, found a stub on
+  one side, or left a merge it couldn't re-stamp, which stops git's merge.
 
 - okf init turns it on: it names each bundle's records in .gitattributes,
   and sets merge.okf.name and merge.okf.driver in the clone it runs in.
