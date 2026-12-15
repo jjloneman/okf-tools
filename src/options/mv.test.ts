@@ -11,7 +11,19 @@ describe("parseMvArgs", () => {
         bundles: [],
         from: "a.md",
         isDryRun: false,
+        shouldStub: false,
         to: "sub/",
+      },
+    },
+    {
+      args: ["--stub", "a.md", "b.md"],
+      description: "--stub before the paths, taking neither as its value",
+      options: {
+        bundles: [],
+        from: "a.md",
+        isDryRun: false,
+        shouldStub: true,
+        to: "b.md",
       },
     },
     {
@@ -21,6 +33,7 @@ describe("parseMvArgs", () => {
         bundles: ["docs", "kb"],
         from: "a.md",
         isDryRun: true,
+        shouldStub: false,
         to: "b.md",
       },
     },
@@ -66,6 +79,11 @@ describe("parseMvArgs", () => {
       args: ["a.md", "b.md", "--by", "claude-code/2.1.316"],
       description: "--by, which it no longer takes",
       message: expect.stringContaining("--by") as unknown,
+    },
+    {
+      args: ["a.md", "b.md", "--stub=c.md"],
+      description: "--stub with a value",
+      message: expect.stringContaining("--stub") as unknown,
     },
     {
       args: ["a.md", "b.md", "--bundle", ""],

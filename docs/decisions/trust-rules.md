@@ -138,7 +138,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T04:39:02Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:47:11Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -152,6 +152,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T03:07:16Z" }
   - { by: "human:jjloneman", at: "2026-12-15T03:57:40Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T06:52:35Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -200,10 +201,10 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - Whether `generated.at` changed isn't what it checks: a re-stamp to a time before the sign-off, or a removed or unreadable `generated.at`, leaves the old sign-off current, and that's still an error.
   - The body is everything after the frontmatter, its line breaks compared as LF.
   - A sign-off made on the branch came after the change, so it covers it.
-  - **The base is the record the sign-off came from, wherever it was**, as of [#434], since OKF v0.3 says `verified` "records who or what confirmed the content" (§5.2), which a path doesn't change[^okf-spec]. The record's own copy at its path on the base settles it when its body is the same, trivial edits aside. Otherwise the base is searched for each Markdown file with the same sign-off, the same `by` at the same `at`: found by its time with one `git grep`, read in one `git cat-file --batch`, and confirmed by its frontmatter[^record-bases]. One counts when its content left its path on the branch: no file is there now, or one with another body. Among those and the record's own copy, one with the same body covers the record; with none, `T006` compares with the first, its own before the others.
-    - So a record moved and edited fails, by `okf mv` or `git mv`, in one commit or two, committed or not, cut down to a line, moved with its bundle's folder, or with a new record at its old path; a plain move passes, and so do two records signed off together and swapped, which each failed before.
+  - **The base is the record the sign-off came from, wherever it was**, as of [#434], since OKF v0.3 says `verified` "records who or what confirmed the content" (§5.2), which a path doesn't change[^okf-spec]. The record's own copy at its path on the base settles it when its body is the same, trivial edits aside. Otherwise the base is searched for each Markdown file with the same sign-off, the same `by` at the same `at`: found by its time with one `git grep`, read in one `git cat-file --batch`, and confirmed by its frontmatter[^record-bases]. One counts when its content left its path on the branch: no file is there now, or one with another body, or, as of [#390], one with none of its sign-offs, such as the stub `okf mv --stub` leaves for a record with no body, whose own body is empty too, signed off since or not. Among those and the record's own copy, one with the same body covers the record; with none, `T006` compares with the first, its own before the others.
+    - So a record moved and edited fails, by `okf mv` or `git mv`, in one commit or two, committed or not, cut down to a line, moved with its bundle's folder, or with a new record or a stub at its old path; a plain move passes, and so do two records signed off together and swapped, which each failed before.
     - **One still at its path doesn't count**, since a shared sign-off doesn't make two records one: one `okf verify` signs many at one time, and §5.2 calls `at` only "a timestamp", so it may be a date alone[^okf-spec]. Counting it let a record edited to the body of another signed off with it pass, and failed a new record whose sign-off another's matched, such as one batch split across two pull requests.
-    - Two limits follow. A record copied from one still at its path, keeping its sign-off, and then edited passes, as it did before. And a new record whose sign-off matches that of a record the branch also moved or edited is compared with it, so it fails, which it didn't before, until it's re-stamped and signed off again.
+    - Two limits follow. A record copied from one still at its path, keeping its sign-off, and then edited passes, as it did before. And a new record whose sign-off matches that of a record the branch also moved, edited or signed off again is compared with it, so it fails, which it didn't before, until it's re-stamped and signed off again.
     - A search git can't make, or a file it finds and can't read, such as one whose path has a line break, which `git cat-file --batch` can't name, skips each record that needed it, as a base copy git can't read does.
     - **Rejected:** letting a record's own copy decide whenever it holds the sign-off. New records would still be compared with unrelated ones, and two records signed off together and swapped would each fail.
     - **Rejected:** git's rename pairing from the merge base, at 1% similarity. It found the issue's moves, but git pairs no rename for a record cut down to a line, or one whose old path holds a new file, sees none outside the bundles' folders, so not a renamed bundle folder, and pairs nothing past `diff.renameLimit`; a wrong pair, as in a chain of moves, hands a record another's base.
@@ -255,6 +256,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - A rename git's index holds, as an uncommitted `git mv` leaves it, is followed to the path it came from in `HEAD`, through the same diff from `HEAD` to the working tree that the renamed sources use, and the record's uncommitted stamp is judged against `HEAD`'s text there.
       - The same exact pairing as for a renamed source, `--find-renames=100%`, so a rename with any change, a rename in a merge, or one git wasn't told of with `git mv` or `git add` counts as before: the commit that added the record. An `okf mv` that rewrites the record's own links, as a move to another folder depth does, isn't followed, but it re-stamps the record, which counts anyway; one that leaves the record's text as it was, as a move at the same depth with nothing to rewrite does, is followed like a `git mv`.
       - The renamed-source test reads the record as its newest re-stamp or sign-off held it, at the path it had then; a record moved into its bundle from outside it since then counts as before, since a path from the bundle root would resolve from another bundle's.
+      - **Known limitation, for [#435]:** git pairs no rename while a file is at the old path, so a record moved with `okf mv --stub`, or with a new record put at its old path, isn't followed: once the move is committed, that commit counts, and a source change from before the move no longer warns. The owner chose in [#390] to leave it to that issue.
       - **Known limitation:** git pairs files by content alone, so two records with the same bytes moved in one commit may each take the other's history.
       - **Rejected:** `git log --follow` on each record, rejected for sources below for the same reasons: one path per call, renames guessed by similarity, and a history simplified differently at a merge.
       - **Rejected:** git's default similarity for the record's own renames. Judging a commit by its stamp alone would let an edited move through, but a guessed pair could hand one record another's history, such as two written in the same second with the same `generated`.
@@ -452,6 +454,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#428] — a record kept signed off when its `sources` follow a module split to the modules that took its code.
 - [#410] — the split of `src/frontmatter/format.ts` and `layout.ts`, which passes only without the inert rule.
 - [#434] — `T006` judging a body against the base record its sign-off came from, wherever it was, so a record moved and edited fails and a swap of two records signed off together passes, and why a record still at its path doesn't count.
+- [#390] — `okf mv --stub`, whose stub counts as the record having left its path, and hides its history before the move.
+- [#435] — following a record's history past a stub.
 - [#436] — the footnote side of following a split, which `T006` still fails.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
@@ -568,6 +572,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#389]: https://github.com/jjloneman/okf-tools/issues/389
+[#390]: https://github.com/jjloneman/okf-tools/issues/390
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
 [#407]: https://github.com/jjloneman/okf-tools/issues/407
 [#410]: https://github.com/jjloneman/okf-tools/pull/410
@@ -576,5 +581,6 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
 [#429]: https://github.com/jjloneman/okf-tools/issues/429
 [#434]: https://github.com/jjloneman/okf-tools/issues/434
+[#435]: https://github.com/jjloneman/okf-tools/issues/435
 [#436]: https://github.com/jjloneman/okf-tools/issues/436
 [#439]: https://github.com/jjloneman/okf-tools/issues/439

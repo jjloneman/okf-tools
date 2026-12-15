@@ -4,51 +4,36 @@
  * that list it, all or nothing, committing nothing; under `--dry-run` it
  * prints the edits as diffs and writes nothing.
  *
+ * - Under `--stub` it leaves a deprecated record at the old path, naming the
+ *   new one, as OKF v0.3 §5.4 suggests.
+ *
  * - It re-stamps nothing: each edit it makes to a record is a link repair,
  *   which OKF v0.3 §5.2 says keeps `generated.at`, and `T006` passes.
  */
 
-import { lstatSync, readFileSync, renameSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { MvOptions } from "./options/mv.ts";
 import type { Outcome } from "./outcome.ts";
-import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { makeSameFileProbe } from "./exact-paths.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
-import { listIndexPaths, readWorkingPaths } from "./git-paths.ts";
-import { describeGitFailure, runGit, toPathKey } from "./git.ts";
-import { findHeldIndexes, NO_SIGNER } from "./index-command.ts";
+import { readWorkingPaths } from "./git-paths.ts";
+import { findHeldIndexes } from "./index-command.ts";
 import { applyEdits } from "./migrate-edits.ts";
-import { compareVersions, readDeclaredVersion } from "./migrate-index.ts";
+import { applyMove } from "./mv-apply.ts";
 import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
 import { planMoveEdits, type PlanMoveParams } from "./mv-plan.ts";
-import { foldSameFiles, spellNewPath } from "./mv-spelling.ts";
+import { type Move, resolveMove } from "./mv-resolve.ts";
+import { foldSameFiles } from "./mv-spelling.ts";
+import { planStub, toStubRecord } from "./mv-stub.ts";
 import { describeError, toTerminalLine } from "./output.ts";
-import {
-  findOwningBundle,
-  isDirectory,
-  matchExcluded,
-  resolveRecordPaths,
-  toRepoPath,
-} from "./repo-paths.ts";
-import { resolveNewRecordPath, writeRecords } from "./repo-write.ts";
-import { loadCandidate, readRecordText } from "./repo.ts";
+import { currentTimestamp, type RecordEdit } from "./records.ts";
+import { findOwningBundle, matchExcluded } from "./repo-paths.ts";
+import { readRecordText } from "./repo.ts";
 import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
-
-/** A move, resolved: the record's path before and after, and its bundle. */
-type Move = {
-  /** The bundle the record stays in. @example "docs/decisions" */
-  bundleDir: string;
-
-  /** The record's path before the move. @example "docs/decisions/a.md" */
-  from: string;
-
-  /** Its path after the move. @example "docs/decisions/sub/a.md" */
-  to: string;
-};
 
 /** What a move comes to before anything is written. */
 type MovePlan = {
@@ -66,10 +51,14 @@ type MovePlan = {
    * @example ["README.md:12"]
    */
   outside: string[];
-};
 
-/** The first OKF version that reads a bare path only from its own folder. */
-const RELATIVE_PATHS_VERSION = "0.3";
+  /**
+   * The stub to leave at the old path, or `undefined` without `--stub`.
+   *
+   * @example `"---\ntype: Decision\nstatus: deprecated\n…"`
+   */
+  stubText: string | undefined;
+};
 
 /**
  * Run `okf mv`: move one record, rewriting the links to it, or write nothing
@@ -106,26 +95,55 @@ export function runMv(params: {
     return EXIT_CODES.failure;
   }
 
-  const { edits, from, outside, to } = prepared.value;
-  const say = (verb: string): void => {
-    output.info(`${verb} ${from} to ${to}.`);
+  const { edits, from, outside, stubText, to } = prepared.value;
+  const say = (verbs: {
+    /** What happens to the stub. @example "left" */
+    leave: string;
+
+    /** What happens to the record. @example "Moved" */
+    move: string;
+  }): void => {
+    output.info(
+      stubText === undefined
+        ? `${verbs.move} ${from} to ${to}.`
+        : `${verbs.move} ${from} to ${to}, and ${verbs.leave} a stub at ${from}.`
+    );
 
     for (const place of outside) {
       output.info(
-        `${toTerminalLine(place)} links to ${from} from outside the bundles; change it by hand.`
+        stubText === undefined
+          ? `${toTerminalLine(place)} links to ${from} from outside the bundles; change it by hand.`
+          : `${toTerminalLine(place)} links to ${from}, which the stub keeps working; point it at ${to} when you can.`
       );
     }
   };
 
   if (options.isDryRun) {
-    printPreviews({ files: edits, say: output.info });
-    say("Would move");
+    printPreviews({
+      files: [
+        ...(stubText === undefined
+          ? []
+          : [
+              { filePath: from, isNew: true, originalText: "", text: stubText },
+            ]),
+        ...edits,
+      ],
+      say: output.info,
+    });
+
+    say({ leave: "leave", move: "Would move" });
     output.info(DRY_RUN_NOTE);
 
     return EXIT_CODES.ok;
   }
 
-  const applied = applyMove({ edits, from, repoRoot: context.repoRoot, to });
+  const applied = applyMove({
+    edits,
+    from,
+    repoRoot: context.repoRoot,
+    stubText,
+    to,
+  });
 
   if (!applied.isOk) {
     output.error(applied.reason);
@@ -133,107 +151,13 @@ export function runMv(params: {
     return EXIT_CODES.failure;
   }
 
-  say("Moved");
+  say({ leave: "left", move: "Moved" });
 
   for (const { filePath } of edits) {
     output.info(`Rewrote ${filePath}.`);
   }
 
   return EXIT_CODES.ok;
-}
-
-/**
- * Move the record, with `git mv` when git tracks it, then write every file,
- * moving the record back when a write fails.
- */
-function applyMove(
-  params: {
-    /**
-     * Each file to write.
-     *
-     * @example `[{ filePath: "docs/decisions/b.md", … }]`
-     */
-    edits: readonly RecordEdit[];
-
-    /** The repo's root, as an absolute path. @example "/repo" */
-    repoRoot: string;
-  } & Pick<Move, "from" | "to">
-): Outcome<undefined> {
-  const { edits, from, repoRoot, to } = params;
-  const isTracked = listIndexPaths(repoRoot).includes(from);
-  const moveFile = (source: string, target: string): Outcome<undefined> => {
-    try {
-      if (isTracked) {
-        runGit({ args: ["mv", "--", source, target], repoRoot });
-      } else {
-        renameSync(path.join(repoRoot, source), path.join(repoRoot, target));
-      }
-
-      return { isOk: true, value: undefined };
-    } catch (error) {
-      return {
-        isOk: false,
-        reason: `Couldn't move ${source} to ${target}: ${isTracked ? describeGitFailure(error) : describeError(error)}`,
-      };
-    }
-  };
-
-  const moved = moveFile(from, to);
-
-  if (!moved.isOk) {
-    return { isOk: false, reason: `${moved.reason}\nNothing was written.` };
-  }
-
-  const written = writeRecords({ edits, repoRoot });
-
-  if (written.isOk) {
-    return written;
-  }
-
-  const back = moveFile(to, from);
-
-  return {
-    isOk: false,
-    reason: back.isOk
-      ? `${written.reason}\nThe record is back at ${from}.`
-      : `${written.reason}\n${back.reason}; it's left at ${to}.`,
-  };
-}
-
-/**
- * Find the bundle's declared OKF version problem: `okf mv` reads a bare path
- * only from its own file's folder, as v0.3 does, so an older bundle is
- * refused.
- */
-function findVersionProblem(params: {
-  /** The bundle folder, from the repo root. @example "docs/decisions" */
-  bundleDir: string;
-
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-}): string | undefined {
-  const { bundleDir, repoRoot } = params;
-  const indexPath = path.posix.join(bundleDir, "index.md");
-  let declared: string | undefined;
-
-  try {
-    const read = readDeclaredVersion(
-      readRecordText({ filePath: indexPath, repoRoot })
-    );
-
-    declared = read.isOk ? read.value : undefined;
-  } catch {
-    declared = undefined;
-  }
-
-  const order =
-    declared === undefined
-      ? undefined
-      : compareVersions({ left: declared, right: RELATIVE_PATHS_VERSION });
-
-  return order !== undefined && order >= 0
-    ? undefined
-    : `${bundleDir} isn't declared okf_version ${RELATIVE_PATHS_VERSION} or later, so a bare link in it may name a file from the bundle root; run okf migrate first.`;
 }
 
 /** Whether a path is a file of its own: there, and not a symlink. */
@@ -305,10 +229,28 @@ function planMove(params: {
 
   /** The move, resolved. @example `{ from: "docs/decisions/a.md", … }` */
   move: Move;
+
+  /** Whether to leave a stub at the old path. @example true */
+  shouldStub: boolean;
 }): Outcome<MovePlan> {
-  const { context, move } = params;
+  const { context, move, shouldStub } = params;
   const { bundleDirs, excludeGlobs, repoRoot } = context;
-  const { from, to } = move;
+  const { bundleDir, from, summary, to } = move;
+  const stub = shouldStub
+    ? planStub({
+        at: currentTimestamp(),
+        bundleDir,
+        from,
+        repoRoot,
+        summary,
+        to,
+      })
+    : undefined;
+
+  if (stub?.isOk === false) {
+    return stub;
+  }
+
   const listed = readWorkingPaths(repoRoot);
 
   if (!listed.isOk) {
@@ -395,6 +337,10 @@ function planMove(params: {
     from,
     indexes,
     isRecordFile,
+    stub:
+      stub === undefined
+        ? undefined
+        : toStubRecord({ from, title: summary.title }),
     texts: new Map([...files].map(([filePath, { text }]) => [filePath, text])),
     to,
   });
@@ -429,6 +375,7 @@ function planMove(params: {
     value: {
       edits,
       outside,
+      stubText: stub?.text,
     },
   };
 }
@@ -456,7 +403,11 @@ function prepareMove(params: {
     return move;
   }
 
-  const plan = planMove({ context, move: move.value });
+  const plan = planMove({
+    context,
+    move: move.value,
+    shouldStub: options.shouldStub,
+  });
 
   return plan.isOk
     ? { isOk: true, value: { ...move.value, ...plan.value } }
@@ -481,115 +432,4 @@ function readFileText(params: {
       reason: `${filePath} can't be read: ${describeError(error)}`,
     };
   }
-}
-
-/**
- * Resolve the record and where it goes, refusing a move `okf mv` doesn't
- * make.
- */
-function resolveMove(params: {
-  /**
-   * The repo, config, and bundles `okf` resolved.
-   *
-   * @example `{ bundleDirs: ["docs/decisions"], … }`
-   */
-  context: BundleContext;
-
-  /**
-   * The flags and paths the command was given.
-   *
-   * @example `{ from: "a.md", … }`
-   */
-  options: MvOptions;
-}): Outcome<Move> {
-  const { context, options } = params;
-  const { bundleDirs, cwd, excludeGlobs, repoRoot } = context;
-  const resolved = resolveRecordPaths({
-    bundleDirs,
-    cwd,
-    excludeGlobs,
-    recordPaths: [options.from],
-    repoRoot,
-  });
-
-  if (!resolved.isOk) {
-    return resolved;
-  }
-
-  // One path in gives one path out.
-  const [from = ""] = resolved.value;
-  const loaded = loadCandidate({
-    filePath: from,
-    isReadOnly: true,
-    repoRoot,
-    verifiedBy: NO_SIGNER,
-  });
-
-  if (loaded.kind !== "record") {
-    return { isOk: false, reason: loaded.reason };
-  }
-
-  // A folder keeps the record's file name, as `mv` does. Where git lists
-  // names composed, the new path is spelled so, and each link to it too.
-  const typedPath = isDirectory(path.resolve(cwd, options.to))
-    ? path.join(options.to, path.posix.basename(from))
-    : options.to;
-  const recordPath = spellNewPath({ cwd, repoRoot, typedPath });
-  const typedTo = toRepoPath({
-    absolutePath: path.resolve(cwd, recordPath),
-    repoRoot,
-  });
-
-  // The record itself, in either Unicode form where the disk finds both as
-  // its file, is already there; another case is a rename only in case.
-  if (
-    typedTo !== undefined &&
-    toPathKey(typedTo) === toPathKey(from) &&
-    makeSameFileProbe({ filePath: from, repoRoot })(typedTo)
-  ) {
-    return { isOk: false, reason: `${from} is already there.` };
-  }
-
-  if (
-    typedTo !== undefined &&
-    toPathKey(typedTo) !== toPathKey(from) &&
-    toPathKey(typedTo).toLowerCase() === toPathKey(from).toLowerCase()
-  ) {
-    return {
-      isOk: false,
-      reason: `${options.to} differs from ${from} only in case; rename it with git mv by hand.`,
-    };
-  }
-
-  const target = resolveNewRecordPath({
-    bundleDirs,
-    cwd,
-    excludeGlobs,
-    recordPath,
-    repoRoot,
-  });
-
-  if (!target.isOk) {
-    return target;
-  }
-
-  const to = target.value;
-  const bundleDir = bundleDirs.find(
-    (candidate) =>
-      findOwningBundle({ bundleDirs, filePath: from }) === candidate &&
-      findOwningBundle({ bundleDirs, filePath: to }) === candidate
-  );
-
-  if (bundleDir === undefined) {
-    return {
-      isOk: false,
-      reason: `${options.to} isn't in the bundle ${from} is in; okf mv moves a record only within its bundle.`,
-    };
-  }
-
-  const problem = findVersionProblem({ bundleDir, repoRoot });
-
-  return problem === undefined
-    ? { isOk: true, value: { bundleDir, from, to } }
-    : { isOk: false, reason: problem };
 }

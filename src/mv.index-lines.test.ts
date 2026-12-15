@@ -126,6 +126,7 @@ describe("runMv", () => {
             bundles: [],
             from: "docs/decisions/a.md",
             isDryRun: false,
+            shouldStub: false,
             to: "docs/decisions/sub/a.md",
           },
         });
