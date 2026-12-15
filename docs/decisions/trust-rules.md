@@ -119,8 +119,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: "okf-tools/0.6.0", at: "2026-12-15T00:13:10Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T01:10:31Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -189,7 +189,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - a block four or more columns past its container can't interrupt a paragraph, nor a list item that is empty or numbered other than 1, unless it sits outside the paragraph's list item, as a sibling does (§5.3);
       - a link reference definition can't interrupt a paragraph (§4.7), so it starts only on the first line, or after a blank line, a heading, a thematic break, a setext underline, code, an HTML comment, an empty quote line or list item, a list item that is a definition, or another definition, its title included, which may escape its quote or span lines; a line inside a paragraph that only looks like one, such as `[a]: a.md` after a line of text or a footnote's, is text, which `okf mv` and `okf migrate` leave alone.
       - as of [#415], a fence opens inside a list item or a blockquote, read from the columns past its container, as Prettier writes one at `tabWidth: 4`, and closes when its container ends (§4.5), and a blockquote holds indented code past its `>` and one space[^markdown-containers][^markdown-leaves]; every other reader, such as `W115`, `okf format` and the spec checks, reads code the same way, through `maskCode`[^markdown-code].
-      - **Known limitation:** a link reference definition after a `>` or a list marker, or four or more columns into a nested list item, isn't read as one, by `W115` and `okf mv` alike, so neither checks nor rewrites its target.
+      - **Known limitation:** a link reference definition after a `>` or a list marker, or indented four or more columns, as inside a list item whose content starts there, such as `-   Item` at `tabWidth: 4`, isn't read as one, by `W115` and `okf mv` alike, so neither checks nor rewrites its target.
     - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
     - Tried on 2026-12-14 against every record in this repo's two bundles: Prettier's re-wrap at 40 and 20 columns with `proseWrap: "always"`, and at 80 with `proseWrap: "never"`, all read as trivial, and so did a set of bodies holding indented code in lists, tabs, nested items and definitions inside paragraphs. Tried on 2026-12-14 after [#415]: at `tabWidth: 4`, Prettier's re-indent of `tags-layout.md`, with a fence inside a list item, reads as trivial with `embeddedLanguageFormatting: "off"`; with `"auto"`, Prettier also re-indents the YAML inside the fence, which changes the code and so reads as a change. Tried on 2026-12-13: `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings, all read as trivial.
     - **Known limitation:** a link target pointed at another file reads as a repair, since the check can't tell the two apart without resolving both.
