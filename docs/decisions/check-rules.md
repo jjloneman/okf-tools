@@ -66,12 +66,13 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:04:12Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T03:06:15Z" }
 ---
 
 # How okf check numbers, ranks and reports its rules
@@ -136,7 +137,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
   - A finding points at the value it's about, or at `type` when a key is missing, where upstream gives line 1.
   - **The `Computation` section is read by CommonMark**, as okf-tools reads Markdown elsewhere: a heading or fence up to three spaces in, a fence closed only by a run of the same mark at least as long. Upstream takes a heading with no indent and a fence at any, so they can count differently on such a body, on a fence holding another fence's mark, or after an empty heading such as a bare `##`, which ends the section by CommonMark and is no heading to upstream.
     - **Rejected:** reading the section exactly as `validate.py` does. Two readers in one tool would disagree about one body, and `W108` and `W115` already read it by CommonMark.
-    - A fence indented under a list item isn't seen as one yet, as [#415] tracks.
+    - As of 2026-12-14, the three spaces are counted from the list item or quote a fence sits in, so a fence inside either is counted too ([#415]). Upstream counts one in a list item, but none inside a quote.
   - **An `id` is compared as written**, so `01` beside `1`, or `yes` beside `true`, is no repeat (`W107`); PyYAML reads YAML 1.1 and reports both, and an `id: yes` it reads as `True`, so `[^yes]` is a `W108` there.
   - A differential probe of `okf check` against `validate.py`, over fabricated bundles for each rule and edge case, agreed on every finding's code, severity and wording on 2026-12-14 (tried, PyYAML 6.0.3), line numbers and the differences above apart.
 - **It reads every Markdown file git would track in the bundles**, records, `index.md` and `log.md` alike, skipping dot-paths, `okf.exclude`, and symlinks that lead out of the bundle (§3.2).
@@ -175,7 +176,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 - [#385] — `W115` without the fallback for links, with reference definitions, and case-sensitive.
 - [#407] — the split of `src/check-engine.ts`, which moved the file it reads, the report's shape and what stops frontmatter loading to modules of their own.
 - [#384] — every rule `validate.py` runs but `I203`: the `sources` rules, every path field, and the Attested Computation rules.
-- [#415] — a fence indented under a list item, which the `Computation` section's count doesn't see yet.
+- [#415] — code read as code inside list items and quotes, so the `Computation` section's count sees a fence there.
 - [#389] — the v0.3 doc audit, which named the near-miss fence and an anchor set twice as the errors §11.1 doesn't count.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
