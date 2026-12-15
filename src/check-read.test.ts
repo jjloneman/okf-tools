@@ -24,6 +24,7 @@ function read(params: {
       output: createOutput("okf"),
       repoRoot: repo.root,
     },
+    shouldCountUncommitted: true,
     ...params,
   });
 }

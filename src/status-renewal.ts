@@ -4,9 +4,8 @@
  * itself, as `okf verify` finds the records it signs off again.
  *
  * - An uncommitted change to a cited file doesn't count, as it doesn't for
- *   `okf verify`: no sign-off commit clears it. It's left out of the history
- *   `T007` reads, rather than its finding dropped, since `T007` names only a
- *   path's newest change, which would hide a committed one under it.
+ *   `okf verify`: no sign-off commit clears it. `T007` runs on each cited
+ *   file as `HEAD` holds it, as `source-changes.ts` says.
  *
  * - A shallow clone's history ends early, so `T007` can't be trusted there:
  *   the read is skipped, and the report says why, rather than call every
@@ -79,7 +78,12 @@ export function readRenewals(params: {
     return { changedSources: new Map(), failures: [SHALLOW_CLONE] };
   }
 
-  const read = readBundles({ context, onlyPath, shouldReadBranch: false });
+  const read = readBundles({
+    context,
+    onlyPath,
+    shouldCountUncommitted: false,
+    shouldReadBranch: false,
+  });
 
   if (!read.isOk) {
     return {
@@ -92,16 +96,7 @@ export function readRenewals(params: {
 
   const { bundles, historyFailures, skipped } = read.value;
   const { findings } = buildCheckReport({
-    bundles: bundles.map((bundle) => ({
-      ...bundle,
-      files: bundle.files.map((file) => ({
-        ...file,
-        readChanges: (filePath: string) =>
-          file
-            .readChanges(filePath)
-            .filter(({ commit }) => commit !== undefined),
-      })),
-    })),
+    bundles,
     rules: [SOURCE_CHANGED_RULE],
     skipped,
   });

@@ -108,6 +108,15 @@ export function readBundles(params: {
   onlyPath: string | undefined;
 
   /**
+   * Whether a cited path's uncommitted changes count for the source rules;
+   * without them, each is judged as `HEAD` holds it, though one it changes
+   * still counts as changed on the branch.
+   *
+   * @example true
+   */
+  shouldCountUncommitted: boolean;
+
+  /**
    * Whether to read which commits the branch added, which the draft rule
    * and `--changed`'s citing records need; without it, only uncommitted
    * changes count as the branch's.
@@ -116,7 +125,8 @@ export function readBundles(params: {
    */
   shouldReadBranch: boolean;
 }): Outcome<ReadBundles> {
-  const { context, onlyPath, shouldReadBranch } = params;
+  const { context, onlyPath, shouldCountUncommitted, shouldReadBranch } =
+    params;
   const { bundleDirs, excludeGlobs, repoRoot } = context;
   const isExcluded = matchExcluded(excludeGlobs);
   const doesExist = makeExactProbe(repoRoot);
@@ -230,8 +240,21 @@ export function readBundles(params: {
     hasHead: base !== undefined,
     history,
     repoRoot,
+    shouldCountUncommitted,
     unseen,
   });
+
+  // Read first, since an uncommitted change is the branch's either way.
+  const citingKeys = listCitingKeys(cited);
+
+  if (!shouldCountUncommitted) {
+    for (const [filePath, changes] of history) {
+      history.set(
+        filePath,
+        changes.filter(({ commit }) => commit !== undefined)
+      );
+    }
+  }
 
   return {
     isOk: true,
@@ -241,7 +264,7 @@ export function readBundles(params: {
         files: files.filter((file) => file.bundleDir === bundleDir),
       })),
       changedKeys,
-      citingKeys: listCitingKeys(cited),
+      citingKeys,
 
       // From what git lists, as `okf index` finds them, so an index that
       // couldn't be read still lists its records.
