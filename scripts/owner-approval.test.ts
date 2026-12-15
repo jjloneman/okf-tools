@@ -160,7 +160,7 @@ describe("owner-approval.yml", () => {
     }));
 
     // Then - Node 26, which the action needs, then the action, whose branch is
-    // the PR's own, since it passes a PR from any other; and no other access
+    // the PR's own, so only the `if:` picks the PRs; and no other access
     expect(actions).toStrictEqual([
       {
         name: "actions/setup-node",
