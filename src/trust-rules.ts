@@ -525,7 +525,7 @@ function readBase(params: {
     readCheckedFile({
       bundleDir: file.bundleDir,
       doesExist: file.doesExist,
-      filePath: file.filePath,
+      filePath: file.basePath,
       text,
     })
   );
