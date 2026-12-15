@@ -122,7 +122,7 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:20:28Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
@@ -135,6 +135,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:20:07Z" }
   - { by: "human:jjloneman", at: "2026-12-15T01:57:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T03:07:16Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T03:57:40Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
