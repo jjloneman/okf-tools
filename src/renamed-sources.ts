@@ -39,7 +39,11 @@
 import type { CitingFile } from "./check-history.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { readCheckedFile, type UnseenCommits } from "./check-file.ts";
+import {
+  readCheckedFile,
+  type StampCommit,
+  type UnseenCommits,
+} from "./check-file.ts";
 import { readTextsAt } from "./git-blobs.ts";
 import {
   chainRenames,
@@ -146,14 +150,9 @@ export function markRenamedPaths(params: {
 
   const records = cited.flatMap(({ file, paths }) => {
     const commits = unseen.get(file.filePath);
-    const lastSeen = commits?.lastSeen;
+    const lastSeen = readHeldStamp({ commits, file });
 
-    if (
-      commits === undefined ||
-      lastSeen === undefined ||
-      lastSeen.path.includes("\n") ||
-      !isInsideFolder({ folder: file.bundleDir, linkedPath: lastSeen.path })
-    ) {
+    if (commits === undefined || lastSeen === undefined) {
       return [];
     }
 
@@ -237,18 +236,11 @@ export function markRenamedPaths(params: {
       continue;
     }
 
-    /*
-     * The record as its newest re-stamp or sign-off held it, at the path it
-     * had then, read as the working tree's is, so a path resolves by the
-     * same rules, from where it was written.
-     */
-    const held = readCheckedFile({
-      bundleDir: file.bundleDir,
-      doesExist: file.doesExist,
-      filePath: heldPath,
-      text: texts.value.get(`${lastSeen}:${heldPath}`) ?? "",
+    const heldPaths = readHeldPaths({
+      file,
+      heldPath,
+      text: texts.value.get(`${lastSeen}:${heldPath}`),
     });
-    const heldPaths = readSourcePaths(held);
     const heldKeys = new Set(heldPaths.map(toPathKey));
     const { head, renames: exact, sinceHead, toHead } = renames.value;
     const renamedPaths = new Map(
@@ -302,6 +294,59 @@ export function markRenamedPaths(params: {
       unseen,
     }),
   ];
+}
+
+/**
+ * Read the paths a record cited at its newest re-stamp or sign-off, from its
+ * text there, read as the working tree's is, so a path resolves by the same
+ * rules, from where it was written.
+ */
+export function readHeldPaths(params: {
+  /** The record, as read now. @example `readCheckedFile({ … })` */
+  file: CitingFile["file"];
+
+  /** The path it had then, from the repo root. @example "kb/a.md" */
+  heldPath: string;
+
+  /** Its text then. @example `"---\ntype: Decision\n---\n"` */
+  text: string | undefined;
+}): string[] {
+  const { file, heldPath, text } = params;
+
+  return readSourcePaths(
+    readCheckedFile({
+      bundleDir: file.bundleDir,
+      doesExist: file.doesExist,
+      filePath: heldPath,
+      text: text ?? "",
+    })
+  );
+}
+
+/**
+ * Read the commit that last re-stamped or signed off a record, when the
+ * record can be read there, or `undefined`.
+ *
+ * - One no commit re-stamped or signed off has nothing to compare with, one
+ *   whose path there has a line break can't be named to git, and one moved
+ *   into its bundle since would resolve a path from the bundle root from
+ *   another bundle's.
+ */
+export function readHeldStamp(params: {
+  /** The record's unseen commits. @example `{ lastSeen, unseen, … }` */
+  commits: undefined | UnseenCommits;
+
+  /** The record, as read now. @example `readCheckedFile({ … })` */
+  file: CitingFile["file"];
+}): StampCommit | undefined {
+  const { commits, file } = params;
+  const lastSeen = commits?.lastSeen;
+
+  return lastSeen === undefined ||
+    lastSeen.path.includes("\n") ||
+    !isInsideFolder({ folder: file.bundleDir, linkedPath: lastSeen.path })
+    ? undefined
+    : lastSeen;
 }
 
 /** Say why git couldn't tell which of a record's sources were renamed. */

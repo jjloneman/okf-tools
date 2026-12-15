@@ -126,6 +126,26 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
   });
 
+  test("names where a split moved a cited module's code, without T007's advice", async () => {
+    // Given - a signed-off record whose cited module the branch splits
+    repo.write("src/a.ts", "export const a = 1;\nexport const b = 2;\n");
+    repo.write("docs/decisions/e.md", CITING_RECORD);
+    commitYesRecords(repo);
+    repo.write("src/a.ts", "export const a = 1;\n");
+    repo.write("src/b.ts", "export const b = 2;\n");
+    repo.commitAll("split a");
+
+    // When - a dry run
+    await runIn(["--yes", "--dry-run", "docs/decisions/e.md"]);
+
+    // Then - its line ends with where the code went
+    expect(infos).toContainEqual(
+      expect.stringMatching(
+        /a split moved code from it to src\/b\.ts, so .+ that code$/u
+      )
+    );
+  });
+
   describe("run --yes on a record whose cited file changed off the branch", () => {
     beforeEach(() => {
       // The file changed on main, before the branch was made from it.

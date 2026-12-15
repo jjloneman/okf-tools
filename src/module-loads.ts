@@ -125,7 +125,9 @@ function readLoadChains(params: {
         .filter(({ after, before }) => commit === after || commit === before)
         .flatMap(({ after, before }) => [after, before]);
       const loaded =
-        text === undefined ? [] : (readDeclarations(text)?.order ?? []);
+        text === undefined
+          ? []
+          : (readDeclarations({ isInertRequired: true, text })?.order ?? []);
 
       return [
         filePath,
@@ -174,7 +176,9 @@ function readLoads(params: {
       name.startsWith(prefix) &&
       texts.has(`${other}:${name.slice(prefix.length)}`);
     const read =
-      isBothRead && text !== undefined ? readDeclarations(text) : undefined;
+      isBothRead && text !== undefined
+        ? readDeclarations({ isInertRequired: true, text })
+        : undefined;
 
     if (read !== undefined) {
       const filePath = name.slice(prefix.length);

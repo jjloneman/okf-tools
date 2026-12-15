@@ -441,6 +441,8 @@ function fabricateCandidate(params: {
       lastSeen: { hash: lastSeen, path: "kb/a.md", shortHash: "" },
       renamedPaths: new Map(),
       restamps: [lastSeen],
+      splitPaths: new Set(),
+      splitTargets: new Map(),
       unseen: new Set(),
     },
     head,

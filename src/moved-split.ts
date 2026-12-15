@@ -58,20 +58,8 @@ export type SplitResolver = (params: {
 /** The name a namespace import takes, as `readBinding` reads it. */
 const NAMESPACE = "*";
 
-/** Which of the two commits a module is read at. */
-export type SplitSide = "after" | "before";
-
-/** A declaration and the module it's in. */
-type Placed = {
-  /** The declaration. @example `{ isExported, key, name: "run", uses }` */
-  chunk: Chunk;
-
-  /** The module. @example `{ chunks, filePath, imports }` */
-  module: SplitModule;
-};
-
 /** A module of the group, read at one commit. */
-type SplitModule = {
+export type SplitModule = {
   /** Its declarations, in order. @example `[{ key, name: "run", … }]` */
   chunks: readonly Chunk[];
 
@@ -85,6 +73,18 @@ type SplitModule = {
    * @example `new Map([["helper", { imported: "helper", specifier: "./b.ts" }]])`
    */
   imports: ReadonlyMap<string, NamedImport>;
+};
+
+/** Which of the two commits a module is read at. */
+export type SplitSide = "after" | "before";
+
+/** A declaration and the module it's in. */
+type Placed = {
+  /** The declaration. @example `{ isExported, key, name: "run", uses }` */
+  chunk: Chunk;
+
+  /** The module. @example `{ chunks, filePath, imports }` */
+  module: SplitModule;
 };
 
 /**
@@ -151,6 +151,77 @@ export function judgeSplit(params: {
   }
 
   return resolve;
+}
+
+/**
+ * Read a module of the group, or say `undefined` when it isn't whole
+ * declarations or can't be read; one missing holds nothing.
+ */
+export function readModule(
+  params: {
+    /**
+     * Whether a declaration that runs code as its module loads, such as
+     * `const a = new Set([1]);`, fails the module.
+     *
+     * @example true
+     */
+    isInertRequired: boolean;
+  } & ModuleText
+): SplitModule | undefined {
+  const { filePath, isInertRequired, text } = params;
+
+  if (text === undefined) {
+    return { chunks: [], filePath, imports: new Map() };
+  }
+
+  const read = readDeclarations({ isInertRequired, text });
+
+  return read === undefined ? undefined : { ...read, filePath };
+}
+
+/**
+ * Say what a name imported from a file means at one commit: a declaration
+ * of the group, or the name from that file, or `undefined` when two of the
+ * group's modules could be the file.
+ */
+export function resolveImport(params: {
+  /** The name the import takes. @example "helper" */
+  imported: string;
+
+  /** The group's modules at that commit. @example `[{ chunks, filePath, imports }]` */
+  modules: readonly SplitModule[];
+
+  /** The paths the file may be at. @example `["src/b.ts"]` */
+  paths: readonly string[];
+}): string | undefined {
+  const { imported, modules, paths } = params;
+  const found = modules.filter(
+    ({ chunks, filePath }) => paths.includes(filePath) && chunks.length > 0
+  );
+
+  if (found.length > 1) {
+    return undefined;
+  }
+
+  const [module] = found;
+
+  if (module === undefined) {
+    return `file ${paths.join(" ")} ${imported}`;
+  }
+
+  // A namespace names the whole module, so it means the same only while it
+  // names the same one.
+  if (imported === NAMESPACE) {
+    return `namespace ${module.filePath}`;
+  }
+
+  const declared = module.chunks.filter(
+    ({ isExported, name }) => isExported && name === imported
+  );
+
+  return declared.length === 0
+    ? `missing ${imported}`
+    : `declared ${declared.map(({ key }) => key).join(KEY_SEPARATOR)}`;
 }
 
 /**
@@ -228,22 +299,6 @@ function matchChunks(params: {
 }
 
 /**
- * Read a module of the group, or say `undefined` when it isn't whole
- * declarations or can't be read; one missing holds nothing.
- */
-function readModule(module: ModuleText): SplitModule | undefined {
-  const { filePath, text } = module;
-
-  if (text === undefined) {
-    return { chunks: [], filePath, imports: new Map() };
-  }
-
-  const read = readDeclarations(text);
-
-  return read === undefined ? undefined : { ...read, filePath };
-}
-
-/**
  * Read every module of the group at one commit, or say `undefined` when
  * any isn't whole declarations.
  */
@@ -251,7 +306,7 @@ function readSide(modules: readonly ModuleText[]): SplitModule[] | undefined {
   const read: SplitModule[] = [];
 
   for (const module of modules) {
-    const split = readModule(module);
+    const split = readModule({ ...module, isInertRequired: true });
 
     if (split === undefined) {
       return undefined;
@@ -261,51 +316,6 @@ function readSide(modules: readonly ModuleText[]): SplitModule[] | undefined {
   }
 
   return read;
-}
-
-/**
- * Say what a name imported from a file means at one commit: a declaration
- * of the group, or the name from that file, or `undefined` when two of the
- * group's modules could be the file.
- */
-function resolveImport(params: {
-  /** The name the import takes. @example "helper" */
-  imported: string;
-
-  /** The group's modules at that commit. @example `[{ chunks, filePath, imports }]` */
-  modules: readonly SplitModule[];
-
-  /** The paths the file may be at. @example `["src/b.ts"]` */
-  paths: readonly string[];
-}): string | undefined {
-  const { imported, modules, paths } = params;
-  const found = modules.filter(
-    ({ chunks, filePath }) => paths.includes(filePath) && chunks.length > 0
-  );
-
-  if (found.length > 1) {
-    return undefined;
-  }
-
-  const [module] = found;
-
-  if (module === undefined) {
-    return `file ${paths.join(" ")} ${imported}`;
-  }
-
-  // A namespace names the whole module, so it means the same only while it
-  // names the same one.
-  if (imported === NAMESPACE) {
-    return `namespace ${module.filePath}`;
-  }
-
-  const declared = module.chunks.filter(
-    ({ isExported, name }) => isExported && name === imported
-  );
-
-  return declared.length === 0
-    ? `missing ${imported}`
-    : `declared ${declared.map(({ key }) => key).join(KEY_SEPARATOR)}`;
 }
 
 /**

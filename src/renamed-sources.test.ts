@@ -560,6 +560,8 @@ function unseenAt(params: {
     lastSeen: { hash, path: heldPath, shortHash: hash.slice(0, 7) },
     renamedPaths: new Map(),
     restamps: [hash],
+    splitPaths: new Set(),
+    splitTargets: new Map(),
     unseen: new Set(),
   };
 }

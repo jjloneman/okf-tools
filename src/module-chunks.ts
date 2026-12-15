@@ -8,8 +8,11 @@
  *   or, for a function, class, interface or enum, at a `}` outside brackets
  *   that ends its line; anything else in the module fails it.
  *
- * - Each declaration must run no code as the module loads, by
- *   `load-effects.ts`, so loading the module runs nothing but its imports.
+ * - A `const` or `let` must declare one name, so each name is read.
+ *
+ * - With `isInertRequired`, each declaration must run no code as the module
+ *   loads, by `load-effects.ts`, so loading the module runs nothing but its
+ *   imports.
  *
  * - Only the module's first comment is left out, when it's a block comment
  *   with no pragma, and its imports follow it or the module has none and it
@@ -23,7 +26,7 @@ import {
   SPECIFIER_PLACEHOLDER,
   splitImports,
 } from "./import-split.ts";
-import { isInert } from "./load-effects.ts";
+import { declaresSeveral, isInert } from "./load-effects.ts";
 
 /** A top-level declaration, with the comments before it. */
 export type Chunk = {
@@ -85,10 +88,21 @@ export type NamedImport = {
  * anything else, such as a statement or a side-effect import, or can't be
  * read.
  *
- * @param text - The module's text.
- * @example `readDeclarations("export const a = 1;")`
+ * @example `readDeclarations({ isInertRequired: true, text: "const a = 1;" })`
  */
-export function readDeclarations(text: string): Declarations | undefined {
+export function readDeclarations(params: {
+  /**
+   * Whether a declaration that runs code as the module loads, such as
+   * `const a = new Set([1]);`, fails the module.
+   *
+   * @example true
+   */
+  isInertRequired: boolean;
+
+  /** The module's text. @example "export const a = 1;" */
+  text: string;
+}): Declarations | undefined {
+  const { isInertRequired, text } = params;
   const split = splitImports(text);
 
   if (
@@ -107,7 +121,10 @@ export function readDeclarations(text: string): Declarations | undefined {
     return undefined;
   }
 
-  const chunks = readChunks(removeStandIns(removeHeader(read)));
+  const chunks = readChunks({
+    isInertRequired,
+    tokens: removeStandIns(removeHeader(read)),
+  });
 
   if (chunks === undefined) {
     return undefined;
@@ -272,7 +289,14 @@ function listUses(tokens: readonly string[]): string[] {
  * say `undefined` when it isn't one: comments alone, or one declaration
  * that ends where its run does, but for comments after it.
  */
-function readChunk(run: readonly string[]): Chunk | undefined {
+function readChunk(params: {
+  /** Whether the declaration must be inert. @example true */
+  isInertRequired: boolean;
+
+  /** The run. @example `["IdentifierName const", …]` */
+  run: readonly string[];
+}): Chunk | undefined {
+  const { isInertRequired, run } = params;
   const tokens = trimLineBreaks(run);
   const start = tokens.findIndex(
     (token) => token !== LINE_BREAK && !isComment(token)
@@ -304,15 +328,17 @@ function readChunk(run: readonly string[]): Chunk | undefined {
     return undefined;
   }
 
+  const declaration = {
+    keyword: readValue(String(keyword)),
+    tokens: head.slice(isAsync ? 1 : 0).filter((token) => !isComment(token)),
+  };
+
   if (
     !endsWhole({
       isBlock: BLOCK_KEYWORDS.has(String(keyword)),
       tokens: tokens.slice(start),
     }) ||
-    !isInert({
-      keyword: readValue(String(keyword)),
-      tokens: head.slice(isAsync ? 1 : 0).filter((token) => !isComment(token)),
-    })
+    (isInertRequired ? !isInert(declaration) : declaresSeveral(declaration))
   ) {
     return undefined;
   }
@@ -329,7 +355,14 @@ function readChunk(run: readonly string[]): Chunk | undefined {
  * Split a module's code into its top-level declarations, each with the
  * comments before it, or say `undefined` when any of it isn't one.
  */
-function readChunks(tokens: readonly string[]): Chunk[] | undefined {
+function readChunks(params: {
+  /** Whether each declaration must be inert. @example true */
+  isInertRequired: boolean;
+
+  /** The module's tokens. @example `["IdentifierName const", …]` */
+  tokens: readonly string[];
+}): Chunk[] | undefined {
+  const { isInertRequired, tokens } = params;
   const runs: string[][] = [];
   let depth = 0;
   let isLeadingComment = false;
@@ -371,7 +404,7 @@ function readChunks(tokens: readonly string[]): Chunk[] | undefined {
   const chunks: Chunk[] = [];
 
   for (const run of runs) {
-    const chunk = readChunk(run);
+    const chunk = readChunk({ isInertRequired, run });
 
     if (chunk === undefined) {
       return undefined;

@@ -75,7 +75,7 @@ describe("readDeclarations", () => {
     { description: "an empty module", names: [], text: "" },
   ])("reads $description", ({ names, text }) => {
     // When - its declarations are read
-    const read = readDeclarations(text);
+    const read = readDeclarations({ isInertRequired: true, text });
 
     // Then - each declaration's name is found, a comment alone naming none
     expect(
@@ -112,7 +112,7 @@ describe("readDeclarations", () => {
     { description: "text the lexer can't read", text: 'import { a } from "' },
   ])("fails on $description", ({ text }) => {
     // When - its declarations are read
-    const read = readDeclarations(text);
+    const read = readDeclarations({ isInertRequired: true, text });
 
     // Then - it isn't whole declarations
     expect(read).toBeUndefined();
@@ -128,7 +128,7 @@ describe("readDeclarations", () => {
     const text = `${pragma}\nimport { a } from "./a.ts";\nconst b = a;`;
 
     // When - its declarations are read
-    const read = readDeclarations(text);
+    const read = readDeclarations({ isInertRequired: true, text });
 
     // Then - the pragma stays, with the declaration after it
     expect(read?.chunks.map(({ name }) => name)).toStrictEqual(["b"]);
@@ -140,7 +140,7 @@ describe("readDeclarations", () => {
     const text = "/*\n * Counting.\n */\n\nexport const b = 1;\n";
 
     // When - its declarations are read
-    const read = readDeclarations(text);
+    const read = readDeclarations({ isInertRequired: true, text });
 
     // Then - the header is left out
     expect(read?.chunks[0]?.key).not.toContain("Counting");
@@ -151,7 +151,7 @@ describe("readDeclarations", () => {
     const text = "/** One. */\nexport const b = 1;\n";
 
     // When - its declarations are read
-    const read = readDeclarations(text);
+    const read = readDeclarations({ isInertRequired: true, text });
 
     // Then - the doc comment stays with its declaration
     expect(read?.chunks[0]?.key).toContain("One.");
@@ -162,10 +162,29 @@ describe("readDeclarations", () => {
     const text = "export const started = Date.now();\n";
 
     // When - its declarations are read
-    const read = readDeclarations(text);
+    const read = readDeclarations({ isInertRequired: true, text });
 
     // Then - it isn't whole inert declarations
     expect(read).toBeUndefined();
+  });
+
+  test.each([
+    {
+      description: "reads a declaration that runs code",
+      names: ["KINDS"],
+      text: "export const KINDS = new Set([1]);\n",
+    },
+    {
+      description: "fails a `const` with two names",
+      names: undefined,
+      text: "export const a = 1, b = 2;\n",
+    },
+  ])("$description with no need for inert code", ({ names, text }) => {
+    // When - its declarations are read
+    const read = readDeclarations({ isInertRequired: false, text });
+
+    // Then - only one whose every name is read passes
+    expect(read?.chunks.map(({ name }) => name)).toStrictEqual(names);
   });
 
   test("reads the names a module imports and a declaration uses", () => {
@@ -179,7 +198,7 @@ describe("readDeclarations", () => {
     ].join("\n");
 
     // When - its declarations are read
-    const read = readDeclarations(text);
+    const read = readDeclarations({ isInertRequired: true, text });
 
     // Then - each import is read, and a property's name isn't a use
     expect([...(read?.imports ?? [])]).toStrictEqual([
@@ -201,7 +220,7 @@ describe("readDeclarations", () => {
   test("keys a declaration the same with or without its export", () => {
     // Given - a helper, private and exported
     const [privately, exported] = ["const a = 1;", "export const a = 1;"].map(
-      (text) => readDeclarations(text)?.chunks[0]
+      (text) => readDeclarations({ isInertRequired: true, text })?.chunks[0]
     );
 
     // Then - the two share a key, and only the second is exported

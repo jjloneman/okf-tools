@@ -18,8 +18,12 @@
  *   where its imports come from, since the record's newest
  *   re-stamp or sign-off is read by `renamed-sources.ts`.
  *
- * - The working tree is diffed against `HEAD` at most once, for both, and
- *   only when one needs it.
+ * - Which cited modules a split moved code into or out of since then,
+ *   leaving the record citing only code it cited then, is read by
+ *   `split-sources.ts`.
+ *
+ * - The working tree is diffed against `HEAD` at most once, for all of them,
+ *   and only when one needs it.
  */
 import { DateTime } from "luxon";
 
@@ -42,6 +46,7 @@ import { type HeadChanges, readWorkingTree } from "./git-renames.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
 import { listRestampCommits, type RecordStamps } from "./restamp-commits.ts";
+import { markSplitSources } from "./split-sources.ts";
 
 /** A file `okf check` read, with the paths in the repo its `sources` cite. */
 export type CitingFile = {
@@ -62,8 +67,8 @@ type CommitOrder = readonly string[] | undefined;
  * Read the history the source rules judge each file that cites a path by: each
  * path's changes into `history`, and each record's unseen commits into
  * `unseen`, with the cited paths that changed only in their layout and where
- * their named imports come from in its unseen commits, and those renamed with
- * no change.
+ * their named imports come from in its unseen commits, those renamed with no
+ * change, and those a split changed.
  *
  * @returns why git couldn't read a path's history, or say which commits
  *   re-stamped or signed off a record, or which are in its history, or read
@@ -143,12 +148,22 @@ export function readSourceHistory(params: {
     unseen,
   });
 
+  // After the two above, so it reads only the modules they leave.
+  const splitFailures = markSplitSources({
+    cited,
+    isLinear: order !== undefined,
+    readSinceHead,
+    repoRoot,
+    unseen,
+  });
+
   return [
     ...[...failures.values(), ...stamped.failures, ...unseenFailures].map(
       (reason) => `${reason}; the source rules skip it.`
     ),
     ...importFailures,
     ...renameFailures,
+    ...splitFailures,
   ];
 }
 
@@ -281,6 +296,8 @@ function listUnseenCommits(params: {
         lastSeen,
         renamedPaths: new Map(),
         restamps: from,
+        splitPaths: new Set(),
+        splitTargets: new Map(),
         unseen: listed.value,
       });
     }

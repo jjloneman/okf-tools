@@ -217,6 +217,8 @@ describe("applyFixes", () => {
               lastSeen: undefined,
               renamedPaths: new Map(Object.entries(renamedPaths)),
               restamps: [],
+              splitPaths: new Set(),
+              splitTargets: new Map(),
               unseen: new Set(),
             },
       text,
