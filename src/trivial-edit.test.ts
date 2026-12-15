@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { maskCode } from "./markdown.ts";
+import { maskCode } from "./markdown-code.ts";
 import { listTargets } from "./migrate-paths.ts";
 import {
   isTrivialEdit,
@@ -19,6 +19,11 @@ describe("isTrivialEdit", () => {
       after: "A.\r\n\r\nB.\r\n",
       before: "A.\n\n\n\nB.   \n",
       description: "line endings, blank lines and trailing spaces",
+    },
+    {
+      after: "* ```\n  x\n  ```\n",
+      before: "- ```\n  x\n  ```\n",
+      description: "the bullet of an item that opens with a fence",
     },
     {
       after: "See [the record](sub/a.md).\n",
@@ -171,6 +176,16 @@ describe("isTrivialEdit", () => {
       after: "It holds.\n",
       before: "It doesn't hold.\n",
       description: "a word changed",
+    },
+    {
+      after: "2. ```\n   x\n   ```\n",
+      before: "1. ```\n   x\n   ```\n",
+      description: "the number of an item that opens with a fence",
+    },
+    {
+      after: "2.     code\n",
+      before: "1.     code\n",
+      description: "the number of an item that opens with indented code",
     },
     {
       after: "nothing\n",
@@ -431,6 +446,13 @@ describe("isTrivialEdit, after every rewrite listTargets finds", () => {
     "- [a]: a.md\n  [b]: b.md\n",
     '[a]: a.md "T \\"q\\""\n[b]: b.md\n',
     "1. First\n   - sub\n2. Second\n\n       [x](x.md)\n\n   [y](y.md)\n",
+    "- a\n\n    ```\n    [x](x.md)\n    ```\n\n  [y](y.md)\n",
+    "> ```\n> [x](x.md)\n> ```\n> [y](y.md)\n",
+    ">     [x](x.md)\n\n> [y](y.md)\n",
+    "- a\n  ```\n  [x](x.md)\n```\n[z](z.md)\n```\n[y](y.md)\n",
+    "[a]: `x`\nnext [y](y.md)\n",
+    "<!--\n```\n-->\n[a]: a.md\n```\n[b](b.md)\n```\n",
+    "-\n\n      [x](x.md)\n\n[y](y.md)\n",
   ];
 
   test.each(

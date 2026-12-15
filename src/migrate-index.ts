@@ -21,9 +21,9 @@ import {
   isNullScalar,
   readFilledText,
 } from "./frontmatter/values.ts";
+import { maskCode } from "./markdown-code.ts";
 import {
   findBodyStart,
-  maskCode,
   type MaskedLine,
   splitMaskedLines,
 } from "./markdown.ts";

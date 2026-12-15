@@ -35,14 +35,17 @@ sources:
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:26:00Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-15T00:46:10Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:58:44Z" }
   - { by: "human:jjloneman", at: "2026-12-14T23:21:51Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:20:07Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:40:41Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T01:57:56Z" }
 ---
 
 # How okf mv moves a record and fixes the links to it
@@ -68,7 +71,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
     - **Rejected:** respelling `<record>` too, to the form git lists, which [#431] first proposed. `okf index`'s records come from the disk's listing, in the disk's spelling, so the record would no longer match its own entry there, and the new index would never list it.
   - Links in code are masked, as `okf migrate` masks them; a URL, a bare fragment, and a `sources` `resource` holding whitespace, a scope descriptor, are left alone; any other path field is a path (§6.2), so a raw space in it is rewritten percent-encoded ([#385]).
   - As of [#404], it reads where a block starts as CommonMark does, as `okf check`'s trivial-edit reading does, so each link it rewrites keeps the record's sign-off under `T006` (see [How okf check judges whether a sign-off still holds](trust-rules.md)): a link in indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, so it leaves both alone.
-    - Until `okf check` reads them the same way, its `W115` still reads such a line, or a link in indented code, as a link, and warns when the path names no file once the record moves.
+    - `okf check`'s `W115` reads them the same way, so it never warns about a link `okf mv` left alone, such as one in indented code or in a fence inside a list item.
   - A path field in a block scalar, or frontmatter with a YAML anchor or alias, refuses the move when it needs a rewrite, as `okf migrate` refuses them.
 - **It refuses a bundle declared before OKF v0.3**, or with no version it can read, since a bare link or path field in it may name a file from the bundle root, as v0.2's examples wrote path fields, so its target can't be told from its text: `okf migrate` rewrites those first (see [How okf migrate moves a bundle to OKF v0.3](migrate.md)).[^mv]
   - **Rejected:** reading such a bundle through §12.1's root fallback, which covers path fields only, never links[^okf-spec], and which `okf migrate` already settles once for the whole bundle.

@@ -43,11 +43,13 @@ sources:
     resource: ../../src/text-diff.ts
     title: src/text-diff.ts, the diffs a preview prints
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:13:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:20:07Z" }
 ---
 
 # How okf migrate moves a bundle to OKF v0.3
@@ -61,8 +63,8 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - **A bare path that names a file only from the bundle root is rewritten**, in the same step as the version bump, to the shortest relative path that names the same file from its own folder.
   - It covers the path fields v0.3 lists[^okf-spec] and every Markdown link and link reference in a record's body, and in every other Markdown file in a subfolder that git doesn't ignore, such as a folder's `index.md` or `log.md`; a URL, a `/` path, a bare fragment, and a path opening with `./` or `../` read the same under both rules and are never touched, nor is a footnote or anything in fenced or inline code. A path's own `#fragment` or `?query` is kept.
   - v0.2's own text already read a bare Markdown link from its file[^okf-spec-v02], so a body link is rewritten only when it names nothing from its folder but a file from the root: a repair, never a change of meaning under v0.2's text. A link that names a file from its folder is kept, whatever the root holds.
-  - As of [#404], indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, both left alone, read as CommonMark reads them, as `okf mv` and `okf check`'s trivial-edit reading do (see [How okf check judges whether a sign-off still holds](trust-rules.md)); until `okf check` reads them the same way, its `W115` still reads them as links.
-  - Fences inside a list item, indented four or more columns, or inside a blockquote, aren't recognized as code, as of 2026-12-14.
+  - As of [#404], indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, both left alone, read as CommonMark reads them, as `okf mv` and `okf check`'s trivial-edit reading do (see [How okf check judges whether a sign-off still holds](trust-rules.md)), and as `okf check`'s `W115` reads them too.
+  - As of [#415], a fence inside a list item or a blockquote, and indented code inside a blockquote, are code too, left alone.
   - **Rejected:** rewriting to a `/` path, which v0.3's examples use for path fields; the issue chose the relative form, which also keeps a bundle readable when it's copied into a subfolder.
   - **Rejected:** relying on v0.3's fallback, which lets a consumer try the root for a path field, never a link, and only in a bundle that declares 0.2 or earlier, or no version[^okf-spec]; declaring 0.3 turns it off.
 - **A path field that names one file from the root and another from its own folder refuses the whole bundle**, with both files named, so a person picks; so does no root `index.md` to declare the version in, a declared version newer than 0.3, a file it can't read, and frontmatter whose changed value an anchor or alias shares. A refused bundle changes nothing.
@@ -101,6 +103,7 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 - [#218] — the split of `src/migrate-plan.ts` into the root `index.md`'s plan, the path rewrites, and the edits.
 - [#404] — indented code, and a definition-shaped line inside a paragraph, left alone, as CommonMark reads them.
 - [#389] — the v0.3 doc audit, which squared the v0.1 report and the root fallback with §12.1.
+- [#415] — fences inside list items and code inside blockquotes read as code, and `W115` reading links as `okf migrate` does.
 - [Which OKF spec okf-tools follows](spec-pin.md) — the pin this follows.
 
 [^okf-spec]: OKF v0.3 §5.2, a trivial edit such as link repair doesn't change `generated.at`; §6 and §6.2, one resolution rule for links and the path fields; §12.1, the root fallback for path fields, and Appendix B's for v0.1's `timestamp` and `# Citations`, both only for bundles that declare 0.2 or earlier, or no version.
@@ -129,3 +132,4 @@ As of 2026-11-25, from `src/migrate-plan.ts`[^migrate-plan] (since [#218], with 
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#389]: https://github.com/jjloneman/okf-tools/issues/389
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
+[#415]: https://github.com/jjloneman/okf-tools/issues/415

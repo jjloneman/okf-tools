@@ -29,16 +29,12 @@ import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { isSameMeaning } from "./frontmatter/meaning.ts";
 import {
   type BlockLine,
-  dropColumns,
   findDefinitions,
   readBlockLines,
+  readCodeText,
 } from "./markdown-blocks.ts";
-import {
-  findBodyStart,
-  listFencedLines,
-  maskCode,
-  splitLines,
-} from "./markdown.ts";
+import { maskCode } from "./markdown-code.ts";
+import { findBodyStart, splitLines } from "./markdown.ts";
 import { listTargets } from "./migrate-paths.ts";
 
 /** Stands for one character of inline code while prose is normalized. */
@@ -135,15 +131,14 @@ export function isTrivialRecordEdit(params: {
  * targets and whitespace dropped, and each line of code kept, its trailing
  * whitespace apart, each on a line of its own.
  *
- * - Fenced code keeps its indentation as written, and indented code only
- *   what's past its container, such as a list item's content, so a list
- *   re-indented by a formatter still reads alike.
+ * - Code keeps only what's past its container, such as a list item's
+ *   content or a quote's `>`, and a fence's lines only what's past its own
+ *   indentation, so a list re-indented by a formatter still reads alike.
  */
 export function normalizeBody(body: string): string {
   const text = body.replaceAll("\r\n", "\n");
   const masked = maskCode(text);
   const blocks = readBlockLines(text);
-  const fenced = listFencedLines(text);
   const isDropped = findDropped({ blocks, masked, text });
   const pieces: string[] = [];
   let proseStart = 0;
@@ -165,21 +160,15 @@ export function normalizeBody(body: string): string {
 
   for (const [index, line] of splitLines(text).entries()) {
     const start = offset;
-    const codeIndent = blocks[index]?.codeIndent;
+    const code = blocks[index]?.code;
 
     offset += line.content.length + line.ending.length;
 
-    if (fenced[index] === true) {
-      flushProse(start);
-      pieces.push(line.content.trimEnd());
-
-      proseStart = offset;
-    } else if (codeIndent !== undefined) {
-      flushProse(start);
-
-      pieces.push(
-        dropColumns({ columns: codeIndent, content: line.content }).trimEnd()
-      );
+    if (code !== undefined) {
+      // What sits before the code on its line, such as an ordered item's
+      // number, is read as prose, as it is on a line of text.
+      flushProse(start + Math.min(code.start, line.content.length));
+      pieces.push(readCodeText({ code, content: line.content }).trimEnd());
 
       proseStart = offset;
     }
@@ -234,7 +223,7 @@ function findDropped(params: {
     isDropped.fill(true, start, start + length);
   };
 
-  for (const { length, start } of findDefinitions({ lines: blocks, masked })) {
+  for (const { length, start } of findDefinitions(blocks)) {
     drop(start, length);
   }
 

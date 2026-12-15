@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { maskCode } from "./markdown.ts";
+import { maskCode } from "./markdown-code.ts";
 import { listTargets } from "./migrate-paths.ts";
 import { readLinkTargets } from "./spec-readers.ts";
 

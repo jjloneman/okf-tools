@@ -13,7 +13,8 @@ import type { BundleHit, CheckedBundle, RuleHit } from "./check-engine.ts";
 
 import { type CheckedFile, readNodeLine } from "./check-file.ts";
 import { isBlank, readTimestamp } from "./frontmatter/values.ts";
-import { decodePath, hasScheme, maskFences, splitLines } from "./markdown.ts";
+import { maskFences } from "./markdown-code.ts";
+import { decodePath, hasScheme, splitLines } from "./markdown.ts";
 import { isScopeDescriptor } from "./migrate-paths.ts";
 import { isAttestedComputation, RESOURCE_HOLDERS } from "./spec-computation.ts";
 import {
@@ -144,20 +145,26 @@ export function checkFootnotes(parsed: ParsedFile): RuleHit[] {
  *   leading `/` (§6), in every bundle: v0.2's root fallback is for path
  *   fields only (§6.2), as `validate.py` reads links.
  *
+ * - Code isn't read, fenced or indented, in any container, and neither is
+ *   a line inside a paragraph that only looks like a definition, as
+ *   CommonMark reads them (§4.4, §4.5, §4.7).
+ *
  * @param file - The file being checked.
  */
 export function checkLinks(file: CheckedFile): RuleHit[] {
-  return readProseLines(file).flatMap(({ content, line }) =>
-    [...readLinkTargets(content), ...readReferenceTargets(content)].flatMap(
-      (target) =>
-        resolvePath({ canFallBack: false, file, target }) === "missing"
-          ? [
-              {
-                line,
-                message: `link target "${target}" is not in the bundle (§6.1)`,
-              },
-            ]
-          : []
+  return readProseLines(file).flatMap(({ content, line, startsDefinition }) =>
+    [
+      ...readLinkTargets(content),
+      ...(startsDefinition ? readReferenceTargets(content) : []),
+    ].flatMap((target) =>
+      resolvePath({ canFallBack: false, file, target }) === "missing"
+        ? [
+            {
+              line,
+              message: `link target "${target}" is not in the bundle (§6.1)`,
+            },
+          ]
+        : []
     )
   );
 }

@@ -31,7 +31,8 @@ import {
   TAG_INDEX_START,
   writePieces,
 } from "./index-write.ts";
-import { findBodyStart, maskFences } from "./markdown.ts";
+import { maskFences } from "./markdown-code.ts";
+import { findBodyStart } from "./markdown.ts";
 import { findOwningBundle } from "./repo-paths.ts";
 
 /** Where an index differs from what `okf index` would write. */
