@@ -441,14 +441,14 @@ function readIssues(params: {
     : [url];
   const lines = readMarkdownLines(text).map((line) => ({
     ...line,
-    markdown: line.isInHtmlBlock ? " ".repeat(line.inline.length) : line.inline,
+    markdown:
+      line.isInDefinition || line.isInHtmlBlock
+        ? " ".repeat(line.inline.length)
+        : line.inline,
   }));
   const references = readReferences(text);
   const definedLabels = new Set(
     references.map(({ label }) => normalizeLabel(label))
-  );
-  const definitionLines = new Set(
-    references.flatMap(({ line, targetLine }) => [line, targetLine])
   );
   const linked = new Set<string>();
   const mentions: IssueMention[] = [];
@@ -472,6 +472,7 @@ function readIssues(params: {
   for (const {
     inline,
     isBlank,
+    isInDefinition,
     isInHtmlBlock,
     isInOpenTag,
     line,
@@ -492,8 +493,7 @@ function readIssues(params: {
 
     // A line inside a paragraph that only looks like a definition is left
     // alone: no definition, and no mention to report or link (§4.7).
-    const isDefinition =
-      definitionLines.has(line) || DEFINITION_SHAPE.test(markdown);
+    const isDefinition = isInDefinition || DEFINITION_SHAPE.test(markdown);
     const prose = isDefinition
       ? ""
       : maskLinks(inline)

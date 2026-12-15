@@ -12,6 +12,7 @@ import {
   canStartItem,
   CODE_INDENT,
   type Container,
+  isFootnoteStart,
   isSetextRule,
   isThematicBreak,
   type LinePosition,
@@ -20,17 +21,19 @@ import {
   readListItem,
   skipColumns,
 } from "./markdown-containers.ts";
+import { type HtmlKind, readHtmlBlockStart } from "./markdown-html.ts";
 import { splitLines } from "./markdown.ts";
 
 /** Where a line of code starts, past its containers. */
 export type CodeLine = {
   /**
    * Which code it is: a fence's opening line, a line inside a fence or
-   * its closing line, or indented code.
+   * its closing line, indented code, or a line of an HTML block that
+   * `isVerbatimHtml` says keeps its text as code does.
    *
    * @example "indented"
    */
-  kind: "fenced" | "indented" | "opening";
+  kind: "fenced" | "html" | "indented" | "opening";
 
   /**
    * The columns of a tab split by the code's edge that belong to it.
@@ -42,13 +45,6 @@ export type CodeLine = {
   /** The offset in its line where the code starts. @example 2 */
   start: number;
 };
-
-/**
- * How an HTML block starts (§4.6): with a comment, which ends at its `-->`,
- * or with a block's tag or a whole line of one tag, which end at a blank
- * line; a whole line of one tag alone can't interrupt a paragraph.
- */
-export type HtmlKind = "comment" | "line" | "tag";
 
 /** A fence still open, with what closes it. */
 export type OpenFence = {
@@ -92,29 +88,6 @@ const FENCE = /^(?<fence>`{3,}|~{3,})/u;
 /** An ATX heading, after which a new block starts. */
 const ATX_HEADING = /^#{1,6}(?:[\t ]|$)/u;
 
-/** The tag names of CommonMark's sixth kind of HTML block (§4.6). */
-const HTML_BLOCK_TAGS = [
-  String.raw`address|article|aside|base|basefont|blockquote|body|caption`,
-  String.raw`center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset`,
-  String.raw`figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header`,
-  String.raw`hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes`,
-  String.raw`ol|optgroup|option|p|param|search|section|summary|table|tbody`,
-  String.raw`td|tfoot|th|thead|title|tr|track|ul`,
-].join("|");
-
-/**
- * Text that opens an HTML block with a block's tag: an opening tag of
- * CommonMark's first kind, or an opening or closing one of its sixth.
- */
-const HTML_TAG_START = new RegExp(
-  String.raw`^<(?:(?:pre|script|style|textarea)(?=[\s>]|$)` +
-    String.raw`|\/?(?:${HTML_BLOCK_TAGS})(?=\s|\/?>|$))`,
-  "iu"
-);
-
-/** Text that is a whole line of one tag, CommonMark's seventh kind. */
-const HTML_TAG_LINE = /^<\/?[a-z][\da-z-]*(?:\s[^<>]*)?\/?>\s*$/iu;
-
 /** A GFM table's delimiter row, such as `| - | :-: |`. */
 const TABLE_DELIMITER =
   /^\|?[\t ]*:?-+:?[\t ]*(?:\|[\t ]*:?-+:?[\t ]*)*\|?[\t ]*$/u;
@@ -134,6 +107,8 @@ const TABLE_PIPE = /(?<!\\)\|/u;
  *
  * - An HTML block can, unless a whole line of one tag opens it (§4.6),
  *   which a GFM table's rows alone let in.
+ *
+ * - A footnote can, as GitHub reads one, after a table's rows too.
  */
 export function canInterrupt(params: {
   /** The line's indentation past its container, in columns. @example 0 */
@@ -166,6 +141,7 @@ export function canInterrupt(params: {
   return (
     columns < CODE_INDENT &&
     (isItem ||
+      isFootnoteStart({ columns, rest }) ||
       ATX_HEADING.test(rest) ||
       isThematicBreak(rest) ||
       isSetextRule(rest) ||
@@ -173,20 +149,6 @@ export function canInterrupt(params: {
       rest.startsWith(">") ||
       (html !== undefined && (html !== "line" || isInTable)))
   );
-}
-
-/**
- * Whether a line ends the HTML block it starts or sits in, as a comment's
- * `-->` does; a tag's block ends at a blank line, not on a line of its own.
- */
-export function endsHtmlBlock(params: {
-  /** The line. @example `"--> after"` */
-  content: string;
-
-  /** How the block started. @example "comment" */
-  kind: HtmlKind;
-}): boolean {
-  return params.kind === "comment" && params.content.includes("-->");
 }
 
 /**
@@ -204,6 +166,15 @@ export function isFenceStart(params: {
 }
 
 /**
+ * Whether a line's text is a GFM table's delimiter row, whatever its cells.
+ *
+ * @example `isTableDelimiter("| - |")` // true
+ */
+export function isTableDelimiter(rest: string): boolean {
+  return TABLE_DELIMITER.test(rest);
+}
+
+/**
  * Whether two lines of a paragraph start a GFM table: a header row, then a
  * delimiter row with as many cells.
  */
@@ -217,8 +188,7 @@ export function isTableStart(params: {
   const { delimiter, header } = params;
 
   return (
-    TABLE_DELIMITER.test(delimiter) &&
-    countCells(delimiter) === countCells(header)
+    isTableDelimiter(delimiter) && countCells(delimiter) === countCells(header)
   );
 }
 
@@ -322,22 +292,6 @@ export function readFenceLine(params: {
     },
     isClosing,
   };
-}
-
-/**
- * Say how a line's text, its indentation apart, starts an HTML block, or
- * `undefined` when it starts none; `<?`, `<!X` and `<![CDATA[` aren't read.
- */
-export function readHtmlBlockStart(rest: string): HtmlKind | undefined {
-  if (rest.startsWith("<!--")) {
-    return "comment";
-  }
-
-  if (HTML_TAG_START.test(rest)) {
-    return "tag";
-  }
-
-  return HTML_TAG_LINE.test(rest) ? "line" : undefined;
 }
 
 /**

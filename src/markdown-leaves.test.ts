@@ -2,11 +2,9 @@ import { describe, expect, test } from "vitest";
 
 import {
   canInterrupt,
-  endsHtmlBlock,
   isFenceStart,
   isTableStart,
   readFenceLine,
-  readHtmlBlockStart,
   readLeaf,
 } from "./markdown-leaves.ts";
 
@@ -50,6 +48,13 @@ describe("canInterrupt", () => {
       isLazy: true,
       rest: "<pre>",
     },
+    { columns: 0, description: "an instruction", isLazy: false, rest: "<?a" },
+    {
+      columns: 3,
+      description: "a footnote, as GitHub reads one",
+      isLazy: false,
+      rest: "[^1]: a",
+    },
   ])("lets $description interrupt a paragraph", ({ columns, isLazy, rest }) => {
     // Given - a line under a paragraph
 
@@ -88,6 +93,12 @@ describe("canInterrupt", () => {
     },
     {
       columns: 4,
+      description: "a footnote as code",
+      isLazy: false,
+      rest: "[^1]: a",
+    },
+    {
+      columns: 4,
       description: "a block's tag as code",
       isLazy: false,
       rest: "<div>",
@@ -120,32 +131,6 @@ describe("canInterrupt", () => {
 
     // Then - it does, as it doesn't a paragraph
     expect(isInterrupting).toBe(true);
-  });
-});
-
-describe("endsHtmlBlock", () => {
-  test.each([
-    {
-      content: "--> after",
-      description: "a comment's -->",
-      ends: true,
-      kind: "comment" as const,
-    },
-    {
-      content: "more",
-      description: "a comment's other lines",
-      ends: false,
-      kind: "comment" as const,
-    },
-    {
-      content: "</div> -->",
-      description: "a tag's lines, which only a blank one ends",
-      ends: false,
-      kind: "tag" as const,
-    },
-  ])("reads $description", ({ content, ends, kind }) => {
-    // When/Then - whether the block ends on the line
-    expect(endsHtmlBlock({ content, kind })).toBe(ends);
   });
 });
 
@@ -211,28 +196,6 @@ describe("readFenceLine", () => {
     expect({ isClosing: read.isClosing, start: read.code.start }).toStrictEqual(
       { isClosing, start }
     );
-  });
-});
-
-describe("readHtmlBlockStart", () => {
-  test.each([
-    { content: "<!-- a", description: "a comment", opens: "comment" },
-    { content: "<div>", description: "a block tag", opens: "tag" },
-    { content: "<track/>", description: "a closed block tag", opens: "tag" },
-    { content: "<STYLE", description: "an unfinished raw tag", opens: "tag" },
-    { content: "<span>", description: "a line of one tag", opens: "line" },
-    { content: "</pre>", description: "a raw text's end", opens: "line" },
-    { content: "<b>a</b>", description: "inline HTML", opens: undefined },
-    { content: "<divide", description: "a longer name", opens: undefined },
-    { content: "<?php", description: "an instruction", opens: undefined },
-  ])("reads $description", ({ content, opens }) => {
-    // Given - a line of HTML
-
-    // When - reading the block it opens
-    const read = readHtmlBlockStart(content);
-
-    // Then - it opens what CommonMark reads
-    expect(read).toBe(opens);
   });
 });
 

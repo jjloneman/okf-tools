@@ -150,6 +150,26 @@ describe("checkIssueLinks", () => {
       text: `${CONCEPT}\n<!--\nTODO #12\n-->\n`,
     },
     {
+      description: "an issue in a definition's title on its own line",
+      expected: [],
+      text: `${CONCEPT}\nSee [a].\n\n[a]: https://x.test/\n'fixes\n#12'\n`,
+    },
+    {
+      description: "an issue linked only in a definition's title",
+      expected: [9],
+      text: `${CONCEPT}\nSee #12.\n\n[a]: https://x.test/\n'<${ISSUES}12>'\n`,
+    },
+    {
+      description: "an issue on a title's line that heads a table",
+      expected: [10],
+      text: `${CONCEPT}\n[a]: https://x.test/\n'fixes #12'\n| - |\n`,
+    },
+    {
+      description: "an issue only in raw HTML text",
+      expected: [],
+      text: `${CONCEPT}\n<pre>\n\nSee #12\n</pre>\n`,
+    },
+    {
       description: "an issue in an HTML block's text",
       expected: [10],
       text: `${CONCEPT}\n<div>\nSee #12\n</div>\n`,

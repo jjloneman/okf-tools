@@ -9,28 +9,35 @@
  *   so a line that only looks like one inside a paragraph is text; one is
  *   read only at a line's start, not after a `>` or a list marker.
  *
- * - An HTML block (§4.6), whose text Markdown passes through unread, so it
- *   never holds code, though a fence line still ends one a tag opened.
+ * - An HTML block (§4.6), whose text Markdown passes through unread. One
+ *   whose text a page shows as written, such as `<pre>`'s, or hides, such
+ *   as `<?`'s, is read as code; a fence line still ends one a tag opened.
  *
  * - A GFM table's rows, read as a paragraph that a whole line of one tag
- *   can interrupt, and that no line continues lazily.
+ *   can interrupt, and that no line continues lazily. GitHub reads every
+ *   line above its heading as text, so none of them starts a definition.
  *
  * - Each line's leaf block is read by `src/markdown-leaves.ts`.
  */
 
 import {
   type Container,
-  isFootnoteStart,
+  type LinePosition,
   matchContainers,
   openContainers,
   readIndent,
 } from "./markdown-containers.ts";
 import {
-  canInterrupt,
-  type CodeLine,
+  endsAtBlankLine,
   endsHtmlBlock,
   type HtmlKind,
+  isVerbatimHtml,
+} from "./markdown-html.ts";
+import {
+  canInterrupt,
+  type CodeLine,
   isFenceStart,
+  isTableDelimiter,
   isTableStart,
   type OpenFence,
   readDefinition,
@@ -42,8 +49,8 @@ import { splitLines } from "./markdown.ts";
 /** What one line of a body is, as CommonMark starts its blocks. */
 export type BlockLine = {
   /**
-   * Where its code starts, when it's code, fenced or indented, and
-   * `undefined` on any other line.
+   * Where its code starts, when it's code, fenced, indented or an HTML
+   * block's kept as written, and `undefined` on any other line.
    *
    * @example `{ kind: "indented", padding: 0, start: 2 }`
    */
@@ -64,6 +71,14 @@ export type BlockLine = {
    * @example 96
    */
   htmlStart: number | undefined;
+
+  /**
+   * Whether it's part of a link reference definition, its target's and its
+   * title's lines included.
+   *
+   * @example false
+   */
+  isInDefinition: boolean;
 
   /** Where it starts in the body. @example 120 */
   start: number;
@@ -109,8 +124,11 @@ export function findDefinitions(lines: readonly BlockLine[]): {
  *   since no line continues one lazily (§5.1).
  *
  * - A definition leaves its paragraph open, so only a line that could
- *   interrupt one, or that opens a footnote, starts another block after
- *   it (§4.7).
+ *   interrupt one starts another block after it (§4.7).
+ *
+ * - A table's delimiter row takes back each definition its paragraph
+ *   started, the one its heading would be included, as GitHub does. Only
+ *   the paragraph's first such row can, even when its cells don't match.
  *
  * - A blank line between two lines of indented code belongs to it.
  *
@@ -121,6 +139,7 @@ export function readBlockLines(body: string): BlockLine[] {
   const blanks = new Set<BlockLine>();
   const containers: Container[] = [];
   let fence: OpenFence | undefined;
+  let hasDelimiter = false;
   let html: OpenHtml | undefined;
   let isAfterDefinition = false;
   let isInTable = false;
@@ -128,6 +147,7 @@ export function readBlockLines(body: string): BlockLine[] {
   let offset = 0;
   let previous = "";
   let definitionEnd = -1;
+  let definitionLines: BlockLine[] = [];
 
   for (const { content, ending } of splitLines(body)) {
     const start = offset;
@@ -135,15 +155,12 @@ export function readBlockLines(body: string): BlockLine[] {
       code: undefined,
       definitionLength: undefined,
       htmlStart: undefined,
+      isInDefinition: false,
       start,
     };
 
     offset += content.length + ending.length;
     read.push(line);
-
-    if (start < definitionEnd) {
-      continue;
-    }
 
     const { matched, position } = matchContainers({ containers, content });
     const isLazy = matched < containers.length;
@@ -169,43 +186,67 @@ export function readBlockLines(body: string): BlockLine[] {
     if (rest === "") {
       containers.length = matched;
       blanks.add(line);
-      html = html?.kind === "comment" ? html : undefined;
+      definitionLines = [];
+
+      html =
+        html === undefined || endsAtBlankLine(html.kind) ? undefined : html;
+
       line.htmlStart = html?.start;
+      line.code = readHtmlCode({ html, position });
       isAfterDefinition = false;
       isParagraph = false;
       continue;
     }
 
-    // A fence line ends an HTML tag's block, as a blank line does, but a
-    // comment holds every line up to its `-->`, a fence line included.
+    // A fence line ends an HTML block that a blank line would, but any
+    // other holds every line up to its own end, a fence line included.
     if (
       html !== undefined &&
-      (html.kind === "comment" || !isFenceStart({ columns, rest }))
+      !(endsAtBlankLine(html.kind) && isFenceStart({ columns, rest }))
     ) {
       line.htmlStart = html.start;
-      html = endsHtmlBlock({ content, kind: html.kind }) ? undefined : html;
+      line.code = readHtmlCode({ html, position });
+      html = endsHtmlBlock({ kind: html.kind, rest }) ? undefined : html;
       continue;
     }
 
     html = undefined;
 
     const isContinuing =
-      (isParagraph ||
-        (isAfterDefinition && !isFootnoteStart({ columns, rest }))) &&
+      (isParagraph || isAfterDefinition) &&
       !(isInTable && isLazy) &&
       !canInterrupt({ columns, isInTable, isLazy, rest });
 
     if (isContinuing) {
-      if (isAfterDefinition) {
+      const isFirstDelimiter: boolean =
+        !hasDelimiter && !isLazy && isTableDelimiter(rest);
+
+      hasDelimiter ||= isFirstDelimiter;
+
+      if (
+        isFirstDelimiter &&
+        isTableStart({ delimiter: rest, header: previous })
+      ) {
+        for (const taken of definitionLines) {
+          taken.definitionLength = undefined;
+          taken.isInDefinition = false;
+        }
+
+        definitionEnd = -1;
+        isAfterDefinition = false;
+        isInTable = true;
+        isParagraph = true;
+      } else if (start < definitionEnd) {
+        line.isInDefinition = true;
+        definitionLines.push(line);
+      } else if (isAfterDefinition) {
         const next = readDefinition({ body, containers, content, rest, start });
 
-        line.definitionLength = next.definition?.length;
+        markDefinition({ definition: next.definition, line });
         definitionEnd = start + (next.definition?.end ?? 0);
+        definitionLines.push(line);
         isAfterDefinition = next.isAfterDefinition;
         isParagraph = !isAfterDefinition;
-      } else {
-        isInTable ||=
-          !isLazy && isTableStart({ delimiter: rest, header: previous });
       }
 
       previous = rest;
@@ -215,6 +256,8 @@ export function readBlockLines(body: string): BlockLine[] {
 
     const isInParagraph = isParagraph && !isLazy;
 
+    definitionLines = [line];
+    hasDelimiter = false;
     isInTable = false;
 
     containers.length = matched;
@@ -245,18 +288,20 @@ export function readBlockLines(body: string): BlockLine[] {
     });
 
     line.code = leaf.code;
-    line.definitionLength = leaf.definition?.length;
+    markDefinition({ definition: leaf.definition, line });
     definitionEnd = start + (leaf.definition?.end ?? 0);
     fence = leaf.fence;
     isAfterDefinition = leaf.isAfterDefinition;
     isParagraph = leaf.isParagraph;
 
     if (leaf.html !== undefined) {
+      html = { kind: leaf.html, start };
       line.htmlStart = start;
+      line.code = readHtmlCode({ html, position: opened.position });
 
-      html = endsHtmlBlock({ content, kind: leaf.html })
+      html = endsHtmlBlock({ kind: html.kind, rest: previous })
         ? undefined
-        : { kind: leaf.html, start };
+        : html;
     }
   }
 
@@ -322,4 +367,40 @@ function markContent(containers: readonly Container[]): void {
       container.hasContent = true;
     }
   }
+}
+
+/** Mark a line that starts a definition as its first. */
+function markDefinition(params: {
+  /** The definition, if one starts on it. @example `{ end: 9, length: 9 }` */
+  definition: ReturnType<typeof readDefinition>["definition"];
+
+  /** The line. @example `read[0]` */
+  line: BlockLine;
+}): void {
+  const { definition, line } = params;
+
+  line.definitionLength = definition?.length;
+  line.isInDefinition = definition !== undefined;
+}
+
+/**
+ * Read where a line's code starts in an HTML block that keeps its text as
+ * written, or `undefined` in any other block or outside one.
+ */
+function readHtmlCode(params: {
+  /** The block it's in. @example `{ kind: "raw", start: 0 }` */
+  html: OpenHtml | undefined;
+
+  /** Where its text starts, past its containers. @example `{ … }` */
+  position: LinePosition;
+}): CodeLine | undefined {
+  const { html, position } = params;
+
+  return html !== undefined && isVerbatimHtml(html.kind)
+    ? {
+        kind: "html",
+        padding: position.column - position.base,
+        start: position.index,
+      }
+    : undefined;
 }
