@@ -119,7 +119,7 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T01:10:31Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
@@ -188,8 +188,11 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Where a block starts is read as CommonMark 0.31.2 reads it**, as of [#404], by `readBlockLines`[^markdown-blocks], which `listTargets` reads too, so what `okf mv` and `okf migrate` rewrite is what link repair drops[^commonmark]:
       - indented code is a line four or more columns past its container that doesn't continue a paragraph, with the blank lines between two such lines (§4.4), and keeps every character past the container's columns, a tab included; a list item's content starts after its marker and one to four columns of space, tabs read to their stops, or opens with code past five or more, so a nested item's continuation line is text (§5.2), and a footnote definition holds its lines four columns in, as GitHub reads one;
       - a block four or more columns past its container can't interrupt a paragraph, nor a list item that is empty or numbered other than 1, unless it sits outside the paragraph's list item, as a sibling does (§5.3);
-      - a link reference definition can't interrupt a paragraph (§4.7), so it starts only on the first line, or after a blank line, a heading, a thematic break, a setext underline, code, an HTML comment, an empty quote line or list item, a list item that is a definition, or another definition, its title included, which may escape its quote or span lines; a line inside a paragraph that only looks like one, such as `[a]: a.md` after a line of text or a footnote's, is text, which `okf mv` and `okf migrate` leave alone.
+      - a link reference definition can't interrupt a paragraph (§4.7), so it starts only on the first line, or after a blank line, a heading, a thematic break, a setext underline, code, an HTML block, an empty quote line or list item, a list item that is a definition, or another definition, its title included, which may escape its quote or span lines; a line inside a paragraph that only looks like one, such as `[a]: a.md` after a line of text or a footnote's, is text, which `okf mv` and `okf migrate` leave alone.
       - as of [#415], a fence opens inside a list item or a blockquote, read from the columns past its container, as Prettier writes one at `tabWidth: 4`, and closes when its container ends (§4.5), and a blockquote holds indented code past its `>` and one space[^markdown-containers][^markdown-leaves]; every other reader, such as `W115`, `okf format` and the spec checks, reads code the same way, through `maskCode`[^markdown-code].
+      - as of [#439], an HTML block that starts with a comment, or with a tag CommonMark lists, such as `<div>`, interrupts a paragraph, and one that starts with a whole line of any other tag, such as `<span>`, doesn't (§4.6), nor right after a definition, which leaves its paragraph open (§4.7), though it does right after a GFM table's rows, as Prettier reads it; each ends when its container does, so `[a]: b.md` right after `> <div>` is a definition (§5.1)[^markdown-blocks][^markdown-leaves].
+      - as of [#439], a definition's target or title is never read from a line that starts a block of its own, so `[a]:` before `> b.md` is text, and one on the line after its label is read by `W115`, `okf format`, `okf mv` and `okf migrate` alike, through `findReferences`[^spec-readers].
+      - **Known limitation:** an HTML block that starts with `<?`, `<!X` or `<![CDATA[` isn't read as one, one that starts with `<pre>`, `<script>`, `<style>` or `<textarea>` ends at a blank line, not its closing tag, and a fence line ends one that starts with a tag; a definition right above a one-column table's `| - |` row is read as one, where GFM reads a table.
       - **Known limitation:** a link reference definition after a `>` or a list marker, or indented four or more columns, as inside a list item whose content starts there, such as `-   Item` at `tabWidth: 4`, isn't read as one, by `W115` and `okf mv` alike, so neither checks nor rewrites its target.
     - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
     - Tried on 2026-12-14 against every record in this repo's two bundles: Prettier's re-wrap at 40 and 20 columns with `proseWrap: "always"`, and at 80 with `proseWrap: "never"`, all read as trivial, and so did a set of bodies holding indented code in lists, tabs, nested items and definitions inside paragraphs. Tried on 2026-12-14 after [#415]: at `tabWidth: 4`, Prettier's re-indent of `tags-layout.md`, with a fence inside a list item, reads as trivial with `embeddedLanguageFormatting: "off"`; with `"auto"`, Prettier also re-indents the YAML inside the fence, which changes the code and so reads as a change. Tried on 2026-12-13: `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings, all read as trivial.
@@ -397,6 +400,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#386] — every `verified` event counted, history included, to the millisecond, with the clock only in okf-tools' own rules.
 - [#404] — indented code read as code, and a definition-shaped line inside a paragraph read as text, as CommonMark reads them, in the trivial-edit check and in what `okf mv` and `okf migrate` rewrite.
 - [#415] — indented code, fences inside list items and code inside blockquotes read as code by every reader, such as `W115` and `okf format`, through one block reading, `readBlockLines`, so `W115` and `okf mv` read the same links.
+- [#439] — HTML blocks that interrupt a paragraph and end with their container, and a definition's target on the line after its label, read as CommonMark reads them.
 - [#407] — the split of `src/check-engine.ts` whose 44 notices for one commit filed [#411].
 - [#411] — a name moved within a group of modules that hold the same declarations, split differently, counted as import-only, and each commit judged alone when the whole history isn't.
 - [#429] — the count of [#407]'s notices corrected to 10, with the two load-order changes that keep them.
@@ -508,3 +512,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#411]: https://github.com/jjloneman/okf-tools/issues/411
 [#415]: https://github.com/jjloneman/okf-tools/issues/415
 [#429]: https://github.com/jjloneman/okf-tools/issues/429
+[#439]: https://github.com/jjloneman/okf-tools/issues/439
