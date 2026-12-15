@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 
 import {
   findDefinitions,
-  findLines,
   readBlockLines,
   readCodeText,
 } from "./markdown-blocks.ts";
@@ -256,6 +255,11 @@ describe("readBlockLines", () => {
       description: "a fence line inside an HTML comment, which holds it",
       labels: ["-", "-", "-", "definition"],
     },
+    {
+      body: "> <div>\n    code\n",
+      description: "code after a quoted HTML block, which its quote ends",
+      labels: ["-", "code 0"],
+    },
   ])("reads $description", ({ body, labels }) => {
     // Given - a body
 
@@ -311,6 +315,31 @@ describe("readBlockLines", () => {
       body: "<!--\n\n[a]: a.md\n-->\n[b]: b.md\n",
       description: "not inside an HTML comment, past a blank line",
       labels: ["-", "-", "-", "-", "definition"],
+    },
+    {
+      body: "> <!--\n[a]: a.md\n",
+      description: "after a quoted HTML comment left open (§5.1)",
+      labels: ["-", "definition"],
+    },
+    {
+      body: "> <!--\n\n[a]: a.md\n",
+      description: "after a quoted comment and a blank line",
+      labels: ["-", "-", "definition"],
+    },
+    {
+      body: "- <div>\n[a]: a.md\n",
+      description: "after a list item's HTML block (§5.2)",
+      labels: ["-", "definition"],
+    },
+    {
+      body: "Text\n<div>\n\n[a]: a.md\n",
+      description: "after an HTML block that interrupts a paragraph (§4.6)",
+      labels: ["-", "-", "-", "definition"],
+    },
+    {
+      body: "- x\n\n  [a]:\na.md\n[b]: b.md\n",
+      description: "in a list item, its target on a lazy line",
+      labels: ["-", "-", "definition", "-", "definition"],
     },
     {
       body: '[a]: a.md\n  "T"\n[b]: b.md\n',
@@ -379,6 +408,16 @@ describe("readBlockLines", () => {
       labels: ["definition", "definition"],
     },
     {
+      body: "[a]: a.md\n[^1]: Note\n\n    [b]: b.md\n",
+      description: "after one, not in a footnote's second paragraph",
+      labels: ["definition", "-", "-", "-"],
+    },
+    {
+      body: "[a]: a.md\n    [b]: b.md\n[c]: c.md\n",
+      description: "after one, and one four columns in, which isn't code",
+      labels: ["definition", "-", "definition"],
+    },
+    {
       body: '[a]: a.md "one\ntwo"\n[b]: b.md\n',
       description: "after one whose title spans two lines",
       labels: ["definition", "-", "definition"],
@@ -396,6 +435,90 @@ describe("readBlockLines", () => {
 
     // Then - a definition starts only where a block can
     expect(read).toStrictEqual(labels);
+  });
+
+  test.each([
+    {
+      body: "<div>\na\n\nb\n",
+      description: "a tag's, up to a blank line",
+      starts: [0, 0, undefined, undefined],
+    },
+    {
+      body: "<!-- a --> b\nc\n",
+      description: "a comment's that closes on its own line",
+      starts: [0, undefined],
+    },
+    {
+      body: "<!--\n\n-->\na\n",
+      description: "a comment's, past a blank line, up to its close",
+      starts: [0, 0, 0, undefined],
+    },
+    {
+      body: "- <!--\n\n  a\n  -->\n",
+      description: "a list item's comment, past a blank line",
+      starts: [0, 0, 0, 0],
+    },
+    {
+      body: "> <!--\na\n",
+      description: "a quoted comment's, up to its quote's end",
+      starts: [0, undefined],
+    },
+    {
+      body: "> <!--\n<div>\n",
+      description: "a quoted comment's, then another's after its quote",
+      starts: [0, 7],
+    },
+    {
+      body: "Text\n<div>\na\n",
+      description: "a block's tag that interrupts a paragraph (§4.6)",
+      starts: [undefined, 5, 5],
+    },
+    {
+      body: "Text\n<span>\na\n",
+      description: "no line of one tag inside a paragraph",
+      starts: [undefined, undefined, undefined],
+    },
+    {
+      body: "| a |\n| - |\n| b |\n<span>\na\n",
+      description: "a line of one tag after a table's rows",
+      starts: [undefined, undefined, undefined, 18, 18],
+    },
+    {
+      body: "| a | b |\n| - |\n<span>\n",
+      description: "no line of one tag after rows that aren't a table's",
+      starts: [undefined, undefined, undefined],
+    },
+    {
+      body: "> | a |\n| - |\n<span>\n",
+      description: "no line of one tag after a lazy line like a table's",
+      starts: [undefined, undefined, undefined],
+    },
+    {
+      body: "[a]: a.md\n<span>\na\n",
+      description: "no line of one tag right after a definition (§4.7)",
+      starts: [undefined, undefined, undefined],
+    },
+    {
+      body: "> [a]: a.md\n> <span>\n",
+      description: "no line of one tag right after a quoted definition",
+      starts: [undefined, undefined],
+    },
+    {
+      body: "[a]: a.md\n<div>\n",
+      description: "a block's tag right after a definition",
+      starts: [undefined, 10],
+    },
+    {
+      body: "| a |\n| - |\n\nText\n<span>\n",
+      description: "no line of one tag in a paragraph after a table",
+      starts: [undefined, undefined, undefined, undefined, undefined],
+    },
+  ])("finds the HTML block of $description", ({ body, starts }) => {
+    // When - reading the HTML block each line sits in
+    const read = readBlockLines(body).map(({ htmlStart }) => htmlStart);
+
+    // Then - where it starts, the same for each of its lines
+    expect(read).toStrictEqual(starts);
   });
 
   test("gives each line's start, CRLF included", () => {
@@ -480,18 +603,5 @@ describe("findDefinitions", () => {
   ])("finds $description", ({ body, expected }) => {
     // When/Then - each definition that starts a block
     expect(findDefinitions(readBlockLines(body))).toStrictEqual(expected);
-  });
-});
-
-describe("findLines", () => {
-  test("finds the line each offset falls on, in one walk", () => {
-    // Given - three lines and an offset at, inside and at the last one
-    const lines = readBlockLines("a\nbc\nd\n");
-
-    // When - finding the line each falls on
-    const found = findLines({ lines, offsets: [0, 3, 5] });
-
-    // Then - each is the line that starts at or before it
-    expect(found.map((line) => line?.start)).toStrictEqual([0, 2, 5]);
   });
 });

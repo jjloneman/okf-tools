@@ -134,6 +134,20 @@ export function canStartItem(params: {
 }
 
 /**
+ * Whether a line's text opens a footnote definition, three or fewer columns
+ * past its container.
+ */
+export function isFootnoteStart(params: {
+  /** The text's indentation past its container. @example 0 */
+  columns: number;
+
+  /** The text, its indentation apart. @example "[^1]: Note" */
+  rest: string;
+}): boolean {
+  return params.columns < CODE_INDENT && FOOTNOTE.test(params.rest);
+}
+
+/**
  * Whether a line's text is a setext underline.
  *
  * @example `isSetextRule("---")` // true

@@ -94,6 +94,13 @@ describe("W115 link-target", () => {
       files: { "kb/a.md": `${concept([])}\n[r]: missing.md "Gone"\n` },
     },
     {
+      description: "a definition over two lines, on its target's, in order",
+      expected: ["kb/a.md:10", "kb/a.md:12"],
+      files: {
+        "kb/a.md": `${concept([])}\n[r]:\n  missing.md\n\n[B](gone.md)\n`,
+      },
+    },
+    {
       description: "a reference definition to its own file",
       expected: [],
       files: {
