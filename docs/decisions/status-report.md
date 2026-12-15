@@ -78,7 +78,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - `changed` comes first, since a sign-off that no longer holds is the one an agent could mistake for agreement; a draft regenerated after its sign-off is both, and lists there.
   - **Rejected:** listing a record under every group it fits, which repeats it, and a separate flag per fact in the text, which buries the one that matters.
 - **As of 2026-12-14, a signed-off record a cited file changed under lists as `renew`** ([#437]), from `src/status-renewal.ts`[^status-renewal] and `src/status-run.ts`[^status-run], so a reader of `okf status` sees what `okf check`'s `T007` notes and the sign-off comment marks "verify again".
-  - The judgment is `okf verify`'s: a current sign-off by the signer, and a cited file changed in a commit since the record was last re-stamped or signed off, found by running `T007` alone, so status and verify never disagree; a cited file's sign-off backs the content against its sources, so a change to one asks for a new check (§5.2)[^okf-spec].
+  - The judgment is `okf verify`'s: a current sign-off by the signer, and a cited file changed in a commit since the record was last re-stamped or signed off, found by running `T007` alone, so status and verify agree, except in a shallow clone, where only status skips it (see below); a cited file's sign-off backs the content against its sources, so a change to one asks for a new check (§5.2)[^okf-spec].
   - Its `state` is `renew` whatever its group, so a draft whose sign-off is current lists under `draft` with `state: "renew"`; a `changed` record keeps its state, since it needs a sign-off for its own edit first, and so does an `unverified` one.
   - It comes after `unverified` and before `stale`, since a sign-off fixes it and doesn't fix staleness.
   - Each record's `changedSources` names the files, and the text line names them too.
@@ -86,7 +86,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - `T007` counts a change as seen once anyone re-stamps or signs off the record after it, not only the signer, as `okf verify` reads it.
   - It differs from the sign-off comment, which works from a pull request's findings: the comment counts any actor's latest sign-off, never calls a draft `renew`, and has a `behind` state for a change only the base holds, which on the head's checkout lists as settled.
   - The history is read only when a record's sign-off is current, and only for one named record's sources when one is named. In a shallow clone, whose history ends early, it isn't read at all; that, and a history git can't read, are said on stderr and in the report's `renewalFailures`, so a record listed as settled is known to be, unless git ignores its file, which `T007` never reads.
-  - An uncommitted change is left out of the history `T007` reads, rather than its finding dropped, since `T007` names only a path's newest change, so one would hide a committed change under it; `okf verify` still drops the finding, which hides it ([#445]).
+  - As of 2026-12-15, `T007` runs on each cited file as `HEAD` holds it, for status and `okf verify` alike, so an uncommitted edit neither hides a commit under it nor makes a reformat, rename or split `T007` skips read as a change ([#445]; see [How okf check judges whether a sign-off still holds](trust-rules.md)).[^status-renewal]
   - No filter picks out a `renew` record yet ([#446]); `--changed` stays a record changed since its sign-off.
   - **Rejected:** `renew` as a state inside `settled` or `stale`, which a reader of `group` wouldn't see; leaving status as it was and reading `okf check`'s findings where needed, which keeps two lists that can disagree; and adding it without a `schemaVersion` bump, which breaks a reader that treats every state but `verified` alike.
   - **Rejected:** widening `RecordState`, which `getRecordState` never returns as `renew`; `StatusState` adds it for the report alone.
@@ -140,7 +140,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - [#386] — the tier counting every current event, history included, to the millisecond.
 - [#241] — what an unparseable `generated.at` means for the tier, left open for the spec.
 - [#437] — a signed-off record a cited file changed under listed as `renew`, with `schemaVersion` 3.
-- [#445] — `okf verify` missing a committed change to a cited file under an uncommitted edit, left open.
+- [#445] — cited files judged as `HEAD` holds them, by `okf verify` too.
 - [#446] — a `--renew` filter, left open.
 - [How okf-tools lays out its commands](command-layout.md)
 - [Who verifies a record](who-verifies.md)

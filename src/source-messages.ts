@@ -28,12 +28,6 @@ export type RenamedSource = {
   written: string | undefined;
 };
 
-/**
- * What `T007` says of a cited path with uncommitted changes, after the
- * path, which has no space in it, so `okf verify` can tell the case apart.
- */
-export const UNCOMMITTED_CHANGE = " has uncommitted changes";
-
 /** Joins the modules a split moved code to. */
 const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
 
@@ -89,7 +83,7 @@ export function describeChange(params: {
   const since = `since the record was last written or signed off, at ${formatSeconds(writtenAt)}`;
 
   if (change.commit === undefined) {
-    return `source ${resource}${UNCOMMITTED_CHANGE} ${since}`;
+    return `source ${resource} has uncommitted changes ${since}`;
   }
 
   const changed = `source ${resource} changed in ${change.commit.shortHash}, at ${formatSeconds(change.at)}`;

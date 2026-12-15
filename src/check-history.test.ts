@@ -106,6 +106,7 @@ function readHistoryOf(params: {
     hasHead,
     history,
     repoRoot: repo.root,
+    shouldCountUncommitted: true,
     unseen,
   });
 

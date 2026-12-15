@@ -254,6 +254,72 @@ describe("okf status, for a record whose cited file changed", () => {
     ).toMatchObject({ changedSources: ["src/a.ts"], group: "renew" });
   });
 
+  test.each([
+    {
+      change: () => {
+        repo.write("src/a.ts", "export const a  =  1;\n");
+      },
+      description: "a reformat",
+      edited: "src/a.ts",
+    },
+    {
+      change: () => {
+        repo.git("mv", "src/a.ts", "src/b.ts");
+
+        repo.write(
+          "docs/decisions/a.md",
+          repo.read("docs/decisions/a.md").replaceAll("src/a.ts", "src/b.ts")
+        );
+      },
+      description: "a rename the record follows",
+      edited: "src/b.ts",
+    },
+    {
+      change: () => {
+        repo.write("src/a.ts", "export const a = 1;\n");
+        repo.write("src/b.ts", "export const b = 2;\n");
+
+        repo.write(
+          "docs/decisions/a.md",
+          repo
+            .read("docs/decisions/a.md")
+            .replace(
+              "status: stable",
+              "  - { id: b, resource: ../../src/b.ts }\nstatus: stable"
+            )
+        );
+      },
+      description: "a split the record follows",
+      edited: "src/a.ts",
+      source: "export const a = 1;\nexport const b = 2;\n",
+    },
+  ])(
+    "keeps it settled when an uncommitted edit follows $description",
+    async ({ change, edited, source = "export const a = 1;\n" }) => {
+      // Given - a signed-off record, a commit T007 doesn't report, then an
+      // uncommitted edit to the cited file
+      repo.write("src/a.ts", source);
+
+      repo.write(
+        "docs/decisions/a.md",
+        citingRecord({ generatedAt: GENERATED, status: "stable" })
+      );
+
+      repo.commitAll("sign off");
+      change();
+      repo.commitAll("change what it cites");
+      repo.write(edited, "export const a = 3;\n");
+
+      // When - reading the report
+      const report = await readReport();
+
+      // Then - settled, as before the edit
+      expect(
+        findRecord({ filePath: "docs/decisions/a.md", report })
+      ).toMatchObject({ changedSources: [], group: "settled" });
+    }
+  );
+
   test("lists a file it couldn't read once, under skipped alone", async () => {
     // Given - a signed-off record, and a file in the bundle no one can read
     signOffThenChangeSource({

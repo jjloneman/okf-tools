@@ -324,6 +324,8 @@ pnpm okf:verify --yes --changed
 - **A signed-off record whose cited file changed in a commit since, as `T007` reports it, is signed off again**, with a line naming each change first, keeping its `generated` and `status`.
   - `--changed` includes each such record that cites a file the branch changed, though the branch didn't change the record; a draft the branch didn't touch stays out.
   - A cited file's uncommitted changes don't count, since no sign-off commit clears them: commit the file, then sign the record off again.
+    - They don't hide a commit under them either: the record is signed off again for that commit.
+    - Under `--changed`, they count as the branch changing the file, so a commit the base already has is included too.
   - The prompts offer the same records, with the same lines before each one's diff.
 - **"Where you run it" is the folder you call `pnpm` from**, when that's in the package's repo.
   - With `pnpm --dir <package>` or `npm --prefix <package>` from another repo or no repo, paths resolve from the package root instead.
@@ -425,7 +427,7 @@ pnpm okf status
   - **Never signed off:** no `verified` entry from the signer, and not a draft;
   - **Cited file changed since sign-off:** signed off and unchanged, but a file it cites in `sources` changed in a commit since, as `okf check`'s `T007` notes, so it needs signing off again with `okf verify`;
     - its line names the files, and so does a draft's when the same holds for it;
-    - an uncommitted change doesn't count, as it doesn't for `okf verify`;
+    - an uncommitted change doesn't count, as it doesn't for `okf verify`, but a commit under one does;
     - in a shallow clone, or when git can't read a file's history, it can't tell, and says why on stderr;
   - **Stale:** signed off and unchanged, but past its [`stale_after`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#55-lifecycle-stale_after), the instant OKF says it goes stale;
     - a `stale_after` that can't be read as a time counts too, since OKF never reads one as fresh, and its line says so, in any group;

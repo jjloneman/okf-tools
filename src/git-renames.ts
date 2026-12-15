@@ -349,6 +349,24 @@ export function listSimilarRenames(params: {
 }
 
 /**
+ * Read `HEAD`'s commit with nothing changed since it, for judging files as
+ * `HEAD` holds them, whatever the working tree does.
+ */
+export function readHeadAlone(repoRoot: string): Outcome<HeadChanges> {
+  const head = readHeadCommit(repoRoot);
+
+  return head.isOk
+    ? {
+        isOk: true,
+        value: {
+          changes: { renames: [], touched: new Set() },
+          head: head.value,
+        },
+      }
+    : head;
+}
+
+/**
  * Read `HEAD`'s commit as a full hash, so every diff in one check names the
  * same commit, even when `HEAD` moves partway.
  */
