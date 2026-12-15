@@ -111,7 +111,8 @@ describe("runSignOff's sign-off comment", () => {
   });
 
   test("says so when every record the comment lists was left as a draft", async () => {
-    // Given - a comment listing only the current draft, left by /okf leave-draft
+    // Given - a comment listing only the current draft, left by /okf
+    // leave-draft
     const routes = commentRoutes({
       lines: [
         {

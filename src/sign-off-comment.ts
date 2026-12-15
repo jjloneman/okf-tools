@@ -89,7 +89,11 @@ export type SignOffCommentAction =
       /** The comment's text. @example "## 📝 Draft records…" */
       body: string;
 
-      /** Post the comment, the first time a draft is reported. @example "create" */
+      /**
+       * Post the comment, the first time a draft is reported.
+       *
+       * @example "create"
+       */
       kind: "create";
     }
   | {
@@ -165,7 +169,11 @@ export function listTitledPaths(
     /** The comment an earlier run posted, if any. @example `{ id: 7, … }` */
     existing: ExistingComment | undefined;
 
-    /** The files the pull request changes. @example `{ blobs: …, removed: … }` */
+    /**
+     * The files the pull request changes.
+     *
+     * @example `{ blobs: …, removed: … }`
+     */
     files: ChangedFiles;
   } & HeadFacts
 ): string[] {
@@ -372,7 +380,11 @@ function readCommentStates(
     /** The comment an earlier run posted, if any. @example `{ id: 7, … }` */
     existing: ExistingComment | undefined;
 
-    /** The files the pull request changes. @example `{ blobs: …, removed: … }` */
+    /**
+     * The files the pull request changes.
+     *
+     * @example `{ blobs: …, removed: … }`
+     */
     files: ChangedFiles;
   } & HeadFacts
 ): {

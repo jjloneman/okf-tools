@@ -136,7 +136,8 @@ describe("formatTagsText", () => {
   });
 
   test("keeps a tag's or reason's own text from breaking a line", () => {
-    // Given - a tag and a reason holding control, bidi, and separator characters
+    // Given - a tag and a reason holding control, bidi, and separator
+    // characters
     const report: TagsReport = {
       schemaVersion: TAGS_SCHEMA_VERSION,
       skipped: [{ path: "x.md", reason: "x.md\nbroken\u001b[2J" }],

@@ -267,7 +267,8 @@ describe("createGitHubClient", () => {
   });
 
   test("lists every page of the conversation's comments, with a missing body and author", async () => {
-    // Given - a full page of comments, then one whose body and author GitHub left out
+    // Given - a full page of comments, then one whose body and author GitHub
+    // left out
     const { client, requests } = fakeClient([
       {
         body: Array.from({ length: 100 }, (_, index) => ({
@@ -283,7 +284,8 @@ describe("createGitHubClient", () => {
     // When - listing them
     const comments = await client.listPullComments();
 
-    // Then - 101 comments, the last with an empty body and no login, from two pages
+    // Then - 101 comments, the last with an empty body and no login, from two
+    // pages
     expect(comments.isOk && comments.value.length).toBe(101);
 
     expect(comments.isOk && comments.value.at(-1)).toStrictEqual({
@@ -349,7 +351,8 @@ describe("createGitHubClient", () => {
   });
 
   test("reads a comment's every page of edit history, newest first", async () => {
-    // Given - two pages, the second with a revision whose fields GitHub left out
+    // Given - two pages, the second with a revision whose fields GitHub left
+    // out
     const page = (nodes: unknown[], cursor?: string): FakeAnswer => ({
       body: {
         data: {

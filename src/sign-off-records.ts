@@ -435,7 +435,11 @@ function loadRecord(params: {
   /** The file at the head, if any. @example `{ bytes, sha, type: "file" }` */
   file: RepoFile | undefined;
 
-  /** Whether its path names a record the config doesn't exclude. @example true */
+  /**
+   * Whether its path names a record the config doesn't exclude.
+   *
+   * @example true
+   */
   isRecord: boolean;
 
   /**

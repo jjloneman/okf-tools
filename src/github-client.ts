@@ -67,7 +67,9 @@ export type CommitStatus = {
 /** The `fetch` the client calls GitHub with, injected so tests can answer. */
 export type Fetch = typeof globalThis.fetch;
 
-/** The calls `okf review-comments` and `okf sign-off` make on one pull request. */
+/**
+ * The calls `okf review-comments` and `okf sign-off` make on one pull request.
+ */
 export type GitHubClient = {
   /**
    * React to a comment on the pull request's conversation.

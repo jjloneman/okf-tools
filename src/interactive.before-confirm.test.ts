@@ -16,7 +16,9 @@ vi.mock(import("@clack/prompts"), async (importOriginal) =>
 const { context, repo } = useInteractiveRepo();
 
 describe("runInteractive, before the confirm", () => {
-  /** b signed off by its own commit, after a draft, so a diff can start there. */
+  /**
+   * b signed off by its own commit, after a draft, so a diff can start there.
+   */
   const B_SIGNED = verifiedRecord({ by: VERIFIED_BY, title: "B" });
 
   /** b regenerated after its sign-off, so it needs a new one. */

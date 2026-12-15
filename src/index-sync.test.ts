@@ -377,7 +377,8 @@ describe("syncIndex", () => {
     });
 
     test("writes CRLF line breaks in a CRLF index", () => {
-      // Given - a CRLF index with frontmatter, a note under an item, and a tag index
+      // Given - a CRLF index with frontmatter, a note under an item, and a tag
+      // index
       const text = [
         "---",
         "okf_version: '0.2'",

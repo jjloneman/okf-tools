@@ -255,7 +255,8 @@ describe("a comment's round trip to /okf leave-draft", () => {
       fc.property(
         COMMENT_CASE_ARB.map((comment) => ({ ...comment, isBlocked: true })),
         (comment) => {
-          // Given - the comment the states write, its lines shown before the ask
+          // Given - the comment the states write, its lines shown before the
+          // ask
           const read = readDraftLines(wordCase(comment));
           const lines = read.isOk ? read.value.lines : new Map();
           const anchors = new Map(

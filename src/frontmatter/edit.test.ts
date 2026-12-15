@@ -2205,7 +2205,8 @@ describe("verifyRecord's first entry style", () => {
       // When - verifying it
       const result = verifyRecord({ ...VERIFY_OPTIONS, text });
 
-      // Then - the new entry's at double-quoted, whatever the other timestamps look like
+      // Then - the new entry's at double-quoted, whatever the other timestamps
+      // look like
       expect(result.isOk && result.text).toContain(
         `by: "${VERIFIED_BY}", at: ${expected} }`
       );

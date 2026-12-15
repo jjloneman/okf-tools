@@ -42,7 +42,8 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
 
     test("fails without touching anything when a named record refuses the edit", async () => {
-      // Given - a record whose verified key holds a single value, which the editor refuses
+      // Given - a record whose verified key holds a single value, which the
+      // editor refuses
       repo.write("docs/decisions/e.md", refusedRecord("Decision"));
 
       // When - naming it with a good one
@@ -367,7 +368,8 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
 
     test("skips an older sign-off restored over the committed one", async () => {
-      // Given - b.md committed with a later sign-off, and the older copy restored
+      // Given - b.md committed with a later sign-off, and the older copy
+      // restored
       const older = verifiedRecord({ by: "human:jjloneman", title: "B" });
 
       repo.write(
@@ -494,7 +496,8 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         "docs/references/d.md",
       ]);
 
-      // Then - a failure naming it, no "verified" lines, and the first untouched
+      // Then - a failure naming it, no "verified" lines, and the first
+      // untouched
       expect(code).toBe(1);
 
       expect(errors.join("\n")).toContain(

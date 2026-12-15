@@ -153,7 +153,8 @@ describe("syncIndex", () => {
 
   describe("tag index", () => {
     test("lists each tag with its meaning and records, sorted", () => {
-      // Given - a tag index with meanings, a tag no record carries, and one with none
+      // Given - a tag index with meanings, a tag no record carries, and one
+      // with none
       const text = [
         "# Decisions",
         "",

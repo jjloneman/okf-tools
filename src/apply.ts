@@ -257,7 +257,9 @@ export function commitEdits(params: {
       };
 }
 
-/** Word the warning about chosen records that have other uncommitted changes. */
+/**
+ * Word the warning about chosen records that have other uncommitted changes.
+ */
 export function describeDirtyPaths(dirtyPaths: readonly string[]): string {
   return `These also have other uncommitted changes, which the commit will include:\n${dirtyPaths.join("\n")}`;
 }

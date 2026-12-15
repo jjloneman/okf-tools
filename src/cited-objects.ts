@@ -28,7 +28,9 @@ import { readRepoText, type RepoFile } from "./github-contents.ts";
 import { findOwningBundle } from "./repo-paths.ts";
 import { readParsed } from "./spec-readers.ts";
 
-/** How a record's cited files compare between its listed commit and the head. */
+/**
+ * How a record's cited files compare between its listed commit and the head.
+ */
 export type CitedComparison =
   | {
       /**

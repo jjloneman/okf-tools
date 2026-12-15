@@ -374,7 +374,9 @@ export function findUnresolvedAlias(doc: Document): Alias | undefined {
   return found;
 }
 
-/** Whether a value, from config or a caller, names a style a new entry can take. */
+/**
+ * Whether a value, from config or a caller, names a style a new entry can take.
+ */
 export function isEntryStyle(value: unknown): value is EntryStyle {
   return ENTRY_STYLE_VALUES.has(value);
 }

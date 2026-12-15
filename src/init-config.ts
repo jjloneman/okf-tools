@@ -114,7 +114,8 @@ export function planConfig(params: {
 
   const verifiedBy = options.by ?? config.config.verifiedBy;
 
-  // A configured actor is checked too, so init never passes a config verify rejects.
+  // A configured actor is checked too, so init never passes a config verify
+  // rejects.
   if (verifiedBy !== undefined && !isActor(verifiedBy)) {
     return { isOk: false, reason: describeBadActor(verifiedBy) };
   }

@@ -34,7 +34,8 @@ describe("listDirtyPaths", () => {
   });
 
   test("leaves out files HEAD doesn't have when told to skip new ones", () => {
-    // Given - an edited file, an untracked one, a staged one, and one added with intent to add
+    // Given - an edited file, an untracked one, a staged one, and one added
+    // with intent to add
     repo.write("a.md", "a\n");
     repo.commitAll("add");
     repo.write("a.md", "a2\n");
@@ -116,7 +117,8 @@ describe("listChangedPaths", () => {
   });
 
   test("diffs against origin's default branch, even with no local copy of it", () => {
-    // Given - origin/main at the base, no local main, and a record on the branch
+    // Given - origin/main at the base, no local main, and a record on the
+    // branch
     repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
 
     repo.git(
@@ -148,7 +150,8 @@ describe("listChangedPaths", () => {
   });
 
   test("skips the origin path of a rename marked in the second status column", () => {
-    // Given - a committed record moved in the working tree, the new path intent-to-add
+    // Given - a committed record moved in the working tree, the new path
+    // intent-to-add
     repo.write("docs/old.md", "same text\n");
     repo.commitAll("base");
     repo.git("mv", "--", "docs/old.md", "docs/new.md");

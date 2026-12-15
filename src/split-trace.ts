@@ -164,10 +164,18 @@ function describePlaced(params: {
  * the file it's imported from, the declaration it names, or both.
  */
 function listMeanings(params: {
-  /** The module the declaration is in. @example `{ chunks, filePath, imports }` */
+  /**
+   * The module the declaration is in.
+   *
+   * @example `{ chunks, filePath, imports }`
+   */
   module: SplitModule;
 
-  /** The group's modules at that commit. @example `[{ chunks, filePath, imports }]` */
+  /**
+   * The group's modules at that commit.
+   *
+   * @example `[{ chunks, filePath, imports }]`
+   */
   modules: readonly SplitModule[];
 
   /** The name. @example "helper" */

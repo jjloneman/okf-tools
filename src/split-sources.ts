@@ -226,13 +226,21 @@ function describeFailure(params: {
  *   uncommitted changes, so it's never seen.
  */
 function isSeen(params: {
-  /** The modules it cites now, by `toPathKey`. @example `new Set(["src/b.ts"])` */
+  /**
+   * The modules it cites now, by `toPathKey`.
+   *
+   * @example `new Set(["src/b.ts"])`
+   */
   citedKeys: ReadonlySet<string>;
 
   /** The module, from the repo root. @example "src/b.ts" */
   filePath: string;
 
-  /** The modules it cited then, by `toPathKey`. @example `new Set(["src/a.ts"])` */
+  /**
+   * The modules it cited then, by `toPathKey`.
+   *
+   * @example `new Set(["src/a.ts"])`
+   */
   heldKeys: ReadonlySet<string>;
 
   /**
@@ -337,7 +345,11 @@ function listCandidates(params: {
   /** Each file read, with its cited paths. @example `[{ file, paths }]` */
   cited: readonly CitingFile[];
 
-  /** Each record's unseen commits. @example `new Map([["kb/a.md", commits]])` */
+  /**
+   * Each record's unseen commits.
+   *
+   * @example `new Map([["kb/a.md", commits]])`
+   */
   unseen: ReadonlyMap<string, UnseenCommits>;
 }): SplitCandidate[] {
   const { cited, unseen } = params;

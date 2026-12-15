@@ -25,7 +25,9 @@ const { errors, infos, runSignOff } = useSignOffRun();
 /** The marker that ends the sign-off comment. */
 const MARKER = "<!-- okf-check: sign-off-comment -->";
 
-/** GitHub's answer for a comment's edit history, the bot's alone unless given. */
+/**
+ * GitHub's answer for a comment's edit history, the bot's alone unless given.
+ */
 function historyPage(params: {
   /** Its text now. @example "Old." */
   body: string;

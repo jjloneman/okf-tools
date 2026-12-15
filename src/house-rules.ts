@@ -351,7 +351,11 @@ export function buildHouseRules(params: {
    */
   findIndex: IndexLister;
 
-  /** The house rules the repo turned on. @example `{ "tags-sorted": "warn" }` */
+  /**
+   * The house rules the repo turned on.
+   *
+   * @example `{ "tags-sorted": "warn" }`
+   */
   rules: HouseRules;
 }): CheckRule[] {
   return HOUSE_RULE_NAMES.flatMap((name) =>

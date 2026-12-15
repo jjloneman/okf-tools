@@ -124,7 +124,11 @@ export function wordRow(params: {
   /** The pull request's page. @example "https://github.com/o/r/pull/1" */
   pullUrl: string;
 
-  /** The record's state. @example `{ path: "docs/a.md", state: "sign-off", … }` */
+  /**
+   * The record's state.
+   *
+   * @example `{ path: "docs/a.md", state: "sign-off", … }`
+   */
   record: RecordState;
 
   /**

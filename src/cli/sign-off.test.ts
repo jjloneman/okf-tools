@@ -57,7 +57,8 @@ describe("run as okf sign-off", () => {
   });
 
   test("signs a current draft off as its signer, in one commit through GitHub", async () => {
-    // Given - a draft at the head, a signer on the default branch, and a dispatch for it
+    // Given - a draft at the head, a signer on the default branch, and a
+    // dispatch for it
     const folder = mkdtempSync(path.join(tmpdir(), "okf-cli-sign-off-"));
     const eventFile = path.join(folder, "event.json");
     const draft = Buffer.from(draftRecord("A"));
@@ -122,7 +123,8 @@ describe("run as okf sign-off", () => {
       rmSync(folder, { force: true, recursive: true });
     });
 
-    // Then - the record verified as the signer's actor, in one commit, and the clone untouched
+    // Then - the record verified as the signer's actor, in one commit, and the
+    // clone untouched
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos).toContain(

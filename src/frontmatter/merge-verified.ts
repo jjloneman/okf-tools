@@ -216,7 +216,11 @@ export function mergeVerified(params: MergeVerifiedParams): Outcome<string> {
  * refuses it.
  */
 function applyStep(params: {
-  /** The step's planner. @example `(editable) => ({ isOk: true, value: [] })` */
+  /**
+   * The step's planner.
+   *
+   * @example `(editable) => ({ isOk: true, value: [] })`
+   */
   plan: Step;
 
   /** The record's text. @example `"---\nverified: { … }\n---\n"` */
@@ -300,7 +304,11 @@ function isMergedAsIntended(params: {
    */
   intended: readonly Event[];
 
-  /** The merged record before any edit. @example `"---\nverified: { … }\n---\n"` */
+  /**
+   * The merged record before any edit.
+   *
+   * @example `"---\nverified: { … }\n---\n"`
+   */
   original: string;
 }): boolean {
   const { editable, intended, original } = params;

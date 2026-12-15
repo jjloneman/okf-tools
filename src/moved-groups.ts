@@ -86,7 +86,11 @@ type ComparisonMoves = {
  * module from git, or say why git couldn't read them.
  */
 export function judgeMoves(params: {
-  /** The moved names. @example `[{ after: "HEAD", before, from, imported, to }]` */
+  /**
+   * The moved names.
+   *
+   * @example `[{ after: "HEAD", before, from, imported, to }]`
+   */
   moves: readonly Move[];
 
   /** The repo's root folder. @example "/home/me/repo" */
@@ -161,7 +165,11 @@ function groupModules(params: {
   /** The two commits. @example `{ after: "HEAD", before: "5e6f7a8b…" }` */
   comparison: Comparison;
 
-  /** The moved names. @example `[{ after: "HEAD", before, from, imported, to }]` */
+  /**
+   * The moved names.
+   *
+   * @example `[{ after: "HEAD", before, from, imported, to }]`
+   */
   moves: readonly Move[];
 
   /**
@@ -205,7 +213,11 @@ function groupModules(params: {
  * specifier that could name two files fails.
  */
 function isMoveKept(params: {
-  /** The moved name. @example `{ after: "HEAD", before, from, imported, to }` */
+  /**
+   * The moved name.
+   *
+   * @example `{ after: "HEAD", before, from, imported, to }`
+   */
   move: Move;
 
   /**
@@ -229,7 +241,11 @@ function isMoveKept(params: {
  * commits, and was imported from a module of the group.
  */
 function isSplitKept(params: {
-  /** The moved name. @example `{ after: "HEAD", before, from, imported, to }` */
+  /**
+   * The moved name.
+   *
+   * @example `{ after: "HEAD", before, from, imported, to }`
+   */
   move: Move;
 
   /** The group's paths. @example `new Set(["src/a.ts", "src/b.ts"])` */

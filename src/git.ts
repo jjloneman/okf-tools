@@ -125,7 +125,9 @@ const PARTIAL_COMMIT_BLOCKERS = [
   { name: "A cherry-pick", ref: "CHERRY_PICK_HEAD" },
 ] as const;
 
-/** The branch a record counts as changed against when `origin/HEAD` is unset. */
+/**
+ * The branch a record counts as changed against when `origin/HEAD` is unset.
+ */
 const FALLBACK_BASE_REF = "main";
 
 /** The options every git call shares. */

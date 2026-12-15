@@ -22,7 +22,9 @@ afterEach(() => {
   vi.mocked(run).mockClear();
 });
 
-/** Load an entry point afresh, with stdin and stdout given as terminals or not. */
+/**
+ * Load an entry point afresh, with stdin and stdout given as terminals or not.
+ */
 async function loadBin(params: {
   /**
    * Whether stdin and stdout are terminals.

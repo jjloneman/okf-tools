@@ -300,7 +300,9 @@ function describeStatus(candidate: Candidate): string {
   return `status "${shown}", which OKF doesn't define`;
 }
 
-/** Name a commit's scope after its one bundle, or `okf` for none or the root. */
+/**
+ * Name a commit's scope after its one bundle, or `okf` for none or the root.
+ */
 function scopeFor(bundleDir: string | undefined): string {
   return bundleDir === undefined || bundleDir === "."
     ? "okf"

@@ -20,7 +20,11 @@ export type Refusal = {
   /** The record, from the repo root. @example "docs/decisions/a.md" */
   path: string;
 
-  /** Why, as a clause. @example "changed after the sign-off comment listed it" */
+  /**
+   * Why, as a clause.
+   *
+   * @example "changed after the sign-off comment listed it"
+   */
   reason: string;
 };
 

@@ -240,7 +240,8 @@ describe("runSignOff, for a comment", () => {
   );
 
   test("refuses a draft the sign-off comment listed after the command, asking to post it again", async () => {
-    // Given - the sign-off comment, which listed the draft only after the command was posted
+    // Given - the sign-off comment, which listed the draft only after the
+    // command was posted
     const lines = [{ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }];
     const routes = commentRoutes({
       lines,
@@ -408,7 +409,8 @@ describe("okf-sign-off.yml's job if", () => {
     "/okf  verify all",
     "/okf leave_draft all",
   ])("never skips a comment the parser reads as a command: %j", (body) => {
-    // Given - whether the job starts, as GitHub's case-blind startsWith reads it
+    // Given - whether the job starts, as GitHub's case-blind startsWith reads
+    // it
     const doesStart = PREFIXES.some((prefix) =>
       body.toLowerCase().startsWith(prefix.toLowerCase())
     );

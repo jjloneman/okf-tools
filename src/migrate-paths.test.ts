@@ -175,7 +175,8 @@ describe("planBundle, on a record's path fields", () => {
   });
 
   test("refuses the bundle over a path that names two files", () => {
-    // Given/When - a path naming one file from the root, another from its folder
+    // Given/When - a path naming one file from the root, another from its
+    // folder
     const { notes, plan } = planRecord({
       extraFiles: ["docs/kb/c.md"],
       text: recordText({ frontmatter: ["resource: c.md"] }),

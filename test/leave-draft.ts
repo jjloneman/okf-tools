@@ -26,7 +26,11 @@ export type FakeComment = {
   /** Its text now. @example "## 📝 Draft records…" */
   body: string;
 
-  /** The conversation's answer, when not the comment alone. @example `{ status: 500 }` */
+  /**
+   * The conversation's answer, when not the comment alone.
+   *
+   * @example `{ status: 500 }`
+   */
   listAnswer: FakeAnswer | undefined;
 
   /** Its revisions, newest first, as GitHub's nodes. @example [] */
@@ -107,7 +111,11 @@ export function liveComment(params: {
   /** The head it's as of. @example HEAD_SHA */
   commitId?: string;
 
-  /** GitHub's answer to the edit, when it refuses. @example `{ status: 500 }` */
+  /**
+   * GitHub's answer to the edit, when it refuses.
+   *
+   * @example `{ status: 500 }`
+   */
   editAnswer?: FakeAnswer;
 
   /** Whether the repo blocks drafts. @example true */
@@ -116,7 +124,11 @@ export function liveComment(params: {
   /** Its revisions, newest first, as GitHub's nodes. @example [] */
   revisions?: unknown[];
 
-  /** Each record's state, `kb/a.md` and `kb/b.md` ready by default. @example [] */
+  /**
+   * Each record's state, `kb/a.md` and `kb/b.md` ready by default.
+   *
+   * @example []
+   */
   states?: readonly RecordState[];
 
   /** GitHub's answer to each status. @example `{ status: 500 }` */

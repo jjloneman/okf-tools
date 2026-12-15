@@ -91,7 +91,9 @@ export function listOnly(records: readonly IndexRecord[]): IndexLister {
   return (filePath) => (paths.has(filePath) ? INDEX_PATH : undefined);
 }
 
-/** Build a fabricated record, with no description, tags, or title unless given. */
+/**
+ * Build a fabricated record, with no description, tags, or title unless given.
+ */
 export function makeRecord(fields: RecordFields): IndexRecord {
   return {
     description: fields.description,

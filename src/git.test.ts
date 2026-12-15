@@ -127,7 +127,8 @@ describe("commitFiles", () => {
   });
 
   test("keeps the hook's output when unstaging fails too", () => {
-    // Given - a hook that breaks HEAD, so the reset that follows fails, then fails
+    // Given - a hook that breaks HEAD, so the reset that follows fails, then
+    // fails
     repo.write("docs/a.md", "a\n");
 
     repo.installFailingHook({

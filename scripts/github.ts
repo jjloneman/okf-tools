@@ -225,7 +225,10 @@ export function createGitHubClient({
     }
   }
 
-  /** Interpret a JSON answer, where a `404` to a `GET` means there is nothing there. */
+  /**
+   * Interpret a JSON answer, where a `404` to a `GET` means there is nothing
+   * there.
+   */
   function readJson({
     answer,
     method,

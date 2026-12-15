@@ -461,7 +461,11 @@ function skipArrowBody(params: {
   /** The index of the `=>`. @example 4 */
   arrow: number;
 
-  /** The tokens. @example `["Punctuator (", "Punctuator )", "Punctuator =>", …]` */
+  /**
+   * The tokens.
+   *
+   * @example `["Punctuator (", "Punctuator )", "Punctuator =>", …]`
+   */
   tokens: readonly string[];
 }): number {
   const { arrow, tokens } = params;

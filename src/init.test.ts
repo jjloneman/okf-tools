@@ -27,7 +27,9 @@ const { errors, infos, repo, runOkf } = useCli(EMPTY_PACKAGE_JSON);
 /** The block as `okf init` writes it. */
 const BLOCK = `${BLOCK_START}\n${AGENT_BLOCK}\n\n${BLOCK_END}`;
 
-/** Each skill's `SKILL.md`, from the repo root, in the order init writes them. */
+/**
+ * Each skill's `SKILL.md`, from the repo root, in the order init writes them.
+ */
 const SKILL_PATHS = SKILLS.map(({ name }) => skillFilePath(name));
 
 /** The record skill's `SKILL.md`, which the tests change alone. */

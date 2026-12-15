@@ -66,7 +66,11 @@ export function useReviewRun(output: Output): {
 
   /** Run the command. @example `await runAgainst({ answers: [HEAD] })` */
   runAgainst: (params: {
-    /** GitHub's answers, in the order it gets the requests. @example `[HEAD]` */
+    /**
+     * GitHub's answers, in the order it gets the requests.
+     *
+     * @example `[HEAD]`
+     */
     answers: FakeAnswer[];
 
     /** What the drafts file holds. @example `[DRAFT]` */

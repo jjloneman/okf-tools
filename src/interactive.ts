@@ -38,7 +38,9 @@ import { markSourceChanges, readSourceChangesOrSay } from "./source-changes.ts";
  */
 const END_OF_TRANSMISSION = "\u0004";
 
-/** The color each kind of line in a hunk is shown in, by its first characters. */
+/**
+ * The color each kind of line in a hunk is shown in, by its first characters.
+ */
 const HUNK_LINE_COLORS = [
   { color: "cyan", prefix: "@@" },
   { color: "green", prefix: "+" },

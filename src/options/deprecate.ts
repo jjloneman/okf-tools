@@ -78,7 +78,9 @@ const DEPRECATE_FLAGS = {
   "superseded-by": { type: "string" },
 } as const satisfies CommandFlags;
 
-/** Read `okf deprecate`'s command line into options, or say why it can't run. */
+/**
+ * Read `okf deprecate`'s command line into options, or say why it can't run.
+ */
 export function parseDeprecateArgs(
   args: readonly string[]
 ): ParsedArgs<DeprecateOptions> {

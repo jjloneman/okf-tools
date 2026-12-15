@@ -61,7 +61,8 @@ export function checkGitattributes(params: {
     return false;
   }
 
-  // Resolved as `okf init` resolves them, so both spell each bundle as git does.
+  // Resolved as `okf init` resolves them, so both spell each bundle as git
+  // does.
   const bundles = resolveBundleDirs({ bundleDirs: configured, repoRoot });
 
   if (!bundles.isOk) {

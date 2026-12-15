@@ -10,7 +10,10 @@ export const FILES: ReadonlyMap<string, string> = new Map([
   ["kb/d.md", "dddd"],
 ]);
 
-/** When the run started, after every line was shown by default, and how to ask again. */
+/**
+ * When the run started, after every line was shown by default, and how to ask
+ * again.
+ */
 export const TIMES = {
   askedAt: "2026-11-30T12:00:00Z",
   retry: "start a new run",
@@ -30,7 +33,11 @@ export function anchor(params: {
   /** Whether its repo blocks drafts. @example true */
   isBlocked?: boolean;
 
-  /** When it was left, if `/okf leave-draft` left it. @example "2026-11-30T11:00:00Z" */
+  /**
+   * When it was left, if `/okf leave-draft` left it.
+   *
+   * @example "2026-11-30T11:00:00Z"
+   */
   leftAt?: string | undefined;
 
   /** The record. @example "kb/a.md" */
