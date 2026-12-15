@@ -19,6 +19,7 @@
  *   while a file it can't use, such as one with no frontmatter or one over
  *   1 megabyte, gives the row its path alone.
  */
+
 import type { DateTime } from "luxon";
 
 import type { CheckFinding } from "./check-report.ts";

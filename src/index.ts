@@ -5,6 +5,7 @@
  * `okf check --format json`, `okf status --format json`, and
  * `okf tags --format json` print.
  */
+
 export type {
   CheckFinding,
   CheckReport,

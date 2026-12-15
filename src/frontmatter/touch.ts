@@ -74,7 +74,8 @@ export type TouchRecordParams = {
    * the merge driver says why it re-stamped a merged record; `undefined`
    * takes out any reason an earlier re-stamp wrote.
    *
-   * @example "a merge combined two versions, so no sign-off covers the merged text"
+   * @example
+   * "a merge combined two versions, so no sign-off covers the merged text"
    */
   reason: string | undefined;
 
@@ -145,8 +146,8 @@ type TouchPlan =
  *   is left as it is.
  *
  * - With a `reason`, `x-okf-restamp-reason` is written at the end of the
- *   frontmatter, in place of any; without one, any is taken out, as `writeFields` and
- *   `removeField` edit, under their refusals too.
+ *   frontmatter, in place of any; without one, any is taken out, as
+ *   `writeFields` and `removeField` edit, under their refusals too.
  *
  * - The same refusals as `verifyRecord`'s guard it: no frontmatter, YAML
  *   that isn't valid or whose meaning is ambiguous, a lone carriage return,

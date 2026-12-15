@@ -8,6 +8,7 @@
  *   commands that resolve one read it as the same file; `okf review-comments`
  *   keeps its own, which refuses a bad escape in its marker's path.
  */
+
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 
 /** A line of a body, apart from its line break. */

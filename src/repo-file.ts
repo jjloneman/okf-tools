@@ -4,6 +4,7 @@
  * - The file, or its nearest existing folder, must resolve inside the repo,
  *   so a write never lands through a symlink outside it.
  */
+
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 

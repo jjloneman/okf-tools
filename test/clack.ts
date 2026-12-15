@@ -4,9 +4,10 @@
  * - `vi.mock` is hoisted only in a test file, so each file calls it with
  *   `mockClack`, which holds the stand-in's body once.
  *
- * - It imports nothing that loads clack, since a mock factory importing a module
- *   that imports the mocked one waits on itself.
+ * - It imports nothing that loads clack, since a mock factory importing a
+ *   module that imports the mocked one waits on itself.
  */
+
 import type * as Clack from "@clack/prompts";
 
 import { vi } from "vitest";

@@ -10,6 +10,7 @@
  * - A module read at only one commit gives no loads, so it stands as itself
  *   on both sides, which can only note a record.
  */
+
 import { readDeclarations } from "./module-chunks.ts";
 import { listModulePaths, readModuleKey } from "./moved-code.ts";
 

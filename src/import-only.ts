@@ -32,6 +32,7 @@
  * - A name whose module changed counts unless it still names the code it
  *   did, by `judgeMoves`: its module moved whole, or split.
  */
+
 import type { UnseenCommits } from "./check-file.ts";
 import type { CitingFile } from "./check-history.ts";
 

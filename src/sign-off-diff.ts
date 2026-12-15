@@ -2,6 +2,7 @@
  * What changed in a record since the signer last signed it off, for the
  * person to review before signing it again.
  */
+
 import type { Timestamp } from "./frontmatter/types.ts";
 import type { Outcome } from "./outcome.ts";
 
@@ -158,7 +159,8 @@ export type SignOffReport = {
   /**
    * One line saying what the body is.
    *
-   * @example "docs/decisions/a.md: changes since human:jjloneman's sign-off in 1a2b3c4"
+   * @example
+   * "docs/decisions/a.md: changes since human:jjloneman's sign-off in 1a2b3c4"
    */
   heading: string;
 };

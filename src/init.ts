@@ -11,6 +11,7 @@
  *
  * - It never commits; the person reviews and commits what it wrote.
  */
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -85,7 +86,9 @@ type PlannedWrite = {
 /** The instruction file every run writes the block to. */
 const AGENTS_PATH = "AGENTS.md";
 
-/** The instruction file `--copilot` adds, refreshed whenever it holds a block. */
+/**
+ * The instruction file `--copilot` adds, refreshed whenever it holds a block.
+ */
 const COPILOT_PATH = ".github/copilot-instructions.md";
 
 /**

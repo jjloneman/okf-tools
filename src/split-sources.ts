@@ -33,6 +33,7 @@
  *   a module with uncommitted changes holds nothing here, since what it holds
  *   at `HEAD` isn't what it holds now.
  */
+
 import type { UnseenCommits } from "./check-file.ts";
 import type { CitingFile } from "./check-history.ts";
 import type { HeadChanges } from "./git-renames.ts";
@@ -225,13 +226,21 @@ function describeFailure(params: {
  *   uncommitted changes, so it's never seen.
  */
 function isSeen(params: {
-  /** The modules it cites now, by `toPathKey`. @example `new Set(["src/b.ts"])` */
+  /**
+   * The modules it cites now, by `toPathKey`.
+   *
+   * @example `new Set(["src/b.ts"])`
+   */
   citedKeys: ReadonlySet<string>;
 
   /** The module, from the repo root. @example "src/b.ts" */
   filePath: string;
 
-  /** The modules it cited then, by `toPathKey`. @example `new Set(["src/a.ts"])` */
+  /**
+   * The modules it cited then, by `toPathKey`.
+   *
+   * @example `new Set(["src/a.ts"])`
+   */
   heldKeys: ReadonlySet<string>;
 
   /**
@@ -284,7 +293,10 @@ function judgeRecord(params: {
   /**
    * Trace a group of modules from the record's re-stamp to `HEAD`.
    *
-   * @example `(group) => traceGroup({ group, lastSeen, reader, readSinceHead })`
+   * @example
+   * ```ts
+   * (group) => traceGroup({ group, lastSeen, reader, readSinceHead })
+   * ```
    */
   trace: (group: ReadonlySet<string>) => Outcome<SplitTrace | undefined>;
 }): Outcome<SplitMarks> {
@@ -336,7 +348,11 @@ function listCandidates(params: {
   /** Each file read, with its cited paths. @example `[{ file, paths }]` */
   cited: readonly CitingFile[];
 
-  /** Each record's unseen commits. @example `new Map([["kb/a.md", commits]])` */
+  /**
+   * Each record's unseen commits.
+   *
+   * @example `new Map([["kb/a.md", commits]])`
+   */
   unseen: ReadonlyMap<string, UnseenCommits>;
 }): SplitCandidate[] {
   const { cited, unseen } = params;

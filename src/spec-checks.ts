@@ -6,6 +6,7 @@
  *   the spec's own reading of a version or a path, so a new pin moves them
  *   with `SPEC_RULES`, in the same PR.
  */
+
 import path from "node:path";
 import { isMap, isScalar } from "yaml";
 

@@ -33,7 +33,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:37:27Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T05:49:50Z" }
-  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 
 # Which files in a bundle are records

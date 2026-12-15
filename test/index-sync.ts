@@ -2,6 +2,7 @@
  * Fabricated records and a sync over them, for the tests of `okf index`'s
  * rewrite of one index, imported as `#test/index-sync`.
  */
+
 import path from "node:path";
 
 import { buildIndexLister, type IndexLister } from "../src/index-nearest.ts";
@@ -90,7 +91,9 @@ export function listOnly(records: readonly IndexRecord[]): IndexLister {
   return (filePath) => (paths.has(filePath) ? INDEX_PATH : undefined);
 }
 
-/** Build a fabricated record, with no description, tags, or title unless given. */
+/**
+ * Build a fabricated record, with no description, tags, or title unless given.
+ */
 export function makeRecord(fields: RecordFields): IndexRecord {
   return {
     description: fields.description,

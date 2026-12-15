@@ -14,6 +14,7 @@
  * - It records each `createCommitOnBranch` input, and answers it with
  *   `COMMIT_OID`, and each reaction to the comment `COMMENT_ID`.
  */
+
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -57,7 +58,11 @@ export type CommentLine = {
 /** How the fake answers one route: a status and a body, or a throw. */
 export type FakeAnswer =
   | {
-      /** The body, as JSON unless a string. @example `{ permission: "write" }` */
+      /**
+       * The body, as JSON unless a string.
+       *
+       * @example `{ permission: "write" }`
+       */
       body?: unknown;
 
       /** The HTTP status. @example 404 */
@@ -91,7 +96,11 @@ export type RunOptions = {
    */
   files?: Record<string, Buffer | string | undefined>;
 
-  /** Answers by route, over the defaults. @example `{ [PULL]: { status: 404 } }` */
+  /**
+   * Answers by route, over the defaults.
+   *
+   * @example `{ [PULL]: { status: 404 } }`
+   */
   routes?: Record<string, FakeRoute>;
 };
 
@@ -431,7 +440,11 @@ function answer(params: {
   /** The request's body. @example `'{"body":"…"}'` */
   requestBody: unknown;
 
-  /** The route, as `<method> <path><query>`. @example "GET /repos/acme/kb/pulls/5" */
+  /**
+   * The route, as `<method> <path><query>`.
+   *
+   * @example "GET /repos/acme/kb/pulls/5"
+   */
   route: string;
 
   /** The answers by route. @example `{}` */
@@ -562,7 +575,11 @@ function readMutation(params: {
 
 /** Run `okf sign-off` for one test, against the fake GitHub. */
 async function runAgainst(params: {
-  /** The test's harness, whose lines and calls it fills. @example `useSignOff()` */
+  /**
+   * The test's harness, whose lines and calls it fills.
+   *
+   * @example `useSignOff()`
+   */
   harness: SignOffHarness;
 
   /** What the test passes. @example `{}` */

@@ -7,6 +7,7 @@
  * - Nothing here touches the file system or the clock; the caller passes the
  *   timestamp in.
  */
+
 import type { RecordVerification } from "./edit.ts";
 
 import { type FieldWrite, writeFields } from "./fields.ts";

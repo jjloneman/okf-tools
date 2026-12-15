@@ -64,7 +64,11 @@ function judge(params: {
   /** `src/a.ts` and `src/b.ts` at the later commit. @example [LEFT, MOVED] */
   after: readonly [string | undefined, string | undefined];
 
-  /** `src/a.ts` and `src/b.ts` at the earlier commit. @example [WHOLE, undefined] */
+  /**
+   * `src/a.ts` and `src/b.ts` at the earlier commit.
+   *
+   * @example [WHOLE, undefined]
+   */
   before: readonly [string | undefined, string | undefined];
 }): ReturnType<typeof judgeSplit> {
   const { after, before } = params;

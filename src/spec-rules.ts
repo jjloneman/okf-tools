@@ -13,6 +13,7 @@
  * - A key the spec doesn't define passes without a finding, so a repo can
  *   use okf-tools beside a tool that adds its own keys.
  */
+
 import { isSeq } from "yaml";
 
 import type { CheckRule, RuleHit } from "./check-engine.ts";

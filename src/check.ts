@@ -23,6 +23,7 @@
  *   by the findings it leaves. Under `--dry-run` the fixes print as diffs
  *   and are never written, and the report judges the files as they'd be.
  */
+
 import { writeFileSync } from "node:fs";
 
 import type {

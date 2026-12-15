@@ -26,7 +26,8 @@ const RUN_OPTIONS = { numRuns: 300, seed: 7 };
 
 describe("readDraftLines", () => {
   test("reads each line and the head, whatever the line breaks", () => {
-    // Given - lines split by CRLF, a lone CR and LF, and one for a path with a space
+    // Given - lines split by CRLF, a lone CR and LF, and one for a path with a
+    // space
     const spaced = formatDraftLine({
       blob: "bbbb",
       commit: HEAD,

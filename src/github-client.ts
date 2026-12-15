@@ -11,6 +11,7 @@
  * - REST answers are typed by Octokit from the endpoint; GraphQL answers
  *   aren't, so each reader narrows each field it reads.
  */
+
 import { Octokit } from "@octokit/core";
 
 import type { Outcome } from "./outcome.ts";
@@ -66,7 +67,9 @@ export type CommitStatus = {
 /** The `fetch` the client calls GitHub with, injected so tests can answer. */
 export type Fetch = typeof globalThis.fetch;
 
-/** The calls `okf review-comments` and `okf sign-off` make on one pull request. */
+/**
+ * The calls `okf review-comments` and `okf sign-off` make on one pull request.
+ */
 export type GitHubClient = {
   /**
    * React to a comment on the pull request's conversation.
@@ -121,7 +124,10 @@ export type GitHubClient = {
    * Read a file at a commit or full ref, or `undefined` when nothing is at
    * the path there.
    *
-   * @example `client.readFile({ path: "package.json", ref: "refs/heads/main" })`
+   * @example
+   * ```ts
+   * client.readFile({ path: "package.json", ref: "refs/heads/main" })
+   * ```
    */
   readFile: (file: FileAt) => Promise<Outcome<RepoFile | undefined>>;
 

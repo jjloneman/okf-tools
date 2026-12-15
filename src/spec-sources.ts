@@ -6,6 +6,7 @@
  * - An entry without a `resource` gets `W106` and nothing else, since
  *   consumers ignore it (§11.2), as upstream skips it.
  */
+
 import { isMap } from "yaml";
 
 import type { CheckRule, RuleHit } from "./check-engine.ts";

@@ -4,6 +4,7 @@
  * - A name, level or option it doesn't know is refused, so a typo can't
  *   silently turn a rule off.
  */
+
 import { expandPreset } from "./house-rules-preset.ts";
 import { isPlainObject } from "./json.ts";
 import { hasScheme } from "./markdown.ts";

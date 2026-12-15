@@ -2,6 +2,7 @@
  * Writing records, always relative to the repo root: rewriting them in
  * place, all or nothing, and creating or removing a new one for `okf new`.
  */
+
 import {
   closeSync,
   constants,

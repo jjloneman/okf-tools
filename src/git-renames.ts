@@ -10,6 +10,7 @@
  * - So a commit is diffed against `HEAD`, and `HEAD` once against the
  *   working tree, however many commits are diffed, and the two are chained.
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import { describeGitFailure, runGit } from "./git.ts";

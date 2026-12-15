@@ -6,6 +6,7 @@
  * - Nothing here touches the file system or the clock; the caller passes the
  *   timestamp in.
  */
+
 import { Document, parse, Scalar } from "yaml";
 
 import { createEntry, toQuoted } from "./meaning.ts";

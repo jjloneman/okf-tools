@@ -20,7 +20,7 @@ sources:
     title: src/git-paths.ts, the working tree and index reads
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:36Z" }
-verified: { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
+verified: { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 
 # What a record counts as changed against

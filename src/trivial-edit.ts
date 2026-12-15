@@ -25,6 +25,7 @@
  *   quotes it, is formatting too, and so are the order of its keys and its
  *   YAML comments, which change no value.
  */
+
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { isSameMeaning } from "./frontmatter/meaning.ts";
 import {

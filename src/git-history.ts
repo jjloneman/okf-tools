@@ -2,6 +2,7 @@
  * The git calls that read history: the commits that changed a path, and which
  * commits others reach, always relative to the repo root.
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import { readStatusPaths } from "./git-paths.ts";
@@ -37,7 +38,10 @@ export type PathChanges = {
   /**
    * The commits that changed the path or anything under it, newest first.
    *
-   * @example `[{ committedAt: 1790000000, hash: "1a2b3c4d…", shortHash: "1a2b3c4" }]`
+   * @example
+   * ```ts
+   * [{ committedAt: 1790000000, hash: "1a2b3c4d…", shortHash: "1a2b3c4" }]
+   * ```
    */
   commits: PathCommit[];
 

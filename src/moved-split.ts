@@ -27,6 +27,7 @@
  * - Their order isn't compared, since a linter may sort the declarations a
  *   split moves, and inert declarations run nothing in any order.
  */
+
 import {
   type Chunk,
   KEY_SEPARATOR,
@@ -70,7 +71,10 @@ export type SplitModule = {
    * Each name its named imports bind, with the name imported and the
    * module it comes from.
    *
-   * @example `new Map([["helper", { imported: "helper", specifier: "./b.ts" }]])`
+   * @example
+   * ```ts
+   * new Map([["helper", { imported: "helper", specifier: "./b.ts" }]])
+   * ```
    */
   imports: ReadonlyMap<string, NamedImport>;
 };
@@ -188,7 +192,11 @@ export function resolveImport(params: {
   /** The name the import takes. @example "helper" */
   imported: string;
 
-  /** The group's modules at that commit. @example `[{ chunks, filePath, imports }]` */
+  /**
+   * The group's modules at that commit.
+   *
+   * @example `[{ chunks, filePath, imports }]`
+   */
   modules: readonly SplitModule[];
 
   /** The paths the file may be at. @example `["src/b.ts"]` */
@@ -323,10 +331,18 @@ function readSide(modules: readonly ModuleText[]): SplitModule[] | undefined {
  * or `undefined` when it can't be told.
  */
 function resolveName(params: {
-  /** The module the declaration is in. @example `{ chunks, filePath, imports }` */
+  /**
+   * The module the declaration is in.
+   *
+   * @example `{ chunks, filePath, imports }`
+   */
   module: SplitModule;
 
-  /** The group's modules at that commit. @example `[{ chunks, filePath, imports }]` */
+  /**
+   * The group's modules at that commit.
+   *
+   * @example `[{ chunks, filePath, imports }]`
+   */
   modules: readonly SplitModule[];
 
   /** The name. @example "helper" */

@@ -6,6 +6,7 @@
  * - `okf check --fix` reads the same judgment, so it syncs the very index a
  *   finding judged.
  */
+
 import type { BundleHit, CheckedBundle } from "./check-engine.ts";
 import type { CheckedFile } from "./check-file.ts";
 import type { IndexLister } from "./index-nearest.ts";

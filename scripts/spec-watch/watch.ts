@@ -5,6 +5,7 @@
  * - It never throws; a failure prints its reason and exits `1`, so a scheduled
  *   run that can't check upstream shows as failed.
  */
+
 import { readFile } from "node:fs/promises";
 
 import { describeError } from "../../src/output.ts";

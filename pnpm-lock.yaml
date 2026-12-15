@@ -213,8 +213,8 @@ importers:
         specifier: 0.1.2
         version: 0.1.2(@changesets/cli@3.0.3)
       '@jjloneman/jj-kit-eslint-config':
-        specifier: 0.2.0
-        version: 0.2.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)
+        specifier: 0.4.0
+        version: 0.4.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)
       '@jjloneman/jj-kit-git-hooks':
         specifier: 0.1.1
         version: 0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)
@@ -530,23 +530,26 @@ packages:
     peerDependencies:
       '@changesets/cli': ^3.0.0
 
-  '@jjloneman/jj-kit-eslint-config@0.2.0':
-    resolution: {integrity: sha512-VULaWE3mrGfL6TVnF3RM42xE8lk8H4Ssfi/6+7pyrm8xjXcSFDk9sjXZE84oWi6w1bfFwMmcZBfABG8GnfAYNg==}
+  '@jjloneman/jj-kit-eslint-config@0.4.0':
+    resolution: {integrity: sha512-rPUj1DWkPddwTWBS5psjB5At+M3mZuvDPun15F7gQbaFfwkhrNH4lr03rsQJND2g/AfX7Kz6iBUWf1GERxdCUw==}
     engines: {node: '>=26'}
     peerDependencies:
       eslint: ^10.4.0
       typescript: '>=6.0.0 <6.1.0'
 
-  '@jjloneman/jj-kit-eslint-plugin@0.2.0':
-    resolution: {integrity: sha512-DDOWUWXPtYvJDYjDF8mPPS+/Ed8SMGcqPIoLLGeDrpvbRGv+ysYh57VOxxuqc43JOwKmahHRxAnKEw4qgY9zug==}
+  '@jjloneman/jj-kit-eslint-plugin@0.5.0':
+    resolution: {integrity: sha512-hDddwi0cJvjuCjceKUfH507ViYjO2/5g1tp+X4iswJrl2VB95QIy9MxIWgT6t3GewuP3WK679WU4AuTMnwCvVw==}
     engines: {node: '>=26'}
     peerDependencies:
       '@stylistic/eslint-plugin': ^6.0.1
       eslint: ^10.2.0
+      eslint-plugin-jsonc: ^3.4.2
       eslint-plugin-perfectionist: ^5.14.0
       eslint-plugin-yml: ^3.0.0
     peerDependenciesMeta:
       '@stylistic/eslint-plugin':
+        optional: true
+      eslint-plugin-jsonc:
         optional: true
       eslint-plugin-perfectionist:
         optional: true
@@ -2641,10 +2644,10 @@ snapshots:
     dependencies:
       '@changesets/cli': 3.0.3
 
-  '@jjloneman/jj-kit-eslint-config@0.2.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)':
+  '@jjloneman/jj-kit-eslint-config@0.4.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)':
     dependencies:
       '@eslint/js': 10.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
-      '@jjloneman/jj-kit-eslint-plugin': 0.2.0(@stylistic/eslint-plugin@6.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint-plugin-perfectionist@5.14.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-yml@3.10.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
+      '@jjloneman/jj-kit-eslint-plugin': 0.5.0(@stylistic/eslint-plugin@6.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint-plugin-perfectionist@5.14.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-yml@3.10.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
       '@stylistic/eslint-plugin': 6.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
       '@vitest/eslint-plugin': 1.6.28(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)
       eslint: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
@@ -2662,12 +2665,13 @@ snapshots:
       - supports-color
       - vitest
 
-  '@jjloneman/jj-kit-eslint-plugin@0.2.0(@stylistic/eslint-plugin@6.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint-plugin-perfectionist@5.14.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-yml@3.10.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))':
+  '@jjloneman/jj-kit-eslint-plugin@0.5.0(@stylistic/eslint-plugin@6.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint-plugin-perfectionist@5.14.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-yml@3.10.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0)))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
       '@eslint-community/regexpp': 4.12.2
       eslint: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
     optionalDependencies:
       '@stylistic/eslint-plugin': 6.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
+      eslint-plugin-jsonc: 3.4.2(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
       eslint-plugin-perfectionist: 5.14.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       eslint-plugin-yml: 3.10.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
 

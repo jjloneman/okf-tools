@@ -225,7 +225,8 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
 
     test("commits a renewal left uncommitted over a sign-off ahead of the clock", async () => {
-      // Given - a committed sign-off dated 2099, renewed on disk but not committed
+      // Given - a committed sign-off dated 2099, renewed on disk but not
+      // committed
       repo.write("docs/decisions/a.md", signedRecord("2099-01-01T00:00:00Z"));
       repo.commitAll("sign off");
       await runIn(["--yes", "--no-commit", "docs/decisions/a.md"]);
@@ -247,7 +248,8 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
 
     test("skips an older revision restored over a sign-off ahead of the clock", async () => {
-      // Given - an older signed revision restored over a committed 2099 sign-off
+      // Given - an older signed revision restored over a committed 2099
+      // sign-off
       const older = `${signedRecord("2026-11-01T10:00:00Z")}\nOlder.\n`;
 
       repo.write("docs/decisions/a.md", signedRecord("2099-01-01T00:00:00Z"));

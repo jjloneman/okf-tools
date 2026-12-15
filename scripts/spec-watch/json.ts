@@ -9,7 +9,10 @@
 /** A JSON object, as opposed to an array, a primitive, or `null`. */
 export type JsonObject = Record<string, unknown>;
 
-/** Whether a parsed JSON value is an object, rather than an array or a primitive. */
+/**
+ * Whether a parsed JSON value is an object, rather than an array or a
+ * primitive.
+ */
 export function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

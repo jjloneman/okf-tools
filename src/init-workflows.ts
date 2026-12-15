@@ -10,6 +10,7 @@
  * - The release's commit comes from its stamp (`release-stamp.ts`), so a
  *   build with none can't write a caller, and leaves one it wrote as it is.
  */
+
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 

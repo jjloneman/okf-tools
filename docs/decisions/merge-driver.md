@@ -46,7 +46,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T03:06:15Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps

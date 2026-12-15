@@ -406,7 +406,11 @@ function buildIntended(params: {
   /** Whether the whole `verified` field goes. @example false */
   isWholeField: boolean;
 
-  /** The positions of the signer's entries in the list. @example new Set([0]) */
+  /**
+   * The positions of the signer's entries in the list.
+   *
+   * @example new Set([0])
+   */
   ownIndexes: ReadonlySet<number>;
 }): Document {
   const { doc, isDrafted, isWholeField, ownIndexes } = params;
@@ -487,7 +491,11 @@ function isSignedOffByOthers(params: {
  */
 function planStatusEdit(
   params: {
-    /** The frontmatter, parsed. @example `parseFrontmatter("status: stable")` */
+    /**
+     * The frontmatter, parsed.
+     *
+     * @example `parseFrontmatter("status: stable")`
+     */
     doc: Document;
   } & TextParams
 ): FieldsPlan {

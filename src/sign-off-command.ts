@@ -36,6 +36,7 @@
  *   reacts to nothing, since a reaction on the bot's sign-off comment would
  *   read as the bot's own; its commit, or its refusal, answers it.
  */
+
 import type { Outcome } from "./outcome.ts";
 import type { DraftAnchor } from "./sign-off-history.ts";
 

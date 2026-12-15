@@ -10,6 +10,7 @@
  * - The seed is fixed so CI is deterministic; a failure prints its seed and
  *   path, which `RUN_OPTIONS` takes to replay it.
  */
+
 import fc from "fast-check";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";

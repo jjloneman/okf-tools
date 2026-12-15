@@ -71,7 +71,8 @@ describe("buildCommitMessage", () => {
   });
 
   test("falls back to okf across bundles and types, and to the file name", () => {
-    // Given - two records in different bundles, of different types, one untitled
+    // Given - two records in different bundles, of different types, one
+    // untitled
     const selected = [
       candidate({ filePath: "docs/decisions/a.md" }),
       candidate({

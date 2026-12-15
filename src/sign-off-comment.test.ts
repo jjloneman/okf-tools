@@ -420,7 +420,8 @@ describe("planSignOffComment", () => {
       kind: "draft",
     },
   ])("$description", ({ blob, expected, kind }) => {
-    // Given - an earlier run's line for the record, written for a later-named commit
+    // Given - an earlier run's line for the record, written for a later-named
+    // commit
     const body = [
       "Draft records.",
       `<!-- okf-${kind}: kb%2Fa.md ${blob} ${NEXT_COMMIT} -->`,
@@ -474,7 +475,8 @@ describe("planSignOffComment", () => {
       // When - planning
       const action = plan({ existing: edited });
 
-      // Then - a new comment, never with ann's commit, and the old one emptied of its marker
+      // Then - a new comment, never with ann's commit, and the old one emptied
+      // of its marker
       expect(action).toMatchObject({ commentId: 6, kind: "replace" });
       expect(bodyOf(action)).toContain(expected);
 

@@ -5,7 +5,9 @@ import {
   readCommandLine,
 } from "./shared.ts";
 
-/** What `okf guide`'s arguments asked for: help, the guide, or nothing valid. */
+/**
+ * What `okf guide`'s arguments asked for: help, the guide, or nothing valid.
+ */
 export type ParsedGuideArgs =
   | {
       /**
@@ -17,7 +19,9 @@ export type ParsedGuideArgs =
     }
   | ParsedArgsRefusal;
 
-/** How to call `okf guide`, printed for its `--help` and after a usage error. */
+/**
+ * How to call `okf guide`, printed for its `--help` and after a usage error.
+ */
 export const GUIDE_USAGE = `usage: okf guide
 
 Prints, as Markdown, the rules for writing and verifying records, each command

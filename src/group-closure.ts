@@ -19,6 +19,7 @@
  *   one git couldn't read in a round is read as missing, so its group fails
  *   toward the notice.
  */
+
 import type { Comparison } from "./module-loads.ts";
 
 import { readTextsAt } from "./git-blobs.ts";

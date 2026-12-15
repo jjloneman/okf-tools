@@ -9,6 +9,7 @@
  * - Nothing here touches the file system or the clock; the caller passes the
  *   timestamp in.
  */
+
 import type { VerifyRecordParams } from "./types.ts";
 
 import {

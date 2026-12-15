@@ -19,6 +19,7 @@
  *   non-null `!` or a type's closing `}`, `>`, `>>` or `>>>`, is compared
  *   exactly.
  */
+
 import jsTokens, { type Token } from "js-tokens";
 
 /** What stands for a line break, or a run of them, between two tokens. */

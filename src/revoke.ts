@@ -11,6 +11,7 @@
  * - Under `--dry-run` it makes every check before writing, then prints the
  *   edits as diffs and writes nothing.
  */
+
 import type { Outcome } from "./outcome.ts";
 import type { RunContext } from "./run-context.ts";
 

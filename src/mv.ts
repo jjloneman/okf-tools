@@ -7,6 +7,7 @@
  * - It re-stamps nothing: each edit it makes to a record is a link repair,
  *   which OKF v0.3 §5.2 says keeps `generated.at`, and `T006` passes.
  */
+
 import { lstatSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 

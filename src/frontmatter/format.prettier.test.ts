@@ -3,6 +3,7 @@
  * at its defaults leaves alone, and what Prettier writes, the fixer leaves
  * alone, so a repo can run both on every commit.
  */
+
 import { format } from "prettier";
 import { describe, expect, test } from "vitest";
 

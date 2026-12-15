@@ -5,6 +5,7 @@
  * - Call `useReviewRun` at the top level of a test file, after
  *   `useOutput()`, so each test gets a fresh scratch folder.
  */
+
 import { DateTime } from "luxon";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,7 +66,11 @@ export function useReviewRun(output: Output): {
 
   /** Run the command. @example `await runAgainst({ answers: [HEAD] })` */
   runAgainst: (params: {
-    /** GitHub's answers, in the order it gets the requests. @example `[HEAD]` */
+    /**
+     * GitHub's answers, in the order it gets the requests.
+     *
+     * @example `[HEAD]`
+     */
     answers: FakeAnswer[];
 
     /** What the drafts file holds. @example `[DRAFT]` */

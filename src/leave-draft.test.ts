@@ -33,7 +33,8 @@ describe("runSignOff, for /okf leave-draft", () => {
     // When - the signer leaves kb/a.md
     const code = await leave({ body: "/okf leave-draft kb/a.md", comment });
 
-    // Then - one edit marking it left by the asking comment, and the count of the other
+    // Then - one edit marking it left by the asking comment, and the count of
+    // the other
     expect(code).toBe(EXIT_CODES.ok);
     expect(comment.edits).toHaveLength(1);
 

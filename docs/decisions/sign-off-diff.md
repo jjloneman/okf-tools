@@ -38,7 +38,7 @@ sources:
     title: src/sign-off-diff.ts, what changed since a sign-off
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:40Z" }
-verified: { by: "human:jjloneman", at: "2026-12-15T05:21:01Z" }
+verified: { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 
 # What a re-verification shows as changed

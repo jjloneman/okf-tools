@@ -10,6 +10,7 @@
  *   symlink, whose text the contents API follows to its target, is refused,
  *   as `okf verify` refuses one.
  */
+
 import path from "node:path";
 
 import type { GitHubClient } from "./github-client.ts";
@@ -75,7 +76,10 @@ export type SignedRecords = {
   /**
    * The records it won't sign, and why, in the order asked for.
    *
-   * @example `[{ path: "kb/b.md", reason: "is already signed off by human:jj" }]`
+   * @example
+   * ```ts
+   * [{ path: "kb/b.md", reason: "is already signed off by human:jj" }]
+   * ```
    */
   refused: readonly Refusal[];
 };
@@ -434,7 +438,11 @@ function loadRecord(params: {
   /** The file at the head, if any. @example `{ bytes, sha, type: "file" }` */
   file: RepoFile | undefined;
 
-  /** Whether its path names a record the config doesn't exclude. @example true */
+  /**
+   * Whether its path names a record the config doesn't exclude.
+   *
+   * @example true
+   */
   isRecord: boolean;
 
   /**

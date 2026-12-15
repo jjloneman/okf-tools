@@ -15,6 +15,7 @@
  *
  * - Nothing here touches the file system, git, or the clock.
  */
+
 import { isMap, type YAMLSeq } from "yaml";
 
 import type { Outcome } from "../outcome.ts";
@@ -51,28 +52,40 @@ export type MergeVerifiedParams = {
   /**
    * The common ancestor's record, empty for a file both sides added.
    *
-   * @example `"---\nverified: { by: human:a, at: 2026-10-01T00:00:00Z }\n---\n"`
+   * @example
+   * ```ts
+   * "---\nverified: { by: human:a, at: 2026-10-01T00:00:00Z }\n---\n"
+   * ```
    */
   base: string;
 
   /**
    * The current side's record.
    *
-   * @example `"---\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n---\n"`
+   * @example
+   * ```ts
+   * "---\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n---\n"
+   * ```
    */
   ours: string;
 
   /**
    * The merged record, with one side's `verified` back in place.
    *
-   * @example `"---\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n---\n"`
+   * @example
+   * ```ts
+   * "---\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n---\n"
+   * ```
    */
   text: string;
 
   /**
    * The other side's record.
    *
-   * @example `"---\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\n---\n"`
+   * @example
+   * ```ts
+   * "---\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\n---\n"
+   * ```
    */
   theirs: string;
 };
@@ -215,7 +228,11 @@ export function mergeVerified(params: MergeVerifiedParams): Outcome<string> {
  * refuses it.
  */
 function applyStep(params: {
-  /** The step's planner. @example `(editable) => ({ isOk: true, value: [] })` */
+  /**
+   * The step's planner.
+   *
+   * @example `(editable) => ({ isOk: true, value: [] })`
+   */
   plan: Step;
 
   /** The record's text. @example `"---\nverified: { … }\n---\n"` */
@@ -299,7 +316,11 @@ function isMergedAsIntended(params: {
    */
   intended: readonly Event[];
 
-  /** The merged record before any edit. @example `"---\nverified: { … }\n---\n"` */
+  /**
+   * The merged record before any edit.
+   *
+   * @example `"---\nverified: { … }\n---\n"`
+   */
   original: string;
 }): boolean {
   const { editable, intended, original } = params;

@@ -8,6 +8,7 @@
  *   it keeps a line's commit, so a change the sign-off refuses moves the
  *   line to the head at the next OKF check, and asking again then passes.
  */
+
 import type { GitHubClient } from "./github-client.ts";
 import type { RepoFile } from "./github-contents.ts";
 import type { Refusal, SignTarget } from "./sign-off-plan.ts";

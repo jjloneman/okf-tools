@@ -19,6 +19,7 @@
  * - The seed is fixed so CI is deterministic; a failure prints its seed and
  *   path, which `RUN_OPTIONS` takes to replay it.
  */
+
 import fc from "fast-check";
 import { isDeepStrictEqual } from "node:util";
 import { describe, expect, test } from "vitest";

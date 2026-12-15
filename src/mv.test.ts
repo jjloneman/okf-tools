@@ -174,7 +174,8 @@ describe("runMv", () => {
       // When - moving the record into a subfolder
       const code = mv();
 
-      // Then - every link and path follows it, each record's generated and status kept
+      // Then - every link and path follows it, each record's generated and
+      // status kept
       expect(code).toBe(EXIT_CODES.ok);
       expect(errors).toStrictEqual([]);
 

@@ -4,6 +4,7 @@
  *
  * - The reads and the edits share these, so a value means the same to both.
  */
+
 import { isScalar, isSeq, Scalar } from "yaml";
 
 import type { Timestamp } from "./types.ts";

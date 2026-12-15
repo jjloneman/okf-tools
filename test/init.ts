@@ -6,6 +6,7 @@
  *   the `string` annotation `isolatedDeclarations` needs, which lint drops
  *   from a template.
  */
+
 import { HOOK_MARKER } from "../src/init-hook.ts";
 import { MERGE_DRIVER_ARGUMENTS } from "../src/merge-config.ts";
 

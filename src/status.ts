@@ -5,6 +5,7 @@
  * - It never writes, and exits `0` whatever it finds: it reports, it doesn't
  *   judge.
  */
+
 import type { StatusFilter } from "./options/status.ts";
 import type { Candidate } from "./records.ts";
 import type { LoadedRecords } from "./repo.ts";

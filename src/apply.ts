@@ -5,6 +5,7 @@
  * - Split in two, so the interactive mode can show the plan and ask before
  *   anything is written.
  */
+
 import type { RunContext } from "./run-context.ts";
 import type { UncommittedSignOffs } from "./uncommitted-sign-offs.ts";
 
@@ -66,7 +67,10 @@ export type ApplyOutcome =
       /**
        * What to tell the person.
        *
-       * @example `"The files are edited on disk but the commit failed:\nhook says no"`
+       * @example
+       * ```ts
+       * "The files are edited on disk but the commit failed:\nhook says no"
+       * ```
        */
       message: string;
     }
@@ -256,7 +260,9 @@ export function commitEdits(params: {
       };
 }
 
-/** Word the warning about chosen records that have other uncommitted changes. */
+/**
+ * Word the warning about chosen records that have other uncommitted changes.
+ */
 export function describeDirtyPaths(dirtyPaths: readonly string[]): string {
   return `These also have other uncommitted changes, which the commit will include:\n${dirtyPaths.join("\n")}`;
 }

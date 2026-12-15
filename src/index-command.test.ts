@@ -393,7 +393,8 @@ describe("runIndex", () => {
     // When - syncing
     const code = syncBundles({ bundleDirs: ["docs/decisions"] });
 
-    // Then - c in its own index, d in the bundle's, each index reported in order
+    // Then - c in its own index, d in the bundle's, each index reported in
+    // order
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos).toStrictEqual([

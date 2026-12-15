@@ -3,6 +3,7 @@
  * rewritten from its records' frontmatter, each missing record added, and
  * the tag index listed afresh.
  */
+
 import path from "node:path";
 
 import type { BodyPiece, RecordItem } from "./index-read.ts";

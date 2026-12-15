@@ -2,6 +2,7 @@
  * Reads a record's frontmatter into a summary and works out whether it is
  * verified. Reading accepts any valid YAML; only editing is allowlisted.
  */
+
 import { DateTime } from "luxon";
 import { isNode, isScalar, isSeq } from "yaml";
 

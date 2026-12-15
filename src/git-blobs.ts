@@ -2,6 +2,7 @@
  * The git calls that read a file's text as a commit holds it, or diff it since
  * one, always relative to the repo root.
  */
+
 import { execFileSync } from "node:child_process";
 
 import type { Outcome } from "./outcome.ts";

@@ -18,6 +18,7 @@
  * - The listed commit is read too, so a commit GitHub no longer has, as
  *   after a force-push, isn't read as every path missing on both sides.
  */
+
 import type { GitHubClient } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 
@@ -27,7 +28,9 @@ import { readRepoText, type RepoFile } from "./github-contents.ts";
 import { findOwningBundle } from "./repo-paths.ts";
 import { readParsed } from "./spec-readers.ts";
 
-/** How a record's cited files compare between its listed commit and the head. */
+/**
+ * How a record's cited files compare between its listed commit and the head.
+ */
 export type CitedComparison =
   | {
       /**

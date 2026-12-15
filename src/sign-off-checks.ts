@@ -10,6 +10,7 @@
  * - The head is read once, and every later read and the commit name that
  *   commit, so a push meanwhile can't mix two heads' text.
  */
+
 import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 

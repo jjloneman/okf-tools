@@ -68,7 +68,10 @@ export type OkfConfigResult =
       /**
        * The block was read; any missing key is `undefined`.
        *
-       * @example `{ bundles: ["docs/decisions"], verifiedBy: "human:jjloneman" }`
+       * @example
+       * ```ts
+       * { bundles: ["docs/decisions"], verifiedBy: "human:jjloneman" }
+       * ```
        */
       config: OkfConfig;
 
@@ -140,7 +143,8 @@ export type SettingsResult =
       /**
        * Why not.
        *
-       * @example "No bundles: pass --bundle <dir>, or set `okf.bundles` in /repo/package.json."
+       * @example "No bundles: pass --bundle <dir>, or set `okf.bundles` in
+       *   /repo/package.json."
        */
       reason: string;
     }

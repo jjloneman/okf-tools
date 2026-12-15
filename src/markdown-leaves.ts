@@ -7,6 +7,7 @@
  * - `readBlockLines` in `src/markdown-blocks.ts` walks the lines, and reads
  *   each one's leaf here.
  */
+
 import {
   canStartItem,
   CODE_INDENT,

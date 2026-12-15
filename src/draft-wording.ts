@@ -7,6 +7,7 @@
  *   comment here, so it's set as code on one line, or quoted so it can't
  *   mention anyone, open an HTML comment, or forge a hidden line.
  */
+
 import type { CheckFinding } from "./check-report.ts";
 import type { DraftFacts } from "./draft-facts.ts";
 

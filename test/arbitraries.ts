@@ -1,4 +1,5 @@
 /** The fast-check arbitraries the frontmatter property tests share. */
+
 import fc from "fast-check";
 import { DateTime } from "luxon";
 

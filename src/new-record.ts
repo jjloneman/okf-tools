@@ -8,6 +8,7 @@
  * - Under `--dry-run` it prints the record and its index's edit as diffs,
  *   and writes nothing.
  */
+
 import type { NewOptions } from "./options/new.ts";
 import type { BundleContext } from "./run-context.ts";
 

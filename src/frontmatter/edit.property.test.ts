@@ -11,6 +11,7 @@
  * - The seed is fixed so CI is deterministic; a failure prints its seed and
  *   path, which `RUN_OPTIONS` takes to replay it.
  */
+
 import fc from "fast-check";
 import { DateTime } from "luxon";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -386,7 +387,9 @@ const HAND_EDIT_HINT = "; edit the record by hand";
 /** The anchor a key may carry, numbered in each record so none repeats. */
 const KEY_ANCHOR = "&key";
 
-/** A sign-off time after `SIGNED_AT`, for a second sign-off by the same signer. */
+/**
+ * A sign-off time after `SIGNED_AT`, for a second sign-off by the same signer.
+ */
 const LATER_AT = "2026-10-03T08:15:00Z";
 
 /** Old times a generated `verified` or `generated` entry may hold. */
@@ -1466,7 +1469,8 @@ describe("revokeRecord over generated layouts", () => {
           summary === undefined ? "unverified" : getRecordState(summary)
         ).not.toBe("verified");
 
-        // Then - every line outside `status` and `verified` kept, break included
+        // Then - every line outside `status` and `verified` kept, break
+        // included
         const untouched = lines.filter(
           (_line, index) => !touchable.has(index) && !verifiedIndexes.has(index)
         );

@@ -6,6 +6,7 @@
  *   its blob at the pull request's head, and showed before the person
  *   asked, so a sign-off never lands on text the comment didn't show then.
  */
+
 import { DateTime } from "luxon";
 
 import type { Outcome } from "./outcome.ts";
@@ -19,7 +20,11 @@ export type Refusal = {
   /** The record, from the repo root. @example "docs/decisions/a.md" */
   path: string;
 
-  /** Why, as a clause. @example "changed after the sign-off comment listed it" */
+  /**
+   * Why, as a clause.
+   *
+   * @example "changed after the sign-off comment listed it"
+   */
   reason: string;
 };
 

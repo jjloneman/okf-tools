@@ -205,7 +205,11 @@ describe("runSignOff's refusals", () => {
       reason: "package.json isn't valid JSON:",
     },
   ] satisfies {
-    /** main's package.json, as the row answers for it. @example `{ status: 500 }` */
+    /**
+     * main's package.json, as the row answers for it.
+     *
+     * @example `{ status: 500 }`
+     */
     answer?: FakeAnswer;
 
     /** main's commit, as the row answers for it. @example `{ status: 404 }` */

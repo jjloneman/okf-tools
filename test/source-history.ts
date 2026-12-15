@@ -2,6 +2,7 @@
  * Records citing a source, and dated commits, for the tests of how `okf
  * check` reads a cited source's history.
  */
+
 import { execFileSync } from "node:child_process";
 
 import type { TestRepo } from "./repo.ts";

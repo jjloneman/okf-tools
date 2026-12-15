@@ -1,5 +1,4 @@
 import { ESLint } from "eslint";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { format, resolveConfig } from "prettier";
 import { describe, expect, test } from "vitest";
@@ -22,6 +21,11 @@ import {
   readCaller,
   renderCaller,
 } from "./workflow-callers.ts";
+
+/** A workflow file's path here, so each tool applies its workflow rules. */
+const CALLER_PATH = fileURLToPath(
+  new URL("../.github/workflows/okf-check-caller.yml", import.meta.url)
+);
 
 /** The check caller's `uses:`, pinned to the fake stamp's commit. */
 const CHECK_USES = `jjloneman/okf-tools/.github/workflows/okf-check.yml@${FAKE_STAMP.commit}`;
@@ -56,7 +60,13 @@ jobs:
       review-comments: true
 `;
 
-/** This repo's root, whose Prettier and ESLint configs the callers pass. */
+/**
+ * Whether this Node can load the repo's ESLint config: jj-kit's packages need
+ * Node 26, their `engines` floor, and CI also runs the suite on Node 22.
+ */
+const canLoadEslintConfig = Number.parseInt(process.versions.node, 10) >= 26;
+
+/** This repo's root, whose ESLint config the callers pass. */
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 /** A boolean input set to an expression, which GitHub evaluates. */
@@ -550,28 +560,36 @@ describe("renderCaller", () => {
     expect(again).toBe(text);
   });
 
-  test("writes every variant as this repo's Prettier and ESLint want it", async () => {
-    // Given - this repo's Prettier config and linter, for a workflow file
-    const filePath = path.join(
-      REPO_ROOT,
-      ".github",
-      "workflows",
-      "okf-check-caller.yml"
-    );
-
-    const config = await resolveConfig(filePath);
-    const eslint = new ESLint({ cwd: REPO_ROOT });
+  test("writes every variant as this repo's Prettier wants it", async () => {
+    // Given - this repo's Prettier config, for a workflow file
+    const config = await resolveConfig(CALLER_PATH);
 
     for (const variant of VARIANTS) {
       // When - rendering the variant
       const text = renderVariant(variant);
 
-      // Then - Prettier leaves it as it is, and ESLint reports nothing
-      expect(await format(text, { ...config, filepath: filePath })).toBe(text);
-
-      const [result] = await eslint.lintText(text, { filePath });
-
-      expect(result?.messages).toStrictEqual([]);
+      // Then - Prettier leaves it as it is
+      expect(await format(text, { ...config, filepath: CALLER_PATH })).toBe(
+        text
+      );
     }
   });
+
+  test.skipIf(!canLoadEslintConfig)(
+    "writes every variant as this repo's ESLint wants it",
+    async () => {
+      // Given - this repo's linter
+      const eslint = new ESLint({ cwd: REPO_ROOT });
+
+      for (const variant of VARIANTS) {
+        // When - rendering the variant and linting it as a workflow file
+        const [result] = await eslint.lintText(renderVariant(variant), {
+          filePath: CALLER_PATH,
+        });
+
+        // Then - ESLint reports nothing
+        expect(result?.messages).toStrictEqual([]);
+      }
+    }
+  );
 });

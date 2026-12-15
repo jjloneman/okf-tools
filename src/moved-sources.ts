@@ -18,6 +18,7 @@
  * - Any other file keeps the exact rule, since only a module's imports can
  *   change without changing what it says.
  */
+
 import type { UnseenCommits } from "./check-file.ts";
 import type { Outcome } from "./outcome.ts";
 

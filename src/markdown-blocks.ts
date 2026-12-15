@@ -17,6 +17,7 @@
  *
  * - Each line's leaf block is read by `src/markdown-leaves.ts`.
  */
+
 import {
   type Container,
   isFootnoteStart,

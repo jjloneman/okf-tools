@@ -9,6 +9,7 @@
  *   and files that may not exist; a caller that needs the resource checks for
  *   `undefined` itself.
  */
+
 import { describeError } from "../src/output.ts";
 
 /** A failed step, with the reason to print. */
@@ -57,7 +58,10 @@ export type GitHubClient = {
   /**
    * Send a JSON body with `POST`, expecting a JSON answer.
    *
-   * @example `client.postJson({ body: { title: "t" }, path: "/repos/a/b/issues" })`
+   * @example
+   * ```ts
+   * client.postJson({ body: { title: "t" }, path: "/repos/a/b/issues" })
+   * ```
    */
   postJson: (params: PostParams) => Promise<Failure | JsonAnswer>;
 };
@@ -224,7 +228,10 @@ export function createGitHubClient({
     }
   }
 
-  /** Interpret a JSON answer, where a `404` to a `GET` means there is nothing there. */
+  /**
+   * Interpret a JSON answer, where a `404` to a `GET` means there is nothing
+   * there.
+   */
   function readJson({
     answer,
     method,

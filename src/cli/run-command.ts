@@ -7,6 +7,7 @@
  *   runner that builds no context, such as `okf merge-driver`'s, loads no
  *   config or git code through it.
  */
+
 import type { ParsedArgs, ParsedArgsRefusal } from "../options/shared.ts";
 import type { Outcome } from "../outcome.ts";
 
@@ -74,7 +75,10 @@ export async function runParsedCommand<Options, Context>(params: {
   /**
    * Run the command with its context and options.
    *
-   * @example `({ context, options }) => runTags({ context, format: options.format })`
+   * @example
+   * ```ts
+   * ({ context, options }) => runTags({ context, format: options.format })
+   * ```
    */
   run: (params: {
     /** The context `buildContext` built. @example `{ repoRoot: "/repo", … }` */

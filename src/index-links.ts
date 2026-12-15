@@ -4,6 +4,7 @@
  *
  * - Which index lists a path is `index-nearest.ts`'s one rule.
  */
+
 import path from "node:path";
 
 import { decodePath, hasScheme } from "./markdown.ts";

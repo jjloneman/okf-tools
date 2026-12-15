@@ -10,6 +10,7 @@
  *   to `main`, which meets the same rule; its build is never published, so
  *   its stamp is harmless.
  */
+
 import { mkdirSync, writeFileSync } from "node:fs";
 
 import {

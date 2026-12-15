@@ -252,7 +252,8 @@ describe("loadCandidates", () => {
   });
 
   test("reads each bundle's records in order, skipping non-records", () => {
-    // Given - two bundles with records, an index, a non-record, and a non-Markdown file
+    // Given - two bundles with records, an index, a non-record, and a
+    // non-Markdown file
     repo.write("docs/decisions/b.md", draftRecord("B"));
 
     repo.write(

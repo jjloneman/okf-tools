@@ -15,6 +15,7 @@
  * - The shape is the one Claude Code's hooks reference gives
  *   (https://code.claude.com/docs/en/hooks#configuration).
  */
+
 import { existsSync } from "node:fs";
 import path from "node:path";
 

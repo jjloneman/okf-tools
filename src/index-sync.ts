@@ -16,6 +16,7 @@
  * - The frontmatter, such as a root index's `okf_version`, fenced code, and
  *   every line that isn't a record line are never touched.
  */
+
 import path from "node:path";
 
 import type { IndexLister } from "./index-nearest.ts";

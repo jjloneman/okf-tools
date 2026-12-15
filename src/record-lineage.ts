@@ -15,6 +15,7 @@
  *   source rules, so a rename with any change, one in a merge, or one git
  *   wasn't told of counts as before: the commit that added the record.
  */
+
 import type { Outcome } from "./outcome.ts";
 
 import {
@@ -116,7 +117,10 @@ export function readRecordLineages(params: {
   /**
    * Why git couldn't say, one line a record.
    *
-   * @example `["Couldn't tell which commits re-stamped or signed off kb/a.md: …"]`
+   * @example
+   * ```ts
+   * ["Couldn't tell which commits re-stamped or signed off kb/a.md: …"]
+   * ```
    */
   failures: string[];
 

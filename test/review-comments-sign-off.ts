@@ -40,7 +40,11 @@ export function useSignOffRun(): {
   /** The info lines each run prints. @example ["Nothing to verify."] */
   infos: string[];
 
-  /** Run on the default event. @example `await runSignOff({ answers: [HEAD] })` */
+  /**
+   * Run on the default event.
+   *
+   * @example `await runSignOff({ answers: [HEAD] })`
+   */
   runSignOff: (params: {
     /** GitHub's answers, in order. @example `[HEAD]` */
     answers: FakeAnswer[];

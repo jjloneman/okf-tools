@@ -151,7 +151,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T01:57:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T03:07:16Z" }
   - { by: "human:jjloneman", at: "2026-12-15T03:57:40Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T04:46:13Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 
 # How okf check judges whether a sign-off still holds

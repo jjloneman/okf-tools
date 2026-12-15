@@ -33,6 +33,7 @@
  * - The writes are all or nothing, never through a symlink, and only over a
  *   file still holding the text the check read.
  */
+
 import type { CheckedBundle } from "./check-engine.ts";
 import type { CheckFinding } from "./check-report.ts";
 import type { HouseRules } from "./house-rules-config.ts";
@@ -60,7 +61,10 @@ export type FixResult = {
   /**
    * Why each file that needed a fix couldn't get one, naming it.
    *
-   * @example `["docs/a.md: `tags` has an anchor or a tag; fix the record by hand"]`
+   * @example
+   * ```ts
+   * ["docs/a.md: `tags` has an anchor or a tag; fix the record by hand"]
+   * ```
    */
   refusals: string[];
 
@@ -68,7 +72,10 @@ export type FixResult = {
    * The files written, records first, then indexes, each by its path from
    * the repo root, with the text written.
    *
-   * @example `[{ filePath: "docs/decisions/a.md", originalText: "…", text: "…" }]`
+   * @example
+   * ```ts
+   * [{ filePath: "docs/decisions/a.md", originalText: "…", text: "…" }]
+   * ```
    */
   written: RecordEdit[];
 };

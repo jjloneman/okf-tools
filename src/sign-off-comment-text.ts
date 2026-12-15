@@ -24,6 +24,7 @@
  *   doesn't list; the ones that wait with no line are counted in a line of
  *   their own.
  */
+
 import type { DateTime } from "luxon";
 
 import type { CheckFinding } from "./check-report.ts";

@@ -12,6 +12,7 @@
  * - A path under a dot-path or `okf.exclude` has no index, since the bundle
  *   doesn't hold a file there.
  */
+
 import path from "node:path";
 
 import { toPathKey } from "./git.ts";

@@ -19,6 +19,7 @@
  *   try, so a name that moves between packages or through an import alias
  *   still counts as changed.
  */
+
 import path from "node:path";
 
 import { haveSameCode, splitImports } from "./import-split.ts";

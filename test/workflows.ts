@@ -6,6 +6,7 @@
  *   the `string` annotation `isolatedDeclarations` needs, which lint drops
  *   from a template.
  */
+
 import type { WorkflowsAsk } from "../src/init-workflows.ts";
 import type { Outcome } from "../src/outcome.ts";
 import type { ReleaseStamp } from "../src/release-stamp.ts";

@@ -13,6 +13,7 @@
  *
  * - Nothing here touches the file system or the clock.
  */
+
 import { isDeepStrictEqual } from "node:util";
 import { type Document, isMap, isScalar, isSeq } from "yaml";
 
@@ -45,7 +46,11 @@ type TitleRewrite = {
   /** The edits, by position in the frontmatter. @example [] */
   edits: readonly TextEdit[];
 
-  /** The old paths, each with its new one. @example `[["src/a.ts", "src/b.ts"]]` */
+  /**
+   * The old paths, each with its new one.
+   *
+   * @example `[["src/a.ts", "src/b.ts"]]`
+   */
   spellings: readonly Spelling[];
 };
 
@@ -226,7 +231,11 @@ export function citeRenamedSources(params: {
  * @returns why it doesn't, or `undefined` when it does.
  */
 function checkRenamed(params: {
-  /** The frontmatter before the edits, as parsed. @example `parseFrontmatter(text)` */
+  /**
+   * The frontmatter before the edits, as parsed.
+   *
+   * @example `parseFrontmatter(text)`
+   */
   doc: Document;
 
   /** The frontmatter's text after them. @example `"sources: …\n"` */
@@ -283,7 +292,11 @@ function checkRenamed(params: {
  *   only after a `/`, which no match may follow.
  */
 function findPaths(params: {
-  /** The old paths, each with its new one. @example `[["src/a.ts", "src/b.ts"]]` */
+  /**
+   * The old paths, each with its new one.
+   *
+   * @example `[["src/a.ts", "src/b.ts"]]`
+   */
   spellings: readonly Spelling[];
 
   /** The text to search. @example "src/a.ts, which reads the config" */
@@ -321,7 +334,18 @@ function findPaths(params: {
  * old path and `WRITABLE_PATH` the new one, each once.
  */
 function listSpellings(params: {
-  /** Where the file went. @example `{ path: "src/a.ts", renamedTo: "src/b.ts", resource: "../src/b.ts" }` */
+  /**
+   * Where the file went.
+   *
+   * @example
+   * ```ts
+   * {
+   *   path: "src/a.ts",
+   *   renamedTo: "src/b.ts",
+   *   resource: "../src/b.ts",
+   * }
+   * ```
+   */
   renamed: SourceRename;
 
   /** The old `resource` as written. @example "../src/a.ts" */
@@ -354,7 +378,11 @@ function planTitle(params: {
   /** The entry's `title` node, if any. @example `entry.get("title", true)` */
   node: unknown;
 
-  /** The old paths, each with its new one. @example `[["src/a.ts", "src/b.ts"]]` */
+  /**
+   * The old paths, each with its new one.
+   *
+   * @example `[["src/a.ts", "src/b.ts"]]`
+   */
   spellings: readonly Spelling[];
 
   /** The frontmatter's text. @example `"sources: …\n"` */
@@ -426,7 +454,11 @@ function renameEntry(params: {
 
 /** Rewrite each old path a text names whole to its new one. */
 function rewritePaths(params: {
-  /** The old paths, each with its new one. @example `[["src/a.ts", "src/b.ts"]]` */
+  /**
+   * The old paths, each with its new one.
+   *
+   * @example `[["src/a.ts", "src/b.ts"]]`
+   */
   spellings: readonly Spelling[];
 
   /** The text to rewrite. @example "src/a.ts, which reads the config" */

@@ -6,6 +6,7 @@
  * - It edits only index files that already exist; writing an index's own
  *   prose or headings is left to people.
  */
+
 import { lstatSync, writeFileSync } from "node:fs";
 import path from "node:path";
 

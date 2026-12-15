@@ -2,6 +2,7 @@
  * Which version of okf-tools is installed, and which OKF spec it supports,
  * for `okf --version` and `okf migrate`.
  */
+
 import { readFileSync } from "node:fs";
 
 /**

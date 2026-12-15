@@ -3,6 +3,7 @@
  * history: events older than `generated.at` stay, so a record holding only
  * those has nothing to revoke, even on a re-run.
  */
+
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";

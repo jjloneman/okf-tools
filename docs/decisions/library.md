@@ -35,7 +35,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T01:55:55Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 
 # What the library accepts, and how it refuses

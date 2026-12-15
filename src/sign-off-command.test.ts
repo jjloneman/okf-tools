@@ -171,7 +171,8 @@ describe("runSignOff", () => {
   });
 
   test("refuses a record the sign-off comment listed after the run was started", async () => {
-    // Given - the comment, which listed the current draft only after the run's creation
+    // Given - the comment, which listed the current draft only after the run's
+    // creation
     const lines = [{ blob: HARNESS.blob("kb/a.md"), path: "kb/a.md" }];
     const routes = commentRoutes({
       lines,

@@ -7,6 +7,7 @@
  *   can be listed under two spellings, and a path typed decomposed names a
  *   file git will list composed.
  */
+
 import path from "node:path";
 
 import { makeSameFileProbe } from "./exact-paths.ts";

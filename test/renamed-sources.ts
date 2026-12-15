@@ -2,6 +2,7 @@
  * The source history read over a scratch repo's records, as `okf check`
  * reads it, for the tests of `renamed-sources.ts` and `moved-sources.ts`.
  */
+
 import { existsSync } from "node:fs";
 import path from "node:path";
 

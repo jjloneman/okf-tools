@@ -86,7 +86,8 @@ export type GitFailure = {
   /**
    * What git printed to stderr before it failed.
    *
-   * @example "fatal: not a git repository (or any of the parent directories): .git"
+   * @example
+   * "fatal: not a git repository (or any of the parent directories): .git"
    */
   stderr: string | undefined;
 
@@ -125,7 +126,9 @@ const PARTIAL_COMMIT_BLOCKERS = [
   { name: "A cherry-pick", ref: "CHERRY_PICK_HEAD" },
 ] as const;
 
-/** The branch a record counts as changed against when `origin/HEAD` is unset. */
+/**
+ * The branch a record counts as changed against when `origin/HEAD` is unset.
+ */
 const FALLBACK_BASE_REF = "main";
 
 /** The options every git call shares. */

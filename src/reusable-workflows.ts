@@ -6,6 +6,7 @@
  * - They must match the files in `.github/workflows/`, which a test checks,
  *   so a release never writes a caller its own workflow refuses.
  */
+
 import { isPlainObject } from "./json.ts";
 
 /** What a job may do with one scope of `GITHUB_TOKEN`. */

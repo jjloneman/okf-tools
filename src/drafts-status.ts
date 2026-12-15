@@ -14,6 +14,7 @@
  * - A count the comment can't give, as an older okf-check's, is never read
  *   as none, so nothing passes on a comment that doesn't say.
  */
+
 import type { DraftLines } from "./sign-off-lines.ts";
 import type { RecordState } from "./sign-off-states.ts";
 

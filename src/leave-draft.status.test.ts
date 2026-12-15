@@ -43,7 +43,8 @@ describe("runSignOff, for /okf leave-draft's status", () => {
   });
 
   test("posts the count again when a comments run overwrote the comment meanwhile", async () => {
-    // Given - a comments run that writes the record back as waiting once the status is up
+    // Given - a comments run that writes the record back as waiting once the
+    // status is up
     const original = onlyA();
     const comment = liveComment({
       afterStatus: (state) => {
@@ -232,7 +233,8 @@ describe("runSignOff, for /okf leave-draft's status", () => {
   );
 
   test("says so when GitHub refuses the count posted again", async () => {
-    // Given - a comments run overwrites the comment, then GitHub refuses statuses
+    // Given - a comments run overwrites the comment, then GitHub refuses
+    // statuses
     const original = onlyA();
     const comment = liveComment({
       afterStatus: (state) => {

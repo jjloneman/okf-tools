@@ -4,6 +4,7 @@
  * - The sign-off comment lays them out, so it needn't read them back out of
  *   the finding's message.
  */
+
 import { readPath } from "./json.ts";
 
 /** What a branch changed in a draft, as `T001` judges it. */

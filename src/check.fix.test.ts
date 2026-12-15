@@ -46,7 +46,8 @@ describe("runCheck --fix", () => {
   };
 
   test("fixes what has one obvious fix, then reports what's left", () => {
-    // Given - a record out of order in every fixable way, missing from its index
+    // Given - a record out of order in every fixable way, missing from its
+    // index
     repo.write("kb/index.md", ROOT_INDEX);
 
     repo.write(

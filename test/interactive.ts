@@ -2,6 +2,7 @@
  * What the tests of `runInteractive` share: the scratch repo's records and the
  * run's context, over `#test/clack`'s stand-in for the prompts.
  */
+
 import { confirm, multiselect } from "@clack/prompts";
 import { afterEach, beforeEach, vi } from "vitest";
 
@@ -26,10 +27,18 @@ import {
  * @example `const { context, repo } = useInteractiveRepo()`
  */
 export function useInteractiveRepo(): {
-  /** The context for both bundles in the scratch repo, over the overrides. @example `context({ shouldCommit: false })` */
+  /**
+   * The context for both bundles in the scratch repo, over the overrides.
+   *
+   * @example `context({ shouldCommit: false })`
+   */
   context: (overrides?: Partial<RunContext>) => RunContext;
 
-  /** The current test's scratch repo, fresh for each test. @example `repo.root` */
+  /**
+   * The current test's scratch repo, fresh for each test.
+   *
+   * @example `repo.root`
+   */
   repo: ReturnType<typeof useTestRepo>["repo"];
 } {
   const { repo } = useTestRepo();

@@ -15,7 +15,9 @@ export const CRLF = "\r\n";
 /** A Unix line break, which also ends each line of a CRLF record. */
 export const LF = "\n";
 
-/** YAML's whitespace and line breaks, which `readContentEnd` skips back over. */
+/**
+ * YAML's whitespace and line breaks, which `readContentEnd` skips back over.
+ */
 const YAML_WHITESPACE: ReadonlySet<string> = new Set(["\t", "\n", "\r", " "]);
 
 /** What a helper that reads a position in the frontmatter needs. */

@@ -1,11 +1,12 @@
 ---
 type: Decision
 title: "How okf-tools scans its own security"
-description: "OpenSSF Scorecard runs in its own SHA-pinned `scorecard.yml` on pushes to `main` and weekly, publishing its score for a shields.io badge in the README, and CodeQL runs through GitHub's default setup with no workflow file; neither is a required check, and the failing Scorecard checks are fixed in issues of their own or accepted, never traded for a score; a root `SECURITY.md` sends vulnerability reports to GitHub's private vulnerability reporting, turned on for the repo."
+description: "OpenSSF Scorecard runs through jj-kit's reusable Scorecard workflow, which `scorecard.yml` calls by a SHA pin on pushes to `main` and weekly, publishing its score for a shields.io badge in the README, and CodeQL runs through GitHub's default setup with no workflow file; neither is a required check, and the failing Scorecard checks are fixed in issues of their own or accepted, never traded for a score; a root `SECURITY.md` sends vulnerability reports to GitHub's private vulnerability reporting, turned on for the repo."
 tags:
   - ci
   - code-scanning
   - github-actions
+  - jj-kit
   - permissions
   - readme
   - rulesets
@@ -16,6 +17,9 @@ sources:
   - id: codeql-default-setup
     resource: https://docs.github.com/en/code-security/code-scanning/enabling-code-scanning/configuring-default-setup-for-code-scanning
     title: GitHub Docs, configuring default setup for code scanning
+  - id: jj-kit-scorecard
+    resource: https://github.com/jjloneman/jj-kit/blob/d1066d7f9cbe06b0eacd9bebcee9fed941403251/.github/workflows/scorecard.yml
+    title: jj-kit, the reusable Scorecard workflow at scorecard@0.1.0
   - id: jj-kit-security-scanning
     resource: https://github.com/jjloneman/jj-kit/blob/e9513b4d8357c31060cd3f11f57d6ee85e2fa438/docs/decisions/security-scanning.md
     title: jj-kit, how jj-kit scans its own security
@@ -36,13 +40,15 @@ sources:
     title: ossf/scorecard-infra, the publish API's workflow verifier
   - id: scorecard-workflow
     resource: ../../.github/workflows/scorecard.yml
-    title: .github/workflows/scorecard.yml, the Scorecard workflow
+    title: .github/workflows/scorecard.yml, the caller of jj-kit's Scorecard workflow
   - id: security-md
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T09:42:28Z" }
-verified: { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:36:45Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 
 # How okf-tools scans its own security
@@ -53,23 +59,26 @@ verified: { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
 
 ## Decision
 
-As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^security-md], the README and the repository's settings, and of 2026-12-12 for Scorecard's published result.
+As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repository's settings, of 2026-12-12 for Scorecard's published result, and of 2026-12-15 for `scorecard.yml`[^scorecard-workflow] and the workflow it calls.
 
 ### OpenSSF Scorecard
 
-- **`ossf/scorecard-action` runs in a workflow of its own, `scorecard.yml`**, adapted from the action's `examples/scorecard.yml`[^scorecard-action] as jj-kit adapted it.
-  - It runs on `push` to `main` and a weekly `schedule`, the triggers the action supports, so it never runs on a PR.
+- **`scorecard.yml` calls jj-kit's reusable Scorecard workflow**[^jj-kit-scorecard], `scorecard@0.1.0`, whose job runs `ossf/scorecard-action`, adapted from the action's `examples/scorecard.yml`[^scorecard-action]. Until [#443], this repo ran a copy of its own.
+  - The caller runs on `push` to `main` and a weekly `schedule`, the triggers the action supports, so it never runs on a PR.
   - It keeps the example's `branch_protection_rule` trigger too, which GitHub documents for classic branch protection rules; whether a change to the ruleset on `main` fires it is unchecked, so the weekly run is what keeps Branch-Protection current.
-  - Its one job, `🛡️ Scorecard`, holds `id-token: write`, to sign the results it publishes, and `security-events: write`, to upload its SARIF to the Security tab, under a top-level `permissions: {}`.
-  - It keeps the example's `cache-mode: none`, its `concurrency` group that cancels an older run on the same ref, and its `always()` upload steps, so a rejected publish still uploads the results.
+  - Its one job grants `id-token: write`, to sign the results it publishes, and `security-events: write`, to upload its SARIF to the Security tab, under a top-level `permissions: {}`, since a called workflow can only lower its caller's permissions.
+  - The called workflow keeps the example's `cache-mode: none`, a `concurrency` group that cancels an older run on the same ref, and its `always()` upload steps, so a rejected publish still uploads the results.
+    - Its group is `scorecard-${{ github.ref }}`, and the caller sets none, since a caller in the same group would be cancelled by the run it calls.
     - A cancelled run's code-scanning upload then fails on a missing `results.sarif`, and its artifact upload only warns, which is noise only.
   - jj-kit's first run on `main`, on 2026-12-11, published with `branch_protection_rule: {}` and `cache-mode: none`, so the publish API accepts both.
-- **Its actions are pinned by full commit SHA with the tag in a comment**, as every okf-tools workflow's are (see [How okf-tools pins its actions]), where jj-kit pins its own by workflow lockfile.
-  - The publish API's verifier fails a SHA pin whose commit doesn't belong to the action's repository[^scorecard-verifier]; it doesn't check the SHA against the tag in the comment, which okf-tools checks when it pins (see [How okf-tools pins its actions]).
-  - **The action's Docker image is pinned by tag, not digest:** its `action.yaml` names `docker://ghcr.io/ossf/scorecard-action:v2.6.0`, so the SHA pins the action's code but not the image it runs.
+  - **Rejected: keeping this repo's own copy**, which takes each fix and each action bump once more here, when a pin bump brings both.
+- **The call is pinned by full commit SHA with its tag in a comment**, as every okf-tools pin is (see [How okf-tools pins its actions]); the called workflow's own actions are exact tags, which jj-kit's `actions.lock` pins for every caller, as that workflow says[^jj-kit-scorecard].
+  - okf-tools is the first repo outside jj-kit to call it, so whether a run here uses that lockfile is unchecked until the first run on `main`, which [#443] records.
+  - **The action's Docker image is pinned by tag, not digest:** its `action.yaml` names `docker://ghcr.io/ossf/scorecard-action:v2.6.0`, so neither the SHA nor the lockfile pins the image it runs.
     - It runs with `id-token: write` and `security-events: write`, accepted since that token can't publish to npm, where only `release.yml` is the trusted publisher, and the job has no `contents` write; the risk left is a forged Scorecard result or a false Security tab entry.
-- **It publishes its results** (`publish_results: true`), which the badge needs, with `fail_on_publish_error: true`, so a rejected publish fails the run instead of only warning; a network error or a 5xx still only warns[^scorecard-action].
+- **The called workflow publishes its results** (`publish_results: true`), which the badge needs, with `fail_on_publish_error: true`, so a rejected publish fails the run instead of only warning; a network error or a 5xx still only warns[^scorecard-action].
   - The publish API rejects results from a workflow that breaks its rules: no top-level `env`, `defaults` or write permission, no `run` step, and only checkout, upload-artifact, codeql-action's `upload-sarif`, scorecard-action and harden-runner in the job, so it can't be a `ci.yml` job[^scorecard-action].
+    - It checks the workflow file that holds the job, jj-kit's, not the caller[^scorecard-verifier].
   - **Rejected: `publish_results: false`**, which keeps the Security tab's findings but loses the badge and the public result.
   - **Rejected: a `workflow_dispatch` trigger** for a run on demand, which the action marks experimental; the push of a merge to `main` starts a run anyway.
 - **The README shows its score** through shields.io's `ossf-scorecard` route, after the coverage badge, linking to Scorecard's viewer.
@@ -83,7 +92,7 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 - **CodeQL runs through GitHub's default setup**, a repository setting with no workflow file, on PRs, pushes to `main` and weekly[^codeql-default-setup].
   - It was turned on 2026-12-11 through `code-scanning/default-setup`, by an agent at the owner's request, with the default query suite; the owner wants it on every public repo of theirs.
   - It covers the `actions` and `javascript-typescript` languages; its first run found nothing in the workflows and two alerts in the TypeScript, which [#340] takes on.
-  - It fills Scorecard's `SAST` check, which counts the code-scanning app's checks on the merged PRs among the last 30 commits on `main`, so it reaches 10 only once those PRs all ran it; `scorecard.yml`'s own `upload-sarif` doesn't count[^scorecard-source].
+  - It fills Scorecard's `SAST` check, which counts the code-scanning app's checks on the merged PRs among the last 30 commits on `main`, so it reaches 10 only once those PRs all ran it; the Scorecard job's own `upload-sarif` doesn't count[^scorecard-source].
   - **Rejected: CodeQL advanced setup**, a `codeql.yml`, which is more to pin and maintain for the same two languages.
 
 ### Security policy
@@ -106,7 +115,7 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 
 ### Not a required check
 
-- **`🛡️ Scorecard` isn't a required check**: it never runs on a PR, so every PR would wait on it forever, as `spec-watch.yml`'s job would.
+- **`🛡️ Scorecard / 🛡️ Scorecard`, the caller's job and the called one, isn't a required check**: it never runs on a PR, so every PR would wait on it forever, as `spec-watch.yml`'s job would.
 - **Neither is CodeQL's**: the ruleset has no bypass actors, so a CodeQL outage would block every PR; a code-scanning merge rule is a separate decision.
 - A CodeQL alert on a PR's diff may open a review thread, which the ruleset's rule that every thread be resolved then holds until it's resolved or dismissed (unchecked).
 
@@ -161,7 +170,7 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 - A rejected publish fails the run on `main`, and fixing it takes a PR; the badge reads "invalid repo path" meanwhile.
 - When a later run's per-check scores differ from the table, update this record.
 - A report reaches the owner only while private vulnerability reporting stays on; turning it off leaves `SECURITY.md` pointing at a form reporters aren't offered.
-- A job added to `scorecard.yml` must keep within the publish rules, or the badge stops updating.
+- A change to the Scorecard job is made in jj-kit and arrives by a pin bump, by hand until Renovate runs here ([#68]); the job there must keep within the publish rules, or the badge stops updating.
 
 ## Links
 
@@ -170,10 +179,13 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 - [#339], which adds the security policy, `SECURITY.md`, and turns on private vulnerability reporting.
 - [#340], which fixes what CodeQL's first run found.
 - [#341], which fixed the open Dependabot alerts.
+- [#443], which replaced this repo's copy of the Scorecard workflow with a call of jj-kit's, and records its first run.
 - [#329], which dropped `contents: write` from the comments job's permissions, unblocking [#338].
 - [#68], which adds Renovate.
 
 [^codeql-default-setup]: GitHub's default setup picks the languages and runs on pushes, PRs and a weekly schedule, with no workflow file in the repo.
+
+[^jj-kit-scorecard]: The reusable workflow's job, its permissions, `concurrency` group, steps and publish inputs, and its header on what `actions.lock` pins, read 2026-12-15 at `scorecard@0.1.0`'s commit.
 
 [^jj-kit-security-scanning]: jj-kit's record of the same decision, its Security policy section included, read 2026-12-11.
 
@@ -185,9 +197,9 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 
 [^scorecard-source]: Read at tag `v5.7.0` on 2026-12-11: `checks/evaluation/permissions.go`, `checks/raw/shell_download_validate.go`, `checks/raw/fuzzing.go`, `checks/raw/sast.go`, `checks/raw/security_policy.go`, `checks/evaluation/security_policy.go`, and `probes/securityPolicyContainsText/impl.go` and `probes/securityPolicyContainsVulnerabilityDisclosure/impl.go`.
 
-[^scorecard-verifier]: Read at commit `0e16c86` on 2026-12-11: `imposterCommitError`, "does not belong to", is the only check it runs on a SHA.
+[^scorecard-verifier]: Read at commit `0e16c86` on 2026-12-11: `imposterCommitError`, "does not belong to", is the only check it runs on a SHA. `getAndVerifyWorkflowContent`, in `post_results.go` beside it, fetches the workflow file the signing certificate names, "(possibly)" a reusable one, as jj-kit read on 2026-12-13 at commit `6cbe75a`.
 
-[^scorecard-workflow]: The workflow's triggers, permissions, pins and publish inputs.
+[^scorecard-workflow]: The caller's triggers, the permissions it grants and its pin.
 
 [^security-md]: What the policy covers, the supported versions, the channel and the response times.
 
@@ -198,5 +210,6 @@ As of 2026-12-11, from `scorecard.yml`[^scorecard-workflow], `SECURITY.md`[^secu
 [#339]: https://github.com/jjloneman/okf-tools/issues/339
 [#340]: https://github.com/jjloneman/okf-tools/issues/340
 [#341]: https://github.com/jjloneman/okf-tools/issues/341
+[#443]: https://github.com/jjloneman/okf-tools/issues/443
 [How okf-check.yml shows drafts on a pull request]: review-comments.md
 [How okf-tools pins its actions]: action-pins.md

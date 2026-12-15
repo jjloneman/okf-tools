@@ -2,6 +2,7 @@
  * Scratch history for the tests of `markImportOnlyPaths`: a record citing
  * `src/a.ts`, the module and the helpers it imports, and dated commits.
  */
+
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";

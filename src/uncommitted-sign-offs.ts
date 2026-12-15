@@ -2,6 +2,7 @@
  * The sign-offs on disk that `HEAD` doesn't hold yet, such as one a hook's
  * rejected commit left behind, which a `--yes` run commits as they are.
  */
+
 import type { Outcome } from "./outcome.ts";
 import type { RunContext } from "./run-context.ts";
 
