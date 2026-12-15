@@ -76,7 +76,7 @@ options:
                      (default: \`okf.verifiedBy\` in package.json)
   --changed          only records changed since their sign-off
   --draft            only records with \`status: draft\`
-  --renew            only signed-off records whose cited file changed
+  --renew            only unchanged records whose cited file changed
                      since their sign-off, drafts included
   --stale            only records past their \`stale_after\`, or whose
                      \`stale_after\` can't be read

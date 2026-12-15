@@ -450,7 +450,7 @@ pnpm okf status
 | `--by <actor>`      | Whose sign-off counts, overriding `okf.verifiedBy`.                                        |
 | `--changed`         | Only records changed since their sign-off.                                                 |
 | `--draft`           | Only records with `status: draft`, changed or not.                                         |
-| `--renew`           | Only signed-off records whose cited file changed since, drafts included.                   |
+| `--renew`           | Only unchanged records whose cited file changed since their sign-off, drafts included.     |
 | `--stale`           | Only records past their `stale_after`, or whose `stale_after` can't be read, in any group. |
 | `--format <format>` | `text`, the default, or `json`.                                                            |
 | `--help`, `-h`      | Print the usage.                                                                           |

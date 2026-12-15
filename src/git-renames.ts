@@ -58,7 +58,8 @@ export type ExactRename = {
 /** `HEAD`'s commit, and what changed from it to the working tree. */
 export type HeadChanges = {
   /**
-   * What changed from `HEAD` to the working tree.
+   * What changed from `HEAD` to the working tree, or nothing where files are
+   * judged as `HEAD` holds them, as `readHeadAlone` reads it.
    *
    * @example `{ renames: [], touched: new Set(["src/a.ts"]) }`
    */
