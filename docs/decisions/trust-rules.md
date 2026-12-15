@@ -89,6 +89,9 @@ sources:
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
+  - id: record-bases
+    resource: ../../src/record-bases.ts
+    title: src/record-bases.ts, the base record each changed record's sign-off came from
   - id: record-lineage
     resource: ../../src/record-lineage.ts
     title: src/record-lineage.ts, a record's commits followed back across its renames with no change
@@ -120,17 +123,18 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T01:10:31Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-15T02:03:45Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T21:39:42Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:20:07Z" }
   - { by: "human:jjloneman", at: "2026-12-15T01:57:56Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T03:07:16Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -179,6 +183,14 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - Whether `generated.at` changed isn't what it checks: a re-stamp to a time before the sign-off, or a removed or unreadable `generated.at`, leaves the old sign-off current, and that's still an error.
   - The body is everything after the frontmatter, its line breaks compared as LF.
   - A sign-off made on the branch came after the change, so it covers it.
+  - **The base is the record the sign-off came from, wherever it was**, as of [#434], since OKF v0.3 says `verified` "records who or what confirmed the content" (§5.2), which a path doesn't change[^okf-spec]. The record's own copy at its path on the base settles it when its body is the same, trivial edits aside. Otherwise the base is searched for each Markdown file with the same sign-off, the same `by` at the same `at`: found by its time with one `git grep`, read in one `git cat-file --batch`, and confirmed by its frontmatter[^record-bases]. One counts when its content left its path on the branch: no file is there now, or one with another body. Among those and the record's own copy, one with the same body covers the record; with none, `T006` compares with the first, its own before the others.
+    - So a record moved and edited fails, by `okf mv` or `git mv`, in one commit or two, committed or not, cut down to a line, moved with its bundle's folder, or with a new record at its old path; a plain move passes, and so do two records signed off together and swapped, which each failed before.
+    - **One still at its path doesn't count**, since a shared sign-off doesn't make two records one: one `okf verify` signs many at one time, and §5.2 calls `at` only "a timestamp", so it may be a date alone[^okf-spec]. Counting it let a record edited to the body of another signed off with it pass, and failed a new record whose sign-off another's matched, such as one batch split across two pull requests.
+    - Two limits follow. A record copied from one still at its path, keeping its sign-off, and then edited passes, as it did before. And a new record whose sign-off matches that of a record the branch also moved or edited is compared with it, so it fails, which it didn't before, until it's re-stamped and signed off again.
+    - A search git can't make, or a file it finds and can't read, such as one whose path has a line break, which `git cat-file --batch` can't name, skips each record that needed it, as a base copy git can't read does.
+    - **Rejected:** letting a record's own copy decide whenever it holds the sign-off. New records would still be compared with unrelated ones, and two records signed off together and swapped would each fail.
+    - **Rejected:** git's rename pairing from the merge base, at 1% similarity. It found the issue's moves, but git pairs no rename for a record cut down to a line, or one whose old path holds a new file, sees none outside the bundles' folders, so not a renamed bundle folder, and pairs nothing past `diff.renameLimit`; a wrong pair, as in a chain of moves, hands a record another's base.
+    - **Rejected:** that pairing hardened, with copies found, the whole repo diffed, no rename limit and each file read by its blob. A record cut down to a line still has no pair, and two records signed off together and swapped still each fail.
   - **Rejected:** comparing the frontmatter too. Re-stamping and signing off change it themselves, and a key-by-key list of what counts as content would drift from the spec.
   - **A trivial edit isn't a change**, as of [#387]: OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`"[^okf-spec], so a sign-off still covers the body after one. Each body is normalized, and the two compared exactly, by `isTrivialEdit`[^trivial-edit]:
     - link repair: each inline link's or image's target, as `listTargets` finds the ones `okf mv` and `okf migrate` rewrite, each link reference definition that starts a block, its target on its line or the next and its title, on its target's line or the next, kept as text, and the brackets around link text, so a link added around text already there, as `okf format` links an issue, is trivial too;
@@ -400,6 +412,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#407] — the split of `src/check-engine.ts` whose 44 notices for one commit filed [#411].
 - [#411] — a name moved within a group of modules that hold the same declarations, split differently, counted as import-only, and each commit judged alone when the whole history isn't.
 - [#429] — the count of [#407]'s notices corrected to 10, with the two load-order changes that keep them.
+- [#434] — `T006` judging a body against the base record its sign-off came from, wherever it was, so a record moved and edited fails and a swap of two records signed off together passes, and why a record still at its path doesn't count.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
@@ -408,6 +421,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^code-layout]: `src/code-layout.ts`, whether two versions of a module differ only in layout.
 
 [^import-only]: `src/import-only.ts`, which cited files changed only in their layout and where their named imports come from.
+
+[^record-bases]: `src/record-bases.ts`, the base record each changed record's sign-off came from.
 
 [^record-lineage]: `src/record-lineage.ts`, a record's commits followed back across its renames with no change.
 
@@ -508,3 +523,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#411]: https://github.com/jjloneman/okf-tools/issues/411
 [#415]: https://github.com/jjloneman/okf-tools/issues/415
 [#429]: https://github.com/jjloneman/okf-tools/issues/429
+[#434]: https://github.com/jjloneman/okf-tools/issues/434
