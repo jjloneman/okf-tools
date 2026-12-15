@@ -57,5 +57,6 @@ export type {
   StatusRecord,
   StatusReport,
   StatusSkipped,
+  StatusState,
 } from "./status.ts";
 export type { TagCount, TagsReport, TagsSkipped } from "./tags.ts";

@@ -67,12 +67,13 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T02:43:11Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-15T03:19:52Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
-  - { by: "human:jjloneman", at: "2026-12-14T20:10:56Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T03:06:15Z" }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
