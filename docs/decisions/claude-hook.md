@@ -30,9 +30,14 @@ sources:
   - id: options-hook
     resource: ../../src/options/hook.ts
     title: src/options/hook.ts, okf hook's usage
+  - id: record-bases
+    resource: ../../src/record-bases.ts
+    title: src/record-bases.ts, the base record each changed record's sign-off came from
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:36Z" }
-verified: { by: "human:jjloneman", at: "2026-12-14T04:13:48Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:10:33Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-14T04:13:48Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T05:21:01Z" }
 ---
 
 # How okf hook checks a record after Claude Code edits it
@@ -69,7 +74,8 @@ As of 2026-12-03, from `src/hook.ts`[^hook], `src/init-hook.ts`[^init-hook], `sr
 - **It reports and never blocks.** The findings go on stdout as `hookSpecificOutput.additionalContext`, with exit code `0`, which Claude Code adds beside the tool's result; the probe's agent quoted them back word for word.[^claude-code-hooks]
   - It exits `1`, with the reason on stderr, only when its input isn't JSON, the edited file is in a configured bundle and a bundle isn't a folder, or git can't list the bundles, which Claude Code shows the person as a non-blocking hook error, since every record would go unchecked until it's fixed.
   - An `okf` config it can't read prints nothing, and is left to `okf check`: the hook can't tell which files such a config names, so it would fail after every edit to any Markdown file.
-  - It reads only the bundle that owns the file, and any inside it, since no other can hold a finding it shows, and skips the walk of the branch's commits, which only the draft rule uses.
+  - It checks only the bundle that owns the file, and any inside it, since no other can hold a finding it shows, and skips the walk of the branch's commits, which only the draft rule uses.
+    - As of [#434], it can read Markdown files outside them: when a signed-off record's body changed, `T006` searches the whole repo, as the base commit holds it, for the record the sign-off came from[^record-bases] (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - **Rejected:** exit code `2`, which shows stderr to the agent but is the reference's blocking error.
   - **Rejected:** `"decision": "block"` with a `reason`, which reaches the agent too, but reads as a refusal the issue ruled out.
   - **Rejected:** plain text on stdout, which the reference says Claude Code doesn't show the agent for a `PostToolUse` hook.
@@ -85,6 +91,7 @@ As of 2026-12-03, from `src/hook.ts`[^hook], `src/init-hook.ts`[^init-hook], `sr
 
 - [Issue #215][#215], which asked for the hook and to decide its default
 - [Issue #256][#256], which made the hook find an edited index's records by the rule `okf index` follows
+- [Issue #434][#434], which made `T006` look for the record a sign-off came from, wherever it was on the base
 - [Issue #63][#63], which it was split out of
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf check numbers, ranks and reports its rules](check-rules.md)
@@ -101,8 +108,11 @@ As of 2026-12-03, from `src/hook.ts`[^hook], `src/init-hook.ts`[^init-hook], `sr
 
 [^check-read]: `src/check-read.ts`, which reads only the edited file's cited sources' history under `onlyPath`.
 
+[^record-bases]: `src/record-bases.ts`, the base record each changed record's sign-off came from.
+
 [^claude-code-hooks]: Claude Code's hooks reference, read 2026-12-03: the settings shape (#configuration), the matcher (#matcher-patterns), the input (#common-input-fields, #posttooluse-input), and `additionalContext` with exit codes (#posttooluse-decision-control, #exit-code-output).
 
 [#63]: https://github.com/jjloneman/okf-tools/issues/63
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
 [#256]: https://github.com/jjloneman/okf-tools/issues/256
+[#434]: https://github.com/jjloneman/okf-tools/issues/434
