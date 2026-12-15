@@ -25,11 +25,12 @@ sources:
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:05:42Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:58:37Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T23:24:21Z" }
 ---
 
 # How the repo's own checks catch problems before CI
