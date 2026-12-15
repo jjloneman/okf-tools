@@ -67,13 +67,14 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "okf-tools/0.6.0", at: "2026-12-15T03:19:52Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T18:13:53Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
   - { by: "human:jjloneman", at: "2026-12-15T03:06:15Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T18:59:11Z" }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
@@ -131,6 +132,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - Emphasis such as `_#12_` and a range such as `#12-#14` still cite it.
   - A `#N` inside a link's text, inline, full, collapsed or shortcut reference-style, points where its link does, so it's never reported; a reference-style link is a link only when the record defines its label, as of #211; a reference definition, `[label]: url`, and an autolink, `<url>`, link like an inline link, but not inside HTML, such as a comment, as of #211; and a `#N` inside an HTML comment, or a tag closed on its line, cites nothing, since it never shows as text, as of 2026-12-02, from `src/markdown-lines.ts`[^markdown-lines].
   - It reads an HTML block as `okf mv` reads one, as of [#439], inside a blockquote or a list item too, where the block ends with it[^markdown-lines], and a reference definition whose URL is on the line after its label, through the reader `W115` and `okf mv` share[^spec-readers].
+  - As of [#451], a `#N` in a definition's title cites nothing, even when the title is on lines of its own, since a page shows a title only as a tooltip, where a link can't go, and neither does one in a `<pre>`, `<script>`, `<style>` or `<textarea>` block, or in one that starts with `<?`, `<!X` or `<![CDATA[`, whose lines read as code, the one that ends it whole[^markdown-lines].
   - **Rejected:** reading bare URLs and HTML anchors as links. Records link in Markdown, and recognizing a bare URL's end is guesswork.
   - The frontmatter isn't read: a `sources` entry citing an issue is evidence for a claim, while the Links section is where a reader follows the issue.
   - Each issue is reported once, on the line of its first mention, since one Links line clears them all.
@@ -193,6 +195,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#384] — `W116` and `W119` on every path field, not only `superseded_by`.
 - [#401] — the `recommended` preset, the quoting rules and `link-definitions-sorted`.
 - [#439] — HTML blocks, and definitions over two lines, read by `issue-links` as `okf mv` reads them.
+- [#451] — a definition's title, and the text of `<pre>` and the like, read as citing nothing.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -250,3 +253,4 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#385]: https://github.com/jjloneman/okf-tools/issues/385
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
 [#439]: https://github.com/jjloneman/okf-tools/issues/439
+[#451]: https://github.com/jjloneman/okf-tools/issues/451

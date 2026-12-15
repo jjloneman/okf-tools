@@ -28,6 +28,14 @@ export type MarkdownLine = {
   isBlank: boolean;
 
   /**
+   * Whether it's part of a link reference definition, as `readBlockLines`
+   * reads one, its title's lines included.
+   *
+   * @example false
+   */
+  isInDefinition: boolean;
+
+  /**
    * Whether it's inside an HTML block, as `readBlockLines` reads one.
    *
    * @example false
@@ -102,6 +110,7 @@ export function readMarkdownLines(text: string): MarkdownLine[] {
     return {
       inline: html.masked,
       isBlank,
+      isInDefinition: blocks[index]?.isInDefinition === true,
       isInHtmlBlock,
       isInOpenTag: html.isInOpenTag,
       line: firstLine + index,

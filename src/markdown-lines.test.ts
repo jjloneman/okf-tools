@@ -15,6 +15,7 @@ describe("readMarkdownLines", () => {
       {
         inline: "See     .",
         isBlank: false,
+        isInDefinition: false,
         isInHtmlBlock: false,
         isInOpenTag: false,
         line: 4,
@@ -24,6 +25,7 @@ describe("readMarkdownLines", () => {
       {
         inline: "Done.",
         isBlank: false,
+        isInDefinition: false,
         isInHtmlBlock: false,
         isInOpenTag: false,
         line: 5,
