@@ -26,7 +26,7 @@ sources:
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:59:03Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:00:24Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:58:37Z" }
@@ -48,6 +48,8 @@ As of 2026-11-28:
     - They are synchronous, and vitest can't interrupt a synchronous test: its timeout only fails one that has already finished. So it was a wall-clock budget, and turning it off loses no protection from a hang, which only the CI job's `timeout-minutes` ends, as below.
     - **Rejected:** a longer timeout, which is the same budget, crossed at a higher load.
     - **Rejected:** smaller inputs for the slowest one, where the linear work on each line hides a quadratic scan.
+    - They read the CPU time of the whole process, so `vitest.config.ts` sets `pool: "forks"`, which never runs two test files at once in one process, as `threads` does ([#471]).[^vitest-config] It's the default of vitest 5.0.4 too, so it changes nothing today.
+    - **Rejected:** leaving the pool to vitest's default. A new default would add other files' work to the reading, and the tests could fail or pass wrongly with no hint why.
   - **Rejected:** a timeout on the five `*.property.test.ts` files alone, by a vitest project of their own or a per-file option, which misses `src/repo.test.ts`, the slowest of all, and any property test written in a unit test's file later.
   - **Rejected:** a smaller `numRuns`, which tests less to save time only on a busy machine.
 - **Every `ci.yml` job with steps of its own sets `timeout-minutes`**, as of 2026-12-15, in place of GitHub's default of 6 hours: 15 for `🧪 Tests`, and 10 for `🦋 Changeset`, `🧹 Lint & format`, `📦 Package` and `🔷 Typecheck` ([#470]).[^ci-workflow]
@@ -103,6 +105,7 @@ As of 2026-11-28:
 - [Issue #450][#450], whose linear-time tests crossed the timeout on a loaded machine
 - [#366] — `T007` as a notice, so a cited file's change no longer fails `pnpm okf:check`.
 - [Issue #470][#470], which set `ci.yml`'s job limits
+- [Issue #471][#471], which set the `forks` pool by name
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
@@ -128,3 +131,4 @@ As of 2026-11-28:
 [#366]: https://github.com/jjloneman/okf-tools/issues/366
 [#450]: https://github.com/jjloneman/okf-tools/issues/450
 [#470]: https://github.com/jjloneman/okf-tools/issues/470
+[#471]: https://github.com/jjloneman/okf-tools/issues/471
