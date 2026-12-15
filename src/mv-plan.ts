@@ -139,6 +139,48 @@ export type PlanMoveParams = {
 };
 
 /**
+ * Plan the rewrites of one file's body links for a move, as `planMoveEdits`
+ * does; unlike a path field, a body link never refuses the file.
+ *
+ * - `okf mv` runs it again over an index the sync has left, rewriting each
+ *   line to the old path the sync kept, such as one with a note under it.
+ */
+export function planBodyEdits(params: PlanMoveParams): MoveEdit[] {
+  const { shouldKeepRecordLine, text } = params;
+  const edits: MoveEdit[] = [];
+  const bodyStart = findBodyStart(text);
+  const masked = maskCode(text.slice(bodyStart));
+  const keptStarts = shouldKeepRecordLine
+    ? listRecordLineStarts(masked)
+    : new Set<number>();
+
+  for (const { start, target } of listTargets({
+    body: text.slice(bodyStart),
+    masked,
+  })) {
+    const isAngled = target.startsWith("<");
+    const inner = isAngled ? target.slice(1, -1) : target;
+    const rewritten = retarget({ ...params, isAngled, written: inner });
+
+    if (
+      rewritten === undefined ||
+      (keptStarts.has(start) && rewritten.doesNameRecord)
+    ) {
+      continue;
+    }
+
+    edits.push({
+      end: bodyStart + start + target.length,
+      line: countLine({ index: bodyStart + start, text }),
+      start: bodyStart + start,
+      text: isAngled ? `<${rewritten.text}>` : rewritten.text,
+    });
+  }
+
+  return edits;
+}
+
+/**
  * Plan one file's rewrites for a move: each link and path field that names
  * the moved record, and, in the moved record, each that names another file
  * from a folder it's leaving.
@@ -157,10 +199,8 @@ export type PlanMoveParams = {
  *   refuses the file when a field in it needs rewriting.
  */
 export function planMoveEdits(params: PlanMoveParams): MovePlan {
-  const { filePath, shouldKeepRecordLine, text } = params;
+  const { filePath, text } = params;
   const edits: MoveEdit[] = [];
-  const lineOf = (index: number): number =>
-    text.slice(0, index).split("\n").length;
   const block = splitFrontmatter(text);
 
   if (block !== undefined) {
@@ -196,7 +236,7 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
 
       fieldEdits.push({
         end: block.start + end,
-        line: lineOf(block.start + start),
+        line: countLine({ index: block.start + start, text }),
         start: block.start + start,
         text: writeScalar({ type: node.type, value: rewritten }),
       });
@@ -221,36 +261,20 @@ export function planMoveEdits(params: PlanMoveParams): MovePlan {
     }
   }
 
-  const bodyStart = findBodyStart(text);
-  const masked = maskCode(text.slice(bodyStart));
-  const keptStarts = shouldKeepRecordLine
-    ? listRecordLineStarts(masked)
-    : new Set<number>();
+  return { edits: [...edits, ...planBodyEdits(params)], isOk: true };
+}
 
-  for (const { start, target } of listTargets({
-    body: text.slice(bodyStart),
-    masked,
-  })) {
-    const isAngled = target.startsWith("<");
-    const inner = isAngled ? target.slice(1, -1) : target;
-    const rewritten = retarget({ ...params, isAngled, written: inner });
+/** The line a place in a text is on, counted from 1. */
+function countLine(params: {
+  /** Where in the text, counted from 0. @example 36 */
+  index: number;
 
-    if (
-      rewritten === undefined ||
-      (keptStarts.has(start) && rewritten.doesNameRecord)
-    ) {
-      continue;
-    }
+  /** The text. @example `"---\ntype: Decision\n---\n\nSee [A](a.md).\n"` */
+  text: string;
+}): number {
+  const { index, text } = params;
 
-    edits.push({
-      end: bodyStart + start + target.length,
-      line: lineOf(bodyStart + start),
-      start: bodyStart + start,
-      text: isAngled ? `<${rewritten.text}>` : rewritten.text,
-    });
-  }
-
-  return { edits, isOk: true };
+  return text.slice(0, index).split("\n").length;
 }
 
 /**

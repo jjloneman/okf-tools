@@ -18,12 +18,13 @@ import type { BundleContext } from "./run-context.ts";
 import { makeSameFileProbe } from "./exact-paths.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { listIndexPaths, readWorkingPaths } from "./git-paths.ts";
-import { describeGitFailure, runGit } from "./git.ts";
+import { describeGitFailure, runGit, toPathKey } from "./git.ts";
 import { findHeldIndexes, NO_SIGNER } from "./index-command.ts";
 import { applyEdits } from "./migrate-edits.ts";
 import { compareVersions, readDeclaredVersion } from "./migrate-index.ts";
 import { findMoveIndexes, planMoveIndexes } from "./mv-index.ts";
 import { planMoveEdits, type PlanMoveParams } from "./mv-plan.ts";
+import { foldSameFiles, spellNewPath } from "./mv-spelling.ts";
 import { describeError, toTerminalLine } from "./output.ts";
 import {
   findOwningBundle,
@@ -315,12 +316,28 @@ function planMove(params: {
 
   const isExcluded = matchExcluded(excludeGlobs);
 
-  // A path git lists may be gone from disk, or a symlink, whose target git
-  // doesn't commit; neither is read.
-  const markdown = listed.value.filter(
-    (filePath) =>
-      filePath.endsWith(".md") && isPlainFile(path.join(repoRoot, filePath))
-  );
+  /*
+   * A path git lists may be gone from disk, or a symlink, whose target git
+   * doesn't commit; neither is read.
+   *
+   * - A file git lists in another Unicode form than the disk's is planned
+   *   once, the record by the spelling it was resolved to, which git may
+   *   not list at all, so it's folded in too.
+   */
+  const markdown = foldSameFiles({
+    filePaths: [
+      ...new Set([
+        ...listed.value.filter(
+          (filePath) =>
+            filePath.endsWith(".md") &&
+            isPlainFile(path.join(repoRoot, filePath))
+        ),
+        from,
+      ]),
+    ],
+    preferred: from,
+    repoRoot,
+  });
   const bundleOf = (filePath: string): string | undefined =>
     findOwningBundle({ bundleDirs, filePath });
   const { findIndex } = findHeldIndexes({ context, listed: listed.value });
@@ -511,22 +528,35 @@ function resolveMove(params: {
     return { isOk: false, reason: loaded.reason };
   }
 
-  // A folder keeps the record's file name, as `mv` does.
-  const recordPath = isDirectory(path.resolve(cwd, options.to))
+  // A folder keeps the record's file name, as `mv` does. Where git lists
+  // names composed, the new path is spelled so, and each link to it too.
+  const typedPath = isDirectory(path.resolve(cwd, options.to))
     ? path.join(options.to, path.posix.basename(from))
     : options.to;
+  const recordPath = spellNewPath({ cwd, repoRoot, typedPath });
   const typedTo = toRepoPath({
     absolutePath: path.resolve(cwd, recordPath),
     repoRoot,
   });
 
-  if (typedTo?.toLowerCase() === from.toLowerCase()) {
+  // The record itself, in either Unicode form where the disk finds both as
+  // its file, is already there; another case is a rename only in case.
+  if (
+    typedTo !== undefined &&
+    toPathKey(typedTo) === toPathKey(from) &&
+    makeSameFileProbe({ filePath: from, repoRoot })(typedTo)
+  ) {
+    return { isOk: false, reason: `${from} is already there.` };
+  }
+
+  if (
+    typedTo !== undefined &&
+    toPathKey(typedTo) !== toPathKey(from) &&
+    toPathKey(typedTo).toLowerCase() === toPathKey(from).toLowerCase()
+  ) {
     return {
       isOk: false,
-      reason:
-        typedTo === from
-          ? `${from} is already there.`
-          : `${options.to} differs from ${from} only in case; rename it with git mv by hand.`,
+      reason: `${options.to} differs from ${from} only in case; rename it with git mv by hand.`,
     };
   }
 

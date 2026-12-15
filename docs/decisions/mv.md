@@ -25,14 +25,17 @@ sources:
   - id: mv-plan
     resource: ../../src/mv-plan.ts
     title: src/mv-plan.ts, the link rewrites a move plans
+  - id: mv-spelling
+    resource: ../../src/mv-spelling.ts
+    title: src/mv-spelling.ts, the spellings a move plans
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: stable
-generated: { by: "okf-tools/0.6.0", at: "2026-12-15T00:13:10Z" }
+status: draft
+generated: { by: "okf-tools/0.6.0", at: "2026-12-15T00:46:10Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
@@ -41,6 +44,8 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:20:07Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:40:41Z" }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf mv moves a record and fixes the links to it
@@ -61,6 +66,9 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
     - §6 says nothing of Unicode forms, so another form is the record only where the disk makes it one: a disk that keeps the forms apart, as Linux does, finds another file there, or none, and the link is left alone.
     - It asks more than `okf index` asks of a record line, that the disk finds the spelling at all (see [How okf index keeps an index.md in step with its records](index-sync.md)), since a move rewrites the link, and a link to another file must keep naming that file.
     - **Rejected:** matching every link by its Unicode form alone, which on Linux would point a link to a separate file at the moved record.
+  - Each file is planned once, as of [#431]: a file git lists in another Unicode form than the disk's, such as an untracked record stored decomposed, which git on macOS lists composed, is folded into one spelling where the disk finds both as one file, the record into the spelling it was resolved to, so no edit is written back at the old path.[^mv][^mv-spelling]
+    - Where git lists names composed (`core.precomposeUnicode`, which `git init` sets on macOS), a `<to>` typed decomposed is spelled composed, so each link to the record names it as git will list it; elsewhere it's kept as typed, since git lists it as the disk holds it ([#431]).
+    - **Rejected:** respelling `<record>` too, to the form git lists, which [#431] first proposed. `okf index`'s records come from the disk's listing, in the disk's spelling, so the record would no longer match its own entry there, and the new index would never list it.
   - Links in code are masked, as `okf migrate` masks them; a URL, a bare fragment, and a `sources` `resource` holding whitespace, a scope descriptor, are left alone; any other path field is a path (§6.2), so a raw space in it is rewritten percent-encoded ([#385]).
   - As of [#404], it reads where a block starts as CommonMark does, as `okf check`'s trivial-edit reading does, so each link it rewrites keeps the record's sign-off under `T006` (see [How okf check judges whether a sign-off still holds](trust-rules.md)): a link in indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, so it leaves both alone.
     - `okf check`'s `W115` reads them the same way, so it never warns about a link `okf mv` left alone, such as one in indented code or in a fence inside a list item.
@@ -70,6 +78,11 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - **It syncs the index lines as `okf index` would**, with `syncIndex`, over the texts it plans, so it also rewrites any other line in those indexes that's out of date and adds any record no line lists.[^mv-index]
   - When the record's nearest `index.md` stays the same, its line is rewritten like any other link, in another Unicode form too, keeping its place and the lines indented under it ([#412]).
   - When it changes, the old index's line is left out of the rewrite, and both indexes are synced seeing the old path as gone, in each spelling the disk finds as the record, since macOS finds it by either Unicode form until the move ([#403], [#412]), so the old one drops the line and the new one adds it, rather than listing the record twice.
+    - The sync drops only a top-level line with nothing indented under it, so, as of [#431], the old index is then planned again and synced once more, and each line to the old path the first sync kept is rewritten to the new path like any other link.[^mv-index]
+    - That keeps a line with a note under it, which is the person's own, beside its note, as `okf index` keeps it (see [How okf index keeps an index.md in step with its records](index-sync.md)), and fixes a nested or numbered line, or a link in the note, rather than leaving each to the old path for `W115` to warn on.
+    - The record is then listed in both indexes: the old one's line with its note, and the new one's. If the record is deleted later, `okf index` keeps the old index's line and its note, and `W115` warns.
+    - **Rejected:** moving the line and its note into the new index, which writes the person's note into a file they didn't put it in, at a place the sync must pick.
+    - **Rejected:** dropping the line and its note, which deletes what the person wrote.
   - An index it can't sync, a symlink or one listing a record that can't be read, refuses the move, as it refuses `okf index`.
   - It syncs only the indexes the bundle holds, by the rule `okf index` and `okf check` share, so an `index.md` git ignores or `okf.exclude` leaves out keeps its line to the old path ([#256]).
   - **Rejected:** leaving the index to a second `okf index` run, which leaves the index wrong between the two.
@@ -106,6 +119,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - [#403], which drops the old index's line when it names the record in another Unicode form.
 - [#404] — indented code, and a definition-shaped line inside a paragraph, left alone, as CommonMark reads them.
 - [#412], which rewrites a link spelling the record in another Unicode form where the disk finds it as the record's file.
+- [#431], which rewrites an old index's line that the sync keeps, such as one with a note under it, plans each file once, and spells a `<to>` typed decomposed as git will list it.
 
 [^exact-paths]: `src/exact-paths.ts`, `makeSameFileProbe`, the same file by device and inode.
 
@@ -114,6 +128,8 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 [^mv-index]: `src/mv-index.ts`, the index sync over the planned texts.
 
 [^mv-plan]: `src/mv-plan.ts`, each file's link and path field rewrites.
+
+[^mv-spelling]: `src/mv-spelling.ts`, each file folded into one spelling, and whether git lists names composed.
 
 [^options-mv]: `src/options/mv.ts`, the flags and the usage.
 
@@ -127,3 +143,4 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 [#403]: https://github.com/jjloneman/okf-tools/issues/403
 [#404]: https://github.com/jjloneman/okf-tools/issues/404
 [#412]: https://github.com/jjloneman/okf-tools/issues/412
+[#431]: https://github.com/jjloneman/okf-tools/issues/431
