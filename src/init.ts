@@ -9,6 +9,8 @@
  * - Every file is planned before any is written, so a refusal in one leaves
  *   all of them untouched; the git config is set after the files.
  *
+ * - A part `okf.skip` lists is left alone by both (`init-skip.ts`).
+ *
  * - It never commits; the person reviews and commits what it wrote.
  */
 
@@ -42,6 +44,8 @@ import {
   planGitattributes,
   writeSettings,
 } from "./init-merge.ts";
+import { AGENTS_PATH, type InitPartName } from "./init-parts.ts";
+import { readRunSkips, reportSkipped } from "./init-skip.ts";
 import {
   type CallerTargets,
   planCallers,
@@ -82,9 +86,6 @@ type PlannedWrite = {
    */
   text: string;
 };
-
-/** The instruction file every run writes the block to. */
-const AGENTS_PATH = "AGENTS.md";
 
 /**
  * The instruction file `--copilot` adds, refreshed whenever it holds a block.
@@ -148,8 +149,27 @@ export function runInit(params: {
     const cwd = spellLikeRepoRoot({ cwd: params.cwd, repoRoot });
     const { options } = parsed;
     const binPath = params.binPath ?? OKF_BIN_PATH;
+    const skips = readRunSkips({ options, repoRoot });
+
+    if (!skips.isOk) {
+      output.error(skips.reason);
+
+      return EXIT_CODES.failure;
+    }
+
+    const skippedParts = skips.value;
+    const isMergeDriverSkipped = skippedParts.includes("merge-driver");
+
+    if (options.gitConfig === "only" && isMergeDriverSkipped) {
+      output.info(
+        "Left this clone's git config alone, since `okf.skip` names merge-driver."
+      );
+
+      return EXIT_CODES.ok;
+    }
+
     const settings =
-      options.gitConfig === "skip"
+      options.gitConfig === "skip" || isMergeDriverSkipped
         ? []
         : planMergeSettings({ binPath, repoRoot });
 
@@ -159,7 +179,7 @@ export function runInit(params: {
         : writeSettings({ output, repoRoot, settings });
     }
 
-    const targets = readTargets({ options, repoRoot });
+    const targets = readTargets({ options, repoRoot, skippedParts });
 
     if (!targets.isOk) {
       output.error(targets.reason);
@@ -167,7 +187,7 @@ export function runInit(params: {
       return EXIT_CODES.failure;
     }
 
-    const skills = readSkillTargets(repoRoot);
+    const skills = readSkillTargets({ repoRoot, skippedParts });
 
     if (!skills.isOk) {
       output.error(skills.reason);
@@ -221,6 +241,7 @@ export function runInit(params: {
           repoRoot,
           settings,
           skills: skills.value,
+          skippedParts,
           targets: targets.value,
         })
       : writeAll({
@@ -233,6 +254,7 @@ export function runInit(params: {
           repoRoot,
           settings,
           skills: skills.value,
+          skippedParts,
           targets: targets.value,
         });
   } catch (error) {
@@ -244,10 +266,21 @@ export function runInit(params: {
 
 /**
  * Read each skill's installed `SKILL.md`, refusing one that can't be
- * written, as the instruction files are.
+ * written, as the instruction files are; none when the repo skips them.
  */
-function readSkillTargets(repoRoot: string): Outcome<SkillTarget[]> {
+function readSkillTargets(params: {
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+
+  /** The parts the repo leaves out. @example ["skills"] */
+  skippedParts: readonly InitPartName[];
+}): Outcome<SkillTarget[]> {
+  const { repoRoot, skippedParts } = params;
   const skills: SkillTarget[] = [];
+
+  if (skippedParts.includes("skills")) {
+    return { isOk: true, value: skills };
+  }
 
   for (const skill of SKILLS) {
     const filePath = skillFilePath(skill.name);
@@ -264,8 +297,9 @@ function readSkillTargets(repoRoot: string): Outcome<SkillTarget[]> {
 }
 
 /**
- * Read the instruction files the block goes in: `AGENTS.md` always, and the
- * Copilot file under `--copilot` or when it already holds a marker.
+ * Read the instruction files the block goes in: `AGENTS.md`, unless the repo
+ * skips the agent block, and the Copilot file under `--copilot` or when it
+ * already holds a marker.
  *
  * - A file reached through a symlink to outside the repo is refused, so
  *   `okf init` never writes beyond it; a Copilot file that isn't asked for
@@ -277,11 +311,17 @@ function readTargets(params: {
 
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
-}): Outcome<Target[]> {
-  const { options, repoRoot } = params;
-  const targets: Target[] = [];
 
-  for (const filePath of [AGENTS_PATH, COPILOT_PATH]) {
+  /** The parts the repo leaves out. @example ["agent-block"] */
+  skippedParts: readonly InitPartName[];
+}): Outcome<Target[]> {
+  const { options, repoRoot, skippedParts } = params;
+  const targets: Target[] = [];
+  const filePaths = skippedParts.includes("agent-block")
+    ? [COPILOT_PATH]
+    : [AGENTS_PATH, COPILOT_PATH];
+
+  for (const filePath of filePaths) {
     const isAsked = filePath === AGENTS_PATH || options.shouldWriteCopilot;
     const text = readRepoFile({ filePath, repoRoot });
 
@@ -352,6 +392,9 @@ function writeAll(params: {
    */
   skills: readonly SkillTarget[];
 
+  /** The parts the repo leaves out. @example ["merge-driver"] */
+  skippedParts: readonly InitPartName[];
+
   /**
    * The instruction files to write the block to, each with its text.
    *
@@ -369,6 +412,7 @@ function writeAll(params: {
     repoRoot,
     settings,
     skills,
+    skippedParts,
     targets,
   } = params;
   const config = planConfig({ cwd, options, output, repoRoot });
@@ -427,21 +471,23 @@ function writeAll(params: {
     }
   }
 
-  const attributes = planGitattributes({
-    bundleDirs: config.value.bundleDirs,
-    repoRoot,
-  });
+  if (!skippedParts.includes("merge-driver")) {
+    const attributes = planGitattributes({
+      bundleDirs: config.value.bundleDirs,
+      repoRoot,
+    });
 
-  if (!attributes.isOk) {
-    output.error(`${attributes.reason} Nothing was written.`);
+    if (!attributes.isOk) {
+      output.error(`${attributes.reason} Nothing was written.`);
 
-    return EXIT_CODES.failure;
-  }
+      return EXIT_CODES.failure;
+    }
 
-  if (attributes.value === undefined) {
-    output.info(`${GITATTRIBUTES_PATH}'s okf lines are up to date.`);
-  } else {
-    writes.push({ filePath: GITATTRIBUTES_PATH, ...attributes.value });
+    if (attributes.value === undefined) {
+      output.info(`${GITATTRIBUTES_PATH}'s okf lines are up to date.`);
+    } else {
+      writes.push({ filePath: GITATTRIBUTES_PATH, ...attributes.value });
+    }
   }
 
   if (hook?.state === "current") {
@@ -480,6 +526,11 @@ function writeAll(params: {
     } catch (error) {
       const done = written.length > 0 ? written.join(", ") : "nothing";
 
+      // It's written first, so any later failure leaves `okf.skip` saved.
+      if (filePath !== "package.json") {
+        reportSkipped({ output, repoRoot, skippedParts });
+      }
+
       output.error(
         `Couldn't write ${filePath}: ${describeError(error)} Written before it: ${done}.`
       );
@@ -490,6 +541,9 @@ function writeAll(params: {
     written.push(filePath);
     output.info(`${isNew ? "Created" : "Updated"} ${filePath}.`);
   }
+
+  // Only once the files are written, so `okf.skip` holds what `--skip` gave.
+  reportSkipped({ output, repoRoot, skippedParts });
 
   return writeSettings({ output, repoRoot, settings });
 }

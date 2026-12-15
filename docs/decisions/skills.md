@@ -56,7 +56,9 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
   - Each file carries a marker line after its frontmatter, so a refresh rewrites only a file an earlier `okf init` wrote. A file there without the marker is someone's own skill, and is refused, writing nothing.
   - **Rejected:** a marked block inside the file, as `AGENTS.md` has, since a skill is okf-tools' text from end to end, and a repo that wants to change one copies it under another name.
   - A copy that differs only in CRLF line breaks counts as current, so a Windows checkout doesn't fail `--check`.
-  - **There's no flag to skip the skills,** so a repo whose `.claude` is linked from outside it, or holds its own skill under an okf name, can't run `okf init` until it moves that aside. **Rejected for now:** a `--no-skills` flag, revisited when a repo asks for one.
+  - **As of 2026-12-15, `okf init --skip skills` leaves the skills out, and saves that in `okf.skip`** ([#475]), so a repo that doesn't want them, whose `.claude` is linked from outside it, or that holds its own skill under an okf name can still run `okf init`. [What `okf init` writes](init.md) has the rules every skipped part follows.
+    - All three are skipped together.
+    - **Rejected:** a `--no-skills` flag, since nothing would remember it, and the next plain `okf init` would write them again.
   - The guide lists each skill and when to load it, from the same constants.
 - **No plugin packaging, for now.** Upstream ships its skills with Claude and Codex plugin manifests, installed from its repo. A plugin installed from git would float apart from the version in the repo's lockfile, while `okf init` writes the skills that match the installed commands.
   - **Rejected for now:** Claude and Codex plugin manifests in the package, and an `.agents/skills` copy for other agents; either is revisited when someone asks for an agent other than Claude Code.
@@ -80,6 +82,7 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 - [Who verifies a record](who-verifies.md)
 - [#387], which added a trivial edit to the re-stamp exceptions the skill quotes
 - [#428], which added an entry that follows a module split to them
+- [#475], which let a repo skip the skills
 
 [^skills]: `src/skills.ts`, the skills `okf init` installs.
 
@@ -96,3 +99,4 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 [#135]: https://github.com/jjloneman/okf-tools/issues/135
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
+[#475]: https://github.com/jjloneman/okf-tools/issues/475

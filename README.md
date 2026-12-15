@@ -170,6 +170,8 @@ Then configure it in `package.json`:
   - Every one is off until named, or until `"recommended"` turns it on.
 - **`okf.signers`** (optional) maps each GitHub login that may sign records off from GitHub to the actor its `verified` entries name, such as `{ "jjloneman": "human:jjloneman" }` (see [Signing off from GitHub](#️-signing-off-from-github)).
   - Unset, no one can.
+- **`okf.skip`** (optional) lists the parts `okf init` leaves out, each one of `agent-block`, `merge-driver` or `skills` (see [Setting up](#-setting-up)).
+  - `okf init --skip <part>` writes it.
 - **`okf.style`** is where a record's first `verified` event goes, and is optional:
   - `match`, the default, follows how the record writes `generated`: in a `-` list when `generated` is a block mapping, else bare;
   - `inline` always writes it bare, `verified: { by, at }`;
@@ -222,6 +224,9 @@ pnpm exec okf init --bundle docs/decisions --by human:jjloneman
 # Refresh them after an upgrade; the config is kept
 pnpm exec okf init
 
+# Leave parts out, and keep them out of every later run and --check
+pnpm exec okf init --skip agent-block --skip skills
+
 # Also check each record right after Claude Code edits it
 pnpm exec okf init --claude-hook
 
@@ -246,6 +251,15 @@ pnpm exec okf init --check --no-git-config
     - For a bundle with no root `index.md`, which OKF v0.3 §8.1 asks for, it says how to add one; `okf init --check` doesn't fail for it, and `okf check` warns (`W125`).
   - With no `--bundle`, the configured bundles are kept, and it fails when there are none.
   - An actor is optional, since `okf verify --by` can name one instead.
+- **With `--skip <part>`, it leaves a part out**, and saves the choice in `okf.skip`, so every later `okf init` and `okf init --check` leaves it out too.
+  - The parts are:
+    - `agent-block`, the block in `AGENTS.md`;
+    - `merge-driver`, the `.gitattributes` lines and the clone's git config;
+    - `skills`, the skills in `.claude/skills`.
+  - Repeat it for more than one. It replaces the list, so a part you don't name comes back; to bring them all back, delete `okf.skip`.
+  - Each run prints one line naming what it skips.
+  - It deletes nothing: when a file still holds a part you skip, it says so, since that copy is no longer refreshed.
+  - The Claude Code hook, the Copilot file and the workflow callers need no `--skip`, since each is written only when you ask for it. `--copilot` writes its file even when `agent-block` is skipped.
 - **It writes the agent rules to `AGENTS.md`**, between `<!-- okf:start -->` and `<!-- okf:end -->` lines, creating the file when there's none (see [Agents](#-agents) for the text).
   - A file with no block gets it at the end.
   - A file with one gets it refreshed in place.
@@ -286,6 +300,7 @@ pnpm exec okf init --check --no-git-config
   - git runs a merge driver from the top of the working tree, so the relative path works in a linked worktree too.
   - `--no-git-config` leaves the git config alone, as in CI or a read-only clone.
   - `--git-config-only` sets only it, writing no file, as in a `prepare` script.
+    - When `okf.skip` lists `merge-driver`, it says so, sets nothing and exits `0`.
 - **`--check` writes nothing.**
   - It exits `1` when:
     - a block, a skill, the `.gitattributes` lines, or under `--claude-hook` the hook, are missing or out of date;
@@ -295,6 +310,7 @@ pnpm exec okf init --check --no-git-config
     - the check caller offers the sign-off checkbox, but the sign-off caller doesn't answer it;
     - or the clone's git config is unset or differs.
   - `--no-git-config` skips the git config, as a CI clone never has it, and `--git-config-only` checks only it.
+  - A part `okf.skip` lists isn't checked, so a repo can keep only the workflow callers, for example, and still fail when one is out of date.
 - **It never commits:** review what it wrote, then commit it.
 - Exit codes: `0` worked or up to date, `1` failed or out of date.
 
@@ -1559,6 +1575,7 @@ Run `okf guide` through the repo's package manager, such as `pnpm exec okf guide
   - copy it to a folder with another name;
   - set its `name` to match;
   - and delete its `Written by` line.
+- **To install none of them**, run `okf init --skip skills` (see [Setting up](#-setting-up)).
 
 The full reasoning is in [Which skills okf-tools ships, and how okf init installs them](docs/decisions/skills.md).
 

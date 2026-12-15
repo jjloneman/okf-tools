@@ -67,6 +67,7 @@ const COMMAND_RULES = `- **\`okf status\`** lists every record's trust state, an
   - \`okf migrate --check\` writes nothing, and fails while a bundle still needs migrating.
 - **\`okf init\`** writes the \`okf\` config, the agent block, the okf skills in \`.claude/skills\`, and the \`.gitattributes\` lines for \`okf merge-driver\`, and sets the driver in the clone's git config. Run it only when the person asks you to set up okf-tools, or to refresh the block or the skills.
   - \`okf init --check\` writes nothing, so run it whenever you like.
+  - A part that \`okf.skip\` in \`package.json\` lists, \`agent-block\`, \`merge-driver\` or \`skills\`, is left out on purpose, and every \`okf init\` keeps it out. Pass \`--skip\` or change the list only when the person asks.
   - \`okf init --workflows\` also writes the GitHub Actions caller of \`okf-check.yml\`, and \`--sign-off-environment\` the caller of \`okf-sign-off.yml\`, pinned to the installed release, and every later \`okf init\` refreshes them. Add them only when the person asks; after a bump of \`@jjloneman/okf-tools\`, run \`okf init\` so the callers move with it.
 - **\`okf hook\`** is a Claude Code hook: Claude Code runs it after each \`Edit\` or \`Write\`, never you, once the person has added it to \`.claude/settings.json\` with \`okf init --claude-hook\`. When it shows what \`okf check\` found in a file you just wrote, fix each finding before you go on, as you would after running \`okf check\`; it never blocks the edit. Add it only when the person asks.
 - **\`okf merge-driver\`** is a git merge driver: git runs it during a merge, never you. When a record's only conflict is its sign-off stamps, it merges the rest; when both sides hold the same text, up to a trivial edit, and the same \`generated\`, such as two branches that each verified it, it keeps the current side's stamps, and otherwise re-stamps \`generated\` with a reason, setting a \`stable\` record back to \`status: draft\`, so the person signs off the merged text. When one side moved the record with \`okf mv --stub\`, it stops and names the new path: keep the stub, and make the other side's change there. Any other conflict keeps git's markers, which you resolve as usual. Set it up only when the person asks, with \`okf init\`, and in another clone with \`okf init --git-config-only\`. After a merge it re-stamped, tell the person which records need signing off again; never verify them yourself.
@@ -92,7 +93,7 @@ export const GUIDE: string = [
   COMMAND_RULES,
   "Run `okf <command> --help` for a command's flags.",
   "## Skills",
-  "`okf init` installs these skills in `.claude/skills`, from the same version as this guide. Load the one that fits the task:",
+  "`okf init` installs these skills in `.claude/skills`, from the same version as this guide, unless `okf.skip` in `package.json` lists `skills`. Load the one that fits the task:",
   SKILLS.map(
     ({ description, name }) => `- **\`${name}\`**: ${description}`
   ).join("\n"),

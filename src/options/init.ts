@@ -1,4 +1,9 @@
 import {
+  INIT_PART_NAMES,
+  type InitPartName,
+  readInitParts,
+} from "../init-parts.ts";
+import {
   type CommandFlags,
   findBundlesProblem,
   type ParsedArgs,
@@ -72,6 +77,13 @@ export type InitOptions = {
    * @example "okf-sign-off"
    */
   signOffEnvironment: string | undefined;
+
+  /**
+   * The parts passed with `--skip`; empty means "keep `okf.skip`".
+   *
+   * @example `["skills"]`
+   */
+  skippedParts: readonly InitPartName[];
 };
 
 /** How to call `okf init`, printed for `--help` and after a usage error. */
@@ -124,6 +136,15 @@ Sets a repo up for okf-tools, writing only what's out of date.
   - It turns on the sign-off comment's checkbox, \`/okf verify\` comments, and
     runs from the Actions tab.
 
+- With --skip <part>, it leaves a part out, and saves the choice as
+  \`okf.skip\` in package.json, so every later run and --check leave it out
+  too. The parts are:
+  - agent-block, the block in AGENTS.md;
+
+  - merge-driver, the .gitattributes lines and the clone's git config;
+
+  - skills, the skills in .claude/skills.
+
 - Run it again to refresh any of them; it never commits.
 
 options:
@@ -139,11 +160,15 @@ options:
   --sign-off-environment <name>
                      write the okf-sign-off.yml caller too, with the
                      environment that holds the app's secrets
+  --skip <part>      leave out agent-block, merge-driver or skills; repeat for
+                     more (default: keep \`okf.skip\`). It replaces the
+                     list, so a part you don't name comes back; to bring
+                     them all back, delete \`okf.skip\`. Nothing is deleted
   --no-git-config    leave this clone's git config alone, as in CI or a
                      read-only clone
   --git-config-only  only set this clone's git config, as on install
-  --check            write nothing; fail when anything above is missing or
-                     out of date
+  --check            write nothing; fail when anything above that isn't
+                     skipped is missing or out of date
   --help, -h         print this help`;
 
 /** `okf init`'s flags, which `readCommandLine` reads. */
@@ -157,6 +182,7 @@ const INIT_FLAGS = {
   help: { short: "h", type: "boolean" },
   "no-git-config": { type: "boolean" },
   "sign-off-environment": { type: "string" },
+  skip: { multiple: true, type: "string" },
   workflows: { type: "boolean" },
 } as const satisfies CommandFlags;
 
@@ -171,6 +197,15 @@ export function parseInitArgs(
   }
 
   const { positionals, values } = read.line;
+  const skippedParts = readInitParts(values.skip ?? []);
+
+  if (skippedParts === undefined) {
+    return {
+      kind: "invalid",
+      message: `--skip takes one part at a time, each one of ${INIT_PART_NAMES}.`,
+    };
+  }
+
   const options: InitOptions = {
     bundles: values.bundle ?? [],
     by: values.by,
@@ -184,6 +219,7 @@ export function parseInitArgs(
     shouldWriteWorkflows:
       values.workflows === true || values["sign-off-environment"] !== undefined,
     signOffEnvironment: values["sign-off-environment"],
+    skippedParts,
   };
 
   const problem = findBundlesProblem({
@@ -200,12 +236,13 @@ export function parseInitArgs(
     options.isCheck &&
     (options.bundles.length > 0 ||
       options.by !== undefined ||
-      options.signOffEnvironment !== undefined)
+      options.signOffEnvironment !== undefined ||
+      options.skippedParts.length > 0)
   ) {
     return {
       kind: "invalid",
       message:
-        "--check writes nothing, so it takes no --bundle, --by, or --sign-off-environment; pass --workflows to check the callers.",
+        "--check writes nothing, so it takes no --bundle, --by, --sign-off-environment, or --skip; pass --workflows to check the callers.",
     };
   }
 
@@ -230,12 +267,13 @@ export function parseInitArgs(
       options.by !== undefined ||
       options.shouldWriteClaudeHook ||
       options.shouldWriteCopilot ||
-      options.shouldWriteWorkflows)
+      options.shouldWriteWorkflows ||
+      options.skippedParts.length > 0)
   ) {
     return {
       kind: "invalid",
       message:
-        "--git-config-only sets only this clone's git config, so it takes no --bundle, --by, --claude-hook, --copilot, --workflows, or --sign-off-environment.",
+        "--git-config-only sets only this clone's git config, so it takes no --bundle, --by, --claude-hook, --copilot, --workflows, --sign-off-environment, or --skip.",
     };
   }
 

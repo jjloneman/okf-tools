@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "What `okf init` writes, and how it keeps the agent block current"
-description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, marked `.gitattributes` lines for the merge driver, and under `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, and `--check` fails when any of them is missing or stale."
+description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, marked `.gitattributes` lines for the merge driver, and under `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, a part `okf.skip` lists is left out, and `--check` fails when any of them is missing or stale."
 tags:
   - agents
   - config
@@ -39,6 +39,12 @@ sources:
   - id: init-merge
     resource: ../../src/init-merge.ts
     title: src/init-merge.ts, okf init's merge-driver half
+  - id: init-parts
+    resource: ../../src/init-parts.ts
+    title: src/init-parts.ts, the parts okf.skip can leave out
+  - id: init-skip
+    resource: ../../src/init-skip.ts
+    title: src/init-skip.ts, which parts an okf init run leaves out
   - id: merge-config
     resource: ../../src/merge-config.ts
     title: src/merge-config.ts, the git config that turns the merge driver on
@@ -72,8 +78,8 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - **A file with no block gets it at the end, after a blank line, and a missing file is created.** The block takes the file's line breaks, CRLF when its first one is.
 - **Malformed markers are refused, and nothing is written:** a marker without its pair, a repeated one, or the end before the start. The person fixes them by hand.
   - **Rejected:** repairing them, which means guessing where the person's text ends.
-- **`AGENTS.md` always gets the block; `.github/copilot-instructions.md` gets it under `--copilot`,** or whenever it already holds a marker, so a refresh doesn't depend on remembering the flag. A Copilot file that isn't asked for and can't be read is skipped, not refused.
-- **The `okf` block of `package.json` takes the flags over what's there**, planned in `src/init-config.ts`[^init-config]. `--bundle` replaces `okf.bundles`, read from where it's run and stored from the repo root; `--by` sets `okf.verifiedBy`. Only the `okf` member's text changes, found by position: every other byte of the file is kept, and the new value follows the file's indent, line breaks, and whether its arrays sit on one line (a one-line file stays on one line). It's written only when the `okf` block changes.
+- **`AGENTS.md` gets the block, unless `okf.skip` lists `agent-block`, as below; `.github/copilot-instructions.md` gets it under `--copilot`,** or whenever it already holds a marker, so a refresh doesn't depend on remembering the flag. A Copilot file that isn't asked for and can't be read is skipped, not refused.
+- **The `okf` block of `package.json` takes the flags over what's there**, planned in `src/init-config.ts`[^init-config]. `--bundle` replaces `okf.bundles`, read from where it's run and stored from the repo root; `--by` sets `okf.verifiedBy`, and `--skip` replaces `okf.skip`. Only the `okf` member's text changes, found by position: every other byte of the file is kept, and the new value follows the file's indent, line breaks, and whether its arrays sit on one line (a one-line file stays on one line). It's written only when the `okf` block changes.
   - **Rejected:** re-serializing the whole file with `JSON.stringify`, which reformats unrelated keys, unescapes strings, and rewrites numbers such as `1.0`, so a Prettier check fails after every run.
   - The bundles must already exist inside the repo, checked as `okf verify` checks them; `okf init` creates no folders or records.
   - **A bundle with no root `index.md` gets a line that says how to add one**, as of 2026-12-15 ([#474]): create it with `okf_version` in its frontmatter, then run `okf index`, which lists the records. OKF v0.3 §8.1 says producers "SHOULD put a bundle-root `index.md` with `okf_version` in each bundle"[^okf-spec], and until then only `okf check` said so (`W125`).[^init-config]
@@ -101,6 +107,17 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
   - Settings that already hold okf's hook are refreshed without the flag, as a Copilot file that holds the block is, so an upgrade doesn't depend on remembering it.
   - `--check --claude-hook` fails when the settings don't hold the current hook; `--check` alone checks it only when they hold one.
 - **As of 2026-12-13, `--workflows` writes the GitHub Actions caller of `okf-check.yml`, and `--sign-off-environment` the caller of `okf-sign-off.yml`, pinned to the installed release, and every later `okf init` refreshes them** ([#374]); see [How okf init writes the workflow callers](workflow-callers.md).
+- **As of 2026-12-15, a repo can leave out a part `okf init` writes by default, by listing it in `okf.skip`** ([#475]): `agent-block`, the block in `AGENTS.md`; `merge-driver`, the `.gitattributes` lines and the clone's git config; or `skills`. Until then, a repo that wanted only the workflow callers failed `okf init --check` for the files it left out.[^init-parts]
+  - **`okf init --skip <part>`, repeatable, writes the setting**, replacing the list, as `--bundle` replaces `okf.bundles`. So a part left out of the list comes back, and bringing back the last one means deleting `okf.skip` by hand.
+  - **Every later run reads it:** `okf init` neither writes a skipped part's files nor refuses one it couldn't write, `okf init --check` doesn't check them, and each prints one line naming what's skipped.[^init-skip]
+  - **It never deletes.** A file that still holds a skipped part is named, since that copy is no longer refreshed, and it doesn't fail `--check`. The clone's git config isn't looked at, since it's the clone's own.
+  - **`--git-config-only` with `merge-driver` skipped says so, sets nothing and exits `0`**, since an install script may run it. So that mode now reads `package.json`, and fails when it isn't JSON, or its `okf` or `okf.skip` can't be read; no other key stops it.
+  - The Claude Code hook, the Copilot file and the callers have no name in the list: each is written only when asked for. `--copilot` still writes its file when `agent-block` is skipped.
+  - An unknown name in `okf.skip` is refused, listing the valid ones, by every command that reads the config, as any other key's bad value is.
+  - okf-tools 0.7.0 and earlier ignore the setting, so an older copy writes every part again.
+  - **Rejected:** a flag alone, such as `--only workflows`, since nothing remembers it, and the plain `okf init` an upgrade calls for would write every part.
+  - **Rejected:** a list of the parts to keep, since a part a later release adds would be left out without a word.
+  - **Rejected:** refreshing only what's already there, since a new repo would get nothing, and a deleted block or skill would go unnoticed.
 - **Then it sets `merge.okf.name` and `merge.okf.driver` in the clone it's run in**, the owner's call on #198, since git never reads its config from the repo.[^init-merge]
   - **Rejected:** writing `.gitattributes` alone, with a README step for each clone, which a clone that skips it gets wrong silently: git ignores `merge=okf` and merges the records as text.
   - **Rejected:** a committed file each clone pulls in with `include.path`, which still takes one `git config` per clone.
@@ -113,11 +130,11 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
     - **The driver runs that command with `--version` first**, and when that fails, such as in a worktree before its install, or with no `node` on `PATH`, it runs `git merge-file` instead, so git stops with its own markers.
       - **Rejected:** testing only that `node_modules/.bin/okf` or `node_modules` exists, which misses an install that can't start.
       - **Rejected:** running the command regardless, since a driver that can't start leaves the current side in the file with no markers, which a `git add` would take as resolved, losing the other side.
-  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by`, `--claude-hook`, `--copilot`, `--workflows` or `--sign-off-environment`.
+  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by`, `--claude-hook`, `--copilot`, `--workflows`, `--sign-off-environment` or `--skip`.
     - **Rejected:** no flag, which would fail `okf init --check` in every CI clone, and leave an install script rewriting the repo's files.
 - **okf-tools sets its own clones up on `pnpm install`**: its `prepare` script runs `node src/okf-bin.ts init --git-config-only || true` after it sets `core.hooksPath`, so the source runs before `dist/` exists, and an install never fails for it. Its `.gitattributes` names `docs/decisions` and `docs/references`.
   - **Rejected:** the two `git config` lines written into `package.json` by hand, which would drift from what `okf init` sets and `--check` expects.
-- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; when a workflow caller it checks isn't current, as [How okf init writes the workflow callers](workflow-callers.md) says; or when the clone's git config doesn't turn the driver on. It doesn't check the `okf` config, though it reads `okf.bundles`. `--check` takes no `--bundle`, `--by` or `--sign-off-environment`.
+- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; when a workflow caller it checks isn't current, as [How okf init writes the workflow callers](workflow-callers.md) says; or when the clone's git config doesn't turn the driver on. A part `okf.skip` lists isn't checked. It doesn't check the `okf` config, though it reads `okf.bundles` and `okf.skip`. `--check` takes no `--bundle`, `--by`, `--sign-off-environment` or `--skip`.
   - For `.gitattributes`, that's a missing file, no okf lines, stale ones, malformed markers, or a line naming another driver for the same records; it reads `okf.bundles` to know the lines, and fails when there are none.
   - **A clone missing only the git config fails too**, naming each setting unset or out of date, the owner's call on #198: that clone merges the records as text. `--no-git-config` skips the git config, since a CI clone never has it, and `--git-config-only` checks only it.
 - **The block's text is one constant, `AGENT_BLOCK`,** which the README's Agents section quotes, and a test keeps the two the same, so the rules are written once.
@@ -144,6 +161,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #215][#215], where `okf init` came to add the Claude Code hook under `--claude-hook`
 - [Issue #374][#374], where `okf init` came to write the workflow callers
 - [Issue #474][#474], where `okf init` came to name a missing root `index.md`
+- [Issue #475][#475], where a repo came to leave parts out with `okf.skip`
 - [How okf init writes the workflow callers](workflow-callers.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
@@ -175,6 +193,10 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 
 [^init-hook]: `src/init-hook.ts`, which plans or checks the hook in `.claude/settings.json`.
 
+[^init-parts]: `src/init-parts.ts`, the one table of the parts `okf.skip` can leave out.
+
+[^init-skip]: `src/init-skip.ts`, which reads the parts a run leaves out, and names them.
+
 [#49]: https://github.com/jjloneman/okf-tools/issues/49
 [#50]: https://github.com/jjloneman/okf-tools/issues/50
 [#51]: https://github.com/jjloneman/okf-tools/issues/51
@@ -186,3 +208,4 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
 [#374]: https://github.com/jjloneman/okf-tools/issues/374
 [#474]: https://github.com/jjloneman/okf-tools/issues/474
+[#475]: https://github.com/jjloneman/okf-tools/issues/475

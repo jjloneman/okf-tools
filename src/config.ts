@@ -7,6 +7,11 @@ import { describeBadActor, isActor, normalizeActor } from "./actor.ts";
 import { ENTRY_STYLE_NAMES, isEntryStyle } from "./frontmatter/shared.ts";
 import { ENTRY_STYLES, type EntryStyle } from "./frontmatter/types.ts";
 import { type HouseRules, readHouseRules } from "./house-rules-config.ts";
+import {
+  INIT_PART_NAMES,
+  type InitPartName,
+  readInitParts,
+} from "./init-parts.ts";
 import { isPlainObject } from "./json.ts";
 import { describeError } from "./output.ts";
 
@@ -177,6 +182,9 @@ const LOGIN = /^(?!-)(?!.*--)[\dA-Za-z-]{1,39}(?<!-)(?:_[\dA-Za-z]+)?$/u;
 const BAD_SIGNERS =
   '`okf.signers` in package.json must map each GitHub login, no two the same but for case, to the actor it signs as, such as `{ "jjloneman": "human:jjloneman" }`.';
 
+/** Why `okf.skip` can't be read. */
+const BAD_SKIP = `\`okf.skip\` in package.json must be a list of the parts okf init leaves out, each one of ${INIT_PART_NAMES}.`;
+
 /** Say that no bundles are configured, and how to name one. */
 export function describeNoBundles(packageJsonPath: string): string {
   return `No bundles: pass --bundle <dir>, or set \`okf.bundles\` in ${packageJsonPath}.`;
@@ -283,7 +291,8 @@ export function readOkfConfig(
     return { config: empty, isOk: true };
   }
 
-  const { bundles, drafts, exclude, rules, signers, style, verifiedBy } = block;
+  const { bundles, drafts, exclude, rules, signers, skip, style, verifiedBy } =
+    block;
 
   if (bundles !== undefined && !isStringList(bundles)) {
     return {
@@ -320,6 +329,10 @@ export function readOkfConfig(
     return { isOk: false, reason: BAD_SIGNERS };
   }
 
+  if (skip !== undefined && readInitParts(skip) === undefined) {
+    return { isOk: false, reason: BAD_SKIP };
+  }
+
   if (style !== undefined && !isEntryStyle(style)) {
     return {
       isOk: false,
@@ -351,6 +364,33 @@ export function readOkfConfig(
     },
     isOk: true,
   };
+}
+
+/**
+ * Read the parts `okf.skip` lists in a `package.json`'s text, reading only
+ * that key, as `findSigner` does; none when it's missing.
+ *
+ * - So another key can't stop `okf init --git-config-only` on install, but a
+ *   file that isn't JSON, or an `okf` that isn't an object, does, since the
+ *   repo may skip the merge driver.
+ *
+ * @param packageJsonText - the file's text, or `undefined` when there's none.
+ */
+export function readSkippedParts(
+  packageJsonText: string | undefined
+): Outcome<InitPartName[]> {
+  const block = readOkfBlock(packageJsonText);
+
+  if (!block.isOk) {
+    return block;
+  }
+
+  const skip = block.value?.skip;
+  const parts = skip === undefined ? [] : readInitParts(skip);
+
+  return parts === undefined
+    ? { isOk: false, reason: BAD_SKIP }
+    : { isOk: true, value: parts };
 }
 
 /**
