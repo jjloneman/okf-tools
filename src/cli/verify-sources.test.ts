@@ -214,6 +214,114 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
   });
 
+  describe("run --yes on a record whose cited file has an uncommitted edit over a commit", () => {
+    beforeEach(() => {
+      // A signed-off record, then a commit to its cited file on the branch.
+      repo.write("src/a.ts", "export const a = 1;\n");
+      repo.write("docs/decisions/e.md", CITING_RECORD);
+      commitYesRecords(repo);
+      repo.write("src/a.ts", "export const a = 2;\n");
+      repo.commitAll("change a");
+    });
+
+    test.for([
+      {
+        args: ["--changed"],
+        description: "an unstaged edit, under --changed",
+        isStaged: false,
+        text: "export const a = 3;\n",
+      },
+      {
+        args: ["docs/decisions/e.md"],
+        description: "an unstaged edit, named",
+        isStaged: false,
+        text: "export const a = 3;\n",
+      },
+      {
+        args: ["--changed"],
+        description: "a staged edit",
+        isStaged: true,
+        text: "export const a = 3;\n",
+      },
+      {
+        args: ["--changed"],
+        description: "an edit back to what the sign-off saw",
+        isStaged: false,
+        text: "export const a = 1;\n",
+      },
+    ])(
+      "signs it off again for the commit, with $description",
+      async ({ args, isStaged, text }) => {
+        // Given - the cited file edited again, not committed
+        repo.write("src/a.ts", text);
+
+        if (isStaged) {
+          repo.git("add", "src/a.ts");
+        }
+
+        const edited = repo.git("status", "--porcelain");
+
+        // When - verifying it, twice
+        const code = await runIn(["--yes", ...args]);
+        const said = [...infos];
+        const again = await runIn(["--yes", ...args]);
+
+        // Then - the commit named and signed off once, with the edit as it
+        // was, and nothing left to sign
+        expect(code).toBe(0);
+        expect(errors).toStrictEqual([]);
+
+        expect(said).toContainEqual(
+          expect.stringMatching(prefixed(new RegExp(SOURCE_CHANGE, "u")))
+        );
+
+        expect(repo.read("docs/decisions/e.md")).not.toContain(OLD_SIGN_OFF);
+        expect(repo.read("src/a.ts")).toBe(text);
+        expect(repo.git("status", "--porcelain")).toBe(edited);
+        expect(again).toBe(2);
+      }
+    );
+  });
+
+  test("signs off again under --changed for a commit off the branch, once the file is edited on it", async () => {
+    // Given - the cited file changed on main before the branch was made,
+    // then edited on the branch, not committed
+    repo.write("src/a.ts", "export const a = 1;\n");
+    repo.write("docs/decisions/e.md", CITING_RECORD);
+    commitYesRecords(repo);
+    repo.git("checkout", "--quiet", "main");
+    repo.write("src/a.ts", "export const a = 2;\n");
+    repo.commitAll("change a");
+    repo.git("checkout", "--quiet", "-B", "feature");
+    repo.write("src/a.ts", "export const a = 3;\n");
+
+    // When - verifying the branch's changes
+    const code = await runIn(["--yes", "--changed"]);
+
+    // Then - signed off again, since the edit is the branch's change to the
+    // file, as okf check --changed counts it
+    expect(code).toBe(0);
+    expect(repo.read("docs/decisions/e.md")).not.toContain(OLD_SIGN_OFF);
+  });
+
+  test("skips a commit T007 doesn't report, under an uncommitted edit", async () => {
+    // Given - a signed-off record whose cited module the branch only
+    // reformats, then edits without committing
+    repo.write("src/a.ts", "export const a = 1;\n");
+    repo.write("docs/decisions/e.md", CITING_RECORD);
+    commitYesRecords(repo);
+    repo.write("src/a.ts", "export const a  =  1;\n");
+    repo.commitAll("reformat a");
+    repo.write("src/a.ts", "export const a = 3;\n");
+
+    // When - verifying the branch's changes
+    const code = await runIn(["--yes", "--changed"]);
+
+    // Then - nothing to sign, as before the edit
+    expect(code).toBe(2);
+    expect(repo.read("docs/decisions/e.md")).toBe(CITING_RECORD);
+  });
+
   describe("run --yes --changed on a draft whose cited file the branch changed", () => {
     beforeEach(() => {
       // A draft on main that cites a file the branch then changes.

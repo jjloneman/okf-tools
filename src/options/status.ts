@@ -56,7 +56,7 @@ export type StatusOptions = {
 };
 
 /** The filters `okf status` takes, each a flag of the same name. */
-export const STATUS_FILTERS = ["changed", "draft", "stale"] as const;
+export const STATUS_FILTERS = ["changed", "draft", "renew", "stale"] as const;
 
 /** The formats `okf status --format` takes; `text` is the default. */
 export const STATUS_FORMATS = ["json", "text"] as const;
@@ -76,6 +76,8 @@ options:
                      (default: \`okf.verifiedBy\` in package.json)
   --changed          only records changed since their sign-off
   --draft            only records with \`status: draft\`
+  --renew            only unchanged records whose cited file changed
+                     since their sign-off, drafts included
   --stale            only records past their \`stale_after\`, or whose
                      \`stale_after\` can't be read
   --format <format>  text (the default) or json
@@ -91,6 +93,7 @@ const STATUS_FLAGS = {
   draft: { type: "boolean" },
   format: { type: "string" },
   help: { short: "h", type: "boolean" },
+  renew: { type: "boolean" },
   stale: { type: "boolean" },
 } as const satisfies CommandFlags;
 

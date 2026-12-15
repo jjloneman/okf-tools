@@ -214,6 +214,56 @@ describe("okf status, for a record whose cited file changed", () => {
     });
   });
 
+  test.each([
+    {
+      args: ["--renew"],
+      description: "only the records to renew, a draft included",
+      expected: ["draft.md", "renew.md"],
+    },
+    {
+      args: ["--renew", "--changed"],
+      description: "those and the changed ones, with --changed",
+      expected: ["changed.md", "draft.md", "renew.md"],
+    },
+    {
+      args: ["--renew", "docs/decisions/draft.md"],
+      description: "the one record named",
+      expected: ["draft.md"],
+    },
+    {
+      args: ["--renew", "docs/decisions/changed.md"],
+      description: "nothing for a named record that changed itself",
+      expected: [],
+    },
+  ])("--renew lists $description", async ({ args, expected }) => {
+    // Given - a record in each state, all but one citing a file changed since
+    const renew = citingRecord({ generatedAt: GENERATED, status: "stable" });
+
+    signOffThenChangeSource({
+      "docs/decisions/changed.md": citingRecord({
+        generatedAt: "2026-10-03T10:00:00Z",
+        status: "stable",
+      }),
+      "docs/decisions/draft.md": citingRecord({
+        generatedAt: GENERATED,
+        status: "draft",
+      }),
+      "docs/decisions/never.md": renew.replace(/^verified: .*\n/mu, ""),
+      "docs/decisions/renew.md": renew,
+      "docs/decisions/settled.md": renew.replace("src/a.ts", "src/b.ts"),
+    });
+
+    // When - listing them through the filter
+    const report = await readReport({ args });
+
+    // Then - those records alone, in the same shape
+    expect(report.schemaVersion).toBe(3);
+
+    expect(
+      report.records.map(({ path: filePath }) => path.basename(filePath))
+    ).toStrictEqual(expected);
+  });
+
   test("judges one named record by its own sources", async () => {
     // Given - two signed-off records, both citing a file a later commit
     // changes
@@ -253,6 +303,72 @@ describe("okf status, for a record whose cited file changed", () => {
       findRecord({ filePath: "docs/decisions/a.md", report })
     ).toMatchObject({ changedSources: ["src/a.ts"], group: "renew" });
   });
+
+  test.each([
+    {
+      change: () => {
+        repo.write("src/a.ts", "export const a  =  1;\n");
+      },
+      description: "a reformat",
+      edited: "src/a.ts",
+    },
+    {
+      change: () => {
+        repo.git("mv", "src/a.ts", "src/b.ts");
+
+        repo.write(
+          "docs/decisions/a.md",
+          repo.read("docs/decisions/a.md").replaceAll("src/a.ts", "src/b.ts")
+        );
+      },
+      description: "a rename the record follows",
+      edited: "src/b.ts",
+    },
+    {
+      change: () => {
+        repo.write("src/a.ts", "export const a = 1;\n");
+        repo.write("src/b.ts", "export const b = 2;\n");
+
+        repo.write(
+          "docs/decisions/a.md",
+          repo
+            .read("docs/decisions/a.md")
+            .replace(
+              "status: stable",
+              "  - { id: b, resource: ../../src/b.ts }\nstatus: stable"
+            )
+        );
+      },
+      description: "a split the record follows",
+      edited: "src/a.ts",
+      source: "export const a = 1;\nexport const b = 2;\n",
+    },
+  ])(
+    "keeps it settled when an uncommitted edit follows $description",
+    async ({ change, edited, source = "export const a = 1;\n" }) => {
+      // Given - a signed-off record, a commit T007 doesn't report, then an
+      // uncommitted edit to the cited file
+      repo.write("src/a.ts", source);
+
+      repo.write(
+        "docs/decisions/a.md",
+        citingRecord({ generatedAt: GENERATED, status: "stable" })
+      );
+
+      repo.commitAll("sign off");
+      change();
+      repo.commitAll("change what it cites");
+      repo.write(edited, "export const a = 3;\n");
+
+      // When - reading the report
+      const report = await readReport();
+
+      // Then - settled, as before the edit
+      expect(
+        findRecord({ filePath: "docs/decisions/a.md", report })
+      ).toMatchObject({ changedSources: [], group: "settled" });
+    }
+  );
 
   test("lists a file it couldn't read once, under skipped alone", async () => {
     // Given - a signed-off record, and a file in the bundle no one can read
@@ -316,6 +432,16 @@ describe("okf status, for a record whose cited file changed", () => {
     // Then - the reason on stderr and in the JSON
     expect(errors).toStrictEqual([`[okf] ${SHALLOW_CLONE}`]);
     expect(report.renewalFailures).toStrictEqual([SHALLOW_CLONE]);
+
+    // When - listing only the records to renew, as text
+    errors.length = 0;
+    infos.length = 0;
+    const code = await runOkf({ args: ["status", "--renew"], cwd: clone });
+
+    // Then - none, with the reason on stderr
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(errors).toStrictEqual([`[okf] ${SHALLOW_CLONE}`]);
+    expect(infos).toStrictEqual(["[okf] No records match."]);
   });
 });
 

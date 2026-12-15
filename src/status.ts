@@ -451,6 +451,7 @@ function matchesFilter(params: {
   const matches: Record<StatusFilter, boolean> = {
     changed: record.state === "changed",
     draft: record.status === RECORD_STATUSES.draft,
+    renew: record.state === "renew",
     stale: record.isStale,
   };
 

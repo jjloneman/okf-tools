@@ -24,6 +24,10 @@
  *
  * - The working tree is diffed against `HEAD` at most once, for all of them,
  *   and only when one needs it.
+ *
+ * - For `okf verify` and `okf status`, the cited paths are judged as `HEAD`
+ *   holds them: an uncommitted change would otherwise hide a commit under
+ *   it, or keep a reformat, a rename or a split from being recognized.
  */
 
 import { DateTime } from "luxon";
@@ -43,7 +47,11 @@ import {
   listUnreachedCommits,
   type PathChanges,
 } from "./git-history.ts";
-import { type HeadChanges, readWorkingTree } from "./git-renames.ts";
+import {
+  type HeadChanges,
+  readHeadAlone,
+  readWorkingTree,
+} from "./git-renames.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
 import { listRestampCommits, type RecordStamps } from "./restamp-commits.ts";
@@ -98,13 +106,23 @@ export function readSourceHistory(params: {
   repoRoot: string;
 
   /**
+   * Whether the cited paths' uncommitted changes count when judging what
+   * changed; without them, each is judged as `HEAD` holds it. A record's own
+   * always count, since they may re-stamp it.
+   *
+   * @example true
+   */
+  shouldCountUncommitted: boolean;
+
+  /**
    * Where each record's unseen commits go, by its path from the repo root.
    *
    * @example `new Map()`
    */
   unseen: Map<string, UnseenCommits>;
 }): string[] {
-  const { cited, hasHead, history, repoRoot, unseen } = params;
+  const { cited, hasHead, history, repoRoot, shouldCountUncommitted, unseen } =
+    params;
   const pathChanges = new Map<string, PathChanges>();
   const { failures, order } = readHistory({
     filePaths: cited.flatMap(({ file, paths }) =>
@@ -118,6 +136,11 @@ export function readSourceHistory(params: {
   let sinceHead: Outcome<HeadChanges> | undefined;
   const readSinceHead = (): Outcome<HeadChanges> =>
     (sinceHead ??= readWorkingTree(repoRoot));
+  let sourcesSinceHead: Outcome<HeadChanges> | undefined;
+  const readSourcesSinceHead = (): Outcome<HeadChanges> =>
+    (sourcesSinceHead ??= shouldCountUncommitted
+      ? readSinceHead()
+      : readHeadAlone(repoRoot));
   const stamped = listRestampCommits({
     cited,
     hasHead,
@@ -136,7 +159,14 @@ export function readSourceHistory(params: {
   const importFailures = markImportOnlyPaths({
     cited,
     isLinear: order !== undefined,
-    pathChanges,
+    pathChanges: shouldCountUncommitted
+      ? pathChanges
+      : new Map(
+          [...pathChanges].map(([filePath, changes]) => [
+            filePath,
+            { ...changes, isDirty: false },
+          ])
+        ),
     repoRoot,
     unseen,
   });
@@ -144,7 +174,7 @@ export function readSourceHistory(params: {
   const renameFailures = markRenamedPaths({
     cited,
     isLinear: order !== undefined,
-    readSinceHead,
+    readSinceHead: readSourcesSinceHead,
     repoRoot,
     unseen,
   });
@@ -153,7 +183,7 @@ export function readSourceHistory(params: {
   const splitFailures = markSplitSources({
     cited,
     isLinear: order !== undefined,
-    readSinceHead,
+    readSinceHead: readSourcesSinceHead,
     repoRoot,
     unseen,
   });

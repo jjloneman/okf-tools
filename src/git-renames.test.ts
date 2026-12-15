@@ -10,6 +10,7 @@ import {
   listCommitChanges,
   listExactChanges,
   listSimilarRenames,
+  readHeadAlone,
   readHeadCommit,
   readWorkingTree,
 } from "./git-renames.ts";
@@ -361,6 +362,40 @@ describe("listCommitChanges", () => {
     // Then - git's reason
     expect(listed.isOk ? undefined : listed.reason).toMatch(
       /^Couldn't list the files changed in a record's history: \S/u
+    );
+  });
+});
+
+describe("readHeadAlone", () => {
+  test("reads HEAD's commit, and no change since it", () => {
+    // Given - a file moved with git mv, uncommitted
+    repo.write("kb/a.md", "a\n");
+    repo.commitAll("add a");
+    repo.git("mv", "kb/a.md", "kb/b.md");
+
+    // When - reading HEAD alone
+    const read = readHeadAlone(repo.root);
+
+    // Then - HEAD, and not the move
+    expect(read).toStrictEqual({
+      isOk: true,
+      value: {
+        changes: { renames: [], touched: new Set() },
+        head: repo.git("rev-parse", "HEAD").trim(),
+      },
+    });
+  });
+
+  test("says why when HEAD has no commit", () => {
+    // Given - a branch with no commit yet
+    repo.git("switch", "--quiet", "--orphan", "empty");
+
+    // When - reading HEAD alone
+    const read = readHeadAlone(repo.root);
+
+    // Then - git's reason
+    expect(read.isOk ? undefined : read.reason).toMatch(
+      /^Couldn't read HEAD's commit: \S/u
     );
   });
 });

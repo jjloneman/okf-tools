@@ -20,9 +20,9 @@ describe("parseStatusArgs", () => {
       options: { bundles: ["a", "b"], by: "human:x" },
     },
     {
-      args: ["--stale", "--draft", "--changed"],
+      args: ["--stale", "--renew", "--draft", "--changed"],
       description: "every filter, in any order",
-      options: { filters: ["changed", "draft", "stale"] },
+      options: { filters: ["changed", "draft", "renew", "stale"] },
     },
     {
       args: ["--format", "json", "docs/a.md", "docs/b.md"],

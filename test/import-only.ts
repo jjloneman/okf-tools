@@ -157,6 +157,7 @@ export function readImportOnly(params: {
     hasHead: true,
     history,
     repoRoot: repo.root,
+    shouldCountUncommitted: true,
     unseen,
   });
 

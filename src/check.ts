@@ -230,6 +230,7 @@ export function runCheck(params: {
   const read = readBundles({
     context,
     onlyPath: undefined,
+    shouldCountUncommitted: true,
     shouldReadBranch: true,
   });
 

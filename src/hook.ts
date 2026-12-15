@@ -272,6 +272,7 @@ function checkFile(params: {
       ),
     },
     onlyPath: filePath,
+    shouldCountUncommitted: true,
     shouldReadBranch: false,
   });
 
