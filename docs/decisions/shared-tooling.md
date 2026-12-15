@@ -52,7 +52,7 @@ sources:
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:36:45Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:43:50Z" }
 verified: { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
 ---
 
@@ -89,6 +89,7 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 - **The owner's own packages skip the 7-day release-age floor**, by `minimumReleaseAgeExclude: ["@jjloneman/*"]`[^pnpm-workspace], so a kit fix is usable the day it ships; their own dependencies still wait.
 - **Developing needs Node 26, the kit's floor**, which `devEngines` enforces with an error; `engines` stays `>=22`.
   - The `🧪 Tests (Node 22)` job installs on Node 26 with `setup`, then puts Node 22 on `PATH` with `actions/setup-node` and runs Vitest's own binary with `node`, never through pnpm, which would check `devEngines` again[^ci-workflow].
+    - A test that loads the repo's ESLint config is skipped there and runs in the Node 26 job, since the kit's lint plugin uses syntax Node 22 can't parse, as of 0.5.0.
   - **Rejected:** `devEngines` `onFail: "warn"`, which would let any developer run the kit's Node-26-only tools on an older Node with only a warning.
   - **Rejected:** `setup`'s `node-version: 22` for that job, whose install `devEngines` refuses.
 - **Each module is imported once**, as the kit's `consistent-type-imports` and `no-duplicate-imports` ask: `import type` when every name it takes is a type, and otherwise an inline `type` specifier, `import { type A, b }`; adopting the kit merged each module's separate `import type` and value import into one, in 166 files, by a scripted edit.
