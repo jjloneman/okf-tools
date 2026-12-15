@@ -338,7 +338,7 @@ describe("markMovedModules", () => {
       String.raw` moved with only their layout and imports` +
       String.raw` changed:`;
     const cause = String.raw` Couldn't list the files moved since 0{40}:`;
-    const fallback = String.raw` .+; T007 and T008 report them as before\.$`;
+    const fallback = String.raw` .+; T006 to T008 judge them as before\.$`;
 
     expect(failures).toStrictEqual([
       expect.stringMatching(
@@ -369,7 +369,7 @@ describe("markMovedModules", () => {
 
     // Then - the reason, and nothing marked
     expect(failures).toStrictEqual([
-      "Couldn't tell which sources of kb/a.md moved with only their layout and imports changed: fatal: broken; T007 and T008 report them as before.",
+      "Couldn't tell which sources of kb/a.md moved with only their layout and imports changed: fatal: broken; T006 to T008 judge them as before.",
     ]);
 
     expect(unseen).toStrictEqual(new Map());
@@ -441,6 +441,7 @@ function fabricateCandidate(params: {
       lastSeen: { hash: lastSeen, path: "kb/a.md", shortHash: "" },
       renamedPaths: new Map(),
       restamps: [lastSeen],
+      splitOrigins: new Map(),
       splitPaths: new Set(),
       splitTargets: new Map(),
       unseen: new Set(),

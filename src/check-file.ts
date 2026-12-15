@@ -18,6 +18,15 @@ import { parseFrontmatter } from "./frontmatter/shared.ts";
 /** A Markdown file in a bundle, read once for every rule. */
 export type CheckedFile = {
   /**
+   * Where `baseText` was on the base branch, from the repo root: its own
+   * path, or the one its content moved from, which its `sources` resolve
+   * against.
+   *
+   * @example "docs/decisions/a.md"
+   */
+  basePath: string;
+
+  /**
    * Its text at the commit the branch's changes are judged against, when it
    * changed since and that commit holds it.
    *
@@ -307,6 +316,16 @@ export type UnseenCommits = {
   restamps: readonly string[];
 
   /**
+   * The modules, from the repo root, that the record cited at its newest
+   * re-stamp or sign-off and that each module in `splitPaths`, keyed by
+   * `toPathKey`, now holds a declaration of, unchanged, so `T006` lets a
+   * footnote follow its claim's code there.
+   *
+   * @example `new Map([["src/b.ts", ["src/a.ts"]]])`
+   */
+  splitOrigins: ReadonlyMap<string, readonly string[]>;
+
+  /**
    * The cited modules, from the repo root, that a split moved code into or
    * out of since the record's newest re-stamp or sign-off, leaving the
    * record citing only code it cited then, so `T007` doesn't report them.
@@ -405,6 +424,7 @@ export function readCheckedFile(params: {
 
   return {
     ...params,
+    basePath: params.filePath,
     baseText: params.baseText,
     doesOpenWithFence: firstLine === "---",
     frontmatter: readFrontmatterState({

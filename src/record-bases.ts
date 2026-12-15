@@ -53,6 +53,9 @@ type BaseRecord = {
    */
   events: readonly TrustEvent[];
 
+  /** Its path on the base. @example "kb/a.md" */
+  path: string;
+
   /**
    * Its whole text.
    *
@@ -128,8 +131,8 @@ export function readSignedBases(params: {
     };
   }
 
-  const candidates = texts.value.map((text) =>
-    readBaseRecord({ file: context, text })
+  const candidates = texts.value.map((found) =>
+    readBaseRecord({ file: context, ...found })
   );
 
   return {
@@ -138,7 +141,7 @@ export function readSignedBases(params: {
 
       return events === undefined
         ? file
-        : { ...file, baseText: pickSignedBase({ candidates, events, file }) };
+        : { ...file, ...pickSignedBase({ candidates, events, file }) };
     }),
     skipped: [],
   };
@@ -206,7 +209,8 @@ function listUnsettledSignOffs(file: CheckedFile): TrustEvent[] {
  *
  * - With none, its own base copy stays, which `T006` finds holds nothing.
  *
- * @returns the base text, or none for a record the base never held.
+ * @returns the base text and its path, or no text for a record the base
+ *   never held.
  */
 function pickSignedBase(params: {
   /**
@@ -225,20 +229,23 @@ function pickSignedBase(params: {
 
   /** The record, with its own base copy. @example `readCheckedFile({ … })` */
   file: CheckedFile;
-}): string | undefined {
+}): Pick<CheckedFile, "basePath" | "baseText"> {
   const { candidates, events, file } = params;
+  const { basePath, baseText } = file;
   const body = normalizeBody(readBody(file.text));
   const holders = [
-    ...(file.baseText === undefined
+    ...(baseText === undefined
       ? []
-      : [readBaseRecord({ file, text: file.baseText })]),
+      : [readBaseRecord({ file, path: basePath, text: baseText })]),
     ...candidates,
   ].filter((base) =>
     base.events.some((event) => holdsEvent({ event, events }))
   );
   const picked = holders.find((base) => base.body === body) ?? holders[0];
 
-  return picked?.text ?? file.baseText;
+  return picked === undefined
+    ? { basePath, baseText }
+    : { basePath: picked.path, baseText: picked.text };
 }
 
 /** Read a record as the base held it, for `pickSignedBase` to pick from. */
@@ -251,14 +258,18 @@ function readBaseRecord(params: {
    */
   file: CheckedFile;
 
+  /** The base record's path. @example "kb/a.md" */
+  path: string;
+
   /** The base record's text. @example `"---\ntype: Decision\n---\n"` */
   text: string;
 }): BaseRecord {
-  const { text } = params;
+  const { path, text } = params;
 
   return {
     body: normalizeBody(readBody(text)),
     events: readBaseEvents(params),
+    path,
     text,
   };
 }
@@ -276,7 +287,7 @@ function readDeparted(params: {
 
   /** The sign-offs' times. @example `["2026-10-02T13:30:00Z"]` */
   times: readonly string[];
-}): Outcome<string[]> {
+}): Outcome<Pick<BaseRecord, "path" | "text">[]> {
   const { baseCommit, repoRoot, times } = params;
   const paths = listFilesHolding({
     commit: baseCommit,
@@ -302,11 +313,13 @@ function readDeparted(params: {
   // git found each file at the commit, so none reads as missing.
   return {
     isOk: true,
-    value: [...texts.value].flatMap(([name, text]) =>
-      text !== undefined &&
-      hasDeparted({ filePath: name.slice(prefix.length), repoRoot, text })
-        ? [text]
-        : []
-    ),
+    value: [...texts.value].flatMap(([name, text]) => {
+      const path = name.slice(prefix.length);
+
+      return text !== undefined &&
+        hasDeparted({ filePath: path, repoRoot, text })
+        ? [{ path, text }]
+        : [];
+    }),
   };
 }

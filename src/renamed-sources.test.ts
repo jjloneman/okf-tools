@@ -393,7 +393,7 @@ describe("markRenamedPaths", () => {
     const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
     const change = String.raw` were renamed:`;
     const cause = String.raw` Couldn't list the files renamed since 0{40}:`;
-    const fallback = String.raw` .+; T007 and T008 report them as before\.$`;
+    const fallback = String.raw` .+; T006 to T008 judge them as before\.$`;
 
     expect(failures).toStrictEqual([
       expect.stringMatching(
@@ -506,7 +506,7 @@ describe("markRenamedPaths", () => {
     // Then - one line a record
     const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
     const change = String.raw` were renamed:`;
-    const fallback = String.raw` .+; T007 and T008 report them as before\.$`;
+    const fallback = String.raw` .+; T006 to T008 judge them as before\.$`;
 
     expect(failures).toStrictEqual([
       expect.stringMatching(
@@ -560,6 +560,7 @@ function unseenAt(params: {
     lastSeen: { hash, path: heldPath, shortHash: hash.slice(0, 7) },
     renamedPaths: new Map(),
     restamps: [hash],
+    splitOrigins: new Map(),
     splitPaths: new Set(),
     splitTargets: new Map(),
     unseen: new Set(),

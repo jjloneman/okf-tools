@@ -75,6 +75,14 @@ type SplitCandidate = {
 
 /** What a split did to a record's cited modules. */
 type SplitMarks = {
+  /**
+   * The modules the record cited then that each one that counts as seen
+   * holds a declaration of, by its `toPathKey`.
+   *
+   * @example `new Map([["src/b.ts", ["src/a.ts"]]])`
+   */
+  splitOrigins: Map<string, readonly string[]>;
+
   /** The modules that count as seen. @example `new Set(["src/b.ts"])` */
   splitPaths: Set<string>;
 
@@ -89,7 +97,8 @@ type SplitMarks = {
 /**
  * Mark the cited modules of each record in `unseen` that a split moved code
  * into or out of since its newest re-stamp or sign-off, as
- * `UnseenCommits.splitPaths` and `UnseenCommits.splitTargets`.
+ * `UnseenCommits.splitPaths`, `UnseenCommits.splitOrigins` and
+ * `UnseenCommits.splitTargets`.
  *
  * - Every module is read once for the whole check, and a group two records
  *   share, from the same re-stamp, is traced once.
@@ -213,7 +222,7 @@ function describeFailure(params: {
 }): string {
   const { filePath, reason } = params;
 
-  return `Couldn't tell which sources of ${filePath} were split: ${reason}; T007 and T008 report them as before.`;
+  return `Couldn't tell which sources of ${filePath} were split: ${reason}; T006 to T008 judge them as before.`;
 }
 
 /**
@@ -310,6 +319,7 @@ function judgeRecord(params: {
 
   const citedKeys = new Set(citedModules.map(toPathKey));
   const heldKeys = new Set(heldModules.map(toPathKey));
+  const splitOrigins = new Map<string, readonly string[]>();
   const splitPaths = new Set<string>();
   const splitTargets = new Map<string, readonly string[]>();
 
@@ -330,13 +340,18 @@ function judgeRecord(params: {
 
       if (isSeen({ citedKeys, heldKeys, ...judged })) {
         splitPaths.add(filePath);
+
+        splitOrigins.set(
+          toPathKey(filePath),
+          listOrigins({ heldKeys, ...judged })
+        );
       } else if (targets.length > 0) {
         splitTargets.set(toPathKey(filePath), targets);
       }
     }
   }
 
-  return { isOk: true, value: { splitPaths, splitTargets } };
+  return { isOk: true, value: { splitOrigins, splitPaths, splitTargets } };
 }
 
 /**
@@ -399,6 +414,43 @@ function listCandidates(params: {
         ]
       : [];
   });
+}
+
+/**
+ * List the modules a record cited then that held, unchanged, a declaration a
+ * module holds now, the module itself apart, sorted.
+ */
+function listOrigins(params: {
+  /** The module, from the repo root. @example "src/b.ts" */
+  filePath: string;
+
+  /**
+   * The modules it cited then, by `toPathKey`.
+   *
+   * @example `new Set(["src/a.ts"])`
+   */
+  heldKeys: ReadonlySet<string>;
+
+  /**
+   * Where each declaration of its group is at the other commit.
+   *
+   * @example `{ after: [{ filePath, name: "run", sameIn }], before: [] }`
+   */
+  trace: SplitTrace;
+}): string[] {
+  const { filePath, heldKeys, trace } = params;
+
+  return [
+    ...new Set(
+      trace.after.flatMap((each) =>
+        each.filePath === filePath && each.name !== undefined
+          ? each.sameIn.filter(
+              (origin) => origin !== filePath && heldKeys.has(toPathKey(origin))
+            )
+          : []
+      )
+    ),
+  ].sort();
 }
 
 /** List the modules a split moved a module's code to, sorted. */

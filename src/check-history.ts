@@ -297,6 +297,7 @@ function listUnseenCommits(params: {
         lastSeen,
         renamedPaths: new Map(),
         restamps: from,
+        splitOrigins: new Map(),
         splitPaths: new Set(),
         splitTargets: new Map(),
         unseen: listed.value,

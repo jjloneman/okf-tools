@@ -14,16 +14,24 @@ import path from "node:path";
 import { isSeq } from "yaml";
 
 import type { CheckedFile } from "./check-file.ts";
-import type { ParsedFile } from "./spec-readers.ts";
 
 import { readTimestamp } from "./frontmatter/values.ts";
 import { decodePath, hasScheme, splitSuffix } from "./markdown.ts";
+import { type ParsedFile, readSourceIds } from "./spec-readers.ts";
 
 /** How a phrase lists sources: `a`, `a and b`, or `a, b, and c`. */
 const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
 
 /** A `sources` entry whose `resource` resolves to a path in the repo. */
 export type CitedSource = {
+  /**
+   * Its `id`, which a footnote's label joins (§5.1), or `undefined` when it
+   * has none.
+   *
+   * @example "check"
+   */
+  id: string | undefined;
+
   /**
    * Its `resource` node, for the line a finding is on.
    *
@@ -68,7 +76,9 @@ export function readCitedSources(parsed: ParsedFile): CitedSource[] {
   const entries: unknown[] = isSeq(sources) ? sources.items : [sources];
 
   return entries.flatMap((entry) => {
-    const node = parsed.read(parsed.resolve(entry), "resource");
+    const mapping = parsed.resolve(entry);
+    const id = readTimestamp(parsed.read(mapping, "id"));
+    const node = parsed.read(mapping, "resource");
     const resource = readTimestamp(node);
 
     if (resource === undefined) {
@@ -77,8 +87,27 @@ export function readCitedSources(parsed: ParsedFile): CitedSource[] {
 
     const resolved = resolveSourcePath({ file: parsed.file, resource });
 
-    return resolved === undefined ? [] : [{ node, path: resolved, resource }];
+    return resolved === undefined
+      ? []
+      : [{ id, node, path: resolved, resource }];
   });
+}
+
+/**
+ * Read each cited source by its `id`, leaving out an `id` two entries share,
+ * since a footnote's label then joins neither for sure.
+ */
+export function readSourcesById(parsed: ParsedFile): Map<string, CitedSource> {
+  const ids = readSourceIds(parsed).map(({ id }) => id);
+
+  return new Map(
+    readCitedSources(parsed).flatMap((source) =>
+      source.id !== undefined &&
+      ids.indexOf(source.id) === ids.lastIndexOf(source.id)
+        ? [[source.id, source] as const]
+        : []
+    )
+  );
 }
 
 /**

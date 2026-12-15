@@ -72,7 +72,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
 ---
 
 # How okf check numbers, ranks and reports its rules

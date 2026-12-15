@@ -42,10 +42,11 @@ sources:
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:58:38Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
 ---
 
 # How okf new and okf touch stamp generated
@@ -92,7 +93,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
   - A rename with any other change is re-stamped as before, since the file no longer says what the record was checked against.
 - **An entry in `sources` that follows a module split isn't re-stamped either** ([#428]), whether it's added or an entry is repointed in its `resource` and `title`, when the split only moved declarations: the module it names holds only code the record was already checked against, which `okf check` judges, per [How okf check judges whether a sign-off still holds](trust-rules.md), so once `T007` no longer notes the record's modules, an agent knows its own call held.
   - `okf format` doesn't write it, since which module a claim rests on is the person's call; `T007` and `T008` name the modules the code went to.
-  - A footnote moved to the new entry, or reworded, is still re-stamped, since `T006` reads it as a change to the body, until [#436] settles it.
+  - Its footnote may follow it, as of 2026-12-15 ([#436]): a label moved to the new entry by every claim that used it, its definition with it, or the path alone rewritten in a definition, is link repair, as `T006` judges it, after a split or a rename. Any other word changed in a definition, or one claim of several moved, is still re-stamped.
 - **A record whose cited file changed isn't re-stamped for that** ([#366]): its text is as it was, so its `generated.at` stays, and the agent rules, the `okf-record` skill and `okf touch --help` say to check it still holds and leave it for `okf verify` to sign off again, or to edit it and re-stamp it when it no longer holds (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - **Rejected:** re-stamping it to say it still holds, as the rules said before [#366]. It sent a signed-off record back to draft with no change to read, and dated a content change that never happened.
 - **A trivial edit isn't re-stamped either** ([#387]): formatting or whitespace, a link or path field repaired to follow the file it names, or a link added around text already there, as `okf mv` and `okf format` make one. OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`", so the agent rules and the `okf-record` skill name it beside the other exceptions, and `okf check`'s `T006` judges it, as [How okf check judges whether a sign-off still holds](trust-rules.md) says, so an agent can check its own call.
@@ -121,7 +122,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [#265], which widened it to the same path in the entry's `title`
 - [#387], which named the exception for a trivial edit, per OKF v0.3 §5.2
 - [#428], which named the exception for an entry that follows a module split
-- [#436], which is to settle the footnotes of such an entry
+- [#436], which let a footnote follow such an entry, or a renamed file's
 - [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
