@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { maskFences } from "./markdown.ts";
+import { maskFences } from "./markdown-code.ts";
 import { describeError } from "./output.ts";
 
 /** A numbered heading in the spec, outside any fenced code block. */

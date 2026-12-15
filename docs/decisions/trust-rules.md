@@ -59,6 +59,15 @@ sources:
   - id: markdown-blocks
     resource: ../../src/markdown-blocks.ts
     title: src/markdown-blocks.ts, where a body's blocks start, as CommonMark reads them
+  - id: markdown-code
+    resource: ../../src/markdown-code.ts
+    title: src/markdown-code.ts, the masks that blank a body's code for every reader
+  - id: markdown-containers
+    resource: ../../src/markdown-containers.ts
+    title: src/markdown-containers.ts, the blockquotes and list items a line continues or opens
+  - id: markdown-leaves
+    resource: ../../src/markdown-leaves.ts
+    title: src/markdown-leaves.ts, the code, fences and definitions a line starts inside its containers
   - id: module-chunks
     resource: ../../src/module-chunks.ts
     title: src/module-chunks.ts, a module read as whole top-level declarations
@@ -114,7 +123,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T02:00:42Z" }
+generated: { by: "okf-tools/0.6.0", at: "2026-12-15T02:03:45Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -122,6 +131,10 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T21:39:42Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:20:07Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T01:57:56Z" }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -183,17 +196,18 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - link repair: each inline link's or image's target, as `listTargets` finds the ones `okf mv` and `okf migrate` rewrite, each link reference definition that starts a block, its target on its line or the next and its title, on its target's line or the next, kept as text, and the brackets around link text, so a link added around text already there, as `okf format` links an issue, is trivial too;
     - formatting: emphasis delimiters, apart from one alone between spaces or inside a word, backslash escapes and hard breaks, bullet markers, blockquote markers, setext headings read as `#` ones, thematic breaks and table rules read alike, and the spaces around a table's pipes;
     - whitespace: in prose, every run of it, line breaks included, reads as one space;
-    - code keeps its characters: a fenced line, a blank one included, keeps its indentation, only its trailing whitespace dropped, an indented code line keeps the columns past its container's, such as a list item's content, so a list re-indented with its code still reads alike, and inline code only its whitespace collapsed.
+    - code keeps its characters: a fenced line, a blank one included, keeps the columns past its container's and its fence's own indentation, only its trailing whitespace dropped, an indented code line keeps the columns past its container's, such as a list item's content, so a list re-indented with its code still reads alike, and inline code only its whitespace collapsed.
     - **Where a block starts is read as CommonMark 0.31.2 reads it**, as of [#404], by `readBlockLines`[^markdown-blocks], which `listTargets` reads too, so what `okf mv` and `okf migrate` rewrite is what link repair drops[^commonmark]:
       - indented code is a line four or more columns past its container that doesn't continue a paragraph, with the blank lines between two such lines (§4.4), and keeps every character past the container's columns, a tab included; a list item's content starts after its marker and one to four columns of space, tabs read to their stops, or opens with code past five or more, so a nested item's continuation line is text (§5.2), and a footnote definition holds its lines four columns in, as GitHub reads one;
       - a block four or more columns past its container can't interrupt a paragraph, nor a list item that is empty or numbered other than 1, unless it sits outside the paragraph's list item, as a sibling does (§5.3);
       - a link reference definition can't interrupt a paragraph (§4.7), so it starts only on the first line, or after a blank line, a heading, a thematic break, a setext underline, code, an HTML comment, an empty quote line or list item, a list item that is a definition, or another definition, its title included, which may escape its quote or span lines; a line inside a paragraph that only looks like one, such as `[a]: a.md` after a line of text or a footnote's, is text, which `okf mv` and `okf migrate` leave alone.
-      - **Known limitation:** a blockquote holds no code, and a fence indented four or more columns inside a list item, as Prettier writes one at `tabWidth: 4`, isn't read as a fence, so its lines read as prose.
+      - as of [#415], a fence opens inside a list item or a blockquote, read from the columns past its container, as Prettier writes one at `tabWidth: 4`, and closes when its container ends (§4.5), and a blockquote holds indented code past its `>` and one space[^markdown-containers][^markdown-leaves]; every other reader, such as `W115`, `okf format` and the spec checks, reads code the same way, through `maskCode`[^markdown-code].
+      - **Known limitation:** a link reference definition after a `>` or a list marker, or indented four or more columns, as inside a list item whose content starts there, such as `-   Item` at `tabWidth: 4`, isn't read as one, by `W115` and `okf mv` alike, so neither checks nor rewrites its target.
     - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
-    - Tried on 2026-12-14 against every record in this repo's two bundles: Prettier's re-wrap at 40 and 20 columns with `proseWrap: "always"`, and at 80 with `proseWrap: "never"`, all read as trivial, and so did a set of bodies holding indented code in lists, tabs, nested items and definitions inside paragraphs. At `tabWidth: 4`, Prettier indents a fence inside a list item past three columns, which reads as a change in `tags-layout.md`, as on `main` before [#404]. Tried on 2026-12-13: `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings, all read as trivial.
+    - Tried on 2026-12-14 against every record in this repo's two bundles: Prettier's re-wrap at 40 and 20 columns with `proseWrap: "always"`, and at 80 with `proseWrap: "never"`, all read as trivial, and so did a set of bodies holding indented code in lists, tabs, nested items and definitions inside paragraphs. Tried on 2026-12-14 after [#415]: at `tabWidth: 4`, Prettier's re-indent of `tags-layout.md`, with a fence inside a list item, reads as trivial with `embeddedLanguageFormatting: "off"`; with `"auto"`, Prettier also re-indents the YAML inside the fence, which changes the code and so reads as a change. Tried on 2026-12-13: `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings, all read as trivial.
     - **Known limitation:** a link target pointed at another file reads as a repair, since the check can't tell the two apart without resolving both.
     - **Rejected, in [#404]:** keeping `okf mv`'s rewrite of a definition-shaped line inside a paragraph and dropping its target as link repair. A re-wrap that moves a line such as `[#92]: no` to a line's start would then drop `no` on one side only, and CommonMark reads such a line as text, not a link.
-    - **Rejected, in [#404]:** reading indented code in `maskCode` for every reader, such as `W115` and `okf format`, in the same change: a wider change, left to [#415], with fences inside list items and code inside blockquotes.
+    - **Rejected, in [#404]:** reading indented code in `maskCode` for every reader, such as `W115` and `okf format`, in the same change: a wider change, left to [#415], with fences inside list items and code inside blockquotes, which [#415] then made.
     - **Rejected:** the exact comparison it made before [#387], which failed a whitespace-only or link-only edit under a sign-off, and every record `okf migrate --write` or `okf mv` repaired a link in, against §5.2.
     - **Rejected:** whitespace alone, which leaves out link repair, the edit `okf mv`, `okf migrate` and `okf format` make.
     - **Rejected:** comparing Markdown syntax trees from a parser such as remark, a new dependency for the same verdicts on the edits the tools make.
@@ -394,7 +408,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp, as OKF v0.3 §5.2 defines `generated.at`.
 - [#386] — every `verified` event counted, history included, to the millisecond, with the clock only in okf-tools' own rules.
 - [#404] — indented code read as code, and a definition-shaped line inside a paragraph read as text, as CommonMark reads them, in the trivial-edit check and in what `okf mv` and `okf migrate` rewrite.
-- [#415] — indented code, fences inside list items and code inside blockquotes read as code by every other reader, such as `W115` and `okf format`.
+- [#415] — indented code, fences inside list items and code inside blockquotes read as code by every reader, such as `W115` and `okf format`, through one block reading, `readBlockLines`, so `W115` and `okf mv` read the same links.
 - [#407] — the split of `src/check-engine.ts` whose 44 notices for one commit filed [#411].
 - [#411] — a name moved within a group of modules that hold the same declarations, split differently, counted as import-only, and each commit judged alone when the whole history isn't.
 - [#429] — the count of [#407]'s notices corrected to 10, with the two load-order changes that keep them.
@@ -429,6 +443,12 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^trivial-edit]: `src/trivial-edit.ts`, whether two bodies differ only by a trivial edit.
 
 [^markdown-blocks]: `src/markdown-blocks.ts`, where a body's blocks start, as CommonMark reads them.
+
+[^markdown-containers]: `src/markdown-containers.ts`, the blockquotes and list items a line continues or opens.
+
+[^markdown-leaves]: `src/markdown-leaves.ts`, the code, fences and definitions a line starts inside its containers.
+
+[^markdown-code]: `src/markdown-code.ts`, the masks that blank a body's code for every reader.
 
 [^commonmark]: The CommonMark specification, version 0.31.2, the version `readBlockLines` follows.
 

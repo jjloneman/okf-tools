@@ -20,6 +20,7 @@ describe("readMarkdownLines", () => {
         line: 4,
         offset: 26,
         raw: "See `#1`.",
+        startsDefinition: false,
       },
       {
         inline: "Done.",
@@ -29,6 +30,7 @@ describe("readMarkdownLines", () => {
         line: 5,
         offset: 37,
         raw: "Done.",
+        startsDefinition: false,
       },
     ]);
 

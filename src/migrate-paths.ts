@@ -29,11 +29,7 @@ import type {
 } from "./migrate-plan.ts";
 
 import { isPlaced, type Placed } from "./frontmatter/shared.ts";
-import {
-  type BlockLine,
-  findLines,
-  readBlockLines,
-} from "./markdown-blocks.ts";
+import { findLines, readBlockLines } from "./markdown-blocks.ts";
 import { decodePath, hasScheme, splitSuffix } from "./markdown.ts";
 import { findReferenceTargets } from "./spec-readers.ts";
 
@@ -201,7 +197,8 @@ export function listPathFields(doc: Document): PathField[] {
  * reads one, which `okf mv` and `okf migrate` rewrite and `isTrivialEdit`
  * drops.
  *
- * - None on a line of indented code (§4.4), which `maskCode` doesn't blank.
+ * - None in code, which `maskCode` blanks, fenced or indented, in any
+ *   container (§4.4, §4.5).
  *
  * - A reference's only where its definition starts a block, since one
  *   can't interrupt a paragraph (§4.7).
@@ -210,36 +207,29 @@ export function listTargets(params: {
   /** The body as written. @example "See [a](a.md)." */
   body: string;
 
-  /** The same body with its code blanked out. @example "See [a](a.md)." */
+  /**
+   * The same body as `maskCode` blanks its code out.
+   *
+   * @example "See [a](a.md)."
+   */
   masked: string;
 }): TargetMatch[] {
   const { body, masked } = params;
-  const lines = readBlockLines(body);
+  const references = findReferenceTargets(masked);
 
-  // Each list comes in order, as `findLines` needs it.
-  const keep = (
-    targets: TargetMatch[],
-    isKept: (line: BlockLine | undefined) => boolean
-  ): TargetMatch[] => {
-    const found = findLines({
-      lines,
-      offsets: targets.map(({ start }) => start),
-    });
-
-    return targets.filter((_target, index) => isKept(found[index]));
-  };
+  // The references come in order, as `findLines` needs them.
+  const found = findLines({
+    lines: readBlockLines(body),
+    offsets: references.map(({ start }) => start),
+  });
 
   return [
-    ...keep(
-      [...masked.matchAll(INLINE_TARGET)].map((match) => ({
-        start: match.index,
-        target: match[0],
-      })),
-      (line) => line?.codeIndent === undefined
-    ),
-    ...keep(
-      findReferenceTargets(masked),
-      (line) => line?.startsDefinition === true
+    ...[...masked.matchAll(INLINE_TARGET)].map((match) => ({
+      start: match.index,
+      target: match[0],
+    })),
+    ...references.filter(
+      (_target, index) => found[index]?.definitionLength !== undefined
     ),
   ];
 }

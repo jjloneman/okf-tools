@@ -1,183 +1,75 @@
 /*
  * Where a body's blocks start, read line by line as CommonMark 0.31.2 reads
- * them, for the two kinds of line a formatter can't move freely.
+ * them, for the kinds of line a formatter can't move freely.
  *
- * - Indented code (§4.4): a line four or more columns past its container,
- *   such as a list item's content, that doesn't continue a paragraph.
+ * - Code: fenced (§4.5) or indented (§4.4), in any container, a list item
+ *   or a blockquote, as `src/markdown-containers.ts` follows them.
  *
  * - A link reference definition (§4.7), which can't interrupt a paragraph,
- *   so a line that only looks like one inside a paragraph is text.
+ *   so a line that only looks like one inside a paragraph is text; one is
+ *   read only at a line's start, not after a `>` or a list marker.
  *
- * - List items (§5.2) and footnote definitions are followed only as far as
- *   their content's column; blockquotes, tables and HTML blocks are read as
- *   their own lines, never holding code.
+ * - Tables and HTML blocks are read as their own lines, never holding
+ *   code, though a fence line still ends an HTML block a tag opened.
+ *
+ * - Each line's leaf block is read by `src/markdown-leaves.ts`.
  */
-import { readHtmlBlockStart } from "./markdown-lines.ts";
-import { maskFences, splitLines } from "./markdown.ts";
+import {
+  type Container,
+  matchContainers,
+  openContainers,
+  readIndent,
+} from "./markdown-containers.ts";
+import {
+  canInterrupt,
+  type CodeLine,
+  type HtmlOpen,
+  isFenceStart,
+  type OpenFence,
+  readFenceLine,
+  readLeaf,
+} from "./markdown-leaves.ts";
+import { splitLines } from "./markdown.ts";
 
 /** What one line of a body is, as CommonMark starts its blocks. */
 export type BlockLine = {
   /**
-   * The columns of its container's indentation, when it's indented code, so
-   * `dropColumns` can keep what's past them; `undefined` on any other line.
+   * Where its code starts, when it's code, fenced or indented, and
+   * `undefined` on any other line.
    *
-   * @example 2
+   * @example `{ kind: "indented", padding: 0, start: 2 }`
    */
-  codeIndent: number | undefined;
+  code: CodeLine | undefined;
+
+  /**
+   * How long the link reference definition that starts on it is, up to
+   * its title, which stays text; `undefined` when none starts on it.
+   *
+   * @example 10
+   */
+  definitionLength: number | undefined;
 
   /** Where it starts in the body. @example 120 */
   start: number;
-
-  /** Whether a link reference definition starts on it. @example false */
-  startsDefinition: boolean;
 };
-
-/** A list item's opening, as `readListItem` splits it. */
-type ListItem = {
-  /** Its marker, a bullet or a number with its `.` or `)`. @example "1." */
-  marker: string;
-
-  /** The spaces and tabs after the marker. @example " " */
-  space: string;
-
-  /** The rest of the line, its text. @example "First" */
-  text: string;
-};
-
-/**
- * What a definition's title may hold between its delimiters: an escaped
- * character, or a line break that doesn't leave a blank line (§4.7).
- */
-const TITLE_PART = String.raw`\\[^\r\n]|\r?\n(?![\t ]*$)`;
-
-/**
- * A link reference definition, its target on the label's line or the next,
- * with at most a title after it, on the target's line or the next, which is
- * kept as text; a footnote's `[^label]:` isn't one.
- */
-const DEFINITION_SOURCE = [
-  String.raw`^ {0,3}\[(?!\^)(?:\\.|[^\n\\\]])+\]:`,
-  String.raw`[\t ]*(?:\r?\n)?[\t ]*(?:<[^<>\n]*>|[^\s<]\S*)`,
-  String.raw`(?:(?:[\t ]+|[\t ]*\r?\n[\t ]*)(?<title>`,
-  String.raw`"(?:${TITLE_PART}|[^"\\\r\n])*"`,
-  String.raw`|'(?:${TITLE_PART}|[^'\\\r\n])*'`,
-  String.raw`|\((?:${TITLE_PART}|[^()\\\r\n])*\)`,
-  String.raw`))?[\t ]*$`,
-].join("");
-
-/** Each link reference definition in a text, wherever it sits. */
-const DEFINITION = new RegExp(DEFINITION_SOURCE, "gmu");
-
-/** A link reference definition starting at `lastIndex`. */
-const DEFINITION_AT = new RegExp(DEFINITION_SOURCE, "muy");
-
-/** A list item's text that is a whole link reference definition. */
-const DEFINITION_TEXT = new RegExp(DEFINITION_SOURCE, "u");
-
-/** The columns a tab advances to the next stop of, as CommonMark reads it. */
-const TAB_STOP = 4;
-
-/** The columns past its container a line must be indented to be code. */
-const CODE_INDENT = 4;
-
-/** The most spaces after a list marker before the content is code. */
-const MAX_MARKER_SPACES = 4;
-
-/** Where a line's indentation, its leading spaces and tabs, ends. */
-const INDENT_END = /[^\t ]|$/u;
-
-/** An ATX heading, after which a new block starts. */
-const ATX_HEADING = /^#{1,6}(?:[\t ]|$)/u;
-
-/** A thematic break: three or more `-`, `*` or `_`, spaced or not. */
-const THEMATIC_BREAK = /^(?<mark>[*_-])(?:[\t ]*\k<mark>){2,}[\t ]*$/u;
-
-/** A setext heading's underline, after a paragraph line. */
-const SETEXT_RULE = /^(?:=+|-+)[\t ]*$/u;
-
-/** A list item's marker, a bullet or a number, and the whitespace after it. */
-const LIST_MARKER = /^(?:[*+-]|\d{1,9}[).])[\t ]*/u;
-
-/** A list marker that can interrupt a paragraph: a bullet, or 1 (§5.3). */
-const INTERRUPTING_MARKER = /^(?:[*+-]|1[).])$/u;
-
-/** A footnote definition's label, which opens a container like an item. */
-const FOOTNOTE = /^\[\^[^\s\]]+\]:/u;
-
-/** A blockquote's markers, with the space after each. */
-const QUOTE_MARKERS = /^(?:>[\t ]?)+/u;
-
-/**
- * Drop a line's first columns of indentation, tabs read to their stops, so
- * code keeps only what's past its container, the rest as written.
- *
- * - A tab that spans the container's last column leaves spaces for the
- *   columns past it.
- *
- * @example `dropColumns({ columns: 2, content: "\t  x" })` // "    x"
- */
-export function dropColumns(params: {
-  /** How many columns to drop. @example 2 */
-  columns: number;
-
-  /** The line. @example `"\t  x"` */
-  content: string;
-}): string {
-  const { columns, content } = params;
-  let column = 0;
-  let index = 0;
-
-  for (const character of content) {
-    if (column >= columns || (character !== " " && character !== "\t")) {
-      break;
-    }
-
-    column = advanceColumns({ from: column, whitespace: character });
-    index += 1;
-  }
-
-  const padding = " ".repeat(Math.max(column - columns, 0));
-
-  return `${padding}${content.slice(index)}`;
-}
 
 /**
  * Find each link reference definition that starts a block, as
  * `readBlockLines` reads them, apart from its title, which stays text.
  *
  * @example
- *   `findDefinitions({ lines, masked: "[a]: a.md 'A'\n" })[0]?.length` // 10
+ *   `findDefinitions(readBlockLines("[a]: a.md 'A'\n"))[0]?.length` // 10
  */
-export function findDefinitions(params: {
-  /** The body's lines, as `readBlockLines` reads them. @example `[…]` */
-  lines: readonly BlockLine[];
-
-  /** The body with its code blanked out. @example `"[a]: a.md 'A'\n"` */
-  masked: string;
-}): {
+export function findDefinitions(lines: readonly BlockLine[]): {
   /** How long it is, up to its title. @example 10 */
   length: number;
 
   /** Where it starts. @example 0 */
   start: number;
 }[] {
-  const { lines, masked } = params;
-  const matches = [...masked.matchAll(DEFINITION)];
-  const found = findLines({
-    lines,
-    offsets: matches.map((match) => match.index),
-  });
-
-  return matches.flatMap((match, index) => {
-    const [definition, title] = match;
-    const line = found[index];
-    const length =
-      title === undefined ? definition.length : definition.lastIndexOf(title);
-
-    return line?.start === match.index && line.startsDefinition
-      ? [{ length, start: match.index }]
-      : [];
-  });
+  return lines.flatMap(({ definitionLength, start }) =>
+    definitionLength === undefined ? [] : [{ length: definitionLength, start }]
+  );
 }
 
 /**
@@ -206,31 +98,32 @@ export function findLines(params: {
 }
 
 /**
- * Read where a body's blocks start: which lines are indented code, and on
- * which a link reference definition starts.
+ * Read where a body's blocks start: which lines are code, fenced or
+ * indented, and on which a link reference definition starts.
  *
- * - Fenced code reads as blank lines, so a block can start after it.
+ * - A fence closes at a closing line in its container, or when the
+ *   container ends, and runs to the body's end otherwise.
  *
  * - A blank line between two lines of indented code belongs to it.
  *
- * @example `readBlockLines("Text\n\n    code\n")[2]?.codeIndent` // 0
+ * @example `readBlockLines("Text\n\n    code\n")[2]?.code?.kind` // "indented"
  */
 export function readBlockLines(body: string): BlockLine[] {
-  const masked = maskFences(body);
   const read: BlockLine[] = [];
   const blanks = new Set<BlockLine>();
-  const items: number[] = [];
-  let html: "comment" | "tag" | undefined;
+  const containers: Container[] = [];
+  let fence: OpenFence | undefined;
+  let html: HtmlOpen;
   let isParagraph = false;
   let offset = 0;
   let definitionEnd = -1;
 
-  for (const { content, ending } of splitLines(masked)) {
+  for (const { content, ending } of splitLines(body)) {
     const start = offset;
     const line: BlockLine = {
-      codeIndent: undefined,
+      code: undefined,
+      definitionLength: undefined,
       start,
-      startsDefinition: false,
     };
 
     offset += content.length + ending.length;
@@ -240,81 +133,82 @@ export function readBlockLines(body: string): BlockLine[] {
       continue;
     }
 
-    if (content.trim() === "") {
+    const { matched, position } = matchContainers({ containers, content });
+
+    if (fence !== undefined) {
+      if (matched === containers.length) {
+        const inside = readFenceLine({ content, fence, position });
+
+        line.code = inside.code;
+        fence = inside.isClosing ? undefined : fence;
+        continue;
+      }
+
+      fence = undefined;
+    }
+
+    const indent = readIndent({ content, position });
+    const rest = content.slice(indent.index);
+    const columns = indent.column - position.base;
+
+    if (rest === "") {
+      containers.length = matched;
       blanks.add(line);
       html = html === "comment" ? html : undefined;
       isParagraph = false;
       continue;
     }
 
-    if (html !== undefined) {
+    // A fence line ends an HTML tag's block, as a blank line does, but a
+    // comment holds every line up to its `-->`, a fence line included.
+    if (
+      html !== undefined &&
+      (html === "comment" || !isFenceStart({ columns, rest }))
+    ) {
       html = html === "comment" && content.includes("-->") ? undefined : html;
       continue;
     }
 
-    const columns = countColumns(content);
-    const rest = content.slice(content.search(INDENT_END));
+    html = undefined;
 
-    // A paragraph's lazy continuation keeps every container open.
-    if (isParagraph && !canInterrupt({ columns, items, rest })) {
+    const isLazy = matched < containers.length;
+
+    if (isParagraph && !canInterrupt({ columns, isLazy, rest })) {
+      markContent(containers);
       continue;
     }
 
-    while ((items.at(-1) ?? 0) > columns) {
-      items.pop();
-    }
+    const isInParagraph = isParagraph && !isLazy;
 
-    const base = items.at(-1) ?? 0;
+    containers.length = matched;
+    markContent(containers);
 
-    if (columns - base >= CODE_INDENT && !isParagraph) {
-      line.codeIndent = base;
+    const opened = openContainers({
+      containers,
+      content,
+      isInParagraph,
+      position,
+    });
+
+    if (opened.isFootnote) {
+      isParagraph = true;
       continue;
     }
 
-    const item = readListItem(rest);
-    const htmlStart = readHtmlBlockStart(content);
-    const definitionLength = isParagraph
-      ? undefined
-      : matchDefinition({ masked, start });
+    const leaf = readLeaf({
+      body,
+      content,
+      isInParagraph: isInParagraph && opened.position === position,
+      position: opened.position,
+      start,
+    });
 
-    if (definitionLength !== undefined) {
-      line.startsDefinition = true;
-      definitionEnd = start + definitionLength;
-      isParagraph = false;
-    } else if (
-      THEMATIC_BREAK.test(rest) ||
-      ATX_HEADING.test(rest) ||
-      (isParagraph && SETEXT_RULE.test(rest))
-    ) {
-      isParagraph = false;
-    } else if (item !== undefined && (item.space !== "" || item.text === "")) {
-      const opened = measureMarker({ column: columns, item });
-
-      items.push(opened.column);
-      line.codeIndent = opened.isCode ? columns : undefined;
-
-      isParagraph =
-        !opened.isCode &&
-        item.text !== "" &&
-        !ATX_HEADING.test(item.text) &&
-        !DEFINITION_TEXT.test(item.text);
-    } else if (FOOTNOTE.test(rest)) {
-      items.push(columns + CODE_INDENT);
-      isParagraph = true;
-    } else if (rest.startsWith(">")) {
-      const quoted = rest.replace(QUOTE_MARKERS, "");
-
-      isParagraph = quoted.trim() !== "" && !ATX_HEADING.test(quoted);
-    } else if (htmlStart === undefined) {
-      isParagraph = true;
-    } else {
-      html =
-        htmlStart === "comment" && content.includes("-->")
-          ? undefined
-          : htmlStart;
-
-      isParagraph = false;
-    }
+    line.code = leaf.code;
+    line.definitionLength = leaf.definition?.length;
+    definitionEnd = start + (leaf.definition?.end ?? 0);
+    fence = leaf.fence;
+    html = leaf.html ?? html;
+    isParagraph = leaf.isParagraph;
   }
 
   joinBlankCode({ blanks, read });
@@ -323,165 +217,60 @@ export function readBlockLines(body: string): BlockLine[] {
 }
 
 /**
- * Count the column whitespace ends at, from the column it starts at, tabs
- * read to their stops.
+ * Read a line's code past its containers, a tab split by their edge read
+ * as the spaces it leaves.
+ *
+ * @example `readCodeText({ code, content: "      x" })` // "    x"
  */
-function advanceColumns(params: {
-  /** The column it starts at. @example 1 */
-  from: number;
+export function readCodeText(params: {
+  /** Where its code starts. @example `{ kind: "indented", … }` */
+  code: CodeLine;
 
-  /** The spaces and tabs. @example `"\t"` */
-  whitespace: string;
-}): number {
-  let column = params.from;
+  /** The line. @example "      x" */
+  content: string;
+}): string {
+  const { code, content } = params;
 
-  for (const character of params.whitespace) {
-    column =
-      character === "\t" ? column + TAB_STOP - (column % TAB_STOP) : column + 1;
-  }
-
-  return column;
+  return `${" ".repeat(code.padding)}${content.slice(code.start)}`;
 }
 
 /**
- * Whether a line starts a block that can interrupt a paragraph, so it isn't
- * the paragraph's lazy continuation.
- *
- * - None can four or more columns past its container, where it would be
- *   code, which can't interrupt one either (§4.4).
- *
- * - A list item can when it sits left of the innermost item's content,
- *   outside the paragraph's container, and otherwise only when it isn't
- *   empty, and an ordered one only from 1 (§5.3).
- */
-function canInterrupt(params: {
-  /** The line's indentation, in columns. @example 0 */
-  columns: number;
-
-  /** Each open container's content column, innermost last. @example [2] */
-  items: readonly number[];
-
-  /** The line, its indentation apart. @example "2. Second" */
-  rest: string;
-}): boolean {
-  const { columns, items, rest } = params;
-  const base = Math.max(0, ...items.filter((column) => column <= columns));
-  const item = readListItem(rest);
-  const isOutside = columns < (items.at(-1) ?? 0);
-  const isItem =
-    item !== undefined &&
-    (item.space !== "" || item.text === "") &&
-    (isOutside || (item.text !== "" && INTERRUPTING_MARKER.test(item.marker)));
-
-  return (
-    columns - base < CODE_INDENT &&
-    (isItem ||
-      ATX_HEADING.test(rest) ||
-      THEMATIC_BREAK.test(rest) ||
-      SETEXT_RULE.test(rest) ||
-      rest.startsWith(">") ||
-      readHtmlBlockStart(rest) === "comment")
-  );
-}
-
-/** Count a line's indentation in columns, tabs read to their stops. */
-function countColumns(content: string): number {
-  return advanceColumns({
-    from: 0,
-    whitespace: content.slice(0, content.search(INDENT_END)),
-  });
-}
-
-/**
- * Mark each blank line between two lines of indented code as code too, with
- * the indent of the code before it.
+ * Mark each blank line between two lines of indented code as code too, as
+ * the code before it starts.
  */
 function joinBlankCode(params: {
   /** The lines that are blank. @example `new Set([read[1]])` */
   blanks: ReadonlySet<BlockLine>;
 
-  /** Every line, in order. @example `[{ codeIndent: 0, … }, …]` */
+  /** Every line, in order. @example `[{ code: { … }, … }, …]` */
   read: readonly BlockLine[];
 }): void {
   const { blanks, read } = params;
-  let lastIndent: number | undefined;
+  let last: CodeLine | undefined;
   let pending: BlockLine[] = [];
 
   for (const line of read) {
-    if (line.codeIndent !== undefined) {
+    if (line.code?.kind === "indented") {
       for (const blank of pending) {
-        blank.codeIndent = lastIndent;
+        blank.code = last;
       }
 
-      lastIndent = line.codeIndent;
+      last = line.code;
       pending = [];
-    } else if (lastIndent !== undefined && blanks.has(line)) {
+    } else if (last !== undefined && blanks.has(line)) {
       pending.push(line);
     } else {
-      lastIndent = undefined;
+      last = undefined;
       pending = [];
     }
   }
 }
 
-/**
- * Match a link reference definition starting at a line.
- *
- * @returns how long it is, or `undefined` when none starts there.
- */
-function matchDefinition(params: {
-  /** The body, its fenced code blanked out. @example `"[a]: a.md\n"` */
-  masked: string;
-
-  /** Where the line starts. @example 0 */
-  start: number;
-}): number | undefined {
-  DEFINITION_AT.lastIndex = params.start;
-
-  return DEFINITION_AT.exec(params.masked)?.[0].length;
-}
-
-/**
- * Find a list item's content column: past its marker and one to four
- * columns of space, or one when more follow, which start code (§5.2).
- */
-function measureMarker(params: {
-  /** The column its marker starts at. @example 0 */
-  column: number;
-
-  /** The item, as `readListItem` splits it. @example `{ marker: "-", … }` */
-  item: ListItem;
-}): {
-  /** Its content column. @example 2 */
-  column: number;
-
-  /** Whether its first line's text is indented code. @example false */
-  isCode: boolean;
-} {
-  const { column, item } = params;
-  const markerEnd = column + item.marker.length;
-  const spaceEnd = advanceColumns({ from: markerEnd, whitespace: item.space });
-  const isCode = item.text !== "" && spaceEnd - markerEnd > MAX_MARKER_SPACES;
-
-  return {
-    column: item.text === "" || isCode ? markerEnd + 1 : spaceEnd,
-    isCode,
-  };
-}
-
-/** Read a list item's marker, the whitespace after it, and its text. */
-function readListItem(rest: string): ListItem | undefined {
-  const head = LIST_MARKER.exec(rest)?.[0];
-
-  if (head === undefined) {
-    return undefined;
+/** Mark each list item a line continues as holding something. */
+function markContent(containers: readonly Container[]): void {
+  for (const container of containers) {
+    if (container.kind === "item") {
+      container.hasContent = true;
+    }
   }
-
-  const marker = head.trimEnd();
-
-  return {
-    marker,
-    space: head.slice(marker.length),
-    text: rest.slice(head.length),
-  };
 }

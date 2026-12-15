@@ -1,18 +1,30 @@
 import { describe, expect, test } from "vitest";
 
-import { dropColumns, findLines, readBlockLines } from "./markdown-blocks.ts";
+import {
+  findDefinitions,
+  findLines,
+  readBlockLines,
+  readCodeText,
+} from "./markdown-blocks.ts";
+
+/** The label of each kind of code line, as `label` writes it. */
+const CODE_LABELS = { fenced: "fenced", indented: "code", opening: "fence" };
 
 /**
- * Read each line of a body as a short label: `code <indent>` for indented
- * code, `definition` where one starts, and `-` for any other line.
+ * Read each line of a body as a short label: `code <start>` for indented
+ * code, `fence <start>` for a fence's opening line and `fenced <start>` for
+ * the rest of it, with `+<padding>` for a split tab's columns, `definition`
+ * where one starts, and `-` for any other line.
  */
 function label(body: string): string[] {
-  return readBlockLines(body).map(({ codeIndent, startsDefinition }) => {
-    if (codeIndent !== undefined) {
-      return `code ${String(codeIndent)}`;
+  return readBlockLines(body).map(({ code, definitionLength }) => {
+    if (code !== undefined) {
+      const padding = code.padding === 0 ? "" : `+${String(code.padding)}`;
+
+      return `${CODE_LABELS[code.kind]} ${String(code.start)}${padding}`;
     }
 
-    return startsDefinition ? "definition" : "-";
+    return definitionLength === undefined ? "-" : "definition";
   });
 }
 
@@ -71,12 +83,12 @@ describe("readBlockLines", () => {
     {
       body: "-      a\n\n      code\n",
       description: "an item whose marker has five spaces after it",
-      labels: ["code 0", "code 0", "code 2"],
+      labels: ["code 2", "code 2", "code 2"],
     },
     {
       body: "-     code\n      more\n",
       description: "an item that opens with code, and its next code line",
-      labels: ["code 0", "code 2"],
+      labels: ["code 2", "code 2"],
     },
     {
       body: "-\tfoo\n\n    bar\n",
@@ -121,8 +133,63 @@ describe("readBlockLines", () => {
     },
     {
       body: ">     code\n",
-      description: "a blockquote, read as text",
-      labels: ["-"],
+      description: "indented code inside a blockquote (§5.1)",
+      labels: ["code 2"],
+    },
+    {
+      body: "> a\n>     more\n",
+      description: "a quoted paragraph's indented line, which continues it",
+      labels: ["-", "-"],
+    },
+    {
+      body: "> a\n\n>     code\n",
+      description: "quoted code after a blank line, in a new quote",
+      labels: ["-", "-", "code 2"],
+    },
+    {
+      body: "> a\nlazy\n>\n>     code\n",
+      description: "a lazy line, then code past an empty quote line",
+      labels: ["-", "-", "-", "code 2"],
+    },
+    {
+      body: ">\t\tcode\n",
+      description: "code past a quote marker and a tab, split at its edge",
+      labels: ["code 2+2"],
+    },
+    {
+      body: "> > a\n>\n> >     code\n",
+      description: "code in a nested quote",
+      labels: ["-", "-", "code 4"],
+    },
+    {
+      body: "- > a\n  >\n  >     code\n",
+      description: "code in a quote inside a list item",
+      labels: ["-", "-", "code 4"],
+    },
+    {
+      body: "> - a\n>\n>       code\n",
+      description: "code in a list item inside a quote",
+      labels: ["-", "-", "code 4"],
+    },
+    {
+      body: "> a\n- b\n\n      code\n",
+      description: "a list item that ends a quote's paragraph",
+      labels: ["-", "-", "-", "code 2"],
+    },
+    {
+      body: "-\n\n      code\n",
+      description: "code after an empty item and a blank line (§5.2)",
+      labels: ["-", "-", "code 0"],
+    },
+    {
+      body: "Text\n-\n\n    code\n",
+      description: "a setext underline, not an empty item",
+      labels: ["-", "-", "-", "code 0"],
+    },
+    {
+      body: "Text\n* * *\n    code\n",
+      description: "a thematic break, not an item, then code",
+      labels: ["-", "-", "code 0"],
     },
     {
       body: "<div>\n\n    code\n",
@@ -136,8 +203,58 @@ describe("readBlockLines", () => {
     },
     {
       body: "```\n    x\n```\n    code\n",
-      description: "fenced code, read as blank lines",
-      labels: ["-", "-", "-", "code 0"],
+      description: "fenced code, then indented code",
+      labels: ["fence 0", "fenced 0", "fenced 0", "code 0"],
+    },
+    {
+      body: "  ```\n    x\n y\n   ```\n",
+      description: "a fence's lines past its own indentation (§4.5)",
+      labels: ["fence 2", "fenced 2", "fenced 1", "fenced 3"],
+    },
+    {
+      body: "Text\n```\nx\n    ```\n```\n",
+      description: "a fence that interrupts a paragraph, closed at 3 columns",
+      labels: ["-", "fence 0", "fenced 0", "fenced 0", "fenced 0"],
+    },
+    {
+      body: "~~~\n~~\n~~~~\nafter\n",
+      description: "a fence a shorter run doesn't close and a longer one does",
+      labels: ["fence 0", "fenced 0", "fenced 0", "-"],
+    },
+    {
+      body: "```\nnever closed\n",
+      description: "a fence that runs to the end",
+      labels: ["fence 0", "fenced 0"],
+    },
+    {
+      body: "- a\n\n    ```\n    x\n\n    ```\n",
+      description: "a fence four columns into a list item",
+      labels: ["-", "-", "fence 4", "fenced 4", "fenced 0", "fenced 4"],
+    },
+    {
+      body: "- a\n  ```\n  x\n```\n",
+      description: "a fence its list item's end closes, and the next",
+      labels: ["-", "fence 2", "fenced 2", "fence 0"],
+    },
+    {
+      body: "> ```\n> x\n> ```\n> after\n",
+      description: "a quoted fence",
+      labels: ["fence 2", "fenced 2", "fenced 2", "-"],
+    },
+    {
+      body: "> ```\nx\n",
+      description: "a quoted fence its quote's end closes",
+      labels: ["fence 2", "-"],
+    },
+    {
+      body: "<div>\n```\n<b>\n```\n[a]: a.md\n",
+      description: "a fence that ends an HTML block a tag opened",
+      labels: ["-", "fence 0", "fenced 0", "fenced 0", "definition"],
+    },
+    {
+      body: "<!--\n```\n-->\n[a]: a.md\n",
+      description: "a fence line inside an HTML comment, which holds it",
+      labels: ["-", "-", "-", "definition"],
     },
   ])("reads $description", ({ body, labels }) => {
     // Given - a body
@@ -303,31 +420,66 @@ describe("readBlockLines", () => {
   });
 });
 
-describe("dropColumns", () => {
+describe("readCodeText", () => {
   test.each([
-    { columns: 2, content: "      x", description: "spaces", dropped: "    x" },
-    { columns: 2, content: "\t  x", description: "a tab", dropped: "    x" },
-    { columns: 0, content: "\tx", description: "nothing", dropped: "\tx" },
     {
-      columns: 4,
-      content: "\t\tx",
-      description: "a tab, keeping the next as written",
-      dropped: "\tx",
+      body: "- a\n\n        x\n",
+      description: "spaces past a list item's content",
+      text: "      x",
     },
     {
-      columns: 4,
-      content: "  x",
-      description: "more than there is",
-      dropped: "x",
+      body: "- a\n\n\t  x\n",
+      description: "a tab split by the item's edge",
+      text: "    x",
     },
-  ])("drops $description", ({ columns, content, dropped }) => {
-    // Given - a line and the columns to drop
+    { body: "\tx\n", description: "a tab at the top level", text: "\tx" },
+    {
+      body: "1.  a\n\n\t\t x\n",
+      description: "a tab that ends at the item's edge, the next kept",
+      text: "\t x",
+    },
+    { body: "> ```\n>  x\n", description: "a quoted fence's line", text: " x" },
+  ])("reads $description", ({ body, text }) => {
+    // Given - a body's last line of code
+    const lines = body.split("\n");
+    const code = readBlockLines(body).at(-1)?.code;
 
-    // When - dropping them
-    const result = dropColumns({ columns, content });
+    // When - reading its code
+    const read =
+      code === undefined
+        ? undefined
+        : readCodeText({ code, content: lines.at(-2) ?? "" });
 
-    // Then - what's past them is kept as written
-    expect(result).toBe(dropped);
+    // Then - what's past its container, as the code holds it
+    expect(read).toBe(text);
+  });
+});
+
+describe("findDefinitions", () => {
+  test.each([
+    {
+      body: "[a]: a.md 'A'\n",
+      description: "one with a title, up to the title",
+      expected: [{ length: 10, start: 0 }],
+    },
+    {
+      body: "[a]: `x`\nnext\n",
+      description: "one whose target holds backticks, on its line alone",
+      expected: [{ length: 8, start: 0 }],
+    },
+    {
+      body: "[a]:\n```\nx\n```\n",
+      description: "none whose target would be a fence line",
+      expected: [],
+    },
+    {
+      body: "Text\n[a]: a.md\n",
+      description: "none inside a paragraph",
+      expected: [],
+    },
+  ])("finds $description", ({ body, expected }) => {
+    // When/Then - each definition that starts a block
+    expect(findDefinitions(readBlockLines(body))).toStrictEqual(expected);
   });
 });
 

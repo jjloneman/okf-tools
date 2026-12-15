@@ -449,8 +449,10 @@ function readIssues(params: {
   const mentions: IssueMention[] = [];
   let openBrackets = 0;
 
-  for (const { markdown } of lines) {
-    const label = LINK_DEFINITION.exec(markdown)?.groups?.label;
+  for (const { markdown, startsDefinition } of lines) {
+    const label = startsDefinition
+      ? LINK_DEFINITION.exec(markdown)?.groups?.label
+      : undefined;
 
     if (label !== undefined) {
       definedLabels.add(normalizeLabel(label));
@@ -469,8 +471,12 @@ function readIssues(params: {
     markdown,
     offset,
     raw,
+    startsDefinition,
   } of lines) {
-    const definition = LINK_DEFINITION.exec(markdown)?.groups?.target;
+    // A line inside a paragraph that only looks like a definition is left
+    // alone: no definition, and no mention to report or link (§4.7).
+    const shaped = LINK_DEFINITION.exec(markdown)?.groups?.target;
+    const definition = startsDefinition ? shaped : undefined;
     const targets = [
       ...readLinkTargets(markdown),
       ...[...markdown.matchAll(AUTOLINK)].map((match) =>
@@ -488,7 +494,7 @@ function readIssues(params: {
     }
 
     const prose =
-      definition === undefined
+      shaped === undefined
         ? maskLinks(inline)
             .replaceAll(REFERENCE_LINK, (link, text: string, label: string) =>
               isDefined(label === "" ? text : label)
