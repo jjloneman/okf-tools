@@ -26,7 +26,7 @@ sources:
     title: scripts/owner-approval/verdict.ts, which judges the reviews
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-11T21:01:16Z" }
-verified: { by: "human:jjloneman", at: "2026-12-11T21:11:35Z" }
+verified: { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
 ---
 
 # Why the version PR waits for the owner's approval

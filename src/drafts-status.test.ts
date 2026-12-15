@@ -1,4 +1,5 @@
 import fc from "fast-check";
+import { readFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
 
 import { HEAD_COMMIT } from "#test/review";
@@ -7,6 +8,7 @@ import { COMMENT_CASE_ARB, wordCase } from "#test/sign-off-text";
 import {
   countLinesWaiting,
   countStatesWaiting,
+  DRAFTS_CONTEXT,
   planDraftsStatus,
 } from "./drafts-status.ts";
 import { planLineLeave } from "./leave-draft-lines.ts";
@@ -14,6 +16,37 @@ import { type DraftLine, readDraftLines } from "./sign-off-lines.ts";
 
 /** The fixed seed and run count of the properties. */
 const RUN_OPTIONS = { numRuns: 300, seed: 11 };
+
+/** The part of a ruleset file that names its required checks. */
+type Ruleset = {
+  /** Its rules. @example `[{ type: "required_status_checks", … }]` */
+  rules: {
+    /** The rule's settings. @example `{ required_status_checks: […] }` */
+    parameters?: {
+      /** Each required check. @example `[{ context: "🔷 Typecheck", … }]` */
+      required_status_checks?: {
+        /** The check's name. @example "⏳ OKF drafts" */
+        context: string;
+
+        /** The app that must post it. @example 15368 */
+        integration_id: number;
+      }[];
+    };
+  }[];
+};
+
+/**
+ * A character past U+FFFF, 4 bytes in UTF-8, which GitHub refuses in a
+ * status's name: it answered 422 "Context doesn't accept 4-byte Unicode" to
+ * one in a probe on 2026-12-14.
+ */
+const FOUR_BYTE_CHARACTER = /[\u{10000}-\u{10FFFF}]/u;
+
+/** GitHub Actions' app ID, which a ruleset requires the status from. */
+const GITHUB_ACTIONS_ID = 15_368;
+
+/** This repo's ruleset for `main`, which requires the status. */
+const RULESET_PATH = new URL("../.github/rulesets/main.json", import.meta.url);
 
 /** The heading's waiting count. */
 const HEADING_WAITING = /^## 📝 (?<count>[0-9]+) drafts? to verify$/mu;
@@ -48,6 +81,48 @@ const UNBLOCKED_ARB = COMMENT_CASE_ARB.map((comment) => ({
   ...comment,
   isBlocked: false,
 }));
+
+describe("DRAFTS_CONTEXT", () => {
+  test("holds no character GitHub refuses in a status's name", () => {
+    // Given - the name every run posts
+    const context = DRAFTS_CONTEXT;
+
+    // When - it's searched for a character past U+FFFF
+    const isRefused = FOUR_BYTE_CHARACTER.test(context);
+
+    // Then - it has none, which GitHub would answer with a 422
+    expect(isRefused).toBe(false);
+  });
+
+  test("names the status with its emoji, as callers' rulesets require it", () => {
+    // Given - the name every run posts
+
+    // When - it's read
+    const context = DRAFTS_CONTEXT;
+
+    // Then - it's the name a caller's ruleset must list
+    expect(context).toBe("⏳ OKF drafts");
+  });
+
+  test("is the name this repo's ruleset requires from GitHub Actions", async () => {
+    // Given - this repo's ruleset, as `gh api` reapplies it
+    const text = await readFile(RULESET_PATH, { encoding: "utf8" });
+
+    // When - its required checks are read
+    const { rules } = JSON.parse(text) as Ruleset;
+    const checks = rules.flatMap(
+      (rule) => rule.parameters?.required_status_checks ?? []
+    );
+
+    // Then - one is the status, from GitHub Actions
+    expect(checks).toContainEqual({
+      context: DRAFTS_CONTEXT,
+      integration_id: GITHUB_ACTIONS_ID,
+    });
+
+    expect(checks.map((check) => check.context)).not.toContain("OKF drafts");
+  });
+});
 
 describe("countLinesWaiting", () => {
   test("counts each line not left, a blocked one even if left, and the unreachable", () => {

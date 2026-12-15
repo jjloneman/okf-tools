@@ -110,7 +110,7 @@ Sets a repo up for okf-tools, writing only what's out of date.
     once the installed okf-tools moves on.
 
   - Its \`review-comments: true\` keeps a comment on each pull request with
-    drafts, listing them, and posts the \`OKF drafts\` status.
+    drafts, listing them, and posts the \`⏳ OKF drafts\` status.
 
   - It keeps the workflow's and the job's names, the triggers, and the
     job's \`with:\` inputs, and rewrites the rest, comments included.

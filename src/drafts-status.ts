@@ -1,5 +1,5 @@
 /*
- * The `OKF drafts` commit status: whether a draft the pull request changes
+ * The `⏳ OKF drafts` commit status: whether a draft the pull request changes
  * still waits to be verified or left with `/okf leave-draft`, which a
  * ruleset can require before a merge.
  *
@@ -30,8 +30,16 @@ export type DraftsStatus = {
   state: "error" | "failure" | "success";
 };
 
-/** The status's name, which a ruleset requires. */
-export const DRAFTS_CONTEXT = "OKF drafts";
+/**
+ * The status's name, which a ruleset requires.
+ *
+ * - Its emoji is one of 3 bytes in UTF-8, since GitHub refuses a status
+ *   name with a 4-byte character, as most emoji are.
+ *
+ * - ⏳ shows as an emoji with no variation selector, so a ruleset's copy
+ *   can't differ by an invisible U+FE0F.
+ */
+export const DRAFTS_CONTEXT = "⏳ OKF drafts";
 
 /** What the status says when a run couldn't count the drafts. */
 export const COUNT_FAILED: DraftsStatus = {
