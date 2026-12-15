@@ -1,5 +1,0 @@
----
-"@jjloneman/okf-tools": minor
----
-
-Keep `generated.at` and a current sign-off through a trivial edit, as OKF v0.3 §5.2 says: formatting, whitespace or link repair. `okf check`'s `T006` now fails a signed-off body only when it changed beyond those, judged by comparing the two bodies with link targets, link definitions, Markdown markup and whitespace normalized, code kept. `okf mv` no longer re-stamps the records whose links it rewrites, and no longer takes `--by` or `--draft`, so drop them from your commands. `okf format` now links an issue in a signed-off record too, rather than asking for a re-stamp first. The merge driver keeps the current side's stamps, with no re-stamp, when both sides hold the same text, up to a trivial edit, and the same `generated`, such as two branches that each signed off the record. `okf guide`, the agent block and the `okf-record` skill now name a trivial edit among the edits that keep `generated`, so run `okf init` again to refresh the block and the skills.
