@@ -243,6 +243,7 @@ pnpm exec okf init --check --no-git-config
   - `--by` sets `okf.verifiedBy`.
   - Every other key, and the rest of the file, is kept.
   - The bundles must already exist: it doesn't create folders or records.
+    - For a bundle with no root `index.md`, which OKF v0.3 §8.1 asks for, it says how to add one; `okf init --check` doesn't fail for it, and `okf check` warns (`W125`).
   - With no `--bundle`, the configured bundles are kept, and it fails when there are none.
   - An actor is optional, since `okf verify --by` can name one instead.
 - **It writes the agent rules to `AGENTS.md`**, between `<!-- okf:start -->` and `<!-- okf:end -->` lines, creating the file when there's none (see [Agents](#-agents) for the text).
@@ -611,6 +612,7 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
   - With no index in its folder or above, it writes the record alone.
   - It writes nothing when that index can't be synced, and removes the record again if writing the index fails.
 - **`okf touch` re-stamps `generated`**: `by` from `--by` and `at` from the clock.
+  - When the record was signed off in that same second, `at` is written with milliseconds, such as `2026-12-15T21:31:33.412Z`, so that sign-off doesn't count for the new text.
   - It adds either, or `generated` itself after `status`, when it's missing.
   - With `--draft`, a `stable` record goes back to `status: draft`; any other status is kept.
   - It takes out any reason an earlier re-stamp wrote as `x-okf-restamp-reason`, such as the merge driver's, since a reason explains only the stamp it came with.
@@ -623,13 +625,14 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
 - **Neither adds or changes `verified`, and neither commits.**
 - **With `--dry-run`, each prints what it would write as a diff, and writes nothing**, after the same checks, so it fails where a real run would.
   - `okf new` prints the record as a new file, and its index's edit.
-- **`--by` must be an actor**, such as `claude-code/2.1.316`.
+- **`--by` must be an actor**: `<producer>/<version>` for a tool or an agent, such as `claude-code/2.1.316`, or `human:<id>` for a person, such as `human:jjloneman`.
   - It names who wrote the record, not who signs it off.
+  - A record its own writer signs off gets a warning from `okf check` (`T005`), a person's included.
 - Exit codes: `0` worked, `1` failed.
 
 | Flag                   | Does                                                                   |
 | ---------------------- | ---------------------------------------------------------------------- |
-| `--by <producer>`      | Who wrote or edited the record. Required.                              |
+| `--by <producer>`      | Who wrote or edited the record, an actor. Required.                    |
 | `--type <type>`        | `okf new`: the record's `type`. Required.                              |
 | `--title <title>`      | `okf new`: its `title`.                                                |
 | `--description <text>` | `okf new`: its `description`.                                          |
@@ -654,7 +657,7 @@ pnpm okf deprecate docs/decisions/caching.md --by claude-code/2.1.316 \
 - **`--superseded-by <record>` sets `superseded_by`** to the record that replaces it, written from the bundle root with a leading `/`, which v0.3 reads the same from any folder in the bundle, and percent-encoded where §6 says, such as `/new%20dir/b.md`.
   - The replacement must be a record in the same bundle as every record it replaces, and not one of them.
   - Without it, any `superseded_by` is left as it is.
-- **It re-stamps `generated`** as `okf touch` does, since a deprecation changes what the record means to its readers:
+- **It re-stamps `generated`** as `okf touch` does, milliseconds included, since a deprecation changes what the record means to its readers:
   - a signed-off record shows as changed until it's signed off again;
   - signing it off keeps it deprecated.
 - **It edits in place**, keeping every other byte.
@@ -666,7 +669,7 @@ pnpm okf deprecate docs/decisions/caching.md --by claude-code/2.1.316 \
 
 | Flag                       | Does                                                                   |
 | -------------------------- | ---------------------------------------------------------------------- |
-| `--by <producer>`          | Who deprecated the record, an actor. Required.                         |
+| `--by <producer>`          | Who deprecated it, an actor, as for `okf touch`. Required.             |
 | `--superseded-by <record>` | The record that replaces it, in the same bundle.                       |
 | `--dry-run`                | Print each edit as a diff, and write nothing.                          |
 | `--bundle <dir>`           | A bundle the records are in, relative to where you run it; repeatable. |
@@ -699,6 +702,7 @@ pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md --stub
   - Use it for a record something outside the repo may link to.
   - The stub's `superseded_by` names the new path, and follows the record when it moves again.
   - It has the record's `type`, its title with ` (moved)` after it, and no body, tags or sign-off.
+    - The stub of an `Attested Computation` is a `Reference` instead, since OKF v0.3 §10.2 requires a `runtime` of that type.
   - Its index line goes in the index that lists the old path, in that index's first list.
   - It's staged when git tracks the record, so a commit of the move holds it.
   - It's refused when git ignores the old path, since a clone would never get the stub.

@@ -61,7 +61,9 @@ replaces it, as a path from the bundle root. It never adds or changes
 \`verified\`, and writes nothing when any record refuses.
 
 options:
-  --by <producer>           who deprecated it, as \`<producer>/<version>\`
+  --by <producer>           who deprecated it: \`<producer>/<version>\` for a
+                            tool or an agent, or \`human:<id>\` for a
+                            person
   --superseded-by <record>  the record that replaces it, in the same bundle
   --dry-run                 print each edit as a diff, and write nothing
   --bundle <dir>            a bundle directory the records are in; repeat

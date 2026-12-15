@@ -45,7 +45,7 @@ sources:
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:09:39Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:01:04Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
@@ -58,6 +58,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T01:57:56Z" }
   - { by: "human:jjloneman", at: "2026-12-15T06:52:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
 ---
 
 # How okf mv moves a record and fixes the links to it
@@ -109,7 +110,10 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - Under `--stub`, each still works, so its line says the stub keeps it working, and names the new path to point it at when the person can.
 - **`--stub` leaves a short deprecated record at the old path**, as of [#390], the owner's call, so links and stored references from outside the repo keep working, as §5.4 suggests[^okf-spec].[^mv-stub]
   - It's opt-in: a move leaves nothing at the old path without it, since most moves have nothing outside the repo linking to them, and a stub stays for good.
-  - The stub is frontmatter alone: the record's `type`, its title with ` (moved)` after it, or none when it has none, a fixed `description`, `status: deprecated`, `superseded_by` from the bundle root, and `generated`.
+  - The stub is frontmatter alone: the record's `type`, or `Reference` for an `Attested Computation`, its title with ` (moved)` after it, or none when it has none, a fixed `description`, `status: deprecated`, `superseded_by` from the bundle root, and `generated`.
+    - An `Attested Computation`'s stub is a `Reference`, as of 2026-12-15 ([#474]), one of §4.1's own example types[^okf-spec]. §10.2 requires a `runtime` of that type, and a stub holds no computation, so a stub with the record's type failed `okf check --strict` (`W111`, `W112`). Nothing recognizes a stub by its `type`, only by its `status`, its `superseded_by` and its empty body.
+      - **Rejected:** `Reference` for every stub, which takes the type readers filter by from every other record's stub, for a problem one type has.
+      - **Rejected:** copying the `runtime` and the computation into the stub, which leaves two copies of a sanctioned computation, one of them retired.
     - `superseded_by` has a meaning only with `status: deprecated` (§5.4), so a stub is never a draft, and no draft check waits on it.
     - The `description` names no path, since `okf mv` rewrites `superseded_by` when the record moves again, but never prose.
     - `generated.by` is `okf-tools/<version>`, as `okf merge-driver` stamps what it writes, since okf-tools writes every word of it.
@@ -155,6 +159,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 - [#431], which rewrites an old index's line that the sync keeps, such as one with a note under it, plans each file once, and spells a `<to>` typed decomposed as git will list it.
 - [#390], which added `--stub`, with the owner's picks.
 - [#435], which follows a record's history past its stub.
+- [#474], which gave an Attested Computation's stub a type that needs no `runtime`.
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
 
 [^exact-paths]: `src/exact-paths.ts`, `makeSameFileProbe`, the same file by device and inode.
@@ -188,3 +193,4 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 [#412]: https://github.com/jjloneman/okf-tools/issues/412
 [#431]: https://github.com/jjloneman/okf-tools/issues/431
 [#435]: https://github.com/jjloneman/okf-tools/issues/435
+[#474]: https://github.com/jjloneman/okf-tools/issues/474

@@ -66,10 +66,11 @@ sources:
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:08:44Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:01:04Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
@@ -119,11 +120,11 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - **not verified**, when the pull request changes it, at its blob at the head, and only such a record, or one left as a draft, gets a hidden line; as of 2026-12-12 and [#257], the row says why, in the order it happened (see [How okf-tools words what people read](writing.md))[^sign-off-comment-rows]:
     - "not verified: new in this pull request" when GitHub's files API lists the file as `added`[^github-files][^sign-off-states];
     - "not verified: edited in this pull request" for one the base branch holds with no facts of an earlier sign-off, which doesn't claim it was never verified, since a record set back to draft without a re-stamp keeps its `verified` entry;
-    - "not verified: changed since `<actor>` verified it on <date>", the date in words, for one verified before, naming the actor whole, such as `human:jjloneman`, since OKF §7 makes its id an opaque string, not a GitHub login, and its `human:` scheme is what makes the sign-off human-reviewed (§5.3);
+    - "not verified: changed since `<actor>` verified it on `<date>`", the date in words, for one verified before, naming the actor whole, such as `human:jjloneman`, since OKF §7 makes its id an opaque string, not a GitHub login, and its `human:` scheme is what makes the sign-off human-reviewed (§5.3);
     - until then it said "needs a sign-off", or "needs a new sign-off" for one signed off before;
     - under the row of one signed off before, a folded `<details>` block, "Why it needs verifying again", named "Why it needs a sign-off" until 2026-12-12, gives its last sign-off, when it was marked as changed and by whom, the recorded reason, and each changed source linked to its diff, as of [#329], the facts its review thread gave (see [How okf-check.yml shows drafts on a pull request](review-comments.md))[^sign-off-comment-text];
     - as of [#378], a draft's row also names the files it cites that changed since it was written, as `T007` reports them, at most three, then a count; until then it didn't, so a record whose cited files changed since was still marked "not verified", and the run then refused it, as [#317] accepted;
-  - **verify again**, as of [#378], for a record still signed off that `T007` notes for a committed change to a file it cites, the pull request's own or not, since a signed-off record has no `T001` and `okf verify` renews its sign-off since [#366]: "verify again: `<actor>` verified it on <date>, then `<file>` changed", with an `okf-renew` line at its blob at the head, read for a record outside the diff, so `/okf verify all` and the box verify it, while `/okf leave-draft` never leaves it[^sign-off-states][^sign-off-head-facts];
+  - **verify again**, as of [#378], for a record still signed off that `T007` notes for a committed change to a file it cites, the pull request's own or not, since a signed-off record has no `T001` and `okf verify` renews its sign-off since [#366]: "verify again: `<actor>` verified it on `<date>`, then `<file>` changed", with an `okf-renew` line at its blob at the head, read for a record outside the diff, so `/okf verify all` and the box verify it, while `/okf leave-draft` never leaves it[^sign-off-states][^sign-off-head-facts];
     - it never counts as waiting, since `T007` is a notice and a branch may merge with one (see [How the OKF drafts status blocks a merge while drafts wait](drafts-status.md));
     - once `T007` no longer notes it, its row says "✅ no longer needs verifying again", from its listed `okf-renewed` line;
     - when the change is in a commit the head doesn't hold, such as on the base branch alone, which the sign-off can't see, its row says to merge the base branch in, with no line; `okf check` says which commits those are, from git in its own checkout, so the comment asks GitHub nothing for them (see [How okf-check.yml shows drafts on a pull request](review-comments.md));
@@ -145,7 +146,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
     - **Rejected:** carrying it in the hidden line, which `okf sign-off` checks a record against, so a new format would break older comments.
   - Under `okf.drafts: block`, the line under the heading adds that the repo blocks drafts, so they can't merge as drafts, as of 2026-12-12; until then a line after the steps said so[^sign-off-comment-steps].
   - A test plans `/okf verify all` from the lines of the comment a run posts, read back as a sign-off reads them, and `/okf leave-draft all` against the comment's own states, across the states a record can be in, and checks they agree, so the comment never offers a record either command would refuse at the commit it lists them at.
-  - **A line says the list is as of that commit**, linked, as of 2026-12-10 and [#303]: the list is the comments job's view at that push. As of 2026-12-12 and [#257], it's its own line after the steps, "As of <commit>. Updates on each CI run.", where until then the summary line under the heading ended with it.
+  - **A line says the list is as of that commit**, linked, as of 2026-12-10 and [#303]: the list is the comments job's view at that push. As of 2026-12-12 and [#257], it's its own line after the steps, "As of `<commit>`. Updates on each CI run.", where until then the summary line under the heading ended with it.
     - As of [#328], `/okf leave-draft` edits it between pushes, marking each record it leaves and rewriting the heading's count and the line under it, with the same writers, while a record signed off since shows as it was until the next CI run; until 2026-12-12 it rewrote the summary's waiting count.
     - As of 2026-12-12, it reads the pull request's page from the "As of" line's link, and the signers back from the line under the heading, and refuses a comment that isn't in this layout, such as one an older okf-check wrote, saying to ask again once the OKF check has run again[^sign-off-comment-text].
     - **Rejected:** keeping every edit to the next CI run, as [#303] chose, since the `⏳ OKF drafts` status would then block a merge until a push no one needs to make.

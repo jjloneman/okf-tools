@@ -78,7 +78,8 @@ lists it, as \`okf index\` does. It never overwrites a file, never adds
 
 options:
   --type <type>         the record's \`type\`, such as Decision
-  --by <producer>       who wrote it, as \`<producer>/<version>\`
+  --by <producer>       who wrote it: \`<producer>/<version>\` for a tool or
+                        an agent, or \`human:<id>\` for a person
   --title <title>       its \`title\`
   --description <text>  its \`description\`, one sentence
   --tag <tag>           a tag; repeat for more

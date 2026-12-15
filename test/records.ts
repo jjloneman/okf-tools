@@ -9,7 +9,12 @@
  *   from a template.
  */
 
-import type { VerifyRecordParams } from "../src/frontmatter/types.ts";
+import type {
+  TrustTier,
+  VerifyRecordParams,
+} from "../src/frontmatter/types.ts";
+
+import { getTrustTier, readRecordSummary } from "../src/frontmatter/read.ts";
 
 /** The body every fabricated record shares. */
 export const BODY = "\n# Title\n\nBody text.\n";
@@ -109,6 +114,14 @@ export function draftRecord(title: string): string {
     "status: draft",
     "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
   ]);
+}
+
+/** Read the trust tier of a record's text, unverified when it has none. */
+export function readTier(text: string): TrustTier {
+  return getTrustTier({
+    generatedAt: undefined,
+    ...readRecordSummary({ text, verifiedBy: VERIFIED_BY }),
+  });
 }
 
 /** Build a fabricated record from its frontmatter lines. */

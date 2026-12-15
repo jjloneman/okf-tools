@@ -85,6 +85,29 @@ async function check(): Promise<string[]> {
   );
 }
 
+/** A signed-off computation that passes `okf check --strict`. */
+const COMPUTATION = [
+  "---",
+  "type: Attested Computation",
+  'title: "A"',
+  'description: "About A."',
+  "status: stable",
+  "runtime: bigquery",
+  "attester:",
+  "  resource: https://example.com/attester.py",
+  'generated: { by: "claude-code/2.1.316", at: "2026-10-01T15:00:00Z" }',
+  "verified:",
+  '  - { by: "human:jjloneman", at: "2026-10-02T13:30:00Z" }',
+  "---",
+  "",
+  "# Computation",
+  "",
+  "```sql",
+  "SELECT 1",
+  "```",
+  "",
+].join("\n");
+
 /** Commit the records on `main`, then start a branch to move them on. */
 function commitOnMain(): void {
   repo.commitAll("add the records");
@@ -97,6 +120,34 @@ function moveWithStub(to: string, ...flags: string[]): Promise<number> {
 }
 
 describe("okf mv --stub", () => {
+  test("leaves a computation's stub that okf check --strict passes", async () => {
+    // Given - an Attested Computation no check finds anything in
+    repo.write(MOVE_FROM, COMPUTATION);
+    commitOnMain();
+
+    await expect(check()).resolves.toStrictEqual([]);
+
+    // When - moving it, leaving a stub
+    const code = await moveWithStub("docs/decisions/c.md");
+
+    // Then - the stub and the computation both pass
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(repo.read(MOVE_FROM)).toContain("type: Reference\n");
+    expect(repo.read("docs/decisions/c.md")).toBe(COMPUTATION);
+    await expect(check()).resolves.toStrictEqual([]);
+
+    // When - moving the computation on
+    repo.commitAll("move it");
+
+    await runOkf({
+      args: ["mv", "docs/decisions/c.md", "docs/decisions/d.md"],
+    });
+
+    // Then - its stub follows it, recognized by what it holds, not its type
+    expect(readStubTarget(repo.read(MOVE_FROM))).toBe("/d.md");
+    await expect(check()).resolves.toStrictEqual([]);
+  });
+
   test("leaves a staged stub that names the new path, in the same index", async () => {
     // Given - a tracked record, linked from outside the bundle too
     repo.write("README.md", "See [A](docs/decisions/a.md).\n");

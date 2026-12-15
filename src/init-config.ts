@@ -15,10 +15,15 @@ import {
   readOkfConfig,
   selectBundleDirs,
 } from "./config.ts";
+import { readWorkingPaths } from "./git-paths.ts";
+import { toPathKey } from "./git.ts";
+import { INDEX_FILE } from "./index-links.ts";
+import { listHeldIndexes } from "./index-nearest.ts";
 import { writeJsonMember } from "./json-member.ts";
 import { isPlainObject } from "./json.ts";
 import { readRepoFile } from "./repo-file.ts";
 import { resolveBundleDirs } from "./repo-paths.ts";
+import { SUPPORTED_SPEC_VERSION } from "./version.ts";
 
 /** The `okf` config `okf init` plans, and the bundles it names. */
 export type PlannedConfig = {
@@ -49,6 +54,10 @@ export type PlannedConfig = {
  *
  * - The bundles must exist inside the repo, as `okf verify` needs them; an
  *   actor is optional, since `okf verify --by` can name one instead.
+ *
+ * - A bundle with no root `index.md`, which OKF v0.3 §8.1 asks for, is
+ *   named, with how to add one; it's never written, nor a reason to fail.
+ *   One `okf check` doesn't read, such as an ignored one, counts as none.
  *
  * @returns the new text, or `undefined` when the block wouldn't change, and
  *   the bundles it names.
@@ -126,6 +135,18 @@ export function planConfig(params: {
     );
   }
 
+  for (const bundleDir of listUnindexed({
+    bundleDirs: bundles.value,
+    excludeGlobs: config.config.exclude ?? [],
+    repoRoot,
+  })) {
+    const indexPath = path.posix.join(bundleDir, INDEX_FILE);
+
+    output.info(
+      `${bundleDir} has no root ${INDEX_FILE}, which OKF asks each bundle to have (§8.1). Create ${indexPath} with okf_version: "${SUPPORTED_SPEC_VERSION}" in its frontmatter, then run okf index to list the records in it.`
+    );
+  }
+
   const current = isPlainObject(manifest.okf) ? manifest.okf : {};
 
   const next = {
@@ -146,4 +167,42 @@ export function planConfig(params: {
           : writeJsonMember({ key: "okf", text, value: next }),
     },
   };
+}
+
+/**
+ * List the bundles with no root `index.md`, as `okf check` judges it
+ * (`W125`): by the files git would track, so the two never disagree.
+ *
+ * - None are listed when git can't list the files, since nothing then shows
+ *   an index is missing.
+ */
+function listUnindexed(params: {
+  /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
+  bundleDirs: readonly string[];
+
+  /** Globs for files left out of the bundles. @example ["kb/drafts"] */
+  excludeGlobs: readonly string[];
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): string[] {
+  const { bundleDirs, excludeGlobs, repoRoot } = params;
+  const listed = readWorkingPaths(repoRoot);
+
+  if (!listed.isOk) {
+    return [];
+  }
+
+  const held = new Set(
+    listHeldIndexes({
+      bundleDirs,
+      excludeGlobs,
+      listed: listed.value,
+      repoRoot,
+    }).map(toPathKey)
+  );
+
+  return bundleDirs.filter(
+    (bundleDir) => !held.has(toPathKey(path.posix.join(bundleDir, INDEX_FILE)))
+  );
 }

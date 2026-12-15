@@ -5,20 +5,22 @@
  * edits as diffs and writes nothing.
  */
 
+import { DateTime } from "luxon";
 import path from "node:path";
 
 import type { DeprecateOptions } from "./options/deprecate.ts";
 import type { Outcome } from "./outcome.ts";
+import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
 import { describeBadActor, isActor } from "./actor.ts";
+import { toEditTimestamp } from "./edit-stamp.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { deprecateRecord } from "./frontmatter/deprecate.ts";
 import { toPathKey } from "./git.ts";
 import { NO_SIGNER } from "./index-command.ts";
 import { encodePath } from "./markdown.ts";
 import { toTerminalLine } from "./output.ts";
-import { currentTimestamp, type RecordEdit } from "./records.ts";
 import { findBundleDir, resolveRecordPaths } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { loadCandidate } from "./repo.ts";
@@ -86,7 +88,7 @@ export function runDeprecate(params: {
     return EXIT_CODES.failure;
   }
 
-  const at = currentTimestamp();
+  const now = DateTime.utc();
   const edits: RecordEdit[] = [];
   const failures: string[] = [];
 
@@ -103,9 +105,10 @@ export function runDeprecate(params: {
       continue;
     }
 
-    const { text } = loaded.candidate;
+    const { summary, text } = loaded.candidate;
+    const { verifications = [] } = summary;
     const deprecated = deprecateRecord({
-      at,
+      at: toEditTimestamp({ now, verifications }),
       by,
       supersededBy: replacement?.value,
       text,
