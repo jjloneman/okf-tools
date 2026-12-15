@@ -39,8 +39,8 @@ sources:
   - id: sign-off-diff
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-10T08:12:40Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:09:39Z" }
 verified: { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
 ---
 
