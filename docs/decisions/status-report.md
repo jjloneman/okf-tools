@@ -50,8 +50,8 @@ sources:
   - id: status-run
     resource: ../../src/status-run.ts
     title: src/status-run.ts, okf status's run
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T01:01:49Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:56:31Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T18:07:16Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
