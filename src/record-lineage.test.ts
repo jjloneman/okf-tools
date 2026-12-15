@@ -140,8 +140,8 @@ describe("readRecordLineages", () => {
     ]);
   });
 
-  test("doesn't follow a rename with a change", () => {
-    // Given - a record moved and edited in one commit
+  test("doesn't follow a file with no sign-off moved and edited in one commit", () => {
+    // Given - a file with no frontmatter moved and edited in one commit
     repo.write("kb/a.md", "a\n");
     repo.commitAll("add a");
     repo.git("mv", "kb/a.md", "kb/b.md");
@@ -203,22 +203,34 @@ describe("readRecordLineages", () => {
     expect(read).toStrictEqual({ failures: [], lineage: [] });
   });
 
-  test("reads no working tree for a record git's index didn't add", () => {
+  test("reads no working tree for a record with no uncommitted changes", () => {
+    // Given - a committed record
+    repo.write("kb/a.md", "a\n");
+    repo.commitAll("add a");
+    const readSinceHead = vi.fn(() => readWorkingTree(repo.root));
+
+    // When - reading its lineage
+    const { lineage } = readLineageOf({ readSinceHead, record: "kb/a.md" });
+
+    // Then - no diff of the working tree
+    expect(lineage).toStrictEqual(["add a: kb/a.md < kb/a.md"]);
+    expect(readSinceHead).not.toHaveBeenCalled();
+  });
+
+  test("reads a record edited where it is, or not added, at its path", () => {
     // Given - a record committed and edited, and a new one not added
     repo.write("kb/a.md", "a\n");
     repo.commitAll("add a");
     repo.write("kb/a.md", "a2\n");
     repo.write("kb/b.md", "b\n");
-    const readSinceHead = vi.fn(() => readWorkingTree(repo.root));
 
     // When - reading both lineages
-    const edited = readLineageOf({ readSinceHead, record: "kb/a.md" });
-    const untracked = readLineageOf({ readSinceHead, record: "kb/b.md" });
+    const edited = readLineageOf({ record: "kb/a.md" });
+    const untracked = readLineageOf({ record: "kb/b.md" });
 
-    // Then - no diff of the working tree
+    // Then - each one's own commits
     expect(edited.lineage).toStrictEqual(["add a: kb/a.md < kb/a.md"]);
     expect(untracked.lineage).toStrictEqual([]);
-    expect(readSinceHead).not.toHaveBeenCalled();
   });
 
   test("reads no working tree on a branch with no commits", () => {
@@ -320,7 +332,65 @@ describe("readRecordLineages", () => {
     });
   });
 
-  test("says why git couldn't list a commit's renames", () => {
+  test("reads a commit that changed no file where the record is", () => {
+    // Given - a record, then an empty commit given as one of its own
+    repo.write("kb/a.md", "a\n");
+    repo.commitAll("add a");
+    repo.git("commit", "--quiet", "--allow-empty", "--message", "empty");
+    const [hash = "", parent = ""] = repo
+      .git("rev-parse", "HEAD", "HEAD^")
+      .split("\n");
+    const changes = unwrap(
+      listPathChanges({
+        filePath: "kb/a.md",
+        hasHead: true,
+        repoRoot: repo.root,
+      })
+    );
+    const commits = changes.commits.map((commit) => ({
+      ...commit,
+      hash,
+      parents: [parent],
+    }));
+
+    // When
+    const { lineages } = readRecordLineages({
+      hasHead: true,
+      readSinceHead: () => readWorkingTree(repo.root),
+      records: [{ changes: { ...changes, commits }, filePath: "kb/a.md" }],
+      repoRoot: repo.root,
+    });
+
+    // Then - one commit, at the record's path on both sides
+    expect(lineages.get("kb/a.md")).toMatchObject([
+      { hash, isOriginUnclear: false, parentPath: "kb/a.md", path: "kb/a.md" },
+    ]);
+  });
+
+  test("says why git couldn't read what the working tree moved", () => {
+    // Given - a record moved and edited, not committed, and no repo to read
+    repo.write("kb/a.md", "A.\n");
+    repo.commitAll("add a");
+    repo.git("mv", "kb/a.md", "kb/b.md");
+    repo.write("kb/b.md", "A, and more.\n");
+
+    // When
+    const { failures, lineage } = readLineageOf({
+      record: "kb/b.md",
+      repoRoot: path.join(repo.root, "missing"),
+    });
+
+    // Then - the reason, and no lineage
+    expect(failures).toStrictEqual([
+      expect.stringMatching(
+        /^Couldn't tell which commits re-stamped or signed off kb\/b\.md: \S/u
+      ),
+    ]);
+
+    expect(lineage).toBeUndefined();
+  });
+
+  test("says why git couldn't list a commit's changes", () => {
     // Given - a committed record, read from a folder git can't run in
     repo.write("kb/a.md", "a\n");
     repo.commitAll("add a");
@@ -337,7 +407,7 @@ describe("readRecordLineages", () => {
     const question = String.raw`^Couldn't tell which commits`;
     const stamp = String.raw` re-stamped or signed off`;
     const record = String.raw` kb\/a\.md:`;
-    const cause = String.raw` Couldn't list the files renamed`;
+    const cause = String.raw` Couldn't list the files changed`;
     const history = String.raw` in a record's history: \S`;
 
     expect(read.failures).toStrictEqual([

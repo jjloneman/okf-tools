@@ -24,6 +24,7 @@ import type { CheckSkipped } from "./check-report.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { listFilesHolding, readTextsAt } from "./git-blobs.ts";
+import { hasLeft } from "./record-origin.ts";
 import { readRecordText } from "./repo.ts";
 import { isConcept, readParsed } from "./spec-readers.ts";
 import { normalizeBody } from "./trivial-edit.ts";
@@ -113,7 +114,6 @@ export function readSignedBases(params: {
 
   const texts = readDeparted({
     baseCommit,
-    file: context,
     repoRoot,
     times: [...new Set([...unsettled.values()].flat().map(({ at }) => at))],
   });
@@ -146,25 +146,12 @@ export function readSignedBases(params: {
 
 /**
  * Whether a base record's content left its path: no file is there now, or
- * one with another body, trivial edits aside, or with none of its sign-offs.
- *
- * - The last is the stub `okf mv --stub` leaves for a record with no body,
- *   whose own is empty too, whether or not the stub was signed off since.
- *
- * - A record signed off again where it is counts too, which changes nothing
- *   unless another record holds the sign-off it had.
+ * one that `hasLeft` says no longer holds it.
  *
  * - A file that can't be read counts as gone, so a sign-off it held is still
  *   judged, rather than passed unseen.
  */
-function hasLeft(params: {
-  /**
-   * Any record, for the bundle the file there now is read in.
-   *
-   * @example `readCheckedFile({ … })`
-   */
-  file: CheckedFile;
-
+function hasDeparted(params: {
   /** Its path on the base. @example "kb/a.md" */
   filePath: string;
 
@@ -174,18 +161,13 @@ function hasLeft(params: {
   /** Its text on the base. @example `"---\ntype: Decision\n---\n\nA.\n"` */
   text: string;
 }): boolean {
-  const { file, filePath, repoRoot, text } = params;
+  const { filePath, repoRoot, text } = params;
 
   try {
-    const current = readRecordText({ filePath, repoRoot });
-    const events = readBaseEvents({ file, text: current });
-
-    return (
-      !isSameBody({ base: text, text: current }) ||
-      !readBaseEvents({ file, text }).some((event) =>
-        holdsEvent({ event, events })
-      )
-    );
+    return hasLeft({
+      after: readRecordText({ filePath, repoRoot }),
+      before: text,
+    });
   } catch {
     return true;
   }
@@ -289,16 +271,13 @@ function readDeparted(params: {
   /** The base commit, as a full hash. @example "5e6f7a8b…" */
   baseCommit: string;
 
-  /** Any record, as `hasLeft` takes one. @example `readCheckedFile({ … })` */
-  file: CheckedFile;
-
   /** The repo's root folder. @example "/home/me/repo" */
   repoRoot: string;
 
   /** The sign-offs' times. @example `["2026-10-02T13:30:00Z"]` */
   times: readonly string[];
 }): Outcome<string[]> {
-  const { baseCommit, file, repoRoot, times } = params;
+  const { baseCommit, repoRoot, times } = params;
   const paths = listFilesHolding({
     commit: baseCommit,
     repoRoot,
@@ -325,7 +304,7 @@ function readDeparted(params: {
     isOk: true,
     value: [...texts.value].flatMap(([name, text]) =>
       text !== undefined &&
-      hasLeft({ file, filePath: name.slice(prefix.length), repoRoot, text })
+      hasDeparted({ filePath: name.slice(prefix.length), repoRoot, text })
         ? [text]
         : []
     ),

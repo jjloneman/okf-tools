@@ -1,39 +1,50 @@
 /*
- * The commits that changed each record, followed back across the renames
- * git made with no change, for `restamp-commits.ts` and `sign-off-diff.ts`.
+ * The commits that changed each record, followed back across its moves, for
+ * `restamp-commits.ts` and `sign-off-diff.ts`.
  *
  * - A record's history at its path is followed through each commit that
- *   renamed it there with no change, on to the path it had in that commit's
- *   parent, read from that parent on, so a later file at the old path, or
- *   an earlier one at the new path, is never mixed in.
+ *   moved it there, on to the path it had in that commit's parent, read from
+ *   that parent on, so a later file at the old path, or an earlier one at
+ *   the new path, is never mixed in.
  *
- * - A rename git's index holds, as an uncommitted `git mv` leaves it, or a
+ * - A move is a rename with no change, as `git-renames.ts` pairs one for the
+ *   source rules, or else one `record-arrivals.ts` finds by the record's
+ *   sign-off or the stub at its old path, so an edit in the same commit, or
+ *   a stub, doesn't hide it.
+ *
+ * - A move git's index holds, as an uncommitted `git mv` leaves it, or a
  *   `git add -N` of the new path, is followed to the path it came from in
  *   `HEAD`.
  *
- * - Only an exact rename is followed, as `git-renames.ts` pairs one for the
- *   source rules, so a rename with any change, one in a merge, or one git
- *   wasn't told of counts as before: the commit that added the record.
+ * - A move in a merge, or one git wasn't told of, isn't followed, so the
+ *   commit that added the record counts.
  */
 
 import type { Outcome } from "./outcome.ts";
+import type { RecordOrigin } from "./record-origin.ts";
 
 import {
   type FileCommit,
   listFileCommits,
   type PathChanges,
 } from "./git-history.ts";
-import {
-  type ExactRename,
-  type HeadChanges,
-  listCommitRenames,
-} from "./git-renames.ts";
+import { type HeadChanges, listCommitChanges } from "./git-renames.ts";
+import { type Arrival, readRecordOrigins } from "./record-arrivals.ts";
 
 /** A commit that changed a record, with where the record was. */
 export type LineageCommit = {
   /**
+   * Whether the commit brought the record to its path with a sign-off held
+   * before it, by a record that can't be told, so it isn't where the record
+   * was signed off.
+   *
+   * @example false
+   */
+  isOriginUnclear: boolean;
+
+  /**
    * The record's path in each of the commit's parents, from the repo root:
-   * where git renamed it from with no change, or else its `path`.
+   * where the commit moved it from, or else its `path`.
    *
    * @example "kb/old/a.md"
    */
@@ -68,16 +79,16 @@ type Segment = {
 
 /**
  * List, for each record, the commits that changed it, newest first, across
- * every rename git made of it with no change, each with its path there and
- * in its parents.
+ * every move it made, each with its path there and in its parents.
  *
- * - Each round of renames is read in one `git log --no-walk` for every
- *   record, and each rename found adds one `git log` of the path it came
- *   from.
+ * - Each round of moves is read in one `git log --no-walk` for every
+ *   record, with what `readRecordOrigins` reads, and each move found adds one
+ *   `git log` of the path it came from.
  *
  * - The working tree is read through `readSinceHead`, and only for a record
- *   git's index added, so a record that isn't new to the index reads no
- *   more git.
+ *   with uncommitted changes, which may replace a stub or another record at
+ *   its path, so a clean one reads no more git, and one git doesn't track
+ *   isn't judged.
  *
  * - A record whose lineage git couldn't read, or whose earlier path has a
  *   line break, which `git cat-file --batch` can't name, gets none, so the
@@ -172,56 +183,70 @@ export function readRecordLineages(params: {
 
     return [{ commits: commits.value, lineage, path, record }];
   };
+  const uncommitted: Arrival[] = [];
   let segments: Segment[] = [];
 
   for (const { changes, filePath } of records) {
     const lineage: LineageCommit[] = [];
-    const here = { commits: changes.commits, lineage, path: filePath };
 
     lineages.set(filePath, lineage);
 
-    if (!hasHead || !changes.isAdded) {
-      segments.push({ ...here, record: filePath });
+    if (hasHead && (changes.isAdded || changes.isDirty)) {
+      const sinceHead = readSinceHead();
 
-      continue;
+      if (!sinceHead.isOk) {
+        fail(filePath, sinceHead.reason);
+
+        continue;
+      }
+
+      if (sinceHead.value.changes.touched.has(filePath)) {
+        uncommitted.push({
+          after: undefined,
+          before: sinceHead.value.head,
+          changes: sinceHead.value.changes,
+          filePath,
+        });
+      }
     }
 
-    const sinceHead = readSinceHead();
-
-    if (!sinceHead.isOk) {
-      fail(filePath, sinceHead.reason);
-
-      continue;
-    }
-
-    const { changes: working, head } = sinceHead.value;
-    const rename = working.renames.find(({ to }) => to === filePath);
-
-    segments.push(
-      ...(rename === undefined
-        ? [{ ...here, record: filePath }]
-        : follow({ from: head, lineage, path: rename.from, record: filePath }))
-    );
+    segments.push({
+      commits: changes.commits,
+      lineage,
+      path: filePath,
+      record: filePath,
+    });
   }
 
-  while (segments.length > 0) {
-    const candidates = [
-      ...new Set(
-        segments.flatMap(({ commits }) =>
-          commits
-            .filter(({ parents }) => parents.length === 1)
-            .map(({ hash }) => hash)
-        )
-      ),
-    ];
-    const renames =
-      candidates.length === 0
-        ? { isOk: true as const, value: new Map<string, ExactRename[]>() }
-        : listCommitRenames({ commits: candidates, repoRoot });
+  const staged = findMoves({ arrivals: uncommitted, repoRoot });
 
-    if (!renames.isOk) {
+  segments = segments.flatMap((segment) => {
+    const { lineage, record } = segment;
+    const arrival = uncommitted.find(({ filePath }) => filePath === record);
+
+    if (arrival === undefined) {
+      return [segment];
+    }
+
+    if (!staged.isOk) {
+      fail(record, staged.reason);
+
+      return [];
+    }
+
+    const origin = staged.value.get(toMoveKey(arrival));
+
+    return origin?.kind === "found"
+      ? follow({ from: arrival.before, lineage, path: origin.path, record })
+      : [segment];
+  });
+
+  while (segments.length > 0) {
+    const moves = findCommitMoves({ repoRoot, segments });
+
+    if (!moves.isOk) {
       for (const { record } of segments) {
-        fail(record, renames.reason);
+        fail(record, moves.reason);
       }
 
       break;
@@ -229,17 +254,23 @@ export function readRecordLineages(params: {
 
     segments = segments.flatMap(({ commits, lineage, path, record }) => {
       for (const commit of commits) {
-        const origin = renames.value
-          .get(commit.hash)
-          ?.find(({ to }) => to === path)?.from;
+        const origin = moves.value.get(
+          toMoveKey({ after: commit.hash, filePath: path })
+        );
+        const from = origin?.kind === "found" ? origin.path : undefined;
 
-        lineage.push({ ...commit, parentPath: origin ?? path, path });
+        lineage.push({
+          ...commit,
+          isOriginUnclear: origin?.kind === "unclear",
+          parentPath: from ?? path,
+          path,
+        });
 
-        if (origin !== undefined) {
+        if (from !== undefined) {
           return follow({
             from: `${commit.hash}^`,
             lineage,
-            path: origin,
+            path: from,
             record,
           });
         }
@@ -250,4 +281,106 @@ export function readRecordLineages(params: {
   }
 
   return { failures, lineages };
+}
+
+/**
+ * Find where each commit at some records' paths moved its record from, in
+ * one `git log --no-walk` and what `readRecordOrigins` reads.
+ *
+ * - A merge, which shows no changes of its own, moved nothing.
+ *
+ * @returns each commit's origin of its record, by `toMoveKey`, or why git
+ *   couldn't say.
+ */
+function findCommitMoves(params: {
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+
+  /** The stretches of history to judge. @example `[{ commits: [], … }]` */
+  segments: readonly Segment[];
+}): Outcome<Map<string, RecordOrigin>> {
+  const { repoRoot, segments } = params;
+  const steps = segments.flatMap(({ commits, path }) =>
+    commits.flatMap(({ hash, parents }) => {
+      const [before] = parents;
+
+      return before === undefined || parents.length > 1
+        ? []
+        : [{ after: hash, before, filePath: path }];
+    })
+  );
+
+  if (steps.length === 0) {
+    return { isOk: true, value: new Map() };
+  }
+
+  const listed = listCommitChanges({
+    commits: [...new Set(steps.map(({ after }) => after))],
+    repoRoot,
+  });
+
+  if (!listed.isOk) {
+    return listed;
+  }
+
+  const stepsByKey = new Map(steps.map((step) => [toMoveKey(step), step]));
+
+  return findMoves({
+    arrivals: [...listed.value].flatMap(([after, changes]) =>
+      [...changes.touched].flatMap((filePath) => {
+        const step = stepsByKey.get(toMoveKey({ after, filePath }));
+
+        return step === undefined ? [] : [{ ...step, changes }];
+      })
+    ),
+    repoRoot,
+  });
+}
+
+/**
+ * Find where each change moved the record at a path from: where git paired
+ * it whole, or else where `readRecordOrigins` finds it.
+ *
+ * @returns each origin, by `toMoveKey`, or why git couldn't say.
+ */
+function findMoves(params: {
+  /** The changes to judge. @example `[{ after: "1a2b…", … }]` */
+  arrivals: readonly Arrival[];
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+}): Outcome<Map<string, RecordOrigin>> {
+  const { arrivals, repoRoot } = params;
+  const moves = new Map<string, RecordOrigin>();
+  const unpaired: Arrival[] = [];
+
+  for (const arrival of arrivals) {
+    const { changes, filePath } = arrival;
+    const rename = changes.renames.find(({ to }) => to === filePath);
+
+    if (rename === undefined) {
+      unpaired.push(arrival);
+    } else {
+      moves.set(toMoveKey(arrival), { kind: "found", path: rename.from });
+    }
+  }
+
+  const origins = readRecordOrigins({ arrivals: unpaired, repoRoot });
+
+  if (!origins.isOk) {
+    return origins;
+  }
+
+  for (const { arrival, origin } of origins.value) {
+    moves.set(toMoveKey(arrival), origin);
+  }
+
+  return { isOk: true, value: moves };
+}
+
+/** The key one change's origin of the record at one path is kept by. */
+function toMoveKey(move: Pick<Arrival, "after" | "filePath">): string {
+  const { after, filePath } = move;
+
+  return `${after ?? ""}:${filePath}`;
 }

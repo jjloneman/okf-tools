@@ -7,7 +7,7 @@ import { useTestRepo } from "#test/repo";
 import {
   chainRenames,
   type ExactChanges,
-  listCommitRenames,
+  listCommitChanges,
   listExactChanges,
   listSimilarRenames,
   readHeadCommit,
@@ -313,8 +313,8 @@ describe("readHeadCommit", () => {
   });
 });
 
-describe("listCommitRenames", () => {
-  test("lists each commit's renames with no change, and no other commit", () => {
+describe("listCommitChanges", () => {
+  test("lists what each commit changed, pairing only a rename with no change", () => {
     // Given - a rename with no change, an edit, and a rename with a change
     repo.write("kb/a.md", "a\n");
     repo.write("kb/b.md", "b\n");
@@ -331,29 +331,36 @@ describe("listCommitRenames", () => {
     repo.commitAll("move and change b");
     const changed = repo.git("rev-parse", "HEAD").trim();
 
-    // When - listing the renames of all three
-    const listed = listCommitRenames({
+    // When - listing the changes of all three
+    const listed = listCommitChanges({
       commits: [moved, edited, changed],
       repoRoot: repo.root,
     });
 
-    // Then - only the rename with no change, under its commit
+    // Then - each commit's paths, and only the rename with no change
     expect(listed).toStrictEqual({
       isOk: true,
-      value: new Map([[moved, [{ from: "kb/a.md", to: "kb/c.md" }]]]),
+      value: new Map([
+        [changed, changes({ others: ["kb/b.md", "kb/e.md"] })],
+        [edited, changes({ others: ["kb/b.md"] })],
+        [
+          moved,
+          changes({ others: ["kb/d.md"], renames: [["kb/a.md", "kb/c.md"]] }),
+        ],
+      ]),
     });
   });
 
   test("says why when git can't read a commit", () => {
     // Given/When - a commit git doesn't have
-    const listed = listCommitRenames({
+    const listed = listCommitChanges({
       commits: ["0".repeat(40)],
       repoRoot: repo.root,
     });
 
     // Then - git's reason
     expect(listed.isOk ? undefined : listed.reason).toMatch(
-      /^Couldn't list the files renamed in a record's history: \S/u
+      /^Couldn't list the files changed in a record's history: \S/u
     );
   });
 });

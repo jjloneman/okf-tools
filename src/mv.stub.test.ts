@@ -293,21 +293,12 @@ describe("okf mv --stub", () => {
     }
   );
 
-  /*
-   * A known limitation, until `okf check` follows a record past its stub
-   * (#435): git pairs no rename while the old path holds a file, so the
-   * move's commit reads as the one that signed the record off.
-   */
   test.each([
-    { description: "keeps the notice with no stub", flags: [], isNoted: true },
-    {
-      description: "loses the notice past a committed stub",
-      flags: ["--stub"],
-      isNoted: false,
-    },
+    { description: "with no stub", flags: [] },
+    { description: "past a committed stub", flags: ["--stub"] },
   ])(
-    "$description, of a cited file changed before the move",
-    async ({ flags, isNoted }) => {
+    "keeps the notice of a cited file changed before the move, $description",
+    async ({ flags }) => {
       // Given - a signed-off record whose cited file changed since
       const more = [
         "sources:",
@@ -334,8 +325,8 @@ describe("okf mv --stub", () => {
 
       repo.commitAll("move it");
 
-      // Then - whether the change is still noted
-      await expect(check()).resolves.toStrictEqual(isNoted ? [noted] : []);
+      // Then - the change is still noted
+      await expect(check()).resolves.toStrictEqual([noted]);
     }
   );
 

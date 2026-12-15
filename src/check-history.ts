@@ -7,8 +7,8 @@
  *   once, with the record's own.
  *
  * - Which of a record's commits re-stamped or signed it off is read by
- *   `restamp-commits.ts`, across each rename git made of it with no change,
- *   which `record-lineage.ts` follows.
+ *   `restamp-commits.ts`, across its moves, which `record-lineage.ts`
+ *   follows.
  *
  * - Which cited paths the record's unseen commits changed only in their
  *   layout and where their named imports come from is read by

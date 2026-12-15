@@ -393,13 +393,11 @@ pnpm exec okf diff docs/decisions/package-promise.md
 - **Prints what changed in each record you name since the signer last signed it off:** the diff from the commit that set their `verified.at`, in a record not generated again after it, to the file on disk, uncommitted changes included.
   - That commit may be the one that added the record, as when `okf verify` commits a new record or a branch with a signed record is squash-merged.
   - A merge, or a branch's commits interleaved with it by date, don't hide it, and neither does git's `log.follow` or `log.showSignature`.
-- **A record moved with no change is followed back to its sign-off at its old path**, as `okf check` follows it.
-  - That's a move with `git mv`, or with `okf mv` when the move changes none of its text.
-  - The diff runs from that path, so an edit made before the move still shows.
-  - A move with a change, or one in a merge, isn't followed, so the commit that moved it counts as the sign-off, and the diff starts there.
-  - Nor is an uncommitted `git mv` with an edit on top, so it prints the whole record.
-  - When git can't pair the old path with the new one, such as when it tracks another file at the old path, it says so and prints the whole record.
-  - A record moved with `okf mv --stub` isn't followed either, since the stub is a file at its old path: once the move is committed, that commit counts as the sign-off, and the diff says the record is unchanged.
+- **A moved record is followed back to its sign-off at its old path**, as `okf check` follows it.
+  - That's a move with `git mv` or `okf mv`, committed or not, with an edit in the same commit or a stub left by `okf mv --stub`.
+  - The diff runs from that path, so an edit made before or with the move shows.
+  - When several records could be the one it came from, such as two signed off together that moved in one commit, it prints the whole record.
+  - A move in a merge isn't followed, and neither is a copy whose original was deleted in a later commit. The commit that brought the record there then counts as the sign-off, and the diff starts there.
 - **When no commit shows what was signed, it says so and prints the whole record:**
   - a sign-off made by hand and not committed;
   - or one committed in a record generated again after it, such as a sign-off restored by hand after a regeneration.
@@ -911,9 +909,9 @@ pnpm okf format
     - So a rebase that re-dates a branch's commits isn't noted, and a branch merged after the record's re-stamp is.
     - A commit that re-stamped the record too doesn't count, so a pull request that updates both passes.
   - An edit to the record that does neither, such as to `tags` alone, an `okf format`, or a sign-off taken out with `okf verify --revoke`, doesn't count as having seen the file, and neither does a merge that only took one side's re-stamp.
-    - A commit that added the record counts, unless git renamed it there with no change.
-    - A record moved whole with `git mv`, committed or not, is read across the move, so the move is neither a re-stamp nor a change, and a source change from before it is still noted.
-    - A move with any change counts as the commit that added the record.
+    - A commit that added the record counts, unless it moved it there.
+    - A moved record is read across the move, so the move is neither a re-stamp nor a change, and a source change from before it is still noted. That holds for a move with `git mv` or `okf mv`, committed or not, with an edit in the same commit or a stub at the old path.
+    - A move counts as the commit that added the record when it's in a merge, when the record it came from can't be told, or when the record was never signed off and moved with a change and no stub.
   - While the record's own `generated` differs from `HEAD`'s, or its `verified` holds an entry `HEAD`'s doesn't, both readable, as an uncommitted re-stamp from `okf touch` leaves it, uncommitted changes to the file don't count, and a commit counts only when it's also later than both `generated.at` and the latest sign-off.
     - A record no commit re-stamped or signed off, such as one not committed yet, is judged by that time alone.
     - An uncommitted edit that does neither, such as an `okf format` fix, is judged as its commit will be.
