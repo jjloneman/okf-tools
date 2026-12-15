@@ -73,7 +73,10 @@ export type MaskedRecord =
       /**
        * Each masked field, by its key, in the order it's written.
        *
-       * @example `new Map([["status", { anchor: "title", text: "status: stable" }]])`
+       * @example
+       * ```ts
+       * new Map([["status", { anchor: "title", text: "status: stable" }]])
+       * ```
        */
       stamps: Stamps;
 
@@ -108,14 +111,20 @@ export type RestoreStampsParams = {
   /**
    * The common ancestor's stamps, so a field one side took out stays out.
    *
-   * @example `new Map([["status", { anchor: "title", text: "status: draft" }]])`
+   * @example
+   * ```ts
+   * new Map([["status", { anchor: "title", text: "status: draft" }]])
+   * ```
    */
   base: Stamps;
 
   /**
    * The current side's stamps, whose text wins.
    *
-   * @example `new Map([["status", { anchor: "title", text: "status: stable" }]])`
+   * @example
+   * ```ts
+   * new Map([["status", { anchor: "title", text: "status: stable" }]])
+   * ```
    */
   ours: Stamps;
 
@@ -129,7 +138,10 @@ export type RestoreStampsParams = {
   /**
    * The other side's stamps, for the fields the current side lacks.
    *
-   * @example `new Map([["verified", { anchor: "title", text: "verified: …" }]])`
+   * @example
+   * ```ts
+   * new Map([["verified", { anchor: "title", text: "verified: …" }]])
+   * ```
    */
   theirs: Stamps;
 

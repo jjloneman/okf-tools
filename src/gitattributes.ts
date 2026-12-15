@@ -30,7 +30,8 @@ export type GitattributesProblem =
       /**
        * Why, after the file's name, with no closing period.
        *
-       * @example "has an okf:end marker but no okf:start; fix the markers by hand"
+       * @example
+       * "has an okf:end marker but no okf:start; fix the markers by hand"
        */
       problem: string;
     }

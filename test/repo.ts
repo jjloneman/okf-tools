@@ -304,9 +304,9 @@ export function unwrap<T>(outcome: Outcome<T>): T {
 /**
  * Give each test in the calling file a fresh scratch repo, removed after it.
  *
- * - Call it at the top level of a test file as `const { repo } = useTestRepo()`;
- *   that repo forwards each call to the current test's, so tests keep writing
- *   `repo.write(…)`.
+ * - Call it at the top level of a test file as
+ *   `const { repo } = useTestRepo()`; that repo forwards each call to the
+ *   current test's, so tests keep writing `repo.write(…)`.
  *
  * - Its own `beforeEach` runs before any the file registers later, so those
  *   can already fill the repo.

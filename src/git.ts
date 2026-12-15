@@ -86,7 +86,8 @@ export type GitFailure = {
   /**
    * What git printed to stderr before it failed.
    *
-   * @example "fatal: not a git repository (or any of the parent directories): .git"
+   * @example
+   * "fatal: not a git repository (or any of the parent directories): .git"
    */
   stderr: string | undefined;
 

@@ -40,7 +40,8 @@ export type Verdict =
       /**
        * What's missing, and what to do, as one line.
        *
-       * @example "Needs jjloneman's approval on abc123; found no review. Approve the PR to rerun this check."
+       * @example "Needs jjloneman's approval on abc123; found no review.
+       *   Approve the PR to rerun this check."
        */
       reason: string;
     }

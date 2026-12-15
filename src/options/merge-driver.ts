@@ -17,7 +17,10 @@ export type MergeDriverOptions = {
    * The labels after the conflict markers, from `--base-label`,
    * `--ours-label` and `--theirs-label`.
    *
-   * @example `{ base: "merged common ancestors", ours: "HEAD", theirs: "main" }`
+   * @example
+   * ```ts
+   * { base: "merged common ancestors", ours: "HEAD", theirs: "main" }
+   * ```
    */
   labels: {
     /** The ancestor's label, git's `%S`. @example "merged common ancestors" */

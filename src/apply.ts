@@ -67,7 +67,10 @@ export type ApplyOutcome =
       /**
        * What to tell the person.
        *
-       * @example `"The files are edited on disk but the commit failed:\nhook says no"`
+       * @example
+       * ```ts
+       * "The files are edited on disk but the commit failed:\nhook says no"
+       * ```
        */
       message: string;
     }

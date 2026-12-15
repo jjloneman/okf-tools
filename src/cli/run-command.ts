@@ -75,7 +75,10 @@ export async function runParsedCommand<Options, Context>(params: {
   /**
    * Run the command with its context and options.
    *
-   * @example `({ context, options }) => runTags({ context, format: options.format })`
+   * @example
+   * ```ts
+   * ({ context, options }) => runTags({ context, format: options.format })
+   * ```
    */
   run: (params: {
     /** The context `buildContext` built. @example `{ repoRoot: "/repo", … }` */

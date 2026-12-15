@@ -71,7 +71,10 @@ export type SplitModule = {
    * Each name its named imports bind, with the name imported and the
    * module it comes from.
    *
-   * @example `new Map([["helper", { imported: "helper", specifier: "./b.ts" }]])`
+   * @example
+   * ```ts
+   * new Map([["helper", { imported: "helper", specifier: "./b.ts" }]])
+   * ```
    */
   imports: ReadonlyMap<string, NamedImport>;
 };

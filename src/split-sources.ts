@@ -293,7 +293,10 @@ function judgeRecord(params: {
   /**
    * Trace a group of modules from the record's re-stamp to `HEAD`.
    *
-   * @example `(group) => traceGroup({ group, lastSeen, reader, readSinceHead })`
+   * @example
+   * ```ts
+   * (group) => traceGroup({ group, lastSeen, reader, readSinceHead })
+   * ```
    */
   trace: (group: ReadonlySet<string>) => Outcome<SplitTrace | undefined>;
 }): Outcome<SplitMarks> {

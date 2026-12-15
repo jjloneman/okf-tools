@@ -76,7 +76,10 @@ export type SignedRecords = {
   /**
    * The records it won't sign, and why, in the order asked for.
    *
-   * @example `[{ path: "kb/b.md", reason: "is already signed off by human:jj" }]`
+   * @example
+   * ```ts
+   * [{ path: "kb/b.md", reason: "is already signed off by human:jj" }]
+   * ```
    */
   refused: readonly Refusal[];
 };

@@ -58,7 +58,10 @@ export type GitHubClient = {
   /**
    * Send a JSON body with `POST`, expecting a JSON answer.
    *
-   * @example `client.postJson({ body: { title: "t" }, path: "/repos/a/b/issues" })`
+   * @example
+   * ```ts
+   * client.postJson({ body: { title: "t" }, path: "/repos/a/b/issues" })
+   * ```
    */
   postJson: (params: PostParams) => Promise<Failure | JsonAnswer>;
 };

@@ -124,7 +124,10 @@ export type GitHubClient = {
    * Read a file at a commit or full ref, or `undefined` when nothing is at
    * the path there.
    *
-   * @example `client.readFile({ path: "package.json", ref: "refs/heads/main" })`
+   * @example
+   * ```ts
+   * client.readFile({ path: "package.json", ref: "refs/heads/main" })
+   * ```
    */
   readFile: (file: FileAt) => Promise<Outcome<RepoFile | undefined>>;
 

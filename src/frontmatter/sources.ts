@@ -334,7 +334,18 @@ function findPaths(params: {
  * old path and `WRITABLE_PATH` the new one, each once.
  */
 function listSpellings(params: {
-  /** Where the file went. @example `{ path: "src/a.ts", renamedTo: "src/b.ts", resource: "../src/b.ts" }` */
+  /**
+   * Where the file went.
+   *
+   * @example
+   * ```ts
+   * {
+   *   path: "src/a.ts",
+   *   renamedTo: "src/b.ts",
+   *   resource: "../src/b.ts",
+   * }
+   * ```
+   */
   renamed: SourceRename;
 
   /** The old `resource` as written. @example "../src/a.ts" */

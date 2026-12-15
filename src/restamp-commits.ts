@@ -34,7 +34,10 @@ export type RecordStamps = {
    * Each record's re-stamps and sign-offs, newest first, each with the
    * record's path there, by its path now from the repo root.
    *
-   * @example `new Map([["kb/a.md", [{ hash: "1a2b3c4d…", path: "kb/a.md", … }]]])`
+   * @example
+   * ```ts
+   * new Map([["kb/a.md", [{ hash: "1a2b3c4d…", path: "kb/a.md", … }]]])
+   * ```
    */
   commits: ReadonlyMap<string, readonly StampCommit[]>;
 
@@ -94,7 +97,10 @@ export function listRestampCommits(params: {
    * What git read of each path: its commits, newest first, and whether it
    * has uncommitted changes, by path from the repo root.
    *
-   * @example `new Map([["kb/a.md", { commits: [], isAdded: false, isDirty: true }]])`
+   * @example
+   * ```ts
+   * new Map([["kb/a.md", { commits: [], isAdded: false, isDirty: true }]])
+   * ```
    */
   pathChanges: ReadonlyMap<string, PathChanges>;
 
@@ -112,7 +118,10 @@ export function listRestampCommits(params: {
   /**
    * Why git couldn't say, one line a record.
    *
-   * @example `["Couldn't tell which commits re-stamped or signed off kb/a.md: …"]`
+   * @example
+   * ```ts
+   * ["Couldn't tell which commits re-stamped or signed off kb/a.md: …"]
+   * ```
    */
   failures: string[];
 

@@ -128,9 +128,9 @@ export function findEditProblem(
  *
  * - An `at` that isn't a timestamp as `VerifyRecordParams` describes is
  *   refused, so every sign-off it writes can be dated; it reads as `verified`
- *   since `at` is written with milliseconds when it falls in the same second as a
- *   later `generated.at`, and one still before `generated.at` is refused, since
- *   it would never be current.
+ *   since `at` is written with milliseconds when it falls in the same second
+ *   as a later `generated.at`, and one still before `generated.at` is refused,
+ *   since it would never be current.
  *
  * - A refusal carries a `kind` to switch on, beside its `reason`.
  *

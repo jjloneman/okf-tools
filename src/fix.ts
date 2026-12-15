@@ -61,7 +61,10 @@ export type FixResult = {
   /**
    * Why each file that needed a fix couldn't get one, naming it.
    *
-   * @example `["docs/a.md: `tags` has an anchor or a tag; fix the record by hand"]`
+   * @example
+   * ```ts
+   * ["docs/a.md: `tags` has an anchor or a tag; fix the record by hand"]
+   * ```
    */
   refusals: string[];
 
@@ -69,7 +72,10 @@ export type FixResult = {
    * The files written, records first, then indexes, each by its path from
    * the repo root, with the text written.
    *
-   * @example `[{ filePath: "docs/decisions/a.md", originalText: "…", text: "…" }]`
+   * @example
+   * ```ts
+   * [{ filePath: "docs/decisions/a.md", originalText: "…", text: "…" }]
+   * ```
    */
   written: RecordEdit[];
 };

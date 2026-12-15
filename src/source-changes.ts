@@ -29,7 +29,10 @@ export type SourceChanges = {
    * What changed under each such record, one line per cited file, by the
    * record's path as `toPathKey` spells it.
    *
-   * @example `new Map([["kb/a.md", ["source ../src/a.ts changed in 1b0764c, …"]]])`
+   * @example
+   * ```ts
+   * new Map([["kb/a.md", ["source ../src/a.ts changed in 1b0764c, …"]]])
+   * ```
    */
   changes: ReadonlyMap<string, readonly string[]>;
 

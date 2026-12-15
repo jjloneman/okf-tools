@@ -52,28 +52,40 @@ export type MergeVerifiedParams = {
   /**
    * The common ancestor's record, empty for a file both sides added.
    *
-   * @example `"---\nverified: { by: human:a, at: 2026-10-01T00:00:00Z }\n---\n"`
+   * @example
+   * ```ts
+   * "---\nverified: { by: human:a, at: 2026-10-01T00:00:00Z }\n---\n"
+   * ```
    */
   base: string;
 
   /**
    * The current side's record.
    *
-   * @example `"---\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n---\n"`
+   * @example
+   * ```ts
+   * "---\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n---\n"
+   * ```
    */
   ours: string;
 
   /**
    * The merged record, with one side's `verified` back in place.
    *
-   * @example `"---\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n---\n"`
+   * @example
+   * ```ts
+   * "---\nverified: { by: human:a, at: 2026-10-02T00:00:00Z }\n---\n"
+   * ```
    */
   text: string;
 
   /**
    * The other side's record.
    *
-   * @example `"---\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\n---\n"`
+   * @example
+   * ```ts
+   * "---\nverified: { by: human:b, at: 2026-10-03T00:00:00Z }\n---\n"
+   * ```
    */
   theirs: string;
 };

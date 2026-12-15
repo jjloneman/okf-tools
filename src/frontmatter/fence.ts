@@ -58,8 +58,8 @@ export type FrontmatterBlock = {
  * with no frontmatter and left out unseen.
  *
  * - It's one whose first non-blank line starts with `---`, indented or not:
- *   a blank line before the opening fence, blanks around a fence, a `...` or lone-CR
- *   close, or no close.
+ *   a blank line before the opening fence, blanks around a fence, a `...` or
+ *   lone-CR close, or no close.
  *
  * - A file that opens with a Markdown rule counts too, since it can't be
  *   told from a fence with a typo.

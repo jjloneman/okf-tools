@@ -38,7 +38,10 @@ export type PathChanges = {
   /**
    * The commits that changed the path or anything under it, newest first.
    *
-   * @example `[{ committedAt: 1790000000, hash: "1a2b3c4d…", shortHash: "1a2b3c4" }]`
+   * @example
+   * ```ts
+   * [{ committedAt: 1790000000, hash: "1a2b3c4d…", shortHash: "1a2b3c4" }]
+   * ```
    */
   commits: PathCommit[];
 

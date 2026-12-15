@@ -117,7 +117,10 @@ export function readRecordLineages(params: {
   /**
    * Why git couldn't say, one line a record.
    *
-   * @example `["Couldn't tell which commits re-stamped or signed off kb/a.md: …"]`
+   * @example
+   * ```ts
+   * ["Couldn't tell which commits re-stamped or signed off kb/a.md: …"]
+   * ```
    */
   failures: string[];
 

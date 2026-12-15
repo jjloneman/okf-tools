@@ -82,7 +82,8 @@ export type SpecTextResult =
       /**
        * Why, as one line for the person who asked.
        *
-       * @example "Couldn't read the spec at /pkg/spec/SPEC.md: ENOENT…; reinstall okf-tools."
+       * @example "Couldn't read the spec at /pkg/spec/SPEC.md: ENOENT…;
+       *   reinstall okf-tools."
        */
       reason: string;
     }

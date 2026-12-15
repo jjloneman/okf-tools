@@ -366,8 +366,9 @@ function describeFailure(params: {
 /**
  * Say whether a cited path may be part of a rename with no change: git
  * history has it, as `T008` asks, and it's gone from the working tree, or
- * one of its changes is uncommitted or in an unseen commit, as the path a rename added has, even when an older file
- * had its name before the record's newest re-stamp.
+ * one of its changes is uncommitted or in an unseen commit, as the path a
+ * rename added has, even when an older file had its name before the record's
+ * newest re-stamp.
  */
 function isRenameCandidate(params: {
   /** The record's unseen commits. @example `{ lastSeen, unseen, … }` */
