@@ -37,10 +37,11 @@ sources:
     resource: ../../src/link-definitions.ts
     title: src/link-definitions.ts, the link-definitions-sorted rule and its fix
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
 ---
 
 # What okf check --fix fixes, and how it writes
@@ -97,7 +98,7 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 - **`key-order` is a house rule with an `order` option**, since a fix answers a finding, and a key order is a convention the spec leaves open.
   - Keys it doesn't list, unknown and `x-` keys included, are kept, after the listed ones, never dropped.
   - **Rejected:** keeping unlisted keys where they are and ordering only the listed ones around them. It leaves no single order to check against, and a key added later lands anywhere.
-- **No UTC fix.** #47's plan listed UTC timestamps, but OKF v0.3 defines timestamps only in `generated.at` and `verified[].at`, whose values a fix never changes, and `okf verify --stale-in` already writes `stale_after` in UTC.
+- **No UTC fix.** #47's plan listed UTC timestamps, but OKF v0.3's six timestamp keys (§5) take any RFC 3339 offset, not only UTC: a fix never changes `generated.at` or `verified[].at`, `okf verify --stale-in` already writes `stale_after` in UTC, and `sources[].last_modified` and `usage_window`'s `from` and `to` keep the time their writer gave.
 - **It never changes what `generated` or `verified` say**, so a frontmatter fix never voids a sign-off, and never re-stamps `generated`, as upstream's okf-generate keeps `generated.at` on a format-only fix (#47's comment of 2026-11-25).
   - Since [#401], `trust-quoted`'s fix quotes their `by` and `at`, which the owner settled: a quote is formatting, which §5.2 says keeps `generated.at`, and every reader reads the value as before.
   - `okf status` reads a quoted stamp's time as it read it unquoted, `T007` reads a re-stamp by what a stamp means, so a quoted one isn't one, and `okf merge-driver` reads a record quoted on one side only as the same record (see [How okf merge-driver merges a record's sign-off stamps](merge-driver.md)).

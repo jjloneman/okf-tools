@@ -119,8 +119,9 @@ export type CheckReport = {
 
 /**
  * How much a finding matters: an `error` breaks the bundle's conformance
- * with OKF and fails the run; a `warning` is a value OKF's other sections
- * advise against; `info` needs no fix.
+ * with OKF, or is a near-miss fence or an anchor set twice, and fails the
+ * run; a `warning` is a value OKF calls invalid or advises against, which
+ * still conforms; `info` needs no fix.
  */
 export type CheckSeverity = (typeof CHECK_SEVERITIES)[number];
 

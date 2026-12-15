@@ -31,14 +31,16 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: stable
-generated: { by: "okf-tools/0.6.0", at: "2026-12-14T23:47:45Z" }
+status: draft
+generated: { by: "okf-tools/0.6.0", at: "2026-12-15T00:13:10Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:58:44Z" }
   - { by: "human:jjloneman", at: "2026-12-14T23:21:51Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:12:56Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # How okf mv moves a record and fixes the links to it
@@ -63,8 +65,8 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - As of [#404], it reads where a block starts as CommonMark does, as `okf check`'s trivial-edit reading does, so each link it rewrites keeps the record's sign-off under `T006` (see [How okf check judges whether a sign-off still holds](trust-rules.md)): a link in indented code is code, and a line that only looks like a link reference definition inside a paragraph is text, so it leaves both alone.
     - `okf check`'s `W115` reads them the same way, so it never warns about a link `okf mv` left alone, such as one in indented code or in a fence inside a list item.
   - A path field in a block scalar, or frontmatter with a YAML anchor or alias, refuses the move when it needs a rewrite, as `okf migrate` refuses them.
-- **It refuses a bundle declared before OKF v0.3**, or with no version it can read, since v0.2 read a bare link from the bundle root too, so a link's target can't be told from its text: `okf migrate` rewrites those links first (see [How okf migrate moves a bundle to OKF v0.3](migrate.md)).[^mv]
-  - **Rejected:** reading such a bundle's links through v0.2's fallback, which `okf migrate` already settles once for the whole bundle.
+- **It refuses a bundle declared before OKF v0.3**, or with no version it can read, since a bare link or path field in it may name a file from the bundle root, as v0.2's examples wrote path fields, so its target can't be told from its text: `okf migrate` rewrites those first (see [How okf migrate moves a bundle to OKF v0.3](migrate.md)).[^mv]
+  - **Rejected:** reading such a bundle through §12.1's root fallback, which covers path fields only, never links[^okf-spec], and which `okf migrate` already settles once for the whole bundle.
 - **It syncs the index lines as `okf index` would**, with `syncIndex`, over the texts it plans, so it also rewrites any other line in those indexes that's out of date and adds any record no line lists.[^mv-index]
   - When the record's nearest `index.md` stays the same, its line is rewritten like any other link, in another Unicode form too, keeping its place and the lines indented under it ([#412]).
   - When it changes, the old index's line is left out of the rewrite, and both indexes are synced seeing the old path as gone, in each spelling the disk finds as the record, since macOS finds it by either Unicode form until the move ([#403], [#412]), so the old one drops the line and the new one adds it, rather than listing the record twice.
@@ -75,7 +77,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
   - `okf check`'s `T006` reads a changed link target as a trivial edit, by the same finder `okf mv` rewrites with, so it passes them (see [How okf check judges whether a sign-off still holds](trust-rules.md)); the re-stamp exceptions the shipped rules quote name a trivial edit: formatting, whitespace or link repair.
   - It takes no `--by` or `--draft`, since it writes no `generated` and sets no `status`.
   - As of 2026-11-25, upstream's okf-generate keeps `generated.at` for a move too, which changes how a record is found but not what it says (see [How okf new and okf touch stamp generated](new-and-touch.md)).
-  - Upstream's same rule, as of 2026-12-07, also keeps a short deprecated record at the old path, with `superseded_by` naming the new one. `okf mv` leaves nothing at the old path, since it lists the links from outside the bundles instead, as [#214] scoped them; `okf new` and `okf deprecate` can write such a record.
+  - Upstream's same rule, as of 2026-12-07, also keeps a short deprecated record at the old path, with `superseded_by` naming the new one, as OKF v0.3 §5.4's informative guidance on moving a concept says[^okf-spec]. `okf mv` leaves nothing at the old path, since it lists the links from outside the bundles instead, as [#214] scoped them; `okf new` and `okf deprecate` can write such a record.
   - **Rejected:** re-stamping each record whose text it changes, from the clock and `--by`, with `--draft` to set a `stable` one back to draft, as it did before [#387], when `T006` failed any body change under a sign-off. It sent every record linking to a moved one back for sign-off over a link repair, against §5.2.
   - **Rejected:** keeping `--by` and `--draft` as flags that do nothing, so an older caller's command still runs. A flag that changes nothing reads as if it did, and a usage error names the fix.
 - **It lists each link to the record from outside the bundles**, from the Markdown files git would track outside them and the files `okf.exclude` leaves out, by file and line, and leaves them for the person, as [#214] scoped them out.[^mv]
@@ -107,7 +109,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 
 [^exact-paths]: `src/exact-paths.ts`, `makeSameFileProbe`, the same file by device and inode.
 
-[^mv]: `src/mv.ts`, the command: resolving the move, the plan, the re-stamps, and the writes.
+[^mv]: `src/mv.ts`, the command: resolving the move, the plan, and the writes.
 
 [^mv-index]: `src/mv-index.ts`, the index sync over the planned texts.
 
@@ -115,7 +117,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
 
 [^options-mv]: `src/options/mv.ts`, the flags and the usage.
 
-[^okf-spec]: OKF v0.3 §5.2: "A trivial edit (format, whitespace, link repair) does not change `generated.at`."
+[^okf-spec]: OKF v0.3 §5.2: "A trivial edit (format, whitespace, link repair) does not change `generated.at`." §5.4's informative note on moving a concept: keep a short deprecated concept at the old path, with `superseded_by` set to the new one. §6.2 and §12.1: the root fallback, for path fields only, in a bundle that declares 0.2 or earlier, or no version.
 
 [#63]: https://github.com/jjloneman/okf-tools/issues/63
 [#214]: https://github.com/jjloneman/okf-tools/issues/214

@@ -34,11 +34,12 @@ sources:
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T19:50:08Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:59:39Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
 ---
 
 # Which actors can sign a record
@@ -51,7 +52,7 @@ As of 2026-12-13, from `src/actor.ts`[^actor] and `src/config.ts`[^config]:
 
 - **Who signs** comes from `--by <actor>`, else `okf.verifiedBy` in `package.json`. With neither, the run stops with exit `1` and an error naming the `package.json` it read; there's no default actor.
 - **Each actor `okf.signers` maps a GitHub login to** must be one too, or the config can't be read (see [How a record is signed off from GitHub](sign-off-from-github.md)).
-- **`--by` on `okf touch`, `okf new`, `okf mv` and `okf deprecate`**, which names who wrote `generated`, follows the same rule.
+- **`--by` on `okf touch`, `okf new` and `okf deprecate`**, which names who wrote `generated`, follows the same rule.
 - **An actor is one of §7's two forms**[^okf-spec]:
   - `<producer>/<version>`, such as `claude-code/2.1.316`, with a producer holding no whitespace, `:` or `/`;
   - `<scheme>:<id>`, such as `human:jjloneman` or `process:nightly job`, with a scheme that starts with a letter and holds no whitespace, `:` or `/`.

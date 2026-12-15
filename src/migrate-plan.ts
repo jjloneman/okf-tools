@@ -175,7 +175,7 @@ export type PlannedFile = {
   text: string;
 };
 
-/** The v0.1 `# Citations` heading, which v0.3 no longer reads. */
+/** The v0.1 `# Citations` heading, which a 0.3 bundle gets no fallback for. */
 const CITATIONS_HEADING = /^ {0,3}#[\t ]+Citations[\t ]*#*[\t ]*$/mu;
 
 /** The version a bundle that declares none is read as. */
@@ -320,7 +320,7 @@ function planRecord(
     note({
       level: "check",
       message:
-        "has a v0.1 `timestamp`, which v0.3 no longer reads; move it into `generated` by hand",
+        "has a v0.1 `timestamp`, which readers stop falling back to once the bundle declares 0.3 (§12.1); move it into `generated` by hand",
     });
   }
 
@@ -331,7 +331,7 @@ function planRecord(
     note({
       level: "check",
       message:
-        "has a v0.1 `# Citations` list, which v0.3 no longer reads; move it into `sources` by hand",
+        "has a v0.1 `# Citations` list, which readers stop falling back to once the bundle declares 0.3 (§12.1); move it into `sources` by hand",
     });
   }
 

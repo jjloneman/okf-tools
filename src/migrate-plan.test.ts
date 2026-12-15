@@ -104,13 +104,13 @@ describe("planBundle, on pass C fixes", () => {
   });
 });
 
-describe("planBundle, on what v0.3 no longer reads", () => {
+describe("planBundle, on v0.1 keys a 0.3 bundle gets no fallback for", () => {
   test.each([
     {
       description: "a v0.1 timestamp without generated",
       frontmatter: ["timestamp: 2026-01-01T00:00:00Z"],
       notes: [
-        "has a v0.1 `timestamp`, which v0.3 no longer reads; move it into `generated` by hand",
+        "has a v0.1 `timestamp`, which readers stop falling back to once the bundle declares 0.3 (§12.1); move it into `generated` by hand",
       ],
     },
     {
@@ -118,7 +118,7 @@ describe("planBundle, on what v0.3 no longer reads", () => {
       description: "a v0.1 citations list without sources",
       frontmatter: ["type: Decision"],
       notes: [
-        "has a v0.1 `# Citations` list, which v0.3 no longer reads; move it into `sources` by hand",
+        "has a v0.1 `# Citations` list, which readers stop falling back to once the bundle declares 0.3 (§12.1); move it into `sources` by hand",
       ],
     },
     {
@@ -173,7 +173,7 @@ describe("planBundle, on what v0.3 no longer reads", () => {
         filePath: "docs/kb/a.md",
         level: "check",
         message:
-          "has a v0.1 `timestamp`, which v0.3 no longer reads; move it into `generated` by hand",
+          "has a v0.1 `timestamp`, which readers stop falling back to once the bundle declares 0.3 (§12.1); move it into `generated` by hand",
       },
     ]);
   });

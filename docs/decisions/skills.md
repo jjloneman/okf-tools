@@ -26,8 +26,10 @@ sources:
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T21:32:44Z" }
-verified: { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
 ---
 
 # Which skills okf-tools ships, and how okf init installs them
@@ -45,7 +47,7 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
   - **`okf-architecture`** creates, updates, or audits a `type: Architecture` record written from the code it lists in `sources`, from a fixed outline, with every claim footnoted to a source. Each version of the record names the commit it was written from, and an update rewrites only the sections whose cited sources changed since that commit; an audit reports one verdict per claim and edits nothing.
 - **The record skill narrows to what okf-tools owns, and points at upstream's `okf-generate` skill for what goes in a record.** okf-generate, which OKF v0.3 ships, already covers sources, footnotes, types, links, and index and log files, so restating it would drift.
   - **Rejected:** a record skill that restates the content rules.
-  - Where the two differ, okf-record wins in a repo that uses okf-tools. **okf-generate records a `human:<id>` verification once the person confirms the content; okf-tools never writes `verified`**, and neither does any of its skills: the person signs off with `okf verify`, or an agent runs `okf verify --yes` only when asked, naming the records.
+  - Where the two differ, okf-record wins in a repo that uses okf-tools. **okf-generate records a `human:<id>` verification once the person confirms the content; no okf-tools skill writes `verified`**, and only `okf verify` signs a record off: the person signs off with `okf verify`, or an agent runs `okf verify --yes` only when asked, naming the records.
   - okf-generate's examples write `tags` as a one-line list; okf-record says to write a block list, per [How a record's tags are laid out](tags-layout.md).
   - okf-record also says to cite in `sources` each repo file a record was written from, since that's what lets `okf check`'s source rules warn when the code moves after a sign-off (issue #133). The record rules in `src/guide.ts`[^guide] say it too, so a repo that reads `okf guide` or the agent block without the skill learns it (issue #135).
 - **No skill writes a timestamp or tells an agent how to type one.** A new record comes from `okf new` and an edited one is re-stamped by `okf touch`, per [How okf new and okf touch stamp generated](new-and-touch.md).
