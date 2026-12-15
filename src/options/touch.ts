@@ -58,7 +58,8 @@ When only a file a record cites changed, don't re-stamp it: okf verify
 signs it off again.
 
 options:
-  --by <producer>  who edited it, as \`<producer>/<version>\`
+  --by <producer>  who edited it: \`<producer>/<version>\` for a tool or an
+                   agent, or \`human:<id>\` for a person
   --draft          set a \`stable\` record back to \`status: draft\`
   --dry-run        print each edit as a diff, and write nothing
   --bundle <dir>   a bundle directory the records are in; repeat for more

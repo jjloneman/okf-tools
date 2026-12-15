@@ -625,13 +625,14 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
 - **Neither adds or changes `verified`, and neither commits.**
 - **With `--dry-run`, each prints what it would write as a diff, and writes nothing**, after the same checks, so it fails where a real run would.
   - `okf new` prints the record as a new file, and its index's edit.
-- **`--by` must be an actor**, such as `claude-code/2.1.316`.
+- **`--by` must be an actor**: `<producer>/<version>` for a tool or an agent, such as `claude-code/2.1.316`, or `human:<id>` for a person, such as `human:jjloneman`.
   - It names who wrote the record, not who signs it off.
+  - A record its own writer signs off gets a warning from `okf check` (`T005`), a person's included.
 - Exit codes: `0` worked, `1` failed.
 
 | Flag                   | Does                                                                   |
 | ---------------------- | ---------------------------------------------------------------------- |
-| `--by <producer>`      | Who wrote or edited the record. Required.                              |
+| `--by <producer>`      | Who wrote or edited the record, an actor. Required.                    |
 | `--type <type>`        | `okf new`: the record's `type`. Required.                              |
 | `--title <title>`      | `okf new`: its `title`.                                                |
 | `--description <text>` | `okf new`: its `description`.                                          |
@@ -668,7 +669,7 @@ pnpm okf deprecate docs/decisions/caching.md --by claude-code/2.1.316 \
 
 | Flag                       | Does                                                                   |
 | -------------------------- | ---------------------------------------------------------------------- |
-| `--by <producer>`          | Who deprecated the record, an actor. Required.                         |
+| `--by <producer>`          | Who deprecated it, an actor, as for `okf touch`. Required.             |
 | `--superseded-by <record>` | The record that replaces it, in the same bundle.                       |
 | `--dry-run`                | Print each edit as a diff, and write nothing.                          |
 | `--bundle <dir>`           | A bundle the records are in, relative to where you run it; repeatable. |

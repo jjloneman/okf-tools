@@ -88,6 +88,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - **Neither takes a time**: there is no `--at`, since a typed time is the mistake they exist to stop.
 - **Neither adds or changes `verified`, and neither commits**, since signing off stays the person's call (see [Who verifies a record](who-verifies.md)).
 - **`--by` is required and must be an actor**, as `okf.verifiedBy` must; it names the producer, so it never falls back to `okf.verifiedBy`.
+  - `--help` names both forms, as of 2026-12-15 ([#474]): `<producer>/<version>` for a tool or an agent, and `human:<id>` for a person, since §7 says producers "MUST use `human:` for content that a person wrote or confirmed"[^okf-spec].[^options-touch]
 - **The agent rules point at both commands** in place of telling an agent to stamp `generated` itself.
 - **A change to `tags` alone isn't re-stamped:** the agent rules and the `okf-record` skill say to skip `okf touch` for it, keeping `generated` and `status`, so a signed-off record stays signed off.
   - Any other change in the same edit, to the body or another field, is re-stamped as before, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change, or an entry that follows a module split.
