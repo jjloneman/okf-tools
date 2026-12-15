@@ -31,7 +31,7 @@
     "@jjloneman/jj-kit-eslint-config": "0.4.0",
     "@jjloneman/jj-kit-git-hooks": "0.1.2",
     "@jjloneman/jj-kit-prettier-config": "0.1.2",
-    "@jjloneman/jj-kit-readme-badges": "0.1.0",
+    "@jjloneman/jj-kit-readme-badges": "0.2.0",
     "@jjloneman/jj-kit-tsconfig": "0.1.2",
     "@types/luxon": "3.7.6",
     "@types/node": "22.20.5",
@@ -79,7 +79,19 @@
   "jj-kit": {
     "badges": {
       "coverage": 100,
-      "pnpm": true
+      "custom": [
+        {
+          "alt": "OKF version okf-tools follows",
+          "image": "https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fspec%2Fupstream.json&search=%22version%22%3A%20%22%28%5B%5E%22%5D%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20OKF",
+          "label": "📚 OKF",
+          "link": "https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md"
+        }
+      ],
+      "okf": "docs/decisions/index.md",
+      "okfLabel": "📚 decisions",
+      "pnpm": true,
+      "scorecard": true,
+      "typescript": true
     }
   },
   "keywords": [

@@ -4,23 +4,22 @@
 
 [![CI status on main](https://img.shields.io/github/actions/workflow/status/jjloneman/okf-tools/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/jjloneman/okf-tools/actions/workflows/ci.yml?query=branch%3Amain)
 [![Test coverage, enforced at 100%](https://img.shields.io/badge/coverage-100%25-brightgreen?logo=vitest&logoColor=white)](https://github.com/jjloneman/okf-tools/actions/workflows/ci.yml?query=branch%3Amain)
+[![Design decisions in OKF](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fdocs%2Fdecisions%2Findex.md&search=okf_version%3A%20%22%28.%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20decisions)](https://github.com/jjloneman/okf-tools/blob/main/docs/decisions/index.md)
 [![npm downloads per month](https://img.shields.io/npm/dm/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
 [![Source on GitHub](https://img.shields.io/badge/GitHub-jjloneman%2Fokf--tools-181717?logo=github&logoColor=white)](https://github.com/jjloneman/okf-tools)
 [![Last published](https://img.shields.io/npm/last-update/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
 [![License](https://img.shields.io/npm/l/@jjloneman/okf-tools?logo=opensourceinitiative&logoColor=white)](https://github.com/jjloneman/okf-tools/blob/main/LICENSE)
 [![Node.js engine range](https://img.shields.io/node/v/@jjloneman/okf-tools?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![npm version](https://img.shields.io/npm/v/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
+[![OKF version okf-tools follows](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fspec%2Fupstream.json&search=%22version%22%3A%20%22%28%5B%5E%22%5D%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20OKF)](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/jjloneman/okf-tools?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/jjloneman/okf-tools)
 [![pnpm version okf-tools uses](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fpackage.json&search=%22packageManager%22%3A%20%22pnpm%40%28%5B0-9%5D%2B%5C.%5B0-9%5D%2B%5C.%5B0-9%5D%2B%29&replace=%241&label=pnpm&color=F69220&logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![Provenance signed](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fregistry.npmjs.org%2F%40jjloneman%2Fokf-tools%2Flatest&search=%22predicateType%22%3A%22https%3A%2F%2Fslsa%5C.dev%2Fprovenance%2Fv%5B0-9%5D%2B%22&replace=signed&label=provenance&color=brightgreen&logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
 [![Types bundled](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fregistry.npmjs.org%2F%40jjloneman%2Fokf-tools%2Flatest&search=%22types%22%3A%22%5B%5E%22%5D%2B%5C.d%5C.%5Bcm%5D%3Fts%22&replace=bundled&label=types&logo=typescript&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
+[![TypeScript version okf-tools uses](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fpackage.json&search=%22typescript%22%3A%20%22%28%5B0-9%5D%2B%5C.%5B0-9%5D%2B%5C.%5B0-9%5D%2B%29%22&replace=%241&label=TypeScript&color=3178C6&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Unpacked size](https://img.shields.io/npm/unpacked-size/@jjloneman/okf-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@jjloneman/okf-tools)
 
 <!-- jj-kit-badges:end -->
-
-[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/jjloneman/okf-tools?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/jjloneman/okf-tools)
-[![OKF version okf-tools follows](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fspec%2Fupstream.json&search=%22version%22%3A%20%22%28%5B%5E%22%5D%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20OKF)](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)
-[![Design decisions in OKF](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fdocs%2Fdecisions%2Findex.md&search=okf_version%3A%20%22%28.%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20decisions)](https://github.com/jjloneman/okf-tools/blob/main/docs/decisions/index.md)
-[![TypeScript version okf-tools uses](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fokf-tools%2Fmain%2Fpackage.json&search=%22typescript%22%3A%20%22%28%5B0-9%5D%2B%5C.%5B0-9%5D%2B%5C.%5B0-9%5D%2B%29%22&replace=%241&label=TypeScript&color=3178C6&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
 <p align="center">
   <img src="assets/social-preview.png" alt="okf-tools: tools for Open Knowledge Format bundles" width="640">
