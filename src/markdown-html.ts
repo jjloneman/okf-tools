@@ -52,11 +52,11 @@ const HTML_STARTS: readonly (readonly [HtmlKind, RegExp])[] = [
  * What ends each kind of HTML block, on the line that holds it; a kind with
  * none ends at a blank line.
  */
-const HTML_ENDS: Readonly<Partial<Record<HtmlKind, RegExp>>> = {
-  cdata: /\]\]>/u,
-  comment: /-->/u,
-  declaration: />/u,
-  instruction: /\?>/u,
+const HTML_ENDS: Readonly<Partial<Record<HtmlKind, RegExp | string>>> = {
+  cdata: "]]>",
+  comment: "-->",
+  declaration: ">",
+  instruction: "?>",
   raw: new RegExp(`</(?:${RAW_TAGS})>`, "iu"),
 };
 
@@ -95,7 +95,12 @@ export function endsHtmlBlock(params: {
    */
   rest: string;
 }): boolean {
-  return HTML_ENDS[params.kind]?.test(params.rest) === true;
+  const { kind, rest } = params;
+  const end = HTML_ENDS[kind];
+
+  return typeof end === "string"
+    ? rest.includes(end)
+    : end?.test(rest) === true;
 }
 
 /**
