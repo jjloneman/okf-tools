@@ -571,6 +571,7 @@ describe("markSplitSources", () => {
       lastSeen: { hash, path: "kb/a.md", shortHash: "0000000" },
       renamedPaths: new Map(),
       restamps: [hash],
+      splitOrigins: new Map(),
       splitPaths: new Set(),
       splitTargets: new Map(),
       unseen: new Set([hash]),
@@ -591,7 +592,7 @@ describe("markSplitSources", () => {
       expect.stringMatching(/^Couldn't tell which sources of kb\/a\.md were /u),
     ]);
 
-    expect(failures[0]).toMatch(/; T007 and T008 report them as before\.$/u);
+    expect(failures[0]).toMatch(/; T006 to T008 judge them as before\.$/u);
     expect(unseen.get("kb/a.md")).toBe(commits);
   });
 });

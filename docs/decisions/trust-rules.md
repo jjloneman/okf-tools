@@ -32,6 +32,9 @@ sources:
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
+  - id: footnote-follow
+    resource: ../../src/footnote-follow.ts
+    title: src/footnote-follow.ts, whether a body's footnotes only follow their sources
   - id: frontmatter-read
     resource: ../../src/frontmatter/read.ts
     title: src/frontmatter/read.ts, getTrustTier, isCurrentVerification and isStandingSignOff
@@ -225,7 +228,16 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - as of [#439], a definition's target or title is never read from a line that starts a block of its own, so `[a]:` before `> b.md` is text, and one on the line after its label is read by `W115`, `okf format`, `okf mv` and `okf migrate` alike, through `findReferences`[^spec-readers].
       - **Known limitation:** an HTML block that starts with `<?`, `<!X` or `<![CDATA[` isn't read as one, one that starts with `<pre>`, `<script>`, `<style>` or `<textarea>` ends at a blank line, not its closing tag, and a fence line ends one that starts with a tag; a definition right above a one-column table's `| - |` row is read as one, where GFM reads a table.
       - **Known limitation:** a link reference definition after a `>` or a list marker, or indented four or more columns, as inside a list item whose content starts there, such as `-   Item` at `tabWidth: 4`, isn't read as one, by `W115` and `okf mv` alike, so neither checks nor rewrites its target.
-    - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
+    - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote that doesn't only follow its source, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
+    - **A footnote that only follows its source is link repair too**, as of 2026-12-15, as [#436] asked: OKF v0.3 §5.1 calls the label "the join key into `sources`"[^okf-spec], so one that follows the code to the entry that cites it now repairs that join. Each such edit is undone, then the two bodies compared as above, so anything else still counts.[^footnote-follow]
+      - It follows a source only where `T007` and `T008`, below, already say the code is the same: to the path git renamed the file to, or to a module a split moved its declarations to.
+      - A claim's label may become the new entry's only when every claim that used the old label moves with it. Nothing says which claim of a shared label rests on the code that moved, so moving one of them counts.
+      - A definition may change only in the path it names whole, as `okf format` rewrites a `title` (see [What okf check --fix fixes, and how it writes](fixes.md)). One added for the new label must be the old label's, with only that path rewritten, and the old one may then go.
+      - **Known limitation:** a definition that names a file at the repo's root alone, such as `LICENSE`, can't follow a rename, since its name could be a word of prose.
+      - **Known limitation:** it needs the history `T007` reads, so it counts as before in a history with a merge, while a split, or a module's rename with its imports changed, is uncommitted, and for a record that swapped paths with another since.
+      - **Rejected:** any `sources` id, as a link pointed at any file passes. A claim could then move to a source that never held its code, under a sign-off that read another.
+      - **Rejected:** a new definition that repeats its entry's `title`, though 294 of the 354 in this repo's two bundles did on 2026-12-15, code spans and a final period aside. The words would be new to the sign-off, and a pull request's diff would be the only place a person saw them.
+      - **Rejected:** ignoring definitions, since a consumer doesn't "parse the footnote text" (§5.1)[^okf-spec]. A person reads it, and some hold claims of their own.
     - Tried on 2026-12-14 against every record in this repo's two bundles: Prettier's re-wrap at 40 and 20 columns with `proseWrap: "always"`, and at 80 with `proseWrap: "never"`, all read as trivial, and so did a set of bodies holding indented code in lists, tabs, nested items and definitions inside paragraphs. Tried on 2026-12-14 after [#415]: at `tabWidth: 4`, Prettier's re-indent of `tags-layout.md`, with a fence inside a list item, reads as trivial with `embeddedLanguageFormatting: "off"`; with `"auto"`, Prettier also re-indents the YAML inside the fence, which changes the code and so reads as a change. Tried on 2026-12-13: `*` bullets and `__` strong rewritten by Prettier, and `+` bullets with CRLF line endings, all read as trivial.
     - **Known limitation:** a link target pointed at another file reads as a repair, since the check can't tell the two apart without resolving both.
     - **Rejected, in [#404]:** keeping `okf mv`'s rewrite of a definition-shaped line inside a paragraph and dropping its target as link repair. A re-wrap that moves a line such as `[#92]: no` to a line's start would then drop `no` on one side only, and CommonMark reads such a line as text, not a link.
@@ -373,8 +385,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - A group joins the modules a declaration moved between. When a declaration left every module the record cites, each module changed since the re-stamp or sign-off is searched for it, since nothing the record cites need import the new one.[^split-groups]
     - For any other split module, `T007` names the modules its declarations went to that the record doesn't cite yet, and `T008` names them all when the split deleted it, each from the repo root.[^source-rules][^source-messages]
     - A probe on 2026-12-14 put a fabricated record before each of [#407]'s and [#410]'s splits, then pointed its source at one new module, or at every one: none was noted, where each was before.
-    - **Known limitation:** a claim pointed at the wrong module of the same split keeps its sign-off, and so does one about a header comment the split changed, since headers aren't compared. `T007` works at file level, and the pull request's diff shows a reviewer the new path.
-    - **Known limitation:** a footnote moved to a new entry, or its definition reworded to name the new module, is still a body change, which `T006` fails until the record is re-stamped; [#436] is to settle that.
+    - **Known limitation:** a claim pointed at the wrong module of the same split keeps its sign-off, its footnote moved or not, and so does one about a header comment the split changed, since headers aren't compared. `T007` works at file level, and the pull request's diff shows a reviewer the new path.
     - **Known limitation:** it counts as before in a history with a merge and under an uncommitted re-stamp, as a rename does, and for a module that has uncommitted changes, holds a moved declaration the split also edited, or whose code went to a module with uncommitted changes or anything but whole declarations.
     - **Rejected:** judging the declarations each footnoted claim names. None of the seven claims the two splits' records footnote names a declaration, so it would find nothing to judge.
     - **Rejected:** counting any module of the group as seen. A module that already held code can join one, so code the record never read would count as read.
@@ -469,7 +480,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#434] — `T006` judging a body against the base record its sign-off came from, wherever it was, so a record moved and edited fails and a swap of two records signed off together passes, and why a record still at its path doesn't count.
 - [#390] — `okf mv --stub`, whose stub counts as the record having left its path, and hides its history before the move.
 - [#435] — following a record's history past a stub.
-- [#436] — the footnote side of following a split, which `T006` still fails.
+- [#436] — a footnote that follows its source through a split or a rename, read by `T006` as link repair.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
@@ -490,6 +501,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^moved-code]: `src/moved-code.ts`, whether a moved name's new module is its old module moved whole.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
+
+[^footnote-follow]: `src/footnote-follow.ts`, whether a body's footnotes only follow their sources.
 
 [^frontmatter-read]: `src/frontmatter/read.ts`, `getTrustTier`, `isCurrentVerification` and `isStandingSignOff`.
 

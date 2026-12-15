@@ -307,6 +307,16 @@ export type UnseenCommits = {
   restamps: readonly string[];
 
   /**
+   * The modules, from the repo root, that the record cited at its newest
+   * re-stamp or sign-off and that each module in `splitPaths`, keyed by
+   * `toPathKey`, now holds a declaration of, unchanged, so `T006` lets a
+   * footnote follow its claim's code there.
+   *
+   * @example `new Map([["src/b.ts", ["src/a.ts"]]])`
+   */
+  splitOrigins: ReadonlyMap<string, readonly string[]>;
+
+  /**
    * The cited modules, from the repo root, that a split moved code into or
    * out of since the record's newest re-stamp or sign-off, leaving the
    * record citing only code it cited then, so `T007` doesn't report them.

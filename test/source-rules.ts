@@ -192,6 +192,7 @@ export function findHits(params: {
                           lastSeen,
                           renamedPaths: new Map(Object.entries(renamedPaths)),
                           restamps: [],
+                          splitOrigins: new Map(),
                           splitPaths: new Set(splitPaths),
                           splitTargets: new Map(Object.entries(splitTargets)),
                           unseen: new Set(unseen),

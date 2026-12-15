@@ -22,6 +22,7 @@
  */
 
 import type { CheckRule, RuleHit } from "./check-engine.ts";
+import type { SourceRename } from "./path-spellings.ts";
 
 import {
   type CheckedFile,
@@ -32,10 +33,7 @@ import { readCitedSources, writeSourceResource } from "./cited-sources.ts";
 import { splitFrontmatter } from "./frontmatter/fence.ts";
 import { isGeneratedAhead, isVerifiedAhead } from "./frontmatter/read.ts";
 import { parseFrontmatter, toSeconds } from "./frontmatter/shared.ts";
-import {
-  citeRenamedSources,
-  type SourceRename,
-} from "./frontmatter/sources.ts";
+import { citeRenamedSources } from "./frontmatter/sources.ts";
 import { readTime } from "./frontmatter/timestamps.ts";
 import { readTimestamp } from "./frontmatter/values.ts";
 import { toPathKey } from "./git.ts";
@@ -108,12 +106,12 @@ export type RecordStamp = {
  * for `T008` and its fix; one no `resource` can name is left out.
  */
 export function listRenamedSources(
-  file: CheckedFile
+  parsed: ParsedFile
 ): Map<string, SourceRename> {
-  const parsed = readParsed(file);
+  const { file } = parsed;
 
   return mapRenames(
-    (parsed === undefined ? [] : readCitedSources(parsed)).map((source) => ({
+    readCitedSources(parsed).map((source) => ({
       ...source,
       renamed: readRenamedSource({ file, ...source }),
     }))

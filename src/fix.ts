@@ -23,9 +23,10 @@
  *
  * - A `sources` path gone since git renamed it with no change, which `T008`
  *   reports, is pointed at the new path by `citeRenamedSources`, in its
- *   `resource` and wherever its `title` names the old path whole, before
- *   the house rules' frontmatter fixes; it edits neither `generated` nor
- *   `status`, as the re-stamp exceptions allow.
+ *   `resource` and wherever its `title` names the old path whole, and by
+ *   `citeRenamedFootnotes` in its footnote's definition, before the house
+ *   rules' frontmatter fixes; neither edits `generated` or `status`, as the
+ *   re-stamp exceptions allow.
  *
  * - An index's fix writes the index the finding judged whole, as `okf index`
  *   would, so its other stale lines and its tag index are synced too.
@@ -43,6 +44,7 @@ import type { Outcome } from "./outcome.ts";
 import type { RecordEdit } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { citeRenamedFootnotes } from "./footnote-follow.ts";
 import { quoteRecord } from "./frontmatter/format-quotes.ts";
 import { formatRecord } from "./frontmatter/format.ts";
 import { citeRenamedSources } from "./frontmatter/sources.ts";
@@ -55,6 +57,7 @@ import { findLinkedPath } from "./repo-paths.ts";
 import { writeRecords } from "./repo-write.ts";
 import { isRecordUnchanged } from "./repo.ts";
 import { listRenamedSources } from "./source-rules.ts";
+import { readParsed } from "./spec-readers.ts";
 
 /** What the fixes did: the files written, and the ones that couldn't be. */
 export type FixResult = {
@@ -387,13 +390,15 @@ function planRecordFixes(params: {
       }
     }
 
-    if (rules.has("source-gone")) {
-      const renames = listRenamedSources(file);
+    const parsed = rules.has("source-gone") ? readParsed(file) : undefined;
+
+    if (parsed !== undefined) {
+      const renames = listRenamedSources(parsed);
       const cited =
         renames.size === 0 ? undefined : citeRenamedSources({ renames, text });
 
       if (cited?.isOk === true) {
-        text = cited.text;
+        text = citeRenamedFootnotes({ parsed, renames, text: cited.text });
       } else if (cited !== undefined) {
         refusals.push(`${filePath}: ${cited.reason}`);
       }

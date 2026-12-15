@@ -360,7 +360,7 @@ function describeFailure(params: {
 }): string {
   const { filePath, reason } = params;
 
-  return `Couldn't tell which sources of ${filePath} were renamed: ${reason}; T007 and T008 report them as before.`;
+  return `Couldn't tell which sources of ${filePath} were renamed: ${reason}; T006 to T008 judge them as before.`;
 }
 
 /**

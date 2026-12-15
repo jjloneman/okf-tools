@@ -24,6 +24,7 @@ import {
   readNodeLine,
 } from "./check-file.ts";
 import { nameSources, readCitedSources } from "./cited-sources.ts";
+import { isFootnoteFollow } from "./footnote-follow.ts";
 import {
   isGeneratedAhead,
   isHeldSignOff,
@@ -189,15 +190,7 @@ export function readBaseEvents(params: {
   /** The base copy's text. @example `"---\ntype: Decision\n---\n"` */
   text: string;
 }): TrustEvent[] {
-  const { file, text } = params;
-  const base = readParsed(
-    readCheckedFile({
-      bundleDir: file.bundleDir,
-      doesExist: file.doesExist,
-      filePath: file.filePath,
-      text,
-    })
-  );
+  const base = readBase(params);
 
   return base === undefined ? [] : readEvents(base).flatMap(readTrustEvent);
 }
@@ -363,6 +356,9 @@ function checkSelfVerified(file: CheckedFile): RuleHit[] {
  * - A trivial edit, formatting, whitespace or link repair, isn't a change,
  *   since OKF v0.3 §5.2 keeps `generated.at` for one, by `isTrivialEdit`.
  *
+ * - A footnote that only follows its source to where `T007` and `T008` say
+ *   the same code is now is link repair too, by `footnote-follow.ts`.
+ *
  * - A sign-off made on the branch came after the change, so it covers it.
  *
  * - Whether `generated.at` changed doesn't matter, only whether the old
@@ -378,7 +374,8 @@ function checkUnstampedChange(file: CheckedFile): RuleHit[] {
 
     if (
       baseText === undefined ||
-      isSameBody({ base: baseText, text: file.text })
+      isSameBody({ base: baseText, text: file.text }) ||
+      isFollowingSources({ baseText, parsed })
     ) {
       return [];
     }
@@ -484,6 +481,54 @@ function describeTextChange(parsed: ParsedFile): TextChange {
     clause: `${same} ${named} changed on this branch, so check the record still holds against ${pronoun}`,
     sources,
   };
+}
+
+/**
+ * Say whether a record's body differs from its base copy's only by trivial
+ * edits and by footnotes that follow their sources; never when git couldn't
+ * say where the sources' code went.
+ */
+function isFollowingSources(params: {
+  /** The base copy's text. @example `"---\ntype: Decision\n---\n"` */
+  baseText: string;
+
+  /** The record. @example `readParsed(file)` */
+  parsed: ParsedFile;
+}): boolean {
+  const { baseText, parsed } = params;
+  const { file } = parsed;
+  const base = readBase({ file, text: baseText });
+  const commits = file.readUnseenCommits(file.filePath);
+
+  return (
+    base !== undefined &&
+    commits !== undefined &&
+    isFootnoteFollow({
+      after: { body: readBody(file.text), parsed },
+      before: { body: readBody(baseText), parsed: base },
+      commits,
+    })
+  );
+}
+
+/** Read a base copy of a record at its path, or `undefined` when broken. */
+function readBase(params: {
+  /** The record. @example `readCheckedFile({ … })` */
+  file: CheckedFile;
+
+  /** The base copy's text. @example `"---\ntype: Decision\n---\n"` */
+  text: string;
+}): ParsedFile | undefined {
+  const { file, text } = params;
+
+  return readParsed(
+    readCheckedFile({
+      bundleDir: file.bundleDir,
+      doesExist: file.doesExist,
+      filePath: file.filePath,
+      text,
+    })
+  );
 }
 
 /** Read who last changed a record, `generated.by`, as text. */

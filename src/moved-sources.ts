@@ -244,5 +244,5 @@ function describeFailure(params: {
 }): string {
   const { reason, recordPath } = params;
 
-  return `Couldn't tell which sources of ${recordPath} moved with only their layout and imports changed: ${reason}; T007 and T008 report them as before.`;
+  return `Couldn't tell which sources of ${recordPath} moved with only their layout and imports changed: ${reason}; T006 to T008 judge them as before.`;
 }

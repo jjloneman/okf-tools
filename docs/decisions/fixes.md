@@ -18,6 +18,9 @@ sources:
   - id: fix
     resource: ../../src/fix.ts
     title: src/fix.ts, which plans and writes the --fix fixes
+  - id: footnote-follow
+    resource: ../../src/footnote-follow.ts
+    title: src/footnote-follow.ts, which rewrites a renamed path in a footnote's definition
   - id: frontmatter-format
     resource: ../../src/frontmatter/format.ts
     title: src/frontmatter/format.ts, the --fix formatting edits
@@ -74,6 +77,9 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
       - **Rejected:** a house rule that warns when a `title` names another path than its `resource`. It'd be off until a repo turns it on, like every house rule, and a title may name another path on purpose, such as the file a source replaced.
       - **Rejected:** rewriting the whole title with the `resource`'s scalar writer, which wraps the new value in the old quotes, so a double-quoted title with an escape would be written wrong.
     - It runs before the house rules' frontmatter fixes, which read its result, and refuses a `resource` an alias names, one that carries an anchor or sits in an entry or a list that does, and a block scalar, so no other value changes with it.
+    - **It rewrites the old path in the entry's footnote definition too**, as of 2026-12-15 ([#436]), from `src/footnote-follow.ts`[^footnote-follow], by the same rule as the `title`, so a rename leaves neither stale. `T006` reads a definition edited that way as link repair, so a signed-off record passes.
+      - A definition that doesn't name the path, or whose label is defined twice or is the `id` of two entries, is left as it is, and the `resource` is still rewritten.
+      - It writes nothing for a split, whose entry it doesn't write either.
     - It keeps `generated` and `status`, as the re-stamp exceptions allow a path that follows its file's rename, a module's with only its imports changed included (see [How okf new and okf touch stamp generated](new-and-touch.md)), and `T007` then skips the new path, so a signed-off record stays signed off.
   - `issue-links` links each issue the rule reported reference-style, as of 2026-12-02, from `src/issue-links.ts`[^issue-links]: every bare `#N` of it in the body, outside code and links, becomes `[#N]`, and `[#N]: <url>N` is defined once at the end of the record, after any footnotes (#211).
   - `link-definitions-sorted`, `H017`, sorts the one-line definitions that end the body by label, as of 2026-12-14, from `src/link-definitions.ts`[^link-definitions], dropping the blank lines between them; it runs after `issue-links`, and whenever `issue-links` changed the record, so the lines it appends land in order in one run ([#401]).
@@ -103,7 +109,7 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
   - Since [#401], `trust-quoted`'s fix quotes their `by` and `at`, which the owner settled: a quote is formatting, which §5.2 says keeps `generated.at`, and every reader reads the value as before.
   - `okf status` reads a quoted stamp's time as it read it unquoted, `T007` reads a re-stamp by what a stamp means, so a quoted one isn't one, and `okf merge-driver` reads a record quoted on one side only as the same record (see [How okf merge-driver merges a record's sign-off stamps](merge-driver.md)).
   - **Rejected:** leaving `generated` and `verified` as written. A repo turning `trust-quoted` on would have to quote every signed-off record's stamps by hand.
-  - The trust rule on a changed body (`T006`) reads only the body, so a frontmatter fix doesn't trip it, and reads linking an issue or sorting the link definitions as a trivial edit, as above.
+  - The trust rule on a changed body (`T006`) reads only the body, so a frontmatter fix doesn't trip it, and reads linking an issue, sorting the link definitions or a renamed path in a footnote's definition as a trivial edit, as above.
   - Sorting `sources` re-stamps nothing either: a footnote cites its source by `id`, so the order changes no claim, as a `tags` sort changes none. When #150 sorted every record's `sources` in this repo, each record the sort alone changed kept its `generated`, `status` and `verified`.
     - **Rejected:** re-stamping each record the sort moved, which would have sent 27 records back for sign-off over an order that means nothing.
 - **A fix moves text by the positions the parser reports**, as `okf verify`'s edits do, and the result must parse to the original's meaning, its tags and its sources sorted and its keys in order when asked.
@@ -141,9 +147,12 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 - [#265] — keeping a source's `title` in step with its rename.
 - [#387] — linking an issue under a sign-off that still counts, since a link repair keeps `generated`.
 - [#401] — quoting values, sorting the link definitions, and quoting `by` and `at` in `generated` and `verified`.
+- [#436] — the old path rewritten in a renamed source's footnote definition.
 - [Which house rules okf check runs, and how a repo turns them on](house-rules.md) — the rules these fix.
 
 [^fix]: `src/fix.ts`, which plans and writes the `--fix` fixes.
+
+[^footnote-follow]: `src/footnote-follow.ts`, which rewrites a renamed path in a footnote's definition.
 
 [^frontmatter-format]: `src/frontmatter/format.ts`, the `--fix` formatting edits.
 
@@ -170,3 +179,4 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 [#265]: https://github.com/jjloneman/okf-tools/issues/265
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
+[#436]: https://github.com/jjloneman/okf-tools/issues/436
