@@ -28,7 +28,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
 ---
 
 # What `okf guide` prints, and where the agent rules are written

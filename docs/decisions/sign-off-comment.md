@@ -70,7 +70,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:01:04Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
