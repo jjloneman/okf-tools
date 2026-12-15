@@ -25,8 +25,8 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
@@ -41,7 +41,7 @@ A CLI can't write a record's prose; an agent can, but it needs to be told how, a
 As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guide.ts`[^guide], and the README:
 
 - **Three skills ship, one constant each in `src/skills.ts`:**
-  - **`okf-record`** is the trust workflow around a record: start it with `okf new`, move it with `okf mv`, re-stamp it with `okf touch --draft` after every edit apart from a change to `tags` alone, to the order of `sources` alone, to the order of the top-level keys alone, to a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, or a trivial edit, formatting, whitespace or a link repair, as `okf mv` and `okf format` make ([#387]), never re-stamp it when only a file it cites changed, keep it `status: draft`, write `tags` by the shared rules in `src/tag-rules.ts`[^tag-rules], which `okf guide` prints too, and leave sign-off to `okf verify`.
+  - **`okf-record`** is the trust workflow around a record: start it with `okf new`, move it with `okf mv`, re-stamp it with `okf touch --draft` after every edit apart from a change to `tags` alone, to the order of `sources` alone, to the order of the top-level keys alone, to a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, to a `sources` entry that follows a module split ([#428]), or a trivial edit, formatting, whitespace or a link repair, as `okf mv` and `okf format` make ([#387]), never re-stamp it when only a file it cites changed, keep it `status: draft`, write `tags` by the shared rules in `src/tag-rules.ts`[^tag-rules], which `okf guide` prints too, and leave sign-off to `okf verify`.
     - Its tag audit finds records with too few or too many tags, proposes every new list in one table, and writes only the lists the person approves, without re-stamping them (see [How okf new and okf touch stamp generated](new-and-touch.md)).
   - **`okf-review`** reads `okf status --format json` and `okf diff`, and summarizes for the person what changed in meaning in each record since their last sign-off, and what to check; it writes nothing.
   - **`okf-architecture`** creates, updates, or audits a `type: Architecture` record written from the code it lists in `sources`, from a fixed outline, with every claim footnoted to a source. Each version of the record names the commit it was written from, and an update rewrites only the sections whose cited sources changed since that commit; an audit reports one verdict per claim and edits nothing.
@@ -78,6 +78,7 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 - [What `okf guide` prints, and where the agent rules are written](guide.md)
 - [Who verifies a record](who-verifies.md)
 - [#387], which added a trivial edit to the re-stamp exceptions the skill quotes
+- [#428], which added an entry that follows a module split to them
 
 [^skills]: `src/skills.ts`, the skills `okf init` installs.
 
@@ -93,3 +94,4 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 [#133]: https://github.com/jjloneman/okf-tools/issues/133
 [#135]: https://github.com/jjloneman/okf-tools/issues/135
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
+[#428]: https://github.com/jjloneman/okf-tools/issues/428
