@@ -450,12 +450,14 @@ pnpm okf status
 | `--by <actor>`      | Whose sign-off counts, overriding `okf.verifiedBy`.                                        |
 | `--changed`         | Only records changed since their sign-off.                                                 |
 | `--draft`           | Only records with `status: draft`, changed or not.                                         |
+| `--renew`           | Only signed-off records whose cited file changed since, drafts included.                   |
 | `--stale`           | Only records past their `stale_after`, or whose `stale_after` can't be read, in any group. |
 | `--format <format>` | `text`, the default, or `json`.                                                            |
 | `--help`, `-h`      | Print the usage.                                                                           |
 
 - **Filters add up:** `--changed --stale` lists the records that match either.
-- **No filter picks out a `renew` record:** `--changed` means the record itself changed since its sign-off.
+- **`--renew` lists what `okf verify` signs off again for a cited file's change**, while `--changed` means the record itself changed since its sign-off.
+  - In a shallow clone it lists nothing, and says why on stderr.
 - **`okf status --changed` is not `okf verify --changed`:** status means changed since the sign-off, and verify means changed on the branch.
 
 ### 🧾 JSON

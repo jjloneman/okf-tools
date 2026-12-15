@@ -87,7 +87,6 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - It differs from the sign-off comment, which works from a pull request's findings: the comment counts any actor's latest sign-off, never calls a draft `renew`, and has a `behind` state for a change only the base holds, which on the head's checkout lists as settled.
   - The history is read only when a record's sign-off is current, and only for one named record's sources when one is named. In a shallow clone, whose history ends early, it isn't read at all; that, and a history git can't read, are said on stderr and in the report's `renewalFailures`, so a record listed as settled is known to be, unless git ignores its file, which `T007` never reads.
   - As of 2026-12-15, `T007` runs on each cited file as `HEAD` holds it, for status and `okf verify` alike, so an uncommitted edit neither hides a commit under it nor makes a reformat, rename or split `T007` skips read as a change ([#445]; see [How okf check judges whether a sign-off still holds](trust-rules.md)).[^status-renewal]
-  - No filter picks out a `renew` record yet ([#446]); `--changed` stays a record changed since its sign-off.
   - **Rejected:** `renew` as a state inside `settled` or `stale`, which a reader of `group` wouldn't see; leaving status as it was and reading `okf check`'s findings where needed, which keeps two lists that can disagree; and adding it without a `schemaVersion` bump, which breaks a reader that treats every state but `verified` alike.
   - **Rejected:** widening `RecordState`, which `getRecordState` never returns as `renew`; `StatusState` adds it for the report alone.
 - **The JSON keeps every fact beside the group**: `state`, `status`, `isStale`, `isStaleAfterMalformed`, `changedSources`, and the times, so a program needn't rely on the order.
@@ -102,7 +101,10 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - It sits beside `state` and the groups, which stay okf-tools' own, and the text output doesn't show it.
   - **Rejected:** renaming okf-tools' states to v0.3's tiers, since `state` answers a different question: whether the signer's sign-off still holds.
   - It landed before `okf status` was first released, so `schemaVersion` stays `1`: no program has read a shape without it.
-- **Filters match those facts, not the group, and add up**: `--draft` is `status: draft`, `--changed` is changed since the sign-off, and `--stale` is past `stale_after` or unable to read it, so `--stale` finds a stale draft too; two filters list records matching either.
+- **Filters match those facts, not the group, and add up**: `--draft` is `status: draft`, `--changed` is changed since the sign-off, `--renew` is `state: "renew"`, and `--stale` is past `stale_after` or unable to read it, so `--stale` finds a stale draft too; two filters list records matching either.
+  - As of 2026-12-15, `--renew` finds a draft whose sign-off a cited file's change put in doubt too, and no changed or never-signed-off record, whose state is never `renew` ([#446]).[^options-status] The JSON says nothing of the filters, so `schemaVersion` stays `3`.
+  - **Rejected:** `--renew` matching the `renew` group, which would miss such a draft, though `okf verify` signs it off again.
+  - **Rejected:** widening `--changed` to these records, which would mix two reasons to sign off again, though only one of them has a new text to read.
 - **The signer is `okf.verifiedBy` or `--by`**, as for `okf verify`, and has no default; another actor's entry doesn't count.
   - **Rejected:** counting any actor's sign-off, which would call a record settled that the person never agreed to.
 - **`stale_after` is stale from that instant on**, compared to the millisecond so never early, as the spec's `now >= stale_after` says[^okf-spec].
@@ -141,7 +143,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - [#241] — what an unparseable `generated.at` means for the tier, left open for the spec.
 - [#437] — a signed-off record a cited file changed under listed as `renew`, with `schemaVersion` 3.
 - [#445] — cited files judged as `HEAD` holds them, by `okf verify` too.
-- [#446] — a `--renew` filter, left open.
+- [#446] — the `--renew` filter.
 - [How okf-tools lays out its commands](command-layout.md)
 - [Who verifies a record](who-verifies.md)
 - [Which actors can sign a record](actor.md)
