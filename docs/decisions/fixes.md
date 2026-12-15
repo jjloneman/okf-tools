@@ -39,12 +39,13 @@ sources:
   - id: link-definitions
     resource: ../../src/link-definitions.ts
     title: src/link-definitions.ts, the link-definitions-sorted rule and its fix
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:58:38Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
 ---
 
 # What okf check --fix fixes, and how it writes

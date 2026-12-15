@@ -50,7 +50,7 @@ sources:
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-13T03:35:36Z" }
-verified: { by: "human:jjloneman", at: "2026-12-15T06:52:35Z" }
+verified: { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
