@@ -9,13 +9,17 @@
  *   so a line that only looks like one inside a paragraph is text; one is
  *   read only at a line's start, not after a `>` or a list marker.
  *
- * - Tables and HTML blocks are read as their own lines, never holding
- *   code, though a fence line still ends an HTML block a tag opened.
+ * - An HTML block (§4.6), whose text Markdown passes through unread, so it
+ *   never holds code, though a fence line still ends one a tag opened.
+ *
+ * - A GFM table's rows, read as a paragraph that a whole line of one tag
+ *   can interrupt, and that no line continues lazily.
  *
  * - Each line's leaf block is read by `src/markdown-leaves.ts`.
  */
 import {
   type Container,
+  isFootnoteStart,
   matchContainers,
   openContainers,
   readIndent,
@@ -23,9 +27,12 @@ import {
 import {
   canInterrupt,
   type CodeLine,
-  type HtmlOpen,
+  endsHtmlBlock,
+  type HtmlKind,
   isFenceStart,
+  isTableStart,
   type OpenFence,
+  readDefinition,
   readFenceLine,
   readLeaf,
 } from "./markdown-leaves.ts";
@@ -49,7 +56,24 @@ export type BlockLine = {
    */
   definitionLength: number | undefined;
 
+  /**
+   * Where the HTML block it's inside starts in the body, the same for each
+   * of the block's lines; `undefined` outside one.
+   *
+   * @example 96
+   */
+  htmlStart: number | undefined;
+
   /** Where it starts in the body. @example 120 */
+  start: number;
+};
+
+/** An HTML block still open. */
+type OpenHtml = {
+  /** How it started, which says what ends it. @example "comment" */
+  kind: HtmlKind;
+
+  /** Where its first line starts in the body. @example 96 */
   start: number;
 };
 
@@ -73,36 +97,19 @@ export function findDefinitions(lines: readonly BlockLine[]): {
 }
 
 /**
- * Find the line each offset falls on, by its start, walking the lines once,
- * so the offsets must come in order.
- *
- * @example `findLines({ lines, offsets: [0, 2] })[1]?.start` // 2
- */
-export function findLines(params: {
-  /** The lines, in order. @example `readBlockLines("a\nb\n")` */
-  lines: readonly BlockLine[];
-
-  /** The offsets in the body, smallest first. @example `[0, 2]` */
-  offsets: readonly number[];
-}): (BlockLine | undefined)[] {
-  const { lines, offsets } = params;
-  let index = 0;
-
-  return offsets.map((offset) => {
-    while ((lines[index + 1]?.start ?? Infinity) <= offset) {
-      index += 1;
-    }
-
-    return lines[index];
-  });
-}
-
-/**
  * Read where a body's blocks start: which lines are code, fenced or
- * indented, and on which a link reference definition starts.
+ * indented, which sit in an HTML block, and on which a link reference
+ * definition starts.
  *
  * - A fence closes at a closing line in its container, or when the
  *   container ends, and runs to the body's end otherwise.
+ *
+ * - An HTML block ends as `HtmlKind` says, or when its container ends,
+ *   since no line continues one lazily (§5.1).
+ *
+ * - A definition leaves its paragraph open, so only a line that could
+ *   interrupt one, or that opens a footnote, starts another block after
+ *   it (§4.7).
  *
  * - A blank line between two lines of indented code belongs to it.
  *
@@ -113,9 +120,12 @@ export function readBlockLines(body: string): BlockLine[] {
   const blanks = new Set<BlockLine>();
   const containers: Container[] = [];
   let fence: OpenFence | undefined;
-  let html: HtmlOpen;
+  let html: OpenHtml | undefined;
+  let isAfterDefinition = false;
+  let isInTable = false;
   let isParagraph = false;
   let offset = 0;
+  let previous = "";
   let definitionEnd = -1;
 
   for (const { content, ending } of splitLines(body)) {
@@ -123,6 +133,7 @@ export function readBlockLines(body: string): BlockLine[] {
     const line: BlockLine = {
       code: undefined,
       definitionLength: undefined,
+      htmlStart: undefined,
       start,
     };
 
@@ -134,9 +145,10 @@ export function readBlockLines(body: string): BlockLine[] {
     }
 
     const { matched, position } = matchContainers({ containers, content });
+    const isLazy = matched < containers.length;
 
     if (fence !== undefined) {
-      if (matched === containers.length) {
+      if (!isLazy) {
         const inside = readFenceLine({ content, fence, position });
 
         line.code = inside.code;
@@ -151,10 +163,14 @@ export function readBlockLines(body: string): BlockLine[] {
     const rest = content.slice(indent.index);
     const columns = indent.column - position.base;
 
+    html = isLazy ? undefined : html;
+
     if (rest === "") {
       containers.length = matched;
       blanks.add(line);
-      html = html === "comment" ? html : undefined;
+      html = html?.kind === "comment" ? html : undefined;
+      line.htmlStart = html?.start;
+      isAfterDefinition = false;
       isParagraph = false;
       continue;
     }
@@ -163,22 +179,42 @@ export function readBlockLines(body: string): BlockLine[] {
     // comment holds every line up to its `-->`, a fence line included.
     if (
       html !== undefined &&
-      (html === "comment" || !isFenceStart({ columns, rest }))
+      (html.kind === "comment" || !isFenceStart({ columns, rest }))
     ) {
-      html = html === "comment" && content.includes("-->") ? undefined : html;
+      line.htmlStart = html.start;
+      html = endsHtmlBlock({ content, kind: html.kind }) ? undefined : html;
       continue;
     }
 
     html = undefined;
 
-    const isLazy = matched < containers.length;
+    const isContinuing =
+      (isParagraph ||
+        (isAfterDefinition && !isFootnoteStart({ columns, rest }))) &&
+      !(isInTable && isLazy) &&
+      !canInterrupt({ columns, isInTable, isLazy, rest });
 
-    if (isParagraph && !canInterrupt({ columns, isLazy, rest })) {
+    if (isContinuing) {
+      if (isAfterDefinition) {
+        const next = readDefinition({ body, containers, content, rest, start });
+
+        line.definitionLength = next.definition?.length;
+        definitionEnd = start + (next.definition?.end ?? 0);
+        isAfterDefinition = next.isAfterDefinition;
+        isParagraph = !isAfterDefinition;
+      } else {
+        isInTable ||=
+          !isLazy && isTableStart({ delimiter: rest, header: previous });
+      }
+
+      previous = rest;
       markContent(containers);
       continue;
     }
 
     const isInParagraph = isParagraph && !isLazy;
+
+    isInTable = false;
 
     containers.length = matched;
     markContent(containers);
@@ -190,13 +226,17 @@ export function readBlockLines(body: string): BlockLine[] {
       position,
     });
 
+    previous = content.slice(opened.position.index);
+
     if (opened.isFootnote) {
+      isAfterDefinition = false;
       isParagraph = true;
       continue;
     }
 
     const leaf = readLeaf({
       body,
+      containers,
       content,
       isInParagraph: isInParagraph && opened.position === position,
       position: opened.position,
@@ -207,8 +247,16 @@ export function readBlockLines(body: string): BlockLine[] {
     line.definitionLength = leaf.definition?.length;
     definitionEnd = start + (leaf.definition?.end ?? 0);
     fence = leaf.fence;
-    html = leaf.html ?? html;
+    isAfterDefinition = leaf.isAfterDefinition;
     isParagraph = leaf.isParagraph;
+
+    if (leaf.html !== undefined) {
+      line.htmlStart = start;
+
+      html = endsHtmlBlock({ content, kind: leaf.html })
+        ? undefined
+        : { kind: leaf.html, start };
+    }
   }
 
   joinBlankCode({ blanks, read });

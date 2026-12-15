@@ -78,6 +78,20 @@ describe("findUnsortedDefinition", () => {
     });
   });
 
+  test("reads a run after a quoted comment, which its quote ends", () => {
+    // Given - a comment left open in a quote, then definitions
+    const text = withBody([
+      "> <!--",
+      "",
+      "[#10]: https://x.test/10",
+      "[#9]: https://x.test/9",
+      "",
+    ]);
+
+    // When/Then - the definition out of order
+    expect(findUnsortedDefinition(text)?.label).toBe("#9");
+  });
+
   test.each([
     {
       description: "a sorted run",
@@ -103,6 +117,10 @@ describe("findUnsortedDefinition", () => {
     {
       description: "lines in a fenced code block left open",
       lines: ["```", "[b]: https://x.test/b", "[a]: https://x.test/a"],
+    },
+    {
+      description: "a run ended by a definition over two lines",
+      lines: ["[b]: https://x.test/b", "[a]:", "  https://x.test/a"],
     },
     {
       description: "indented lines",

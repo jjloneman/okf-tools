@@ -26,7 +26,7 @@ import type { CheckedFile } from "./check-file.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readMarkdownLines } from "./markdown-lines.ts";
-import { maskLinks, readLinkTargets } from "./spec-readers.ts";
+import { maskLinks, readLinkTargets, readReferences } from "./spec-readers.ts";
 
 /** A `#N` in a record's body, outside code and links. */
 type IssueMention = {
@@ -96,11 +96,10 @@ const ISSUE_REFERENCE =
 const LINE_START = /^ *(?:(?:>|[*+-]|\d{1,9}[.)]) +)*$/u;
 
 /**
- * A reference-style link definition, not a footnote's, with its label and
- * target.
+ * A line that looks like a reference-style link definition, not a
+ * footnote's, whether or not it starts a block and so defines a label.
  */
-const LINK_DEFINITION =
-  /^ {0,3}\[(?!\^)(?<label>[^\]]+)\]:\s*<?(?<target>[^\s>]+)/u;
+const DEFINITION_SHAPE = /^ {0,3}\[(?!\^)[^\]]+\]:\s*<?[^\s>]/u;
 
 /**
  * A reference-style link's text and label, `[text][label]`, or `[text][]`
@@ -444,19 +443,27 @@ function readIssues(params: {
     ...line,
     markdown: line.isInHtmlBlock ? " ".repeat(line.inline.length) : line.inline,
   }));
-  const definedLabels = new Set<string>();
+  const references = readReferences(text);
+  const definedLabels = new Set(
+    references.map(({ label }) => normalizeLabel(label))
+  );
+  const definitionLines = new Set(
+    references.flatMap(({ line, targetLine }) => [line, targetLine])
+  );
   const linked = new Set<string>();
   const mentions: IssueMention[] = [];
   let openBrackets = 0;
 
-  for (const { markdown, startsDefinition } of lines) {
-    const label = startsDefinition
-      ? LINK_DEFINITION.exec(markdown)?.groups?.label
-      : undefined;
+  const addLinked = (target: string): void => {
+    const issue = readIssueNumber({ prefixes, target });
 
-    if (label !== undefined) {
-      definedLabels.add(normalizeLabel(label));
+    if (issue !== undefined) {
+      linked.add(issue);
     }
+  };
+
+  for (const { target } of references) {
+    addLinked(target);
   }
 
   const isDefined = (label: string): boolean =>
@@ -471,40 +478,33 @@ function readIssues(params: {
     markdown,
     offset,
     raw,
-    startsDefinition,
   } of lines) {
-    // A line inside a paragraph that only looks like a definition is left
-    // alone: no definition, and no mention to report or link (§4.7).
-    const shaped = LINK_DEFINITION.exec(markdown)?.groups?.target;
-    const definition = startsDefinition ? shaped : undefined;
     const targets = [
       ...readLinkTargets(markdown),
       ...[...markdown.matchAll(AUTOLINK)].map((match) =>
         match.slice(1).join("")
       ),
-      ...(definition === undefined ? [] : [definition]),
     ];
 
     for (const target of targets) {
-      const issue = readIssueNumber({ prefixes, target });
-
-      if (issue !== undefined) {
-        linked.add(issue);
-      }
+      addLinked(target);
     }
 
-    const prose =
-      shaped === undefined
-        ? maskLinks(inline)
-            .replaceAll(REFERENCE_LINK, (link, text: string, label: string) =>
-              isDefined(label === "" ? text : label)
-                ? " ".repeat(link.length)
-                : link
-            )
-            .replaceAll(SHORTCUT_LINK, (link, label: string) =>
-              isDefined(label) ? " ".repeat(link.length) : link
-            )
-        : "";
+    // A line inside a paragraph that only looks like a definition is left
+    // alone: no definition, and no mention to report or link (§4.7).
+    const isDefinition =
+      definitionLines.has(line) || DEFINITION_SHAPE.test(markdown);
+    const prose = isDefinition
+      ? ""
+      : maskLinks(inline)
+          .replaceAll(REFERENCE_LINK, (link, text: string, label: string) =>
+            isDefined(label === "" ? text : label)
+              ? " ".repeat(link.length)
+              : link
+          )
+          .replaceAll(SHORTCUT_LINK, (link, label: string) =>
+            isDefined(label) ? " ".repeat(link.length) : link
+          );
 
     for (const match of prose.matchAll(ISSUE_REFERENCE)) {
       const digits = match.slice(1).join("");

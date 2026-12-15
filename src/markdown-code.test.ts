@@ -178,33 +178,73 @@ describe("W115 and listTargets", () => {
    *   `W115` doesn't read.
    */
   const CORPUS = [
-    "See [a](a.md).\n",
-    "Text\n\n    [b](b.md)\n",
-    "Text\n[c]: c.md\n\n[d]: d.md\n",
-    "- a\n\n    ```\n    [e](e.md)\n    ```\n\n  [f](f.md)\n",
-    "> ```\n> [g](g.md)\n> ```\n> [h](h.md)\n",
-    ">     [i](i.md)\n",
-    "- a\n\n      [j](j.md)\n\n  [k](k.md)\n",
-    "Text\n    [l](l.md)\n",
-    "`[m](m.md)` and [n](n.md)\n",
-    "<!--\n```\n-->\n[o](o.md)\n",
-    "[p]:\n  p.md\n",
-    "- a\n  ```\n  [q](q.md)\n```\n[r](r.md)\n```\n",
-    "-\n\n      [s](s.md)\n",
+    { body: "See [a](a.md).\n", expected: ["a.md"] },
+    { body: "Text\n\n    [b](b.md)\n", expected: [] },
+    { body: "Text\n[c]: c.md\n\n[d]: d.md\n", expected: ["d.md"] },
+    {
+      body: "- a\n\n    ```\n    [e](e.md)\n    ```\n\n  [f](f.md)\n",
+      expected: ["f.md"],
+    },
+    { body: "> ```\n> [g](g.md)\n> ```\n> [h](h.md)\n", expected: ["h.md"] },
+    { body: ">     [i](i.md)\n", expected: [] },
+    { body: "- a\n\n      [j](j.md)\n\n  [k](k.md)\n", expected: ["k.md"] },
+    { body: "Text\n    [l](l.md)\n", expected: ["l.md"] },
+    { body: "`[m](m.md)` and [n](n.md)\n", expected: ["n.md"] },
+    { body: "<!--\n```\n-->\n[o](o.md)\n", expected: ["o.md"] },
+    { body: "[p]:\n  p.md\n", expected: ["p.md"] },
+    {
+      body: "- a\n  ```\n  [q](q.md)\n```\n[r](r.md)\n```\n",
+      expected: [],
+    },
+    { body: "-\n\n      [s](s.md)\n", expected: [] },
+    { body: "[a]:\n<b c.md>\n'T'\n", expected: ["b c.md"] },
+    { body: "[a]:\n  b.md\n  'T'\n[c]: d.md\n", expected: ["b.md", "d.md"] },
+    { body: "[a]:\n\nb.md\n", expected: [] },
+    { body: "[a]: `x.md`\nnext.md\n", expected: [] },
+    { body: "[a]: `x`y.md\n", expected: [] },
+    { body: "[a]:\n`x` y.md\n", expected: [] },
+    { body: "[a]: b.md`x`\n", expected: [] },
+    { body: "[a]:\nb.md`x`\n", expected: [] },
+    { body: "[a]: <b `x` c.md>\n", expected: [] },
+    { body: "[a]: b.md\n    [c](d.md)\n", expected: ["b.md", "d.md"] },
+    { body: "[a]: b.md\n<span>\n[c]: d.md\n", expected: ["b.md"] },
+    {
+      body: "[a]: b.md\n[^1]: Note\n\n    See [c](d.md).\n",
+      expected: ["b.md", "d.md"],
+    },
+    { body: "> | a |\n> | - |\n[a]: b.md\n", expected: ["b.md"] },
+    { body: "[a]:\n[b]: c.md\n", expected: [] },
+    { body: "[a]:\n> b.md\n", expected: [] },
+    { body: "- x\n\n  [a]:\nb.md\n", expected: ["b.md"] },
+    { body: "Text\n[a]:\nb.md\n", expected: [] },
+    { body: "Text\n<div>\n> ```\n> [x](x.md)\n> ```\n", expected: ["x.md"] },
+    { body: "> <div>\n[a]: b.md\n", expected: ["b.md"] },
+    { body: "> <div>\n    [x](x.md)\n", expected: [] },
+    { body: "> <!--\n[a]: b.md\n", expected: ["b.md"] },
+    { body: "- <div>\n[a]: b.md\n", expected: ["b.md"] },
+    { body: "[a]:\nb.md\n\nSee [c](c.md).\n", expected: ["b.md", "c.md"] },
   ];
 
   test.each(
-    CORPUS.map((body) => ({ body, description: JSON.stringify(body) }))
-  )("read the same targets in $description", ({ body }) => {
+    CORPUS.flatMap(({ body, expected }) => [
+      { body, description: JSON.stringify(body), expected },
+      {
+        body: body.replaceAll("\n", "\r\n"),
+        description: `${JSON.stringify(body)} with CRLF`,
+        expected,
+      },
+    ])
+  )("read the same targets in $description", ({ body, expected }) => {
     // When - reading the body as okf check does, and as okf mv does
     const reported = readW115Targets(body);
     const found = listTargets({ body, masked: maskCode(body) }).map(
       ({ target }) => target.replace(/^<(?<inner>.*)>$/u, "$<inner>")
     );
 
-    // Then - the same targets, in any order
+    // Then - the targets CommonMark reads, in both, in any order
     const byText = (a: string, b: string): number => a.localeCompare(b);
 
-    expect(found.sort(byText)).toStrictEqual(reported.sort(byText));
+    expect(reported.sort(byText)).toStrictEqual(expected);
+    expect(found.sort(byText)).toStrictEqual(expected);
   });
 });

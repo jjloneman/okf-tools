@@ -224,6 +224,41 @@ describe("checkIssueLinks", () => {
       expected: [],
       text: `${CONCEPT}\n[upstream #7][up]\n\n[up]: https://github.com/u/s/issues/7\n`,
     },
+    {
+      description: "an issue linked by a definition over two lines",
+      expected: [],
+      text: `${CONCEPT}\nSee [#12] and #12.\n\n[#12]:\n  ${ISSUES}12\n`,
+    },
+    {
+      description: "an issue whose definition's next line starts a block",
+      expected: [9],
+      text: `${CONCEPT}\nSee [#12].\n\n[#12]:\n- ${ISSUES}12\n`,
+    },
+    {
+      description: "a definition's target that is an anchor, on its next line",
+      expected: [],
+      text: `${CONCEPT}\nSee [it].\n\n[it]:\n#12\n`,
+    },
+    {
+      description: "an issue after a quoted comment its quote's end closes",
+      expected: [10],
+      text: `${CONCEPT}\n> <!--\n#12\n`,
+    },
+    {
+      description: "an issue after a list item's comment, past the item",
+      expected: [10],
+      text: `${CONCEPT}\n- <!--\n#12\n-->\n`,
+    },
+    {
+      description: "an issue in a list item's comment, past a blank line",
+      expected: [],
+      text: `${CONCEPT}\n- <!--\n\n  #12\n  -->\n`,
+    },
+    {
+      description: "an issue in code after a quoted HTML block",
+      expected: [],
+      text: `${CONCEPT}\n> <div>\n    code #12\n`,
+    },
   ])("checks $description", ({ expected, text }) => {
     // When/Then - the lines it reports
     expect(findLines({ text })).toStrictEqual(expected);
@@ -364,6 +399,16 @@ describe("linkIssues", () => {
       text: "See #12.\r\r\n",
     },
     {
+      description: "an issue after a line of one tag inside a paragraph",
+      expected: `${CONCEPT}\nText\n<span>\n[#12]\n\n[#12]: ${ISSUES}12\n`,
+      text: `${CONCEPT}\nText\n<span>\n#12\n`,
+    },
+    {
+      description: "an issue after a definition and a line of one tag",
+      expected: `${CONCEPT}\n[a]: b.md\n<span>\n[#12]\n\n[#12]: ${ISSUES}12\n`,
+      text: `${CONCEPT}\n[a]: b.md\n<span>\n#12\n`,
+    },
+    {
       description: "an issue in a draft re-stamped since its sign-off",
       expected: `${SIGNED_AFTER_EDIT}\nSee [#12].\n\n[#12]: ${ISSUES}12\n`,
       text: `${SIGNED_AFTER_EDIT}\nSee #12.\n`,
@@ -419,6 +464,31 @@ describe("linkIssues", () => {
       description: "a number after a line of one tag",
       reason: risk({ line: 10, why: "it's inside HTML" }),
       text: `${CONCEPT}\n<span>\nSee #12\n`,
+    },
+    {
+      description: "a number after a block's tag inside a paragraph",
+      reason: risk({ line: 11, why: "it's inside HTML" }),
+      text: `${CONCEPT}\nText\n<iframe src=x>\n#12\n`,
+    },
+    {
+      description: "a number after a table and a line of one tag",
+      reason: risk({ line: 12, why: "it's inside HTML" }),
+      text: `${CONCEPT}\n| a |\n| - |\n<span>\n#12\n`,
+    },
+    {
+      description: "a number after a comment that closes on its line",
+      reason: risk({ why: "it's inside HTML" }),
+      text: `${CONCEPT}\n<!-- a --> #12\n`,
+    },
+    {
+      description: "a number on the line that closes a comment",
+      reason: risk({ line: 10, why: "it's inside HTML" }),
+      text: `${CONCEPT}\n<!--\n--> #12\n`,
+    },
+    {
+      description: "a number in an HTML block, past a line of code",
+      reason: risk({ line: 11, why: "it's inside HTML" }),
+      text: `${CONCEPT}\n<div>\n\`code\`\n#12\n`,
     },
     {
       description: "a number in link text over two lines",
