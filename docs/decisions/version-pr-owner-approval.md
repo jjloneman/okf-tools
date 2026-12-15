@@ -24,9 +24,11 @@ sources:
   - id: workflow-test
     resource: ../../scripts/owner-approval.test.ts
     title: scripts/owner-approval.test.ts, the workflow's test
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
-verified: { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
 ---
 
 # Why the version PR waits for the owner's approval
