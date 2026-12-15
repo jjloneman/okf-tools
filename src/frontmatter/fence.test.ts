@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   GROWTH_FACTOR,
+  LINEAR_TIME_OPTIONS,
   MAX_GROWTH_RATIO,
   measureGrowth,
   RUN_LENGTH,
@@ -15,6 +16,7 @@ describe("findFenceProblem", () => {
     { blank: " ", description: "spaces" },
   ])(
     "checks a line with a long run of $description inside it in linear time",
+    LINEAR_TIME_OPTIONS,
     ({ blank }) => {
       // Given - #340's probe, and the same line in a block with no close
       const check = (length: number): (string | undefined)[] => {

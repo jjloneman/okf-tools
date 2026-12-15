@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   GROWTH_FACTOR,
+  LINEAR_TIME_OPTIONS,
   MAX_GROWTH_RATIO,
   measureGrowth,
   RUN_LENGTH,
@@ -182,6 +183,7 @@ describe("splitImports", () => {
     },
   ])(
     "splits an import with a long run of whitespace $description in linear time",
+    LINEAR_TIME_OPTIONS,
     ({ textWith, want }) => {
       // Given - #352's probe, a module whose import holds a long run
 
