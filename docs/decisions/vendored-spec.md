@@ -32,7 +32,7 @@ sources:
     title: spec/upstream.json, the pin of the spec okf-tools follows
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-12T10:04:27Z" }
-verified: { by: "human:jjloneman", at: "2026-12-12T19:57:43Z" }
+verified: { by: "human:jjloneman", at: "2026-12-15T03:06:15Z" }
 ---
 
 # How okf-tools ships the spec it follows
