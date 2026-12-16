@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf-tools pins its actions"
-description: "Every action and outside reusable workflow in every okf-tools workflow is pinned by full commit SHA with its tag in a comment, since okf-check.yml and okf-sign-off.yml run in their callers' repos, where no lockfile of this repo applies; GitHub's workflow lockfile, which jj-kit adopted, was rejected, since its tool rewrites those SHA pins to tags."
+description: "Every action and outside reusable workflow in every okf-tools workflow is pinned by full commit SHA with its tag in a comment, since okf-check.yml, okf-dashboard.yml and okf-sign-off.yml run in their callers' repos, where no lockfile of this repo applies; GitHub's workflow lockfile, which jj-kit adopted, was rejected, since its tool rewrites those SHA pins to tags."
 tags:
   - ci
   - github-actions
@@ -21,6 +21,9 @@ sources:
   - id: okf-check-workflow
     resource: ../../.github/workflows/okf-check.yml
     title: .github/workflows/okf-check.yml, the reusable check workflow
+  - id: okf-dashboard-workflow
+    resource: ../../.github/workflows/okf-dashboard.yml
+    title: .github/workflows/okf-dashboard.yml, the reusable dashboard workflow
   - id: okf-sign-off-workflow
     resource: ../../.github/workflows/okf-sign-off.yml
     title: .github/workflows/okf-sign-off.yml, the reusable sign-off workflow
@@ -36,8 +39,8 @@ sources:
   - id: spec-watch-workflow
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:54:16Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -50,7 +53,7 @@ A tag in `uses:` is a git ref the action's owner can move, so every workflow pin
 
 ## Decision
 
-As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow], `okf-check.yml`[^okf-check-workflow], `okf-sign-off.yml`[^okf-sign-off-workflow] and `spec-watch.yml`[^spec-watch-workflow], and as of 2026-12-15 from `scorecard.yml`[^scorecard-workflow]:
+As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow], `okf-check.yml`[^okf-check-workflow], `okf-sign-off.yml`[^okf-sign-off-workflow] and `spec-watch.yml`[^spec-watch-workflow], and as of 2026-12-15 from `scorecard.yml`[^scorecard-workflow] and `okf-dashboard.yml`[^okf-dashboard-workflow]:
 
 - **Every action is pinned by full commit SHA, with its tag in a comment on the same line:**
   - a third-party action as `@<sha> # vX.Y.Z`, the form `jj-kit/pinned-uses` reads and Renovate updates;
@@ -61,7 +64,7 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
   - Each SHA is the commit its tag points to, peeled for an annotated tag, as `gh api repos/<owner>/<repo>/commits/<tag> -q .sha` prints it.
   - A local reusable workflow, `./.github/workflows/okf-check.yml`, stays a `./` path, which pins it to the running commit.
 - **Rejected: GitHub's workflow lockfile**, `.github/workflows/actions.lock`, with a `🔒 Actions lockfile` check, as jj-kit adopted in [jj-kit#42][^jj-kit-action-pins]:
-  - `okf-check.yml` and `okf-sign-off.yml` are reusable workflows other repos call, and a run reads the caller's repo; GitHub's docs say a caller's lockfile doesn't pin a reusable workflow[^github-workflow-lockfiles], so this repo's lockfile would protect none of their runs, and only a SHA pin in the workflow itself does (assumed from the docs, not checked against a live caller);
+  - `okf-check.yml`, `okf-sign-off.yml` and, as of 2026-12-15 ([#208]), `okf-dashboard.yml` are reusable workflows other repos call, and a run reads the caller's repo; GitHub's docs say a caller's lockfile doesn't pin a reusable workflow[^github-workflow-lockfiles], so this repo's lockfile would protect none of their runs, and only a SHA pin in the workflow itself does (assumed from the docs, not checked against a live caller);
   - run on 2026-12-10, `gh actions-lock --migrate-local-actions` v0.5.1 rewrote `okf-sign-off.yml`'s two SHA pins to bare tags, so the lockfile and SHA pins in the reusable workflows can't both hold without fighting the tool on every regeneration, as jj-kit found for its own workflows[^jj-kit-action-pins];
   - it would add a required check, and so a change to `.github/rulesets/main.json` to reapply, and a pre-1.0 tool to every action bump.
 - **Rejected: the lockfile for this repo's own workflows, with SHA pins kept in the reusable ones:** the tool scans every workflow under `.github/workflows/` and rewrites the SHA pins back each run.
@@ -81,6 +84,7 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 
 - [#69] — the issue that moved this repo onto jj-kit and asked whether to pin by SHA or adopt the lockfile.
 - [#68] — Renovate for this repo, which will update the pins.
+- [#208] — the third reusable workflow, `okf-dashboard.yml`.
 - [#324] — the jj-kit bump that dropped the `pinned-uses` disables above the kit pins.
 - [#443] — the first call of a jj-kit reusable workflow.
 - [jj-kit#42] — jj-kit's move to the workflow lockfile.
@@ -94,6 +98,8 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 
 [^okf-check-workflow]: `.github/workflows/okf-check.yml`, the reusable check workflow.
 
+[^okf-dashboard-workflow]: `.github/workflows/okf-dashboard.yml`, the reusable dashboard workflow.
+
 [^okf-sign-off-workflow]: `.github/workflows/okf-sign-off.yml`, the reusable sign-off workflow.
 
 [^scorecard-workflow]: `.github/workflows/scorecard.yml`, the caller of jj-kit's Scorecard workflow.
@@ -106,6 +112,7 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 
 [#68]: https://github.com/jjloneman/okf-tools/issues/68
 [#69]: https://github.com/jjloneman/okf-tools/issues/69
+[#208]: https://github.com/jjloneman/okf-tools/issues/208
 [#324]: https://github.com/jjloneman/okf-tools/issues/324
 [#443]: https://github.com/jjloneman/okf-tools/issues/443
 [jj-kit#42]: https://github.com/jjloneman/jj-kit/issues/42

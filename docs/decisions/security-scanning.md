@@ -44,8 +44,8 @@ sources:
   - id: security-md
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:56:05Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:54:16Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -100,7 +100,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 ### Security policy
 
 - **A root `SECURITY.md` names GitHub's private vulnerability reporting form as the one channel**[^security-md], ported from jj-kit's[^jj-kit-security-scanning].
-  - It covers the npm package (the CLI, the library exports and what `okf init` writes, the merge driver and the hook included), the reusable `okf-check.yml` and `okf-sign-off.yml` workflows, and how the package is built and released.
+  - It covers the npm package (the CLI, the library exports and what `okf init` writes, the merge driver and the hook included), the reusable `okf-check.yml`, `okf-sign-off.yml` and, as of 2026-12-15 ([#208]), `okf-dashboard.yml` workflows, and how the package is built and released.
   - It supports only the latest release, since a solo maintainer doesn't backport fixes, and the reusable workflows at that release's commit, with the same release's package; it names no version, so it never goes stale.
   - It promises an acknowledgement within 14 days and a fix or a plan within 90, best effort, which a solo maintainer can keep, as jj-kit's does.
   - A reporter without a GitHub account opens a public issue asking for a private contact, with no details.
@@ -176,6 +176,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 
 ## Links
 
+- [#208], which adds the reusable `okf-dashboard.yml` workflow.
 - [#336], which adds Scorecard and CodeQL.
 - [#338], which declares top-level permissions in the reusable workflows, and the comments job's own, as the owner chose on 2026-12-12.
 - [#339], which adds the security policy, `SECURITY.md`, and turns on private vulnerability reporting.
@@ -206,6 +207,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 [^security-md]: What the policy covers, the supported versions, the channel and the response times.
 
 [#68]: https://github.com/jjloneman/okf-tools/issues/68
+[#208]: https://github.com/jjloneman/okf-tools/issues/208
 [#329]: https://github.com/jjloneman/okf-tools/issues/329
 [#336]: https://github.com/jjloneman/okf-tools/issues/336
 [#338]: https://github.com/jjloneman/okf-tools/issues/338

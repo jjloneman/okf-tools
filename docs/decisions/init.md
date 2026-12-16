@@ -57,8 +57,8 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:24:20Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:54:16Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
@@ -107,7 +107,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
   - **Rejected:** a prompt, since `okf init` runs without prompts, in scripts and CI as well as by hand.
   - Settings that already hold okf's hook are refreshed without the flag, as a Copilot file that holds the block is, so an upgrade doesn't depend on remembering it.
   - `--check --claude-hook` fails when the settings don't hold the current hook; `--check` alone checks it only when they hold one.
-- **As of 2026-12-13, `--workflows` writes the GitHub Actions caller of `okf-check.yml`, and `--sign-off-environment` the caller of `okf-sign-off.yml`, pinned to the installed release, and every later `okf init` refreshes them** ([#374]); see [How okf init writes the workflow callers](workflow-callers.md).
+- **As of 2026-12-13, `--workflows` writes the GitHub Actions caller of `okf-check.yml`, and `--sign-off-environment` the caller of `okf-sign-off.yml`, pinned to the installed release, and every later `okf init` refreshes them** ([#374]); see [How okf init writes the workflow callers](workflow-callers.md). As of 2026-12-15, `--dashboard` writes the caller of `okf-dashboard.yml` the same way ([#208]; see [How okf dashboard lists the records to verify](dashboard.md)).
 - **As of 2026-12-15, a repo can leave out a part `okf init` writes by default, by listing it in `okf.skip`** ([#475]): `agent-block`, the block in `AGENTS.md`; `merge-driver`, the `.gitattributes` lines and the clone's git config; or `skills`. Until then, a repo that wanted only the workflow callers failed `okf init --check` for the files it left out.[^init-parts]
   - **`okf init --skip <part>`, repeatable, writes the setting**, replacing the list, as `--bundle` replaces `okf.bundles`. So a part left out of the list comes back, and bringing back the last one means deleting `okf.skip` by hand.
   - **Every later run reads it:** `okf init` neither writes a skipped part's files nor refuses one it couldn't write, `okf init --check` doesn't check them, and each prints one line naming what's skipped.[^init-skip]
@@ -131,7 +131,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
     - **The driver runs that command with `--version` first**, and when that fails, such as in a worktree before its install, or with no `node` on `PATH`, it runs `git merge-file` instead, so git stops with its own markers.
       - **Rejected:** testing only that `node_modules/.bin/okf` or `node_modules` exists, which misses an install that can't start.
       - **Rejected:** running the command regardless, since a driver that can't start leaves the current side in the file with no markers, which a `git add` would take as resolved, losing the other side.
-  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by`, `--claude-hook`, `--copilot`, `--workflows`, `--sign-off-environment` or `--skip`.
+  - **`--no-git-config` leaves the git config alone**, for a run that can't or shouldn't set it, such as CI or a read-only clone. **`--git-config-only` sets only it**, writing no file and reading no bundle, as on install. The two can't be combined, and `--git-config-only` takes no `--bundle`, `--by`, `--claude-hook`, `--copilot`, `--dashboard`, `--workflows`, `--sign-off-environment` or `--skip`.
     - **Rejected:** no flag, which would fail `okf init --check` in every CI clone, and leave an install script rewriting the repo's files.
 - **okf-tools sets its own clones up on `pnpm install`**: its `prepare` script runs `node src/okf-bin.ts init --git-config-only || true` after it sets `core.hooksPath`, so the source runs before `dist/` exists, and an install never fails for it. Its `.gitattributes` names `docs/decisions` and `docs/references`.
   - **Rejected:** the two `git config` lines written into `package.json` by hand, which would drift from what `okf init` sets and `--check` expects.
@@ -159,6 +159,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #66][#66], which added the tag rules the block ends with
 - [Issue #198][#198], where `okf init` came to set the merge driver up
 - [Issue #200][#200], which split `src/options.ts` by command
+- [Issue #208][#208], where `okf init` came to write the dashboard's caller under `--dashboard`
 - [Issue #215][#215], where `okf init` came to add the Claude Code hook under `--claude-hook`
 - [Issue #374][#374], where `okf init` came to write the workflow callers
 - [Issue #474][#474], where `okf init` came to name a missing root `index.md`
@@ -206,6 +207,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#66]: https://github.com/jjloneman/okf-tools/issues/66
 [#198]: https://github.com/jjloneman/okf-tools/issues/198
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
+[#208]: https://github.com/jjloneman/okf-tools/issues/208
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
 [#374]: https://github.com/jjloneman/okf-tools/issues/374
 [#474]: https://github.com/jjloneman/okf-tools/issues/474
