@@ -26,11 +26,12 @@ sources:
   - id: version
     resource: ../../src/version.ts
     title: src/version.ts, the spec version okf-tools supports
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T17:37:57Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-15T19:00:37Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T18:59:36Z" }
 ---
 
 # Which OKF spec okf-tools follows
