@@ -99,7 +99,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - The same input answers `/okf leave-draft`, as of 2026-12-10, which leaves records as drafts by the same checks (see [How a record is left as a draft from GitHub](leave-draft.md)).
   - `thread-replies`, a `/okf verify` or `/okf leave-draft` reply in a draft's review thread through a relay workflow, came on 2026-12-10 and went with the threads in [#329] (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
   - `checkbox` is a person's tick of the checkbox in the sign-off comment, as of 2026-12-11, from the caller's `issue_comment` with `edited` in its types, which asks for `all`[^sign-off-checkbox][^sign-off-checkbox-ask][^sign-off-tick]; see **Asking with the checkbox** below. It takes up [#209]'s checkboxes, as [#332].
-  - An approve step is [#207]. As of 2026-12-15, an issue lists every record on the default branch that needs verifying ([#208]; see [How okf dashboard lists the records to verify](dashboard.md)), and a box there that signs one off is [#438].
+  - An approve step is [#207]. As of 2026-12-15, an issue lists every record on the default branch that needs verifying ([#208]; see [How okf dashboard lists the records to verify](dashboard.md)), and as of 2026-12-16, a box there signs one off, on a pull request of its own, by these same checks ([#438]; see [How a record is signed off from the dashboard](dashboard-sign-off.md)).
   - Each way is a workflow input, not an `okf` block setting, since the caller lists the matching trigger in the same file.
   - **Rejected:** one way only. The owner wanted every way, each opt-in.
 - **Who signs is the event's `sender`, whom GitHub names**, never text a request holds[^sign-off-command]:
@@ -243,8 +243,8 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#57] — the shared core and the manual run, where the owner settled [#210]'s decisions on 2026-11-30.
 - [#69] — adopting the shared configs and actions, which pins the rest of the repo's actions by SHA.
 - [#207] — the approve step, a later way to ask.
-- [#208] — the dashboard issue, which lists the records and signs nothing off.
-- [#438] — signing a record off from the dashboard, a later way to ask.
+- [#208] — the dashboard issue, which lists the records.
+- [#438] — signing a record off from its box on the dashboard (see [How a record is signed off from the dashboard](dashboard-sign-off.md)).
 - [#209] — comment commands and checkboxes, which [#226] and [#332] built.
 - [#210] — the plan for signing off from GitHub, and its options.
 - [#226] — comment commands, part 2, which settled the top-level `/okf verify` comment on 2026-12-09.

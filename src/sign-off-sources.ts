@@ -15,9 +15,18 @@ import type { Refusal, SignTarget } from "./sign-off-plan.ts";
 
 import { compareCitedObjects } from "./cited-objects.ts";
 import { formatOwnText } from "./draft-wording.ts";
+import { PLACE_WORDS, type SignOffPlace } from "./sign-off-place.ts";
 
 /** What the check let through, and what it refused. */
 export type SourcesChecked = {
+  /**
+   * Why the cited files couldn't be read, so each refusal says nothing of
+   * the record itself; absent when they were.
+   *
+   * @example "GitHub answered 502"
+   */
+  failure?: string;
+
   /**
    * The records it refused, in the order given.
    *
@@ -35,9 +44,8 @@ const NAMED_FILES = 3;
 /** Joins the files a refusal names, as "a, b, and c". */
 const LIST_FORMAT = new Intl.ListFormat("en-US", { type: "conjunction" });
 
-/** What a refusal adds for a record whose line the next OKF check moves. */
-const AFTER_CHECK =
-  "once the OKF check has run, which lists it again at the head, or verify it in a terminal: run `okf verify` and push";
+/** The other way to verify a record a refusal names. */
+const IN_A_TERMINAL = "or verify it in a terminal: run `okf verify` and push";
 
 /**
  * Check each record's cited files at the head against the commit its line
@@ -68,6 +76,13 @@ export async function checkCitedSources(params: {
   /** The head the records were read at. @example "4c2a9f0e8b1d…" */
   head: string;
 
+  /**
+   * Where the records are listed, the sign-off comment unless given.
+   *
+   * @example "dashboard"
+   */
+  place?: SignOffPlace;
+
   /** How to ask again, as a clause. @example "post the command again" */
   retry: string;
 
@@ -79,9 +94,12 @@ export async function checkCitedSources(params: {
   targets: readonly SignTarget[];
 }): Promise<SourcesChecked> {
   const { retry, targets } = params;
+  const { againAtHead, inPlace, name } = PLACE_WORDS[params.place ?? "comment"];
+  const afterCheck = `${againAtHead}, ${IN_A_TERMINAL}`;
   const compared = await compareCitedObjects(params);
   const refused: Refusal[] = [];
   const unchanged: string[] = [];
+  let failure: string | undefined;
 
   for (const { commit, path } of targets) {
     const comparison = compared.get(path);
@@ -92,16 +110,18 @@ export async function checkCitedSources(params: {
 
         refused.push({
           path,
-          reason: `cites ${nameChanged(changed)} after the sign-off comment listed it; check the record against ${changed.length === 1 ? "it" : "them"}, then ${retry} ${AFTER_CHECK}`,
+          reason: `cites ${nameChanged(changed)} after ${name} listed it; check the record against ${changed.length === 1 ? "it" : "them"}, then ${retry} ${afterCheck}`,
         });
 
         break;
       }
 
       case "failed": {
+        failure = comparison.reason;
+
         refused.push({
           path,
-          reason: `couldn't have the files it cites checked against its line in the sign-off comment: ${formatOwnText(comparison.reason)}; ${retry}`,
+          reason: `couldn't have the files it cites checked against its line ${inPlace}: ${formatOwnText(comparison.reason)}; ${retry}`,
         });
 
         break;
@@ -110,7 +130,7 @@ export async function checkCitedSources(params: {
       case "gone": {
         refused.push({
           path,
-          reason: `has a line in the sign-off comment written for commit ${commit.slice(0, 7)}, which GitHub no longer has, as after a force-push, so the files it cites can't be checked against it; check the record against them, then ${retry} ${AFTER_CHECK}`,
+          reason: `has a line ${inPlace} written for commit ${commit.slice(0, 7)}, which GitHub no longer has, as after a force-push, so the files it cites can't be checked against it; check the record against them, then ${retry} ${afterCheck}`,
         });
 
         break;
@@ -122,7 +142,11 @@ export async function checkCitedSources(params: {
     }
   }
 
-  return { refused, unchanged };
+  return {
+    ...(failure === undefined ? {} : { failure }),
+    refused,
+    unchanged,
+  };
 }
 
 /**

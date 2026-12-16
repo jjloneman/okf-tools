@@ -14,6 +14,7 @@ import type { DraftAnchor } from "./sign-off-history.ts";
 import type { DraftLine } from "./sign-off-lines.ts";
 
 import { formatOwnText } from "./draft-wording.ts";
+import { PLACE_WORDS, type SignOffPlace } from "./sign-off-place.ts";
 
 /** A record `okf sign-off` won't sign, and why. */
 export type Refusal = {
@@ -173,6 +174,13 @@ export function planSignOff(params: {
    */
   files: ReadonlyMap<string, string>;
 
+  /**
+   * Where the records are listed, the sign-off comment unless given.
+   *
+   * @example "dashboard"
+   */
+  place?: SignOffPlace;
+
   /** The records asked for. @example "all" */
   requested: RequestedPaths;
 
@@ -191,6 +199,8 @@ export function planSignOff(params: {
   unread: ReadonlyMap<string, string>;
 }): SignOffPlan {
   const { anchors, askedAt, files, requested, retry, unread } = params;
+  const { again, inPlace, name, unlisted } =
+    PLACE_WORDS[params.place ?? "comment"];
   const asked = DateTime.fromISO(askedAt);
   const paths =
     requested === "all" ? listCandidates({ anchors, requested }) : requested;
@@ -204,18 +214,13 @@ export function planSignOff(params: {
     const unreadReason = unread.get(path);
 
     if (anchor === undefined) {
-      refused.push({
-        path,
-        reason:
-          'isn\'t marked "not verified" or "verify again" in the sign-off comment',
-      });
+      refused.push({ path, reason: unlisted });
     } else if (unreadReason !== undefined) {
       refused.push({ path, reason: unreadReason });
     } else if (files.get(path) !== anchor.blob) {
       refused.push({
         path,
-        reason:
-          "changed after the sign-off comment listed it; try again once the OKF check on the latest commit has run",
+        reason: `changed after ${name} listed it; try again ${again}`,
       });
     } else if (
       isLeftLine(anchor) &&
@@ -228,7 +233,7 @@ export function planSignOff(params: {
     } else if (!shown.isValid || !asked.isValid || shown >= asked) {
       refused.push({
         path,
-        reason: `was listed in the sign-off comment after you asked, so read it, then ${retry}`,
+        reason: `was listed ${inPlace} after you asked, so read it, then ${retry}`,
       });
     } else {
       sign.set(path, {

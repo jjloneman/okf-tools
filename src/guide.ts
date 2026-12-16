@@ -73,6 +73,7 @@ const COMMAND_RULES = `- **\`okf status\`** lists every record's trust state, an
 - **\`okf sign-off\`** verifies a pull request's drafts, or leaves them as drafts, for the person who asked in a comment or by checking the sign-off comment's box, from a run of the reusable \`okf-sign-off.yml\` workflow in GitHub Actions. Never run it yourself: the decision is that person's.
 - **\`okf dashboard\`** keeps one GitHub issue listing every record on the default branch that needs verifying, for the reusable \`okf-dashboard.yml\` workflow in GitHub Actions. Never run it without \`--dry-run\`: it posts to GitHub.
   - \`okf dashboard --dry-run\` prints the issue's text and writes nothing, so run it whenever you like.
+  - With \`--checkbox\`, each record has a box a signer checks to verify it, and \`okf sign-off --dashboard\` puts those on one pull request, from the branch \`okf-sign-off/dashboard\`. Never check a box, edit the issue or push to that branch: each is that person's to do, or rebuilt over yours.
 - **\`okf spec\`** prints the OKF spec okf-tools follows, from the installed version, and writes nothing; \`--section <id>\` prints one section, such as \`okf spec --section 7\` for the actor convention. Before you reason about an OKF field or what it means, such as an actor in \`verified[].by\` or what \`status\` allows, read its section and cite it, rather than going from memory.
 - **\`okf guide\`** prints this guide.`;
 

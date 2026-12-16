@@ -71,8 +71,14 @@ export type RepoFile = {
   type: string;
 };
 
-/** The HTTP status GitHub answers for a path it doesn't have. */
-const NOT_FOUND = 404;
+/** What a call on a repo needs: the client, and the repo. */
+export type RepoSession = {
+  /** Which repo. @example `{ owner: "jjloneman", repo: "okf-tools" }` */
+  target: Pick<Session["target"], "owner" | "repo">;
+} & Pick<Session, "octokit">;
+
+/** The HTTP status GitHub answers for a path or ref it doesn't have. */
+export const NOT_FOUND = 404;
 
 /** The mutation that commits files to a branch. */
 const COMMIT_MUTATION = /* GraphQL */ `
@@ -143,8 +149,8 @@ export async function readBranchCommit(params: {
   /** The branch, without `refs/heads/`. @example "main" */
   branch: string;
 
-  /** The client and pull request. @example `{ octokit, target }` */
-  session: Session;
+  /** The client and repo. @example `{ octokit, target }` */
+  session: RepoSession;
 }): Promise<string> {
   const { branch, session } = params;
   const { owner, repo } = session.target;

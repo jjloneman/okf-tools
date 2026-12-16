@@ -54,11 +54,14 @@ function runAgainst(
     /** The job's environment, over the fake's. @example `{}` */
     env?: Readonly<Record<string, string | undefined>>;
 
+    /** Whether each row has a box. @example true */
+    hasBoxes?: boolean;
+
     /** Whether to print the text alone. @example true */
     isDryRun?: boolean;
   } = {}
 ): Promise<number> {
-  const { env = ISSUES_ENV, isDryRun = false } = params;
+  const { env = ISSUES_ENV, hasBoxes = false, isDryRun = false } = params;
 
   return runDashboard({
     context: unwrap(
@@ -66,6 +69,7 @@ function runAgainst(
     ),
     env,
     fetch: ISSUES.fetch,
+    hasBoxes,
     isDryRun,
     output,
     signers: SIGNERS,
@@ -118,6 +122,44 @@ describe("runDashboard", () => {
       "Updated the dashboard; no record needs verifying. https://github.com/o/r/issues/2",
       "Updated the dashboard; 2 records need verifying. https://github.com/o/r/issues/2",
     ]);
+  });
+
+  test("adds boxes for a dry run, then takes them off when they're turned off", async () => {
+    // Given - a record that needs verifying
+    commitRecord(dashboardRecord({}));
+
+    // When - printing the text, then opening the issue, with boxes
+    expect(await runAgainst({ hasBoxes: true, isDryRun: true })).toBe(0);
+    expect(await runAgainst({ hasBoxes: true })).toBe(0);
+
+    // Then - each has one
+    expect(data.join("\n")).toContain("- [ ] <!-- okf-box:");
+    expect(ISSUES.get(1).body).toContain("- [ ] <!-- okf-box:");
+
+    // When - a run follows with boxes off
+    expect(await runAgainst()).toBe(0);
+
+    // Then - the same issue has none
+    expect(ISSUES.get(1).body).not.toContain("okf-box");
+    expect(ISSUES.list).toHaveLength(1);
+  });
+
+  test("keeps no check from an issue a person edited", async () => {
+    // Given - an issue with boxes, and a person's edit of more than a box
+    commitRecord(dashboardRecord({}));
+    expect(await runAgainst({ hasBoxes: true })).toBe(0);
+
+    ISSUES.edit({
+      body: ISSUES.get(1).body.replace("- [ ]", "- [x]").concat("\nHi"),
+      editor: "jj",
+      number: 1,
+    });
+
+    // When - a run follows with nothing from the sign-off job
+    expect(await runAgainst({ hasBoxes: true })).toBe(0);
+
+    // Then - a new issue, its box unchecked
+    expect(ISSUES.get(2).body).toContain("- [ ] <!-- okf-box:");
   });
 
   test("opens no issue while nothing waits", async () => {

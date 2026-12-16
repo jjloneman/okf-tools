@@ -160,6 +160,10 @@ Sets a repo up for okf-tools, writing only what's out of date.
 
   - Its job can write the repo's issues, so it's written only when asked for.
 
+  - To verify records from the issue, set \`checkbox: true\` and
+    \`environment\` under the job's \`with:\`, then run okf init again, which
+    adds the trigger and the secrets it needs.
+
 - With --skip <part>, it leaves a part out, and saves the choice as
   \`okf.skip\` in package.json, so every later run and --check leave it out
   too. The parts are:

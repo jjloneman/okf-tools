@@ -1,7 +1,7 @@
 /*
- * What `okf review-comments` and `okf sign-off` read from a GitHub Actions
- * job: the repo, the token, the API's root, and the event that started the
- * run.
+ * What `okf review-comments`, `okf sign-off` and `okf dashboard` read from a
+ * GitHub Actions job: the repo and its page, the token, the API's root, and
+ * the event that started the run.
  */
 
 import { readFileSync } from "node:fs";
@@ -9,6 +9,12 @@ import { readFileSync } from "node:fs";
 import type { Outcome } from "./outcome.ts";
 
 import { describeError } from "./output.ts";
+
+/** The repo a dry run links to outside GitHub Actions. */
+const UNKNOWN_REPO = "OWNER/REPO";
+
+/** GitHub's own page, for a run with no `GITHUB_SERVER_URL`. */
+const GITHUB_URL = "https://github.com";
 
 /** The repo a job runs in, and how to reach GitHub's API for it. */
 export type ActionsRepo = {
@@ -63,4 +69,13 @@ export function readActionsRepo(
           token,
         },
       };
+}
+
+/** Read the repo's page from the job's environment. */
+export function readRepoUrl(
+  env: Readonly<Record<string, string | undefined>>
+): string {
+  const serverUrl = (env.GITHUB_SERVER_URL ?? GITHUB_URL).replace(/\/+$/u, "");
+
+  return `${serverUrl}/${env.GITHUB_REPOSITORY ?? UNKNOWN_REPO}`;
 }

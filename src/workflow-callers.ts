@@ -12,7 +12,11 @@ import { parse, stringify } from "yaml";
 
 import type { ReleaseStamp } from "./release-stamp.ts";
 
-import { readDashboardTriggers } from "./dashboard-caller.ts";
+import {
+  findCheckboxProblem,
+  readDashboardTriggers,
+  withCheckboxTrigger,
+} from "./dashboard-caller.ts";
 import { isPlainObject } from "./json.ts";
 import { describeError } from "./output.ts";
 import {
@@ -217,9 +221,10 @@ export function defaultChoices(params: {
 /**
  * Read a caller's text into the repo's choices, when `okf init` wrote it.
  *
- * - A value of the wrong type, a required input left out, or a sign-off or
- *   dashboard caller no trigger would start, reads as `invalid`, since a
- *   refresh would write a caller GitHub refuses or never runs.
+ * - A value of the wrong type, a required input left out, a dashboard
+ *   caller's `checkbox` with no `environment`, or a sign-off or dashboard
+ *   caller no trigger would start, reads as `invalid`, since a refresh would
+ *   write a caller GitHub refuses or never runs.
  */
 export function readCaller(params: {
   /** The file's text, or `undefined` if missing. @example "# Written…" */
@@ -315,10 +320,13 @@ export function renderCaller(params: {
   const isCheck = workflow === CHECK_WORKFLOW;
   const { [OKF_VERSION_INPUT]: okfVersion, ...others } = choices.inputs;
 
-  // Only a sign-off must name a version: the others run the lockfile's okf
-  // unless the repo set one.
+  const isBoxed = workflow === DASHBOARD_WORKFLOW && others.checkbox === true;
+
+  // Only a sign-off must name a version, the dashboard's boxes included: the
+  // others run the lockfile's okf unless the repo set one.
   const inputs: Record<string, InputValue> =
     workflow === SIGN_OFF_WORKFLOW ||
+    isBoxed ||
     (okfVersion !== undefined && okfVersion !== "")
       ? { ...others, [OKF_VERSION_INPUT]: stamp.version }
       : others;
@@ -331,9 +339,11 @@ export function renderCaller(params: {
       on:
         workflow === SIGN_OFF_WORKFLOW
           ? signOffTriggers(inputs)
-          : choices.triggers,
+          : withCheckboxTrigger({ isBoxed, triggers: choices.triggers }),
     }),
   ];
+  const secrets =
+    (isBoxed ? workflow.checkboxSecrets : undefined) ?? workflow.secrets;
 
   if (isCheck) {
     lines.push(
@@ -358,12 +368,10 @@ export function renderCaller(params: {
     indent(renderYaml({ permissions: workflow.permissions }), "    ")
   );
 
-  if (workflow.secrets.length > 0) {
+  if (secrets.length > 0) {
     lines.push(
       "    secrets:",
-      ...workflow.secrets.map(
-        (secret) => `      ${secret}: \${{ secrets.${secret} }}`
-      )
+      ...secrets.map((secret) => `      ${secret}: \${{ secrets.${secret} }}`)
     );
   }
 
@@ -500,6 +508,14 @@ function readInputs(params: {
         isOk: false,
         reason: `turns none of ${SIGN_OFF_ASKS.join(", ")} on, so nothing would start it`,
       };
+    }
+  }
+
+  if (workflow === DASHBOARD_WORKFLOW) {
+    const reason = findCheckboxProblem(kept);
+
+    if (reason !== undefined) {
+      return { isOk: false, reason };
     }
   }
 

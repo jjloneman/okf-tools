@@ -56,6 +56,17 @@ describe("run as okf sign-off", () => {
     expect(errors.join("\n")).toContain("usage: okf sign-off");
   });
 
+  test("reads the dashboard with --dashboard", async () => {
+    // Given - a job with no event
+
+    // When - asking for the dashboard's checks
+    const code = await runSignOff(["--dashboard"]);
+
+    // Then - its own run fails, saying what it needs
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(errors.join("\n")).toContain("GITHUB_EVENT_PATH");
+  });
+
   test("signs a current draft off as its signer, in one commit through GitHub", async () => {
     // Given - a draft at the head, a signer on the default branch, and a
     // dispatch for it

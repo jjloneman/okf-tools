@@ -128,6 +128,12 @@ const VARIANTS: readonly {
     workflow: DASHBOARD_WORKFLOW,
   },
   {
+    description: "a dashboard caller with boxes",
+    inputs: { checkbox: true, environment: "okf-sign-off" },
+    triggers: dashboardTriggers(["main"]),
+    workflow: DASHBOARD_WORKFLOW,
+  },
+  {
     description: "the default sign-off caller",
     inputs: { ...DEFAULT_SIGN_OFF_INPUTS, environment: "okf-sign-off" },
     workflow: SIGN_OFF_WORKFLOW,

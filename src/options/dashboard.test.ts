@@ -4,13 +4,14 @@ import { parseDashboardArgs } from "./dashboard.ts";
 
 describe("parseDashboardArgs", () => {
   test.each([
-    { args: [], isDryRun: false },
-    { args: ["--dry-run"], isDryRun: true },
-  ])("reads $args as a dry run: $isDryRun", ({ args, isDryRun }) => {
-    // When/Then - whether to write
+    { args: [], hasBoxes: false, isDryRun: false },
+    { args: ["--checkbox"], hasBoxes: true, isDryRun: false },
+    { args: ["--dry-run"], hasBoxes: false, isDryRun: true },
+  ])("reads $args", ({ args, hasBoxes, isDryRun }) => {
+    // When/Then - whether to add boxes, and to write
     expect(parseDashboardArgs(args)).toStrictEqual({
       kind: "options",
-      options: { isDryRun },
+      options: { hasBoxes, isDryRun },
     });
   });
 

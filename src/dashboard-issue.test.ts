@@ -75,9 +75,14 @@ describe("planDashboard", () => {
     { expected: "none", isEmpty: true, when: "nothing waits" },
   ])("with no issue, plans $expected when $when", ({ expected, isEmpty }) => {
     // When/Then - the first issue, or nothing
-    expect(planDashboard({ body: BODY, current: undefined, isEmpty })).toBe(
-      expected
-    );
+    expect(
+      planDashboard({
+        body: BODY,
+        current: undefined,
+        hasTicks: false,
+        isEmpty,
+      })
+    ).toBe(expected);
   });
 
   test.each([
@@ -137,6 +142,7 @@ describe("planDashboard", () => {
       const plan = planDashboard({
         body,
         current: { history: dashboard({}), issue: issue({ isOpen }) },
+        hasTicks: false,
         isEmpty,
       });
 
@@ -161,21 +167,25 @@ describe("planDashboard", () => {
     };
 
     // When/Then - never an edit of it
-    expect(planDashboard({ body: BODY, current, isEmpty })).toBe(expected);
+    expect(
+      planDashboard({ body: BODY, current, hasTicks: false, isEmpty })
+    ).toBe(expected);
   });
 
   test.each([
-    { count: 99, expected: "update", isEmpty: false },
-    { count: 100, expected: "replace", isEmpty: false },
-    { count: 100, expected: "retire", isEmpty: true },
+    { count: 99, expected: "update", hasTicks: false, isEmpty: false },
+    { count: 100, expected: "replace", hasTicks: false, isEmpty: false },
+    { count: 100, expected: "update", hasTicks: true, isEmpty: false },
+    { count: 100, expected: "retire", hasTicks: false, isEmpty: true },
   ])(
-    "plans $expected after $count revisions",
-    ({ count, expected, isEmpty }) => {
+    "plans $expected after $count revisions, a box checked: $hasTicks",
+    ({ count, expected, hasTicks, isEmpty }) => {
       // When/Then - a new issue once its history is long
       expect(
         planDashboard({
           body: NEXT,
           current: { history: edited(count), issue: issue({}) },
+          hasTicks,
           isEmpty,
         })
       ).toBe(expected);

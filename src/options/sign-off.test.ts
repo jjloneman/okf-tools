@@ -3,11 +3,14 @@ import { describe, expect, test } from "vitest";
 import { parseSignOffArgs } from "./sign-off.ts";
 
 describe("parseSignOffArgs", () => {
-  test("takes no paths or flags", () => {
-    // When/Then - no options
-    expect(parseSignOffArgs([])).toStrictEqual({
+  test.each([
+    { args: [], isDashboard: false },
+    { args: ["--dashboard"], isDashboard: true },
+  ])("reads $args", ({ args, isDashboard }) => {
+    // When/Then - where to look for what was asked
+    expect(parseSignOffArgs(args)).toStrictEqual({
       kind: "options",
-      options: {},
+      options: { isDashboard },
     });
   });
 

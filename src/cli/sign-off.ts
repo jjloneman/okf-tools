@@ -18,8 +18,18 @@ export async function runSignOffCommand(
     return answerRefusal({ output, refusal: parsed, usage: SIGN_OFF_USAGE });
   }
 
-  // Loaded only for this command, so no other command loads Octokit; it
-  // returns every failure as a reason, so it never throws.
+  // Each is loaded only for this command, so no other command loads Octokit,
+  // and returns every failure as a reason, so it never throws.
+  if (parsed.options.isDashboard) {
+    const { runDashboardSignOff } = await import("../dashboard-sign-off.ts");
+
+    return runDashboardSignOff({
+      env: process.env,
+      fetch: globalThis.fetch,
+      output,
+    });
+  }
+
   const { runSignOff } = await import("../sign-off-command.ts");
 
   return runSignOff({ env: process.env, fetch: globalThis.fetch, output });

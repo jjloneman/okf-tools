@@ -75,6 +75,7 @@ const HISTORY_QUERY = /* GraphQL */ `
             diff
             editedAt
             editor {
+              __typename
               login
             }
           }
@@ -260,6 +261,10 @@ async function readHistoryPage(params: {
       editor: readString(
         readPath({ keys: ["editor", "login"], value: revision })
       ),
+      ...(readPath({ keys: ["editor", "__typename"], value: revision }) ===
+      "User"
+        ? { isPerson: true }
+        : {}),
     })),
   };
 }

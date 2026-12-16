@@ -11,10 +11,22 @@ import { beforeEach } from "vitest";
 
 import type { Fetch } from "../src/github-client.ts";
 
+/** A comment the fake was sent. */
+export type FakeComment = {
+  /** Its text. @example "**OKF verify for `jj`**" */
+  body: string;
+
+  /** The issue it's on. @example 1 */
+  number: number;
+};
+
 /** An issue or pull request the fake keeps. */
 export type FakeIssue = {
   /** Its text now. @example "## 📝 1 record to verify…" */
   body: string;
+
+  /** When it was opened. @example "2026-12-15T10:00:00Z" */
+  createdAt: string;
 
   /** Whether it's open. @example true */
   isOpen: boolean;
@@ -37,6 +49,9 @@ export type FakeIssue = {
 
 /** What a test reads and sets of the fake. */
 export type FakeIssues = {
+  /** Every comment posted, in order. @example [] */
+  comments: FakeComment[];
+
   /** Edit an issue's text as a person. @example `edit({ body, number: 1 })` */
   edit: (params: {
     /** The new text. @example "mine now" */
@@ -44,6 +59,9 @@ export type FakeIssues = {
 
     /** Who edits it, the bot unless given. @example "ann" */
     editor?: string;
+
+    /** Whether an app named like a person makes it. @example true */
+    isApp?: boolean;
 
     /** The issue. @example 1 */
     number: number;
@@ -64,6 +82,19 @@ export type FakeIssues = {
   /** Open an issue as the bot. @example `issues.open({ body: "…" })` */
   open: (issue: Partial<Omit<FakeIssue, "number">>) => FakeIssue;
 
+  /**
+   * The time now, which each edit and new issue is dated at.
+   *
+   * @example `{ now: "2026-12-15T10:00:00Z" }`
+   */
+  time: {
+    /** The time, in UTC. @example "2026-12-15T10:00:00Z" */
+    now: string;
+  };
+
+  /** The issues whose history GitHub won't give. @example `new Set([1])` */
+  unreadable: Set<number>;
+
   /** Each write's route, in order. @example ["POST /repos/o/r/issues"] */
   writes: string[];
 };
@@ -76,8 +107,11 @@ type FakeRevision = {
   /** When it was made. @example "2026-12-15T10:00:00Z" */
   editedAt: string;
 
-  /** Who made it. @example `{ login: "github-actions" }` */
+  /** Who made it. @example `{ login: "github-actions", … }` */
   editor: {
+    /** What kind of account it is. @example "Bot" */
+    __typename: "Bot" | "User";
+
     /** Their login. @example "github-actions" */
     login: string;
   };
@@ -105,7 +139,7 @@ type IssueChange = {
 };
 
 /** The bot's login, as GraphQL gives it. */
-const BOT = "github-actions";
+export const BOT = "github-actions";
 
 /** When the fake's issues were opened and edited. */
 const EDITED_AT = "2026-12-15T10:00:00Z";
@@ -124,13 +158,19 @@ export const ISSUES_ROUTE = "/repos/o/r/issues";
 
 /** Keep a fake repo's issues, emptied before each test in the file. */
 export function useFakeIssues(): FakeIssues {
+  const comments: FakeComment[] = [];
   const failing = new Map<string, number>();
   const list: FakeIssue[] = [];
+  const time = { now: EDITED_AT };
+  const unreadable = new Set<number>();
   const writes: string[] = [];
 
   beforeEach(() => {
+    comments.length = 0;
     failing.clear();
     list.length = 0;
+    time.now = EDITED_AT;
+    unreadable.clear();
     writes.length = 0;
   });
 
@@ -147,6 +187,7 @@ export function useFakeIssues(): FakeIssues {
   const open = (issue: Partial<Omit<FakeIssue, "number">>): FakeIssue => {
     const opened: FakeIssue = {
       body: "",
+      createdAt: time.now,
       isOpen: true,
       isPullRequest: false,
       number: list.length + 1,
@@ -161,14 +202,24 @@ export function useFakeIssues(): FakeIssues {
     return opened;
   };
 
-  const edit: FakeIssues["edit"] = ({ body, editor = BOT, number }) => {
+  const edit: FakeIssues["edit"] = (params) => {
+    const { body, editor = BOT, isApp = editor === BOT, number } = params;
     const issue = get(number);
 
     if (issue.revisions.length === 0) {
-      issue.revisions.push(toRevision(issue.body, BOT));
+      issue.revisions.push({
+        diff: issue.body,
+        editedAt: issue.createdAt,
+        editor: { __typename: "Bot", login: BOT },
+      });
     }
 
-    issue.revisions.unshift(toRevision(body, editor));
+    issue.revisions.unshift({
+      diff: body,
+      editedAt: time.now,
+      editor: { __typename: isApp ? "Bot" : "User", login: editor },
+    });
+
     issue.body = body;
   };
 
@@ -189,7 +240,11 @@ export function useFakeIssues(): FakeIssues {
       const { variables } = body as HistoryRequest;
       const number = Number(variables.id.slice(NODE_PREFIX.length));
 
-      return Promise.resolve(Response.json(answerHistory(get(number))));
+      return Promise.resolve(
+        Response.json(
+          unreadable.has(number) ? { data: {} } : answerHistory(get(number))
+        )
+      );
     }
 
     if (method === "GET") {
@@ -208,6 +263,15 @@ export function useFakeIssues(): FakeIssues {
 
     writes.push(route);
 
+    if (url.pathname.endsWith("/comments")) {
+      comments.push({
+        body: (body as FakeComment).body,
+        number: Number(url.pathname.split("/").at(-2)),
+      });
+
+      return Promise.resolve(Response.json({}, { status: 201 }));
+    }
+
     if (method === "POST") {
       const opened = open(body as Pick<FakeIssue, "body" | "title">);
 
@@ -225,7 +289,18 @@ export function useFakeIssues(): FakeIssues {
     return Promise.resolve(Response.json(toAnswer(issue)));
   };
 
-  return { edit, failing, fetch, get, list, open, writes };
+  return {
+    comments,
+    edit,
+    failing,
+    fetch,
+    get,
+    list,
+    open,
+    time,
+    unreadable,
+    writes,
+  };
 }
 
 /** GraphQL's answer for an issue's text and edit history. */
@@ -235,7 +310,7 @@ function answerHistory(issue: FakeIssue): unknown {
       node: {
         author: { login: BOT },
         body: issue.body,
-        createdAt: EDITED_AT,
+        createdAt: issue.createdAt,
         userContentEdits: {
           nodes: issue.revisions,
           pageInfo: { endCursor: null, hasNextPage: false },
@@ -258,9 +333,4 @@ function toAnswer(issue: FakeIssue): unknown {
     title,
     ...(isPullRequest ? { pull_request: {} } : {}),
   };
-}
-
-/** A revision by someone, holding a text. */
-function toRevision(diff: string, login: string): FakeRevision {
-  return { diff, editedAt: EDITED_AT, editor: { login } };
 }

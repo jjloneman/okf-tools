@@ -2,10 +2,17 @@ name: 📋 Dashboard
 
 # Keep one issue listing the records on `main` that need verifying, with the
 # reusable okf-dashboard.yml from this commit, on each push to `main` and
-# from the Actions tab.
+# from the Actions tab, and verify the records whose boxes a signer checks
+# there, on one pull request.
+#
+# - `okf-version` is the latest release, since the `sign-off` job holds the
+#   app's key and runs no code from a checkout. So a change here that needs
+#   a newer `okf` fails on `main` until that version is released.
 #
 # - It isn't a required check, since it never runs on a pull request.
 on:
+  issues:
+    types: [edited]
   push:
     branches: [main]
   workflow_dispatch: {}
@@ -21,4 +28,11 @@ jobs:
     permissions:
       contents: read
       issues: write
+    secrets:
+      OKF_SIGN_OFF_CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
+      OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
     uses: ./.github/workflows/okf-dashboard.yml
+    with:
+      checkbox: true
+      environment: okf-sign-off
+      okf-version: latest

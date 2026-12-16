@@ -11,7 +11,7 @@
 - **The reusable `okf-check.yml`, `okf-dashboard.yml` and `okf-sign-off.yml` workflows**, used as `jjloneman/okf-tools/.github/workflows/<name>.yml@<commit SHA> # <release tag>`.
 - **How the package is built and released from this repo**, since a flaw there reaches every user.
 - **Examples of what counts:**
-  - a sign-off that `okf verify` or `okf-sign-off.yml` makes for someone who isn't allowed to sign off;
+  - a sign-off that `okf verify`, `okf-sign-off.yml` or `okf-dashboard.yml` makes for someone who isn't allowed to sign off, or who didn't ask for it;
   - a workflow input, record or pull request that runs untrusted code in the caller's workflow run;
   - a record, merge or command that makes `okf` read or write outside the repo.
 - **Not covered:**
