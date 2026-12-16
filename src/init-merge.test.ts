@@ -9,7 +9,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
-import { DRIVER, LINES, MERGE_SET } from "#test/init";
+import { DRIVER, LINES, MERGE_SET, OPTIONAL_OFF } from "#test/init";
 import {
   draftRecord,
   EMPTY_PACKAGE_JSON,
@@ -281,9 +281,10 @@ describe("okf init's merge driver", () => {
     // Then - only the driver is set
     expect(code).toBe(EXIT_CODES.ok);
 
-    expect(infos.slice(-2)).toStrictEqual([
+    expect(infos.slice(-3)).toStrictEqual([
       "[okf] Set merge.okf.driver in this clone's git config.",
       "[okf] This clone's merge.okf.name is up to date.",
+      OPTIONAL_OFF,
     ]);
 
     expect(readGitConfig({ key: "merge.okf.driver", repo })).toBe(DRIVER);
@@ -301,6 +302,22 @@ describe("okf init's merge driver", () => {
     expect(code).toBe(EXIT_CODES.ok);
     expect(repo.read(".gitattributes")).toBe(LINES);
     expect(readGitConfig({ key: "merge.okf.name", repo })).toBeUndefined();
+
+    expect(infos.slice(-2)).toStrictEqual([
+      "[okf] Created .gitattributes.",
+      OPTIONAL_OFF,
+    ]);
+  });
+
+  test("counts no optional part when git can't set the config", async () => {
+    // Given - a lock git leaves while another process writes the config
+    repo.write(".git/config.lock", "");
+
+    // When - initializing
+    const code = await runInit(["--bundle", "docs/decisions"]);
+
+    // Then - the run fails, and ends on the files it wrote
+    expect(code).toBe(EXIT_CODES.failure);
     expect(infos.at(-1)).toBe("[okf] Created .gitattributes.");
   });
 

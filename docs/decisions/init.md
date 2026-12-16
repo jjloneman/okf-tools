@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "What `okf init` writes, and how it keeps the agent block current"
-description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, marked `.gitattributes` lines for the merge driver, and under `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, a part `okf.skip` lists is left out, and `--check` fails when any of them is missing or stale."
+description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, marked `.gitattributes` lines for the merge driver, and under `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, a part `okf.skip` lists is left out, `--check` fails when any of them is missing or stale, and `--list` reports every part okf-tools offers, with the next step for each one missing."
 tags:
   - agents
   - config
@@ -33,6 +33,15 @@ sources:
   - id: init-hook
     resource: ../../src/init-hook.ts
     title: src/init-hook.ts, okf init's Claude Code half
+  - id: init-list
+    resource: ../../src/init-list.ts
+    title: src/init-list.ts, the okf init --list report
+  - id: init-list-ci
+    resource: ../../src/init-list-ci.ts
+    title: src/init-list-ci.ts, the workflow files that run okf check
+  - id: init-list-parts
+    resource: ../../src/init-list-parts.ts
+    title: src/init-list-parts.ts, the parts okf init --list reports
   - id: init-merge
     resource: ../../src/init-merge.ts
     title: src/init-merge.ts, okf init's merge-driver half
@@ -51,8 +60,8 @@ sources:
   - id: options-init
     resource: ../../src/options/init.ts
     title: src/options/init.ts, okf init's flags and usage
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:01:37Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T01:04:46Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
@@ -133,6 +142,19 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; when a workflow caller it checks isn't current, as [How okf init writes the workflow callers](workflow-callers.md) says; or when the clone's git config doesn't turn the driver on. A part `okf.skip` lists isn't checked. It doesn't check the `okf` config, though it reads `okf.bundles` and `okf.skip`. `--check` takes no `--bundle`, `--by`, `--sign-off-environment` or `--skip`.
   - For `.gitattributes`, that's a missing file, no okf lines, stale ones, malformed markers, or a line naming another driver for the same records; it reads `okf.bundles` to know the lines, and fails when there are none.
   - **A clone missing only the git config fails too**, naming each setting unset or out of date, the owner's call on #198: that clone merges the records as text. `--no-git-config` skips the git config, since a CI clone never has it, and `--git-config-only` checks only it.
+- **As of 2026-12-15, `okf init --list` reports every part okf-tools offers, whether the repo uses it, and the next step for each gap** ([#469]). Until then, nothing showed a repo what it could still turn on: `--check` names an optional part only when it's asked for or already there, and the guide reads nothing from the repo.[^init-list]
+  - **It writes nothing and exits `0` whatever it finds,** a `package.json` it can't read included, since a missing part may be the repo's choice. `--check` stays the one that fails.
+  - **Each part is `in use`, `outdated`, `missing` or `not applicable`,** the last for one the repo can't use or lists in `okf.skip`. One that's there but broken or incomplete is `outdated`, with the reason.
+  - **The parts are one table, `LISTED_PARTS`,** and a test fails when an `okf init` flag, an `okf.*` setting or a reusable workflow has neither a part there nor a stated reason to have none.[^init-list-parts]
+  - **The files `--check` checks are judged by the same functions,** and a test compares the two, so they can't disagree.
+  - **It runs in a repo without okf-tools,** through `npx -p @jjloneman/okf-tools@latest`, and has no network code: it reports the parts of the version running, and compares that version with the repo's. There it finds each folder whose `index.md` declares an `okf_version`, unless git ignores it, and names it in the steps.
+    - **Rejected:** suggesting `pnpm dlx`, which, in a repo with a 7-day release floor, ran 0.2.0 when 0.6.0 was the newest, even with `@latest`.
+  - **A repo's own check in CI counts** when a file in `.github/workflows` runs `okf check`, or runs a `package.json` script whose own text does. Anything less direct isn't guessed at, so the row says no check was found, not that the repo has none.[^init-list-ci]
+  - A repo's own `okf:*` scripts, which okf-tools may replace, aren't mentioned.
+  - **A plain `okf init` ends by counting the optional parts that are off,** since a run after an upgrade is when a new one is worth seeing.
+  - **Rejected:** a new `okf doctor` command, which needs the same table and a whole command, and whose name suggests finding problems in records, as `okf check` does.
+  - **Rejected:** a skill, which goes stale and reaches only the repos that have it.
+  - **Rejected:** a docs page, which can't see the repo.
 - **The block's text is one constant, `AGENT_BLOCK`,** which the README's Agents section quotes, and a test keeps the two the same.
   - **As of 2026-12-15, it's a short text of its own that points at `okf guide`** ([#476]), where until then it held the guide's record rules and tag rules in full; see [What `okf guide` prints](guide.md) for what it keeps and why.
   - It names only commands that exist, and a test checks that the guide has a line for each.
@@ -159,6 +181,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #200][#200], which split `src/options.ts` by command
 - [Issue #215][#215], where `okf init` came to add the Claude Code hook under `--claude-hook`
 - [Issue #374][#374], where `okf init` came to write the workflow callers
+- [Issue #469][#469], where `okf init` came to list every part under `--list`
 - [Issue #474][#474], where `okf init` came to name a missing root `index.md`
 - [Issue #475][#475], where a repo came to leave parts out with `okf.skip`
 - [Issue #476][#476], which cut the block down and compared it with whitespace collapsed
@@ -176,6 +199,12 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [^agent-block]: `src/agent-block.ts`, the agent block's text and markers.
 
 [^gitattributes]: `src/gitattributes.ts`, the okf lines `okf init` keeps in `.gitattributes`.
+
+[^init-list]: `src/init-list.ts`, which builds and prints the report.
+
+[^init-list-ci]: `src/init-list-ci.ts`, which finds the workflow files that run `okf check`.
+
+[^init-list-parts]: `src/init-list-parts.ts`, the one table of the parts `okf init --list` reports.
 
 [^init-merge]: `src/init-merge.ts`, which checks or sets the lines and the clone's git config.
 
@@ -203,6 +232,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#215]: https://github.com/jjloneman/okf-tools/issues/215
 [#374]: https://github.com/jjloneman/okf-tools/issues/374
+[#469]: https://github.com/jjloneman/okf-tools/issues/469
 [#474]: https://github.com/jjloneman/okf-tools/issues/474
 [#475]: https://github.com/jjloneman/okf-tools/issues/475
 [#476]: https://github.com/jjloneman/okf-tools/issues/476

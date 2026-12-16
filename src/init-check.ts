@@ -19,6 +19,33 @@ import {
 } from "./init-workflows.ts";
 import { judgeSkill, type Skill } from "./skills.ts";
 
+/** How an instruction file stands against the current okf block. */
+export type BlockState =
+  | {
+      /**
+       * The markers can't bound one block; `problem` says why.
+       *
+       * @example "malformed"
+       */
+      kind: "malformed";
+
+      /**
+       * Why, after the file's name.
+       *
+       * @example "has an okf:start marker but no okf:end"
+       */
+      problem: string;
+    }
+  | {
+      /**
+       * Whether the block is current, out of date, or absent, or the file
+       * itself is missing.
+       *
+       * @example "stale"
+       */
+      kind: "absent" | "current" | "missing" | "stale";
+    };
+
 /** A skill's `SKILL.md`, as installed in the repo. */
 export type SkillTarget = {
   /**
@@ -59,6 +86,13 @@ export type Target = {
    */
   text: string | undefined;
 };
+
+/** What keeps a file's block from being current, after its name. */
+const BLOCK_PROBLEMS = {
+  absent: "has no okf block; run okf init to add it.",
+  missing: "doesn't exist; run okf init to write it.",
+  stale: "has an out-of-date okf block; run okf init to refresh it.",
+} as const;
 
 /** What keeps a skill from being current, after its file's name. */
 export const SKILL_PROBLEMS = {
@@ -178,6 +212,29 @@ export function checkAll(params: {
   );
 }
 
+/**
+ * Judge an instruction file against the current okf block.
+ *
+ * @param text - the file's text, or `undefined` when there's none.
+ */
+export function judgeBlock(text: string | undefined): BlockState {
+  if (text === undefined) {
+    return { kind: "missing" };
+  }
+
+  const update = writeBlock(text);
+
+  if (!update.isOk) {
+    return { kind: "malformed", problem: update.problem };
+  }
+
+  if (findBlock(text).kind === "absent") {
+    return { kind: "absent" };
+  }
+
+  return { kind: update.text === text ? "current" : "stale" };
+}
+
 /** Turn whether everything was current into `--check`'s exit code. */
 export function toExitCode(isCurrent: boolean): ExitCode {
   return isCurrent ? EXIT_CODES.ok : EXIT_CODES.failure;
@@ -189,21 +246,11 @@ export function toExitCode(isCurrent: boolean): ExitCode {
  * @returns the problem, after the file's name, or `undefined` when current.
  */
 function findCheckProblem(text: string | undefined): string | undefined {
-  if (text === undefined) {
-    return "doesn't exist; run okf init to write it.";
+  const state = judgeBlock(text);
+
+  if (state.kind === "malformed") {
+    return `${state.problem}; fix the markers by hand.`;
   }
 
-  const update = writeBlock(text);
-
-  if (!update.isOk) {
-    return `${update.problem}; fix the markers by hand.`;
-  }
-
-  if (findBlock(text).kind === "absent") {
-    return "has no okf block; run okf init to add it.";
-  }
-
-  return update.text === text
-    ? undefined
-    : "has an out-of-date okf block; run okf init to refresh it.";
+  return state.kind === "current" ? undefined : BLOCK_PROBLEMS[state.kind];
 }

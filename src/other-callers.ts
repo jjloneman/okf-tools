@@ -36,8 +36,25 @@ export type OtherCaller = {
   workflow: ReusableWorkflow;
 };
 
+/** A workflow file in the repo, as read. */
+export type WorkflowFile = {
+  /**
+   * The file, from the repo root.
+   *
+   * @example ".github/workflows/ci.yml"
+   */
+  filePath: string;
+
+  /**
+   * The file's text.
+   *
+   * @example `"on: push\njobs: {}\n"`
+   */
+  text: string;
+};
+
 /** The folder GitHub reads workflows from. */
-const WORKFLOWS_DIR = ".github/workflows";
+export const WORKFLOWS_DIR = ".github/workflows";
 
 /** A workflow file's name, as GitHub reads one. */
 const WORKFLOW_FILE_PATTERN = /\.ya?ml$/u;
@@ -52,33 +69,14 @@ const USES_KEY = String.raw`^\s*(?:-\s+)?uses:\s*["']?`;
  * @returns each file and the workflow it calls, sorted by file.
  */
 export function findOtherCallers(repoRoot: string): OtherCaller[] {
-  const folder = path.join(repoRoot, WORKFLOWS_DIR);
   const ours = new Set([
     CHECK_WORKFLOW.callerPath,
     SIGN_OFF_WORKFLOW.callerPath,
   ]);
   const others: OtherCaller[] = [];
-  let names: string[];
 
-  try {
-    names = readdirSync(folder).filter((name) =>
-      WORKFLOW_FILE_PATTERN.test(name)
-    );
-  } catch {
-    return others;
-  }
-
-  for (const name of names.sort()) {
-    const filePath = `${WORKFLOWS_DIR}/${name}`;
-    let text: string;
-
+  for (const { filePath, text } of readWorkflowFiles(repoRoot)) {
     if (ours.has(filePath)) {
-      continue;
-    }
-
-    try {
-      text = readFileSync(path.join(folder, name), "utf8");
-    } catch {
       continue;
     }
 
@@ -98,6 +96,36 @@ export function findOtherCallers(repoRoot: string): OtherCaller[] {
   }
 
   return others;
+}
+
+/**
+ * Read the repo's workflow files, sorted by name, leaving out any that can't
+ * be read; none when there's no folder.
+ */
+export function readWorkflowFiles(repoRoot: string): WorkflowFile[] {
+  const folder = path.join(repoRoot, WORKFLOWS_DIR);
+  let names: string[];
+
+  try {
+    names = readdirSync(folder).filter((name) =>
+      WORKFLOW_FILE_PATTERN.test(name)
+    );
+  } catch {
+    return [];
+  }
+
+  return names.sort().flatMap((name) => {
+    try {
+      return [
+        {
+          filePath: `${WORKFLOWS_DIR}/${name}`,
+          text: readFileSync(path.join(folder, name), "utf8"),
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /**

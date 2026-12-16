@@ -172,6 +172,102 @@ export function checkCallers(params: {
 }
 
 /**
+ * Say what keeps a caller from being what a refresh would write.
+ *
+ * @returns the first problem, after the file's path, or `undefined` when
+ *   it's current.
+ */
+export function findCallerProblem(params: {
+  /** The caller as read. @example `{ kind: "absent" }` */
+  caller: CallerRead;
+
+  /** The installed stamp, or why there's none. @example readReleaseStamp() */
+  stamp: Outcome<ReleaseStamp>;
+
+  /** The workflow the caller calls. @example CHECK_WORKFLOW */
+  workflow: ReusableWorkflow;
+}): string | undefined {
+  const { caller, stamp, workflow } = params;
+
+  if (caller.kind === "absent") {
+    return "doesn't exist; run okf init --workflows to write it.";
+  }
+
+  if (caller.kind !== "okf") {
+    return describeRefusal(
+      caller.kind === "invalid" ? caller.problem : undefined
+    );
+  }
+
+  if (!stamp.isOk) {
+    return `can't be checked: ${stamp.reason}`;
+  }
+
+  const { choices } = caller;
+  const { commit, version } = stamp.value;
+  const pin = `${workflowPath(workflow)}@${commit}`;
+
+  if (choices.uses !== pin) {
+    return `isn't pinned to okf-tools ${version}'s release commit, ${commit}; run okf init to refresh it.`;
+  }
+
+  if (choices.dropped.length > 0) {
+    return `passes ${formatNames(choices.dropped)}, which okf-tools ${version}'s ${workflow.file} doesn't declare, so GitHub fails the run; run okf init to drop it.`;
+  }
+
+  const missing = findMissingPermission({
+    granted: choices.permissions,
+    workflow,
+  });
+
+  if (missing !== undefined) {
+    return `grants less than okf-tools ${version}'s ${workflow.file} needs (${missing}), so GitHub fails the run; run okf init to refresh it.`;
+  }
+
+  const text = renderCaller({ choices, stamp: stamp.value, workflow });
+
+  return normalize(caller.text) === text
+    ? undefined
+    : "is out of date; run okf init to refresh it.";
+}
+
+/**
+ * Say when the check caller offers the sign-off checkbox but the sign-off
+ * caller doesn't answer it, so the box does nothing.
+ *
+ * - When the sign-off caller isn't okf's, a file `okf init` didn't write at
+ *   its path, or any other workflow file that calls `okf-sign-off.yml`,
+ *   counts as answering it, since its inputs are the repo's to keep right.
+ *
+ * @returns the problem, or `undefined` when they agree.
+ */
+export function findUnpairedCheckbox(params: {
+  /** The other workflow files that call a reusable workflow. @example [] */
+  others: readonly OtherCaller[];
+
+  /** Each caller as read from the repo. @example readCallerTargets(…) */
+  targets: CallerTargets;
+}): string | undefined {
+  const { others, targets } = params;
+  const { check, signOff } = targets;
+  const isAnswered =
+    signOff.kind === "okf"
+      ? signOff.choices.inputs.checkbox === true
+      : signOff.kind === "foreign" ||
+        others.some(({ workflow }) => workflow === SIGN_OFF_WORKFLOW);
+
+  if (
+    check.kind !== "okf" ||
+    check.choices.inputs["sign-off-checkbox"] !== true ||
+    isAnswered
+  ) {
+    return undefined;
+  }
+
+  return `${CHECK_WORKFLOW.callerPath} turns sign-off-checkbox on, but no caller of ${SIGN_OFF_WORKFLOW.file} turns checkbox on, so the box does nothing; turn both on, or both off.`;
+}
+
+/**
  * Plan each caller `okf init` writes: those its flags ask for, and those it
  * wrote earlier.
  *
@@ -334,7 +430,7 @@ function checkCaller(params: {
   workflow: ReusableWorkflow;
 }): boolean {
   const { caller, output, stamp, workflow } = params;
-  const problem = findCheckProblem({ caller, stamp, workflow });
+  const problem = findCallerProblem({ caller, stamp, workflow });
 
   if (problem === undefined) {
     output.info(`${workflow.callerPath} is up to date.`);
@@ -359,102 +455,6 @@ function describeRefusal(problem: string | undefined): string {
   return problem === undefined
     ? "wasn't written by okf init, so it's left alone; move it, then run okf init again to write it."
     : `${problem}; fix it by hand, then run okf init again.`;
-}
-
-/**
- * Say what keeps a caller from being what a refresh would write.
- *
- * @returns the first problem, after the file's path, or `undefined` when
- *   it's current.
- */
-function findCheckProblem(params: {
-  /** The caller as read. @example `{ kind: "absent" }` */
-  caller: CallerRead;
-
-  /** The installed stamp, or why there's none. @example readReleaseStamp() */
-  stamp: Outcome<ReleaseStamp>;
-
-  /** The workflow the caller calls. @example CHECK_WORKFLOW */
-  workflow: ReusableWorkflow;
-}): string | undefined {
-  const { caller, stamp, workflow } = params;
-
-  if (caller.kind === "absent") {
-    return "doesn't exist; run okf init --workflows to write it.";
-  }
-
-  if (caller.kind !== "okf") {
-    return describeRefusal(
-      caller.kind === "invalid" ? caller.problem : undefined
-    );
-  }
-
-  if (!stamp.isOk) {
-    return `can't be checked: ${stamp.reason}`;
-  }
-
-  const { choices } = caller;
-  const { commit, version } = stamp.value;
-  const pin = `${workflowPath(workflow)}@${commit}`;
-
-  if (choices.uses !== pin) {
-    return `isn't pinned to okf-tools ${version}'s release commit, ${commit}; run okf init to refresh it.`;
-  }
-
-  if (choices.dropped.length > 0) {
-    return `passes ${formatNames(choices.dropped)}, which okf-tools ${version}'s ${workflow.file} doesn't declare, so GitHub fails the run; run okf init to drop it.`;
-  }
-
-  const missing = findMissingPermission({
-    granted: choices.permissions,
-    workflow,
-  });
-
-  if (missing !== undefined) {
-    return `grants less than okf-tools ${version}'s ${workflow.file} needs (${missing}), so GitHub fails the run; run okf init to refresh it.`;
-  }
-
-  const text = renderCaller({ choices, stamp: stamp.value, workflow });
-
-  return normalize(caller.text) === text
-    ? undefined
-    : "is out of date; run okf init to refresh it.";
-}
-
-/**
- * Say when the check caller offers the sign-off checkbox but the sign-off
- * caller doesn't answer it, so the box does nothing.
- *
- * - When the sign-off caller isn't okf's, a file `okf init` didn't write at
- *   its path, or any other workflow file that calls `okf-sign-off.yml`,
- *   counts as answering it, since its inputs are the repo's to keep right.
- *
- * @returns the problem, or `undefined` when they agree.
- */
-function findUnpairedCheckbox(params: {
-  /** The other workflow files that call a reusable workflow. @example [] */
-  others: readonly OtherCaller[];
-
-  /** Each caller as read from the repo. @example readCallerTargets(…) */
-  targets: CallerTargets;
-}): string | undefined {
-  const { others, targets } = params;
-  const { check, signOff } = targets;
-  const isAnswered =
-    signOff.kind === "okf"
-      ? signOff.choices.inputs.checkbox === true
-      : signOff.kind === "foreign" ||
-        others.some(({ workflow }) => workflow === SIGN_OFF_WORKFLOW);
-
-  if (
-    check.kind !== "okf" ||
-    check.choices.inputs["sign-off-checkbox"] !== true ||
-    isAnswered
-  ) {
-    return undefined;
-  }
-
-  return `${CHECK_WORKFLOW.callerPath} turns sign-off-checkbox on, but no caller of ${SIGN_OFF_WORKFLOW.file} turns checkbox on, so the box does nothing; turn both on, or both off.`;
 }
 
 /** List names as code, joined with commas and "and". */

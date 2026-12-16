@@ -11,6 +11,9 @@
  *
  * - A part `okf.skip` lists is left alone by both (`init-skip.ts`).
  *
+ * - `--list` only reports on every part okf-tools offers (`init-list.ts`),
+ *   and a run that writes ends by counting the optional ones that are off.
+ *
  * - It never commits; the person reviews and commits what it wrote.
  */
 
@@ -39,6 +42,8 @@ import {
   type HookPlan,
   readHookTarget,
 } from "./init-hook.ts";
+import { COPILOT_PATH } from "./init-list-files.ts";
+import { reportOptionalParts, runList } from "./init-list.ts";
 import {
   checkSettings,
   planGitattributes,
@@ -86,11 +91,6 @@ type PlannedWrite = {
    */
   text: string;
 };
-
-/**
- * The instruction file `--copilot` adds, refreshed whenever it holds a block.
- */
-const COPILOT_PATH = ".github/copilot-instructions.md";
 
 /**
  * Run `okf init` with its arguments, after the command's name.
@@ -149,6 +149,17 @@ export function runInit(params: {
     const cwd = spellLikeRepoRoot({ cwd: params.cwd, repoRoot });
     const { options } = parsed;
     const binPath = params.binPath ?? OKF_BIN_PATH;
+
+    // Before the config is read, since the list reports one it can't read.
+    if (options.listFormat !== undefined) {
+      return runList({
+        binPath,
+        format: options.listFormat,
+        output,
+        repoRoot,
+      });
+    }
+
     const skips = readRunSkips({ options, repoRoot });
 
     if (!skips.isOk) {
@@ -246,6 +257,7 @@ export function runInit(params: {
         })
       : writeAll({
           ask,
+          binPath,
           callers: callers.value,
           cwd,
           hook: hook.value,
@@ -356,6 +368,9 @@ function writeAll(params: {
   /** What the flags ask of the workflow callers. @example `{ isAsked: … }` */
   ask: WorkflowsAsk;
 
+  /** The `okf` entry that's running. @example "/repo/src/okf-bin.ts" */
+  binPath: string;
+
   /** Each workflow caller as read from the repo. @example `{ check: … }` */
   callers: CallerTargets;
 
@@ -404,6 +419,7 @@ function writeAll(params: {
 }): ExitCode {
   const {
     ask,
+    binPath,
     callers,
     cwd,
     hook,
@@ -545,5 +561,11 @@ function writeAll(params: {
   // Only once the files are written, so `okf.skip` holds what `--skip` gave.
   reportSkipped({ output, repoRoot, skippedParts });
 
-  return writeSettings({ output, repoRoot, settings });
+  const code = writeSettings({ output, repoRoot, settings });
+
+  if (code === EXIT_CODES.ok) {
+    reportOptionalParts({ binPath, output, repoRoot });
+  }
+
+  return code;
 }

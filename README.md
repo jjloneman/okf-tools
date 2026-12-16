@@ -34,6 +34,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - `okf status` reports where every record stands.
 - **Setup:**
   - `okf init` writes a repo's config, keeps a block of agent instructions and the okf skills current, and turns the merge driver on.
+    - `okf init --list` shows every part okf-tools offers, which ones a repo uses, and how to add the rest.
   - `okf migrate` moves a v0.1 or v0.2 bundle to v0.3.
 - **Indexes:**
   - `okf index` keeps each `index.md` in step with its records.
@@ -132,6 +133,14 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 - **Every other field may take any form YAML allows**, and comments are fine anywhere.
 
 ## 📦 Install
+
+See what okf-tools offers a repo, with nothing installed and nothing written:
+
+```sh
+npx --yes -p @jjloneman/okf-tools@latest okf init --list
+```
+
+Add it to the repo:
 
 ```sh
 pnpm add -D @jjloneman/okf-tools
@@ -241,6 +250,9 @@ pnpm exec okf init --git-config-only
 
 # In CI: fail when a file it writes is missing or out of date
 pnpm exec okf init --check --no-git-config
+
+# List every part, whether this repo uses it, and how to add it
+pnpm exec okf init --list
 ```
 
 - **It writes the `okf` block of `package.json`.**
@@ -312,6 +324,43 @@ pnpm exec okf init --check --no-git-config
     - or the clone's git config is unset or differs.
   - `--no-git-config` skips the git config, as a CI clone never has it, and `--git-config-only` checks only it.
   - A part `okf.skip` lists isn't checked, so a repo can keep only the workflow callers, for example, and still fail when one is out of date.
+- **`--list` writes nothing, and lists every part okf-tools offers**, with the next step for each one the repo lacks.
+  - Each part is one of:
+    - `in use`: there and current;
+    - `outdated`: there, but old, broken or incomplete;
+    - `missing`: not there, which may be the repo's choice;
+    - `not applicable`: one the repo can't use, or lists in `okf.skip`.
+  - It covers the installed version, the bundles and their OKF version, the house rules, every file `okf init` writes, the check in CI, the sign-off comment and the sign-off from GitHub.
+  - **A step is a command to run, or an edit to make** where no command makes it. It runs none of them.
+  - **It works in a repo without okf-tools**, through the `npx` command in [Install](#-install): it finds folders whose `index.md` declares an `okf_version`, and names them in the steps.
+  - **It covers the version that runs it.** After that `npx` command, update okf-tools first, since the other steps run the repo's own copy.
+  - **A check in CI counts when a file in `.github/workflows`** calls `okf-check.yml`, runs `okf check`, or runs a `package.json` script that does. A script that runs another script isn't followed, so "no check found" doesn't mean the repo has none.
+  - It exits `0` whatever it finds, even a `package.json` it can't read, so use `--check` to fail a build.
+  - It takes no other flag but `--format`.
+  - **`--format json`** prints one JSON document to stdout, with no `[okf]` prefix:
+
+    ```json
+    {
+      "parts": [
+        {
+          "name": "claude-hook",
+          "title": "Claude Code hook",
+          "detail": "no okf hook in .claude/settings.json",
+          "next": ["pnpm exec okf init --claude-hook"],
+          "state": "missing"
+        }
+      ],
+      "problem": null,
+      "repoVersion": "0.7.0",
+      "schemaVersion": 1,
+      "version": "0.7.0"
+    }
+    ```
+
+    - `state` is `in-use`, `outdated`, `missing` or `not-applicable`.
+    - `problem` says why `package.json` can't be read, and is `null` when it can.
+    - The shape is public API, typed as `PartsReport`: a change to it bumps `schemaVersion`, and ships as a breaking change. A new part isn't a change to the shape.
+- **A plain `okf init` ends by saying how many optional parts are off**, when any are, and to run `okf init --list` to see them.
 - **It never commits:** review what it wrote, then commit it.
 - Exit codes: `0` worked or up to date, `1` failed or out of date.
 
@@ -1722,6 +1771,7 @@ import {
 
 - **A summary's `staleAfter` is the record's `stale_after` as written, or `undefined`.**
   - Its `description` is the record's `description`, and its `tags` the record's tags, each once, whatever the list's layout.
+- **`PartsReport`**, with `ListedPart`, `PartReading` and `PartState`, types what `okf init --list --format json` prints.
 - **`StatusReport`**, with `StatusRecord`, `StatusGroup`, `StatusSkipped`, and `StatusState`, types what `okf status --format json` prints.
 - **`TagsReport`**, with `TagCount` and `TagsSkipped`, types what `okf tags --format json` prints.
 

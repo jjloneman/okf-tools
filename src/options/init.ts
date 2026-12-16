@@ -4,11 +4,11 @@ import {
   readInitParts,
 } from "../init-parts.ts";
 import {
-  type CommandFlags,
   findBundlesProblem,
   type ParsedArgs,
   readCommandLine,
 } from "./shared.ts";
+import { readStatusFormat, type StatusFormat } from "./status.ts";
 
 /** How much of `okf init`'s work touches the clone's git config. */
 export type GitConfigScope = "include" | "only" | "skip";
@@ -45,6 +45,14 @@ export type InitOptions = {
    * @example true
    */
   isCheck: boolean;
+
+  /**
+   * The format `--list` prints its report in, or `undefined` without
+   * `--list`.
+   *
+   * @example "text"
+   */
+  listFormat: StatusFormat | undefined;
 
   /**
    * Whether `--claude-hook` asked for `okf hook` in
@@ -91,6 +99,7 @@ export const INIT_USAGE = `usage: okf init [options]
        okf init --check [--claude-hook] [--copilot] [--workflows]
                         [--no-git-config]
        okf init [--check] --git-config-only
+       okf init --list [--format <format>]
 
 Sets a repo up for okf-tools, writing only what's out of date.
 
@@ -145,6 +154,11 @@ Sets a repo up for okf-tools, writing only what's out of date.
 
   - skills, the skills in .claude/skills.
 
+- With --list, it writes nothing, and lists every part okf-tools offers, how
+  each stands in this repo, and the next step for each one missing or out of
+  date.
+  - It exits 0 whatever it finds, since a missing part may be a choice.
+
 - Run it again to refresh any of them; it never commits.
 
 options:
@@ -169,22 +183,29 @@ options:
   --git-config-only  only set this clone's git config, as on install
   --check            write nothing; fail when anything above that isn't
                      skipped is missing or out of date
+  --list             write nothing; list every part and its next step
+  --format <format>  with --list: text (the default) or json
   --help, -h         print this help`;
 
-/** `okf init`'s flags, which `readCommandLine` reads. */
-const INIT_FLAGS = {
+/**
+ * `okf init`'s flags, which `readCommandLine` reads, and which a test checks
+ * `okf init --list` covers.
+ */
+export const INIT_FLAGS = {
   bundle: { multiple: true, type: "string" },
   by: { type: "string" },
   check: { type: "boolean" },
   "claude-hook": { type: "boolean" },
   copilot: { type: "boolean" },
+  format: { type: "string" },
   "git-config-only": { type: "boolean" },
   help: { short: "h", type: "boolean" },
+  list: { type: "boolean" },
   "no-git-config": { type: "boolean" },
   "sign-off-environment": { type: "string" },
   skip: { multiple: true, type: "string" },
   workflows: { type: "boolean" },
-} as const satisfies CommandFlags;
+} as const;
 
 /** Read `okf init`'s command line into options, or say why it can't run. */
 export function parseInitArgs(
@@ -197,6 +218,31 @@ export function parseInitArgs(
   }
 
   const { positionals, values } = read.line;
+  const isList = values.list === true;
+
+  if (
+    isList &&
+    Object.keys(values).some((flag) => flag !== "format" && flag !== "list")
+  ) {
+    return {
+      kind: "invalid",
+      message: "--list only reports, so it takes no other flag but --format.",
+    };
+  }
+
+  if (!isList && values.format !== undefined) {
+    return {
+      kind: "invalid",
+      message: "--format sets how --list prints, so pass it with --list.",
+    };
+  }
+
+  const format = readStatusFormat(values.format);
+
+  if (!format.isOk) {
+    return { kind: "invalid", message: format.reason };
+  }
+
   const skippedParts = readInitParts(values.skip ?? []);
 
   if (skippedParts === undefined) {
@@ -214,6 +260,7 @@ export function parseInitArgs(
       isSkipped: values["no-git-config"] === true,
     }),
     isCheck: values.check === true,
+    listFormat: isList ? format.value : undefined,
     shouldWriteClaudeHook: values["claude-hook"] === true,
     shouldWriteCopilot: values.copilot === true,
     shouldWriteWorkflows:

@@ -103,6 +103,9 @@ export type OkfConfigResult =
       reason: string;
     };
 
+/** The name of a setting the `okf` block takes. */
+export type OkfSetting = (typeof OKF_SETTINGS)[number];
+
 /** Where the bundles are and who signs, merged from the flags and config. */
 export type Settings = {
   /**
@@ -171,6 +174,22 @@ export type SettingsResult =
 
 /** The values `okf.drafts` takes. */
 export const DRAFT_POLICIES = ["allow", "block", "warn"] as const;
+
+/**
+ * Every setting the `okf` block takes, which types the block as it's read,
+ * so reading one that isn't listed fails the typecheck, and which a test
+ * checks `okf init --list` covers.
+ */
+export const OKF_SETTINGS = [
+  "bundles",
+  "drafts",
+  "exclude",
+  "rules",
+  "signers",
+  "skip",
+  "style",
+  "verifiedBy",
+] as const;
 
 /**
  * A GitHub user's login: letters, digits and single hyphens, with no hyphen
@@ -552,7 +571,7 @@ function isStringList(value: unknown): value is string[] {
  */
 function readOkfBlock(
   packageJsonText: string | undefined
-): Outcome<Record<string, unknown> | undefined> {
+): Outcome<Partial<Record<OkfSetting, unknown>> | undefined> {
   if (packageJsonText === undefined) {
     return { isOk: true, value: undefined };
   }
