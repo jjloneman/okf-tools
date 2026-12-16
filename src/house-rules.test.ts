@@ -15,9 +15,9 @@ const NO_INDEX = (): undefined => undefined;
 describe("buildHouseRules", () => {
   test("runs nothing when no rule is turned on", () => {
     // When/Then - no rules
-    expect(buildHouseRules({ findIndex: NO_INDEX, rules: {} })).toStrictEqual(
-      []
-    );
+    expect(
+      buildHouseRules({ findIndex: NO_INDEX, rules: {}, signers: [] })
+    ).toStrictEqual([]);
   });
 
   test("names each rule turned on, at its level, in code order", () => {
@@ -28,6 +28,7 @@ describe("buildHouseRules", () => {
         "tags-count": { level: "error", max: 10, min: 5 },
         "tags-required": "warn",
       },
+      signers: [],
     });
 
     // Then - their codes, names and severities
@@ -391,6 +392,7 @@ describe("H013 sources-sorted", () => {
       rules: buildHouseRules({
         findIndex: NO_INDEX,
         rules: { "sources-sorted": "error" },
+        signers: [],
       }),
       skipped: [],
     });
@@ -443,6 +445,7 @@ describe("H014 issue-links", () => {
       rules: buildHouseRules({
         findIndex: NO_INDEX,
         rules: { "issue-links": { level: "error", url: ISSUES } },
+        signers: [],
       }),
       skipped: [],
     });

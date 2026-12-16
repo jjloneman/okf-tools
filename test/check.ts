@@ -92,6 +92,9 @@ export type CheckParams = {
 
   /** The pull request's head, for the review file. @example "e8da3644…" */
   reviewHead?: string;
+
+  /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
+  signers?: readonly string[];
 };
 
 /**
@@ -139,6 +142,7 @@ export function useCheck(): {
       isStrict = false,
       reviewFile,
       reviewHead,
+      signers = [],
     } = params;
     const context: BundleContext = {
       bundleDirs,
@@ -164,6 +168,7 @@ export function useCheck(): {
       isStrict,
       reviewFile,
       reviewHead,
+      signers,
     });
   };
 

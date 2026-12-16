@@ -78,6 +78,7 @@ describe("runCheck when git can't place a source's commits", () => {
       isStrict: false,
       reviewFile: undefined,
       reviewHead: undefined,
+      signers: [],
     });
 
     // Then - the failure on stderr, and no source finding on the record

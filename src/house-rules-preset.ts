@@ -3,11 +3,15 @@
  * setting, `"rules": "recommended"`, or `"extends": "recommended"` with its
  * own settings on top.
  *
- * - It holds only the rules whose fix `okf check --fix` runs safely with no
- *   one watching, and that keep a sign-off, each at `error`, so a repo that
+ * - It holds the rules whose fix `okf check --fix` runs safely with no one
+ *   watching, and that keep a sign-off, each at `error`, so a repo that
  *   adopts it learns of drift in CI and clears it with one fix run.
  *
- * - Rules that need a person's judgment, such as a tag vocabulary, or a
+ * - `unsigned-not-draft` is the one exception, since no fix can sign a record
+ *   off: without it, a record no one signed off merges as settled. It finds
+ *   nothing until the repo names a signer.
+ *
+ * - Other rules that need a person's judgment, such as a tag vocabulary, or a
  *   repo's own option, such as `issue-links`' URL, stay opt-in.
  *
  * - It's expanded before `okf.rules` is read rule by rule, so every reader
@@ -34,6 +38,7 @@ export const HOUSE_PRESETS: Readonly<
     "tags-sorted": "error",
     "text-quoted": "error",
     "trust-quoted": "error",
+    "unsigned-not-draft": "error",
   },
 };
 

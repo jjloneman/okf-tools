@@ -214,6 +214,44 @@ describe("runHook", () => {
     );
   });
 
+  test("shows a record that needs a sign-off but isn't a draft", () => {
+    // Given - the rule on, and a stable record nobody signed off
+    repo.write(
+      "package.json",
+      '{ "okf": { "bundles": ["kb"], "rules": { "unsigned-not-draft": "error" }, "verifiedBy": "human:a" } }\n'
+    );
+
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("kb/a.md", draftRecord("A").replace("draft", "stable"));
+
+    // When - the hook runs after the write
+    const answer = runOn("kb/a.md");
+
+    // Then - the finding, on its status line
+    expect(answer).toStrictEqual(
+      showing(expect.stringContaining("\n- kb/a.md:4: error H018 "))
+    );
+  });
+
+  test("says why when the rule can't tell whose sign-off counts", () => {
+    // Given - the rule on, and a signer that isn't an actor
+    repo.write(
+      "package.json",
+      '{ "okf": { "bundles": ["kb"], "rules": { "unsigned-not-draft": "error" }, "verifiedBy": "Ann Lee" } }\n'
+    );
+
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("kb/a.md", draftRecord("A"));
+
+    // When/Then - refused, naming the rule
+    expect(runOn("kb/a.md")).toStrictEqual({
+      isOk: false,
+      reason: expect.stringMatching(
+        /^The house rule unsigned-not-draft can't tell whose sign-off counts/u
+      ) as unknown,
+    });
+  });
+
   test("leaves out a record no index lists after an index edit", () => {
     // Given - the index rules on, a subfolder index that misses its record,
     // and a record at the bundle's root, which has no index

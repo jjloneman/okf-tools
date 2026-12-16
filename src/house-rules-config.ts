@@ -172,6 +172,13 @@ export type HouseRules = {
   "trust-quoted"?: HouseLevel;
 
   /**
+   * A record no current sign-off covers that isn't a draft.
+   *
+   * @example "error"
+   */
+  "unsigned-not-draft"?: HouseLevel;
+
+  /**
    * A `[[wikilink]]` in a body, which OKF doesn't read as a link (§6.1).
    *
    * @example "warn"
@@ -245,6 +252,7 @@ export const HOUSE_RULE_NAMES = [
   "tags-vocabulary",
   "text-quoted",
   "trust-quoted",
+  "unsigned-not-draft",
   "wikilink",
 ] as const;
 

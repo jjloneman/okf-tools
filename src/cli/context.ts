@@ -15,6 +15,7 @@ import {
 } from "../config.ts";
 import { findRepoRoot } from "../git.ts";
 import { resolveBundleDirs } from "../repo-paths.ts";
+import { listSigningActors } from "../signing-actors.ts";
 import { spellLikeRepoRoot } from "../working-directory.ts";
 
 /**
@@ -167,6 +168,44 @@ export function readRepoConfig(params: {
   }
 
   return { isOk: true, value: { config: config.config, cwd, repoRoot } };
+}
+
+/**
+ * Read every actor whose sign-off counts, for `okf check` and `okf hook` to
+ * judge records by under `unsigned-not-draft`.
+ *
+ * - With the rule off they aren't read, so a config that names someone who
+ *   isn't an actor stops only a run that needs the signers.
+ *
+ * @returns the actors, none with the rule off, or why one isn't an actor.
+ */
+export function readRuleSigners(params: {
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+
+  /**
+   * The house rules the repo turned on.
+   *
+   * @example `{ "unsigned-not-draft": "error" }`
+   */
+  rules: OkfConfig["rules"];
+}): Outcome<string[]> {
+  const { repoRoot, rules } = params;
+
+  if (rules["unsigned-not-draft"] === undefined) {
+    return { isOk: true, value: [] };
+  }
+
+  // It's there, since the rule was read from it.
+  const packageJsonPath = path.join(repoRoot, "package.json");
+  const signers = listSigningActors(readFileSync(packageJsonPath, "utf8"));
+
+  return signers.isOk
+    ? signers
+    : {
+        isOk: false,
+        reason: `The house rule unsigned-not-draft can't tell whose sign-off counts, from okf.verifiedBy and okf.signers in ${packageJsonPath}: ${signers.reason}`,
+      };
 }
 
 /**

@@ -10,7 +10,11 @@ import {
   parseFormatArgs,
 } from "../options/check.ts";
 import { readReviewHead } from "../review-head.ts";
-import { buildBundleContext, type CommandParams } from "./context.ts";
+import {
+  buildBundleContext,
+  type CommandParams,
+  readRuleSigners,
+} from "./context.ts";
 import { runParsedCommand } from "./run-command.ts";
 
 /**
@@ -28,8 +32,23 @@ export function runCheckCommand(
 
   return runParsedCommand({
     args,
-    buildContext: (options) =>
-      buildBundleContext({ bundles: options.bundles, cwd, output }),
+    buildContext: (options) => {
+      const bundles = buildBundleContext({
+        bundles: options.bundles,
+        cwd,
+        output,
+      });
+
+      if (!bundles.isOk) {
+        return bundles;
+      }
+
+      const signers = readRuleSigners(bundles.value);
+
+      return signers.isOk
+        ? { isOk: true, value: { ...bundles.value, signers: signers.value } }
+        : signers;
+    },
     output,
     parse: isFormat ? parseFormatArgs : parseCheckArgs,
     run: ({ context, options }) =>
@@ -51,6 +70,7 @@ export function runCheckCommand(
           options.reviewFile === undefined
             ? undefined
             : readReviewHead(process.env),
+        signers: context.signers,
       }),
     usage: isFormat ? FORMAT_USAGE : CHECK_USAGE,
   });

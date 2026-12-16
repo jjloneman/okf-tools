@@ -25,7 +25,11 @@ import type { Outcome } from "./outcome.ts";
 import { buildCheckReport } from "./check-engine.ts";
 import { readBundles } from "./check-read.ts";
 import { formatFinding, listCheckRules } from "./check.ts";
-import { readRepoConfig, resolveBundleContext } from "./cli/context.ts";
+import {
+  readRepoConfig,
+  readRuleSigners,
+  resolveBundleContext,
+} from "./cli/context.ts";
 import { findRepoRoot, toPathKey, tryGit } from "./git.ts";
 import { INDEX_FILE } from "./index-links.ts";
 import { HOOK_EVENT } from "./init-hook.ts";
@@ -173,14 +177,15 @@ export function runHook(params: {
  *
  * - A config okf can't read is left to `okf check`, since the hook can't
  *   tell which files it names, and would otherwise fail after every edit to
- *   any Markdown file. A bundle that isn't a folder is said for a file in a
- *   bundle, since every record in it would go unchecked until it's fixed.
+ *   any Markdown file. A bundle that isn't a folder, or a signer that isn't
+ *   an actor while a rule needs the signers, is said for a file in a bundle,
+ *   since every record in it would go unchecked until it's fixed.
  *
  * @returns a line for each error and warning found in the file, other
  *   than the draft rule's, the index rules' included, since they report on
  *   the record an index gets wrong; for the file when it can't be read; and
  *   for each cited path whose history can't be read; none when it's in no
- *   bundle; or why the bundles can't be read.
+ *   bundle; or why the bundles or the signers can't be read.
  */
 function checkFile(params: {
   /** The file the tool wrote. @example "/repo/docs/decisions/a.md" */
@@ -262,6 +267,12 @@ function checkFile(params: {
     return none;
   }
 
+  const signers = readRuleSigners({ repoRoot, rules });
+
+  if (!signers.isOk) {
+    return signers;
+  }
+
   // Only the bundle that owns the file, and those inside it, which own their
   // own files, can hold a finding the hook shows.
   const read = readBundles({
@@ -288,6 +299,7 @@ function checkFile(params: {
     drafts: "allow",
     findIndex,
     houseRules: rules,
+    signers: signers.value,
   });
   const report = buildCheckReport({
     bundles: read.value.bundles,
@@ -343,7 +355,7 @@ function describeFindings(checked: CheckedLines): string {
       : [
           `okf check found ${count} in the file you just wrote:`,
           ...findings.map((line) => `- ${line}`),
-          "Fix each one before you go on, or tell the person why you can't. `okf format` fixes the house-rule findings that have one obvious fix, and `okf touch` re-stamps a record whose body, or frontmatter such as its `description` or `sources`, you changed beyond formatting, whitespace and link repair.",
+          "Fix each one before you go on, or tell the person why you can't. `okf format` fixes the house-rule findings that have one obvious fix, and `okf touch` re-stamps a record whose body, or frontmatter such as its `description` or `sources`, you changed beyond formatting, whitespace and link repair, with `--draft` to set it back to a draft.",
         ]),
     ...(notes.length === 0
       ? []

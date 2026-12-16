@@ -83,7 +83,9 @@ notice, or as \`okf.drafts\` in package.json says: allow, warn, or block.
 
 The house rules, such as sorted tags or an index that matches its records,
 run only as \`okf.rules\` in package.json turns each on: warn or error.
-"recommended" turns on every rule whose fix is safe to run unwatched.
+"recommended" turns on every rule whose fix is safe to run unwatched, and
+unsigned-not-draft, which --fix can't clear: it reports a record that needs
+a sign-off but isn't a draft, and says what to run or write.
 
 --fix, or \`okf format\`, first fixes the house-rule findings that have
 one obvious fix: unsorted tags, a flow tags list under tags-layout block,

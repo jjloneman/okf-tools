@@ -129,6 +129,7 @@ describe("H007, H008 and H009 index entries", () => {
           "index-entry-order": "warn",
           "index-entry-stale": "warn",
         },
+        signers: [],
       }),
       skipped: [],
     });
