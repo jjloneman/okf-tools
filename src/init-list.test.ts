@@ -378,7 +378,7 @@ describe("reportOptionalParts", () => {
     });
   }
 
-  /** Configure the house rules, the hook, and the CI check with its comment. */
+  /** Configure every optional part but the sign-off from GitHub. */
   function setUpOptional(): void {
     repo.write(
       "package.json",
@@ -396,7 +396,7 @@ describe("reportOptionalParts", () => {
 
     repo.write(
       ".github/workflows/ci.yml",
-      "jobs:\n  okf:\n    uses: jjloneman/okf-tools/.github/workflows/okf-check.yml@abc\n    with:\n      review-comments: true\n"
+      "jobs:\n  okf:\n    uses: jjloneman/okf-tools/.github/workflows/okf-check.yml@abc\n    with:\n      review-comments: true\n  dashboard:\n    uses: jjloneman/okf-tools/.github/workflows/okf-dashboard.yml@abc\n"
     );
   }
 

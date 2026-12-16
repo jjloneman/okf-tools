@@ -1,7 +1,7 @@
 /*
  * The rows of `okf init --list` about GitHub Actions: whether CI checks the
- * records, whether pull requests get the sign-off comment, and whether a
- * signer can sign off from GitHub.
+ * records, whether pull requests get the sign-off comment, whether a signer
+ * can sign off from GitHub, and whether an issue lists what needs verifying.
  *
  * - A caller `okf init` wrote is judged as `okf init --check` judges it; one
  *   written by hand counts as in use, since its pin is the repo's to keep.
@@ -10,20 +10,20 @@
 import type { PartReading } from "./init-list-types.ts";
 import type { CallerRead } from "./workflow-callers.ts";
 
+import { findCallerProblem } from "./caller-file.ts";
 import {
+  describeBundleFlags,
   describeInit,
+  hasSigner,
   type RepoFacts,
   SIGNER_PLACEHOLDER,
 } from "./init-list-facts.ts";
-import {
-  type CallerTargets,
-  findCallerProblem,
-  findUnpairedCheckbox,
-} from "./init-workflows.ts";
+import { type CallerTargets, findUnpairedCheckbox } from "./init-workflows.ts";
 import { isPlainObject } from "./json.ts";
 import { findOtherCallers, WORKFLOWS_DIR } from "./other-callers.ts";
 import {
   CHECK_WORKFLOW,
+  DASHBOARD_WORKFLOW,
   type ReusableWorkflow,
   SIGN_OFF_WORKFLOW,
 } from "./reusable-workflows.ts";
@@ -82,6 +82,60 @@ export function readCheckInCi(facts: RepoFacts): PartReading {
       workflow: CHECK_WORKFLOW,
     }),
     state: "missing",
+  };
+}
+
+/**
+ * Judge whether an issue lists the records that need verifying.
+ *
+ * - `okf dashboard` fails when neither `okf.verifiedBy` nor `okf.signers`
+ *   names anyone, so a workflow with no signer is never in use.
+ */
+export function readDashboard(facts: RepoFacts): PartReading {
+  const callers = readCallers(facts);
+
+  if (!callers.isOk) {
+    return callers.reading;
+  }
+
+  const caller = callers.targets.dashboard;
+  const own = judgeCaller({ caller, facts, workflow: DASHBOARD_WORKFLOW });
+  const calls = listCallFiles({ facts, workflow: DASHBOARD_WORKFLOW });
+
+  if (own?.state === "outdated") {
+    return own;
+  }
+
+  if (own === undefined && calls.length === 0) {
+    return {
+      detail: "lists the records to verify in one issue",
+      next: describeCallerSteps({
+        caller,
+        facts,
+        flags: ["--dashboard"],
+        workflow: DASHBOARD_WORKFLOW,
+      }),
+      state: "missing",
+    };
+  }
+
+  if (facts.signers.length === 0 && !hasSigner(facts)) {
+    // With no bundle configured, the command already names the signer.
+    const flags =
+      describeBundleFlags(facts).length > 0 ? [] : ["--by", SIGNER_PLACEHOLDER];
+
+    return {
+      detail: "okf.verifiedBy and okf.signers name no one, so its runs fail",
+      next: [describeInit({ facts, flags })],
+      state: "outdated",
+    };
+  }
+
+  return {
+    detail:
+      own?.detail ?? `${calls.join(", ")} calls ${DASHBOARD_WORKFLOW.file}`,
+    next: [],
+    state: "in-use",
   };
 }
 

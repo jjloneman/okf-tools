@@ -14,6 +14,8 @@ import { useOutput } from "#test/output";
 import { unwrap, useTestRepo } from "#test/repo";
 import {
   CHECK_PATH,
+  DASHBOARD,
+  DASHBOARD_PATH,
   failingStamp,
   FAKE_STAMP,
   fakeStamp,
@@ -39,6 +41,13 @@ import {
 } from "./init-workflows.ts";
 import { CHECK_WORKFLOW, SIGN_OFF_WORKFLOW } from "./reusable-workflows.ts";
 import { defaultChoices, renderCaller } from "./workflow-callers.ts";
+
+/** What's read of a repo with no caller. */
+const ABSENT = {
+  check: { kind: "absent" },
+  dashboard: { kind: "absent" },
+  signOff: { kind: "absent" },
+} as const;
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -82,7 +91,9 @@ function runPlan(params: {
     output,
     readStamp,
     repoRoot: repo.root,
-    targets: unwrap(readCallerTargets({ isAsked: true, repoRoot: repo.root })),
+    targets: unwrap(
+      readCallerTargets({ ask: params.ask, repoRoot: repo.root })
+    ),
   });
 
   return { plan, readStamp };
@@ -254,7 +265,7 @@ describe("planCallers", () => {
 
     // When - planning with another environment
     const { plan } = runPlan({
-      ask: { isAsked: true, signOffEnvironment: "other" },
+      ask: { ...SIGN_OFF, signOffEnvironment: "other" },
     });
 
     // Then - the sign-off caller rewritten for it
@@ -402,32 +413,45 @@ describe("planCallers", () => {
 });
 
 describe("readCallerTargets", () => {
-  test("reads both callers as absent in a repo with neither", () => {
+  test("reads each caller as absent in a repo with none", () => {
     // Given - no caller
 
     // When - reading them
-    const targets = readCallerTargets({ isAsked: true, repoRoot: repo.root });
+    const targets = readCallerTargets({ ask: WORKFLOWS, repoRoot: repo.root });
 
-    // Then - both absent
+    // Then - each absent
     expect(targets).toStrictEqual({
       isOk: true,
-      value: { check: { kind: "absent" }, signOff: { kind: "absent" } },
+      value: ABSENT,
     });
   });
 
   test.each([
-    { description: "the check caller", filePath: CHECK_PATH },
-    { description: "the sign-off caller", filePath: SIGN_OFF_PATH },
+    {
+      ask: WORKFLOWS,
+      description: "the check caller",
+      filePath: CHECK_PATH,
+    },
+    {
+      ask: WORKFLOWS,
+      description: "the sign-off caller",
+      filePath: SIGN_OFF_PATH,
+    },
+    {
+      ask: DASHBOARD,
+      description: "the dashboard caller",
+      filePath: DASHBOARD_PATH,
+    },
   ])(
     "refuses $description linked from outside the repo when asked",
-    ({ filePath }) => {
+    ({ ask, filePath }) => {
       // Given - the caller linked to a file outside the repo
       const target = linkOutside(filePath);
 
       try {
         // When - reading them for a flag that asks for a caller
         const targets = readCallerTargets({
-          isAsked: true,
+          ask,
           repoRoot: repo.root,
         });
 
@@ -445,12 +469,17 @@ describe("readCallerTargets", () => {
   test.each([
     {
       description: "the check caller",
-      expected: { check: { kind: "foreign" }, signOff: { kind: "absent" } },
+      expected: { ...ABSENT, check: { kind: "foreign" } },
       filePath: CHECK_PATH,
     },
     {
+      description: "the dashboard caller",
+      expected: { ...ABSENT, dashboard: { kind: "foreign" } },
+      filePath: DASHBOARD_PATH,
+    },
+    {
       description: "the sign-off caller",
-      expected: { check: { kind: "absent" }, signOff: { kind: "foreign" } },
+      expected: { ...ABSENT, signOff: { kind: "foreign" } },
       filePath: SIGN_OFF_PATH,
     },
   ])(
@@ -462,7 +491,7 @@ describe("readCallerTargets", () => {
       try {
         // When - reading them with no flag asking for a caller
         const targets = readCallerTargets({
-          isAsked: false,
+          ask: NOT_ASKED,
           repoRoot: repo.root,
         });
 
@@ -485,7 +514,7 @@ describe("readCallerTargets", () => {
     try {
       // When - reading them with no flag asking for a caller
       const targets = readCallerTargets({
-        isAsked: false,
+        ask: NOT_ASKED,
         repoRoot: repo.root,
       });
 
@@ -509,7 +538,7 @@ describe("readCallerTargets", () => {
     try {
       // When - reading them with no flag, since a refresh writes both
       const targets = readCallerTargets({
-        isAsked: false,
+        ask: NOT_ASKED,
         repoRoot: repo.root,
       });
 

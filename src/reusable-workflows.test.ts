@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 
@@ -8,8 +8,10 @@ import { isPlainObject } from "./json.ts";
 import {
   type Access,
   CHECK_WORKFLOW,
+  DASHBOARD_WORKFLOW,
   findMissingPermission,
   type InputSpec,
+  REUSABLE_WORKFLOWS,
   type ReusableWorkflow,
   SIGN_OFF_WORKFLOW,
   workflowPath,
@@ -20,11 +22,11 @@ import {
   renderCaller,
 } from "./workflow-callers.ts";
 
-/** Both reusable workflows, each named for the table tests. */
-const WORKFLOWS = [
-  { description: "okf-check.yml", workflow: CHECK_WORKFLOW },
-  { description: "okf-sign-off.yml", workflow: SIGN_OFF_WORKFLOW },
-];
+/** Every reusable workflow, each named for the table tests. */
+const WORKFLOWS = REUSABLE_WORKFLOWS.map((workflow) => ({
+  description: workflow.file,
+  workflow,
+}));
 
 /** Read a map from a parsed value, failing the test when it isn't one. */
 function readMap(value: unknown): Record<string, unknown> {
@@ -106,6 +108,46 @@ describe("the reusable workflows' constants", () => {
 
     // Then - the constant's
     expect(names).toStrictEqual(workflow.secrets);
+  });
+
+  test("match every workflow here that another repo can call", () => {
+    // Given - this repo's workflow files
+
+    // When - keeping those a `workflow_call` starts
+    const files = readdirSync(
+      new URL("../.github/workflows/", import.meta.url)
+    ).filter((file) => {
+      const { on } = readWorkflowFile(file);
+
+      return isPlainObject(on) && "workflow_call" in on;
+    });
+
+    // Then - one constant each
+    expect(files.sort()).toStrictEqual(
+      REUSABLE_WORKFLOWS.map(({ file }) => file)
+    );
+  });
+
+  test("gives the dashboard's token to the one step that writes", () => {
+    // Given - okf-dashboard.yml's job
+    const { jobs, permissions } = readWorkflowFile(DASHBOARD_WORKFLOW.file);
+    const job = readMap(readMap(jobs).refresh);
+    const steps = job.steps as Record<string, unknown>[];
+
+    // When - finding what reads a token, and the checkout
+    const holders = steps.filter((step) =>
+      JSON.stringify(step).includes("github.token")
+    );
+
+    // Then - only the last step, with no credentials left in the checkout
+    expect(permissions).toStrictEqual({});
+    expect(JSON.stringify(job)).not.toContain("secrets.");
+    expect(holders).toStrictEqual([steps.at(-1)]);
+
+    expect(readMap(steps[0]?.with)).toMatchObject({
+      "fetch-depth": 0,
+      "persist-credentials": false,
+    });
   });
 
   test("give a manual sign-off the inputs this repo's sign-off.yml does", () => {

@@ -31,7 +31,11 @@ import {
   readInstall,
   readPackageManager,
 } from "./init-list-install.ts";
-import { type CallerTargets, readCallerTargets } from "./init-workflows.ts";
+import {
+  type CallerTargets,
+  readCallerTargets,
+  type WorkflowsAsk,
+} from "./init-workflows.ts";
 import { isPlainObject, readPath } from "./json.ts";
 import { findSourceEntry, quoteForShell } from "./merge-config.ts";
 import { readDeclaredVersion } from "./migrate-index.ts";
@@ -173,6 +177,13 @@ export type RepoFacts = {
   stamp: Outcome<ReleaseStamp>;
 };
 
+/** The report asks for no caller, so it reads only those already there. */
+const NO_CALLER: WorkflowsAsk = {
+  isAsked: false,
+  isDashboardAsked: false,
+  signOffEnvironment: undefined,
+};
+
 /** The bundle folder a repo with none is told to start, as okf-tools' is. */
 export const FIRST_BUNDLE = "docs/decisions";
 
@@ -269,7 +280,7 @@ export function readRepoFacts(params: {
   return {
     binPath,
     bundles: found.isOk ? bundles : found,
-    callers: attempt(() => readCallerTargets({ isAsked: false, repoRoot })),
+    callers: attempt(() => readCallerTargets({ ask: NO_CALLER, repoRoot })),
     ci: readCi({ isSource, manifest, repoRoot }),
     config,
     foundBundles: found.isOk ? found.value : [],

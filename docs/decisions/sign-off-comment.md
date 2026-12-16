@@ -66,11 +66,12 @@ sources:
     resource: ../../src/sign-off-states.ts
     title: src/sign-off-states.ts, where each record stands, from the drafts and the comment's lines
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:01:04Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:36:52Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
@@ -198,7 +199,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#328] — the `⏳ OKF drafts` status, the `blocked` and `left` tokens, the unreachable count, and `/okf leave-draft` editing the comment.
 - [#329] — removing the review threads, which made this comment the only list, folded `sign-off-comment` into `review-comments`, and added the folded block under each row, settled on 2026-12-11.
 - [#325] — the pull request whose threads cluttered its conversation.
-- [#208] — a dashboard of drafts across pull requests, out of scope here.
+- [#208] — the dashboard, an issue that lists what needs verifying on the default branch, where this comment lists one pull request's own (see [How okf dashboard lists the records to verify](dashboard.md)).
 - [#366] — `T007` as a notice that `okf verify` answers, never a re-stamp.
 - [#378] — moving a line's commit when a cited file changed, and the "verify again" rows, settled on 2026-12-12.
 - [#386] — keeping each sign-off in a record's history, which will change how a renewal is written.

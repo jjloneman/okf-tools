@@ -31,7 +31,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:01:37Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T00:12:53Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
 ---
 
 # Who verifies a record

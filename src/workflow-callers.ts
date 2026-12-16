@@ -1,5 +1,5 @@
 /*
- * The workflow callers `okf init --workflows` writes: how a caller `okf init`
+ * The workflow callers `okf init` writes: how a caller `okf init`
  * wrote is read back into the repo's own choices, and the text it writes
  * from them.
  *
@@ -12,10 +12,12 @@ import { parse, stringify } from "yaml";
 
 import type { ReleaseStamp } from "./release-stamp.ts";
 
+import { readDashboardTriggers } from "./dashboard-caller.ts";
 import { isPlainObject } from "./json.ts";
 import { describeError } from "./output.ts";
 import {
   CHECK_WORKFLOW,
+  DASHBOARD_WORKFLOW,
   type InputSpec,
   type InputValue,
   type ReusableWorkflow,
@@ -56,7 +58,8 @@ export type CallerChoices = {
   permissions: unknown;
 
   /**
-   * The workflow's `on`, which the check caller keeps whole.
+   * The workflow's `on`, which the check caller keeps whole, and the
+   * dashboard caller its push branches of.
    *
    * @example `{ pull_request: {} }`
    */
@@ -181,23 +184,31 @@ export const DEFAULT_SIGN_OFF_INPUTS: Readonly<Record<string, InputValue>> = {
 /**
  * Build the choices a caller starts with, before the repo changes any.
  *
- * @returns the workflow's default names and triggers, with these inputs.
+ * @returns the workflow's default names, with these inputs and triggers.
  */
 export function defaultChoices(params: {
   /** The inputs to pass. @example `{ "review-comments": true }` */
   inputs: Readonly<Record<string, InputValue>>;
 
+  /**
+   * The workflow's `on`, the check caller's first one when left out, which
+   * the sign-off caller never reads.
+   *
+   * @example `dashboardTriggers(["main"])`
+   */
+  triggers?: unknown;
+
   /** The workflow the caller calls. @example CHECK_WORKFLOW */
   workflow: ReusableWorkflow;
 }): CallerChoices {
-  const { inputs, workflow } = params;
+  const { inputs, triggers = DEFAULT_CHECK_TRIGGERS, workflow } = params;
 
   return {
     dropped: [],
     inputs,
     jobName: workflow.jobName,
     permissions: undefined,
-    triggers: DEFAULT_CHECK_TRIGGERS,
+    triggers,
     uses: undefined,
     workflowName: workflow.workflowName,
   };
@@ -206,9 +217,9 @@ export function defaultChoices(params: {
 /**
  * Read a caller's text into the repo's choices, when `okf init` wrote it.
  *
- * - A value of the wrong type, a required input left out, or a sign-off
- *   caller no trigger would start, reads as `invalid`, since a refresh
- *   would write a caller GitHub refuses or never runs.
+ * - A value of the wrong type, a required input left out, or a sign-off or
+ *   dashboard caller no trigger would start, reads as `invalid`, since a
+ *   refresh would write a caller GitHub refuses or never runs.
  */
 export function readCaller(params: {
   /** The file's text, or `undefined` if missing. @example "# Written…" */
@@ -255,13 +266,25 @@ export function readCaller(params: {
     return { kind: "invalid", problem: inputs.reason };
   }
 
+  const triggers =
+    workflow === DASHBOARD_WORKFLOW
+      ? readDashboardTriggers(parsed.on)
+      : (parsed.on ?? DEFAULT_CHECK_TRIGGERS);
+
+  if (triggers === undefined) {
+    return {
+      kind: "invalid",
+      problem: "names no branch under `on.push.branches`, so no push starts it",
+    };
+  }
+
   return {
     choices: {
       dropped: inputs.value.dropped,
       inputs: inputs.value.kept,
       jobName: readName({ fallback: workflow.jobName, value: job.name }),
       permissions: job.permissions,
-      triggers: parsed.on ?? DEFAULT_CHECK_TRIGGERS,
+      triggers,
       uses: job.uses,
       workflowName: readName({
         fallback: workflow.workflowName,
@@ -292,20 +315,23 @@ export function renderCaller(params: {
   const isCheck = workflow === CHECK_WORKFLOW;
   const { [OKF_VERSION_INPUT]: okfVersion, ...others } = choices.inputs;
 
-  // The check caller runs the lockfile's okf unless the repo set a version.
+  // Only a sign-off must name a version: the others run the lockfile's okf
+  // unless the repo set one.
   const inputs: Record<string, InputValue> =
-    !isCheck || (okfVersion !== undefined && okfVersion !== "")
+    workflow === SIGN_OFF_WORKFLOW ||
+    (okfVersion !== undefined && okfVersion !== "")
       ? { ...others, [OKF_VERSION_INPUT]: stamp.version }
       : others;
 
   const lines = [
     CALLER_MARKER,
-    isCheck
-      ? "# It keeps the workflow's and the job's names, the triggers and the job's\n# `with:` inputs, and rewrites the rest, comments included."
-      : "# It keeps the workflow's and the job's names and the job's `with:`\n# inputs, and rewrites the rest, the triggers and comments included.",
+    describeKept(workflow),
     renderYaml({
       name: choices.workflowName,
-      on: isCheck ? choices.triggers : signOffTriggers(inputs),
+      on:
+        workflow === SIGN_OFF_WORKFLOW
+          ? signOffTriggers(inputs)
+          : choices.triggers,
     }),
   ];
 
@@ -350,6 +376,17 @@ export function renderCaller(params: {
   }
 
   return `${lines.join("\n")}\n`;
+}
+
+/** Say, as comment lines, what a refresh keeps of a caller. */
+function describeKept(workflow: ReusableWorkflow): string {
+  if (workflow === CHECK_WORKFLOW) {
+    return "# It keeps the workflow's and the job's names, the triggers and the job's\n# `with:` inputs, and rewrites the rest, comments included.";
+  }
+
+  return workflow === DASHBOARD_WORKFLOW
+    ? "# It keeps the workflow's and the job's names, the push branches and the\n# job's `with:` inputs, and rewrites the rest, comments included."
+    : "# It keeps the workflow's and the job's names and the job's `with:`\n# inputs, and rewrites the rest, the triggers and comments included.";
 }
 
 /** Add a prefix to every line of a block. */

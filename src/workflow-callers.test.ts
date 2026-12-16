@@ -5,9 +5,11 @@ import { describe, expect, test } from "vitest";
 
 import { FAKE_STAMP } from "#test/workflows";
 
+import { dashboardTriggers } from "./dashboard-caller.ts";
 import { isPlainObject } from "./json.ts";
 import {
   CHECK_WORKFLOW,
+  DASHBOARD_WORKFLOW,
   type InputValue,
   type ReusableWorkflow,
   SIGN_OFF_WORKFLOW,
@@ -114,6 +116,18 @@ const VARIANTS: readonly {
     workflow: CHECK_WORKFLOW,
   },
   {
+    description: "the default dashboard caller",
+    inputs: {},
+    triggers: dashboardTriggers(["main"]),
+    workflow: DASHBOARD_WORKFLOW,
+  },
+  {
+    description: "a dashboard caller with every input, on two branches",
+    inputs: { "node-version": "26", "okf-version": "1.0.0" },
+    triggers: dashboardTriggers(["trunk", "release/*"]),
+    workflow: DASHBOARD_WORKFLOW,
+  },
+  {
     description: "the default sign-off caller",
     inputs: { ...DEFAULT_SIGN_OFF_INPUTS, environment: "okf-sign-off" },
     workflow: SIGN_OFF_WORKFLOW,
@@ -140,23 +154,6 @@ function checkText(job: string): string {
   return `${CALLER_MARKER}\njobs:\n  okf:\n${job}`;
 }
 
-/** Build a caller's choices from the defaults, with these inputs. */
-function choicesWith(params: {
-  /** The inputs to pass. @example `{ strict: true }` */
-  inputs: Readonly<Record<string, InputValue>>;
-
-  /** Its triggers, the default when left out. @example `{ push: {} }` */
-  triggers?: unknown;
-
-  /** The workflow the caller calls. @example CHECK_WORKFLOW */
-  workflow: ReusableWorkflow;
-}): CallerChoices {
-  const { inputs, triggers, workflow } = params;
-  const choices = defaultChoices({ inputs, workflow });
-
-  return triggers === undefined ? choices : { ...choices, triggers };
-}
-
 /** Read a caller's text, failing the test unless it's okf's. */
 function readOkfChoices(params: {
   /** The file's text. @example DEFAULT_CHECK_TEXT */
@@ -177,7 +174,7 @@ function readOkfChoices(params: {
 /** Render a variant with the fake stamp. */
 function renderVariant(variant: (typeof VARIANTS)[number]): string {
   return renderCaller({
-    choices: choicesWith(variant),
+    choices: defaultChoices(variant),
     stamp: FAKE_STAMP,
     workflow: variant.workflow,
   });
@@ -462,7 +459,7 @@ describe("renderCaller", () => {
     "writes the check caller's okf-version when it's $description",
     ({ expected, inputs }) => {
       // Given - the check caller with okf-version as given
-      const choices = choicesWith({ inputs, workflow: CHECK_WORKFLOW });
+      const choices = defaultChoices({ inputs, workflow: CHECK_WORKFLOW });
 
       // When - rendering it and reading it back
       const text = renderCaller({
@@ -480,7 +477,7 @@ describe("renderCaller", () => {
 
   test("writes no `with:` for a caller with no inputs", () => {
     // Given - the check caller with no inputs
-    const choices = choicesWith({ inputs: {}, workflow: CHECK_WORKFLOW });
+    const choices = defaultChoices({ inputs: {}, workflow: CHECK_WORKFLOW });
 
     // When - rendering it
     const text = renderCaller({
@@ -519,7 +516,7 @@ describe("renderCaller", () => {
     "writes the sign-off caller's triggers for $description",
     ({ expected, inputs }) => {
       // Given - the sign-off caller with these inputs on
-      const choices = choicesWith({
+      const choices = defaultChoices({
         inputs: { ...inputs, environment: "okf" },
         workflow: SIGN_OFF_WORKFLOW,
       });

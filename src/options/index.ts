@@ -53,6 +53,7 @@ export type ParsedCommand =
 /** The commands `okf` runs, by the name its first argument gives. */
 export const OKF_COMMANDS = [
   "check",
+  "dashboard",
   "deprecate",
   "diff",
   "format",
@@ -83,6 +84,9 @@ commands:
   check   report problems in the bundles against OKF's spec rules,
           and whether each sign-off still holds, writing nothing
           unless --fix
+  dashboard
+          keep one GitHub issue listing every record that needs
+          verifying, in GitHub Actions
   deprecate
           mark records \`status: deprecated\`, naming what replaces them
   diff    print what changed in records since their last sign-off

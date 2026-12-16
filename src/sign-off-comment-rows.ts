@@ -65,6 +65,35 @@ export function linkDiff(params: {
 }
 
 /**
+ * Name the cited files a row lists, each linked when there's a page for it,
+ * at most a few, with a count of the rest, as "`a`, `b`, and 2 more files".
+ */
+export function nameCited(params: {
+  /**
+   * The page a file links to, or nothing to leave it as code alone.
+   *
+   * @example `(path) => "https://github.com/o/r/pull/1/files#diff-…"`
+   */
+  link: (path: string) => string | undefined;
+
+  /** The cited files, sorted. @example ["src/a.ts"] */
+  paths: readonly string[];
+}): string {
+  const { link, paths } = params;
+  const named = paths.slice(0, NAMED_FILES).map((path) => {
+    const code = formatOwnText(path);
+    const url = link(path);
+
+    return url === undefined ? code : `[${code}](${url})`;
+  });
+  const rest = paths.length - named.length;
+  const more =
+    rest === 0 ? [] : [`${String(rest)} more ${rest === 1 ? "file" : "files"}`];
+
+  return LIST_FORMAT.format([...named, ...more]);
+}
+
+/**
  * Find how a record's row starts, up to why it waits, when a comment's
  * line is that row while it waits to be verified, whatever the reason and
  * whether or not it names a title, as a `/okf leave-draft` run finds it.
@@ -190,7 +219,10 @@ export function wordRowEnd(params: {
   const cited = (paths: readonly string[]): string =>
     paths.length === 0
       ? "a file it cites"
-      : nameCited({ files, paths, pullUrl });
+      : nameCited({
+          link: (path) => linkDiff({ files, path, pullUrl }),
+          paths,
+        });
 
   switch (record.state) {
     case "behind": {
@@ -232,35 +264,6 @@ export function wordRowEnd(params: {
         : `${why}; ${cited(record.cited)}, which it cites, changed since it was written`;
     }
   }
-}
-
-/**
- * Name the cited files a row lists, each linked into the diff when it holds
- * it, at most a few, with a count of the rest, as "`a`, `b`, and 2 more
- * files".
- */
-function nameCited(params: {
-  /** Each changed file's blob. @example `new Map([["src/a.ts", "3b1…"]])` */
-  files: ReadonlyMap<string, string>;
-
-  /** The cited files, sorted. @example ["src/a.ts"] */
-  paths: readonly string[];
-
-  /** The pull request's page. @example "https://github.com/o/r/pull/1" */
-  pullUrl: string;
-}): string {
-  const { files, paths, pullUrl } = params;
-  const named = paths.slice(0, NAMED_FILES).map((path) => {
-    const code = formatOwnText(path);
-    const url = linkDiff({ files, path, pullUrl });
-
-    return url === undefined ? code : `[${code}](${url})`;
-  });
-  const rest = paths.length - named.length;
-  const more =
-    rest === 0 ? [] : [`${String(rest)} more ${rest === 1 ? "file" : "files"}`];
-
-  return LIST_FORMAT.format([...named, ...more]);
 }
 
 /**

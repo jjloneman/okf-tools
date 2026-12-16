@@ -16,9 +16,8 @@ import { parse } from "yaml";
 import { isPlainObject, readArray, readPath } from "./json.ts";
 import { readWorkflowFiles } from "./other-callers.ts";
 import {
-  CHECK_WORKFLOW,
+  REUSABLE_WORKFLOWS,
   type ReusableWorkflow,
-  SIGN_OFF_WORKFLOW,
 } from "./reusable-workflows.ts";
 
 /** What a repo's workflow files do with okf. */
@@ -144,7 +143,7 @@ function findCalledWorkflow(params: {
 }): ReusableWorkflow | undefined {
   const { isSource, uses } = params;
 
-  return [CHECK_WORKFLOW, SIGN_OFF_WORKFLOW].find(
+  return REUSABLE_WORKFLOWS.find(
     ({ file }) =>
       (typeof uses === "string" &&
         uses.startsWith(`jjloneman/okf-tools/.github/workflows/${file}@`)) ||

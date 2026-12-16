@@ -1,0 +1,24 @@
+name: 📋 Dashboard
+
+# Keep one issue listing the records on `main` that need verifying, with the
+# reusable okf-dashboard.yml from this commit, on each push to `main` and
+# from the Actions tab.
+#
+# - It isn't a required check, since it never runs on a pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+# Nothing by default; the job grants only what it uses.
+permissions: {}
+
+jobs:
+  dashboard:
+    name: 📋 Dashboard
+    # A fork that turns Actions on has a `main` and issues of its own.
+    if: ${{ !github.event.repository.fork }}
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/okf-dashboard.yml

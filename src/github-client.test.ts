@@ -544,7 +544,7 @@ describe("createGitHubClient", () => {
       answers: [{ body: { data: { node: null } } }],
       call: (client: GitHubClient) => client.readCommentHistory("IC_1"),
       description: "a comment answer without its history",
-      reason: "GitHub answered without the sign-off comment's edit history",
+      reason: "GitHub answered without the comment's or issue's edit history",
     },
     {
       answers: [
@@ -564,7 +564,7 @@ describe("createGitHubClient", () => {
       ],
       call: (client: GitHubClient) => client.readCommentHistory("IC_1"),
       description: "a history page that says more follow but not where",
-      reason: "GitHub answered without the sign-off comment's edit history",
+      reason: "GitHub answered without the comment's or issue's edit history",
     },
     {
       answers: [{ body: { data: { repository: null } } }],

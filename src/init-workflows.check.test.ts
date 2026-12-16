@@ -52,7 +52,9 @@ function runCheck(params: {
     output,
     readStamp,
     repoRoot: repo.root,
-    targets: unwrap(readCallerTargets({ isAsked: true, repoRoot: repo.root })),
+    targets: unwrap(
+      readCallerTargets({ ask: params.ask, repoRoot: repo.root })
+    ),
   });
 
   return { isCurrent, readStamp };

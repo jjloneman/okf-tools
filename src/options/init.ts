@@ -71,6 +71,13 @@ export type InitOptions = {
   shouldWriteCopilot: boolean;
 
   /**
+   * Whether `--dashboard` asked for the `okf-dashboard.yml` caller.
+   *
+   * @example true
+   */
+  shouldWriteDashboard: boolean;
+
+  /**
    * Whether `--workflows`, or `--sign-off-environment`, asked for the
    * `okf-check.yml` caller.
    *
@@ -96,8 +103,8 @@ export type InitOptions = {
 
 /** How to call `okf init`, printed for `--help` and after a usage error. */
 export const INIT_USAGE = `usage: okf init [options]
-       okf init --check [--claude-hook] [--copilot] [--workflows]
-                        [--no-git-config]
+       okf init --check [--claude-hook] [--copilot] [--dashboard]
+                        [--workflows] [--no-git-config]
        okf init [--check] --git-config-only
        okf init --list [--format <format>]
 
@@ -145,6 +152,14 @@ Sets a repo up for okf-tools, writing only what's out of date.
   - It turns on the sign-off comment's checkbox, \`/okf verify\` comments, and
     runs from the Actions tab.
 
+- With --dashboard, it writes .github/workflows/okf-dashboard-caller.yml,
+  which runs okf-tools' okf-dashboard.yml on each push to the default
+  branch, to keep one issue listing the records there to verify.
+  - It's pinned and refreshed as the callers above are, and keeps the
+    branches it runs on.
+
+  - Its job can write the repo's issues, so it's written only when asked for.
+
 - With --skip <part>, it leaves a part out, and saves the choice as
   \`okf.skip\` in package.json, so every later run and --check leave it out
   too. The parts are:
@@ -169,6 +184,7 @@ options:
                      already hold it are always refreshed
   --copilot          write the block to .github/copilot-instructions.md too;
                      a file that already holds it is always refreshed
+  --dashboard        write the okf-dashboard.yml caller
   --workflows        write the okf-check.yml caller; callers okf init wrote
                      are always refreshed
   --sign-off-environment <name>
@@ -197,6 +213,7 @@ export const INIT_FLAGS = {
   check: { type: "boolean" },
   "claude-hook": { type: "boolean" },
   copilot: { type: "boolean" },
+  dashboard: { type: "boolean" },
   format: { type: "string" },
   "git-config-only": { type: "boolean" },
   help: { short: "h", type: "boolean" },
@@ -263,6 +280,7 @@ export function parseInitArgs(
     listFormat: isList ? format.value : undefined,
     shouldWriteClaudeHook: values["claude-hook"] === true,
     shouldWriteCopilot: values.copilot === true,
+    shouldWriteDashboard: values.dashboard === true,
     shouldWriteWorkflows:
       values.workflows === true || values["sign-off-environment"] !== undefined,
     signOffEnvironment: values["sign-off-environment"],
@@ -289,7 +307,7 @@ export function parseInitArgs(
     return {
       kind: "invalid",
       message:
-        "--check writes nothing, so it takes no --bundle, --by, --sign-off-environment, or --skip; pass --workflows to check the callers.",
+        "--check writes nothing, so it takes no --bundle, --by, --sign-off-environment, or --skip; pass --workflows or --dashboard to check the callers.",
     };
   }
 
@@ -314,13 +332,14 @@ export function parseInitArgs(
       options.by !== undefined ||
       options.shouldWriteClaudeHook ||
       options.shouldWriteCopilot ||
+      options.shouldWriteDashboard ||
       options.shouldWriteWorkflows ||
       options.skippedParts.length > 0)
   ) {
     return {
       kind: "invalid",
       message:
-        "--git-config-only sets only this clone's git config, so it takes no --bundle, --by, --claude-hook, --copilot, --workflows, --sign-off-environment, or --skip.",
+        "--git-config-only sets only this clone's git config, so it takes no --bundle, --by, --claude-hook, --copilot, --dashboard, --workflows, --sign-off-environment, or --skip.",
     };
   }
 

@@ -38,7 +38,7 @@ export const MERGE_SET: readonly string[] = [
 
 /** What a run that writes no optional part ends by saying. */
 export const OPTIONAL_OFF =
-  "[okf] 5 optional parts are off; run okf init --list to see them.";
+  "[okf] 6 optional parts are off; run okf init --list to see them.";
 
 /** An `okf` entry outside the repo, so the hook runs the package's bin. */
 export const PACKAGE_ENTRY = "/elsewhere/node_modules/okf/dist/okf-bin.js";

@@ -33,6 +33,7 @@ import {
 import { describeInstall } from "./init-list-install.ts";
 import {
   readCheckInCi,
+  readDashboard,
   readSignOffComment,
   readSignOffFromGitHub,
 } from "./init-list-workflows.ts";
@@ -225,6 +226,14 @@ export const LISTED_PARTS: readonly PartRow[] = [
     needsConfig: true,
     read: readSignOffFromGitHub,
     title: "Sign-off from GitHub",
+  },
+  {
+    covers: { flags: ["dashboard"], workflows: ["okf-dashboard.yml"] },
+    isOptional: true,
+    name: "dashboard",
+    needsConfig: true,
+    read: readDashboard,
+    title: "Dashboard issue",
   },
 ];
 

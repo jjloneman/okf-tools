@@ -4,10 +4,12 @@ import { LISTED_CONFIG, readPart } from "#test/list";
 import { useTestRepo } from "#test/repo";
 import {
   CHECK_PATH,
+  DASHBOARD_PATH,
   failingStamp,
   INVALID_TEXT,
   PAIRED_CHECK_INPUTS,
   renderCheck,
+  renderDashboard,
   renderSignOff,
   SIGN_OFF_PATH,
 } from "#test/workflows";
@@ -141,7 +143,7 @@ describe("the CI check part", () => {
     ]);
   });
 
-  test.each(["ci-check", "sign-off-comment", "github-sign-off"])(
+  test.each(["ci-check", "sign-off-comment", "github-sign-off", "dashboard"])(
     "says why %s can't be read beside a sign-off caller",
     (name) => {
       // Given - okf's sign-off caller, and a folder where the check one goes
@@ -156,6 +158,95 @@ describe("the CI check part", () => {
       });
     }
   );
+});
+
+describe("the dashboard part", () => {
+  test.each([
+    {
+      description: "a caller okf init wrote",
+      detail: "okf-dashboard-caller.yml",
+      write: () => {
+        repo.write(DASHBOARD_PATH, renderDashboard());
+      },
+    },
+    {
+      description: "a call by hand",
+      detail: "ci.yml calls okf-dashboard.yml",
+      write: () => {
+        writeCall("okf-dashboard.yml");
+      },
+    },
+  ])("is in use through $description", ({ detail, write }) => {
+    // Given - the workflow, in a repo with a signer
+    write();
+
+    // When/Then - its file is named
+    expect(readPart({ name: "dashboard", repo })).toStrictEqual({
+      detail,
+      next: [],
+      state: "in-use",
+    });
+  });
+
+  test("is missing with no call", () => {
+    // Given - a repo with no workflows
+
+    // When/Then - okf init writes the caller
+    expect(readPart({ name: "dashboard", repo })).toStrictEqual({
+      detail: "lists the records to verify in one issue",
+      next: ["npx --no -- okf init --dashboard"],
+      state: "missing",
+    });
+  });
+
+  test("is outdated with a caller changed by hand", () => {
+    // Given - a caller okf init would rewrite
+    repo.write(DASHBOARD_PATH, `${renderDashboard()}# mine\n`);
+
+    // When/Then - okf init refreshes it
+    expect(readPart({ name: "dashboard", repo })).toStrictEqual({
+      detail: "okf-dashboard-caller.yml is out of date",
+      next: ["npx --no -- okf init"],
+      state: "outdated",
+    });
+  });
+
+  test("is in use when only okf.signers names someone", () => {
+    // Given - a signer, and no okf.verifiedBy
+    repo.write(
+      "package.json",
+      JSON.stringify({ okf: { signers: { jjloneman: "human:jjloneman" } } })
+    );
+
+    writeCall("okf-dashboard.yml");
+
+    // When/Then - their sign-offs count
+    expect(readPart({ name: "dashboard", repo }).state).toBe("in-use");
+  });
+
+  test.each([
+    {
+      config: { bundles: ["docs/decisions"] },
+      description: "bundles configured",
+      next: "npx --no -- okf init --by human:YOUR-NAME",
+    },
+    {
+      config: {},
+      description: "no bundle configured",
+      next: "npx --no -- okf init --bundle docs/decisions --by human:YOUR-NAME",
+    },
+  ])("is outdated with no signer and $description", ({ config, next }) => {
+    // Given - the workflow, and no one whose sign-off counts
+    repo.write("package.json", JSON.stringify({ okf: config }));
+    writeCall("okf-dashboard.yml");
+
+    // When/Then - the step names one, once
+    expect(readPart({ name: "dashboard", repo })).toStrictEqual({
+      detail: "okf.verifiedBy and okf.signers name no one, so its runs fail",
+      next: [next],
+      state: "outdated",
+    });
+  });
 });
 
 describe("the sign-off comment part", () => {

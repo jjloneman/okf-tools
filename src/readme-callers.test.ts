@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
+import { dashboardTriggers } from "./dashboard-caller.ts";
 import {
   CHECK_WORKFLOW,
+  DASHBOARD_WORKFLOW,
   type InputValue,
   type ReusableWorkflow,
   SIGN_OFF_WORKFLOW,
@@ -41,6 +43,13 @@ describe("the README's caller examples", () => {
       workflow: CHECK_WORKFLOW,
     },
     {
+      description: "Listing what needs verifying, the dashboard caller",
+      heading: "### 📋 Listing what needs verifying",
+      inputs: {},
+      triggers: dashboardTriggers(["main"]),
+      workflow: DASHBOARD_WORKFLOW,
+    },
+    {
       description: "Signing off from GitHub, the sign-off caller",
       heading: "### ✍️ Signing off from GitHub",
       inputs: { ...DEFAULT_SIGN_OFF_INPUTS, environment: "okf-sign-off" },
@@ -51,6 +60,7 @@ describe("the README's caller examples", () => {
     ({
       heading,
       inputs,
+      triggers,
       workflow,
     }: {
       /** The README test row's name. @example "the check caller" */
@@ -62,13 +72,16 @@ describe("the README's caller examples", () => {
       /** The caller's inputs. @example `{ "review-comments": true }` */
       inputs: Readonly<Record<string, InputValue>>;
 
+      /** Its triggers, the default when left out. @example `{ push: {} }` */
+      triggers?: unknown;
+
       /** The workflow the caller calls. @example CHECK_WORKFLOW */
       workflow: ReusableWorkflow;
     }) => {
       // Given - the caller okf init writes the first time, with the README's
       // placeholders for the release
       const written = renderCaller({
-        choices: defaultChoices({ inputs, workflow }),
+        choices: defaultChoices({ inputs, triggers, workflow }),
         stamp: PLACEHOLDERS,
         workflow,
       });
