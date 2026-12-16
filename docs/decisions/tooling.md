@@ -25,8 +25,8 @@ sources:
   - id: vitest-config
     resource: ../../vitest.config.ts
     title: vitest.config.ts, the test runner's config
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:05:42Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T03:27:45Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:58:37Z" }
@@ -44,6 +44,7 @@ As of 2026-11-28:
 - **Every test but the linear-time ones gets a 20-second timeout**, set by `testTimeout` in `vitest.config.ts`, in place of vitest's 5 seconds.[^vitest-config]
   - Measured on an 8-core Mac under `pnpm test:coverage`: alone, the slowest test took 2.5 seconds and the slowest property test 1.0; with a second coverage run going at once, `src/repo.test.ts`'s byte-reading fast-check property took 6.8 and 6.6 seconds, and `edit.property.test.ts`'s "changes only the signer's at when verified again" took 5.6 and 5.7. Both runs failed those two tests on the 5-second default, the same timeouts #169, #172 and #177 met.
   - 20 seconds is three times the slowest, and still ends a hung asynchronous test well inside CI's job.
+  - **Setup and teardown steps get the same 20 seconds**, as of 2026-12-16, set by `hookTimeout` in place of vitest's 10: on #483, a slow CI runner failed four tests with "Hook timed out in 10000ms", none of them changed there, and the same commit passed when the job ran again ([#484]).[^vitest-config]
   - **The linear-time tests, the ones that call `measureGrowth`, get none**, as of 2026-12-15: each takes `LINEAR_TIME_OPTIONS`, and `measureGrowth` throws in a test that doesn't.[^timing]
     - At a load average of about 170 on the same Mac, `src/issue-links.test.ts`'s failed 3 runs of 3 with "Test timed out in 20000ms", while the growth it measures read 6 to 10 times, against a limit of 32 ([#450]).
     - They are synchronous, and vitest can't interrupt a synchronous test: its timeout only fails one that has already finished. So it was a wall-clock budget, and turning it off loses no protection from a hang, which only the CI job's `timeout-minutes` ends, as below.
@@ -109,6 +110,8 @@ As of 2026-11-28:
 - [#366] — `T007` as a notice, so a cited file's change no longer fails `pnpm okf:check`.
 - [Issue #470][#470], which set `ci.yml`'s job limits
 - [Issue #471][#471], which set the `forks` pool by name
+- [Pull request #483][#483], whose tests failed in their setup steps on a slow runner
+- [Issue #484][#484], which gave setup steps the tests' limit
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
@@ -135,3 +138,5 @@ As of 2026-11-28:
 [#450]: https://github.com/jjloneman/okf-tools/issues/450
 [#470]: https://github.com/jjloneman/okf-tools/issues/470
 [#471]: https://github.com/jjloneman/okf-tools/issues/471
+[#483]: https://github.com/jjloneman/okf-tools/pull/483
+[#484]: https://github.com/jjloneman/okf-tools/issues/484
