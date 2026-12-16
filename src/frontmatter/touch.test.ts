@@ -163,12 +163,12 @@ describe("touchRecord", () => {
     {
       description: "a frontmatter of only a comment",
       text: "---\r\n# only a comment\r\n---\r\n",
-      touched: `---\r\n# only a comment\r\ngenerated: ${NEW_STAMP}\r\n---\r\n`,
+      touched: `---\r\n# only a comment\r\nstatus: draft\r\ngenerated: ${NEW_STAMP}\r\n---\r\n`,
     },
     {
       description: "an empty frontmatter",
       text: "---\r\n---\r\n",
-      touched: `---\r\ngenerated: ${NEW_STAMP}\r\n---\r\n`,
+      touched: `---\r\nstatus: draft\r\ngenerated: ${NEW_STAMP}\r\n---\r\n`,
     },
   ])("keeps the CRLF line breaks of $description", ({ text, touched }) => {
     // When - re-stamping it, drafting it

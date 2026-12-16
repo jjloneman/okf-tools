@@ -10,6 +10,7 @@ tags:
   - okf-new
   - okf-touch
   - refusals
+  - status
   - tags
   - timestamps
   - verification
@@ -17,6 +18,9 @@ sources:
   - id: edit-stamp
     resource: ../../src/edit-stamp.ts
     title: src/edit-stamp.ts, the time an edit is stamped with
+  - id: frontmatter-draft-status
+    resource: ../../src/frontmatter/draft-status.ts
+    title: src/frontmatter/draft-status.ts, the edit that sets a record back to draft
   - id: frontmatter-fields
     resource: ../../src/frontmatter/fields.ts
     title: src/frontmatter/fields.ts, which writes and takes out top-level fields
@@ -45,13 +49,14 @@ sources:
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T17:37:57Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T19:43:01Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
   - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
 ---
 
 # How okf new and okf touch stamp generated
@@ -70,6 +75,9 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
   - **Rejected:** adding only the new line, which would need a second way of placing a line beside `okf index`'s.
 - **`okf touch <record>... --by <producer>`**[^frontmatter-touch] re-stamps `generated.by` and `generated.at` in place, with the same position-based edits and refusals as `okf verify`, adding either key, or `generated` after `status`, when missing.
   - `--draft` sets a `stable` record back to `status: draft`, only when asked, as the issue says; any other status is kept.
+    - **A record with no `status` gets `status: draft` too**, as of 2026-12-16 ([#491]), and so does one whose `status` is null or empty, since OKF reads each as `stable` (§5.4, §11.2)[^okf-spec].[^frontmatter-draft-status] Before, the record was re-stamped and stayed `stable`, so nothing listed it as waiting for a sign-off.
+    - The new line goes right before `generated`, or before `verified` with no `generated`, so `okf merge-driver` masks it with the stamps beside it.
+    - It refuses a record it can't write that line in safely, such as frontmatter in braces, or a `status` with an anchor, an alias or a tag. **Rejected:** re-stamping it anyway, which leaves the record `stable` under a sign-off that no longer covers it.
   - It writes nothing when any named record refuses.[^touch]
   - **The time is the clock's whole second, or, when a `verified` event falls in that second, a time in milliseconds later than the event**, as of 2026-12-15 ([#474]): the clock's, or 1 millisecond past the latest such event when that's later.[^edit-stamp] §5.3 counts a sign-off at or after `generated.at` as current[^okf-spec], so an edit stamped in the second of a sign-off still read as `human-reviewed`, though the person never saw the new text.
     - Any actor's event counts, history included, compared as instants, so one in another zone counts too. Each record in a run gets its own time.
@@ -142,6 +150,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [#436], which let a footnote follow such an entry, or a renamed file's
 - [#474], which stamps an edit later than a sign-off made in the same second, and named `human:<id>` in `--by`'s help
 - [#490], which had `T006` hold these exceptions to the frontmatter, and named the ones for `stale_after` and a re-pinned permalink
+- [#491], which had `okf touch --draft` draft a record with no `status`
 - [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
@@ -156,6 +165,8 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [^new-record]: `src/new-record.ts`, the `okf new` command.
 
 [^frontmatter-touch]: `src/frontmatter/touch.ts`, the re-stamp edit.
+
+[^frontmatter-draft-status]: `src/frontmatter/draft-status.ts`, the edit that sets a record back to `draft`.
 
 [^touch]: `src/touch.ts`, the `okf touch` command.
 
@@ -187,3 +198,4 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [#436]: https://github.com/jjloneman/okf-tools/issues/436
 [#474]: https://github.com/jjloneman/okf-tools/issues/474
 [#490]: https://github.com/jjloneman/okf-tools/issues/490
+[#491]: https://github.com/jjloneman/okf-tools/issues/491

@@ -10,9 +10,9 @@ describe("expandPreset", () => {
     // When - expanding the name alone
     const expanded = expandPreset("recommended");
 
-    // Then - the preset's ten rules, each at error
+    // Then - the preset's eleven rules, each at error
     expect(expanded).toStrictEqual({ isOk: true, settings: RECOMMENDED });
-    expect(Object.keys(RECOMMENDED)).toHaveLength(10);
+    expect(Object.keys(RECOMMENDED)).toHaveLength(11);
   });
 
   test("reads an object with no extends as it is", () => {

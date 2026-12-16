@@ -138,9 +138,40 @@ describe("revokeRecord", () => {
       lines: ["status: deprecated", `verified: { by: ${VERIFIED_BY} }`],
     },
     {
-      description: "a record with no status, which gets none",
-      expected: ["type: Decision"],
+      description: "a record with no status, which gains it, after the rest",
+      expected: ["type: Decision", "status: draft"],
       lines: ["type: Decision", `verified: [{ by: ${VERIFIED_BY} }]`],
+    },
+    {
+      description: "a record with no status, which gains it before generated",
+      expected: [
+        "type: Decision",
+        "status: draft",
+        "generated: { by: a/1, at: 2026-10-01T00:00:00Z }",
+        "title: A",
+      ],
+      lines: [
+        "type: Decision",
+        "generated: { by: a/1, at: 2026-10-01T00:00:00Z }",
+        `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T00:00:00Z }`,
+        "title: A",
+      ],
+    },
+    {
+      description: "a record with an empty status, written over",
+      expected: ["status: draft", "type: Decision"],
+      lines: ["status:", "type: Decision", `verified: { by: ${VERIFIED_BY} }`],
+    },
+    {
+      description: "a record with no status that another's sign-off holds",
+      expected: [
+        "type: Decision",
+        "verified: [{ by: human:a, at: 2026-10-02T00:00:00Z }]",
+      ],
+      lines: [
+        "type: Decision",
+        `verified: [{ by: human:a, at: 2026-10-02T00:00:00Z }, { by: ${VERIFIED_BY} }]`,
+      ],
     },
   ])("takes out $description", ({ expected, lines }) => {
     // When - revoking the signer's sign-off
@@ -153,17 +184,17 @@ describe("revokeRecord", () => {
     expect(result).toStrictEqual({ isOk: true, text: withFences(expected) });
   });
 
-  test("leaves empty frontmatter when the sign-off was all it held", () => {
+  test("leaves only a draft status when the sign-off was all it held", () => {
     // Given - frontmatter of only the signer's entry, with CRLF breaks
     const text = `---\r\nverified: { by: ${VERIFIED_BY} }\r\n---\r\nBody\r\n`;
 
     // When - revoking it
     const result = revokeRecord({ text, verifiedBy: VERIFIED_BY });
 
-    // Then - the field's line gone, the fences and body kept
+    // Then - the status in the field's place, the fences and body kept
     expect(result).toStrictEqual({
       isOk: true,
-      text: "---\r\n---\r\nBody\r\n",
+      text: "---\r\nstatus: draft\r\n---\r\nBody\r\n",
     });
   });
 

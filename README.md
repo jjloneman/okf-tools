@@ -422,7 +422,7 @@ To take your own sign-off back, such as one made by mistake, name the records wi
 pnpm okf:verify --yes --revoke docs/decisions/package-promise.md
 ```
 
-- **It takes out every current `verified` event of the signer's**, `okf.verifiedBy` or `--by`, and sets a `stable` record back to `status: draft`, unless another event is still current.
+- **It takes out every current `verified` event of the signer's**, `okf.verifiedBy` or `--by`, and sets a `stable` record, or one with no `status`, back to `status: draft`, unless another event is still current.
   - An event of theirs older than `generated.at` stays, as the record's history.
   - Any other status stays as it is.
   - Another signer's event is never touched.
@@ -691,6 +691,8 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
   - When the record was signed off in that same second, `at` is written with milliseconds, such as `2026-12-15T21:31:33.412Z`, so that sign-off doesn't count for the new text.
   - It adds either, or `generated` itself after `status`, when it's missing.
   - With `--draft`, a `stable` record goes back to `status: draft`; any other status is kept.
+    - A record with no `status`, or an empty one, gets `status: draft` too, since OKF reads it as `stable` (§5.4, §11.2).
+    - It refuses a record it can't write that status in safely, such as one whose frontmatter is in braces, or whose `status` has an anchor: write `status: draft` by hand, then run it again.
   - It takes out any reason an earlier re-stamp wrote as `x-okf-restamp-reason`, such as the merge driver's, since a reason explains only the stamp it came with.
     - `okf verify` takes it out on sign-off.
   - **It's for a record whose text you changed.** When only a file a record cites changed, its text is as it was, so OKF v0.3 §5.2 gives it no new `generated.at`: leave it, and sign it off again with `okf verify` (see [Check](#-check)).
@@ -706,17 +708,17 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
   - A record its own writer signs off gets a warning from `okf check` (`T005`), a person's included.
 - Exit codes: `0` worked, `1` failed.
 
-| Flag                   | Does                                                                   |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `--by <producer>`      | Who wrote or edited the record, an actor. Required.                    |
-| `--type <type>`        | `okf new`: the record's `type`. Required.                              |
-| `--title <title>`      | `okf new`: its `title`.                                                |
-| `--description <text>` | `okf new`: its `description`.                                          |
-| `--tag <tag>`          | `okf new`: a tag; repeat for more.                                     |
-| `--draft`              | `okf touch`: set a `stable` record back to `status: draft`.            |
-| `--dry-run`            | Print what it would write as a diff, and write nothing.                |
-| `--bundle <dir>`       | A bundle the records are in, relative to where you run it; repeatable. |
-| `--help`, `-h`         | Print the usage.                                                       |
+| Flag                   | Does                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `--by <producer>`      | Who wrote or edited the record, an actor. Required.                                   |
+| `--type <type>`        | `okf new`: the record's `type`. Required.                                             |
+| `--title <title>`      | `okf new`: its `title`.                                                               |
+| `--description <text>` | `okf new`: its `description`.                                                         |
+| `--tag <tag>`          | `okf new`: a tag; repeat for more.                                                    |
+| `--draft`              | `okf touch`: set a `stable` record, or one with no `status`, back to `status: draft`. |
+| `--dry-run`            | Print what it would write as a diff, and write nothing.                               |
+| `--bundle <dir>`       | A bundle the records are in, relative to where you run it; repeatable.                |
+| `--help`, `-h`         | Print the usage.                                                                      |
 
 ## 🪦 Deprecate
 
@@ -843,7 +845,7 @@ docs/decisions/**/*.md merge=okf
   - Otherwise it re-stamps the record as `okf touch --draft` would, with a reason:
     - `generated.by` is `okf-tools/<version>`;
     - `generated.at` the clock;
-    - a `stable` record goes back to `status: draft`;
+    - a `stable` record, or one with no `status`, goes back to `status: draft`;
     - `x-okf-restamp-reason` says a merge combined two versions, which `okf check` quotes.
   - Neither side signed off the merged text, so it shows as changed until it's signed off again.
 - **When one side moved the record with `okf mv --stub`, it stops the merge**, and its note names the new path.
@@ -1497,7 +1499,7 @@ jobs:
 | E006 | `log-frontmatter`             | error    | A `log.md` with frontmatter (§9).                                                                                                                                                                                             |
 | E007 | `frontmatter-unique-keys`     | error    | A key given twice in one mapping, such as `~` beside `null`, as YAML 1.2's core schema reads keys (§4).                                                                                                                       |
 | I201 | `stale`                       | info     | A record past its `stale_after` (§5.5).                                                                                                                                                                                       |
-| I204 | `no-current-verification`     | info     | A record whose every `verified` event is older than its `generated.at`, which consumers read as unverified (§5.3); not a draft, which `T001` reports.                                                                         |
+| I204 | `no-current-verification`     | info     | A record whose every `verified` event is older than its `generated.at`, which consumers read as unverified (§5.3); not a draft, which `T001` reports, nor one `H018` reports while that rule is on.                           |
 | I205 | `no-attester`                 | info     | An Attested Computation with no `attester`, whose values consumers can't show as attested (§10.2).                                                                                                                            |
 | W101 | `timestamp-format`            | warning  | A `generated.at`, `verified[].at`, `stale_after`, `sources[].last_modified`, or `usage_window` time that's neither a date-time with an offset nor a date, or a `usage_window` that isn't a `{ from, to }` mapping (§5, §5.1). |
 | W102 | `generated-shape`             | warning  | A `generated` that isn't a mapping with a `by` (§5.2).                                                                                                                                                                        |
@@ -1560,6 +1562,7 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
   - `key-order` with `type`, `title`, `description`, `resource` and `tags` first, as §4.1's template lists them;
   - `index-entry-missing`, `index-entry-order` and `index-entry-stale`;
   - `text-quoted`, `trust-quoted` and `link-definitions-sorted`.
+- **It also turns on `unsigned-not-draft`, the one rule in it that `--fix` can't clear**, since making a record a draft is an edit for whoever changed it. Each finding says what to run or write.
 - **The rules that need your judgment or your repo's options stay off**: `tags-vocabulary`, `tags-kebab-case`, `tags-count`, `tags-required`, `source-uncited`, `wikilink` and `issue-links`.
 
 ```json
@@ -1610,6 +1613,7 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 | H015 | `text-quoted`             |                                          | A top-level `title` or `description` written unquoted.                                                         |
 | H016 | `trust-quoted`            |                                          | A `by` or `at` written unquoted, in `generated` or a `verified` event.                                         |
 | H017 | `link-definitions-sorted` |                                          | The link definitions ending a record's body, such as `[#12]: <url>`, out of order by label.                    |
+| H018 | `unsigned-not-draft`      |                                          | A record no current sign-off covers, whose `status` isn't `draft` or `deprecated`.                             |
 
 - **`warn` reports a warning, and `error` an error,** which fails the run.
 - **A name, level, or option `okf check` doesn't know is refused**, so a typo can't turn a rule off unnoticed.
@@ -1631,6 +1635,18 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 - **`link-definitions-sorted` reads only the run of definitions that ends the body**: each on one line, unindented, with nothing but blank lines between them.
   - Labels sort as Markdown matches them, ignoring case, with a run of digits by its value, so `[#9]` comes before `[#10]`, and the rest by code unit, with no locale.
   - A footnote's definition isn't one, and stays where it is.
+- **`unsigned-not-draft` finds a record that needs a sign-off but doesn't say so.** Without `status: draft`, the sign-off comment on a pull request doesn't list it, and the `⏳ OKF drafts` status doesn't wait for it.
+  - It reports a record that's `stable`, has no `status`, or has one OKF doesn't define, when it:
+    - changed after it was signed off;
+    - was never signed off by anyone `okf.verifiedBy` or `okf.signers` names;
+    - or has a `generated.at` or a sign-off dated later than now, or a sign-off whose time can't be read.
+  - It passes a `draft`, a `deprecated` record, and one that any of those signers signed off and no one changed since, even when a file it cites changed or its `stale_after` passed.
+  - **To clear it on a record you edited, or one whose `generated.at` is later than now**, run `okf touch --draft`.
+  - **To clear it on any other record no one edited**, write `status: draft` by hand, so `generated` still says who wrote the text and when.
+  - **To clear it on a record whose status OKF doesn't define**, write `status: draft` by hand, since `okf touch --draft` keeps that status. The finding says when to run `okf touch` after.
+  - It finds nothing when the config names no signer. When a signer it names isn't an actor, such as `Ann Lee`, `okf check` and `okf format` refuse to run, and say which.
+  - Taking a signer out of the config, or respelling one, makes it report every record only they signed off.
+  - An okf-tools older than the rule refuses a config that names it. So in a repo whose workflow runs another version than its `package.json`, update both before you name the rule.
 - **A footnote with no source and a broken link are spec rules**, `W108` and `W115`, since upstream checks both, so both tools warn on the same files.
   - The spec doesn't call either malformed: a footnote's label is only the join key into `sources` (§5.1), and a consumer must accept a broken link (§6.1, §11.2). A warning never rejects the bundle, so neither rule breaks that.
 

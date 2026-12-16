@@ -806,7 +806,7 @@ function expectedMeaning(model: RecordModel): Record<string, unknown> {
 /**
  * Build the meaning a revoked record must have, from the model alone: the
  * signer's current entries out, their history kept, the field with them
- * when none is left, and `draft` for `stable`.
+ * when none is left, and `draft` for `stable` or for no status.
  */
 function expectedRevokedMeaning(params: {
   /** Whether a sign-off of someone else's still counts. @example false */
@@ -822,6 +822,8 @@ function expectedRevokedMeaning(params: {
     const { value } = model.status.value;
 
     meaning.status = value === "stable" && !isHeldByOthers ? "draft" : value;
+  } else if (!isHeldByOthers) {
+    meaning.status = "draft";
   }
 
   const { layout } = model.verified;

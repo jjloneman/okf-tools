@@ -104,9 +104,9 @@ options:
                   set each record's \`stale_after\` that long after its
                   sign-off, as an ISO 8601 duration such as P90D or P6M
   --revoke        with --yes and record paths: take your own sign-off out
-                  of each record, and set \`stable\` back to \`draft\`
-                  unless another sign-off still holds; other people's
-                  sign-offs stay
+                  of each record, and set \`stable\`, or no \`status\`,
+                  back to \`draft\` unless another sign-off still holds;
+                  other people's sign-offs stay
   --dry-run       with --yes: print each edit as a diff, and write and
                   commit nothing
   --help, -h      print this help

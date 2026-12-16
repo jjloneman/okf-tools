@@ -27,6 +27,7 @@ const RECOMMENDED_RULES: HouseRules = {
   "tags-sorted": "error",
   "text-quoted": "error",
   "trust-quoted": "error",
+  "unsigned-not-draft": "error",
 };
 
 describe("readHouseRules", () => {
@@ -130,7 +131,7 @@ describe("readHouseRules", () => {
     {
       description: "an unknown rule",
       reason:
-        "`okf.rules` in package.json: there's no house rule \"tag-case\"; they're index-entry-missing, index-entry-order, index-entry-stale, issue-links, key-order, link-definitions-sorted, source-uncited, sources-sorted, tags-count, tags-kebab-case, tags-layout, tags-required, tags-sorted, tags-vocabulary, text-quoted, trust-quoted, wikilink.",
+        "`okf.rules` in package.json: there's no house rule \"tag-case\"; they're index-entry-missing, index-entry-order, index-entry-stale, issue-links, key-order, link-definitions-sorted, source-uncited, sources-sorted, tags-count, tags-kebab-case, tags-layout, tags-required, tags-sorted, tags-vocabulary, text-quoted, trust-quoted, unsigned-not-draft, wikilink.",
       value: { "tag-case": "warn" },
     },
     {

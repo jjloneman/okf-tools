@@ -280,6 +280,71 @@ describe("runMergeDriver", () => {
     ]);
   });
 
+  test("leaves a clean merge with no status as a draft too", () => {
+    // Given - the same merge, of a record with no status
+    const build = (params: Parameters<typeof spread>[0]): string =>
+      spread(params).replace("status: stable\n", "");
+    const generated = "{ by: a/1, at: 2026-10-01T00:00:00Z }";
+    const base = build({
+      body: BODY,
+      generated,
+      verifiedAt: "2026-10-02T00:00:00Z",
+    });
+    const ours = build({
+      body: BODY.map((line) => line.replace("First", "1st")),
+      generated: "{ by: a/1, at: 2026-10-04T00:00:00Z }",
+      verifiedAt: "2026-10-02T00:00:00Z",
+    });
+    const theirs = build({
+      body: BODY,
+      generated,
+      verifiedAt: "2026-10-05T00:00:00Z",
+    });
+
+    // When - merging
+    const { code, merged } = merge({ base, ours, theirs });
+
+    // Then - re-stamped, and a draft, so it's listed for a sign-off
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(merged).toContain(
+      `status: draft\ngenerated: { by: "${BY}", at: "${AT}" }\n`
+    );
+  });
+
+  test("keeps a clean merge it can't make a draft, saying so", () => {
+    // Given - the same merge, where `status` has an anchor
+    const build = (params: Parameters<typeof spread>[0]): string =>
+      spread(params).replace("status: stable", "status: &s stable");
+    const generated = "{ by: a/1, at: 2026-10-01T00:00:00Z }";
+    const base = build({
+      body: BODY,
+      generated,
+      verifiedAt: "2026-10-02T00:00:00Z",
+    });
+    const ours = build({
+      body: BODY.map((line) => line.replace("First", "1st")),
+      generated: "{ by: a/1, at: 2026-10-04T00:00:00Z }",
+      verifiedAt: "2026-10-02T00:00:00Z",
+    });
+    const theirs = build({
+      body: BODY,
+      generated,
+      verifiedAt: "2026-10-05T00:00:00Z",
+    });
+
+    // When - merging
+    const { code, merged } = merge({ base, ours, theirs });
+
+    // Then - git's merge as it was, stopping git's merge, and why
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(merged).not.toContain(BY);
+
+    expect(errors).toStrictEqual([
+      expect.stringContaining("`status` has an anchor, an alias or a tag"),
+    ]);
+  });
+
   test("keeps a clean merge it can't re-stamp, saying so", () => {
     // Given - a `generated` re-stamping refuses; each side edits apart
     const generated = "[claude-code/2.1.316]";

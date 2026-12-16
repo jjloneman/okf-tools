@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf deprecate, --stale-in and --revoke write a record's lifecycle"
-description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`; `okf verify --stale-in` writes `stale_after` as the absolute UTC instant an ISO 8601 duration past the sign-off; and `okf verify --revoke` takes the signer's own sign-off out of named records, setting `stable` back to `draft`."
+description: "`okf deprecate` sets `status: deprecated` and a bundle-rooted `superseded_by`, re-stamping `generated`; `okf verify --stale-in` writes `stale_after` as the absolute UTC instant an ISO 8601 duration past the sign-off; and `okf verify --revoke` takes the signer's own sign-off out of named records, setting `stable`, or no `status`, back to `draft`."
 tags:
   - commits
   - deprecation
@@ -27,6 +27,9 @@ sources:
   - id: frontmatter-deprecate
     resource: ../../src/frontmatter/deprecate.ts
     title: src/frontmatter/deprecate.ts, the deprecation edit
+  - id: frontmatter-draft-status
+    resource: ../../src/frontmatter/draft-status.ts
+    title: src/frontmatter/draft-status.ts, the edit that sets a record back to draft
   - id: frontmatter-fields
     resource: ../../src/frontmatter/fields.ts
     title: src/frontmatter/fields.ts, writeFields' single-value edits
@@ -46,12 +49,13 @@ sources:
     resource: ../../src/staged-sign-offs.ts
     title: src/staged-sign-offs.ts, the sign-offs git's index still holds
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:01:04Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T19:43:01Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle
@@ -79,6 +83,7 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 - **Both edit through `writeFields`**[^frontmatter-fields], which overwrites a field that holds one value, keeping its quotes, or adds it on a line of its own, and refuses whatever `verifyRecord` refuses, a field that isn't a single value, and a result that means more than the fields written.
 - **Neither adds or changes `verified` on its own account, and `okf deprecate` never commits**, writing nothing when any record refuses.
 - **`okf verify --revoke <record>...`**[^revoke] takes the signer's own sign-off back, as [#212] asks: as of 2026-12-13, every current `verified` event whose `by` is `okf.verifiedBy`, or `--by`, comes out, and a `stable` record goes back to `draft`, as `okf touch --draft` sets it, unless another signer's sign-off is still current; any other status stays.
+  - A record with no `status`, or a null or empty one, gets `status: draft` too, as of 2026-12-16 ([#491]), since OKF reads each as `stable` (§5.4, §11.2), through the edit `okf touch --draft` uses.[^frontmatter-draft-status] Before, it stayed `stable` with no sign-off, and nothing listed it as waiting for one.
   - A `stable` record stays `stable` while any other event is current, history included, as OKF v0.3 §5.3 counts them, a date ahead of the clock included, which `T004` flags instead. **Rejected:** always setting `draft`, as [#212] first asked, which `okf check`'s `T002` would then flag as a draft with a current sign-off, and which `okf verify` would set `stable` again.
   - Every current event of the signer's comes out, not only the latest, and so does one with no `at`, or one that can't be read, since it could read as current; with no readable `generated.at`, every event of theirs is current, so all come out. **Rejected:** only the event a record's state is judged by, which would leave an older current one that still reads as a sign-off.
   - The signer's events older than `generated.at` stay, as §5.3's history ("Earlier events stay in the file as history"), since they say what was signed off before the change, following the owner's choice in [#386]. **Rejected:** taking out every event of the signer's, as before [#386], which erases that history.
@@ -86,7 +91,7 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
   - Another signer's event is never touched; `--by` only names whose sign-off comes out.
   - When no entry is left, the whole `verified` field goes, with the indented comment lines the parser reads as trailing it; a comment at the start of its line belongs to the next field, and stays. **Rejected:** leaving `verified: []`, which means no more than no field, and which a lone entry never had.
   - A record with no entry of the signer's is reported and left alone, and a run with nothing to revoke exits `2`, as a sign-off with nothing to verify does.
-  - It edits through `revokeRecord`[^frontmatter-revoke], under `verifyRecord`'s refusals and layout allowlist, and refuses a result that doesn't mean the original without those entries. A `stable` status with an anchor, an alias or a tag is refused too, since setting it back could change another field.
+  - It edits through `revokeRecord`[^frontmatter-revoke], under `verifyRecord`'s refusals and layout allowlist, and refuses a result that doesn't mean the original without those entries. A `stable` status with an anchor, an alias or a tag is refused too, since setting it back could change another field, and so is a null or empty `status` that can't be written over: one with an anchor or a tag, an empty block of text, or a bare `? status`.
   - `generated` and `stale_after` stay as they are. **Rejected:** re-stamping `generated`, since a revocation changes no text anyone reviewed; and taking `stale_after` out, which another signer's sign-off may still date.
   - It needs `--yes` and record paths. **Rejected:** a revoke checklist in the interactive mode, which would mix taking sign-offs back into the prompts for making them, for a rare step that's always about records the person can name; and `--changed`, since a changed record is one that needs a sign-off, not one to take back.
   - It commits just those files through the same git checks as a sign-off, after checking none changed on disk since it was read, or with `--no-commit` leaves committing to the person.
@@ -119,6 +124,7 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 - [#386] — keeping the signer's earlier sign-offs as history when revoking.
 - [#387] — grounding the deprecation's re-stamp in OKF v0.3 §5.2, beside a trivial edit, which keeps `generated`.
 - [#474] — stamping a deprecation later than a sign-off made in the same second.
+- [#491] — drafting a record with no `status` when its sign-off is taken back.
 - [OKF v0.3 §5.4 and §5.5](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#54-lifecycle-status-and-superseded_by)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [How okf-verify writes and commits records](writes.md)
@@ -129,6 +135,8 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 [^edit-stamp]: `src/edit-stamp.ts`, the time an edit is stamped with.
 
 [^frontmatter-deprecate]: `src/frontmatter/deprecate.ts`, the deprecation edit.
+
+[^frontmatter-draft-status]: `src/frontmatter/draft-status.ts`, the edit that sets a record back to `draft`.
 
 [^records]: `src/records.ts`, the record edits and `stale_after` from `--stale-in`.
 
@@ -150,3 +158,4 @@ OKF v0.3 has two lifecycle families: `status` with `superseded_by` (§5.4), and 
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#474]: https://github.com/jjloneman/okf-tools/issues/474
+[#491]: https://github.com/jjloneman/okf-tools/issues/491

@@ -3,7 +3,8 @@
  * a random layout, and check the same promises on every one.
  *
  * - Every generated layout is re-stamped, to exactly the original plus the new
- *   `generated`, and `status: draft` when a `stable` record is drafted.
+ *   `generated`, and `status: draft` when a `stable` record, or one with no
+ *   status, is drafted.
  *
  * - Everything outside the frontmatter is kept byte for byte, and `verified`
  *   is never added or changed.
@@ -120,6 +121,17 @@ type RecordModel = {
  */
 const RUN_OPTIONS = { numRuns: 300, seed: 54 };
 
+/**
+ * The statuses a draft is set from: `stable`, and none, or an empty or null
+ * one, which OKF reads as `stable` (§5.4, §11.2).
+ */
+const DRAFTED_STATUSES: ReadonlySet<string | undefined> = new Set([
+  "",
+  "~",
+  "stable",
+  undefined,
+]);
+
 /** The old `generated.at` every layout that holds one writes. */
 const OLD_AT = "2026-10-01T15:00:00Z";
 
@@ -164,9 +176,10 @@ const RECORD_ARB: fc.Arbitrary<RecordModel> = fc
     isVerified: fc.boolean(),
     lineBreak: fc.constantFrom("\n", "\r\n"),
     positions: fc.tuple(fc.nat(), fc.nat()),
-    status: fc.option(fc.constantFrom("draft", "stable", "deprecated"), {
-      nil: undefined,
-    }),
+    status: fc.option(
+      fc.constantFrom("draft", "stable", "deprecated", "", "~", "published"),
+      { nil: undefined }
+    ),
     withComments: fc.array(fc.boolean(), { maxLength: 8, minLength: 8 }),
   })
   .map(
@@ -322,7 +335,7 @@ describe("touchRecord over generated layouts", () => {
             },
           };
 
-          if (shouldDraft && model.status?.value === "stable") {
+          if (shouldDraft && DRAFTED_STATUSES.has(model.status?.value)) {
             expected.status = "draft";
           }
 

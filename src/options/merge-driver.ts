@@ -83,9 +83,9 @@ A git merge driver for records, which git runs, writing the merge over
   - it keeps the current side's stamps and adds each field only the other
     side has;
 
-  - it re-stamps \`generated\` from the clock and sets a \`stable\` record
-    back to \`status: draft\`, since neither side signed off the merged
-    text.
+  - it re-stamps \`generated\` from the clock and sets a \`stable\` record,
+    or one with no \`status\`, back to \`status: draft\`, since neither side
+    signed off the merged text.
 
 - When one side moved the record with \`okf mv --stub\`, it stops git's
   merge and names the new path, where the other side's change belongs.

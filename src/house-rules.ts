@@ -45,6 +45,7 @@ import {
   readSourceIds,
   withConcept,
 } from "./spec-readers.ts";
+import { checkUnsigned } from "./unsigned-record.ts";
 
 /** A tag or source `id` as written: its node, for the line, and its text. */
 type TagItem = {
@@ -79,8 +80,9 @@ const WIKILINK = /\[\[[^\n\]]+\]\]/gu;
 const HOUSE_RULES: {
   readonly [Name in HouseRuleName]: {
     /**
-     * Builds the rule's checks from the repo's setting for it, and the rule
-     * for which index lists a path, which the index rules judge by.
+     * Builds the rule's checks from the repo's setting for it, which index
+     * lists a path, which the index rules judge by, and the signers, which
+     * `unsigned-not-draft` judges by.
      *
      * @example `({ setting }) => ({ checkFile: … })`
      */
@@ -94,6 +96,9 @@ const HOUSE_RULES: {
 
       /** The repo's setting for the rule. @example "warn" */
       setting: NonNullable<HouseRules[Name]>;
+
+      /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
+      signers: readonly string[];
     }) => Pick<CheckRule, "checkBundle" | "checkFile">;
 
     /** The code `okf check` reports its findings under. @example "H002" */
@@ -325,6 +330,12 @@ const HOUSE_RULES: {
     }),
     code: "H016",
   },
+  "unsigned-not-draft": {
+    build: ({ signers }) => ({
+      checkFile: (file) => checkUnsigned({ file, signers }),
+    }),
+    code: "H018",
+  },
   wikilink: {
     build: () => ({
       checkFile: (file) =>
@@ -357,6 +368,14 @@ export function buildHouseRules(params: {
    * @example `{ "tags-sorted": "warn" }`
    */
   rules: HouseRules;
+
+  /**
+   * Every actor whose sign-off counts for the repo, for
+   * `unsigned-not-draft`, which finds nothing with none.
+   *
+   * @example ["human:jjloneman"]
+   */
+  signers: readonly string[];
 }): CheckRule[] {
   return HOUSE_RULE_NAMES.flatMap((name) =>
     buildHouseRule({ ...params, name })
@@ -381,8 +400,11 @@ function buildHouseRule<Name extends HouseRuleName>(params: {
    * @example `{ "tags-sorted": "warn" }`
    */
   rules: Pick<HouseRules, Name>;
+
+  /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
+  signers: readonly string[];
 }): CheckRule[] {
-  const { findIndex, name, rules } = params;
+  const { findIndex, name, rules, signers } = params;
   const setting: HouseRules[Name] = rules[name];
 
   if (setting === undefined) {
@@ -394,7 +416,7 @@ function buildHouseRule<Name extends HouseRuleName>(params: {
 
   return [
     {
-      ...build({ findIndex, setting }),
+      ...build({ findIndex, setting, signers }),
       code,
       name,
       severity: LEVEL_SEVERITIES[level],

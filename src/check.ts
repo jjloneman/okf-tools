@@ -51,6 +51,7 @@ import { SOURCE_RULES } from "./source-rules.ts";
 import { SPEC_RULES } from "./spec-rules.ts";
 import { DRY_RUN_NOTE, printPreviews } from "./text-diff.ts";
 import { buildTrustRules } from "./trust-rules.ts";
+import { withoutUnsigned } from "./unsigned-record.ts";
 
 /** The workflow command GitHub Actions annotates a file with, by severity. */
 const ANNOTATION_COMMANDS: Record<CheckSeverity, string> = {
@@ -58,6 +59,9 @@ const ANNOTATION_COMMANDS: Record<CheckSeverity, string> = {
   info: "notice",
   warning: "warning",
 };
+
+/** The spec rule, `I204`, that `unsigned-not-draft` stands in for. */
+const NO_CURRENT_RULE = "no-current-verification";
 
 /** Word a finding as a GitHub Actions workflow command, which annotates it. */
 export function formatAnnotation(finding: CheckFinding): string {
@@ -113,14 +117,38 @@ export function listCheckRules(params: {
    * @example `{ "tags-sorted": "error" }`
    */
   houseRules: HouseRules;
+
+  /**
+   * Every actor whose sign-off counts for the repo, from `readRuleSigners`.
+   *
+   * @example ["human:jjloneman"]
+   */
+  signers: readonly string[];
 }): CheckRule[] {
-  const { drafts, findIndex, houseRules } = params;
+  const { drafts, findIndex, houseRules, signers } = params;
+
+  // `unsigned-not-draft` says what `I204` does, and what to do about it, so a
+  // record both find gets one finding.
+  const specRules =
+    houseRules["unsigned-not-draft"] === undefined
+      ? SPEC_RULES
+      : SPEC_RULES.map((rule) =>
+          rule.name === NO_CURRENT_RULE && rule.checkFile !== undefined
+            ? {
+                ...rule,
+                checkFile: withoutUnsigned({
+                  checkFile: rule.checkFile,
+                  signers,
+                }),
+              }
+            : rule
+        );
 
   return [
-    ...SPEC_RULES,
+    ...specRules,
     ...buildTrustRules(drafts),
     ...SOURCE_RULES,
-    ...buildHouseRules({ findIndex, rules: houseRules }),
+    ...buildHouseRules({ findIndex, rules: houseRules, signers }),
   ];
 }
 
@@ -212,6 +240,13 @@ export function runCheck(params: {
    * @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da"
    */
   reviewHead: string | undefined;
+
+  /**
+   * Every actor whose sign-off counts for the repo, from `readRuleSigners`.
+   *
+   * @example ["human:jjloneman"]
+   */
+  signers: readonly string[];
 }): ExitCode {
   const {
     context,
@@ -225,6 +260,7 @@ export function runCheck(params: {
     isStrict,
     reviewFile,
     reviewHead,
+    signers,
   } = params;
   const { output } = context;
   const read = readBundles({
@@ -256,7 +292,7 @@ export function runCheck(params: {
     );
   }
 
-  const rules = listCheckRules({ drafts, findIndex, houseRules });
+  const rules = listCheckRules({ drafts, findIndex, houseRules, signers });
   const buildReport = (checked: ReadBundles): CheckReport =>
     buildCheckReport({
       bundles: checked.bundles,

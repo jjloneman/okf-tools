@@ -82,6 +82,7 @@ function check(): {
     isStrict: false,
     reviewFile: undefined,
     reviewHead: undefined,
+    signers: [],
   });
 
   return { code, errors, infos };

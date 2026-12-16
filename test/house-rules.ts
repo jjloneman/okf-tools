@@ -32,8 +32,11 @@ export function checkFiles(params: {
    * @example `{ "tags-sorted": "error" }`
    */
   rules: HouseRules;
+
+  /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
+  signers?: readonly string[];
 }): CheckReport {
-  const { files, rules } = params;
+  const { files, rules, signers = [] } = params;
   const doesExist = (filePath: string): boolean => filePath in files;
 
   return buildCheckReport({
@@ -45,7 +48,7 @@ export function checkFiles(params: {
         ),
       },
     ],
-    rules: buildHouseRules({ findIndex: listIndexes(files), rules }),
+    rules: buildHouseRules({ findIndex: listIndexes(files), rules, signers }),
     skipped: [],
   });
 }
