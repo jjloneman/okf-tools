@@ -8,7 +8,8 @@
  *   sign-off may sign.
  *
  * - One with a long edit history is replaced too, since every run reads the
- *   whole of it, and a repo's dashboard never ends.
+ *   whole of it, and a repo's dashboard never ends; not while a box is
+ *   checked, which a new issue's history couldn't show.
  *
  * - An edit can also move or delete the marker that names the dashboard, so
  *   an open issue is found by its title too, or that edit would leave it
@@ -82,10 +83,13 @@ export function planDashboard(params: {
   /** The issue now, or `undefined` when there's none. @example undefined */
   current: CurrentDashboard | undefined;
 
+  /** Whether a box stays checked in it. @example false */
+  hasTicks: boolean;
+
   /** Whether the text lists nothing, so the issue closes. @example false */
   isEmpty: boolean;
 }): DashboardPlan {
-  const { body, current, isEmpty } = params;
+  const { body, current, hasTicks, isEmpty } = params;
 
   if (current === undefined) {
     return isEmpty ? "none" : "create";
@@ -104,5 +108,7 @@ export function planDashboard(params: {
     return "none";
   }
 
-  return history.revisions.length < MAX_REVISIONS ? "update" : replace;
+  return history.revisions.length < MAX_REVISIONS || hasTicks
+    ? "update"
+    : replace;
 }

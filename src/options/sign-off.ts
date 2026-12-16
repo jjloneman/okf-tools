@@ -5,13 +5,21 @@ import {
   readCommandLine,
 } from "./shared.ts";
 
-/** What an `okf sign-off` run was given: nothing, since its event says all. */
-export type SignOffOptions = Record<string, never>;
+/** What an `okf sign-off` run was given; its event says the rest. */
+export type SignOffOptions = {
+  /**
+   * Whether it verifies what was checked on the dashboard, from
+   * `--dashboard`, rather than on a pull request.
+   *
+   * @example true
+   */
+  isDashboard: boolean;
+};
 
 /**
  * How to call `okf sign-off`, printed for `--help` and after a usage error.
  */
-export const SIGN_OFF_USAGE = `usage: okf sign-off
+export const SIGN_OFF_USAGE = `usage: okf sign-off [--dashboard]
 
 Verifies a pull request's draft records on behalf of the person who
 asked, from a run of the reusable okf-sign-off.yml workflow, in one
@@ -94,18 +102,51 @@ It runs in GitHub Actions:
 - A manual run's inputs are pull-request, its number, and paths, the
   records from the repo root split by commas, or all in any case.
 
-It exits 0 when it verifies or leaves any record, posting the ⏳ OKF drafts
-status after a leave, or the event asks for none, and 1 otherwise.
+With --dashboard, it verifies the records signers checked on the issue
+okf dashboard --checkbox keeps, on one pull request from the branch
+okf-sign-off/dashboard, as okf-dashboard.yml runs it:
+
+- Any run from the default branch does the same: it reads every box
+  checked now and every sign-off already waiting, keeps those that pass
+  the checks, and rebuilds the branch from the default branch with
+  them. With none left, it closes the pull request.
+
+- It verifies a record only when:
+  - the issue's edit history shows a person checking its box, in a text
+    no one but the bot had written, and not unchecking it since;
+  - that person is a signer with write access, as above;
+  - the record's text is the one its row named, and the row was there
+    before the check;
+  - no file the record cites changed since its row was first shown.
+
+- It takes a sign-off back off the pull request when one of those stops
+  holding, and comments on the issue, as it does for a check it refuses.
+
+- It reads the issue with OKF_ACTIONS_TOKEN, which needs issues: write,
+  and does the rest with GITHUB_TOKEN, a GitHub App's token with
+  contents: write and pull-requests: write.
+
+- It writes two job outputs for okf dashboard --checkbox: standing, what
+  waits on the pull request, and refused, the records it refused.
+
+- It exits 1 when it can't read or write something, leaving the boxes
+  checked for the next run, and 0 otherwise.
+
+Without --dashboard, it exits 0 when it verifies or leaves any record,
+posting the ⏳ OKF drafts status after a leave, or the event asks for none,
+and 1 otherwise.
 
 options:
-  --help, -h  print this help`;
+  --dashboard  verify what was checked on the dashboard issue
+  --help, -h   print this help`;
 
-/** `okf sign-off`'s one flag, which `readCommandLine` reads. */
+/** `okf sign-off`'s flags, which `readCommandLine` reads. */
 const SIGN_OFF_FLAGS = {
+  dashboard: { type: "boolean" },
   help: { short: "h", type: "boolean" },
 } as const satisfies CommandFlags;
 
-/** Read `okf sign-off`'s command line, which takes no paths or flags. */
+/** Read `okf sign-off`'s command line, which takes no paths. */
 export function parseSignOffArgs(
   args: readonly string[]
 ): ParsedArgs<SignOffOptions> {
@@ -121,6 +162,9 @@ export function parseSignOffArgs(
   });
 
   return problem === undefined
-    ? { kind: "options", options: {} }
+    ? {
+        kind: "options",
+        options: { isDashboard: read.line.values.dashboard === true },
+      }
     : { kind: "invalid", message: problem };
 }

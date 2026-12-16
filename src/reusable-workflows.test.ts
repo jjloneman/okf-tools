@@ -4,6 +4,8 @@ import { parse } from "yaml";
 
 import { FAKE_STAMP } from "#test/workflows";
 
+import { dashboardTriggers } from "./dashboard-caller.ts";
+import { DASHBOARD_MARKER } from "./dashboard-text.ts";
 import { isPlainObject } from "./json.ts";
 import {
   type Access,
@@ -99,15 +101,19 @@ describe("the reusable workflows' constants", () => {
     }
   );
 
-  test.each(WORKFLOWS)("require $description's secrets", ({ workflow }) => {
+  test.each(WORKFLOWS)("declare $description's secrets", ({ workflow }) => {
     // Given - the workflow's declared secrets, if any
-    const secrets = readWorkflowCall(workflow).secrets ?? {};
+    const secrets = readMap(readWorkflowCall(workflow).secrets ?? {});
 
-    // When - reading their names
-    const names = Object.keys(readMap(secrets));
+    // When - splitting those a caller must pass from the rest
+    const names = (isRequired: boolean): string[] =>
+      Object.keys(secrets).filter(
+        (name) => readMap(secrets[name]).required === isRequired
+      );
 
-    // Then - the constant's
-    expect(names).toStrictEqual(workflow.secrets);
+    // Then - the constant's, the rest being what `checkbox` needs
+    expect(names(true)).toStrictEqual(workflow.secrets);
+    expect(names(false)).toStrictEqual(workflow.checkboxSecrets ?? []);
   });
 
   test("match every workflow here that another repo can call", () => {
@@ -147,6 +153,99 @@ describe("the reusable workflows' constants", () => {
     expect(readMap(steps[0]?.with)).toMatchObject({
       "fetch-depth": 0,
       "persist-credentials": false,
+    });
+  });
+
+  test("gives the app's secrets to no step that runs the repo's code", () => {
+    // Given - okf-dashboard.yml's sign-off job
+    const { jobs } = readWorkflowFile(DASHBOARD_WORKFLOW.file);
+    const job = readMap(readMap(jobs)["sign-off"]);
+    const steps = job.steps as Record<string, unknown>[];
+
+    // When - finding what reads a secret, or a token
+    const holders = steps.flatMap((step, index) =>
+      /secrets\.|token\.outputs|github\.token/u.test(JSON.stringify(step))
+        ? [index]
+        : []
+    );
+
+    // Then - the guard, the token step and the last, with no checkout, and
+    // the app's token asked for no more than it needs
+    expect(holders).toStrictEqual([0, 1, steps.length - 1]);
+    expect(JSON.stringify(steps)).not.toContain("actions/checkout");
+    expect(job.environment).toBe("${{ inputs.environment }}");
+
+    expect(
+      Object.entries(readMap(steps[1]?.with)).filter(([name]) =>
+        name.startsWith("permission-")
+      )
+    ).toStrictEqual([
+      ["permission-contents", "write"],
+      ["permission-pull-requests", "write"],
+    ]);
+  });
+
+  test("starts a dashboard sign-off from an edit only when it may be a check", () => {
+    // Given - okf-dashboard.yml's jobs
+    const jobs = readMap(readWorkflowFile(DASHBOARD_WORKFLOW.file).jobs);
+    const signOff = readMap(jobs["sign-off"]);
+    const refresh = readMap(jobs.refresh);
+
+    // When/Then - only with boxes on, on the bot's dashboard, by a person,
+    // whether a box is checked or not, so an uncheck takes a sign-off back
+    expect(signOff.if).toBe(
+      `\${{ inputs.checkbox && (github.event_name != 'issues' || (github.event.action == 'edited' && github.event.issue.user.login == 'github-actions[bot]' && github.event.sender.type == 'User' && contains(github.event.issue.body, '${DASHBOARD_MARKER}'))) }}`
+    );
+
+    // Then - the list is written after it, and not for an edit it skipped
+    expect(refresh.needs).toBe("sign-off");
+
+    expect(refresh.if).toBe(
+      "${{ !cancelled() && (github.event_name != 'issues' || needs.sign-off.result != 'skipped') }}"
+    );
+
+    // Then - neither job ever waits on the other's group, or cancels a run
+    expect([signOff, refresh].map((job) => job.concurrency)).toStrictEqual([
+      {
+        "cancel-in-progress": false,
+        group: "okf-dashboard-sign-off-${{ github.repository }}",
+      },
+      {
+        "cancel-in-progress": false,
+        group: "okf-dashboard-${{ github.repository }}",
+      },
+    ]);
+  });
+
+  test("call the dashboard here as okf init writes a caller with boxes", () => {
+    // Given - this repo's own caller
+    const own = readWorkflowFile("dashboard.yml");
+    const ownJob = readMap(Object.values(readMap(own.jobs))[0]);
+
+    // When - rendering the one okf init writes for the same inputs
+    const rendered = readMap(
+      parse(
+        renderCaller({
+          choices: defaultChoices({
+            inputs: { checkbox: true, environment: "okf-sign-off" },
+            triggers: dashboardTriggers(["main"]),
+            workflow: DASHBOARD_WORKFLOW,
+          }),
+          stamp: FAKE_STAMP,
+          workflow: DASHBOARD_WORKFLOW,
+        })
+      )
+    );
+    const job = readMap(Object.values(readMap(rendered.jobs))[0]);
+
+    // Then - the same triggers, permissions and secrets
+    expect(own.on).toStrictEqual(rendered.on);
+    expect(ownJob.permissions).toStrictEqual(job.permissions);
+    expect(ownJob.secrets).toStrictEqual(job.secrets);
+
+    expect(ownJob.with).toStrictEqual({
+      ...readMap(job.with),
+      "okf-version": "latest",
     });
   });
 

@@ -20,11 +20,21 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
   - Its job grants `pull-requests: write` and `statuses: write` and passes its own `GITHUB_TOKEN` to `okf sign-off` as `OKF_ACTIONS_TOKEN`, used only by `/okf leave-draft` to edit the sign-off comment and post the `⏳ OKF drafts` status, so both stay `github-actions[bot]`'s; a caller that grants less fails before the job starts, so adding a permission is a breaking change.
   - `sign-off.yml` is this repo's caller, run from the Actions tab on `main`, by a `/okf verify` or `/okf leave-draft` comment, or by a check of the sign-off comment's box, with the `okf-sign-off` environment; it isn't a required check, since it never runs as a pull request's check.
 - **`okf-dashboard.yml` is a reusable workflow** that keeps one issue listing the records on the caller's default branch that need verifying, with `okf dashboard` (see the README's "Listing what needs verifying" and [How okf dashboard lists the records to verify](decisions/dashboard.md)).
-  - Its one job, `refresh`, asks for `contents: read` and `issues: write`, so every caller grants both; adding a permission is a breaking change.
-  - It holds no secret, installs with no scripts, and gives its token to the `okf dashboard` step alone, which a test checks; keep it so, since it runs the default branch's own lockfile.
-  - It checks out the default branch by name with its whole history, which `T007` needs.
-  - Its concurrency group is on the job, so one refresh runs at a time and none holds back another job.
-  - `dashboard.yml` is this repo's caller, on a push to `main` and from the Actions tab; it isn't a required check, since it never runs on a pull request, and it skips forks.
+  - Its jobs ask for `contents: read` and `issues: write` between them, so every caller grants both; adding a permission is a breaking change.
+  - **`refresh` writes the issue.** It holds no secret, installs with no scripts, and gives its token to the `okf dashboard` step alone, which a test checks; keep it so, since it runs the default branch's own lockfile.
+    - It checks out the default branch by name with its whole history, which `T007` needs.
+    - It runs after `sign-off`, a failed one too, and never for an issue's edit `sign-off` skipped.
+  - **`sign-off` runs only with `checkbox: true`**, and verifies what signers checked with `okf sign-off --dashboard`, on one pull request from `okf-sign-off/dashboard` (see the README's "Signing off from the dashboard").
+    - It runs on every event the caller has, not only an edit of the issue, so a push that changes a waiting record takes it off the pull request.
+    - Its `if` starts it for an edit only on the bot's dashboard, by a person, an uncheck included, so a sign-off its person takes back comes off the pull request; a test checks the marker it names against `dashboard-text.ts`.
+    - It holds the app's key, so it checks nothing out and runs okf-tools from npm at `okf-version`; a test checks that no step but the guard, the token's and the last reads a secret or a token.
+    - The app's token asks for `contents: write` and `pull-requests: write` alone. `GITHUB_TOKEN`, as `OKF_ACTIONS_TOKEN`, reads the issue and comments on it, since the app has no access to issues.
+    - Its two outputs tell `refresh` what waits to merge and which checks it refused, so one job alone writes the issue.
+  - Each job has a concurrency group of its own that never cancels a run, so one of each runs at a time and neither holds back the other.
+  - The workflow, `okf dashboard` and `okf sign-off --dashboard` change together, so a change to one that the others' released version can't run with is a breaking change.
+  - `dashboard.yml` is this repo's caller, with boxes, on a push to `main`, an edit of an issue, and from the Actions tab; it isn't a required check, since it never runs on a pull request, and it skips forks.
+    - It runs the latest release from npm, so a change to the workflow that needs a newer `okf` fails on `main` until that version is released.
+  - `ci.yml`'s `require-changeset` skips `okf-sign-off/dashboard`, which is rebuilt whole, so a changeset added to it would be lost.
 - **`okf init --workflows` and `--dashboard` write each workflow's caller in other repos**, from `REUSABLE_WORKFLOWS` in `src/reusable-workflows.ts`, which `src/reusable-workflows.test.ts` checks against each file's inputs, the permissions their jobs ask for, and their secrets, so a change to one of those changes the constant in the same PR (see [How okf init writes the workflow callers](decisions/workflow-callers.md)).
   - A caller's `with:` keys are its choices, kept across releases, so renaming or removing an input drops it from every caller at its next `okf init`, which names it: treat it as a breaking change.
   - `ci.yml`, `dashboard.yml` and `sign-off.yml` stay this repo's own callers, written by hand, since they call this commit's workflows rather than a release.

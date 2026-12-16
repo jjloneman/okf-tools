@@ -227,6 +227,7 @@ describe("checkCitedSources", () => {
 
     // Then - refused, saying why
     expect(checked).toStrictEqual({
+      failure: "rate limited",
       refused: [
         {
           path: "docs/a.md",

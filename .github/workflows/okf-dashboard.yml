@@ -8,11 +8,41 @@ name: 📋 OKF dashboard
 #   caller's context, and `./` would name a file in the caller's repo, so no
 #   step uses this repo's local actions.
 #
-# - Whoever can push to the default branch can change what this runs, so it
-#   holds no secret, only a token that can write issues.
+# - The `refresh` job writes the issue. Whoever can push to the default
+#   branch can change what it runs, so it holds no secret, only a token that
+#   can write issues.
+#
+# - With `checkbox` on, each record has a box, and the `sign-off` job
+#   verifies what signers checked, on one pull request it keeps from the
+#   branch `okf-sign-off/dashboard` (see the README's "Signing off from the
+#   dashboard"). It runs on each check, from the caller's `issues` with
+#   `edited` in its types, and on every other run too, so a record that
+#   changed on the default branch comes off that pull request before anyone
+#   merges it.
+#
+# - The app's secrets live in the caller's `environment`, which only the
+#   default branch may deploy to. The job that holds them checks nothing out:
+#   `okf sign-off --dashboard` reads the records through GitHub's API, and
+#   okf-tools comes from npm at `okf-version`.
 on:
   workflow_call:
     inputs:
+      checkbox:
+        default: false
+        description: >-
+          Add a box to each record, and verify those a signer checks, from the
+          caller's `issues` with `edited` in its types. It needs
+          `environment`, `okf-version` and both secrets.
+        required: false
+        type: boolean
+      environment:
+        default: ""
+        description: >-
+          For `checkbox`: the environment that holds the app's secrets,
+          OKF_SIGN_OFF_CLIENT_ID and OKF_SIGN_OFF_PRIVATE_KEY, and that only
+          the default branch may deploy to.
+        required: false
+        type: string
       node-version:
         default: "lts/*"
         description: >-
@@ -24,20 +54,40 @@ on:
         description: >-
           A version of @jjloneman/okf-tools to run from npm; empty runs the one
           the repo's own pnpm lockfile installs. It must be a version with
-          `okf dashboard`.
+          `okf dashboard`. `checkbox` needs it set: the release this
+          workflow's commit is tagged with, since the two change together.
         required: false
         type: string
+    # By name, not `secrets: inherit`, which hands over every secret the
+    # caller can read; optional, since only `checkbox` needs them.
+    secrets:
+      OKF_SIGN_OFF_CLIENT_ID:
+        description: >-
+          For `checkbox`: the app's client ID, stored in `environment`. Pass
+          it by name.
+        required: false
+      OKF_SIGN_OFF_PRIVATE_KEY:
+        description: >-
+          For `checkbox`: the app's private key, stored in `environment`. Pass
+          it by name.
+        required: false
 
-# Nothing by default; the job declares only what it uses, and every caller
+# Nothing by default; each job declares only what it uses, and every caller
 # must grant the same, or GitHub fails the whole run before it starts.
 permissions: {}
 
 jobs:
   refresh:
     name: 📋 OKF dashboard
+    needs: sign-off
+    # After a sign-off that failed too, so the list is never out of date for
+    # it; but never for an issue's edit `sign-off` skipped, such as one to
+    # another issue.
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'issues' ||
+      needs.sign-off.result != 'skipped') }}
     # One refresh at a time, so two never both find no issue and open it
-    # twice. It's on the job, so it never holds back another job a later
-    # version adds.
+    # twice. It's on the job, so it never holds back a sign-off.
     concurrency:
       cancel-in-progress: false
       group: okf-dashboard-${{ github.repository }}
@@ -70,15 +120,102 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       # It writes the issue as `github-actions[bot]`, since `okf dashboard`
-      # keeps an issue only while that bot alone ever edited it.
+      # keeps an issue only while that bot alone ever edited it, but for
+      # people checking its boxes. `sign-off`'s outputs say what waits to
+      # merge, and which checks it refused.
       - env:
           GITHUB_TOKEN: ${{ github.token }}
+          OKF_CHECKBOX: ${{ inputs.checkbox }}
+          OKF_REFUSED: ${{ needs.sign-off.outputs.refused }}
+          OKF_STANDING: ${{ needs.sign-off.outputs.standing }}
           OKF_VERSION: ${{ inputs.okf-version }}
         shell: bash
         run: |
+          args=()
+          if [[ "$OKF_CHECKBOX" == true ]]; then
+            args+=(--checkbox)
+          fi
           if [[ -n "$OKF_VERSION" ]]; then
             package="@jjloneman/okf-tools@$OKF_VERSION"
-            npm exec --yes --package="$package" -- okf dashboard
+            npm exec --yes --package="$package" -- okf dashboard "${args[@]}"
           else
-            pnpm okf dashboard
+            pnpm okf dashboard "${args[@]}"
           fi
+
+  sign-off:
+    name: ✍️ OKF dashboard sign-off
+    # An edit starts it only on the bot's dashboard, by a person, so any other
+    # issue's edit mints no token; `okf sign-off` finds who checked what in
+    # the issue's edit history. An uncheck starts it too, so a sign-off its
+    # person takes back comes off the pull request. Edits made with
+    # `GITHUB_TOKEN`, such as `refresh`'s, start no workflow at all.
+    if: >-
+      ${{ inputs.checkbox && (github.event_name != 'issues' ||
+      (github.event.action == 'edited' &&
+      github.event.issue.user.login == 'github-actions[bot]' &&
+      github.event.sender.type == 'User' &&
+      contains(github.event.issue.body, '<!-- okf-dashboard -->'))) }}
+    # One at a time, since they share the pull request. GitHub keeps only the
+    # newest waiting run, which loses nothing, as each run reads every box
+    # checked by then. It's a group of its own, so it never waits on a
+    # refresh.
+    concurrency:
+      cancel-in-progress: false
+      group: okf-dashboard-sign-off-${{ github.repository }}
+    environment: ${{ inputs.environment }}
+    outputs:
+      refused: ${{ steps.sign-off.outputs.refused }}
+      standing: ${{ steps.sign-off.outputs.standing }}
+    # `GITHUB_TOKEN`, as OKF_ACTIONS_TOKEN, reads the issue and comments on
+    # it, since the app has no access to issues; the app's token does every
+    # other call.
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    steps:
+      # It names what's missing, since GitHub would only fail the token step.
+      - env:
+          CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
+          OKF_ENVIRONMENT: ${{ inputs.environment }}
+          OKF_VERSION: ${{ inputs.okf-version }}
+          PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          : "${OKF_ENVIRONMENT:?set the environment input, which checkbox needs}"
+          : "${OKF_VERSION:?set the okf-version input, which checkbox needs}"
+          : "${CLIENT_ID:?pass the secret OKF_SIGN_OFF_CLIENT_ID, which checkbox needs}"
+          : "${PRIVATE_KEY:?pass the secret OKF_SIGN_OFF_PRIVATE_KEY, which checkbox needs}"
+
+      # The app's token reads the records and who has write access, and keeps
+      # the branch and its pull request; it holds only what those need.
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
+          permission-contents: write
+          permission-pull-requests: write
+          private-key: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      # Installed in the runner's temp folder, with no install scripts, then
+      # checked against npm's registry signatures, and against provenance
+      # where a package has it.
+      - env:
+          OKF_VERSION: ${{ inputs.okf-version }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --ignore-scripts \
+            --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
+          npm audit signatures --prefix "$RUNNER_TEMP/okf"
+
+      - id: sign-off
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          OKF_ACTIONS_TOKEN: ${{ github.token }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: '"$RUNNER_TEMP/okf/node_modules/.bin/okf" sign-off --dashboard'

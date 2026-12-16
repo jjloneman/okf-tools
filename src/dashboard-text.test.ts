@@ -10,6 +10,7 @@ import {
   wordRetired,
 } from "./dashboard-text.ts";
 import { readDraftLines, readListedLines } from "./sign-off-lines.ts";
+import { readStanding } from "./standing-lines.ts";
 
 /** A record's blob. */
 const BLOB = "b".repeat(40);
@@ -37,7 +38,12 @@ function compose(params: {
   const { unread = [], waiting: listed = [] } = params;
   const records: DashboardRecords = { head: HEAD, unread, waiting: listed };
 
-  return composeDashboard({ commits: new Map(), records, repoUrl: REPO_URL });
+  return composeDashboard({
+    boxes: undefined,
+    commits: new Map(),
+    records,
+    repoUrl: REPO_URL,
+  });
 }
 
 /** A record that waits, never verified unless given. */
@@ -76,6 +82,7 @@ describe("composeDashboard", () => {
 
     // When - writing the issue's text
     const body = composeDashboard({
+      boxes: undefined,
       commits: new Map([["docs/a.md", earlier]]),
       records,
       repoUrl: REPO_URL,
@@ -103,6 +110,97 @@ describe("composeDashboard", () => {
         DASHBOARD_MARKER,
       ].join("\n")
     );
+  });
+
+  test("gives each row a box, and lists apart what waits to merge", () => {
+    // Given - one record checked, one refused, one waiting, and one that
+    // waited but has changed since
+    const signOff = {
+      at: "2026-12-16T20:00:00Z",
+      issue: 481,
+      login: "jj",
+    };
+    const standing = {
+      commit: "9".repeat(40),
+      number: 512,
+      signOffs: [
+        { ...signOff, blob: BLOB, path: "docs/c.md" },
+        { ...signOff, blob: "0000", path: "docs/d.md" },
+      ],
+    };
+    const line = (path: string): string =>
+      `<!-- okf-draft: ${encodeURIComponent(path)} ${BLOB} ${HEAD} -->`;
+
+    // When - writing the issue's text
+    const body = composeDashboard({
+      boxes: { standing, ticked: new Set([line("docs/a.md")]) },
+      commits: new Map(),
+      records: {
+        head: HEAD,
+        unread: [],
+        waiting: [
+          waiting({}),
+          waiting({ path: "docs/b.md", refusal: "it has no type" }),
+          waiting({ path: "docs/c.md" }),
+          waiting({ path: "docs/d.md" }),
+        ],
+      },
+      repoUrl: REPO_URL,
+    });
+
+    // Then - the count leaves the waiting one out, whose row has no box and
+    // whose line can't be signed from
+    expect(body).toContain("## 📝 3 records to verify");
+    expect(body).toContain("- [x] <!-- okf-box: docs%2Fa.md --> ");
+    expect(body).not.toContain("okf-box: docs%2Fb.md");
+    expect(body).not.toContain("okf-box: docs%2Fc.md");
+    expect(body).toContain("- [ ] <!-- okf-box: docs%2Fd.md --> ");
+
+    expect(body).toContain(
+      "**Verified here.** Merge #512 to finish:\n\n- [What exports promise]"
+    );
+
+    expect(body).toContain("verified by `jj` on December 16, 2026.");
+    expect(body).not.toContain(line("docs/c.md"));
+    expect(body).toContain("Don't edit anything but the boxes");
+    expect(readStanding(body)).toStrictEqual(standing);
+  });
+
+  test.each([
+    { count: 1, heading: "## ⏳ 1 record verified, waiting to merge" },
+    { count: 2, heading: "## ⏳ 2 records verified, waiting to merge" },
+  ])("says when $count verified is all that's left", ({ count, heading }) => {
+    // Given - that many records, each waiting to merge
+    const paths = ["docs/a.md", "docs/b.md"].slice(0, count);
+
+    // When - writing the issue's text
+    const body = composeDashboard({
+      boxes: {
+        standing: {
+          commit: "9".repeat(40),
+          number: 512,
+          signOffs: paths.map((path) => ({
+            at: "2026-12-16T20:00:00Z",
+            blob: BLOB,
+            issue: 481,
+            login: "jj",
+            path,
+          })),
+        },
+        ticked: new Set(),
+      },
+      commits: new Map(),
+      records: {
+        head: HEAD,
+        unread: [],
+        waiting: paths.map((path) => waiting({ path })),
+      },
+      repoUrl: REPO_URL,
+    });
+
+    // Then - the heading says so, with no steps to verify one
+    expect(body.startsWith(`${heading}\n`)).toBe(true);
+    expect(body).not.toContain("Check its box");
   });
 
   test("says when a sign-off is dated ahead of the clock", () => {

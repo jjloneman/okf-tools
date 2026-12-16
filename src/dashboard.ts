@@ -9,6 +9,11 @@
  * - A new issue is opened before an old one is closed, so a run that fails
  *   between them leaves two, and the next run closes the older.
  *
+ * - With boxes on, it keeps a box checked until the run's sign-off has judged
+ *   it, and lists what waits on the standing pull request, which the job
+ *   before it, `okf sign-off --dashboard`, hands over; when that job gave
+ *   nothing, the issue's own lines stay.
+ *
  * - Whatever it can't read of a record is said on the issue; whatever it
  *   can't read of the repo or GitHub fails the run.
  */
@@ -16,7 +21,7 @@
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
-import { readActionsRepo } from "./actions-env.ts";
+import { readActionsRepo, readRepoUrl } from "./actions-env.ts";
 import { readKeptCommits } from "./dashboard-commits.ts";
 import {
   type CurrentDashboard,
@@ -31,8 +36,10 @@ import {
 import {
   composeDashboard,
   DASHBOARD_TITLE,
+  type DashboardBoxes,
   wordRetired,
 } from "./dashboard-text.ts";
+import { findTicks } from "./dashboard-ticks.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import {
   type BotIssue,
@@ -42,14 +49,26 @@ import {
   type OpenedIssue,
 } from "./github-issues.ts";
 import { type Output, toTerminalLine } from "./output.ts";
-import { isTrustedHistory } from "./sign-off-history.ts";
-import { readListedLines } from "./sign-off-lines.ts";
+import { findTrustedBody, isTrustedHistory } from "./sign-off-history.ts";
+import { formatDraftLine, readListedLines } from "./sign-off-lines.ts";
+import { readStanding } from "./standing-lines.ts";
 
 /** A job's environment. */
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** The repo a dry run links to outside GitHub Actions. */
-const UNKNOWN_REPO = "OWNER/REPO";
+/** What the sign-off job hands over, for a dashboard with boxes. */
+type Handed = {
+  /** The records whose check it refused. @example `new Set(["docs/a.md"])` */
+  refused: ReadonlySet<string>;
+
+  /**
+   * The lines for what waits on the standing pull request, or `""` when the
+   * job gave none.
+   *
+   * @example `"<!-- okf-standing: 9f3c… 512 -->"`
+   */
+  standing: string;
+};
 
 /** What the run prints for what it did, before the count. */
 const DONE: Readonly<Record<DashboardPlan, string>> = {
@@ -59,9 +78,6 @@ const DONE: Readonly<Record<DashboardPlan, string>> = {
   retire: "Closed the dashboard",
   update: "Updated the dashboard",
 };
-
-/** GitHub's own page, for a run with no `GITHUB_SERVER_URL`. */
-const GITHUB_URL = "https://github.com";
 
 /**
  * Run `okf dashboard`: read the records that wait, then keep the issue that
@@ -77,6 +93,9 @@ export async function runDashboard(params: {
   /** The `fetch` to call GitHub with. @example `globalThis.fetch` */
   fetch: IssuesTarget["fetch"];
 
+  /** Whether each row has a box to check. @example false */
+  hasBoxes: boolean;
+
   /** Whether to print the issue's text alone. @example false */
   isDryRun: boolean;
 
@@ -86,7 +105,7 @@ export async function runDashboard(params: {
   /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
   signers: readonly string[];
 }): Promise<ExitCode> {
-  const { context, env, fetch, isDryRun, output, signers } = params;
+  const { context, env, fetch, hasBoxes, isDryRun, output, signers } = params;
   const records = readDashboardRecords({ context, signers });
 
   if (!records.isOk) {
@@ -98,6 +117,9 @@ export async function runDashboard(params: {
   if (isDryRun) {
     output.data(
       composeDashboard({
+        boxes: hasBoxes
+          ? { standing: undefined, ticked: new Set() }
+          : undefined,
         commits: new Map(),
         records: records.value,
         repoUrl: readRepoUrl(env),
@@ -112,6 +134,7 @@ export async function runDashboard(params: {
     ? await writeDashboard({
         client: createIssuesClient({ ...repo.value, fetch }),
         context,
+        handed: hasBoxes ? readHanded(env) : undefined,
         records: records.value,
         repoUrl: readRepoUrl(env),
       })
@@ -177,6 +200,41 @@ async function applyPlan(params: {
 }
 
 /**
+ * Read what the boxes show: each still checked by a person and not refused,
+ * and what waits on the standing pull request.
+ */
+function readBoxState(params: {
+  /** The dashboard now, if there's one. @example undefined */
+  current: CurrentDashboard | undefined;
+
+  /** What the sign-off job handed over. @example `{ standing: "", … }` */
+  handed: Handed;
+}): DashboardBoxes {
+  const { current, handed } = params;
+  const history = current?.history;
+  const lines = readListedLines(history?.body);
+  const ticks =
+    history === undefined ? [] : findTicks({ eventBody: undefined, history });
+
+  return {
+    standing: readStanding(
+      handed.standing === "" && history !== undefined
+        ? findTrustedBody(history)
+        : handed.standing
+    ),
+    ticked: new Set(
+      ticks.flatMap(({ path }) => {
+        const line = lines.get(path);
+
+        return line === undefined || handed.refused.has(path)
+          ? []
+          : [formatDraftLine(line)];
+      })
+    ),
+  };
+}
+
+/**
  * Find the dashboard among the issues the workflow's token opened, with its
  * edit history, and any other a failed run or an edit left.
  */
@@ -211,11 +269,14 @@ async function readCurrent(client: IssuesClient): Promise<
     : history;
 }
 
-/** Read the repo's page from the job's environment. */
-function readRepoUrl(env: Env): string {
-  const serverUrl = (env.GITHUB_SERVER_URL ?? GITHUB_URL).replace(/\/+$/u, "");
-
-  return `${serverUrl}/${env.GITHUB_REPOSITORY ?? UNKNOWN_REPO}`;
+/** Read what the sign-off job handed over, from the job's environment. */
+function readHanded(env: Env): Handed {
+  return {
+    refused: new Set(
+      (env.OKF_REFUSED ?? "").split(" ").map(decodeURIComponent)
+    ),
+    standing: env.OKF_STANDING ?? "",
+  };
 }
 
 /** Say what the run did, with the issue's page when there's one. */
@@ -256,13 +317,21 @@ async function writeDashboard(params: {
   /** The repo and bundles read. @example `buildBundleContext(…)` */
   context: BundleContext;
 
+  /**
+   * What the sign-off job handed over, or `undefined` for a dashboard with
+   * no boxes.
+   *
+   * @example `{ refused: new Set(), standing: "" }`
+   */
+  handed: Handed | undefined;
+
   /** What was read. @example `{ head: "4c2a…", unread: [], waiting: [] }` */
   records: DashboardRecords;
 
   /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
   repoUrl: string;
 }): Promise<Outcome<string>> {
-  const { client, context, records, repoUrl } = params;
+  const { client, context, handed, records, repoUrl } = params;
   const { head, unread, waiting } = records;
   const found = await readCurrent(client);
 
@@ -285,13 +354,20 @@ async function writeDashboard(params: {
   });
 
   const isEmpty = waiting.length + unread.length === 0;
-  const kept = composeDashboard({ commits, records, repoUrl });
-  const plan = planDashboard({ body: kept, current, isEmpty });
+  const boxes =
+    handed === undefined ? undefined : readBoxState({ current, handed });
+  const kept = composeDashboard({ boxes, commits, records, repoUrl });
+  const plan = planDashboard({
+    body: kept,
+    current,
+    hasTicks: boxes !== undefined && boxes.ticked.size > 0,
+    isEmpty,
+  });
   const applied = await applyPlan({
     // A new issue's history can't show when an earlier one listed a record.
     body:
       plan === "replace"
-        ? composeDashboard({ commits: new Map(), records, repoUrl })
+        ? composeDashboard({ boxes, commits: new Map(), records, repoUrl })
         : kept,
     client,
     isEmpty,

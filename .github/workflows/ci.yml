@@ -48,8 +48,12 @@ jobs:
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
 
       # Fails when the PR adds no changeset; one that releases nothing adds
-      # `pnpm changeset --empty`. Skips a Renovate PR that ships nothing.
+      # `pnpm changeset --empty`. Skips a Renovate PR that ships nothing, and
+      # the dashboard's standing PR, whose branch `okf sign-off --dashboard`
+      # rebuilds whole, so a changeset added to it would be lost.
       - uses: jjloneman/jj-kit/actions/require-changeset@d1066d7f9cbe06b0eacd9bebcee9fed941403251 # require-changeset@0.3.0
+        with:
+          skip-branches: okf-sign-off/dashboard
 
   lint:
     name: 🧹 Lint & format

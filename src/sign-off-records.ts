@@ -56,6 +56,26 @@ export type RecordFiles = {
   files: ReadonlyMap<string, RepoFile>;
 };
 
+/** One record to sign off: who signs it, and when. */
+export type Signature = {
+  /** Who signs. @example "human:jjloneman" */
+  actor: string;
+
+  /** The sign-off time, in UTC. @example "2026-12-02T20:00:00Z" */
+  at: string;
+
+  /**
+   * Whether its line lists it to sign off again, so the signer may have
+   * signed it off already.
+   *
+   * @example false
+   */
+  isRenewal: boolean;
+
+  /** The record, from the repo root. @example "kb/a.md" */
+  path: string;
+};
+
 /** The records signed off in memory, and those refused. */
 export type SignedRecords = {
   /**
@@ -142,29 +162,38 @@ export async function readRecordFiles(params: {
  * a commit, as `okf verify` reads them from the checkout.
  *
  * - A bundle outside the repo is refused, as `okf verify` refuses one.
+ *
+ * - Each failure names whose file it is, the pull request's unless given.
  */
 export async function readSignOffConfig(params: {
   /** The pull request's client. @example `createGitHubClient(target)` */
   client: Pick<GitHubClient, "readFile">;
 
+  /**
+   * Whose `package.json` it is, for the failures.
+   *
+   * @example "the default branch"
+   */
+  owner?: string;
+
   /** The commit to read at. @example "4c2a9f0e8b1d" */
   ref: string;
 }): Promise<Outcome<SignOffConfig>> {
-  const { client, ref } = params;
+  const { client, owner = "the pull request", ref } = params;
+  const ownerAtStart = `${owner.charAt(0).toUpperCase()}${owner.slice(1)}`;
   const file = await client.readFile({ path: "package.json", ref });
 
   if (!file.isOk) {
     return {
       isOk: false,
-      reason: `Couldn't read the pull request's package.json: ${file.reason}`,
+      reason: `Couldn't read ${owner}'s package.json: ${file.reason}`,
     };
   }
 
   if (file.value === undefined) {
     return {
       isOk: false,
-      reason:
-        "The pull request has no package.json, so it names no bundles to verify records in.",
+      reason: `${ownerAtStart} has no package.json, so it names no bundles to verify records in.`,
     };
   }
 
@@ -173,7 +202,7 @@ export async function readSignOffConfig(params: {
   if (!text.isOk) {
     return {
       isOk: false,
-      reason: `The pull request's package.json ${text.reason}.`,
+      reason: `${ownerAtStart}'s package.json ${text.reason}.`,
     };
   }
 
@@ -182,7 +211,7 @@ export async function readSignOffConfig(params: {
   if (!read.isOk) {
     return {
       isOk: false,
-      reason: `The pull request's package.json can't be read: ${formatOwnText(read.reason)}`,
+      reason: `${ownerAtStart}'s package.json can't be read: ${formatOwnText(read.reason)}`,
     };
   }
 
@@ -195,8 +224,7 @@ export async function readSignOffConfig(params: {
   if (bundles.length === 0) {
     return {
       isOk: false,
-      reason:
-        "The pull request's package.json names no bundles in `okf.bundles`, so no record can be verified.",
+      reason: `${ownerAtStart}'s package.json names no bundles in \`okf.bundles\`, so no record can be verified.`,
     };
   }
 
@@ -208,7 +236,7 @@ export async function readSignOffConfig(params: {
   if (outside !== undefined) {
     return {
       isOk: false,
-      reason: `The pull request's \`okf.bundles\` names ${formatOwnText(outside)}, which is outside the repo.`,
+      reason: `${ownerAtStart}'s \`okf.bundles\` names ${formatOwnText(outside)}, which is outside the repo.`,
     };
   }
 
@@ -219,6 +247,71 @@ export async function readSignOffConfig(params: {
       excludeGlobs: exclude,
       style,
     },
+  };
+}
+
+/**
+ * Sign each record off in memory as whoever signs it, at their own time,
+ * refusing each one `okf verify` would refuse or skip.
+ */
+export function signEach(params: {
+  /** The bundles and the style. @example `{ bundleDirs: ["kb"], … }` */
+  config: SignOffConfig;
+
+  /**
+   * Each record as the commit holds it.
+   *
+   * @example `new Map([["kb/a.md", { bytes, sha: "78981922", type: "file" }]])`
+   */
+  files: ReadonlyMap<string, RepoFile>;
+
+  /** The records, and who signs each. @example `[{ path: "kb/a.md", … }]` */
+  signatures: readonly Signature[];
+}): SignedRecords {
+  const { config, files, signatures } = params;
+  const { bundleDirs, style } = config;
+  const isExcluded = matchExcluded(config.excludeGlobs);
+  const refused: Refusal[] = [];
+  const selected: Candidate[] = [];
+  const signed: FileText[] = [];
+
+  for (const { actor, at, isRenewal, path: filePath } of signatures) {
+    const loaded = loadRecord({
+      actor,
+      file: files.get(filePath),
+      isRecord: isRecordName({ bundleDirs, filePath }) && !isExcluded(filePath),
+      isRenewal,
+    });
+
+    if (!loaded.isOk) {
+      refused.push({ path: filePath, reason: loaded.reason });
+      continue;
+    }
+
+    const { text } = loaded.value;
+
+    // Loading checked the same text for the sign-off, so this guards against
+    // the two checks ever disagreeing, as for a time it can't write.
+    const result = signOffRecord({ at, style, text, verifiedBy: actor });
+
+    if (result.isOk) {
+      selected.push({ filePath, ...loaded.value });
+      signed.push({ path: filePath, text: result.text });
+    } else {
+      refused.push({
+        path: filePath,
+        reason: `can't be verified: ${formatOwnText(result.reason)}`,
+      });
+    }
+  }
+
+  return {
+    files: signed,
+    message:
+      selected.length === 0
+        ? undefined
+        : buildCommitMessage({ bundleDirs, selected }),
+    refused,
   };
 }
 
@@ -381,50 +474,17 @@ export function signRecords(params: {
 }): SignedRecords {
   const { actor, at, config, files, paths } = params;
   const renewals = params.renewals ?? new Set<string>();
-  const { bundleDirs, style } = config;
-  const isExcluded = matchExcluded(config.excludeGlobs);
-  const refused: Refusal[] = [];
-  const selected: Candidate[] = [];
-  const signed: FileText[] = [];
 
-  for (const filePath of paths) {
-    const loaded = loadRecord({
+  return signEach({
+    config,
+    files,
+    signatures: paths.map((filePath) => ({
       actor,
-      file: files.get(filePath),
-      isRecord: isRecordName({ bundleDirs, filePath }) && !isExcluded(filePath),
+      at,
       isRenewal: renewals.has(filePath),
-    });
-
-    if (!loaded.isOk) {
-      refused.push({ path: filePath, reason: loaded.reason });
-      continue;
-    }
-
-    const { text } = loaded.value;
-
-    // Loading checked the same text for the sign-off, so this guards against
-    // the two checks ever disagreeing, as for a time it can't write.
-    const result = signOffRecord({ at, style, text, verifiedBy: actor });
-
-    if (result.isOk) {
-      selected.push({ filePath, ...loaded.value });
-      signed.push({ path: filePath, text: result.text });
-    } else {
-      refused.push({
-        path: filePath,
-        reason: `can't be verified: ${formatOwnText(result.reason)}`,
-      });
-    }
-  }
-
-  return {
-    files: signed,
-    message:
-      selected.length === 0
-        ? undefined
-        : buildCommitMessage({ bundleDirs, selected }),
-    refused,
-  };
+      path: filePath,
+    })),
+  });
 }
 
 /**

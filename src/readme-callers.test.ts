@@ -50,6 +50,13 @@ describe("the README's caller examples", () => {
       workflow: DASHBOARD_WORKFLOW,
     },
     {
+      description: "Signing off from the dashboard, its caller with boxes",
+      heading: "### ✅ Signing off from the dashboard",
+      inputs: { checkbox: true, environment: "okf-sign-off" },
+      triggers: dashboardTriggers(["main"]),
+      workflow: DASHBOARD_WORKFLOW,
+    },
+    {
       description: "Signing off from GitHub, the sign-off caller",
       heading: "### ✍️ Signing off from GitHub",
       inputs: { ...DEFAULT_SIGN_OFF_INPUTS, environment: "okf-sign-off" },

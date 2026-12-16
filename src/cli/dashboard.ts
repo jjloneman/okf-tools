@@ -39,6 +39,7 @@ export function runDashboardCommand(params: CommandParams): Promise<ExitCode> {
         context: context.bundles,
         env: process.env,
         fetch: globalThis.fetch,
+        hasBoxes: options.hasBoxes,
         isDryRun: options.isDryRun,
         output,
         signers: context.signers,

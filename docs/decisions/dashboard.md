@@ -37,13 +37,15 @@ sources:
     resource: ../../.github/workflows/okf-dashboard.yml
     title: .github/workflows/okf-dashboard.yml, the reusable workflow
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:36:52Z" }
-verified: { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T04:41:08Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
 ---
 
 # How okf dashboard lists the records to verify
 
-A pull request's sign-off comment lists its own drafts, but once one merged with a draft, or a later merge changed a file a signed-off record cites, only `okf status` in a terminal said so. [#208] asked for a running list on GitHub, as Renovate's dependency dashboard is, with a box to sign each record off. It was split on 2026-12-14: [#437] made `okf status` list a record whose cited file changed, [#208] keeps the list, and [#438] adds the boxes.
+A pull request's sign-off comment lists its own drafts, but once one merged with a draft, or a later merge changed a file a signed-off record cites, only `okf status` in a terminal said so. [#208] asked for a running list on GitHub, as Renovate's dependency dashboard is, with a box to sign each record off. It was split on 2026-12-14: [#437] made `okf status` list a record whose cited file changed, [#208] keeps the list, and [#438] adds the boxes (see [How a record is signed off from the dashboard](dashboard-sign-off.md)).
 
 ## Decision
 
@@ -59,16 +61,17 @@ As of 2026-12-15, from `src/dashboard.ts`[^dashboard], `src/dashboard-records.ts
   - **Rejected:** adding every signer's state to that report, which bumps its `schemaVersion` and breaks its readers.
   - A record a sign-off would refuse as it stands is listed with the reason, and one that can't be read is named apart from the rows; while any is unread, the issue stays open.
   - A bundle with uncommitted changes, or a shallow clone, fails the run, since a row names a blob and a commit, and the cited files need the history.
-- **Rows have no boxes until [#438]**, the owner's pick on [#208]: until a tick signs something, a box would do nothing, and the trust rule below would read the tick as an edit and replace the issue.
+- **Rows have a box only with `--checkbox`**, as of 2026-12-16 ([#438]), which the workflow passes for its `checkbox` input, off by default. A run keeps a box checked while a person's check of it stands and its row's hidden line is the same.
+  - Records verified from their boxes are listed apart, as waiting to merge, with their own hidden lines.
 - **When the list empties, the issue closes, and the same one reopens next time**, the owner's pick on [#208]; its text and its state change in one call.
   - **Rejected:** a new issue each time, which leaves stale links and a pile of closed issues.
   - **Rejected:** an open issue saying nothing waits, since the issues list then can't show whether anything does.
   - An issue someone closes while records wait stays closed until the list changes.
-- **Each row has a hidden line, the sign-off comment's own**, with the record's path, its blob and a commit, so [#438] reads them with the code that reads the comment's.
+- **Each row has a hidden line, the sign-off comment's own**, with the record's path, its blob and a commit, so a sign-off reads them with the code that reads the comment's.
   - The commit is the one the record was first listed at, for as long as the record and every file it cites are the same, decided by `compareCitedObjects`, the check a sign-off makes.
   - A record a sign-off would refuse gets an `okf-listed` line instead, which no sign-off reads.
 - **A record's text can't pass for the issue's own.** Titles, paths, reasons and errors are escaped onto one line, and a diff is fenced with more backticks than it holds and indented under its row.
-- **An issue anyone but the bot ever edited is never edited again**, by the sign-off comment's trust rule: the next run opens a new one, then closes the old and takes its marker off.
+- **An issue anyone but the bot ever edited is never edited again**, but for an edit that only checks or unchecks boxes, by the sign-off comment's trust rule: the next run opens a new one, then closes the old and takes its marker off.
   - So does one with 100 revisions, since every run reads the whole history and a repo's dashboard never ends.
   - An edit can move or delete the marker a run finds the issue by, so an open issue the bot opened with the dashboard's title counts too. One someone both renamed and left without its marker isn't found, and stays open until someone closes it.
   - **Rejected:** taking the marker anywhere in the text, which misses a deleted one.
@@ -77,7 +80,7 @@ As of 2026-12-15, from `src/dashboard.ts`[^dashboard], `src/dashboard-records.ts
   - **The trust has a limit:** anyone with write access can push a workflow that writes an issue as `github-actions[bot]`, so the list is as trustworthy as write access, as the sign-off comment is (see [How a record is signed off from GitHub](sign-off-from-github.md)).
 - **A run that changes no row writes nothing**, comparing the text without the line that names the commit it was read at.
 - **The text stops at 60,000 characters.** Diffs, each at most 80 lines, are left out first, then rows with their hidden lines, with a count of the rest and `okf status` to list them.
-- **The workflow is its own, `okf-dashboard.yml`**, whose one job asks for `contents: read` and `issues: write`.
+- **The workflow is its own, `okf-dashboard.yml`**, whose job `refresh` asks for `contents: read` and `issues: write`. As of 2026-12-16, a second job, `sign-off`, runs before it when the boxes are on, and asks for no more.
   - **Rejected:** an input on `okf-check.yml` or `okf-sign-off.yml`, since a called job that asks for more than its caller grants fails the run before it starts, with the input off too.
   - **Rejected:** writing it as the sign-off app, which would need a new Issues permission, and whose edits start workflows, so each refresh would start the sign-off job.
   - It checks out the default branch by name with its whole history, keeps no git credentials, runs no install scripts, and gives the token to the `okf dashboard` step alone.
@@ -99,6 +102,7 @@ As of 2026-12-15, from `src/dashboard.ts`[^dashboard], `src/dashboard-records.ts
 - [Issue #433][#433], the throwaway issue the edit history was probed on
 - [Issue #437][#437], which made `okf status` list a record whose cited file changed
 - [Issue #438][#438], which signs a record off from a box on its row
+- [How a record is signed off from the dashboard](dashboard-sign-off.md)
 - [How okf status reports a bundle's trust state](status-report.md)
 - [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)
 - [How a record is signed off from GitHub](sign-off-from-github.md)

@@ -44,12 +44,13 @@ sources:
     resource: ../../src/workflow-callers.ts
     title: src/workflow-callers.ts, how a caller is read back and written
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:36:52Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T04:41:08Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T03:47:27Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
   - { by: "human:jjloneman", at: "2026-12-16T01:33:50Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
 ---
 
 # How okf init writes the workflow callers
@@ -76,6 +77,7 @@ As of 2026-12-13, from `src/init-workflows.ts`[^init-workflows], `src/workflow-c
   - It runs on a push to the branches it names and from the Actions tab. It's first written with the branch `origin/HEAD` names, or `main` when git names none, and says which.
   - **The branches are kept after that, not read from git again**, since a checkout in CI has no `origin/HEAD`, so `--check` there would fail every repo whose default branch isn't `main`.
   - A dashboard caller that names no branch under `on.push.branches` is refused, since nothing but a manual run would start it.
+  - **Its boxes are turned on by hand**, as of 2026-12-16 ([#438]): set `checkbox: true` and `environment` under `with:`, and the next `okf init` adds `issues` with `edited` to the triggers, the app's two secrets and the installed `okf-version`, as that job needs. A caller with `checkbox` set to an expression, or on with no `environment`, is refused (see [How a record is signed off from the dashboard](dashboard-sign-off.md)).
 - **A caller `okf init` wrote is refreshed by every later `okf init`, with or without the flags**, as a Copilot file that holds the agent block is, so an upgrade never depends on remembering a flag.
 - **Each caller is pinned to the commit the installed release was built from**, `uses: jjloneman/okf-tools/.github/workflows/<file>@<sha> # v<version>`, so the workflow and the okf that runs it are the same release.
   - **The build stamps the commit**: `pnpm build` ends with `scripts/release-stamp/bin.ts`, which writes `dist/release.json`, the run's `GITHUB_SHA` and the package's version, only in a GitHub Actions `push` run on `jjloneman/okf-tools`'s `main`.
@@ -87,7 +89,7 @@ As of 2026-12-13, from `src/init-workflows.ts`[^init-workflows], `src/workflow-c
   - **Rejected:** looking the tag up at run time, with `git ls-remote` or the GitHub API, which makes `okf init --check` in CI depend on the network.
   - **Rejected:** npm's `gitHead`, which the registry holds for neither 0.5.0 nor 0.6.0, and which never reaches the installed files.
   - **Rejected:** writing the commit in the version PR, whose squash commit, the one tagged, doesn't exist until it merges.
-- **The check caller's `okf-version`, and the dashboard caller's, is left out by default, and a value the repo sets is moved to the installed version on every refresh**, the owner's call on [#374]; the sign-off caller's, which that workflow requires, is always the installed version.
+- **The check caller's `okf-version`, and the dashboard caller's, is left out by default, and a value the repo sets is moved to the installed version on every refresh**, the owner's call on [#374]; the sign-off caller's, which that workflow requires, is always the installed version, and so is the dashboard caller's with its boxes on.
   - Left out, the check runs the okf the repo's pnpm lockfile installs, the path okf-tools' own CI runs, and the one [jj-kit#112] chose; a repo without pnpm sets it once.
   - **Rejected:** always the installed version, which overrides that choice, and runs every caller on a path this repo's CI never runs.
   - **Rejected:** always left out, which no repo without pnpm could use.
@@ -116,6 +118,7 @@ As of 2026-12-13, from `src/init-workflows.ts`[^init-workflows], `src/workflow-c
 ## Links
 
 - [Issue #208][#208], which added the dashboard's caller and `--dashboard`
+- [Issue #438][#438], which added the dashboard's boxes, and what its caller needs for them
 - [Issue #374][#374], which asked for the callers, with the owner's calls on where they live, which flag writes which, and the check caller's `okf-version`
 - [jj-kit#112][jj-kit#112], which adopts the sign-off setup with callers from `okf init`
 - [Issue #475][#475], which let a repo keep only the callers
@@ -147,5 +150,6 @@ As of 2026-12-13, from `src/init-workflows.ts`[^init-workflows], `src/workflow-c
 
 [#208]: https://github.com/jjloneman/okf-tools/issues/208
 [#374]: https://github.com/jjloneman/okf-tools/issues/374
+[#438]: https://github.com/jjloneman/okf-tools/issues/438
 [#475]: https://github.com/jjloneman/okf-tools/issues/475
 [jj-kit#112]: https://github.com/jjloneman/jj-kit/issues/112

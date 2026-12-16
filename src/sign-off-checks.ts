@@ -26,6 +26,31 @@ export type CheckedHead = {
   sha: string;
 };
 
+/** Whether a person may sign off, and who they sign as. */
+export type SignerCheck =
+  | {
+      /** They may. @example true */
+      isOk: true;
+
+      /** The actor they sign as. @example "human:jjloneman" */
+      value: string;
+    }
+  | {
+      /** They may not, or no one can say. @example false */
+      isOk: false;
+
+      /**
+       * Whether GitHub or `package.json` couldn't be read, so it says
+       * nothing of the person; absent when it does.
+       *
+       * @example true
+       */
+      isUnread?: true;
+
+      /** Why not, as a sentence. @example "jj has read access, and …" */
+      reason: string;
+    };
+
 /** The access a person needs to sign off: GitHub's legacy base roles. */
 const SIGNING_PERMISSIONS: ReadonlySet<string> = new Set(["admin", "write"]);
 
@@ -89,7 +114,7 @@ export async function checkSigner(params: {
 
   /** Who asked, by login. @example "jjloneman" */
   login: string;
-}): Promise<Outcome<string>> {
+}): Promise<SignerCheck> {
   const { client, defaultBranch, login } = params;
   const readSigners = async (): Promise<Outcome<RepoFile | undefined>> => {
     const commit = await client.readBranchCommit(defaultBranch);
@@ -106,6 +131,7 @@ export async function checkSigner(params: {
   if (!file.isOk) {
     return {
       isOk: false,
+      isUnread: true,
       reason: `Couldn't read package.json on ${defaultBranch}: ${file.reason}`,
     };
   }
@@ -143,6 +169,7 @@ export async function checkSigner(params: {
   if (!permission.isOk) {
     return {
       isOk: false,
+      isUnread: true,
       reason: `Couldn't read ${login}'s access: ${permission.reason}`,
     };
   }

@@ -6,9 +6,10 @@
  *   by its whole edit history, so a line someone forged can't pass even
  *   after a later bot edit.
  *
- * - The one edit anyone else may make is to toggle the checkbox, or save the
- *   text unchanged, since neither can change a hidden line; who ticked it is
- *   checked where the tick asks for a sign-off, not here.
+ * - The one edit anyone else may make is to toggle the checkbox, or a box
+ *   of the dashboard's rows, or save the text unchanged, since none can
+ *   change a hidden line; who ticked it is checked where the tick asks for a
+ *   sign-off, not here.
  *
  * - When a line was shown is read from GitHub's own times: the start of the
  *   newest unbroken run of revisions that hold it, so a line that left the
@@ -24,6 +25,7 @@ import { DateTime } from "luxon";
 
 import type { Outcome } from "./outcome.ts";
 
+import { isBoxToggle } from "./dashboard-box.ts";
 import { isCheckboxTick, isCheckboxToggle } from "./sign-off-checkbox.ts";
 import {
   type DraftLine,
@@ -84,6 +86,14 @@ export type CommentRevision = {
    * @example "github-actions"
    */
   editor: string | undefined;
+
+  /**
+   * Whether GitHub says a person made it, not an app, whose login it gives
+   * without `[bot]`; absent when it doesn't say so.
+   *
+   * @example true
+   */
+  isPerson?: boolean;
 };
 
 /** A record's line, with when the comment first showed it unbroken. */
@@ -339,8 +349,9 @@ function isBot(login: string | undefined): boolean {
 
 /**
  * Whether a revision leaves the comment as the bot would have it: the bot's
- * own, or someone's that changes nothing but the checkbox from the revision
- * before, whose text is there too, so it can't change a hidden line.
+ * own, or someone's that changes nothing but the checkbox, or the dashboard
+ * rows' boxes, from the revision before, whose text is there too, so it can't
+ * change a hidden line.
  */
 function isSafeRevision(params: {
   /**
@@ -359,11 +370,13 @@ function isSafeRevision(params: {
     return true;
   }
 
-  return (
-    revision.body !== undefined &&
-    previous?.body !== undefined &&
-    isCheckboxToggle({ after: revision.body, before: previous.body })
-  );
+  if (revision.body === undefined || previous?.body === undefined) {
+    return false;
+  }
+
+  const texts = { after: revision.body, before: previous.body };
+
+  return isCheckboxToggle(texts) || isBoxToggle(texts);
 }
 
 /**

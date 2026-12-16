@@ -11,6 +11,10 @@
  *   a row, a box or a hidden line: it's escaped onto one line, or fenced and
  *   indented.
  *
+ * - With boxes on, each row a sign-off would take opens with one to check,
+ *   and a record whose sign-off waits on the standing pull request is listed
+ *   apart, with no box, so it isn't asked for twice.
+ *
  * - Past the length cap, diffs are left out first, then rows with their
  *   hidden lines, so no line names a record the issue doesn't list.
  */
@@ -21,6 +25,7 @@ import type {
   WaitingRecord,
 } from "./dashboard-records.ts";
 
+import { encodeLinkPath, formatBox, formatRowName } from "./dashboard-box.ts";
 import { formatDay, formatOwnText, formatOwnTitle } from "./draft-wording.ts";
 import { nameCited } from "./sign-off-comment-rows.ts";
 import {
@@ -29,11 +34,33 @@ import {
   formatHeadLine,
   formatListedLine,
 } from "./sign-off-lines.ts";
+import {
+  formatStandingLines,
+  type Standing,
+  type StandingSignOff,
+} from "./standing-lines.ts";
+
+/** What the boxes show, when the dashboard has them. */
+export type DashboardBoxes = {
+  /** What waits on the standing pull request. @example undefined */
+  standing: Standing | undefined;
+
+  /**
+   * The hidden line of each row whose box stays checked, so a row that names
+   * another text or commit is never left checked.
+   *
+   * @example `new Set(["<!-- okf-draft: docs%2Fa.md 3b18… e8da… -->"])`
+   */
+  ticked: ReadonlySet<string>;
+};
 
 /** One record's part of the issue, before it's fitted to the cap. */
 type Entry = {
   /** What changed, folded, as lines; none when there's none. @example [] */
   details: readonly string[];
+
+  /** Whether its sign-off waits to merge. @example false */
+  isStanding: boolean;
 
   /**
    * Its hidden line.
@@ -86,6 +113,17 @@ const STEPS: readonly string[] = [
   "```",
 ];
 
+/** How to verify the records listed by their boxes, above the rows. */
+const BOX_STEPS: readonly string[] = [
+  "**Checking a box says you read that record and it's right.** To verify a record:",
+  "",
+  "1. Open it and read it.",
+  "2. Check its box. Only someone in `okf.signers` can.",
+  "3. Merge the pull request that then opens or updates. Each record checked here goes on the same one.",
+  "",
+  "Or run `okf verify` in a terminal, then push.",
+];
+
 /** Said when a diff didn't fit. */
 const DIFFS_LEFT_OUT =
   "Some changes are too long to show here. To see one, run `okf diff <record>`.";
@@ -93,6 +131,10 @@ const DIFFS_LEFT_OUT =
 /** When the list updates, and what an edit does. */
 const UPDATES =
   "This list updates on each push to the default branch. Don't edit it: an edit makes the next update open a new issue.";
+
+/** When the list updates, and what an edit of more than a box does. */
+const BOX_UPDATES =
+  "This list updates on each push to the default branch and each time you check a box. Don't edit anything but the boxes: any other edit makes the next update open a new issue.";
 
 /**
  * The hidden line that ends the issue's text, by which a later run finds
@@ -109,6 +151,13 @@ export const DASHBOARD_TITLE = "📝 OKF records to verify";
  */
 export function composeDashboard(params: {
   /**
+   * What the boxes show, or `undefined` for a dashboard with none.
+   *
+   * @example `{ standing: undefined, ticked: new Set() }`
+   */
+  boxes: DashboardBoxes | undefined;
+
+  /**
    * The commit each record's hidden line names, by path; one with none names
    * the commit the records were read at.
    *
@@ -122,31 +171,53 @@ export function composeDashboard(params: {
   /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
   repoUrl: string;
 }): string {
-  const { commits, records, repoUrl } = params;
+  const { boxes, commits, records, repoUrl } = params;
   const { head, unread, waiting } = records;
-  const entries = waiting.map((record) =>
-    wordEntry({ commit: commits.get(record.path) ?? head, record, repoUrl })
+  const words = waiting.map((record) =>
+    wordEntry({
+      boxes,
+      commit: commits.get(record.path) ?? head,
+      record,
+      repoUrl,
+    })
   );
+  const open = words.filter(({ isStanding }) => !isStanding);
+  const entries = [...open, ...words.filter(({ isStanding }) => isStanding)];
+  const steps = boxes === undefined ? STEPS : BOX_STEPS;
   const compose = (parts: {
     /** Whether a diff was left out. @example false */
     isDiffLeftOut: boolean;
 
     /** The records listed. @example [] */
     listed: readonly Entry[];
-  }): string =>
-    [
-      ...wordHeading({ unread: unread.length, waiting: waiting.length }),
-      ...(waiting.length === 0 ? [] : ["", ...STEPS, ""]),
-      ...parts.listed.flatMap(({ details, row }) => [row, ...details]),
+  }): string => {
+    const rows = (isStanding: boolean): string[] =>
+      parts.listed
+        .filter((entry) => entry.isStanding === isStanding)
+        .flatMap(({ details, row }) => [row, ...details]);
+
+    return [
+      ...wordHeading({
+        standing: entries.length - open.length,
+        unread: unread.length,
+        waiting: open.length,
+      }),
+      ...(open.length === 0 ? [] : ["", ...steps, ""]),
+      ...rows(false),
+      ...wordStanding({ number: boxes?.standing?.number, rows: rows(true) }),
       ...wordLeftOut(waiting.length - parts.listed.length),
       ...(parts.isDiffLeftOut ? ["", DIFFS_LEFT_OUT] : []),
       ...wordUnread(unread),
-      ...(waiting.length + unread.length === 0 ? [] : ["", UPDATES]),
+      ...(waiting.length + unread.length === 0
+        ? []
+        : ["", boxes === undefined ? UPDATES : BOX_UPDATES]),
       "",
       ...parts.listed.map(({ line }) => line),
+      ...formatStandingLines(boxes?.standing),
       formatHeadLine(head),
       DASHBOARD_MARKER,
     ].join("\n");
+  };
 
   // What's left once the text around the rows is at its longest.
   const room =
@@ -166,6 +237,22 @@ export function isDashboard(body: string): boolean {
  */
 export function isSameDashboard(left: string, right: string): boolean {
   return dropHeadLine(left) === dropHeadLine(right);
+}
+
+/** Link a file's page at a commit. */
+export function linkFile(params: {
+  /** The commit. @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da" */
+  commit: string;
+
+  /** The file, from the repo root. @example "docs/decisions/a.md" */
+  path: string;
+
+  /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
+  repoUrl: string;
+}): string {
+  const { commit, path, repoUrl } = params;
+
+  return `${repoUrl}/blob/${commit}/${encodeLinkPath(path)}`;
 }
 
 /**
@@ -238,31 +325,6 @@ function fitEntries(params: {
   return { isDiffLeftOut, listed };
 }
 
-/**
- * Link a file's page at a commit, each name in its path percent-encoded, the
- * parentheses that could end a Markdown link included.
- */
-function linkFile(params: {
-  /** The commit. @example "e8da3644c0b1e8da3644c0b1e8da3644c0b1e8da" */
-  commit: string;
-
-  /** The file, from the repo root. @example "docs/decisions/a.md" */
-  path: string;
-
-  /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
-  repoUrl: string;
-}): string {
-  const { commit, path, repoUrl } = params;
-  const encoded = path
-    .split("/")
-    .map(encodeURIComponent)
-    .join("/")
-    .replaceAll("(", "%28")
-    .replaceAll(")", "%29");
-
-  return `${repoUrl}/blob/${commit}/${encoded}`;
-}
-
 /** Count the characters lines take, each with its line break. */
 function measure(lines: readonly string[]): number {
   return lines.reduce((total, { length }) => total + length + 1, 0);
@@ -316,6 +378,9 @@ function wordDetails(params: {
 
 /** Word one record's row, what changed in it, and its hidden line. */
 function wordEntry(params: {
+  /** What the boxes show, if it has them. @example undefined */
+  boxes: DashboardBoxes | undefined;
+
   /** The commit its line names. @example "e8da3644c0b1e8da3644c0b1" */
   commit: string;
 
@@ -325,14 +390,12 @@ function wordEntry(params: {
   /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
   repoUrl: string;
 }): Entry {
-  const { commit, record, repoUrl } = params;
+  const { boxes, commit, record, repoUrl } = params;
   const { blob, path, refusal, why } = record;
-  const code = formatOwnText(path);
   const title =
     record.title === undefined ? undefined : formatOwnTitle(record.title);
   const url = linkFile({ commit, path, repoUrl });
-  const name =
-    title === undefined ? `[${code}](${url})` : `[${title}](${url}) · ${code}`;
+  const name = formatRowName({ path, title, url });
   const refused =
     refusal === undefined
       ? ""
@@ -344,33 +407,62 @@ function wordEntry(params: {
     path,
   };
 
+  const signOff = boxes?.standing?.signOffs.find(
+    (standing) => standing.path === path && standing.blob === blob
+  );
+
+  if (signOff !== undefined) {
+    return {
+      details: [],
+      isStanding: true,
+      line: formatListedLine(line),
+      row: `- ${name} · ${wordSignedOff(signOff)}`,
+    };
+  }
+
+  const ready = formatDraftLine(line);
+  const box =
+    boxes === undefined
+      ? "- "
+      : formatBox({ isTicked: boxes.ticked.has(ready), path });
+
   return {
     details:
       why.kind === "changed" && why.diff !== undefined && why.diff !== ""
         ? wordDetails({ diff: why.diff, url })
         : [],
 
+    isStanding: false,
+
     // A sign-off never reads a listed line, so it never takes a record it
     // would refuse.
-    line:
-      refusal === undefined ? formatDraftLine(line) : formatListedLine(line),
-    row: `- ${name} · ${wordWhy(why)}${refused}`,
+    line: refusal === undefined ? ready : formatListedLine(line),
+    row: `${refusal === undefined ? box : "- "}${name} · ${wordWhy(why)}${refused}`,
   };
 }
 
 /** Word the heading, how many records wait, or that none does. */
 function wordHeading(params: {
+  /** How many records are verified and wait to merge. @example 0 */
+  standing: number;
+
   /** How many problems there were reading them. @example 0 */
   unread: number;
 
-  /** How many records wait. @example 3 */
+  /** How many records wait to be verified. @example 3 */
   waiting: number;
 }): string[] {
-  const { unread, waiting } = params;
+  const { standing, unread, waiting } = params;
 
   if (waiting > 0) {
     return [
       `## 📝 ${String(waiting)} ${waiting === 1 ? "record" : "records"} to verify`,
+    ];
+  }
+
+  if (standing > 0) {
+    return [
+      `## ⏳ ${String(standing)} ${standing === 1 ? "record" : "records"} verified, waiting to merge`,
     ];
   }
 
@@ -386,6 +478,31 @@ function wordLeftOut(count: number): string[] {
     : [
         "",
         `${String(count)} more ${count === 1 ? "record waits" : "records wait"} than fit here. To see them all, run \`okf status\`.`,
+      ];
+}
+
+/** Word who verified a record whose sign-off waits to merge. */
+function wordSignedOff(signOff: StandingSignOff): string {
+  return `verified by ${formatOwnText(signOff.login)} on ${formatDay(signOff.at)}.`;
+}
+
+/** List the records whose sign-offs wait to merge, when there are any. */
+function wordStanding(params: {
+  /** The pull request they wait on. @example 512 */
+  number: number | undefined;
+
+  /** Their rows. @example ["- [A](…) · `docs/a.md` · verified by `jj` …"] */
+  rows: readonly string[];
+}): string[] {
+  const { number, rows } = params;
+
+  return rows.length === 0
+    ? []
+    : [
+        "",
+        `**Verified here.** Merge #${String(number)} to finish:`,
+        "",
+        ...rows,
       ];
 }
 

@@ -50,6 +50,14 @@ export type ReusableWorkflow = {
   callerPath: string;
 
   /**
+   * The secrets its `checkbox` input needs, which a caller passes by name
+   * only with it on; absent when it needs none of its own.
+   *
+   * @example `["OKF_SIGN_OFF_CLIENT_ID"]`
+   */
+  checkboxSecrets?: readonly string[];
+
+  /**
    * The reusable workflow's file name, in `.github/workflows/`.
    *
    * @example "okf-check.yml"
@@ -107,6 +115,12 @@ export type ReusableWorkflow = {
   workflowName: string;
 };
 
+/** The GitHub App's secrets, which every job that signs off needs. */
+const APP_SECRETS: readonly string[] = [
+  "OKF_SIGN_OFF_CLIENT_ID",
+  "OKF_SIGN_OFF_PRIVATE_KEY",
+];
+
 /** `okf-check.yml`, and the caller `okf init --workflows` writes for it. */
 export const CHECK_WORKFLOW: ReusableWorkflow = {
   callerPath: ".github/workflows/okf-check-caller.yml",
@@ -135,9 +149,12 @@ export const CHECK_WORKFLOW: ReusableWorkflow = {
 /** `okf-dashboard.yml`, and the caller `okf init --dashboard` writes for it. */
 export const DASHBOARD_WORKFLOW: ReusableWorkflow = {
   callerPath: ".github/workflows/okf-dashboard-caller.yml",
+  checkboxSecrets: APP_SECRETS,
   file: "okf-dashboard.yml",
   flag: "--dashboard",
   inputs: [
+    { name: "checkbox", required: false, type: "boolean" },
+    { name: "environment", required: false, type: "string" },
     { name: "node-version", required: false, type: "string" },
     { name: "okf-version", required: false, type: "string" },
   ],
@@ -167,7 +184,7 @@ export const SIGN_OFF_WORKFLOW: ReusableWorkflow = {
   jobId: "sign-off",
   jobName: "✍️ Sign off",
   permissions: { "pull-requests": "write", statuses: "write" },
-  secrets: ["OKF_SIGN_OFF_CLIENT_ID", "OKF_SIGN_OFF_PRIVATE_KEY"],
+  secrets: APP_SECRETS,
   workflowName: "✍️ OKF sign-off",
 };
 
