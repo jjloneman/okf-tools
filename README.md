@@ -67,6 +67,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 - [🩺 Check](#-check)
   - [🤖 In GitHub Actions](#-in-github-actions)
   - [✍️ Signing off from GitHub](#️-signing-off-from-github)
+  - [📋 Listing what needs verifying](#-listing-what-needs-verifying)
   - [📏 Rules](#-rules)
   - [🔏 Trust rules](#-trust-rules)
   - [🏠 House rules](#-house-rules)
@@ -236,6 +237,9 @@ pnpm exec okf init --workflows
 # Also sign drafts off from the pull request, once the app is set up
 pnpm exec okf init --sign-off-environment okf-sign-off
 
+# Keep one issue listing the records that need verifying
+pnpm exec okf init --dashboard
+
 # In every other clone: turn the merge driver on, writing no file
 pnpm exec okf init --git-config-only
 
@@ -288,9 +292,13 @@ pnpm exec okf init --check --no-git-config
     - An input the installed release doesn't declare is dropped, and named, since GitHub fails the whole run on one.
     - A file there that it didn't write is refused, and nothing is written.
   - Only a published release can write them, since the commit comes from the release's own build.
-    - From a source checkout, `--workflows` is refused, and a plain `okf init` leaves the callers as they are.
+    - From a source checkout, `--workflows` and `--dashboard` are refused, and a plain `okf init` leaves the callers as they are.
   - Another workflow file that calls the same workflow is named, so you can remove its job, since both would run.
   - A bump of `@jjloneman/okf-tools` fails `okf init --check` until `okf init` runs in the same pull request, which moves the pins with it.
+- **With `--dashboard`, it writes `.github/workflows/okf-dashboard-caller.yml`**, which keeps [an issue listing the records that need verifying](#-listing-what-needs-verifying), and writes no other caller.
+  - It runs on each push to the default branch, the one `origin/HEAD` names when the file is first written, or `main` when git names none.
+    - It prints the branch it chose; when that's wrong, change it in the file, and every later `okf init` keeps your change.
+  - It's pinned, refreshed, refused and checked as the callers above are.
 - **It sets `merge.okf.name` and `merge.okf.driver` in the clone's git config**, after the files, since git never reads them from the repo.
   - The driver runs `node_modules/.bin/okf`, or, when the `okf` running is a file in the repo outside `node_modules`, as in okf-tools' own clone, `node <that file>`.
   - It first runs that command with `--version`.
@@ -306,7 +314,7 @@ pnpm exec okf init --check --no-git-config
     - a block, a skill, the `.gitattributes` lines, or under `--claude-hook` the hook, are missing or out of date;
     - a block's markers are malformed;
     - a skill there isn't its own;
-    - under `--workflows`, or once it wrote one, a caller is missing, isn't its own, is pinned to another release, passes an input the release doesn't declare, grants less than the release's jobs need, or differs from what a refresh would write;
+    - under `--workflows` or `--dashboard`, or once it wrote one, a caller is missing, isn't its own, is pinned to another release, passes an input the release doesn't declare, grants less than the release's jobs need, or differs from what a refresh would write;
     - the check caller offers the sign-off checkbox, but the sign-off caller doesn't answer it;
     - or the clone's git config is unset or differs.
   - `--no-git-config` skips the git config, as a CI clone never has it, and `--git-config-only` checks only it.
@@ -1276,6 +1284,56 @@ jobs:
 | `manual`       | Sign off from a run of the caller's `workflow_dispatch`, with the inputs `pull-request` and `paths`. `false` by default.                                                                      |
 | `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                                                                             |
 | `okf-version`  | The version of `@jjloneman/okf-tools` to run from npm. Required.                                                                                                                              |
+
+### 📋 Listing what needs verifying
+
+A third reusable workflow keeps one issue, "📝 OKF records to verify", listing every record on the default branch that needs verifying, so one that merged as a draft, or whose cited file changed later, isn't forgotten. `okf init --dashboard` writes its caller, `.github/workflows/okf-dashboard-caller.yml`, and every `okf init` refreshes it (see [Setting up](#-setting-up)):
+
+```yaml
+# Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh it.
+# It keeps the workflow's and the job's names, the push branches and the
+# job's `with:` inputs, and rewrites the rest, comments included.
+name: 📋 OKF dashboard
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+# Nothing by default; the job grants what the called workflow's jobs ask
+# for, or GitHub fails the whole run before it starts.
+permissions: {}
+
+jobs:
+  dashboard:
+    name: 📋 OKF dashboard
+    permissions:
+      contents: read
+      issues: write
+    uses: jjloneman/okf-tools/.github/workflows/okf-dashboard.yml@<commit SHA> # v<version>
+```
+
+- **A record is listed when no signer's sign-off holds:**
+  - no signer has verified it;
+  - it changed since a signer verified it;
+  - a file it cites changed since it was verified;
+  - its newest sign-off is dated ahead of the clock.
+- **A signer is `okf.verifiedBy` or anyone in `okf.signers`**, and a current sign-off by any one of them takes the record off the list. With neither set, the run fails and says so.
+- **Each row says why the record needs verifying**, with a link to it, and folds what changed since it was last verified under it.
+- **The issue opens when a record first needs verifying and closes once none does.** The same issue opens again the next time one does.
+  - Close it yourself and it stays closed until the list changes.
+  - To turn the dashboard off, delete the caller, then close the issue.
+- **Don't edit the issue.** After anyone but `github-actions[bot]` does, the next run opens a new one and closes the old.
+- **Verifying happens elsewhere**, such as with [`okf verify`](#-usage): the issue only lists.
+- **It needs issues turned on in the repo**, and no app or secret: the job's own `GITHUB_TOKEN` writes the issue, with `issues: write`.
+- **The text stops at 60,000 characters.** The folded changes are left out first, then the last rows, with a count of the rest and the [`okf status`](#-status) command that lists them.
+- **See the issue's text without writing anything** by running `okf dashboard --dry-run` in a checkout.
+  - Commit the records first, since it lists what the checked-out commit holds.
+
+| Input          | Does                                                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                             |
+| `okf-version`  | A version of `@jjloneman/okf-tools` to run from npm, with `okf dashboard` in it. Empty, the default, runs the one the pnpm lockfile installs. |
 
 | Secret                     | Holds                                                     |
 | -------------------------- | --------------------------------------------------------- |

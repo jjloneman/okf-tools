@@ -8,7 +8,7 @@
   - the `okf` CLI and its `okf-verify` alias;
   - the functions it exports as a library;
   - what `okf init` writes into a repo: the Agent Skills, the agent block, the `okf merge-driver` git merge driver and the `okf hook` Claude Code hook.
-- **The reusable `okf-check.yml` and `okf-sign-off.yml` workflows**, used as `jjloneman/okf-tools/.github/workflows/<name>.yml@<commit SHA> # <release tag>`.
+- **The reusable `okf-check.yml`, `okf-dashboard.yml` and `okf-sign-off.yml` workflows**, used as `jjloneman/okf-tools/.github/workflows/<name>.yml@<commit SHA> # <release tag>`.
 - **How the package is built and released from this repo**, since a flaw there reaches every user.
 - **Examples of what counts:**
   - a sign-off that `okf verify` or `okf-sign-off.yml` makes for someone who isn't allowed to sign off;
