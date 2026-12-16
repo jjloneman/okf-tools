@@ -69,6 +69,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - [🤖 In GitHub Actions](#-in-github-actions)
   - [✍️ Signing off from GitHub](#️-signing-off-from-github)
   - [📋 Listing what needs verifying](#-listing-what-needs-verifying)
+  - [✅ Signing off from the dashboard](#-signing-off-from-the-dashboard)
   - [📏 Rules](#-rules)
   - [🔏 Trust rules](#-trust-rules)
   - [🏠 House rules](#-house-rules)
@@ -311,6 +312,7 @@ pnpm exec okf init --list
 - **With `--dashboard`, it writes `.github/workflows/okf-dashboard-caller.yml`**, which keeps [an issue listing the records that need verifying](#-listing-what-needs-verifying), and writes no other caller.
   - It runs on each push to the default branch, the one `origin/HEAD` names when the file is first written, or `main` when git names none.
     - It prints the branch it chose; when that's wrong, change it in the file, and every later `okf init` keeps your change.
+  - To verify records from the issue, set its `checkbox` and `environment` inputs, then run `okf init` again (see [Signing off from the dashboard](#-signing-off-from-the-dashboard)).
   - It's pinned, refreshed, refused and checked as the callers above are.
 - **It sets `merge.okf.name` and `merge.okf.driver` in the clone's git config**, after the files, since git never reads them from the repo.
   - The driver runs `node_modules/.bin/okf`, or, when the `okf` running is a file in the repo outside `node_modules`, as in okf-tools' own clone, `node <that file>`.
@@ -1383,16 +1385,93 @@ jobs:
   - Close it yourself and it stays closed until the list changes.
   - To turn the dashboard off, delete the caller, then close the issue.
 - **Don't edit the issue.** After anyone but `github-actions[bot]` does, the next run opens a new one and closes the old.
-- **Verifying happens elsewhere**, such as with [`okf verify`](#-usage): the issue only lists.
-- **It needs issues turned on in the repo**, and no app or secret: the job's own `GITHUB_TOKEN` writes the issue, with `issues: write`.
+  - Checking or unchecking a record's box, with `checkbox: true`, is the one exception.
+- **As `okf init` first writes it, the issue only lists**, and you verify elsewhere, such as with [`okf verify`](#-usage).
+  - To verify from the issue itself, add a box to each record (see [Signing off from the dashboard](#-signing-off-from-the-dashboard)).
+- **It needs issues turned on in the repo**, and no app or secret without the boxes: the job's own `GITHUB_TOKEN` writes the issue, with `issues: write`.
 - **The text stops at 60,000 characters.** The folded changes are left out first, then the last rows, with a count of the rest and the [`okf status`](#-status) command that lists them.
 - **See the issue's text without writing anything** by running `okf dashboard --dry-run` in a checkout.
   - Commit the records first, since it lists what the checked-out commit holds.
 
-| Input          | Does                                                                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                             |
-| `okf-version`  | A version of `@jjloneman/okf-tools` to run from npm, with `okf dashboard` in it. Empty, the default, runs the one the pnpm lockfile installs. |
+| Input          | Does                                                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkbox`     | Add a box to each record, and verify those a signer checks (see [Signing off from the dashboard](#-signing-off-from-the-dashboard)). `false` by default.               |
+| `environment`  | For `checkbox`: the environment that holds the app's secrets, which only the default branch may deploy to.                                                             |
+| `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                                                      |
+| `okf-version`  | A version of `@jjloneman/okf-tools` to run from npm, with `okf dashboard` in it. Empty, the default, runs the one the pnpm lockfile installs. `checkbox` needs it set. |
+
+### ✅ Signing off from the dashboard
+
+With `checkbox: true`, each record on the dashboard has a box. Checking it verifies that record as you, on one pull request that holds every record verified this way; merge it to finish. To turn it on:
+
+1. Set up the GitHub App and its environment, as [Signing off from GitHub](#️-signing-off-from-github) says. The same app and environment serve both.
+2. Run `okf init --dashboard`, if the repo has no dashboard yet.
+3. Add `checkbox: true` and `environment: <name>` under `with:` in `.github/workflows/okf-dashboard-caller.yml`.
+4. Run `okf init` again, which adds the trigger, the secrets and the version the boxes need:
+
+```yaml
+# Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh it.
+# It keeps the workflow's and the job's names, the push branches and the
+# job's `with:` inputs, and rewrites the rest, comments included.
+name: 📋 OKF dashboard
+on:
+  issues:
+    types:
+      - edited
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+# Nothing by default; the job grants what the called workflow's jobs ask
+# for, or GitHub fails the whole run before it starts.
+permissions: {}
+
+jobs:
+  dashboard:
+    name: 📋 OKF dashboard
+    permissions:
+      contents: read
+      issues: write
+    secrets:
+      OKF_SIGN_OFF_CLIENT_ID: ${{ secrets.OKF_SIGN_OFF_CLIENT_ID }}
+      OKF_SIGN_OFF_PRIVATE_KEY: ${{ secrets.OKF_SIGN_OFF_PRIVATE_KEY }}
+    uses: jjloneman/okf-tools/.github/workflows/okf-dashboard.yml@<commit SHA> # v<version>
+    with:
+      checkbox: true
+      environment: okf-sign-off
+      okf-version: <version>
+```
+
+- **Checking a box says you read that record and it's right.** Only someone in `okf.signers` with write access can, in a web browser or the GitHub mobile app.
+- **The pull request is from the branch `okf-sign-off/dashboard`**, opened by the app, so its checks run as on any other.
+  - Until it merges, its records are listed apart on the dashboard, as verified and waiting to merge.
+  - The branch is rebuilt as one commit on the default branch each time what waits changes, so never push to it: anything else on it is lost.
+  - To take one record off, edit it on the default branch. To decline them all, close the pull request, and the next run lists them again, to be checked again.
+  - After you merge it, the next check opens a new one.
+- **It verifies a record only when:**
+  - the issue's edit history shows a person checking that box, and no one unchecking it since;
+    - so a box that a workflow or an app checks verifies nothing.
+  - no one but the bot had changed anything but a box in the issue before then;
+  - `okf.signers` on the default branch names that person, and they have write access;
+  - the record's text on the default branch is the one its row listed, and the row was there before the check;
+  - every file in the repo the record's `sources` cite is the same as when its row was first listed.
+- **Every run checks all of that again for each record still waiting**, so one that no longer passes, such as one edited on the default branch since, comes off the pull request.
+  - It runs each time someone checks or unchecks a box, on each push to the default branch, and on each run from the Actions tab.
+  - A merge in the moments before that run finishes can still bring in a sign-off of the older text. The record then shows as changed since it was verified, and goes back on the dashboard.
+- **A check it refuses is unchecked**, and a comment on the issue says why.
+  - A check by someone who may not verify is only unchecked, with no comment.
+  - When a run fails, the box stays checked, and the next run tries again.
+- **A check from a page that was out of date may not count**, when that page also changes other boxes: check the box again.
+- **At most 100 records wait at once.** Merge the pull request, then check the rest.
+- **The job that holds the app's key never checks the repo out.** It runs okf-tools from npm at `okf-version`, checked with `npm audit signatures`.
+  - The app needs read and write access to contents and pull requests, and no access to issues: the job's own `GITHUB_TOKEN` reads the issue and comments on it.
+- **If CI requires a changeset or the like on every pull request**, skip the branch `okf-sign-off/dashboard` there, since a file you add to it is lost.
+
+| Secret                     | Holds                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `OKF_SIGN_OFF_CLIENT_ID`   | The app's client ID, stored in `environment`. Needed only with `checkbox`.   |
+| `OKF_SIGN_OFF_PRIVATE_KEY` | The app's private key, stored in `environment`. Needed only with `checkbox`. |
 
 ### 📏 Rules
 
