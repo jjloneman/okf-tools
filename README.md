@@ -1335,6 +1335,15 @@ jobs:
 | `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                                                                             |
 | `okf-version`  | The version of `@jjloneman/okf-tools` to run from npm. Required.                                                                                                                              |
 
+| Secret                     | Holds                                                     |
+| -------------------------- | --------------------------------------------------------- |
+| `OKF_SIGN_OFF_CLIENT_ID`   | The app's client ID, stored in `environment`. Required.   |
+| `OKF_SIGN_OFF_PRIVATE_KEY` | The app's private key, stored in `environment`. Required. |
+
+- **`okf sign-off` is the command the workflow runs.**
+  - It reads the run's event, and commits through GitHub's API with the workflow's token.
+  - Never run it yourself.
+
 ### 📋 Listing what needs verifying
 
 A third reusable workflow keeps one issue, "📝 OKF records to verify", listing every record on the default branch that needs verifying, so one that merged as a draft, or whose cited file changed later, isn't forgotten. `okf init --dashboard` writes its caller, `.github/workflows/okf-dashboard-caller.yml`, and every `okf init` refreshes it (see [Setting up](#-setting-up)):
@@ -1384,15 +1393,6 @@ jobs:
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `node-version` | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                             |
 | `okf-version`  | A version of `@jjloneman/okf-tools` to run from npm, with `okf dashboard` in it. Empty, the default, runs the one the pnpm lockfile installs. |
-
-| Secret                     | Holds                                                     |
-| -------------------------- | --------------------------------------------------------- |
-| `OKF_SIGN_OFF_CLIENT_ID`   | The app's client ID, stored in `environment`. Required.   |
-| `OKF_SIGN_OFF_PRIVATE_KEY` | The app's private key, stored in `environment`. Required. |
-
-- **`okf sign-off` is the command the workflow runs.**
-  - It reads the run's event, and commits through GitHub's API with the workflow's token.
-  - Never run it yourself.
 
 ### 📏 Rules
 
