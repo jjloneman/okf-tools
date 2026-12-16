@@ -343,7 +343,7 @@ function describeFindings(checked: CheckedLines): string {
       : [
           `okf check found ${count} in the file you just wrote:`,
           ...findings.map((line) => `- ${line}`),
-          "Fix each one before you go on, or tell the person why you can't. `okf format` fixes the house-rule findings that have one obvious fix, and `okf touch` re-stamps a record whose body you changed beyond formatting, whitespace and link repair.",
+          "Fix each one before you go on, or tell the person why you can't. `okf format` fixes the house-rule findings that have one obvious fix, and `okf touch` re-stamps a record whose body, or frontmatter such as its `description` or `sources`, you changed beyond formatting, whitespace and link repair.",
         ]),
     ...(notes.length === 0
       ? []

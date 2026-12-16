@@ -13,10 +13,13 @@
  * - The builders join one, two, or more entries as English lists, and take
  *   only a list that holds one, so no phrase they build can be empty.
  *
- * - The list is built from `tags`, then the reorders, then the rename, then
- *   the split, then the trivial edit, so it holds the shape the tag rules'
- *   sentence assumes: `tags` first and alone, then the edits it lists apart
- *   from them.
+ * - The list is built from `tags`, then the reorders, then `stale_after`, the
+ *   rename, the split, the re-pin and the trivial edit, so it holds the shape
+ *   the tag rules' sentence assumes: `tags` first and alone, then the edits
+ *   it lists apart from them.
+ *
+ * - `T006` passes each of them, by `content-keys.ts` and `trivial-edit.ts`,
+ *   as `unstamped-change.exceptions.test.ts` checks.
  */
 
 /** A list that holds at least one entry. */
@@ -91,6 +94,22 @@ const SPLIT_EXCEPTION: RestampException = {
 };
 
 /**
+ * A `sources` permalink pinned to another commit of the same file, which is
+ * link repair, as when a new spec pin re-pins every record that cites it.
+ */
+const REPIN_EXCEPTION: RestampException = {
+  bare: "a GitHub permalink in a `sources` entry's `resource`, re-pinned to another commit with nothing else in the entry changed",
+  owned:
+    "a GitHub permalink in the `resource` of one of its `sources` entries, re-pinned to another commit with nothing else in the entry changed",
+};
+
+/** The date to look again, which §5.2 keeps apart from the content. */
+const STALE_AFTER_EXCEPTION: RestampException = {
+  bare: "`stale_after`",
+  owned: "its `stale_after`",
+};
+
+/**
  * A trivial edit, which OKF v0.3 §5.2 says keeps `generated.at`: formatting,
  * whitespace, or link repair, as `okf mv` and `okf format` make one.
  */
@@ -101,13 +120,16 @@ const TRIVIAL_EXCEPTION: RestampException = {
 
 /**
  * The edits other than to `tags` that keep `generated` and `status`, which
- * the tag rules list after them: the reorders, then a path that follows a
- * rename, then an entry that follows a split, then a trivial edit.
+ * the tag rules list after them: the reorders, then `stale_after`, then a
+ * path that follows a rename, an entry that follows a split, a re-pinned
+ * permalink and a trivial edit.
  */
 const OTHER_EDITS: NonEmptyList<RestampException | RestampReorder> = [
   ...REORDERS,
+  STALE_AFTER_EXCEPTION,
   RENAME_EXCEPTION,
   SPLIT_EXCEPTION,
+  REPIN_EXCEPTION,
   TRIVIAL_EXCEPTION,
 ];
 

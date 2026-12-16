@@ -13,6 +13,7 @@ import type { DraftFacts } from "./draft-facts.ts";
 
 import { readTime } from "./frontmatter/timestamps.ts";
 import { toTerminalLine } from "./output.ts";
+import { nameKeys } from "./unstamped-change.ts";
 
 /** What follows an `@` so it mentions no one, written as its code point. */
 const ZERO_WIDTH_SPACE = String.fromCodePoint(0x20_0b);
@@ -258,6 +259,9 @@ function splitLines(text: string): string[] {
  * Word a draft's facts as labeled bullets, in the order they happened: the
  * sign-off, the change that outdated it, the reason recorded for the
  * change, and whether the record's text differs from the base branch's.
+ *
+ * - The frontmatter keys that changed are named as code, since they're the
+ *   record's own text, so whoever signs it off knows to read them.
  */
 function wordFacts(params: {
   /** The draft's facts. @example `{ changedAt: "2026-10-03T09:00:00Z", … }` */
@@ -267,8 +271,15 @@ function wordFacts(params: {
   named: string;
 }): string[] {
   const { draft, named } = params;
-  const { change, changedAt, changedBy, reason, signedOffAt, signedOffBy } =
-    draft;
+  const {
+    change,
+    changedAt,
+    changedBy,
+    changedKeys,
+    reason,
+    signedOffAt,
+    signedOffBy,
+  } = draft;
   const by = changedBy === undefined ? "" : `, by ${formatOwnText(changedBy)}`;
 
   /*
@@ -289,10 +300,21 @@ function wordFacts(params: {
       ? undefined
       : defuseMarkup(reason.replaceAll(INVISIBLE, " ").trim());
   const cited = named === "" ? "a file it cites" : `${named}, which it cites,`;
+  const citedToo = named === "" ? "" : `, and so did ${named}, which it cites`;
+
+  // Keys that can't be compared one by one are missing, not empty: the
+  // frontmatter still changed, as `T001` says.
+  const fields =
+    changedKeys === undefined
+      ? "its frontmatter"
+      : `${nameKeys({ format: formatOwnText, keys: changedKeys })} in its frontmatter`;
+  const hasFields = changedKeys?.length !== 0;
   const texts = {
-    frontmatter: "same as the base branch; only its frontmatter changed",
+    frontmatter: hasFields
+      ? `same as the base branch, but ${fields} changed${citedToo}`
+      : "same as the base branch; only its frontmatter changed",
     sources: `same as the base branch, but ${cited} changed here`,
-    text: "changed since the base branch",
+    text: `changed since the base branch${hasFields ? `, and so did ${fields}` : ""}`,
   };
 
   // Two times in the same minute would read as one, and hide which came

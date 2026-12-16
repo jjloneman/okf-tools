@@ -827,7 +827,7 @@ docs/decisions/**/*.md merge=okf
 
 - **It merges as git would first**, with `git merge-file` and the histogram diff git's own `ort` merge uses.
   - It keeps a clean merge as git made it, unless it differs from either side beyond the stamps and a trivial edit, under a sign-off that still reads as current.
-    - A trivial edit is formatting, whitespace or link repair, as `T006` judges it, which OKF v0.3 §5.2 says doesn't change `generated.at`.
+    - A trivial edit is formatting, whitespace or link repair in the body, as `T006` judges it, with frontmatter that means the same, which OKF v0.3 §5.2 says doesn't change `generated.at`.
     - Then no one signed off the merged text, so it re-stamps it, as below, or stops the merge when it can't.
   - The repo's `merge.conflictStyle` shapes the markers, as it does for git.
 - **On a conflict, it merges again with each side's stamps masked**: `verified`, `generated`, `x-okf-restamp-reason`, and a `draft` or `stable` `status`.
@@ -973,8 +973,20 @@ pnpm okf format
 - **`info` needs no fix**, such as a record past its `stale_after`, and never fails the run.
 - **The trust rules judge each record's sign-off**, which no general OKF checker does (see [Trust rules](#-trust-rules)), and the house rules a repo turns on check conventions the spec leaves open (see [House rules](#-house-rules)).
   - A sign-off is current as OKF v0.3 counts one: at or after `generated.at`, to the millisecond. The trust rules also skip one ahead of the clock, which `T004` warns about.
-- **A record whose body changed since the base branch under a sign-off from before the change that still counts is an error** (`T006`), as when `generated.at` wasn't re-stamped.
-  - A trivial edit isn't a change, since OKF v0.3 §5.2 keeps `generated.at` for one: formatting, whitespace, or link repair.
+- **A record whose body or frontmatter changed since the base branch under a sign-off from before the change that still counts is an error** (`T006`), as when `generated.at` wasn't re-stamped.
+  - The message names what changed: the body, the frontmatter keys, or both.
+  - **Every frontmatter key counts**, such as `title`, `description`, `sources` and a key of your own, such as `x-owner`, apart from:
+    - `generated`, `verified` and `x-okf-restamp-reason`, which a re-stamp and a sign-off write;
+    - `status`, when it goes between `draft`, `stable` and unset, so a change to or from `deprecated` counts;
+    - `tags`, which help a reader find the record;
+    - `stale_after`, which says when to look at the record again (§5.5).
+  - **Values are compared, not text**, so these aren't changes:
+    - quotes, layout, the order of the keys, and the order of `sources`;
+    - a null, an empty string or an empty list where the key was missing, or the other way round;
+    - a path written another way, or one that follows a file or record that moved, with the old path in a source's `title` rewritten too;
+    - a `sources` entry added or repointed to follow a module split, as `T007` follows one;
+    - a GitHub permalink in a `sources` entry's `resource`, pinned to another commit of the same file, with nothing else in the entry changed. It can't tell whether the file says the same there, so check that when you re-pin one.
+  - A trivial edit to the body isn't a change, since OKF v0.3 §5.2 keeps `generated.at` for one: formatting, whitespace, or link repair.
     - The two bodies are compared after dropping, outside code, each inline link's or image's target, each link reference definition that starts a block, apart from its title, the brackets around link text, emphasis delimiters, escapes, bullet markers, blockquote markers, and the spaces around a table's pipes, and reading setext headings as `#` ones, every thematic break and table rule alike, and every run of whitespace as one space.
     - Fenced and indented code keep each line, blank ones included, and its indentation, apart from trailing whitespace, its container's indentation or `>`, and, for a fence, the fence's own indentation; inline code keeps every character but its whitespace. A `<pre>`, `<script>`, `<style>` or `<textarea>` block, or one that starts with `<?`, `<!X` or `<![CDATA[`, is kept as code is, the line that ends it whole.
     - Blocks are read as CommonMark reads them, so a line that only looks like a link reference definition inside a paragraph is text, which `okf mv` and `okf migrate` leave alone too.
@@ -1043,8 +1055,10 @@ pnpm okf format
 - **`--format json` prints the report for a program**, with `schemaVersion`, `filesChecked`, `counts`, `findings`, and `skipped`.
   - A finding that names cited sources, as `T001` can, lists them in `sources`, each with its `path` from the repo root and its `resource` as written.
     - `schemaVersion` 2 added it.
-  - A `T001` on a draft signed off before gives why in `draft`: `signedOffBy`, `signedOffAt` and `changedAt`, and, when it can tell, `changedBy`, `reason`, and `change`, one of `text`, `sources` or `frontmatter`.
-    - `schemaVersion` 3 added it.
+  - A `T001` on a draft signed off before gives why in `draft`: `signedOffBy`, `signedOffAt` and `changedAt`, and, when it can tell, `changedBy`, `reason`, `change`, one of `text`, `sources` or `frontmatter`, and `changedKeys`, the frontmatter keys that changed, sorted.
+    - `schemaVersion` 3 added it, and 5 added `changedKeys`.
+    - When a cited file changed beside a key in `changedKeys`, or beside frontmatter that can't be compared, and the text didn't, `change` is `frontmatter` and the finding's `sources` lists that file.
+    - `changedKeys` is empty when no key that `T006` counts changed, and left out when the frontmatter can't be compared key by key.
   - Its shape is public API.
     - A change to it bumps `schemaVersion`.
     - Its TypeScript type is exported as `CheckReport`.
@@ -1525,16 +1539,16 @@ jobs:
 
 okf-tools' own rules, whose `T` codes upstream doesn't use:
 
-| Code | Rule               | Severity                 | Finds                                                                                                                                                                                                                                                                              |
-| ---- | ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T001 | `draft`            | info, or as `okf.drafts` | A record still `status: draft`; one re-stamped since a sign-off names it, and says whether its text changed since the base branch, naming the cited sources the branch changed when it didn't, and quotes the reason it was re-stamped with, such as the merge driver's.           |
-| T002 | `verified-draft`   | warning                  | A `status: draft` record with a current sign-off, which `okf verify` would have set `stable`.                                                                                                                                                                                      |
-| T003 | `generated-ahead`  | warning                  | A `generated.at` later than now, as a wrong time zone writes it, which no sign-off made now passes.                                                                                                                                                                                |
-| T004 | `verified-ahead`   | warning                  | A `verified[].at` later than now, which would hide every change until then.                                                                                                                                                                                                        |
-| T005 | `self-verified`    | warning                  | A current sign-off by the actor in `generated.by`, so no one else has checked the record.                                                                                                                                                                                          |
-| T006 | `unstamped-change` | error                    | A body changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts.                                                                                                                                     |
-| T007 | `source-changed`   | info                     | A file in the repo that `sources` cites, changed beyond its layout and where its named imports come from, a rename with no change or a split the record follows, in a commit outside the history of the record's re-stamps and sign-offs; `okf verify` signs the record off again. |
-| T008 | `source-gone`      | error                    | A file in the repo that `sources` cites, which git history has but the working tree doesn't, naming the new path when git renamed it with no change, or a module's with none but its layout and where its imports come from, or the modules a split moved its code to.             |
+| Code | Rule               | Severity                 | Finds                                                                                                                                                                                                                                                                                                          |
+| ---- | ------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T001 | `draft`            | info, or as `okf.drafts` | A record still `status: draft`; one re-stamped since a sign-off names it, and says whether its text changed since the base branch, and which frontmatter keys did, naming the cited sources the branch changed when its text didn't, and quotes the reason it was re-stamped with, such as the merge driver's. |
+| T002 | `verified-draft`   | warning                  | A `status: draft` record with a current sign-off, which `okf verify` would have set `stable`.                                                                                                                                                                                                                  |
+| T003 | `generated-ahead`  | warning                  | A `generated.at` later than now, as a wrong time zone writes it, which no sign-off made now passes.                                                                                                                                                                                                            |
+| T004 | `verified-ahead`   | warning                  | A `verified[].at` later than now, which would hide every change until then.                                                                                                                                                                                                                                    |
+| T005 | `self-verified`    | warning                  | A current sign-off by the actor in `generated.by`, so no one else has checked the record.                                                                                                                                                                                                                      |
+| T006 | `unstamped-change` | error                    | A body or frontmatter changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts, naming the keys that changed.                                                                                                                    |
+| T007 | `source-changed`   | info                     | A file in the repo that `sources` cites, changed beyond its layout and where its named imports come from, a rename with no change or a split the record follows, in a commit outside the history of the record's re-stamps and sign-offs; `okf verify` signs the record off again.                             |
+| T008 | `source-gone`      | error                    | A file in the repo that `sources` cites, which git history has but the working tree doesn't, naming the new path when git renamed it with no change, or a module's with none but its layout and where its imports come from, or the modules a split moved its code to.                                         |
 
 ### 🏠 House rules
 
@@ -1660,7 +1674,7 @@ pnpm okf format --changed
   - It stays before the fix is committed, too: an uncommitted fix leaves `generated` and `verified` as they were, so an uncommitted change to the source still counts.
   - An index fix writes the index as `okf index` would, so its other stale lines and its tag index are synced too.
 - **It never changes what `generated` or `verified` say**, only how their `by` and `at` are quoted, and commits nothing.
-  - Every fix leaves a sign-off holding: a frontmatter or index fix changes no body, and linking an issue, sorting the link definitions or rewriting a renamed path in a footnote's definition is a link repair, which `T006` passes.
+  - Every fix leaves a sign-off holding: a frontmatter fix changes only quotes, layout, order or a renamed path, an index fix changes no record, and linking an issue, sorting the link definitions or rewriting a renamed path in a footnote's definition is a link repair, which `T006` passes.
   - A merge where one side only quoted values keeps the sign-off too, since `okf merge-driver` reads a quoted value as the same value.
 - **It refuses what it can't fix without changing a meaning**, and keeps the finding:
   - a value that would read as something else quoted, such as `title: 1.0`, which you quote by hand if text was meant;

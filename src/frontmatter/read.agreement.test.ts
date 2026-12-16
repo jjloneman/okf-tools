@@ -12,7 +12,7 @@ import { findHits } from "#test/spec-rules";
 
 import { readCheckedFile } from "../check-file.ts";
 import { isConcept, readParsed } from "../spec-readers.ts";
-import { readCurrentEvents } from "../trust-rules.ts";
+import { readCurrentEvents } from "../trust-events.ts";
 import { getTrustTier, readRecordSummary } from "./read.ts";
 
 /** Whose sign-off the summaries are read for. */

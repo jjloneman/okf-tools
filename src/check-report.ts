@@ -156,7 +156,7 @@ export type FindingSource = {
 };
 
 /** The version of the JSON report's shape. */
-export const CHECK_SCHEMA_VERSION = 4;
+export const CHECK_SCHEMA_VERSION = 5;
 
 /** The severities, from most to least serious. */
 export const CHECK_SEVERITIES = ["error", "warning", "info"] as const;

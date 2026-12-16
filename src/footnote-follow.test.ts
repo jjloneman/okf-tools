@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { record } from "#test/records";
 
-import { readCheckedFile, type UnseenCommits } from "./check-file.ts";
+import { readCheckedFile } from "./check-file.ts";
 import {
   citeRenamedFootnotes,
   type FootnoteVersion,
@@ -35,20 +35,10 @@ type Row = {
  * Where the code went: `src/a.ts` split into `src/b.ts` and `src/c.ts`, and
  * `src/old.ts` was renamed to `src/new.ts`.
  */
-const COMMITS: UnseenCommits = {
-  hasUncommittedStamp: false,
-  importOnlyPaths: new Set(),
-  importOnlyRenames: new Set(),
-  lastSeen: undefined,
-  renamedPaths: new Map([["src/old.ts", "src/new.ts"]]),
-  restamps: [],
-  splitOrigins: new Map([
-    ["src/b.ts", ["src/a.ts"]],
-    ["src/c.ts", ["src/a.ts"]],
-  ]),
-  splitPaths: new Set(["src/b.ts", "src/c.ts"]),
-  splitTargets: new Map(),
-  unseen: new Set(),
+const ORIGINS: Readonly<Record<string, readonly string[]>> = {
+  "src/b.ts": ["src/a.ts"],
+  "src/c.ts": ["src/a.ts"],
+  "src/new.ts": ["src/old.ts"],
 };
 
 /** Say whether a row's edit only follows its sources. @param row - It. */
@@ -56,8 +46,13 @@ function judge({ after, before, now, was }: Row): boolean {
   return isFootnoteFollow({
     after: version({ body: after, cited: now }),
     before: version({ body: before, cited: was }),
-    commits: COMMITS,
+    listOrigins,
   });
+}
+
+/** List where a path's code was. @param filePath - The path. */
+function listOrigins(filePath: string): readonly string[] {
+  return ORIGINS[filePath] ?? [];
 }
 
 /** Parse a record's frontmatter. @param lines - Its lines. */
@@ -334,7 +329,7 @@ describe("isFootnoteFollow", () => {
     const before = version({ body: "One.[^a]\n", cited: { a: "a" } });
 
     // When - a claim's label moves to it
-    const isFollowing = isFootnoteFollow({ after, before, commits: COMMITS });
+    const isFollowing = isFootnoteFollow({ after, before, listOrigins });
 
     // Then - nothing says which entry it joins, so it counts
     expect(isFollowing).toBe(false);

@@ -31,7 +31,7 @@ import { decodePath, splitSuffix } from "./markdown.ts";
 import { readStubTarget } from "./mv-stub.ts";
 import { readStamp, type RecordStamp } from "./source-rules.ts";
 import { normalizeBody } from "./trivial-edit.ts";
-import { readBody } from "./trust-rules.ts";
+import { readBody } from "./trust-events.ts";
 
 /** `RecordStamp.generated` of a record with no `generated`. */
 const NO_GENERATED = "null";

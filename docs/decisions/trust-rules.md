@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf check judges whether a sign-off still holds"
-description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from, a rename with no change but a module's layout and where its imports come from, or a module split the record's `sources` follow, and fails when it's gone, naming where git renamed it or a split moved its code; `--changed` reports only on what the branch changed."
+description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body or frontmatter changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from, a rename with no change but a module's layout and where its imports come from, or a module split the record's `sources` follow, and fails when it's gone, naming where git renamed it or a split moved its code; `--changed` reports only on what the branch changed."
 tags:
   - change-detection
   - ci
@@ -17,6 +17,9 @@ tags:
   - timestamps
   - verification
 sources:
+  - id: branch-moves
+    resource: ../../src/branch-moves.ts
+    title: src/branch-moves.ts, where the files a changed record names went on the branch
   - id: check-history
     resource: ../../src/check-history.ts
     title: src/check-history.ts, the history okf check reads for the source rules
@@ -32,6 +35,12 @@ sources:
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
+  - id: content-keys
+    resource: ../../src/content-keys.ts
+    title: src/content-keys.ts, which frontmatter keys say something else in two versions of a record
+  - id: content-values
+    resource: ../../src/content-values.ts
+    title: src/content-values.ts, a record's frontmatter as the values it says
   - id: footnote-follow
     resource: ../../src/footnote-follow.ts
     title: src/footnote-follow.ts, whether a body's footnotes only follow their sources
@@ -89,6 +98,9 @@ sources:
   - id: moved-groups
     resource: ../../src/moved-groups.ts
     title: src/moved-groups.ts, which moved names still name the code they did
+  - id: moved-records
+    resource: ../../src/moved-records.ts
+    title: src/moved-records.ts, which records a changed record names moved with a change
   - id: moved-sources
     resource: ../../src/moved-sources.ts
     title: src/moved-sources.ts, which cited modules git moved with only their layout and imports changed
@@ -143,14 +155,20 @@ sources:
   - id: trivial-edit
     resource: ../../src/trivial-edit.ts
     title: src/trivial-edit.ts, whether two bodies differ only by a trivial edit
+  - id: trust-events
+    resource: ../../src/trust-events.ts
+    title: src/trust-events.ts, the sign-offs, change time and body the trust rules read
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the trust rules
+  - id: unstamped-change
+    resource: ../../src/unstamped-change.ts
+    title: src/unstamped-change.ts, T006, and the keys it names
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "okf-tools/0.6.0", at: "2026-12-15T18:17:18Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T17:37:57Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -170,6 +188,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
   - { by: "human:jjloneman", at: "2026-12-16T01:33:50Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -187,7 +206,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** counting events ahead of the clock in these rules too, as §5.3 does for the tier; a wrong time zone would then hide every change from them until the clock passed it.
   - **Rejected:** comparing to the whole second, as before [#386]: a sign-off at `…00.100Z` read as current against a `generated.at` of `…00.900Z`, raising the tier.
   - `readChangedAt` alone reads the last change time, `generated.at`, so a spec that moves it to a new key (upstream issue 28) changes one function.
-  - As of 2026-12-13, it reads it only from a `generated` with a `by`, through `readGeneratedAt`, as `I204` does, since OKF ignores a family entry missing its required key (§5.2, §11.2) ([#379]).[^trust-rules]
+  - As of 2026-12-13, it reads it only from a `generated` with a `by`, through `readGeneratedAt`, as `I204` does, since OKF ignores a family entry missing its required key (§5.2, §11.2) ([#379]).[^trust-events]
     - So a `generated` with no `by`, or a null or empty one, judges no sign-off for `T001`, `T002`, `T003`, `T006` or the source rules, and `okf status` and `okf verify --revoke` read it the same way.
 - **Two of upstream's information findings join the spec rules**, with `validate.py`'s codes and wording[^validate-py]: `I201` for a record past its `stale_after`, and `I204` for one whose every `verified` event is older than `generated.at`. Both are `info` and never fail a run.
   - **`I204` skips a `status: draft` record**, as [#146] asked, a deliberate departure from `validate.py`: `T001` says the same of a draft and why, so a re-stamped draft gets one notice, not two that say much the same.
@@ -196,11 +215,13 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - **okf-tools' own rules take `T` codes**, `T001` to `T008`, a letter upstream doesn't use, so a later upstream rule never collides with one.
   - **Rejected:** `E3xx` and `W3xx` codes in upstream's style. Upstream's letter names the severity, and `okf.drafts` changes the draft rule's, so its code would change with the config.
 - **`T001 draft` notes a `status: draft` record, at a severity `okf.drafts` sets:** unset, a notice; `allow`, nothing; `warn`, a warning, which `--strict` fails on; `block`, an error, for a branch that must not merge drafts.
-  - **A draft whose every sign-off is older than `generated.at` says why it needs signing off again**, as [#146] asked: it says when the record was marked as changed, names the latest `verified` entry by its time, says that sign-off no longer covers the record, citing §5.3, and that its status is back to draft, and, when the base branch holds a copy to compare, says whether the record's text changed since or only its frontmatter differs. The text is the body, compared as `T006` compares it.
+  - **A draft whose every sign-off is older than `generated.at` says why it needs signing off again**, as [#146] asked: it says when the record was marked as changed, names the latest `verified` entry by its time, says that sign-off no longer covers the record, citing §5.3, and that its status is back to draft, and, when the base branch holds a copy to compare, says whether the record's text changed since or only its frontmatter differs. The text is the body, compared character for character apart from line breaks, so a re-wrap `T006` passes is still named to the person about to sign off.
+    - **It names the frontmatter keys that changed**, as of [#490], by the comparison `T006` makes below, whether the body changed too or not, so the person about to sign off knows to read them. When its frontmatter can't be compared key by key, it says only that the frontmatter changed.[^unstamped-change]
   - **The message runs cause, then step, then conclusion**, as the owner asked on [#203]: marked as changed after the sign-off, so the sign-off no longer covers the record, so its status is back to draft. Before [#203] it opened with the conclusion, "the record is a draft, and … no longer counts", which read backwards.
   - **The finding carries each fact on its own in `draft`**, as [#203] chose: `signedOffBy`, `signedOffAt`, `changedAt`, and, when they can be read, `changedBy`, `reason` and `change`, so the sign-off comment lays them out, as the review comment did until [#329], without reading them back out of the message.[^trust-rules] A draft never signed off carries none.
+    - **`changedKeys` lists the frontmatter keys that changed**, as of [#490], empty when none that counts did and missing when they can't be compared, so the sign-off comment names them too. The owner picked it over leaving them in the message alone, where someone who signs off from the comment wouldn't see them.
   - Only times in one of §5's forms count, as `I204` reads them[^spec-readers]. A sign-off ahead of the clock, which `T004` names, or a `generated.at` or sign-off time that can't be compared, which `W101` names, gets the plain draft notice.
-  - **When only its frontmatter differs, it names the cited sources the branch changed**, as [#154] asked, since a re-stamp with no text change usually follows a change to a cited file: in a commit the merge base doesn't have, or uncommitted, the test `--changed` uses for the records citing a changed file.[^cited-sources] With none, it keeps saying only its frontmatter differs.
+  - **When its text is the same, it names the cited sources the branch changed**, as [#154] asked, after any frontmatter keys that changed, as of [#490], so the person signing off knows to read both; a re-stamp with no text change usually follows a change to a cited file. One counts when it changed in a commit the merge base doesn't have, or uncommitted, the test `--changed` uses for the records citing a changed file.[^cited-sources] With no such source and no key that counts, it keeps saying only its frontmatter differs.
     - It names what changed without saying it caused the re-stamp, so check the record still holds against it, since a re-stamp's commit doesn't say why it was made.
     - Every change on the branch counts, even one a sign-off made on the branch already saw, and each file is named once. A committer time can't place a commit before a sign-off, since a merged branch keeps its own and a rebase resets them.
     - The finding lists the sources it names in `sources`, each with its path from the repo root, so the sign-off comment can link each one to its diff (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
@@ -214,11 +235,37 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - **Rejected:** any `verified` entry on a draft. A signed-off record that's edited goes back to `draft` and keeps its old entry, as AGENTS.md says, so that would flag every edit in progress.
 - **`T003 generated-ahead` and `T004 verified-ahead` warn about a time later than now**, as a wrong time zone writes it, following [#77] and [#92]: no sign-off made now passes the first, and the second would hide every change until the clock passes it.
 - **`T005 self-verified` warns about a current sign-off by the actor in `generated.by`**, so no one else has checked the record. It's a warning, not an error, while upstream issue 60 is open; an older sign-off by the same actor is history and isn't flagged.
-- **`T006 unstamped-change` is the gate, and an error:** a record whose body changed since the base while a sign-off the base already held is still current, as when `generated.at` wasn't re-stamped.
+- **`T006 unstamped-change` is the gate, and an error:** a record whose body or frontmatter changed since the base while a sign-off the base already held is still current, as when `generated.at` wasn't re-stamped.[^unstamped-change]
+  - **The frontmatter counts as the body does**, as of 2026-12-16, as [#490] asked: OKF v0.3 §5.2 calls `generated.at` "the time of the last meaningful change to the content" and exempts only a trivial edit[^okf-spec], and a new `description` or a `sources` entry that names another file is neither. Before, either passed, and the record still read as signed off for text the person never saw.
+    - **It's an error under `T006`, not a rule of its own**, as the owner picked: it's the same fault with the same fix, and a person who signed off a description is owed the same stop as for the body. The message names what changed.
+      - **Rejected:** a warning, which fails only `--strict`, and a notice, which fails nothing: the record would still merge reading as signed off.
+      - **Rejected:** a new code, `T009`, a second rule to explain for the same fault, fix and severity.
+    - **Every key counts, apart from a short exempt list**, as the owner picked, so a key the spec adds, or a producer's own, counts with no edit here, and a missing exemption shows up as a failure to look at, never a silent pass[^content-keys]:
+      - `generated`, `verified` and `x-okf-restamp-reason`, which a re-stamp and a sign-off write;
+      - `status` between `draft`, `stable` and absent, which they move it between; to or from any other, such as `deprecated`, counts;
+      - `tags`, which help a reader find the record (see [How okf new and okf touch stamp generated](new-and-touch.md));
+      - `stale_after`, which `okf verify --stale-in` writes while another signer's sign-off still counts, and which §5.2 keeps apart: "Only `stale_after` (§5.5) decides freshness." So a date changed by hand passes too.
+    - **Values are compared, never text**, as OKF reads them: quotes, layout, the order of the keys and of `sources`, and a null, an empty string or an empty list against none (§11.2) aren't changes, while an empty mapping is[^content-values]. Frontmatter whose meaning isn't clear, such as `1` beside `"1"` as keys, fails when its text changed, naming no key; `E002` fails one that doesn't parse.
+    - **A path is compared by the file it names**, each side read from its own record's folder and bundle, and may follow a file that moved:
+      - a record moved with a change is followed only when a stub names its new path, a shared sign-off pairs the two, or the old path is gone and the record at the new one holds the same body and counted keys, as `okf mv` leaves one no one signed off[^moved-records]. An old path merely gone is no proof, so a path repointed at an unrelated record counts;
+      - a `sources` entry that follows its file's rename must be the old entry once the old path is put back in its `resource` and `title`; one that follows a module split may differ in its `id`, `resource` and `title` alone.
+    - **A GitHub permalink re-pinned to another commit is link repair**, as the owner picked: the `resource` of a `sources` entry, a `/blob/` link with a full hash on both sides, to the same repo, file and anchor, with the entry's other fields unchanged (see [Which OKF spec okf-tools follows](spec-pin.md)). Whether the file says the same there is left to the person who re-pins it.
+      - **Rejected:** counting it, which would send each record that cites the spec back for sign-off at every new pin, against what [#387] settled.
+      - **Rejected:** passing only the spec's own repo and file, since okf-tools ships to repos whose pinned documents it can't know.
+    - **Rejected before, until [#490]:** comparing the frontmatter at all, since "re-stamping and signing off change it themselves, and a key-by-key list of what counts as content would drift from the spec". The keys those commands write are the exempt list, and listing what's exempt, rather than what counts, is what keeps it from drifting.
+    - **Rejected:** a short list of keys that count, such as `title`, `description` and `sources`, which misses `type`, the computation fields and any key the spec adds.
+    - **Rejected:** exempting `x-` keys too, which would hide a change to one such as `x-acme-owner` that the person signed off.
+    - **Rejected:** a list of keys to ignore in each repo's config, which no one has asked for, and which can be added later without breaking anyone.
+    - **Rejected:** comparing the frontmatter's text, which would count quotes, order and layout.
+    - A source's `usage_count` and `last_modified`, and `usage_window`, count, so a job that refreshes them on a signed-off record must re-stamp it.
+  - **Where files went is read as one change, from the base to the working tree**, as of [#490], beside what `T007` and `T008` read, so a footnote or a `sources` entry that follows its file passes whatever the history's shape, such as on the merge commit GitHub makes for a pull request, or on a branch that merged `main` in[^branch-moves]. Before, `T006` failed there the rename fix `okf format` writes.
+    - It's read only for a record whose content changed, so any other costs no git call. When git can't read it, `T006` still fails, and says to check first whether the change is only a path that follows its file.
+    - `T007` and `T008` still follow no rename in a history with a merge, since they place each commit against a re-stamp.
+    - **Known limitation:** a rename that landed on the base before the branch began, and that the record follows only now, still counts in a history with a merge. `T008` fails the pull request that renames a cited file, so the base rarely holds one.
   - Whether `generated.at` changed isn't what it checks: a re-stamp to a time before the sign-off, or a removed or unreadable `generated.at`, leaves the old sign-off current, and that's still an error.
   - The body is everything after the frontmatter, its line breaks compared as LF.
   - A sign-off made on the branch came after the change, so it covers it.
-  - **The base is the record the sign-off came from, wherever it was**, as of [#434], since OKF v0.3 says `verified` "records who or what confirmed the content" (§5.2), which a path doesn't change[^okf-spec]. The record's own copy at its path on the base settles it when its body is the same, trivial edits aside. Otherwise the base is searched for each Markdown file with the same sign-off, the same `by` at the same `at`: found by its time with one `git grep`, read in one `git cat-file --batch`, and confirmed by its frontmatter[^record-bases]. One counts when its content left its path on the branch: no file is there now, or one with another body, or, as of [#390], one with none of its sign-offs, such as the stub `okf mv --stub` leaves for a record with no body, whose own body is empty too, signed off since or not. Among those and the record's own copy, one with the same body covers the record; with none, `T006` compares with the first, its own before the others.
+  - **The base is the record the sign-off came from, wherever it was**, as of [#434], since OKF v0.3 says `verified` "records who or what confirmed the content" (§5.2), which a path doesn't change[^okf-spec]. The record's own copy at its path on the base settles it when its body is the same, trivial edits aside, and, as of [#490], so is every frontmatter key that counts. Otherwise the base is searched for each Markdown file with the same sign-off, the same `by` at the same `at`: found by its time with one `git grep`, read in one `git cat-file --batch`, and confirmed by its frontmatter[^record-bases]. One counts when its content left its path on the branch: no file is there now, or one with another body or other counted keys, or, as of [#390], one with none of its sign-offs, such as the stub `okf mv --stub` leaves for a record with no body, whose own body is empty too, signed off since or not. Among those and the record's own copy, one with the same body and counted keys covers the record; with none, `T006` compares with one with the same body, and otherwise with the first, its own before the others.
     - So a record moved and edited fails, by `okf mv` or `git mv`, in one commit or two, committed or not, cut down to a line, moved with its bundle's folder, or with a new record or a stub at its old path; a plain move passes, and so do two records signed off together and swapped, which each failed before.
     - **One still at its path doesn't count**, since a shared sign-off doesn't make two records one: one `okf verify` signs many at one time, and §5.2 calls `at` only "a timestamp", so it may be a date alone[^okf-spec]. Counting it let a record edited to the body of another signed off with it pass, and failed a new record whose sign-off another's matched, such as one batch split across two pull requests.
     - Two limits follow. A record copied from one still at its path, keeping its sign-off, and then edited passes, as it did before. And a new record whose sign-off matches that of a record the branch also moved, edited or signed off again is compared with it, so it fails, which it didn't before, until it's re-stamped and signed off again.
@@ -226,7 +273,6 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** letting a record's own copy decide whenever it holds the sign-off. New records would still be compared with unrelated ones, and two records signed off together and swapped would each fail.
     - **Rejected:** git's rename pairing from the merge base, at 1% similarity. It found the issue's moves, but git pairs no rename for a record cut down to a line, or one whose old path holds a new file, sees none outside the bundles' folders, so not a renamed bundle folder, and pairs nothing past `diff.renameLimit`; a wrong pair, as in a chain of moves, hands a record another's base.
     - **Rejected:** that pairing hardened, with copies found, the whole repo diffed, no rename limit and each file read by its blob. A record cut down to a line still has no pair, and two records signed off together and swapped still each fail.
-  - **Rejected:** comparing the frontmatter too. Re-stamping and signing off change it themselves, and a key-by-key list of what counts as content would drift from the spec.
   - **A trivial edit isn't a change**, as of [#387]: OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`"[^okf-spec], so a sign-off still covers the body after one. Each body is normalized, and the two compared exactly, by `isTrivialEdit`[^trivial-edit]:
     - link repair: each inline link's or image's target, as `listTargets` finds the ones `okf mv` and `okf migrate` rewrite, each link reference definition that starts a block, its target on its line or the next and its title, on its target's line or the next, kept as text, and the brackets around link text, so a link added around text already there, as `okf format` links an issue, is trivial too;
     - formatting: emphasis delimiters, apart from one alone between spaces or inside a word, backslash escapes and hard breaks, bullet markers, blockquote markers, setext headings read as `#` ones, thematic breaks and table rules read alike, and the spaces around a table's pipes;
@@ -251,12 +297,11 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - **Known limitation:** a link reference definition after a `>` or a list marker, or indented four or more columns, as inside a list item whose content starts there, such as `-   Item` at `tabWidth: 4`, isn't read as one, by `W115` and `okf mv` alike, so neither checks nor rewrites its target.
     - Anything else counts: a word, a heading's level, an ordered list's numbers, a footnote that doesn't only follow its source, a second footnote reference right after a first, a link's title, a definition's title and an autolink's URL, which shows as text.
     - **A footnote that only follows its source is link repair too**, as of 2026-12-15, as [#436] asked: OKF v0.3 §5.1 calls the label "the join key into `sources`"[^okf-spec], so one that follows the code to the entry that cites it now repairs that join. Each such edit is undone, then the two bodies compared as above, so anything else still counts.[^footnote-follow]
-      - It follows a source only where `T007` and `T008`, below, already say the code is the same: to the path git renamed the file to, or to a module a split moved its declarations to.
+      - It follows a source only where `T007` and `T008`, below, already say the code is the same, or, as of [#490], where the branch read as one change does, above: to the path git renamed the file to, or to a module a split moved its declarations to.
       - A claim's label may become the new entry's only when every claim that used the old label moves with it. Nothing says which claim of a shared label rests on the code that moved, so moving one of them counts.
       - A definition may change only in the path it names whole, as `okf format` rewrites a `title` (see [What okf check --fix fixes, and how it writes](fixes.md)). One added for the new label must be the old label's, with only that path rewritten. The old one may then go, as it may when the new label already had that same definition, so none of its words leave a signed-off record unnoticed.
       - **Known limitation:** a definition that names a file at the repo's root alone, such as `LICENSE`, can't follow a rename, since its name could be a word of prose.
-      - **Known limitation:** it needs the history `T007` reads, so it counts as before in a history with a merge, and while a split, or a module's rename with its imports changed, is uncommitted.
-      - **Known limitation:** renames are read from the last re-stamp or sign-off, so when the base branch already followed one with no re-stamp, a definition that follows a second rename still counts, as tried on 2026-12-15.
+      - **Known limitation:** a split, or a module's rename with its imports changed, is followed only once it's committed, so it counts until then.
       - **Rejected:** any `sources` id, as a link pointed at any file passes. A claim could then move to a source that never held its code, under a sign-off that read another.
       - **Rejected:** a new definition that repeats its entry's `title`, though 294 of the 354 in this repo's two bundles did on 2026-12-15, code spans and a final period aside. The words would be new to the sign-off, and a pull request's diff would be the only place a person saw them.
       - **Rejected:** ignoring definitions, since a consumer doesn't "parse the footnote text" (§5.1)[^okf-spec]. A person reads it, and some hold claims of their own.
@@ -518,10 +563,23 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#436] — a footnote that follows its source through a split or a rename, read by `T006` as link repair.
 - [#445] — a commit to a cited file signed off again under an uncommitted edit.
 - [#437] — `okf status` listing as `renew` what `okf verify` signs off again.
+- [#490] — `T006` judging the frontmatter as it does the body, following files in a history with a merge, and `T001` naming the keys that changed.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
+[^branch-moves]: `src/branch-moves.ts`, where the files a changed record names went on the branch.
+
 [^cited-sources]: `src/cited-sources.ts`, the paths a record's sources cite.
+
+[^content-keys]: `src/content-keys.ts`, which frontmatter keys say something else in two versions of a record.
+
+[^content-values]: `src/content-values.ts`, a record's frontmatter as the values it says.
+
+[^moved-records]: `src/moved-records.ts`, which records a changed record names moved with a change.
+
+[^trust-events]: `src/trust-events.ts`, the sign-offs, change time and body the trust rules read.
+
+[^unstamped-change]: `src/unstamped-change.ts`, `T006`, and the keys it names.
 
 [^code-layout]: `src/code-layout.ts`, whether two versions of a module differ only in layout.
 
@@ -659,3 +717,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#451]: https://github.com/jjloneman/okf-tools/issues/451
 [#456]: https://github.com/jjloneman/okf-tools/pull/456
 [#457]: https://github.com/jjloneman/okf-tools/issues/457
+[#490]: https://github.com/jjloneman/okf-tools/issues/490

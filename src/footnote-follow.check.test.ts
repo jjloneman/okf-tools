@@ -166,7 +166,7 @@ describe("T006 and a footnote that follows its source", () => {
     expect(readFindings()).toContain("T006 kb/a.md");
   });
 
-  test("fails a label that follows a split across a merge", () => {
+  test("keeps a sign-off through a label that follows a split across a merge", () => {
     // Given - a split on a branch whose history has a merge
     splitModule();
     commitOnBranch("split a");
@@ -187,8 +187,9 @@ describe("T006 and a footnote that follows its source", () => {
 
     commitOnBranch("follow the split");
 
-    // Then - no one commit says where the code was, so it counts
-    expect(readFindings()).toContain("T006 kb/a.md");
+    // Then - the branch as a whole says where the code went, so only the
+    // commits T007 can't place are noted
+    expect(readFindings()).toStrictEqual(["T007 kb/a.md", "T007 kb/a.md"]);
   });
 
   test("keeps a sign-off when its record swaps paths with another", () => {

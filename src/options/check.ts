@@ -75,10 +75,11 @@ track, records, index.md and log.md alike. Each finding names its file,
 line, severity, and rule. It writes nothing unless --fix. In GitHub
 Actions, text findings also print as annotations on the files.
 
-A record whose body changed since the base branch is an error while a
-sign-off from before the change still counts, as when generated.at wasn't
-re-stamped. A draft is a notice, or as \`okf.drafts\` in package.json says:
-allow, warn, or block.
+A record whose body or frontmatter changed since the base branch is an
+error while a sign-off from before the change still counts, as when
+generated.at wasn't re-stamped. Formatting, link repair, tags, stale_after
+and the order of keys or sources don't count as a change. A draft is a
+notice, or as \`okf.drafts\` in package.json says: allow, warn, or block.
 
 The house rules, such as sorted tags or an index that matches its records,
 run only as \`okf.rules\` in package.json turns each on: warn or error.

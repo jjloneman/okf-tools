@@ -50,7 +50,7 @@ import {
   readParsed,
   withConcept,
 } from "./spec-readers.ts";
-import { readChangedAt } from "./trust-rules.ts";
+import { readChangedAt } from "./trust-events.ts";
 
 /**
  * What `T007` says to do, after what changed, which `okf verify` leaves out
