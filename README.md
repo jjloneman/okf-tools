@@ -267,11 +267,12 @@ pnpm exec okf init --check --no-git-config
 - **It writes the agent rules to `AGENTS.md`**, between `<!-- okf:start -->` and `<!-- okf:end -->` lines, creating the file when there's none (see [Agents](#-agents) for the text).
   - A file with no block gets it at the end.
   - A file with one gets it refreshed in place.
+    - One that differs only in whitespace is current, so a formatter such as Prettier can rewrap it.
   - Nothing outside the markers changes.
   - `--copilot` writes it to `.github/copilot-instructions.md` too.
     - A file that already holds the block is always refreshed.
   - A marker missing its pair, repeated, or out of order is refused, and nothing is written.
-- **It writes the okf skills to `.claude/skills/<name>/SKILL.md`** (see [Skills](#-skills)), whole, rewriting a skill an earlier `okf init` wrote.
+- **It writes the okf skills to `.claude/skills/<name>/SKILL.md`** (see [Skills](#-skills)), whole, rewriting a skill an earlier `okf init` wrote, unless it differs only in whitespace.
   - A `SKILL.md` there that it didn't write is refused, and nothing is written.
 - **It writes `.gitattributes` lines that hand each bundle's records to [the merge driver](#-merge-driver)**, `<bundle>/**/*.md merge=okf`, between `# okf:start` and `# okf:end` lines, as it writes the agent block.
   - Every Markdown file in the bundle is named, at any depth, its `index.md` included, which the driver merges as git would.
@@ -1560,57 +1561,40 @@ pnpm okf format --changed
   - the owner edits a record with the agent until it meets their bar;
   - then asks the agent to verify it, which it does with `--yes`.
 
-`okf init` writes these rules into `AGENTS.md`, between its markers, and refreshes them when run again:
+`okf init` writes this block into `AGENTS.md`, between its markers, and refreshes it when run again:
 
 ```md
-<!-- Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh this block, and keep the repo's own rules outside it. -->
+<!-- Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh
+this block, and keep the repo's own rules outside it. -->
 
 ## OKF records
 
-The Markdown files in the bundles that `okf.bundles` lists in `package.json` are [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) records. okf-tools follows OKF v0.3; `okf migrate` moves a v0.1 or v0.2 bundle to it.
+The Markdown files in the folders that `okf.bundles` in `package.json` lists are
+Open Knowledge Format records, whose sign-offs okf-tools tracks.
 
-- **Start a new record with `okf new <record> --type <type> --by <producer>/<version>`**, such as `--by claude-code/2.1.316`, which writes it as `status: draft` with `generated` stamped from the clock, and lists it in its index; then write its body.
-- **List in `sources` each repo file or folder a record was written from**, with `resource` relative to the record's folder, such as `../../src/git.ts`, and footnote each claim it rests on with a footnote whose label is the source's `id`, such as `[^git]`, so `okf check` notes when a cited file changes after the record was written or signed off.
-  - Cite files, or a folder only when the record covers all of it, and leave out a file nearly every change touches, such as `package.json`, which would flag the record on every release.
-- **When you edit a record, other than an edit that changes only its `tags`, the order of its `sources`, the order of its top-level keys, a path in one of its `sources` entries, in the `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, one of its `sources` entries added, or repointed in the `resource` and `title`, that follows a split which only moved declarations, to the modules that took them, a trivial edit to it (formatting, whitespace, or link repair), or several of these, re-stamp it with `okf touch <record>... --by <producer>/<version> --draft`**, which sets `generated` from the clock and a `stable` one back to `status: draft`, keeping its `verified` entry, so it shows as changed until it's signed off again.
-  - A reorder of `sources` keeps `generated` and `status`, since a footnote cites its source by `id`, so the order changes no claim. Adding, removing, or editing an entry is re-stamped as usual, other than to follow a rename or a split, as below.
-  - A reorder of the top-level keys, such as `okf format` makes under the `key-order` house rule, keeps them too, since a key means the same wherever it sits.
-  - A path in `sources` that follows its file's rename with no change keeps them too, since the file says what it said, and so does one that follows a JavaScript or TypeScript module moved with no change but its layout and where its imports come from; `okf format` writes it when `okf check` reports `T008` with the new path, in the entry's `resource` and wherever its `title` or its footnote's definition names the old path whole, and when `T008` says to cite it by hand, change only that path, in all three. A rename with any other change is re-stamped as usual.
-  - An entry in `sources` that follows a module split keeps them too, whether you add it or repoint one, when the split only moved declarations: cite the module that took the code a claim rests on, which `T007` and `T008` name. Once `okf check` no longer notes the record's modules, it cites only code it was checked against. Its footnote may follow it: move every claim that uses the old label to the new one, with the old label's definition, and change only the path in a definition, never its other words. Any other edit to a footnote is still re-stamped, and so is an entry for any other change.
-  - A trivial edit keeps them too, as OKF v0.3 §5.2 says: formatting or whitespace, such as a re-wrap, a link or path field repaired to follow a file that moved, or a link added around text already there, such as `okf format` adds for an issue. `okf check` fails any other change to a signed-off body that isn't re-stamped.
-  - Never type `generated.at` by hand; a wrong time makes a record look changed, or not.
-- **When only a file a record cites changed, don't re-stamp the record**, since its text didn't change. Check it still holds against the file.
-  - If it does, leave it, and tell the person it needs signing off again: `okf check` notes it as `T007`, and `okf verify` signs it off again.
-  - If it no longer does, edit it and re-stamp it, as above.
-- **Never add or change a `verified` entry yourself.** Signing a record off is the person's call.
-- **Verify only when the person asks you to**, with `okf verify --yes <record>...`, naming the files they approved.
-  - Pass `--changed` instead only when they asked for every changed record.
-  - Never verify a record as a side effect of drafting or editing it.
-- **Give each record 5 to 10 specific tags**, so a search finds it by any term a reader would type:
-  - its topic, and the area of the repo it covers;
-  - the tools and products it names;
-  - the task or problem it's about;
-  - the words someone searching for it would type, common synonyms included.
-- **Reuse the bundle's tags first.** List them with `okf tags`, which reads every layout, rather than `grep`, and add a new tag only when none fits.
-  - Prefer specific tags to broad ones: a tag most of the bundle's records carry helps no search.
-  - Never add a near-duplicate of a tag the bundle has, such as its plural or another spelling.
-- **Write `tags` as a block list**, one `- tag` per line, sorted, in kebab-case, even where upstream's examples show a one-line `[a, b]` list, which okf-tools reads as the same tags.
-- **A change to `tags` alone keeps `generated` and `status`**, so a signed-off record stays signed off: don't run `okf touch` for it.
-  - Any other change in the same edit, to the body or another field, `title` and `description` included, is re-stamped as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, or a `sources` entry added, or repointed in its `resource` and `title`, that follows a split which only moved declarations, to the modules that took them, or a trivial edit (formatting, whitespace, or link repair).
-  - Run `okf index` after it, which syncs each tag index.
-- **Where `okf.rules` in `package.json` turns on a tag rule, it wins over these:**
-  - `tags-count`'s `min` and `max` replace 5 to 10;
-  - `tags-layout` with `flow` means a one-line `[a, b]` list;
-  - `tags-vocabulary` allows only the tags it lists, so ask the person before adding one to it.
-
-Run `okf guide` through the repo's package manager, such as `pnpm exec okf guide`, for every okf-tools command and when you may run each, printed from the installed version.
+- **Run `okf guide` before you add, edit, move or verify a record**, through the
+  repo's package manager, such as `pnpm exec okf guide`. It prints the full
+  rules for the installed version, such as which edits need no re-stamp.
+- **Start a record with `okf new`**, and re-stamp one you edit, its frontmatter
+  included, with `okf touch`. Never type `generated` by hand.
+- **When only a file a record cites changed, don't re-stamp it.** If the record
+  still holds, tell the person it needs signing off again.
+- **Never add or change a `verified` entry yourself.** Run `okf verify --yes`
+  only when the person asks, naming the records they approved, and never as a
+  side effect of an edit.
+- **Run `okf check` after editing records**, and fix the errors it reports in
+  them before you hand back.
+- **This repo's own rules on a record's `status` and `tags` win** over the
+  guide's.
 ```
 
-- **`okf guide` prints the same rules, then each command and when an agent may run it, from the version installed in the repo**, so an agent reads guidance that matches its commands.
+- **The block is short because agents load `AGENTS.md` on every task**: it holds the rules an agent must not miss, and points at `okf guide` for the rest.
+- **`okf guide` prints the rules in full, such as which edits need no re-stamp and how to choose tags, then each command and when an agent may run it, from the version installed in the repo**, so an agent reads guidance that matches its commands.
   - It prints Markdown with no `[okf]` prefix, reads nothing, and exits `0`, or `1` when given any argument but `--help`.
 
 - **The agent signs as the person** (the configured `okf.verifiedBy`), since the approval is theirs.
 - **A repo that wants a stricter rule can say so** in its own agent instructions, outside the block.
+  - The block says the repo's own rules on a record's `status` and `tags` win over the guide's.
 
 ### 🧩 Skills
 
@@ -1629,7 +1613,7 @@ Run `okf guide` through the repo's package manager, such as `pnpm exec okf guide
   - It also says to cite in `sources` the repo files a record was written from, so `okf check` warns when one changes.
   - Where okf-generate records a `human:<id>` verification when the person confirms the content, okf-tools leaves every sign-off to `okf verify`.
 - **`okf guide` lists each skill** and when to load it.
-- **A skill is rewritten whole on every `okf init`**, so to change one:
+- **`okf init` rewrites a changed skill whole**, so to change one:
   - copy it to a folder with another name;
   - set its `name` to match;
   - and delete its `Written by` line.
@@ -1721,7 +1705,7 @@ The full reasoning is in [How a record's tags are laid out](docs/decisions/tags-
 - **Give each record 5 to 10 specific tags**: its topic and area, the tools it names, the problem it's about, and the words a searcher would type, synonyms included.
   - Reuse a tag `okf tags` lists before adding one.
   - Prefer specific tags: one on most records helps no search.
-  - The agent block, `okf guide`, and the `okf-record` skill all print the same tag rules.
+  - `okf guide` and the `okf-record` skill print the same tag rules.
 - **A change to `tags` alone keeps `generated` and `status`**, so retagging a signed-off record leaves it signed off.
   - Tags help a reader find a record; they don't change what it says.
   - Any other change in the same edit, `title` and `description` included, is re-stamped with `okf touch` as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, or a `sources` entry added, or repointed in its `resource` and `title`, that follows a split which only moved declarations, to the modules that took them, or a trivial edit (formatting, whitespace, or link repair).

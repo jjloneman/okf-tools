@@ -9,7 +9,7 @@
  *   indented code block is never taken for one.
  */
 
-import { RECORD_RULES, RECORDS_INTRO } from "./guide.ts";
+import { isSameButWhitespace } from "./whitespace.ts";
 
 /** Where a file's block is, or why the file has none that can be rewritten. */
 export type BlockSearch =
@@ -112,20 +112,39 @@ const HTML_COMMENT_START = "<!--";
 /**
  * The lines between the markers, with `\n` line breaks.
  *
- * - The intro and the rules come from `guide.ts`, which `okf guide` prints
- *   too, and the README's Agents section quotes the block, with a test
- *   keeping the two the same, so the rules are written once.
+ * - It's short, since agents load the file that holds it on every task: the
+ *   rules that must reach an agent that never runs `okf guide`, and a pointer
+ *   to the guide for the rest. A test caps its size.
  *
- * - Prettier leaves them as they are, so a formatted repo still passes
- *   `okf init --check`.
+ * - The README's Agents section quotes it, with a test keeping the two the
+ *   same.
+ *
+ * - It's wrapped at 80 columns, where Prettier leaves it as it is.
  */
 export const AGENT_BLOCK: string = [
-  "<!-- Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh this block, and keep the repo's own rules outside it. -->",
+  "<!-- Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh",
+  "this block, and keep the repo's own rules outside it. -->",
+  "",
   "## OKF records",
-  RECORDS_INTRO,
-  RECORD_RULES,
-  "Run `okf guide` through the repo's package manager, such as `pnpm exec okf guide`, for every okf-tools command and when you may run each, printed from the installed version.",
-].join("\n\n");
+  "",
+  "The Markdown files in the folders that `okf.bundles` in `package.json` lists are",
+  "Open Knowledge Format records, whose sign-offs okf-tools tracks.",
+  "",
+  "- **Run `okf guide` before you add, edit, move or verify a record**, through the",
+  "  repo's package manager, such as `pnpm exec okf guide`. It prints the full",
+  "  rules for the installed version, such as which edits need no re-stamp.",
+  "- **Start a record with `okf new`**, and re-stamp one you edit, its frontmatter",
+  "  included, with `okf touch`. Never type `generated` by hand.",
+  "- **When only a file a record cites changed, don't re-stamp it.** If the record",
+  "  still holds, tell the person it needs signing off again.",
+  "- **Never add or change a `verified` entry yourself.** Run `okf verify --yes`",
+  "  only when the person asks, naming the records they approved, and never as a",
+  "  side effect of an edit.",
+  "- **Run `okf check` after editing records**, and fix the errors it reports in",
+  "  them before you hand back.",
+  "- **This repo's own rules on a record's `status` and `tags` win** over the",
+  "  guide's.",
+].join("\n");
 
 /** The whole block, markers included, with `\n` line breaks. */
 const FULL_BLOCK = `${BLOCK_START}\n${AGENT_BLOCK}\n\n${BLOCK_END}`;
@@ -226,8 +245,25 @@ export function findMarkedBlock(params: {
   return { end: end.end, kind: "found", start: start.start };
 }
 
-/** Write the agent block into a file's text, as `writeMarkedBlock` does. */
+/**
+ * Write the agent block into a file's text, as `writeMarkedBlock` does.
+ *
+ * - A block that differs only in whitespace is kept as it is, so a repo whose
+ *   formatter rewraps it never has the two undo each other.
+ */
 export function writeBlock(text: string): BlockUpdate {
+  const search = findBlock(text);
+
+  if (
+    search.kind === "found" &&
+    isSameButWhitespace({
+      left: text.slice(search.start, search.end),
+      right: FULL_BLOCK,
+    })
+  ) {
+    return { isOk: true, text };
+  }
+
   return writeMarkedBlock({
     block: FULL_BLOCK,
     endMarker: BLOCK_END,

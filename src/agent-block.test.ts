@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { format, type Options } from "prettier";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -9,6 +10,13 @@ import {
   findMarkedBlock,
   writeBlock,
 } from "./agent-block.ts";
+import { GUIDE } from "./guide.ts";
+
+/**
+ * The most bytes the block may add to a repo's `AGENTS.md`, markers included:
+ * 1.5 KiB, so it takes little of the 32 KiB at which Codex stops reading.
+ */
+const MAX_BLOCK_BYTES = 1536;
 
 /** The block as `writeBlock` writes it, with `\n` line breaks. */
 const BLOCK = `${BLOCK_START}\n${AGENT_BLOCK}\n\n${BLOCK_END}`;
@@ -241,6 +249,25 @@ describe("writeBlock", () => {
     expect(writeBlock(text)).toStrictEqual({ isOk: true, text });
   });
 
+  test.each([
+    {
+      description: "on one line per paragraph or bullet",
+      rewrap: (block: string) => block.replaceAll(/(?<=\S)\n {2}(?=\S)/gu, " "),
+    },
+    {
+      description: "with CRLF line breaks in an LF file",
+      rewrap: (block: string) => block.replaceAll("\n", "\r\n"),
+    },
+  ])("leaves a current block wrapped $description", ({ rewrap }) => {
+    // Given - a file whose block differs only in whitespace
+    const rewrapped = rewrap(BLOCK);
+    expect(rewrapped).not.toBe(BLOCK);
+    const text = `# Agents\n\n${rewrapped}\n\n## Rules\n`;
+
+    // When/Then - the same text back
+    expect(writeBlock(text)).toStrictEqual({ isOk: true, text });
+  });
+
   test("refuses malformed markers", () => {
     // Given - a start marker with no end
     const text = `# Agents\n${BLOCK_START}\n`;
@@ -265,7 +292,51 @@ describe("AGENT_BLOCK", () => {
       readme.slice(readme.indexOf("## 🧭 Agents"))
     )?.groups?.body;
 
-    // When/Then - the same text, so the rules are written once
+    // When/Then - the same text, so the README shows what okf init writes
     expect(quote).toBe(AGENT_BLOCK);
+  });
+
+  test("stays small, since agents load it on every task", () => {
+    // Given/When/Then - the whole block, markers included, under its cap
+    expect(Buffer.byteLength(BLOCK)).toBeLessThanOrEqual(MAX_BLOCK_BYTES);
+  });
+
+  test.each<Options>([{ proseWrap: "always" }, { proseWrap: "preserve" }])(
+    "is left as it is by Prettier with $proseWrap",
+    async (options) => {
+      // Given - an AGENTS.md okf init wrote the block to
+      const text = `# Agents\n\n${BLOCK}\n`;
+
+      // When - formatting it at Prettier's default 80 columns
+      const formatted = await format(text, { ...options, parser: "markdown" });
+
+      // Then - nothing changes
+      expect(formatted).toBe(text);
+    }
+  );
+
+  test("names only commands the guide says when to run", () => {
+    // Given - each command the block names
+    const commands = new Set(
+      [...AGENT_BLOCK.matchAll(/`(?:pnpm exec )?(?<name>okf [a-z-]+)/gu)].map(
+        (match) => match.groups?.name ?? ""
+      )
+    );
+
+    // When/Then - each has a line of its own in the guide
+    expect(commands).toContain("okf verify");
+
+    for (const command of commands) {
+      expect(GUIDE).toContain(`- **\`${command}`);
+    }
+  });
+
+  test("holds the rule against an unasked sign-off itself", () => {
+    // Given/When/Then - an agent may never run the guide it points at
+    expect(AGENT_BLOCK).toContain(
+      "**Never add or change a `verified` entry yourself.**"
+    );
+
+    expect(AGENT_BLOCK).toContain("only when the person asks");
   });
 });

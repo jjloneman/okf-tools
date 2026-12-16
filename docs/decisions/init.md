@@ -24,9 +24,6 @@ sources:
   - id: gitattributes
     resource: ../../src/gitattributes.ts
     title: src/gitattributes.ts, the okf lines okf init keeps in .gitattributes
-  - id: guide
-    resource: ../../src/guide.ts
-    title: src/guide.ts, the okf guide text and record rules
   - id: init
     resource: ../../src/init.ts
     title: src/init.ts, the okf init command
@@ -54,15 +51,14 @@ sources:
   - id: options-init
     resource: ../../src/options/init.ts
     title: src/options/init.ts, okf init's flags and usage
-  - id: tag-rules
-    resource: ../../src/tag-rules.ts
-    title: src/tag-rules.ts, how an agent chooses a record's tags
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:54:16Z" }
+generated: { by: "okf-tools/0.7.0", at: "2026-12-16T00:33:48Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T00:12:53Z" }
+x-okf-restamp-reason: a merge combined two versions, so no sign-off covers the merged text
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
@@ -138,10 +134,13 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; when a workflow caller it checks isn't current, as [How okf init writes the workflow callers](workflow-callers.md) says; or when the clone's git config doesn't turn the driver on. A part `okf.skip` lists isn't checked. It doesn't check the `okf` config, though it reads `okf.bundles` and `okf.skip`. `--check` takes no `--bundle`, `--by`, `--sign-off-environment` or `--skip`.
   - For `.gitattributes`, that's a missing file, no okf lines, stale ones, malformed markers, or a line naming another driver for the same records; it reads `okf.bundles` to know the lines, and fails when there are none.
   - **A clone missing only the git config fails too**, naming each setting unset or out of date, the owner's call on #198: that clone merges the records as text. `--no-git-config` skips the git config, since a CI clone never has it, and `--git-config-only` checks only it.
-- **The block's text is one constant, `AGENT_BLOCK`,** which the README's Agents section quotes, and a test keeps the two the same, so the rules are written once.
-  - Its intro and rules come from `src/guide.ts`[^guide], which `okf guide` prints too, and it ends with a line pointing at `okf guide` for the commands (#50); see [What `okf guide` prints](guide.md).
-  - It names only commands that exist: `okf tags` (#53) is how its tag rules list the bundles' tags, and `okf init` then brings every repo up to date.
-  - It ends with the tag rules from `src/tag-rules.ts`[^tag-rules] (#66), which the okf-record skill quotes too: 5 to 10 specific tags that reuse the bundle's own, a block list per [How a record's tags are laid out](tags-layout.md), no re-stamp for a change to `tags` alone, and the repo's tag house rules winning where `okf.rules` turns one on.
+- **The block's text is one constant, `AGENT_BLOCK`,** which the README's Agents section quotes, and a test keeps the two the same.
+  - **As of 2026-12-15, it's a short text of its own that points at `okf guide`** ([#476]), where until then it held the guide's record rules and tag rules in full; see [What `okf guide` prints](guide.md) for what it keeps and why.
+  - It names only commands that exist, and a test checks that the guide has a line for each.
+- **As of 2026-12-15, a block that differs only in spaces, tabs and line breaks counts as current** ([#476]), for `okf init`, which leaves it as it is, and for `--check`. Until then, a repo whose Prettier wraps Markdown had the two undo each other: each format made the block out of date, and each `okf init` made it unformatted.[^agent-block]
+  - It's also wrapped at 80 columns, where a test checks Prettier leaves it alone with `proseWrap` as `always` and as `preserve`.
+  - The skills are compared the same way (see [Which skills okf-tools ships](skills.md)). The `.gitattributes` lines and the workflow callers are still compared as written, since whitespace matters in both.
+  - **Rejected:** only wrapping the block at 80 columns, which fails at any other width.
 
 ## Why
 
@@ -155,8 +154,8 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #50][#50], which added `okf guide`
 - [Issue #51][#51], which added the skills
 - [Issue #53][#53], which added `okf tags`
-- [Issue #65][#65], which added the tags rules to the block's plan
-- [Issue #66][#66], which added the tag rules the block ends with
+- [Issue #65][#65], which added the tag rules to the block's plan
+- [Issue #66][#66], which added the tag rules the block held until [#476]
 - [Issue #198][#198], where `okf init` came to set the merge driver up
 - [Issue #200][#200], which split `src/options.ts` by command
 - [Issue #208][#208], where `okf init` came to write the dashboard's caller under `--dashboard`
@@ -164,6 +163,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #374][#374], where `okf init` came to write the workflow callers
 - [Issue #474][#474], where `okf init` came to name a missing root `index.md`
 - [Issue #475][#475], where a repo came to leave parts out with `okf.skip`
+- [Issue #476][#476], which cut the block down and compared it with whitespace collapsed
 - [How okf init writes the workflow callers](workflow-callers.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
@@ -179,13 +179,9 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 
 [^gitattributes]: `src/gitattributes.ts`, the okf lines `okf init` keeps in `.gitattributes`.
 
-[^guide]: `src/guide.ts`, the `okf guide` text and record rules.
-
 [^init-merge]: `src/init-merge.ts`, which checks or sets the lines and the clone's git config.
 
 [^merge-config]: `src/merge-config.ts`, the git config that turns the driver on, and the command it runs.
-
-[^tag-rules]: `src/tag-rules.ts`, how an agent chooses a record's tags.
 
 [^options-init]: `src/options/init.ts`, okf init's flags and usage.
 
@@ -212,3 +208,4 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#374]: https://github.com/jjloneman/okf-tools/issues/374
 [#474]: https://github.com/jjloneman/okf-tools/issues/474
 [#475]: https://github.com/jjloneman/okf-tools/issues/475
+[#476]: https://github.com/jjloneman/okf-tools/issues/476

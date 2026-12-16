@@ -15,6 +15,7 @@ import {
   RESTAMP_EXCEPTIONS,
 } from "./restamp-exceptions.ts";
 import { TAG_RULES } from "./tag-rules.ts";
+import { isSameButWhitespace } from "./whitespace.ts";
 
 /** A skill `okf init` installs, as the `SKILL.md` it writes. */
 export type Skill = {
@@ -334,6 +335,9 @@ export const SKILLS: readonly Skill[] = [
 /**
  * Judge an installed `SKILL.md` against the text `okf init` writes.
  *
+ * - A copy that differs only in whitespace is current, such as one Prettier
+ *   rewrapped or a CRLF checkout.
+ *
  * - A file without the marker line is someone else's, such as a skill of
  *   their own that shares the name, so it's never overwritten.
  *
@@ -360,8 +364,7 @@ export function judgeSkill(params: {
     return "missing";
   }
 
-  // A CRLF checkout of the same text is current, as git normalizes it back.
-  if (installed.replaceAll("\r\n", "\n") === skill.text) {
+  if (isSameButWhitespace({ left: installed, right: skill.text })) {
     return "current";
   }
 

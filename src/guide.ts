@@ -2,12 +2,9 @@
  * The guidance for agents that `okf guide` prints, from the installed
  * version, so it never goes stale in a repo.
  *
- * - The intro and the record rules are shared with the agent block in
- *   `agent-block.ts`, and so with the README's Agents section, which quotes
- *   the block; the rules are written once.
- *
- * - The commands, and when an agent may run each, are only here: the block
- *   and `okf verify --help` point at `okf guide` for them.
+ * - It prints the rules in full, the tag rules from `tag-rules.ts` included.
+ *   The agent block in `agent-block.ts` is a short text of its own, and it
+ *   and `okf verify --help` point at `okf guide` for the rest.
  */
 
 import type { Output } from "./output.ts";
@@ -19,8 +16,8 @@ import { OWNED_RESTAMP_EXCEPTIONS } from "./restamp-exceptions.ts";
 import { SKILLS } from "./skills.ts";
 import { TAG_RULES } from "./tag-rules.ts";
 
-/** What the records are, the paragraph that opens the block and the guide. */
-export const RECORDS_INTRO =
+/** What the records are, the paragraph that opens the guide. */
+const RECORDS_INTRO =
   "The Markdown files in the bundles that `okf.bundles` lists in `package.json` are [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) records. okf-tools follows OKF v0.3; `okf migrate` moves a v0.1 or v0.2 bundle to it.";
 
 /** How an agent writes, edits, and verifies records, as Markdown bullets. */
@@ -81,9 +78,7 @@ const COMMAND_RULES = `- **\`okf status\`** lists every record's trust state, an
 /**
  * The whole guide `okf guide` prints, as Markdown with `\n` line breaks.
  *
- * - It's the shared rules, then the commands, then the skills `okf init`
- *   installs, so an agent reading the repo's block learns nothing here that
- *   contradicts it.
+ * - It's the rules, then the commands, then the skills `okf init` installs.
  */
 export const GUIDE: string = [
   "# OKF records",
