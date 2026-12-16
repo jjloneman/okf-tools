@@ -1,6 +1,17 @@
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
-/** The test config: what runs, its pool and timeout, and the coverage gate. */
+/**
+ * How long a test may run, and each of its setup and teardown steps, in
+ * milliseconds: three times the slowest test measured under two coverage runs
+ * at once.
+ *
+ * - The slowest was `src/repo.test.ts`'s byte-reading property, at 6.8 seconds,
+ *   in no `*.property.test.ts` file, so the limit is global (see
+ *   docs/decisions/tooling.md).
+ */
+const TIMEOUT_MS = 20_000;
+
+/** The test config: what runs, its pool and timeouts, and the coverage gate. */
 const CONFIG: ViteUserConfig = defineConfig({
   test: {
     /*
@@ -24,6 +35,15 @@ const CONFIG: ViteUserConfig = defineConfig({
       thresholds: { 100: true },
     },
     environment: "node",
+
+    /*
+     * The same limit as a test's, in place of vitest's 10 seconds, which a slow
+     * CI runner crossed (#484).
+     *
+     * - `useTestRepo` makes a git repo in a `beforeEach`, so a slow machine
+     *   slows the setup steps too.
+     */
+    hookTimeout: TIMEOUT_MS,
     include: ["{scripts,src}/**/*.test.ts"],
 
     /*
@@ -36,16 +56,11 @@ const CONFIG: ViteUserConfig = defineConfig({
     pool: "forks",
 
     /*
-     * Three times the slowest test measured under two coverage runs at once,
-     * in place of vitest's 5 seconds, which a fast-check property crossed.
-     *
-     * - The slowest was `src/repo.test.ts`'s byte-reading property, at 6.8
-     *   seconds, in no `*.property.test.ts` file, so the timeout is global
-     *   (see docs/decisions/tooling.md).
+     * In place of vitest's 5 seconds, which a fast-check property crossed.
      *
      * - The linear-time tests alone turn it off, with `LINEAR_TIME_OPTIONS`.
      */
-    testTimeout: 20_000,
+    testTimeout: TIMEOUT_MS,
   },
 });
 
