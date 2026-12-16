@@ -96,7 +96,7 @@ Each is a command that checks or writes a bundle, the space okf-tools works in.
 - **Read:** validates 0.2 and 0.3 trees against its rules, inventories their trust and lifecycle totals, explains a rule offline, and scaffolds a repo, a record, or type schemas.
   - Its GitHub Action annotates files on a pull request and can fail on errors, warnings or never.
   - It has no sign-off command and writes no `verified`.
-- **Differently:** okf-tools signs records off and gates a pull request on whether each sign-off still covers the body (`T006`), where okforest reports trust totals but has no gate that fails a pull request whose body outgrew a sign-off.
+- **Differently:** okf-tools signs records off and gates a pull request on whether each sign-off still covers the record (`T006`), where okforest reports trust totals but has no gate that fails a pull request whose records outgrew a sign-off.
 
 ### W4G1/okf (Rust)
 
@@ -157,7 +157,7 @@ okf.md's other entries, by its own sections, read only from the directory's own 
 From the above:
 
 - **Sign-off:** of the tools read, only okfit has a command that writes `verified` besides okf-tools, and it binds the sign-off to a digest under a key of its own; signed-okf signs a whole bundle with a key instead, outside the records.
-- **Pull request gate:** okforest's Action gates a pull request on its rules, and okfit warns on a body that drifted from its digest; only okf-tools fails a pull request whose body changed under a sign-off that still counts.
+- **Pull request gate:** okforest's Action gates a pull request on its rules, and okfit warns on a body that drifted from its digest; only okf-tools fails a pull request that changes a record's body or frontmatter under a sign-off that still counts.
 - **Writes:** okf-tools writes only spec fields and one `x-okf-` extension key, which its merge driver writes; okfit and okf-schema add keys or normalize frontmatter.
 - **Spec:** okfit, okforest, W4G1/okf and okf-tools follow v0.3; okflint and okf-schema don't say, and the rest follow v0.1 or v0.2.
 - **Reach:** okf-tools ties OKPH for the fewest npm downloads here, and has no stars.

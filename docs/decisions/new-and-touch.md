@@ -92,8 +92,8 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
   - `--help` names both forms, as of 2026-12-15 ([#474]): `<producer>/<version>` for a tool or an agent, and `human:<id>` for a person, since §7 says producers "MUST use `human:` for content that a person wrote or confirmed"[^okf-spec].[^options-touch]
 - **The agent rules point at both commands** in place of telling an agent to stamp `generated` itself.
 - **A change to `tags` alone isn't re-stamped:** the agent rules and the `okf-record` skill say to skip `okf touch` for it, keeping `generated` and `status`, so a signed-off record stays signed off.
-  - Any other change in the same edit, to the body or another field, is re-stamped as before, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change, or an entry that follows a module split.
-  - `title` and `description` aren't exempt, since they summarize what the record says.
+  - Any other change in the same edit, to the body or another field, is re-stamped as before, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change, an entry that follows a module split, a re-pinned GitHub permalink, or `stale_after`.
+  - `title` and `description` aren't exempt, since they summarize what the record says; as of [#490], `okf check`'s `T006` fails a change to either that isn't re-stamped.
   - In a tag audit, the record skill proposes every retag in one table first, so the person sees each change before it's written; a retag made in other work is shown only in its diff.
   - **Rejected:** re-stamping every edit, tags included, which sent each retagged record back for sign-off, so a bundle-wide tag audit queued every record it touched.
 - **A change to the order of `sources` alone isn't re-stamped either** (#150, #155): the agent rules and the `okf-record` skill name it beside `tags`, alone or with a `tags` change in the same edit, since a footnote cites its source by `id`, so the order changes no claim. `okf format` sorts `sources` under the `sources-sorted` house rule without re-stamping, per [What okf check --fix fixes, and how it writes](fixes.md).
@@ -111,6 +111,9 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
   - **Rejected:** re-stamping it to say it still holds, as the rules said before [#366]. It sent a signed-off record back to draft with no change to read, and dated a content change that never happened.
 - **A trivial edit isn't re-stamped either** ([#387]): formatting or whitespace, a link or path field repaired to follow the file it names, or a link added around text already there, as `okf mv` and `okf format` make one. OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`", so the agent rules and the `okf-record` skill name it beside the other exceptions, and `okf check`'s `T006` judges it, as [How okf check judges whether a sign-off still holds](trust-rules.md) says, so an agent can check its own call.
   - **Rejected:** re-stamping a link-only edit, as the rules said before [#387], which sent a signed-off record back for sign-off over a link, against §5.2.
+  - **A source's GitHub permalink re-pinned to another commit** is named beside it, as of [#490], when only the commit changes in its `resource`, to the same file and anchor, per [Which OKF spec okf-tools follows](spec-pin.md).
+- **A change to `stale_after` isn't re-stamped either**, as of [#490]: `okf verify --stale-in` writes it without a re-stamp, and it dates the next review rather than says anything, since §5.2 says "Only `stale_after` (§5.5) decides freshness"[^okf-spec].
+- **`T006` passes each exception listed here and fails any other change to a signed-off record**, its body or its frontmatter, as of [#490], per [How okf check judges whether a sign-off still holds](trust-rules.md). A test runs the gate over the list the guidance quotes, so the two can't drift apart.
 
 ## Why
 
@@ -118,7 +121,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - Reusing the editor and the index sync means a scaffolded or re-stamped record reads the same to every other command, and inherits their refusals.
 - Tags help a reader find a record, while a sign-off confirms what the record says against its sources, which a tag can't change.
   - As of 2026-11-25, upstream's okf-generate skill re-stamps `generated.at` only for a change in meaning, and keeps it for a move, which changes how a record is found but not what it says; a retag is the same kind of change.
-  - The CLI needed no change for it: a sign-off is judged by `generated.at`, and `okf check`'s `T006` gate compares only the body, apart from a trivial edit to it.
+  - The CLI needed no change for it: a sign-off is judged by `generated.at`, and `okf check`'s `T006` gate, which as of [#490] compares the frontmatter too, exempts `tags`.
 - A reason in the frontmatter is there before any commit, so `okf check`, a pre-commit hook and the sign-off comment on the pull request, as of [#329], can quote it, and taking it out on sign-off means a reason is only ever read beside the stamp it explains.
 - All-or-nothing writes match `okf verify`'s (see [How okf-verify writes and commits records](writes.md)).
 
@@ -137,6 +140,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [#428], which named the exception for an entry that follows a module split
 - [#436], which let a footnote follow such an entry, or a renamed file's
 - [#474], which stamps an edit later than a sign-off made in the same second, and named `human:<id>` in `--by`'s help
+- [#490], which had `T006` hold these exceptions to the frontmatter, and named the ones for `stale_after` and a re-pinned permalink
 - [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
@@ -181,3 +185,4 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
 [#436]: https://github.com/jjloneman/okf-tools/issues/436
 [#474]: https://github.com/jjloneman/okf-tools/issues/474
+[#490]: https://github.com/jjloneman/okf-tools/issues/490

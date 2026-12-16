@@ -54,7 +54,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
   - The README's Agents section quotes the block, with a test keeping the two the same.
   - **The edits that keep a record's `generated` and `status` are one list too,** in `src/restamp-exceptions.ts`: the record rules and the `okf-record` skill quote it in the grammar each sentence needs, and the tag rules quote every edit in it but `tags`, so a new exception reaches every copy at once (#166).[^restamp-exceptions]
     - **Rejected:** writing the list out in each sentence, with a test pinning each copy, which let one copy go unchanged when an exception was added.
-    - **The builders take only a list with one entry or more,** a non-empty tuple type, so none can build an empty phrase (#183). As of 2026-12-14, the list is built from five parts, `tags`, the reorders, a `sources` path that follows its file's rename ([#242]), a `sources` entry that follows a module split ([#428]), and a trivial edit, formatting, whitespace or link repair, which OKF v0.3 §5.2 says keeps `generated.at` ([#387]), so `tags` stays first and alone, the shape the tag rules' sentence assumes, and that sentence names the reorders as one "a reorder of …" before the rest.[^restamp-exceptions]
+    - **The builders take only a list with one entry or more,** a non-empty tuple type, so none can build an empty phrase (#183). As of 2026-12-16, the list is built from seven parts, `tags`, the reorders, `stale_after` ([#490]), a `sources` path that follows its file's rename ([#242]), a `sources` entry that follows a module split ([#428]), a `sources` permalink re-pinned to another commit ([#490]), and a trivial edit, formatting, whitespace or link repair, which OKF v0.3 §5.2 says keeps `generated.at` ([#387]), so `tags` stays first and alone, the shape the tag rules' sentence assumes, and that sentence names the reorders as one "a reorder of …" before the rest.[^restamp-exceptions]
       - **Rejected:** keeping the list's type as `tags`, then reorders only, which #183 chose. The rename isn't a reorder, so the type changed, as #183 foresaw, and the tag rules' sentence with it.
       - **Rejected:** refusing an empty list when the phrase is built, since the phrases are module constants, so a refusal would fail every command at import rather than the typecheck.
     - **The tag rules write "A change to `tags` alone" by hand,** with a test that the list's first entry is that `tags`, since the sentence is about tags in a text about tags, and building it from the list would read worse without letting the entry change on its own (#183).
@@ -89,6 +89,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 - [#428], which added an entry that follows a module split to them
 - [#469], which added `okf init --list`
 - [#476], which gave the block a short text of its own
+- [#490], which added `stale_after` and a re-pinned permalink to the re-stamp exceptions
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [Who verifies a record](who-verifies.md)
 - [How okf-tools lays out its commands](command-layout.md)
@@ -117,3 +118,4 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
 [#469]: https://github.com/jjloneman/okf-tools/issues/469
 [#476]: https://github.com/jjloneman/okf-tools/issues/476
+[#490]: https://github.com/jjloneman/okf-tools/issues/490

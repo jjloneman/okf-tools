@@ -87,7 +87,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
   - **Last verified**, with its time and who made it;
   - **Marked as changed**, with `generated.at` and `generated.by`, so the two times show the change came after the sign-off;
   - **Reason**, quoting the reason a re-stamp wrote, such as the merge driver's, when there is one;
-  - **Text**, when there's a base copy to compare: changed since the base branch, or unchanged, naming the cited files the branch changed, or saying that only the frontmatter changed.
+  - **Text**, when there's a base copy to compare: changed since the base branch, or unchanged, naming the cited files the branch changed, or saying that only the frontmatter changed; as of [#490], it names each frontmatter key that changed too, as `T006` counts them, set as code, whether the text changed or not.
   - A draft never signed off has no facts, so no block: `T001` gives none for it, nor for one whose sign-off is current, ahead of the clock, or unreadable, which other rules report.
   - It's folded, so the list of rows stays short, and **past the comment's 60,000-character cut, every block is dropped first**, then rows, so a record never loses its row or its hidden line to make room for a block.
   - It was added in [#329], as the owner chose on 2026-12-11, since the annotations can carry neither the links nor the layout.
@@ -148,6 +148,7 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 - [#338] — the comments job declaring its own permissions, for Scorecard's Token-Permissions, and the options weighed, settled on 2026-12-12.
 - [#378] — `--review-file` writing each `T007` with a commit, for the comment's "verify again" rows, and whether the head holds it, after the probe of three ways on 2026-12-13.
 - [PR #398][#398] — the pull request whose merge ref showed the check job's checkout holds the head as its second parent.
+- [#490] — naming the frontmatter keys that changed in the folded block's **Text** line.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) — the JSON report's `schemaVersion`.
 - [How okf-tools scans its own security](security-scanning.md) — Scorecard, whose Token-Permissions check this scores.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) — what `T001` says.
@@ -190,3 +191,4 @@ As of 2026-12-11, from `.github/workflows/okf-check.yml`[^okf-check-yml], `src/r
 [#338]: https://github.com/jjloneman/okf-tools/issues/338
 [#378]: https://github.com/jjloneman/okf-tools/issues/378
 [#398]: https://github.com/jjloneman/okf-tools/pull/398
+[#490]: https://github.com/jjloneman/okf-tools/issues/490

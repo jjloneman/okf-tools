@@ -44,7 +44,7 @@ A CLI can't write a record's prose; an agent can, but it needs to be told how, a
 As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guide.ts`[^guide], and the README:
 
 - **Three skills ship, one constant each in `src/skills.ts`:**
-  - **`okf-record`** is the trust workflow around a record: start it with `okf new`, move it with `okf mv`, re-stamp it with `okf touch --draft` after every edit apart from a change to `tags` alone, to the order of `sources` alone, to the order of the top-level keys alone, to a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, to a `sources` entry that follows a module split ([#428]), or a trivial edit, formatting, whitespace or a link repair, as `okf mv` and `okf format` make ([#387]), never re-stamp it when only a file it cites changed, keep it `status: draft`, write `tags` by the shared rules in `src/tag-rules.ts`[^tag-rules], which `okf guide` prints too, and leave sign-off to `okf verify`.
+  - **`okf-record`** is the trust workflow around a record: start it with `okf new`, move it with `okf mv`, re-stamp it with `okf touch --draft` after every edit apart from a change to `tags` alone, to the order of `sources` alone, to the order of the top-level keys alone, to `stale_after` alone ([#490]), to a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, to a `sources` entry that follows a module split ([#428]), to a `sources` permalink re-pinned to another commit with nothing else in its entry changed ([#490]), or a trivial edit, formatting, whitespace or a link repair, as `okf mv` and `okf format` make ([#387]), never re-stamp it when only a file it cites changed, keep it `status: draft`, write `tags` by the shared rules in `src/tag-rules.ts`[^tag-rules], which `okf guide` prints too, and leave sign-off to `okf verify`.
     - Its tag audit finds records with too few or too many tags, proposes every new list in one table, and writes only the lists the person approves, without re-stamping them (see [How okf new and okf touch stamp generated](new-and-touch.md)).
   - **`okf-review`** reads `okf status --format json` and `okf diff`, and summarizes for the person what changed in meaning in each record since their last sign-off, and what to check; it writes nothing.
   - **`okf-architecture`** creates, updates, or audits a `type: Architecture` record written from the code it lists in `sources`, from a fixed outline, with every claim footnoted to a source. Each version of the record names the commit it was written from, and an update rewrites only the sections whose cited sources changed since that commit; an audit reports one verdict per claim and edits nothing.
@@ -88,6 +88,7 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 - [#428], which added an entry that follows a module split to them
 - [#475], which let a repo skip the skills
 - [#476], which counted a rewrapped skill as current
+- [#490], which added `stale_after` and a re-pinned permalink to the re-stamp exceptions the skill quotes
 
 [^skills]: `src/skills.ts`, the skills `okf init` installs.
 
@@ -106,3 +107,4 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
 [#475]: https://github.com/jjloneman/okf-tools/issues/475
 [#476]: https://github.com/jjloneman/okf-tools/issues/476
+[#490]: https://github.com/jjloneman/okf-tools/issues/490

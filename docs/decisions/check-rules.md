@@ -145,6 +145,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 - **Output:** a line a finding, `path:line: severity code rule: message`, then a summary; `--format json` prints a versioned report; in GitHub Actions, text findings print as workflow annotations too, `info` as a notice, and still as lines, since GitHub shows only so many annotations.
   - Under `--review-file`, each draft's `T001` is also written to that file as JSON, for `okf review-comments` to list in the sign-off comment, and is still annotated and printed as a line, as of [#329], which stopped leaving it out of the annotations when the review threads went; a write that fails fails the run (see [How okf-check.yml shows drafts on a pull request](review-comments.md)).
   - Version 3 added `draft` to `T001`'s finding on a draft signed off before: who signed it off and when, when it was marked as changed and by whom, the recorded reason, and what the branch changed, for the review comment to lay out, as [#203] chose; as of [#329], the sign-off comment lays them out under each draft's row.
+  - Version 5 added `changedKeys` to those facts, the frontmatter keys that changed since the base branch, for the sign-off comment to name ([#490]).
 
 ## Why
 
@@ -178,6 +179,7 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 - [#384] — every rule `validate.py` runs but `I203`: the `sources` rules, every path field, and the Attested Computation rules.
 - [#415] — code read as code inside list items and quotes, so the `Computation` section's count sees a fence there.
 - [#389] — the v0.3 doc audit, which named the near-miss fence and an anchor set twice as the errors §11.1 doesn't count.
+- [#490] — `changedKeys` in `T001`'s `draft` facts, for the sign-off comment.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -227,3 +229,4 @@ As of 2026-11-25, from `src/check-engine.ts`[^check-engine] (since [#407], with 
 [#389]: https://github.com/jjloneman/okf-tools/issues/389
 [#407]: https://github.com/jjloneman/okf-tools/issues/407
 [#415]: https://github.com/jjloneman/okf-tools/issues/415
+[#490]: https://github.com/jjloneman/okf-tools/issues/490
