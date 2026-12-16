@@ -52,7 +52,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps

@@ -27,12 +27,13 @@ sources:
   - id: upstream
     resource: https://github.com/open-knowledge-format/open-knowledge-format
     title: open-knowledge-format/open-knowledge-format
-status: draft
+status: stable
 stale_after: 2027-02-09T22:46:32Z
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T17:37:57Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-09T22:46:32Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:09:31Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
 ---
 
 # Other OKF tools, and what okf-tools does differently

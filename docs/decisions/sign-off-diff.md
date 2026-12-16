@@ -43,7 +43,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:09:39Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
 ---
 
 # What a re-verification shows as changed

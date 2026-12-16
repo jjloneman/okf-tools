@@ -47,11 +47,12 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the T rules, which word T001
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T17:37:57Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
 ---
 
 # How okf-check.yml shows drafts on a pull request
