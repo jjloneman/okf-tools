@@ -57,7 +57,8 @@ describe("run as okf sign-off", () => {
   });
 
   test("reads the dashboard with --dashboard", async () => {
-    // Given - a job with no event
+    // Given - a job with no event, whatever the machine running this sets
+    vi.stubEnv("GITHUB_EVENT_PATH", undefined);
 
     // When - asking for the dashboard's checks
     const code = await runSignOff(["--dashboard"]);
