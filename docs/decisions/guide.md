@@ -25,7 +25,7 @@ sources:
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T01:09:47Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T01:29:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
