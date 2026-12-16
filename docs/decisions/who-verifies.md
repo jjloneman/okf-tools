@@ -27,10 +27,11 @@ sources:
     resource: ../../src/options/verify.ts
     title: src/options/verify.ts, the verify command's flags and usage
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:50:21Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:01:37Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T00:12:53Z" }
 ---
 
 # Who verifies a record
@@ -44,7 +45,7 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts` (since [#222], `src/cli/
 - **Verification is the person's call; how it's recorded is not restricted.**
   - The interactive mode, the default, prompts in a terminal and refuses to start without one on both stdin and stdout.
   - The non-interactive mode (`--yes`) records the same sign-off with no prompts, so an agent or a workflow can run it.
-- **What an agent should do** is guidance, not a check the tool enforces. As of 2026-11-25 it's written once, in `src/guide.ts`[^guide]: `okf guide` prints it, the block `okf init` writes into a repo's `AGENTS.md` holds it, and the README's Agents section quotes that block; `okf verify --help` points at `okf guide` (see [What `okf guide` prints](guide.md)). This repo's AGENTS.md states it for this repo too:
+- **What an agent should do** is guidance, not a check the tool enforces. As of 2026-11-25 it's written in `src/guide.ts`[^guide], which `okf guide` prints and `okf verify --help` points at. The block `okf init` writes into a repo's `AGENTS.md`, which the README's Agents section quotes, holds its core, as of 2026-12-15 in words of its own ([#476]): never add or change `verified`, and verify only when the person asks, naming the records they approved (see [What `okf guide` prints](guide.md)). This repo's AGENTS.md states it for this repo too:
   - don't verify a record unless the person asks; drafting, editing, and regenerating a record never imply a sign-off;
   - name the files the person approved, rather than passing `--changed`, unless they asked for every changed record;
   - sign as the person (the configured `okf.verifiedBy`), since the approval is theirs.
@@ -67,6 +68,7 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts` (since [#222], `src/cli/
 - [#200], which split `src/options.ts` by command
 - [#222], which split `src/cli.ts` by command
 - [#227] — the sign-off from GitHub made in memory and committed through GitHub's API, no longer through `okf verify` itself.
+- [#476], which gave the block `okf init` writes words of its own
 
 [^okf-spec]: OKF v0.3 §5.2's `verified` events, by a person or a process, and §5.3's trust tiers derive from the current `verified` events: unverified, machine-confirmed, or human-reviewed.
 
@@ -82,3 +84,4 @@ As of 2026-11-11, from `src/bin.ts`[^bin], `src/cli.ts` (since [#222], `src/cli/
 [#200]: https://github.com/jjloneman/okf-tools/issues/200
 [#222]: https://github.com/jjloneman/okf-tools/issues/222
 [#227]: https://github.com/jjloneman/okf-tools/issues/227
+[#476]: https://github.com/jjloneman/okf-tools/issues/476

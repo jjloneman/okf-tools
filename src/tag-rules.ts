@@ -1,6 +1,6 @@
 /*
- * How an agent chooses and writes a record's tags, written once for the
- * agent block, `okf guide`, and the okf-record skill.
+ * How an agent chooses and writes a record's tags, written once for
+ * `okf guide` and the okf-record skill.
  *
  * - A tag change alone keeps `generated`, since tags help a reader find a
  *   record and don't change what it says (see

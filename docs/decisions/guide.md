@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "What `okf guide` prints, and where the agent rules are written"
-description: "`okf guide` prints the record rules, each command with when an agent may run it, and the skills `okf init` installs, as unprefixed Markdown from the installed version; the rules are one text in `src/guide.ts`, shared with the `okf init` block and the README, and `okf verify --help` points at the guide."
+description: "`okf guide` prints the record rules, each command with when an agent may run it, and the skills `okf init` installs, as unprefixed Markdown from the installed version; the rules are written in full once, in `src/guide.ts`, and the short `okf init` block, the README and `okf verify --help` point at the guide."
 tags:
   - agents
   - exit-codes
@@ -25,15 +25,16 @@ sources:
     resource: ../../src/restamp-exceptions.ts
     title: src/restamp-exceptions.ts, the edits that keep a record's generated and status
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:01:37Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T00:12:53Z" }
 ---
 
 # What `okf guide` prints, and where the agent rules are written
 
-Guidance copied into a repo goes stale when the package updates, and before `okf guide` the rules for agents were written in three places: the `okf init` block (which the README quotes), the `okf verify --help` text, and this repo's own AGENTS.md. `okf guide` prints the guidance from the installed version, and the copies became one text.
+Guidance copied into a repo goes stale when the package updates, and before `okf guide` the rules for agents were written in three places: the `okf init` block (which the README quotes), the `okf verify --help` text, and this repo's own AGENTS.md. `okf guide` prints the guidance from the installed version, so the rules are written in full only there.
 
 ## Decision
 
@@ -46,15 +47,22 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
   - It ends with each skill `okf init` installs and when to load it, built from the skills' own descriptions (#51); see [Which skills okf-tools ships](skills.md).
 - **The guide prints with no `[okf]` prefix,** like `okf status --format json`, so it reads, and pastes, as the Markdown it is. Its `--help` and usage errors are prefixed like any other line.
   - **Rejected:** prefixing every line, which breaks the Markdown an agent reads.
-- **The intro and the rules are one text, `RECORDS_INTRO` and `RECORD_RULES` in `src/guide.ts`.** The guide prints them, `AGENT_BLOCK` is built from them, and the README's Agents section quotes the block, with tests keeping all three the same.
+- **The rules are written in full once, as `RECORD_RULES` in `src/guide.ts`, which the guide prints.** As of 2026-12-15 ([#476]), `AGENT_BLOCK` is a short text of its own that points at the guide, where until then it was built from the guide's intro and rules.[^agent-block]
+  - The shared text had grown the block to 6,829 bytes, in a file agents load on every task. It took one repo's `AGENTS.md` from 24,281 to 31,110 bytes, close to the 32 KiB at which Codex stops reading.
+  - The README's Agents section quotes the block, with a test keeping the two the same.
   - **The edits that keep a record's `generated` and `status` are one list too,** in `src/restamp-exceptions.ts`: the record rules and the `okf-record` skill quote it in the grammar each sentence needs, and the tag rules quote every edit in it but `tags`, so a new exception reaches every copy at once (#166).[^restamp-exceptions]
     - **Rejected:** writing the list out in each sentence, with a test pinning each copy, which let one copy go unchanged when an exception was added.
     - **The builders take only a list with one entry or more,** a non-empty tuple type, so none can build an empty phrase (#183). As of 2026-12-14, the list is built from five parts, `tags`, the reorders, a `sources` path that follows its file's rename ([#242]), a `sources` entry that follows a module split ([#428]), and a trivial edit, formatting, whitespace or link repair, which OKF v0.3 §5.2 says keeps `generated.at` ([#387]), so `tags` stays first and alone, the shape the tag rules' sentence assumes, and that sentence names the reorders as one "a reorder of …" before the rest.[^restamp-exceptions]
       - **Rejected:** keeping the list's type as `tags`, then reorders only, which #183 chose. The rename isn't a reorder, so the type changed, as #183 foresaw, and the tag rules' sentence with it.
       - **Rejected:** refusing an empty list when the phrase is built, since the phrases are module constants, so a refusal would fail every command at import rather than the typecheck.
     - **The tag rules write "A change to `tags` alone" by hand,** with a test that the list's first entry is that `tags`, since the sentence is about tags in a text about tags, and building it from the list would read worse without letting the entry change on its own (#183).
-  - **The block keeps the rules inline,** and adds one line pointing at `okf guide` for the commands.
-    - The line says to run it through the repo's package manager, such as `pnpm exec okf guide`, since okf-tools is a dev dependency and `okf` may not be on the path.
+  - **The block keeps inline only the rules an agent must not miss:** stamp through `okf new` and `okf touch`, don't re-stamp a record when only a file it cites changed, never add or change `verified`, verify only when asked, and run `okf check` after an edit. Which edits need no re-stamp, how to choose tags, and each command are the guide's.
+    - A test fails when the whole block passes 1,536 bytes, and another when it names a command the guide has no line for.
+    - **Its last line says the repo's own rules on a record's `status` and `tags` win over the guide's,** since the guide always re-stamps with `--draft` and asks for 5 to 10 tags. It names only those two, so no repo rule reads as allowing an unasked sign-off.
+      - **Rejected:** settings for the draft and tag rules, two more settings for what one sentence settles.
+    - **Accepted:** an agent that skips the guide may re-stamp an edit that didn't need it, which costs the person an extra sign-off.
+    - **Rejected:** trimming only the re-stamp exceptions, which leaves about 4 KB.
+    - It says to run `okf guide` through the repo's package manager, such as `pnpm exec okf guide`, since okf-tools is a dev dependency and `okf` may not be on the path.
     - **Rejected:** a block that only says "run `okf guide`", since an agent can skip running it, and the rule against verifying unasked must reach it anyway.
   - **`okf verify --help` points at `okf guide`,** keeping only the short rule an agent needs before `--yes`: run it only when the person asks, naming the files they approved, and pass `--changed` only when they asked for every changed record.
     - **Rejected:** a fourth copy of the rules in the help text.
@@ -63,7 +71,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 ## Why
 
 - Printing from the installed version means an agent reads guidance that matches the commands it has, with no copy to refresh.
-- One text, checked by tests, keeps the block, the README, and the guide from drifting apart, which is what the copies did before.
+- One full text keeps the rules from drifting apart, which is what the copies did before; the block repeats only a few, short, and tests tie it to the README and to the guide's commands.
 
 ## Links
 
@@ -77,6 +85,7 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 - [#242], which added the rename to the re-stamp exceptions
 - [#387], which added a trivial edit to them
 - [#428], which added an entry that follows a module split to them
+- [#476], which gave the block a short text of its own
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [Who verifies a record](who-verifies.md)
 - [How okf-tools lays out its commands](command-layout.md)
@@ -101,3 +110,4 @@ As of 2026-11-25, from `src/guide.ts`[^guide], `src/agent-block.ts`[^agent-block
 [#365]: https://github.com/jjloneman/okf-tools/issues/365
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
+[#476]: https://github.com/jjloneman/okf-tools/issues/476

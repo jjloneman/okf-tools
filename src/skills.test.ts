@@ -158,6 +158,16 @@ describe("judgeSkill", () => {
       installed: RECORD_SKILL.text.replaceAll("\n", "\r\n"),
     },
     {
+      description: "the same text on fewer lines",
+      expected: "current",
+      installed: RECORD_SKILL.text.replaceAll("\n  - ", " - "),
+    },
+    {
+      description: "the same text with a changed word",
+      expected: "stale",
+      installed: RECORD_SKILL.text.replace("okf new", "okf old"),
+    },
+    {
       description: "a file with no marker line",
       expected: "foreign",
       installed: "---\nname: okf-record\n---\n\nOurs.\n",

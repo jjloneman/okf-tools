@@ -1,12 +1,10 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { useConsole } from "#test/cli";
 
-import { AGENT_BLOCK } from "./agent-block.ts";
 import { run } from "./cli.ts";
 import { EXIT_CODES } from "./exit-codes.ts";
-import { GUIDE, RECORD_RULES, RECORDS_INTRO } from "./guide.ts";
+import { GUIDE, RECORD_RULES } from "./guide.ts";
 import { GUIDE_USAGE } from "./options/guide.ts";
 import { OKF_USAGE } from "./options/index.ts";
 import { formatVerifyUsage } from "./options/verify.ts";
@@ -74,13 +72,9 @@ describe("okf guide", () => {
 });
 
 describe("GUIDE", () => {
-  test("holds the same intro and rules as the agent block", () => {
-    // Given/When/Then - one source, so the two can't drift
-    expect(GUIDE).toContain(`${RECORDS_INTRO}\n`);
+  test("holds the record rules in full", () => {
+    // Given/When/Then - the agent block only points here for them
     expect(GUIDE).toContain(`${RECORD_RULES}\n`);
-    expect(AGENT_BLOCK).toContain(`${RECORDS_INTRO}\n`);
-    expect(AGENT_BLOCK).toContain(`${RECORD_RULES}\n`);
-    expect(AGENT_BLOCK).toContain("Run `okf guide`");
   });
 
   test("holds the tag rules the record skill quotes", () => {
@@ -107,22 +101,6 @@ describe("GUIDE", () => {
 
     expect(TAG_RULES).toContain(`apart from ${RESTAMP_OTHER_EDITS}.`);
     expect(GUIDE).toContain(`one that changes ${exception}, in the same`);
-  });
-
-  test("prints the rules the README's Agents section shows", () => {
-    // Given - the README's Agents section
-    const readme = readFileSync(
-      new URL("../README.md", import.meta.url),
-      "utf8"
-    );
-
-    const agents = readme.slice(
-      readme.indexOf("## 🧭 Agents"),
-      readme.indexOf("## 🏷️ Writing tags")
-    );
-
-    // When/Then - the guide's rules are the ones it quotes
-    expect(agents).toContain(RECORD_RULES);
   });
 
   test("names every command okf --help lists", () => {
