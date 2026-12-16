@@ -4,7 +4,8 @@
  *
  * - Edits replace only the characters they change, at the positions the
  *   parser reports, and the result is checked to mean the original without
- *   the signer's entries, and `draft` for `stable`, before it's returned.
+ *   the signer's entries, and `draft` for `stable` or for no status, before
+ *   it's returned.
  *
  * - It takes out only the signer's events that still count, and keeps the
  *   ones older than `generated.at` as the history OKF v0.3 keeps (§5.3).
@@ -15,12 +16,13 @@
  *   `read.ts`, to tell whether another signer's sign-off is still current.
  */
 
-import { type Document, isMap, isScalar, isSeq, type YAMLSeq } from "yaml";
+import { type Document, isMap, isSeq, type YAMLSeq } from "yaml";
 
 import type { RecordVerification } from "./edit.ts";
 import type { Entry } from "./layout-types.ts";
 
 import { isSameActor } from "../actor.ts";
+import { planDraftStatus } from "./draft-status.ts";
 import { type FieldsPlan, parseRecord, removeLines } from "./fields.ts";
 import { readEditableLayout, readEntries } from "./layout.ts";
 import { compareMeaning, findAmbiguity } from "./meaning.ts";
@@ -37,7 +39,6 @@ import {
   ENTRY_KEYS,
   type Frontmatter,
   FRONTMATTER_KEYS,
-  isPlaced,
   isSignersBy,
   parseFrontmatter,
   type Placed,
@@ -46,11 +47,11 @@ import {
   resolveAlias,
   type TextParams,
 } from "./shared.ts";
-import { applyEdits, type TextEdit, writeScalar } from "./text-edit.ts";
+import { applyEdits, type TextEdit } from "./text-edit.ts";
 import { readTime } from "./timestamps.ts";
 import { readTrustTimes } from "./trust-times.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
-import { readString, readTimestamp } from "./values.ts";
+import { readTimestamp } from "./values.ts";
 
 /**
  * What starts the line a block list item's mapping starts on: its `-`, then
@@ -236,21 +237,22 @@ export function readOwnEvents(params: OwnEventsParams): OwnEvent[] {
 
 /**
  * Take the signer's own sign-off out of a record: each of its `verified`
- * events that still counts, and a `stable` status set back to `draft`.
+ * events that still counts, and a `stable` status, or none, set back to
+ * `draft`, as `planDraftStatus` plans.
  *
  * - An event counts when it's current as OKF v0.3 counts one, at or after
  *   `generated.at` (§5.3), or can't be dated, with no `at` or one that can't
  *   be read; older ones stay as history.
  *
- * - A `stable` status stays while another signer's sign-off still holds,
+ * - The status stays as it is while another signer's sign-off still holds,
  *   as `okf verify` would set it again, and as `okf check`'s `T002`
  *   expects.
  *
  * - The whole `verified` field goes when every entry in it is the signer's,
  *   so a record never keeps an empty list.
  *
- * - Another signer's entry is never touched, and a status other than
- *   `stable` is left as it is, as `okf touch --draft` leaves it.
+ * - Another signer's entry is never touched, and any other status is left
+ *   as it is, as `okf touch --draft` leaves it.
  *
  * - A record with no such event of the signer's is refused as `noSignOff`,
  *   so the caller can report it and leave it alone.
@@ -290,9 +292,13 @@ export function revokeRecord(params: RevokeRecordParams): RecordRevocation {
     return refuseLayout({ problem: layout.reason });
   }
 
-  const { verified } = layout.layout;
+  const { map, verified } = layout.layout;
 
-  if (verified.kind === "absent" || verified.kind === "null") {
+  if (
+    map === undefined ||
+    verified.kind === "absent" ||
+    verified.kind === "null"
+  ) {
     return refuseNoSignOff(verifiedBy);
   }
 
@@ -350,12 +356,14 @@ export function revokeRecord(params: RevokeRecordParams): RecordRevocation {
 
   const statusPlan = isSignedOffByOthers({ doc, verifiedBy })
     ? { edits: [], isOk: true as const }
-    : planStatusEdit({ doc, text });
+    : planDraftStatus({ doc, map, text });
 
   if (!statusPlan.isOk) {
     return refuseLayout({ problem: statusPlan.reason });
   }
 
+  // The status comes last: where both start together, `applyEdits` applies
+  // them in this order, so a new status line isn't taken out with `verified`.
   const edited = applyEdits({
     edits: [...verifiedPlan.edits, ...statusPlan.edits],
     text,
@@ -394,7 +402,7 @@ export function revokeRecord(params: RevokeRecordParams): RecordRevocation {
 
 /**
  * Build a parsed copy of the frontmatter as the edits intend it: the
- * signer's entries taken out, and `draft` for `stable` when it was set back.
+ * signer's entries taken out, and `status: draft` when it was set back.
  */
 function buildIntended(params: {
   /** The frontmatter, parsed. @example `parseFrontmatter("status: stable")` */
@@ -424,11 +432,6 @@ function buildIntended(params: {
 
   if (isWholeField || !isSeq(verified)) {
     intended.delete(FRONTMATTER_KEYS.verified);
-
-    // Frontmatter left with no field parses as nothing, not an empty mapping.
-    if (isMap(intended.contents) && intended.contents.items.length === 0) {
-      intended.contents = null;
-    }
   } else {
     verified.items = verified.items.filter(
       (_item, index) => !ownIndexes.has(index)
@@ -483,47 +486,6 @@ function isSignedOffByOthers(params: {
       !isSameActor({ actor: by, other: verifiedBy }) &&
       isHeldSignOff({ at, generatedAt })
   );
-}
-
-/**
- * Plan the edit that sets a `stable` status back to `draft`, keeping its
- * quotes, or none for any other status.
- */
-function planStatusEdit(
-  params: {
-    /**
-     * The frontmatter, parsed.
-     *
-     * @example `parseFrontmatter("status: stable")`
-     */
-    doc: Document;
-  } & TextParams
-): FieldsPlan {
-  const { doc, text } = params;
-  const value: unknown = doc.get(FRONTMATTER_KEYS.status, true);
-
-  if (
-    readString(resolveAlias({ doc, node: value })) !== RECORD_STATUSES.stable
-  ) {
-    return { edits: [], isOk: true };
-  }
-
-  if (
-    !isScalar(value) ||
-    !isPlaced(value) ||
-    value.anchor !== undefined ||
-    value.tag !== undefined
-  ) {
-    return {
-      isOk: false,
-      reason: "`status` has an anchor, an alias or a tag",
-    };
-  }
-
-  return {
-    edits: [writeScalar({ node: value, text, value: RECORD_STATUSES.draft })],
-    isOk: true,
-  };
 }
 
 /**

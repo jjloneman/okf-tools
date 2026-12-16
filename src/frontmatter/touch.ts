@@ -27,6 +27,7 @@ import {
   normalizeActor,
   UNWRITABLE_ACTOR,
 } from "../actor.ts";
+import { DRAFT_LINE, planDraftStatus } from "./draft-status.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { removeField, writeFields } from "./fields.ts";
 import { createEntry, findAmbiguity, writeQuoted } from "./meaning.ts";
@@ -51,7 +52,7 @@ import {
 } from "./text-edit.ts";
 import { isWritableTimestamp } from "./timestamps.ts";
 import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
-import { isEmptyScalar, readString } from "./values.ts";
+import { isEmptyScalar } from "./values.ts";
 
 /** What `touchRecord` needs: the record, who edited it, when, and why. */
 export type TouchRecordParams = {
@@ -80,7 +81,8 @@ export type TouchRecordParams = {
   reason: string | undefined;
 
   /**
-   * Whether to set a `stable` record back to `status: draft`.
+   * Whether to set a `stable` record, or one with no `status`, back to
+   * `status: draft`.
    *
    * @example true
    */
@@ -105,7 +107,7 @@ type TouchPlan =
       edits: TextEdit[];
 
       /**
-       * Whether a `stable` status is set back to `draft`.
+       * Whether the record is set back to `status: draft`.
        *
        * @example true
        */
@@ -142,8 +144,9 @@ type TouchPlan =
  * - Both are written double-quoted, `by` composed (NFC), as `createEntry`
  *   writes a sign-off, whatever quotes they had.
  *
- * - With `shouldDraft`, a `stable` status becomes `draft`; any other status
- *   is left as it is.
+ * - With `shouldDraft`, a `stable` status becomes `draft`, and a record with
+ *   none gains it, as `planDraftStatus` plans; any other status is left as
+ *   it is.
  *
  * - With a `reason`, `x-okf-restamp-reason` is written at the end of the
  *   frontmatter, in place of any; without one, any is taken out, as
@@ -151,8 +154,8 @@ type TouchPlan =
  *
  * - The same refusals as `verifyRecord`'s guard it: no frontmatter, YAML
  *   that isn't valid or whose meaning is ambiguous, a lone carriage return,
- *   a `generated` that isn't a mapping, and an edit that would mean more
- *   than intended.
+ *   a `generated` that isn't a mapping, a draft status it can't write, and
+ *   an edit that would mean more than intended.
  *
  * - Everything outside the edited characters, line endings included, is kept
  *   byte for byte.
@@ -474,9 +477,15 @@ function planTouch(params: {
 
     return {
       edits: [
-        { end: text.length, start: text.length, text: `${field}${lineBreak}` },
+        {
+          end: text.length,
+          start: text.length,
+          text: [...(shouldDraft ? [DRAFT_LINE] : []), field]
+            .map((line) => `${line}${lineBreak}`)
+            .join(""),
+        },
       ],
-      isDrafted: false,
+      isDrafted: shouldDraft,
       isOk: true,
     };
   }
@@ -485,27 +494,17 @@ function planTouch(params: {
     return { isOk: false, reason: "the frontmatter isn't a mapping" };
   }
 
-  const statusPair = findPair({ key: FRONTMATTER_KEYS.status, map });
-  const status = statusPair?.value;
-  const stableStatus =
-    shouldDraft &&
-    isScalar(status) &&
-    isPlaced(status) &&
-    readString(status) === RECORD_STATUSES.stable
-      ? status
-      : undefined;
-  const isDrafted = stableStatus !== undefined;
-  const statusEdits =
-    stableStatus === undefined
-      ? []
-      : [
-          writeScalar({
-            node: stableStatus,
-            text,
-            value: RECORD_STATUSES.draft,
-          }),
-        ];
+  const statusPlan = shouldDraft
+    ? planDraftStatus({ doc, map, text })
+    : { edits: [], isOk: true as const };
 
+  if (!statusPlan.isOk) {
+    return statusPlan;
+  }
+
+  const statusEdits = statusPlan.edits;
+  const isDrafted = statusEdits.length > 0;
+  const statusPair = findPair({ key: FRONTMATTER_KEYS.status, map });
   const generatedPair = findPair({ key: FRONTMATTER_KEYS.generated, map });
   const generated = generatedPair?.value;
 
@@ -514,20 +513,25 @@ function planTouch(params: {
       index:
         statusPair === undefined
           ? readNodeEnd(map)
-          : Math.max(readNodeEnd(statusPair.key), readNodeEnd(status)),
+          : Math.max(
+              readNodeEnd(statusPair.key),
+              readNodeEnd(statusPair.value)
+            ),
       text,
     });
     const lineBreak = readLineBreak({ index: insertAt, text });
     const indent = readIndent({ index: map.range[0], text });
 
+    // The status comes last: where both start together, `applyEdits` applies
+    // them in this order, so its text lands before `generated`'s.
     return {
       edits: [
-        ...statusEdits,
         {
           end: insertAt,
           start: insertAt,
           text: `${lineBreak}${indent}${field}`,
         },
+        ...statusEdits,
       ],
       isDrafted,
       isOk: true,

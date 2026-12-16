@@ -38,7 +38,8 @@ export type TouchOptions = {
   recordPaths: readonly string[];
 
   /**
-   * Whether `--draft` asked to set a `stable` record back to `draft`.
+   * Whether `--draft` asked to set a `stable` record, or one with no
+   * `status`, back to `draft`.
    *
    * @example true
    */
@@ -60,7 +61,8 @@ signs it off again.
 options:
   --by <producer>  who edited it: \`<producer>/<version>\` for a tool or an
                    agent, or \`human:<id>\` for a person
-  --draft          set a \`stable\` record back to \`status: draft\`
+  --draft          set a \`stable\` record, or one with no \`status\`, back
+                   to \`status: draft\`
   --dry-run        print each edit as a diff, and write nothing
   --bundle <dir>   a bundle directory the records are in; repeat for more
                    (default: \`okf.bundles\` in package.json)
