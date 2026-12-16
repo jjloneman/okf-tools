@@ -209,24 +209,14 @@ export function findSigner(params: {
   packageJsonText: string | undefined;
 }): Outcome<string | undefined> {
   const { login, packageJsonText } = params;
-  const block = readOkfBlock(packageJsonText);
+  const read = readSigning(packageJsonText);
 
-  if (!block.isOk) {
-    return block;
-  }
-
-  const signers = block.value?.signers;
-
-  if (signers === undefined) {
-    return { isOk: true, value: undefined };
-  }
-
-  if (!isSignerMap(signers)) {
-    return { isOk: false, reason: BAD_SIGNERS };
+  if (!read.isOk) {
+    return read;
   }
 
   const key = login.toLowerCase();
-  const actor = Object.entries(signers).find(
+  const actor = Object.entries(read.value.signers).find(
     ([listed]) => listed.toLowerCase() === key
   )?.[1];
 
@@ -244,21 +234,11 @@ export function findSigner(params: {
 export function listSigners(
   packageJsonText: string | undefined
 ): Outcome<string[]> {
-  const block = readOkfBlock(packageJsonText);
+  const read = readSigning(packageJsonText);
 
-  if (!block.isOk) {
-    return block;
-  }
-
-  const signers = block.value?.signers;
-
-  if (signers === undefined) {
-    return { isOk: true, value: [] };
-  }
-
-  return isSignerMap(signers)
-    ? { isOk: true, value: Object.keys(signers).sort() }
-    : { isOk: false, reason: BAD_SIGNERS };
+  return read.isOk
+    ? { isOk: true, value: Object.keys(read.value.signers).sort() }
+    : read;
 }
 
 /**
@@ -364,6 +344,30 @@ export function readOkfConfig(
     },
     isOk: true,
   };
+}
+
+/**
+ * Read who signs from a `package.json`'s text, its `okf.signers` checked and
+ * its `okf.verifiedBy` as it is, or why `okf.signers` can't be read.
+ */
+export function readSigning(packageJsonText: string | undefined): Outcome<{
+  /** The map, empty when missing. @example `{ jjloneman: "human:jj" }` */
+  signers: Readonly<Record<string, string>>;
+
+  /** The value, unchecked. @example "human:jjloneman" */
+  verifiedBy: unknown;
+}> {
+  const block = readOkfBlock(packageJsonText);
+
+  if (!block.isOk) {
+    return block;
+  }
+
+  const { signers = {}, verifiedBy } = block.value ?? {};
+
+  return isSignerMap(signers)
+    ? { isOk: true, value: { signers, verifiedBy } }
+    : { isOk: false, reason: BAD_SIGNERS };
 }
 
 /**

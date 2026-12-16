@@ -76,9 +76,9 @@ type DispatchParams = {
 
 /**
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
- * `okf check`, `okf deprecate`, `okf diff`, `okf guide`, `okf hook`,
- * `okf index`, `okf init`, `okf merge-driver`, `okf migrate`, `okf mv`,
- * `okf new`, `okf review-comments`, `okf sign-off`, `okf spec`,
+ * `okf check`, `okf dashboard`, `okf deprecate`, `okf diff`, `okf guide`,
+ * `okf hook`, `okf index`, `okf init`, `okf merge-driver`, `okf migrate`,
+ * `okf mv`, `okf new`, `okf review-comments`, `okf sign-off`, `okf spec`,
  * `okf status`, `okf tags`, `okf touch`, or `okf verify`; `okf --version`
  * prints the installed version.
  *
@@ -177,6 +177,12 @@ async function dispatch(params: DispatchParams): Promise<ExitCode> {
       await import("./cli/review-comments.ts");
 
     return runReviewCommentsCommand({ args: parsed.args, cwd, output });
+  }
+
+  if (parsed.kind === "dashboard") {
+    const { runDashboardCommand } = await import("./cli/dashboard.ts");
+
+    return runDashboardCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "sign-off") {

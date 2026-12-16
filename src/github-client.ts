@@ -3,7 +3,8 @@
  * `@octokit/core`; `github-contents.ts` holds the file reads and the
  * commit, `github-objects.ts` the object IDs at a commit,
  * `github-files.ts` the changed files, `github-comments.ts` the
- * conversation's comments and reaction.
+ * conversation's comments and reaction; `github-issues.ts` is the client
+ * `okf dashboard` keeps its issue with.
  *
  * - Every call returns an `Outcome`: Octokit throws on an error status or
  *   a GraphQL error, and each throw becomes a reason.
@@ -242,6 +243,15 @@ type FileAt = {
   ref: string;
 };
 
+/** Run a call, turning whatever it throws into a reason. */
+export async function attempt<T>(call: () => Promise<T>): Promise<Outcome<T>> {
+  try {
+    return { isOk: true, value: await call() };
+  } catch (error) {
+    return { isOk: false, reason: describeGitHubError(error) };
+  }
+}
+
 /** Build the client for one pull request. */
 export function createGitHubClient(target: GitHubTarget): GitHubClient {
   const { apiUrl, fetch, token } = target;
@@ -277,15 +287,6 @@ export function createGitHubClient(target: GitHubTarget): GitHubClient {
     updatePullComment: ({ body, commentId }) =>
       attempt(() => updatePullComment({ body, commentId, session })),
   };
-}
-
-/** Run a call, turning whatever it throws into a reason. */
-async function attempt<T>(call: () => Promise<T>): Promise<Outcome<T>> {
-  try {
-    return { isOk: true, value: await call() };
-  } catch (error) {
-    return { isOk: false, reason: describeGitHubError(error) };
-  }
 }
 
 /** Post a commit status, on the commit it names. */
