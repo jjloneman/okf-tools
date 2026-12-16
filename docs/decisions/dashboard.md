@@ -36,9 +36,11 @@ sources:
   - id: okf-dashboard-workflow
     resource: ../../.github/workflows/okf-dashboard.yml
     title: .github/workflows/okf-dashboard.yml, the reusable workflow
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T04:41:08Z" }
-verified: { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
 ---
 
 # How okf dashboard lists the records to verify

@@ -37,8 +37,9 @@ sources:
   - id: standing-lines
     resource: ../../src/standing-lines.ts
     title: src/standing-lines.ts, the hidden lines for what waits
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T04:41:08Z" }
+verified: { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
 ---
 
 # How a record is signed off from the dashboard

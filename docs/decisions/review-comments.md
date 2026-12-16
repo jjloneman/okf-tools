@@ -51,7 +51,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:08:44Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
 ---
 
 # How okf-check.yml shows drafts on a pull request

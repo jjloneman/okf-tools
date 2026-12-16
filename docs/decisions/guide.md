@@ -31,7 +31,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
   - { by: "human:jjloneman", at: "2026-12-16T00:12:53Z" }
   - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T01:33:50Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
 ---
 
 # What `okf guide` prints, and where the agent rules are written

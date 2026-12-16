@@ -24,7 +24,7 @@ sources:
 status: deprecated
 superseded_by: /shared-tooling.md
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-11T18:07:47Z" }
-verified: { by: "human:jjloneman", at: "2026-12-15T23:24:21Z" }
+verified: { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
 ---
 
 # Why every PR adds a changeset

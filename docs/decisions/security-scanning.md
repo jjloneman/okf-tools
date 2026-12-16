@@ -51,7 +51,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-15T19:00:37Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
 ---
 
 # How okf-tools scans its own security
