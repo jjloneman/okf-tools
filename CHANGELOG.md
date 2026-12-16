@@ -1,5 +1,19 @@
 # @jjloneman/okf-tools
 
+## 0.7.1
+
+### Patch Changes
+
+- ✨ **dashboard:** Add `okf dashboard`, which keeps one GitHub issue listing every record on the default branch that needs verifying: never verified, changed since, or citing a file that changed since. The reusable `okf-dashboard.yml` workflow runs it on each push, with `contents: read` and `issues: write` and no secret, and `okf init --dashboard` writes its caller. The issue closes once nothing needs verifying and opens again when something does, and `okf dashboard --dry-run` prints its text without writing anything. (5f05d7c)
+- ✨ **dashboard:** Add a box to each record on the dashboard issue, off by default, so a signer can verify a record by checking its box, in a web browser or the GitHub mobile app. Records verified this way wait on one pull request, from the branch `okf-sign-off/dashboard`, which the new `okf sign-off --dashboard` keeps and takes a record off again if it changes before you merge. To turn it on, set `checkbox: true` and `environment` in `okf-dashboard-caller.yml`, then run `okf init`, which adds the trigger and secrets it needs. It uses the same GitHub App as `okf-sign-off.yml`. (66d2613)
+- ✨ **init:** Add `okf init --list`, which lists every part okf-tools offers, whether the repo uses it, and the next step for each one it lacks. It writes nothing and exits `0` whatever it finds, and `--format json` prints it for a program. `npx --yes -p @jjloneman/okf-tools@latest okf init --list` runs it in a repo without okf-tools. A plain `okf init` now ends by saying how many optional parts are off. (7231445)
+- 🔧 **spec:** Name `human:<id>`, for a person, beside `<producer>/<version>` in the `--by` help of `okf new`, `okf touch` and `okf deprecate`, as OKF v0.3 §7 asks for content a person wrote. (2e98b6a)
+- 🔧 **spec:** Give the stub `okf mv --stub` leaves for an `Attested Computation` the type `Reference`, since OKF v0.3 §10.2 requires a `runtime` of an `Attested Computation`, so the bundle still passes `okf check --strict`. Other stubs keep the record's type. A stub an earlier release wrote still fails with `W111` and `W112`: set its `type` to `Reference` by hand. (2e98b6a)
+- 🔧 **spec:** Have `okf init` name each bundle with no root `index.md`, which OKF v0.3 §8.1 asks for, and say how to add one. It writes nothing new, and `okf init --check` passes and fails as before. (2e98b6a)
+- 🔧 **spec:** Stamp an edit later than a sign-off made in the same second: `okf touch` and `okf deprecate` then write `generated.at` with milliseconds, such as `2026-12-15T21:31:33.412Z`, so the record no longer reads as `human-reviewed` for text the person never saw (OKF v0.3 §5.3). A sign-off made after the edit counts at once. Every other stamp is the clock's whole second, as before. (2e98b6a)
+- ✨ **init:** Let a repo leave out the parts of `okf init` it doesn't use. `okf init --skip <part>` takes `agent-block`, `merge-driver` or `skills`, repeated for more than one, and saves the choice as `okf.skip` in `package.json`. Every later `okf init` and `okf init --check` then leaves those parts out and says so, so a repo can keep only the workflow callers and still catch one that's out of date. It deletes nothing, and names each file that still holds a skipped part. (dceaadf)
+- 🔧 **init:** Cut the block `okf init` writes in `AGENTS.md` from 6.8 KB to 1.2 KB, and stop Prettier making it and the skills out of date. The block now holds only the rules an agent must not miss, and points at `okf guide`, which still prints every rule in full. `okf init` and `okf init --check` count a block or a skill that differs only in spaces, tabs and line breaks as current, so a repo can format its Markdown at any width. Every repo's block reads as out of date after this upgrade, so `okf init --check` fails until you run `okf init` again. (6fa4f45)
+
 ## 0.7.0
 
 ### Minor Changes
