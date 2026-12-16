@@ -37,18 +37,10 @@ export type OtherCaller = {
 
 /** A workflow file in the repo, as read. */
 export type WorkflowFile = {
-  /**
-   * The file, from the repo root.
-   *
-   * @example ".github/workflows/ci.yml"
-   */
+  /** The file, from the repo root. @example ".github/workflows/ci.yml" */
   filePath: string;
 
-  /**
-   * The file's text.
-   *
-   * @example `"on: push\njobs: {}\n"`
-   */
+  /** The file's text. @example `"on: push\njobs: {}\n"` */
   text: string;
 };
 

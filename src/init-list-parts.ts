@@ -9,8 +9,8 @@
  *   two never disagree.
  */
 
-import type { OkfSetting } from "./config.ts";
 import type { PartReading } from "./init-list-types.ts";
+import type { OkfSetting } from "./okf-settings.ts";
 
 import { HOUSE_RULE_NAMES } from "./house-rules-config.ts";
 import { HOUSE_PRESETS } from "./house-rules-preset.ts";
@@ -59,18 +59,10 @@ export type PartRow = {
      */
     flags?: readonly string[];
 
-    /**
-     * The `okf` settings in `package.json`.
-     *
-     * @example `["signers"]`
-     */
+    /** The `okf` settings in `package.json`. @example `["signers"]` */
     settings?: readonly OkfSetting[];
 
-    /**
-     * The reusable workflows' file names.
-     *
-     * @example `["okf-sign-off.yml"]`
-     */
+    /** The reusable workflows' file names. @example `["okf-sign-off.yml"]` */
     workflows?: readonly string[];
   };
 
@@ -82,11 +74,7 @@ export type PartRow = {
    */
   isOptional: boolean;
 
-  /**
-   * The part's name in the JSON report.
-   *
-   * @example "claude-hook"
-   */
+  /** The part's name in the JSON report. @example "claude-hook" */
   name: string;
 
   /**
@@ -110,11 +98,7 @@ export type PartRow = {
    */
   skippedAs?: InitPartName;
 
-  /**
-   * The part's title in the text report.
-   *
-   * @example "Claude Code hook"
-   */
+  /** The part's title in the text report. @example "Claude Code hook" */
   title: string;
 };
 
@@ -361,7 +345,8 @@ function readBundleVersion(params: {
  * Judge the house rules: how many are on, and which recommended ones the
  * repo never set.
  *
- * - A rule set to `"off"` is a choice, so it's never counted as a gap.
+ * - A rule set to `"off"` is a choice, so it's never counted as a gap, and a
+ *   repo that set every recommended one off is told nothing more.
  */
 function readHouseRules(facts: RepoFacts): PartReading {
   const { isSet, names, onCount } = facts.houseRules;
@@ -382,7 +367,7 @@ function readHouseRules(facts: RepoFacts): PartReading {
     : {
         detail: `${detail}; ${unset.length} of the ${recommended.length} recommended not set`,
         next: [next],
-        state: "in-use",
+        state: onCount === 0 ? "missing" : "in-use",
       };
 }
 

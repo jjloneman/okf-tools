@@ -22,11 +22,7 @@ export type ListedPart = {
 
 /** How a part stands in the repo, and what to do about it. */
 export type PartReading = {
-  /**
-   * What was found.
-   *
-   * @example "no okf hook in .claude/settings.json"
-   */
+  /** What was found. @example "no okf hook in .claude/settings.json" */
   detail: string;
 
   /**

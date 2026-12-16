@@ -7,11 +7,11 @@ import { parse } from "yaml";
 import { LISTED_CONFIG, readPart } from "#test/list";
 import { useTestRepo } from "#test/repo";
 
-import { OKF_SETTINGS } from "./config.ts";
 import { HOUSE_PRESETS } from "./house-rules-preset.ts";
 import { LISTED_PARTS } from "./init-list-parts.ts";
 import { INIT_PARTS } from "./init-parts.ts";
 import { readPath } from "./json.ts";
+import { OKF_SETTINGS } from "./okf-settings.ts";
 import { INIT_FLAGS } from "./options/init.ts";
 
 /** The current test's scratch repo. */
@@ -392,6 +392,13 @@ describe("the house rules part", () => {
       next: ['add "extends": "recommended" to okf.rules in package.json'],
       rules: { "tags-sorted": "error" },
       state: "in-use",
+    },
+    {
+      description: "one off and none on",
+      detail: "0 of 17 on; 9 of the 10 recommended not set",
+      next: ['add "extends": "recommended" to okf.rules in package.json'],
+      rules: { "tags-sorted": "off" },
+      state: "missing",
     },
     {
       description: "every recommended one turned off on purpose",

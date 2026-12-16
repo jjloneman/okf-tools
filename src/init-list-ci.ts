@@ -39,11 +39,7 @@ export type CiFacts = {
 
 /** A job that calls one of okf-tools' reusable workflows. */
 export type WorkflowCall = {
-  /**
-   * The job's file, from the repo root.
-   *
-   * @example ".github/workflows/ci.yml"
-   */
+  /** The job's file, from the repo root. @example ".github/workflows/ci.yml" */
   filePath: string;
 
   /**
@@ -53,11 +49,7 @@ export type WorkflowCall = {
    */
   inputs: unknown;
 
-  /**
-   * The workflow it calls.
-   *
-   * @example CHECK_WORKFLOW
-   */
+  /** The workflow it calls. @example CHECK_WORKFLOW */
   workflow: ReusableWorkflow;
 };
 

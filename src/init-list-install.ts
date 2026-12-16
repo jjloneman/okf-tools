@@ -43,11 +43,7 @@ export type PackageManager = {
    */
   add: string;
 
-  /**
-   * The command that runs the repo's own okf.
-   *
-   * @example "pnpm exec okf"
-   */
+  /** The command that runs the repo's own okf. @example "pnpm exec okf" */
   okf: string;
 };
 

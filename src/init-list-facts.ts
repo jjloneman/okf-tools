@@ -45,11 +45,7 @@ import { resolveBundleDirs } from "./repo-paths.ts";
 
 /** What a repo's `okf.rules` says of the house rules. */
 export type HouseRuleFacts = {
-  /**
-   * Whether `okf.rules` is there at all.
-   *
-   * @example true
-   */
+  /** Whether `okf.rules` is there at all. @example true */
   isSet: boolean;
 
   /**
@@ -59,11 +55,7 @@ export type HouseRuleFacts = {
    */
   names: readonly string[];
 
-  /**
-   * How many rules it turns on.
-   *
-   * @example 1
-   */
+  /** How many rules it turns on. @example 1 */
   onCount: number;
 };
 
@@ -142,11 +134,7 @@ export type RepoFacts = {
    */
   manifestState: "missing" | "read" | "unreadable";
 
-  /**
-   * The command that runs the repo's okf.
-   *
-   * @example "pnpm exec okf"
-   */
+  /** The command that runs the repo's okf. @example "pnpm exec okf" */
   okf: string;
 
   /** The repo's root, as an absolute path. @example "/repo" */
@@ -155,18 +143,10 @@ export type RepoFacts = {
   /** The running version of okf-tools. @example "0.7.0" */
   running: string;
 
-  /**
-   * The GitHub logins `okf.signers` lists.
-   *
-   * @example `["jjloneman"]`
-   */
+  /** The GitHub logins `okf.signers` lists. @example `["jjloneman"]` */
   signers: readonly string[];
 
-  /**
-   * The parts `okf.skip` leaves out.
-   *
-   * @example `["skills"]`
-   */
+  /** The parts `okf.skip` leaves out. @example `["skills"]` */
   skippedParts: readonly InitPartName[];
 
   /**

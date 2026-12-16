@@ -33,11 +33,7 @@ export type ListSource = {
   /** The `okf` entry that's running. @example "/repo/src/okf-bin.ts" */
   binPath: string;
 
-  /**
-   * Read the running release's stamp.
-   *
-   * @example readReleaseStamp
-   */
+  /** Read the running release's stamp. @example readReleaseStamp */
   readStamp?: () => Outcome<ReleaseStamp>;
 
   /** The repo's root, as an absolute path. @example "/repo" */
