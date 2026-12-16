@@ -33,8 +33,8 @@ sources:
   - id: record-bases
     resource: ../../src/record-bases.ts
     title: src/record-bases.ts, the base record each changed record's sign-off came from
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T05:10:33Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T17:37:57Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T04:13:48Z" }
   - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
