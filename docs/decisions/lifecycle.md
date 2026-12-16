@@ -48,13 +48,14 @@ sources:
   - id: staged-sign-offs
     resource: ../../src/staged-sign-offs.ts
     title: src/staged-sign-offs.ts, the sign-offs git's index still holds
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T19:43:01Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle
