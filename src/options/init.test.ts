@@ -9,6 +9,7 @@ describe("parseInitArgs", () => {
     by: undefined,
     gitConfig: "include",
     isCheck: false,
+    listFormat: undefined,
     shouldWriteClaudeHook: false,
     shouldWriteCopilot: false,
     shouldWriteDashboard: false,
@@ -91,6 +92,16 @@ describe("parseInitArgs", () => {
       description: "--skip, each part once, sorted",
       options: { skippedParts: ["agent-block", "skills"] },
     },
+    {
+      args: ["--list"],
+      description: "--list, as text",
+      options: { listFormat: "text" },
+    },
+    {
+      args: ["--list", "--format", "json"],
+      description: "--list with --format",
+      options: { listFormat: "json" },
+    },
   ])("reads $description", ({ args, options }) => {
     // When - parsing the arguments
     const parsed = parseInitArgs(args);
@@ -100,6 +111,37 @@ describe("parseInitArgs", () => {
       kind: "options",
       options: { ...INIT_DEFAULTS, ...options },
     });
+  });
+
+  test.each([
+    {
+      args: ["--list", "--check"],
+      description: "--list with --check",
+      message: "--list only reports, so it takes no other flag but --format.",
+    },
+    {
+      args: ["--list", "--bundle", "docs/decisions"],
+      description: "--list with a flag that writes",
+      message: "--list only reports, so it takes no other flag but --format.",
+    },
+    {
+      args: ["--format", "json"],
+      description: "--format without --list",
+      message: "--format sets how --list prints, so pass it with --list.",
+    },
+    {
+      args: ["--list", "--format", "yaml"],
+      description: "an unknown format",
+      message: '--format takes json or text, not "yaml".',
+    },
+    {
+      args: ["--list", "docs"],
+      description: "--list with a path",
+      message: "okf init takes no paths, but was given docs.",
+    },
+  ])("refuses $description", ({ args, message }) => {
+    // When/Then - a usage error that says what to pass instead
+    expect(parseInitArgs(args)).toStrictEqual({ kind: "invalid", message });
   });
 
   test("names every part --skip takes in the help", () => {

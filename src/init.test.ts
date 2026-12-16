@@ -14,7 +14,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { useCli } from "#test/cli";
-import { DRIVER, LINES, MERGE_SET } from "#test/init";
+import { DRIVER, LINES, MERGE_SET, OPTIONAL_OFF } from "#test/init";
 import { EMPTY_PACKAGE_JSON, readGitConfig } from "#test/repo";
 
 import { AGENT_BLOCK, BLOCK_END, BLOCK_START } from "./agent-block.ts";
@@ -120,6 +120,7 @@ describe("okf init", () => {
       ...SKILL_PATHS.map((filePath) => `[okf] Created ${filePath}.`),
       "[okf] Created .gitattributes.",
       ...MERGE_SET,
+      OPTIONAL_OFF,
     ]);
 
     for (const { name, text } of SKILLS) {
@@ -208,6 +209,7 @@ describe("okf init", () => {
       "[okf] AGENTS.md's okf block is up to date.",
       ...SKILL_PATHS.map((filePath) => `[okf] ${filePath} is up to date.`),
       ...MERGE_CURRENT,
+      OPTIONAL_OFF,
     ]);
   });
 
@@ -236,6 +238,7 @@ describe("okf init", () => {
       "[okf] Updated AGENTS.md.",
       "[okf] Created .gitattributes.",
       ...MERGE_SET,
+      OPTIONAL_OFF,
     ]);
   });
 

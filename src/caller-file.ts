@@ -44,7 +44,7 @@ export function checkCaller(params: {
   workflow: ReusableWorkflow;
 }): boolean {
   const { caller, output, stamp, workflow } = params;
-  const problem = findCheckProblem({ caller, stamp, workflow });
+  const problem = findCallerProblem({ caller, stamp, workflow });
 
   if (problem === undefined) {
     output.info(`${workflow.callerPath} is up to date.`);
@@ -71,51 +71,13 @@ export function describeRefusal(problem: string | undefined): string {
     : `${problem}; fix it by hand, then run okf init again.`;
 }
 
-/** Whether `okf init` wrote a caller, readable or not. */
-export function isOurs(caller: CallerRead): boolean {
-  return caller.kind === "okf" || caller.kind === "invalid";
-}
-
-/** Join names as a list in prose: `a`, `a and b`, or `a, b, and c`. */
-export function joinNames(names: readonly string[]): string {
-  return NAME_LIST.format(names);
-}
-
-/** Normalize a file's line breaks and byte order mark, for comparing. */
-export function normalize(text: string): string {
-  return text.replace(/^\uFEFF/u, "").replaceAll("\r\n", "\n");
-}
-
-/** Say which inputs a refresh drops, since the release doesn't declare them. */
-export function reportDropped(params: {
-  /** The caller's choices. @example defaultChoices(…) */
-  choices: CallerChoices;
-
-  /** Where the run prints its lines. @example createOutput("okf") */
-  output: Output;
-
-  /** The release. @example `{ commit: "56a6…", version: "0.7.0" }` */
-  stamp: ReleaseStamp;
-
-  /** The workflow the caller calls. @example CHECK_WORKFLOW */
-  workflow: ReusableWorkflow;
-}): void {
-  const { choices, output, stamp, workflow } = params;
-
-  if (choices.dropped.length > 0) {
-    output.info(
-      `Dropped ${formatNames(choices.dropped)} from ${workflow.callerPath}: okf-tools ${stamp.version}'s ${workflow.file} doesn't declare it.`
-    );
-  }
-}
-
 /**
  * Say what keeps a caller from being what a refresh would write.
  *
  * @returns the first problem, after the file's path, or `undefined` when
  *   it's current.
  */
-function findCheckProblem(params: {
+export function findCallerProblem(params: {
   /** The caller as read. @example `{ kind: "absent" }` */
   caller: CallerRead;
 
@@ -167,6 +129,44 @@ function findCheckProblem(params: {
   return normalize(caller.text) === text
     ? undefined
     : "is out of date; run okf init to refresh it.";
+}
+
+/** Whether `okf init` wrote a caller, readable or not. */
+export function isOurs(caller: CallerRead): boolean {
+  return caller.kind === "okf" || caller.kind === "invalid";
+}
+
+/** Join names as a list in prose: `a`, `a and b`, or `a, b, and c`. */
+export function joinNames(names: readonly string[]): string {
+  return NAME_LIST.format(names);
+}
+
+/** Normalize a file's line breaks and byte order mark, for comparing. */
+export function normalize(text: string): string {
+  return text.replace(/^\uFEFF/u, "").replaceAll("\r\n", "\n");
+}
+
+/** Say which inputs a refresh drops, since the release doesn't declare them. */
+export function reportDropped(params: {
+  /** The caller's choices. @example defaultChoices(…) */
+  choices: CallerChoices;
+
+  /** Where the run prints its lines. @example createOutput("okf") */
+  output: Output;
+
+  /** The release. @example `{ commit: "56a6…", version: "0.7.0" }` */
+  stamp: ReleaseStamp;
+
+  /** The workflow the caller calls. @example CHECK_WORKFLOW */
+  workflow: ReusableWorkflow;
+}): void {
+  const { choices, output, stamp, workflow } = params;
+
+  if (choices.dropped.length > 0) {
+    output.info(
+      `Dropped ${formatNames(choices.dropped)} from ${workflow.callerPath}: okf-tools ${stamp.version}'s ${workflow.file} doesn't declare it.`
+    );
+  }
 }
 
 /** List names as code, joined with commas and "and". */

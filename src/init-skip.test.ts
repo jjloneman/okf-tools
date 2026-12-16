@@ -12,7 +12,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { useCli } from "#test/cli";
-import { LINES } from "#test/init";
+import { LINES, OPTIONAL_OFF } from "#test/init";
 import { EMPTY_PACKAGE_JSON, readGitConfig } from "#test/repo";
 import { CHECK_PATH, FAKE_STAMP, SIGN_OFF_PATH } from "#test/workflows";
 
@@ -134,6 +134,7 @@ describe("okf init --skip", () => {
       expect.stringMatching(/No `okf\.verifiedBy` set/u),
       "[okf] Updated package.json.",
       SKIPPED_ALL,
+      OPTIONAL_OFF,
     ]);
 
     expect(repo.git("status", "--porcelain").trim().split("\n")).toHaveLength(

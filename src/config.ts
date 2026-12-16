@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import type { OkfSetting } from "./okf-settings.ts";
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 
@@ -556,7 +557,7 @@ function isStringList(value: unknown): value is string[] {
  */
 function readOkfBlock(
   packageJsonText: string | undefined
-): Outcome<Record<string, unknown> | undefined> {
+): Outcome<Partial<Record<OkfSetting, unknown>> | undefined> {
   if (packageJsonText === undefined) {
     return { isOk: true, value: undefined };
   }

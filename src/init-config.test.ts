@@ -22,6 +22,7 @@ const OPTIONS: InitOptions = {
   by: undefined,
   gitConfig: "skip",
   isCheck: false,
+  listFormat: undefined,
   shouldWriteClaudeHook: false,
   shouldWriteCopilot: false,
   shouldWriteDashboard: false,

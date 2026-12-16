@@ -188,6 +188,42 @@ export function checkCallers(params: {
 }
 
 /**
+ * Say when the check caller offers the sign-off checkbox but the sign-off
+ * caller doesn't answer it, so the box does nothing.
+ *
+ * - When the sign-off caller isn't okf's, a file `okf init` didn't write at
+ *   its path, or any other workflow file that calls `okf-sign-off.yml`,
+ *   counts as answering it, since its inputs are the repo's to keep right.
+ *
+ * @returns the problem, or `undefined` when they agree.
+ */
+export function findUnpairedCheckbox(params: {
+  /** The other workflow files that call a reusable workflow. @example [] */
+  others: readonly OtherCaller[];
+
+  /** Each caller as read from the repo. @example readCallerTargets(…) */
+  targets: CallerTargets;
+}): string | undefined {
+  const { others, targets } = params;
+  const { check, signOff } = targets;
+  const isAnswered =
+    signOff.kind === "okf"
+      ? signOff.choices.inputs.checkbox === true
+      : signOff.kind === "foreign" ||
+        others.some(({ workflow }) => workflow === SIGN_OFF_WORKFLOW);
+
+  if (
+    check.kind !== "okf" ||
+    check.choices.inputs["sign-off-checkbox"] !== true ||
+    isAnswered
+  ) {
+    return undefined;
+  }
+
+  return `${CHECK_WORKFLOW.callerPath} turns sign-off-checkbox on, but no caller of ${SIGN_OFF_WORKFLOW.file} turns checkbox on, so the box does nothing; turn both on, or both off.`;
+}
+
+/**
  * Plan each caller `okf init` writes: those its flags ask for, and those it
  * wrote earlier.
  *
@@ -372,42 +408,6 @@ function findReplaced(params: {
       ({ workflow }) => isDashboard(workflow) === isDashboard(other.workflow)
     )
   );
-}
-
-/**
- * Say when the check caller offers the sign-off checkbox but the sign-off
- * caller doesn't answer it, so the box does nothing.
- *
- * - When the sign-off caller isn't okf's, a file `okf init` didn't write at
- *   its path, or any other workflow file that calls `okf-sign-off.yml`,
- *   counts as answering it, since its inputs are the repo's to keep right.
- *
- * @returns the problem, or `undefined` when they agree.
- */
-function findUnpairedCheckbox(params: {
-  /** The other workflow files that call a reusable workflow. @example [] */
-  others: readonly OtherCaller[];
-
-  /** Each caller as read from the repo. @example readCallerTargets(…) */
-  targets: CallerTargets;
-}): string | undefined {
-  const { others, targets } = params;
-  const { check, signOff } = targets;
-  const isAnswered =
-    signOff.kind === "okf"
-      ? signOff.choices.inputs.checkbox === true
-      : signOff.kind === "foreign" ||
-        others.some(({ workflow }) => workflow === SIGN_OFF_WORKFLOW);
-
-  if (
-    check.kind !== "okf" ||
-    check.choices.inputs["sign-off-checkbox"] !== true ||
-    isAnswered
-  ) {
-    return undefined;
-  }
-
-  return `${CHECK_WORKFLOW.callerPath} turns sign-off-checkbox on, but no caller of ${SIGN_OFF_WORKFLOW.file} turns checkbox on, so the box does nothing; turn both on, or both off.`;
 }
 
 /**
