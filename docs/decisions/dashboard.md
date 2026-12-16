@@ -37,7 +37,7 @@ sources:
     resource: ../../.github/workflows/okf-dashboard.yml
     title: .github/workflows/okf-dashboard.yml, the reusable workflow
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:54:16Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:36:52Z" }
 ---
 
 # How okf dashboard lists the records to verify
