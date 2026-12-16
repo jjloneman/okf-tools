@@ -24,6 +24,7 @@ const OPTIONS: InitOptions = {
   isCheck: false,
   shouldWriteClaudeHook: false,
   shouldWriteCopilot: false,
+  shouldWriteDashboard: false,
   shouldWriteWorkflows: false,
   signOffEnvironment: undefined,
   skippedParts: [],

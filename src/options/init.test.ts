@@ -11,6 +11,7 @@ describe("parseInitArgs", () => {
     isCheck: false,
     shouldWriteClaudeHook: false,
     shouldWriteCopilot: false,
+    shouldWriteDashboard: false,
     shouldWriteWorkflows: false,
     signOffEnvironment: undefined,
     skippedParts: [],
@@ -56,6 +57,16 @@ describe("parseInitArgs", () => {
       args: ["--check", "--git-config-only"],
       description: "--check with --git-config-only",
       options: { gitConfig: "only", isCheck: true },
+    },
+    {
+      args: ["--dashboard"],
+      description: "--dashboard, which implies no other caller",
+      options: { shouldWriteDashboard: true },
+    },
+    {
+      args: ["--check", "--dashboard"],
+      description: "--check with --dashboard",
+      options: { isCheck: true, shouldWriteDashboard: true },
     },
     {
       args: ["--workflows"],
@@ -110,7 +121,7 @@ describe("parseInitArgs", () => {
   const command = String.raw`^--git-config-only sets only`;
   const scope = String.raw` this clone's git config,`;
   const refused = String.raw` so it takes no --bundle,`;
-  const others = String.raw` --by, --claude-hook, --copilot,`;
+  const others = String.raw` --by, --claude-hook, --copilot, --dashboard,`;
   const workflowFlags = String.raw` --workflows, --sign-off-environment,`;
   const skipFlag = String.raw` or --skip\.$`;
 
@@ -123,11 +134,12 @@ describe("parseInitArgs", () => {
   const checkCommand = String.raw`^--check writes nothing,`;
   const checkRefused = String.raw` so it takes no --bundle, --by,`;
   const checkFlag = String.raw` --sign-off-environment, or --skip;`;
-  const checkHint = String.raw` pass --workflows to check the callers\.$`;
+  const checkPass = String.raw` pass --workflows or --dashboard`;
+  const checkHint = String.raw` to check the callers\.$`;
 
   /** The refusal of a writing flag beside `--check`. */
   const checkRefusal = new RegExp(
-    `${checkCommand}${checkRefused}${checkFlag}${checkHint}`,
+    `${checkCommand}${checkRefused}${checkFlag}${checkPass}${checkHint}`,
     "u"
   );
 
@@ -199,6 +211,7 @@ describe("parseInitArgs", () => {
       ["--by", "human:x"],
       ["--claude-hook"],
       ["--copilot"],
+      ["--dashboard"],
       ["--workflows"],
       ["--sign-off-environment", "okf-sign-off"],
       ["--skip", "skills"],

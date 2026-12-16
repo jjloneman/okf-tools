@@ -1,0 +1,84 @@
+name: 📋 OKF dashboard
+
+# A reusable workflow: another repo calls it on a push to its default branch
+# to keep one issue listing the records there that need verifying, pinned by
+# commit SHA (see the README's "Listing what needs verifying").
+#
+# - Everything here runs against the caller's checkout: `github.*` is the
+#   caller's context, and `./` would name a file in the caller's repo, so no
+#   step uses this repo's local actions.
+#
+# - Whoever can push to the default branch can change what this runs, so it
+#   holds no secret, only a token that can write issues.
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        default: "lts/*"
+        description: >-
+          The Node version to run okf on, as actions/setup-node reads it.
+        required: false
+        type: string
+      okf-version:
+        default: ""
+        description: >-
+          A version of @jjloneman/okf-tools to run from npm; empty runs the one
+          the repo's own pnpm lockfile installs. It must be a version with
+          `okf dashboard`.
+        required: false
+        type: string
+
+# Nothing by default; the job declares only what it uses, and every caller
+# must grant the same, or GitHub fails the whole run before it starts.
+permissions: {}
+
+jobs:
+  refresh:
+    name: 📋 OKF dashboard
+    # One refresh at a time, so two never both find no issue and open it
+    # twice. It's on the job, so it never holds back another job a later
+    # version adds.
+    concurrency:
+      cancel-in-progress: false
+      group: okf-dashboard-${{ github.repository }}
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-latest
+    steps:
+      # The default branch by name, so a re-run of an old run lists what's
+      # there now; and its full history, which shows whether a file a record
+      # cites changed since the record was verified.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+
+      - if: ${{ inputs.okf-version == '' }}
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          cache: true
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      # No install scripts, since this job holds a token that can write.
+      - if: ${{ inputs.okf-version == '' }}
+        shell: bash
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      # It writes the issue as `github-actions[bot]`, since `okf dashboard`
+      # keeps an issue only while that bot alone ever edited it.
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OKF_VERSION: ${{ inputs.okf-version }}
+        shell: bash
+        run: |
+          if [[ -n "$OKF_VERSION" ]]; then
+            package="@jjloneman/okf-tools@$OKF_VERSION"
+            npm exec --yes --package="$package" -- okf dashboard
+          else
+            pnpm okf dashboard
+          fi

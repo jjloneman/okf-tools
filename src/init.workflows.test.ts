@@ -14,7 +14,13 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { useCli } from "#test/cli";
 import { EMPTY_PACKAGE_JSON } from "#test/repo";
-import { CHECK_PATH, FAKE_STAMP, SIGN_OFF_PATH } from "#test/workflows";
+import {
+  CHECK_PATH,
+  DASHBOARD_PATH,
+  FAKE_STAMP,
+  renderDashboard,
+  SIGN_OFF_PATH,
+} from "#test/workflows";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { CHECK_WORKFLOW } from "./reusable-workflows.ts";
@@ -117,6 +123,24 @@ describe("okf init --workflows", () => {
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
     expect(repo.read("package.json")).toBe(EMPTY_PACKAGE_JSON);
     expect(repo.read(CHECK_PATH)).toBe("name: Mine\n");
+  });
+});
+
+describe("okf init --dashboard", () => {
+  test("writes the dashboard caller alone, which --check then passes", async () => {
+    // Given - a repo with no caller
+
+    // When - initializing with --dashboard, then checking
+    const code = await runInit(["--bundle", "docs/decisions", "--dashboard"]);
+    const checked = await runInit(["--check", "--dashboard"]);
+
+    // Then - the default dashboard caller, current, and no check caller
+    expect([code, checked]).toStrictEqual([EXIT_CODES.ok, EXIT_CODES.ok]);
+    expect(errors).toStrictEqual([]);
+    expect(infos).toContain(`[okf] Created ${DASHBOARD_PATH}.`);
+    expect(infos).toContain(`[okf] ${DASHBOARD_PATH} is up to date.`);
+    expect(repo.read(DASHBOARD_PATH)).toBe(renderDashboard());
+    expect(existsSync(path.join(repo.root, CHECK_PATH))).toBe(false);
   });
 });
 

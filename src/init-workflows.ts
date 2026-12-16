@@ -1,11 +1,12 @@
 /*
  * The half of `okf init` that writes, refreshes and checks the callers of
- * okf-tools' reusable workflows, `okf-check.yml` and `okf-sign-off.yml`,
- * pinned to the installed release's commit.
+ * okf-tools' reusable workflows, `okf-check.yml`, `okf-dashboard.yml` and
+ * `okf-sign-off.yml`, pinned to the installed release's commit.
  *
- * - `--workflows` asks for the check caller, and `--sign-off-environment`
- *   for the sign-off caller too; a caller `okf init` wrote earlier is
- *   refreshed by every run, as `--copilot`'s file is.
+ * - `--workflows` asks for the check caller, `--sign-off-environment` for
+ *   the sign-off caller too, and `--dashboard` for the dashboard's alone; a
+ *   caller `okf init` wrote earlier is refreshed by every run, as
+ *   `--copilot`'s file is.
  *
  * - The release's commit comes from its stamp (`release-stamp.ts`), so a
  *   build with none can't write a caller, and leaves one it wrote as it is.
@@ -15,6 +16,16 @@ import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 
 import {
+  checkCaller,
+  describeRefusal,
+  isOurs,
+  joinNames,
+  normalize,
+  reportDropped,
+} from "./caller-file.ts";
+import { dashboardTriggers } from "./dashboard-caller.ts";
+import { readBaseRef } from "./git.ts";
+import {
   findOtherCallers,
   type OtherCaller,
   reportOtherCallers,
@@ -23,10 +34,9 @@ import { readReleaseStamp, type ReleaseStamp } from "./release-stamp.ts";
 import { readRepoFile } from "./repo-file.ts";
 import {
   CHECK_WORKFLOW,
-  findMissingPermission,
+  DASHBOARD_WORKFLOW,
   type ReusableWorkflow,
   SIGN_OFF_WORKFLOW,
-  workflowPath,
 } from "./reusable-workflows.ts";
 import {
   type CallerChoices,
@@ -46,6 +56,13 @@ export type CallerTargets = {
    * @example `{ kind: "absent" }`
    */
   check: CallerRead;
+
+  /**
+   * The dashboard caller.
+   *
+   * @example `{ kind: "absent" }`
+   */
+  dashboard: CallerRead;
 
   /**
    * The sign-off caller.
@@ -89,6 +106,13 @@ export type WorkflowsAsk = {
   isAsked: boolean;
 
   /**
+   * Whether `--dashboard` asked for the dashboard caller.
+   *
+   * @example true
+   */
+  isDashboardAsked: boolean;
+
+  /**
    * The environment `--sign-off-environment` named, which asks for the
    * sign-off caller too.
    *
@@ -99,12 +123,6 @@ export type WorkflowsAsk = {
 
 /** A caller path `okf init` can't read and leaves alone. */
 const FOREIGN: CallerRead = { kind: "foreign" };
-
-/** Joins names as a list in prose: `a`, `b`, and `c`. */
-const NAME_LIST = new Intl.ListFormat("en-US", {
-  style: "long",
-  type: "conjunction",
-});
 
 /** The check caller's inputs the sign-off caller needs on. */
 const SIGN_OFF_NEEDS = { "review-comments": true, "sign-off-checkbox": true };
@@ -132,33 +150,31 @@ export function checkCallers(params: {
   targets: CallerTargets;
 }): boolean {
   const { ask, output, repoRoot, targets } = params;
-  const { check, signOff } = targets;
+  const { check, dashboard, signOff } = targets;
   const isSignOffOurs = isOurs(signOff);
   const isCheckChecked = ask.isAsked || isOurs(check) || isSignOffOurs;
+  const checked = [
+    ...(isCheckChecked ? [{ caller: check, workflow: CHECK_WORKFLOW }] : []),
+    ...(isSignOffOurs
+      ? [{ caller: signOff, workflow: SIGN_OFF_WORKFLOW }]
+      : []),
+    ...(ask.isDashboardAsked || isOurs(dashboard)
+      ? [{ caller: dashboard, workflow: DASHBOARD_WORKFLOW }]
+      : []),
+  ];
 
-  if (!isCheckChecked) {
+  if (checked.length === 0) {
     return true;
   }
 
   const stamp = (params.readStamp ?? readReleaseStamp)();
-  let isCurrent = checkCaller({
-    caller: check,
-    output,
-    stamp,
-    workflow: CHECK_WORKFLOW,
-  });
+  let isCurrent = true;
 
-  if (isSignOffOurs) {
-    isCurrent =
-      checkCaller({
-        caller: signOff,
-        output,
-        stamp,
-        workflow: SIGN_OFF_WORKFLOW,
-      }) && isCurrent;
+  for (const { caller, workflow } of checked) {
+    isCurrent = checkCaller({ caller, output, stamp, workflow }) && isCurrent;
   }
 
-  const others = findOtherCallers(repoRoot);
+  const others = findReplaced({ repoRoot, written: checked });
   const unpaired = findUnpairedCheckbox({ others, targets });
 
   if (unpaired !== undefined) {
@@ -199,22 +215,23 @@ export function planCallers(params: {
   targets: CallerTargets;
 }): Outcome<CallerWrite[]> {
   const { ask, output, repoRoot, targets } = params;
-  const { check, signOff } = targets;
-  const isFlagged = ask.isAsked || ask.signOffEnvironment !== undefined;
+  const { check, dashboard, signOff } = targets;
   const isSignOffWanted =
     ask.signOffEnvironment !== undefined || isOurs(signOff);
-  const isCheckWanted = isFlagged || isOurs(check) || isSignOffWanted;
-
-  if (!isCheckWanted) {
-    return { isOk: true, value: [] };
-  }
-
+  const isCheckWanted = ask.isAsked || isOurs(check) || isSignOffWanted;
   const wanted = [
-    { caller: check, workflow: CHECK_WORKFLOW },
+    ...(isCheckWanted ? [{ caller: check, workflow: CHECK_WORKFLOW }] : []),
     ...(isSignOffWanted
       ? [{ caller: signOff, workflow: SIGN_OFF_WORKFLOW }]
       : []),
+    ...(ask.isDashboardAsked || isOurs(dashboard)
+      ? [{ caller: dashboard, workflow: DASHBOARD_WORKFLOW }]
+      : []),
   ];
+
+  if (wanted.length === 0) {
+    return { isOk: true, value: [] };
+  }
 
   for (const { caller, workflow } of wanted) {
     if (caller.kind === "foreign" || caller.kind === "invalid") {
@@ -228,25 +245,25 @@ export function planCallers(params: {
   const stamp = (params.readStamp ?? readReleaseStamp)();
 
   if (!stamp.isOk) {
-    if (isFlagged) {
+    if (
+      ask.isAsked ||
+      ask.isDashboardAsked ||
+      ask.signOffEnvironment !== undefined
+    ) {
       return { isOk: false, reason: `${stamp.reason} Nothing was written.` };
     }
 
     output.info(
-      `Left ${wanted.map(({ workflow }) => workflow.callerPath).join(" and ")} as they are: ${stamp.reason}`
+      `Left ${joinNames(wanted.map(({ workflow }) => workflow.callerPath))} as they are: ${stamp.reason}`
     );
 
     return { isOk: true, value: [] };
   }
 
-  const checkChoices = planCheckChoices({ ask, output, targets });
   const writes: CallerWrite[] = [];
 
   for (const { caller, workflow } of wanted) {
-    const choices =
-      workflow === CHECK_WORKFLOW
-        ? checkChoices
-        : planSignOffChoices({ ask, caller });
+    const choices = planChoices({ ask, output, repoRoot, targets, workflow });
 
     reportDropped({ choices, output, stamp: stamp.value, workflow });
 
@@ -263,13 +280,16 @@ export function planCallers(params: {
     }
   }
 
-  reportOtherCallers({ others: findOtherCallers(repoRoot), output });
+  reportOtherCallers({
+    others: findReplaced({ repoRoot, written: wanted }),
+    output,
+  });
 
   return { isOk: true, value: writes };
 }
 
 /**
- * Read both callers from the repo, refusing a path it can't read, as every
+ * Read each caller from the repo, refusing a path it can't read, as every
  * file `okf init` writes is: a symlink to outside it or a broken one, or a
  * folder.
  *
@@ -277,18 +297,22 @@ export function planCallers(params: {
  *   write, which it leaves alone and which answers the checkbox, so a repo
  *   that never asked for the callers runs `okf init` as before: the check
  *   caller is written when the flags ask for it or the sign-off caller is
- *   okf's, and the sign-off caller only when the flags ask.
+ *   okf's, and the other two only when the flags ask.
  */
 export function readCallerTargets(params: {
-  /** Whether `--workflows` asked for the callers. @example true */
-  isAsked: boolean;
+  /** What the flags ask for. @example `{ isAsked: true, … }` */
+  ask: WorkflowsAsk;
 
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<CallerTargets> {
-  const { isAsked, repoRoot } = params;
+  const { ask, repoRoot } = params;
   const checkRead = readRepoFile({
     filePath: CHECK_WORKFLOW.callerPath,
+    repoRoot,
+  });
+  const dashboardRead = readRepoFile({
+    filePath: DASHBOARD_WORKFLOW.callerPath,
     repoRoot,
   });
   const signOffRead = readRepoFile({
@@ -299,126 +323,55 @@ export function readCallerTargets(params: {
     check: checkRead.isOk
       ? readCaller({ text: checkRead.value, workflow: CHECK_WORKFLOW })
       : FOREIGN,
+    dashboard: dashboardRead.isOk
+      ? readCaller({ text: dashboardRead.value, workflow: DASHBOARD_WORKFLOW })
+      : FOREIGN,
     signOff: signOffRead.isOk
       ? readCaller({ text: signOffRead.value, workflow: SIGN_OFF_WORKFLOW })
       : FOREIGN,
   };
 
-  if (!checkRead.isOk && (isAsked || isOurs(targets.signOff))) {
+  if (!checkRead.isOk && (ask.isAsked || isOurs(targets.signOff))) {
     return checkRead;
   }
 
-  if (!signOffRead.isOk && isAsked) {
+  if (!signOffRead.isOk && ask.isAsked) {
     return signOffRead;
+  }
+
+  if (!dashboardRead.isOk && ask.isDashboardAsked) {
+    return dashboardRead;
   }
 
   return { isOk: true, value: targets };
 }
 
 /**
- * Say whether one caller is current, printing why when it isn't.
+ * Find the other workflow files that call a reusable workflow `okf init`
+ * keeps a caller of here, so both would run.
  *
- * @returns whether it's current.
+ * - The check and sign-off callers are one setup, so a file calling either
+ *   counts beside either.
  */
-function checkCaller(params: {
-  /** The caller as read. @example `{ kind: "absent" }` */
-  caller: CallerRead;
+function findReplaced(params: {
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
 
-  /** Where the run prints its lines. @example createOutput("okf") */
-  output: Output;
+  /** The callers `okf init` keeps. @example `[{ workflow: CHECK_WORKFLOW }]` */
+  written: readonly {
+    /** The workflow the caller calls. @example CHECK_WORKFLOW */
+    workflow: ReusableWorkflow;
+  }[];
+}): OtherCaller[] {
+  const { repoRoot, written } = params;
+  const isDashboard = (workflow: ReusableWorkflow): boolean =>
+    workflow === DASHBOARD_WORKFLOW;
 
-  /** The installed stamp, or why there's none. @example readReleaseStamp() */
-  stamp: Outcome<ReleaseStamp>;
-
-  /** The workflow the caller calls. @example CHECK_WORKFLOW */
-  workflow: ReusableWorkflow;
-}): boolean {
-  const { caller, output, stamp, workflow } = params;
-  const problem = findCheckProblem({ caller, stamp, workflow });
-
-  if (problem === undefined) {
-    output.info(`${workflow.callerPath} is up to date.`);
-
-    return true;
-  }
-
-  output.error(`${workflow.callerPath} ${problem}`);
-
-  return false;
-}
-
-/**
- * Say why `okf init` can't write or check a caller it didn't write, or
- * can't read back.
- *
- * @param problem - what keeps `okf init` from reading back a caller it
- *   wrote, or `undefined` for one it didn't write.
- * @returns the reason, after the file's path.
- */
-function describeRefusal(problem: string | undefined): string {
-  return problem === undefined
-    ? "wasn't written by okf init, so it's left alone; move it, then run okf init again to write it."
-    : `${problem}; fix it by hand, then run okf init again.`;
-}
-
-/**
- * Say what keeps a caller from being what a refresh would write.
- *
- * @returns the first problem, after the file's path, or `undefined` when
- *   it's current.
- */
-function findCheckProblem(params: {
-  /** The caller as read. @example `{ kind: "absent" }` */
-  caller: CallerRead;
-
-  /** The installed stamp, or why there's none. @example readReleaseStamp() */
-  stamp: Outcome<ReleaseStamp>;
-
-  /** The workflow the caller calls. @example CHECK_WORKFLOW */
-  workflow: ReusableWorkflow;
-}): string | undefined {
-  const { caller, stamp, workflow } = params;
-
-  if (caller.kind === "absent") {
-    return "doesn't exist; run okf init --workflows to write it.";
-  }
-
-  if (caller.kind !== "okf") {
-    return describeRefusal(
-      caller.kind === "invalid" ? caller.problem : undefined
-    );
-  }
-
-  if (!stamp.isOk) {
-    return `can't be checked: ${stamp.reason}`;
-  }
-
-  const { choices } = caller;
-  const { commit, version } = stamp.value;
-  const pin = `${workflowPath(workflow)}@${commit}`;
-
-  if (choices.uses !== pin) {
-    return `isn't pinned to okf-tools ${version}'s release commit, ${commit}; run okf init to refresh it.`;
-  }
-
-  if (choices.dropped.length > 0) {
-    return `passes ${formatNames(choices.dropped)}, which okf-tools ${version}'s ${workflow.file} doesn't declare, so GitHub fails the run; run okf init to drop it.`;
-  }
-
-  const missing = findMissingPermission({
-    granted: choices.permissions,
-    workflow,
-  });
-
-  if (missing !== undefined) {
-    return `grants less than okf-tools ${version}'s ${workflow.file} needs (${missing}), so GitHub fails the run; run okf init to refresh it.`;
-  }
-
-  const text = renderCaller({ choices, stamp: stamp.value, workflow });
-
-  return normalize(caller.text) === text
-    ? undefined
-    : "is out of date; run okf init to refresh it.";
+  return findOtherCallers(repoRoot).filter((other) =>
+    written.some(
+      ({ workflow }) => isDashboard(workflow) === isDashboard(other.workflow)
+    )
+  );
 }
 
 /**
@@ -455,21 +408,6 @@ function findUnpairedCheckbox(params: {
   }
 
   return `${CHECK_WORKFLOW.callerPath} turns sign-off-checkbox on, but no caller of ${SIGN_OFF_WORKFLOW.file} turns checkbox on, so the box does nothing; turn both on, or both off.`;
-}
-
-/** List names as code, joined with commas and "and". */
-function formatNames(names: readonly string[]): string {
-  return NAME_LIST.format(names.map((name) => `\`${name}\``));
-}
-
-/** Whether `okf init` wrote a caller, readable or not. */
-function isOurs(caller: CallerRead): boolean {
-  return caller.kind === "okf" || caller.kind === "invalid";
-}
-
-/** Normalize a file's line breaks and byte order mark, for comparing. */
-function normalize(text: string): string {
-  return text.replace(/^\uFEFF/u, "").replaceAll("\r\n", "\n");
 }
 
 /**
@@ -513,6 +451,70 @@ function planCheckChoices(params: {
   return { ...choices, inputs: { ...choices.inputs, ...SIGN_OFF_NEEDS } };
 }
 
+/** Plan a caller's choices: what it holds, or what it starts with. */
+function planChoices(params: {
+  /** What the flags ask for. @example `{ isAsked: true, … }` */
+  ask: WorkflowsAsk;
+
+  /** Where the run prints its lines. @example createOutput("okf") */
+  output: Output;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+
+  /** Each caller as read from the repo. @example readCallerTargets(…) */
+  targets: CallerTargets;
+
+  /** The workflow the caller calls. @example CHECK_WORKFLOW */
+  workflow: ReusableWorkflow;
+}): CallerChoices {
+  const { ask, output, repoRoot, targets, workflow } = params;
+
+  if (workflow === CHECK_WORKFLOW) {
+    return planCheckChoices({ ask, output, targets });
+  }
+
+  return workflow === SIGN_OFF_WORKFLOW
+    ? planSignOffChoices({ ask, caller: targets.signOff })
+    : planDashboardChoices({ caller: targets.dashboard, output, repoRoot });
+}
+
+/**
+ * Plan the dashboard caller's choices: what it holds, or the defaults, run
+ * on a push to the branch git names as the remote's default.
+ *
+ * - The branch is read only for a new caller, then kept from the file: a CI
+ *   checkout has no `origin/HEAD`, so `--check` there couldn't tell.
+ */
+function planDashboardChoices(params: {
+  /** The dashboard caller as read. @example `{ kind: "absent" }` */
+  caller: CallerRead;
+
+  /** Where the run prints its lines. @example createOutput("okf") */
+  output: Output;
+
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+}): CallerChoices {
+  const { caller, output, repoRoot } = params;
+
+  if (caller.kind === "okf") {
+    return caller.choices;
+  }
+
+  const branch = readBaseRef(repoRoot).replace(/^origin\//u, "");
+
+  output.info(
+    `The dashboard will update on each push to ${branch}; if that isn't the default branch, change it in ${DASHBOARD_WORKFLOW.callerPath}.`
+  );
+
+  return defaultChoices({
+    inputs: {},
+    triggers: dashboardTriggers([branch]),
+    workflow: DASHBOARD_WORKFLOW,
+  });
+}
+
 /**
  * Plan the sign-off caller's choices: what it holds, or the defaults, with
  * the environment `--sign-off-environment` names.
@@ -539,27 +541,4 @@ function planSignOffChoices(params: {
         ...choices,
         inputs: { ...choices.inputs, environment: ask.signOffEnvironment },
       };
-}
-
-/** Say which inputs a refresh drops, since the release doesn't declare them. */
-function reportDropped(params: {
-  /** The caller's choices. @example defaultChoices(…) */
-  choices: CallerChoices;
-
-  /** Where the run prints its lines. @example createOutput("okf") */
-  output: Output;
-
-  /** The release. @example `{ commit: "56a6…", version: "0.7.0" }` */
-  stamp: ReleaseStamp;
-
-  /** The workflow the caller calls. @example CHECK_WORKFLOW */
-  workflow: ReusableWorkflow;
-}): void {
-  const { choices, output, stamp, workflow } = params;
-
-  if (choices.dropped.length > 0) {
-    output.info(
-      `Dropped ${formatNames(choices.dropped)} from ${workflow.callerPath}: okf-tools ${stamp.version}'s ${workflow.file} doesn't declare it.`
-    );
-  }
 }
