@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf merge-driver merges a record whose only conflict is its stamps"
-description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the current side's stamps when both sides hold the same text, up to a trivial edit, and a `generated` that means the same, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record back to `status: draft`; a stub `okf mv --stub` left on one side stops the merge, and any other conflict keeps git's markers."
+description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the current side's stamps when both sides hold the same text, up to a trivial edit, and a `generated` that means the same, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record, or one with no `status`, back to `status: draft`; a stub `okf mv --stub` left on one side stops the merge, and any other conflict keeps git's markers."
 tags:
   - frontmatter
   - git
@@ -12,6 +12,9 @@ tags:
   - status
   - verification
 sources:
+  - id: frontmatter-draft-status
+    resource: ../../src/frontmatter/draft-status.ts
+    title: src/frontmatter/draft-status.ts, the edit that sets a record back to draft
   - id: frontmatter-merge
     resource: ../../src/frontmatter/merge.ts
     title: src/frontmatter/merge.ts, which masks and restores the stamps
@@ -105,7 +108,8 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - **Rejected:** re-stamping every stamp-only merge, the owner's call on #163, reversed on #387 by §5.2's text: it sent a record two branches had each signed off, unchanged, back for a third sign-off.
 - **Otherwise it re-stamps the record as `okf touch --draft` would, with a reason**, so the merge comes out to be signed off again.[^frontmatter-touch]
   - `generated.at` is the clock, normally later than either sign-off, so the record shows as changed, and `okf check` reports it, until someone signs off the merged text. A sign-off in the same second as the merge, or one from a clock that runs ahead, still reads as current; that case is left, since it needs a sign-off and a merge within one second.
-  - A `stable` record goes back to `status: draft`; any other status is kept.
+  - A `stable` record goes back to `status: draft`, and, as of 2026-12-16 ([#491]), one with no `status` gets it, since OKF reads it as `stable` (§5.4); any other status is kept.[^frontmatter-draft-status]
+    - A record it can't write that status in safely is one the re-stamp refuses, below, so git's own merge is kept, and the note says why.
   - `x-okf-restamp-reason` says a merge combined two versions, so no sign-off covers the merged text, which `okf check`'s `T001` quotes to whoever signs it off.
   - **Rejected:** keeping the newer of the two stamps as they were, the owner's call on #163: neither side signed off the combined body.
 - **`generated.by` is `okf-tools/<version>`**, the producer of the merged text, and there's no `--by`.[^merge-driver]
@@ -139,11 +143,14 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - [Issue #401][#401], which reads a value quoted on one side only as the same value
 - [Issue #390][#390], which made a merge stop at a stub
 - [Issue #475][#475], which let a repo leave the driver out of `okf init`
+- [Issue #491][#491], which had a merge draft a record with no `status`
 - [How okf mv moves a record and fixes the links to it](mv.md)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Who verifies a record](who-verifies.md)
+
+[^frontmatter-draft-status]: `src/frontmatter/draft-status.ts`, the edit that sets a record back to `draft`.
 
 [^frontmatter-merge]: `src/frontmatter/merge.ts`, which masks and restores the stamps.
 
@@ -174,3 +181,4 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [#390]: https://github.com/jjloneman/okf-tools/issues/390
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
 [#475]: https://github.com/jjloneman/okf-tools/issues/475
+[#491]: https://github.com/jjloneman/okf-tools/issues/491

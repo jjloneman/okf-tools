@@ -161,6 +161,9 @@ sources:
   - id: trust-rules
     resource: ../../src/trust-rules.ts
     title: src/trust-rules.ts, the trust rules
+  - id: unsigned-record
+    resource: ../../src/unsigned-record.ts
+    title: src/unsigned-record.ts, the house rule I204 gives way to
   - id: unstamped-change
     resource: ../../src/unstamped-change.ts
     title: src/unstamped-change.ts, T006, and the keys it names
@@ -212,6 +215,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - **`I204` skips a `status: draft` record**, as [#146] asked, a deliberate departure from `validate.py`: `T001` says the same of a draft and why, so a re-stamped draft gets one notice, not two that say much the same.
   - Under `okf.drafts: allow`, which turns `T001` off, nothing reports a re-stamped draft, as `allow` asks.
   - **Rejected:** keeping `I204` and folding its point into `T001`'s message, which leaves the two notices [#146] is about.
+  - **`I204` gives way to the `unsigned-not-draft` house rule too**, as of 2026-12-16 ([#491]): while that rule is on, a record it reports gets its finding alone, which says the same and what to do.[^unsigned-record] A record it passes, such as a `deprecated` one, keeps its `I204` (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
 - **okf-tools' own rules take `T` codes**, `T001` to `T008`, a letter upstream doesn't use, so a later upstream rule never collides with one.
   - **Rejected:** `E3xx` and `W3xx` codes in upstream's style. Upstream's letter names the severity, and `okf.drafts` changes the draft rule's, so its code would change with the config.
 - **`T001 draft` notes a `status: draft` record, at a severity `okf.drafts` sets:** unset, a notice; `allow`, nothing; `warn`, a warning, which `--strict` fails on; `block`, an error, for a branch that must not merge drafts.
@@ -564,6 +568,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#445] — a commit to a cited file signed off again under an uncommitted edit.
 - [#437] — `okf status` listing as `renew` what `okf verify` signs off again.
 - [#490] — `T006` judging the frontmatter as it does the body, following files in a history with a merge, and `T001` naming the keys that changed.
+- [#491] — the `unsigned-not-draft` house rule, which `I204` gives way to.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
@@ -578,6 +583,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^moved-records]: `src/moved-records.ts`, which records a changed record names moved with a change.
 
 [^trust-events]: `src/trust-events.ts`, the sign-offs, change time and body the trust rules read.
+
+[^unsigned-record]: `src/unsigned-record.ts`, the house rule `I204` gives way to.
 
 [^unstamped-change]: `src/unstamped-change.ts`, `T006`, and the keys it names.
 
@@ -718,3 +725,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#456]: https://github.com/jjloneman/okf-tools/pull/456
 [#457]: https://github.com/jjloneman/okf-tools/issues/457
 [#490]: https://github.com/jjloneman/okf-tools/issues/490
+[#491]: https://github.com/jjloneman/okf-tools/issues/491

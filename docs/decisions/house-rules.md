@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Which house rules okf check runs, and how a repo turns them on"
-description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks, unlinked issues, unquoted values and unsorted link definitions, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules, or its `recommended` preset turns it on; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
+description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks, unlinked issues, unquoted values, unsorted link definitions and records that need a sign-off but aren't drafts, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules, or its `recommended` preset turns it on; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
 tags:
   - checks
   - config
@@ -11,10 +11,15 @@ tags:
   - okf-check
   - paths
   - spec
+  - status
   - tags
   - upstream
   - validation
+  - verification
 sources:
+  - id: cli-context
+    resource: ../../src/cli/context.ts
+    title: src/cli/context.ts, which reads the signers a rule judges by
   - id: config
     resource: ../../src/config.ts
     title: src/config.ts, which reads the okf block of package.json
@@ -63,6 +68,9 @@ sources:
   - id: spec-rules
     resource: ../../src/spec-rules.ts
     title: src/spec-rules.ts, the rules the spec states
+  - id: unsigned-record
+    resource: ../../src/unsigned-record.ts
+    title: src/unsigned-record.ts, the unsigned-not-draft rule
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
@@ -88,10 +96,12 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - **Every house rule is off until `okf.rules` names it**, or its `recommended` preset turns it on, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
 - **`okf.rules` can name the `recommended` preset**, as of 2026-12-14 ([#401]), from `src/house-rules-preset.ts`[^house-rules-preset]: `"recommended"` alone, or an object with `"extends": "recommended"` and the repo's own settings on top.
   - It turns on, each at `error`, every rule whose fix runs safely with no one watching and keeps a sign-off: `tags-sorted`, `sources-sorted`, `tags-layout` with `block`, `key-order` with `type`, `title`, `description`, `resource` and `tags` first, as §4.1's template lists them[^okf-spec], the three index rules, `text-quoted`, `trust-quoted` and `link-definitions-sorted`.
+  - **It also turns on `unsigned-not-draft`, the one rule in it no fix clears**, as of 2026-12-16 ([#491]), the owner's call: the rule guards sign-offs, which every repo that uses okf-tools to sign records off wants, and its finding says what to do.
+    - **Rejected:** leaving it out, so the preset's promise stays "one `okf check --fix` clears it". Each repo would have to learn of the rule to be guarded by it, and a workflow that runs the latest release refuses a config that names a rule the release doesn't have yet, where the preset's name is one it knows.
   - The rules that need a person's judgment or the repo's own option stay off: `tags-vocabulary`, `tags-kebab-case`, `tags-count`, `tags-required`, `source-uncited`, `wikilink` and `issue-links`, which needs the repo's issues URL.
   - A setting on top wins, as ESLint reads its configs: a level alone keeps the preset's options, `[level, { options }]` replaces them, and `"off"` turns the rule off. An unknown preset is refused, as an unknown rule is.
   - It's expanded before the rules are read one by one, so every reader of `okf.rules` sees plain settings.
-  - **Rejected:** the preset at `warn`. A warning never fails CI, so a repo adopting it would never learn its records drifted; every rule in it has a fix, so `error` costs one `okf check --fix` run.
+  - **Rejected:** the preset at `warn`. A warning never fails CI, so a repo adopting it would never learn its records drifted; every rule in it but `unsigned-not-draft` has a fix, so `error` costs one `okf check --fix` run.
   - **Rejected:** `tags-layout` with `flow`, as §4's examples write tags. The fix writes only block lists.
   - This repo turns it on, with `issue-links` on top, as of [#401].
 - **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in the `okf` block of `package.json`.
@@ -106,7 +116,19 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - index: `index-entry-missing`, `index-entry-stale` and `index-entry-order`;
   - sources: `source-uncited`, a `sources` entry no footnote cites, and `sources-sorted`, the first entry whose `id` sorts before the one above it, from #150;
   - links: `wikilink`, a `[[wikilink]]`, which §6.1 says isn't a link[^okf-spec], and `issue-links` with its `url`, an issue cited as `#N` that no link points to, from #168, and `link-definitions-sorted`, from [#401];
-  - quoting: `text-quoted`, an unquoted top-level `title` or `description`, and `trust-quoted`, an unquoted `by` or `at` in `generated` or a `verified` event, from [#401].
+  - quoting: `text-quoted`, an unquoted top-level `title` or `description`, and `trust-quoted`, an unquoted `by` or `at` in `generated` or a `verified` event, from [#401];
+  - sign-offs: `unsigned-not-draft`, a record no current sign-off covers whose `status` isn't `draft` or `deprecated`, from [#491].
+- **`unsigned-not-draft` judges a record as `okf status` does, once for each signer**, as of 2026-12-16 ([#491]), from `src/unsigned-record.ts`[^unsigned-record]. Nothing else fails such a record: the sign-off comment and the `⏳ OKF drafts` status read drafts alone, so a signed-off record edited, re-stamped and left `stable` merged with no current sign-off and no mention.
+  - It fails a record that's `stable`, has no `status`, which OKF reads as `stable` (§5.4)[^okf-spec], or has one OKF doesn't define, when it changed since its sign-off, was never signed off by a signer the config names, or has a `generated.at` or a sign-off dated ahead of the clock, or a sign-off whose time can't be read.
+  - It passes a record whose only change is in a file it cites, or whose `stale_after` passed, since its text is still the one signed off; `T007` and `I201` note those.
+  - It passes a `deprecated` record, which is retired, and `I204` still notes one whose sign-off is out of date.
+  - **Every actor in `okf.verifiedBy` and `okf.signers` counts**, as on the dashboard. **Rejected:** `okf.verifiedBy` alone, as `okf status` reads it: a sign-off a second signer makes on GitHub would fail the check it was made to pass.
+  - The signers are read only while the rule is on, and one that isn't an actor then stops `okf check`, `okf format` and `okf hook`, naming it[^cli-context]. With no signer named, the rule finds nothing. **Rejected:** refusing that config, which would break `"rules": "recommended"` in a repo that signs nothing off.
+  - While it's on, `I204` isn't reported for a record it reports (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
+  - Its finding says to run `okf touch --draft` only on a record someone edited, or one whose `generated.at` is ahead of the clock, which a re-stamp corrects. On any other, a re-stamp would claim an edit that never happened, so it says to write `status: draft` by hand.
+    - A status OKF doesn't define is always replaced by hand, since `okf touch --draft` keeps it. The finding adds `okf touch` only in those two cases, or when a sign-off still counts, such as one by an actor the config doesn't name, since `T006` then asks for a re-stamp.
+  - **Rejected:** a fix under `--fix`, which would change a record's `status`, where every other fix leaves what a record says, and its sign-off, as they were.
+  - **Rejected:** a trust rule, always on, or one set through `okf.drafts`. A repo that signs nothing off would fail on every record it has.
 - **`text-quoted` and `trust-quoted` ask for quotes of either kind**, as of 2026-12-14 ([#401]), from `src/frontmatter/format-quotes.ts`[^format-quotes]:
   - §4 says producers "SHOULD quote values that look like numbers or booleans"[^okf-spec]; read by the YAML 1.2 core schema ([#382]), an unquoted `1.0` or `true` is one, and an unquoted `null`, `~` or nothing is no value at all (§11.2), while a `: ` or ` #` inside a value breaks it. A quoted value always reads as written.
   - A plain scalar is unquoted; a block scalar and either quote style read as written, and a null or empty value reads as absent, so none is reported.
@@ -196,6 +218,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#401] — the `recommended` preset, the quoting rules and `link-definitions-sorted`.
 - [#439] — HTML blocks, and definitions over two lines, read by `issue-links` as `okf mv` reads them.
 - [#451] — a definition's title, and the text of `<pre>` and the like, read as citing nothing.
+- [#491] — `unsigned-not-draft`, and the `recommended` preset turning it on.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -231,6 +254,10 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 
 [^markdown-lines]: `src/markdown-lines.ts`, a body's lines with code and HTML masked.
 
+[^unsigned-record]: `src/unsigned-record.ts`, the `unsigned-not-draft` rule.
+
+[^cli-context]: `src/cli/context.ts`, whose `readRuleSigners` reads the signers a rule judges by.
+
 [#46]: https://github.com/jjloneman/okf-tools/issues/46
 [#47]: https://github.com/jjloneman/okf-tools/issues/47
 [#65]: https://github.com/jjloneman/okf-tools/issues/65
@@ -254,3 +281,4 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
 [#439]: https://github.com/jjloneman/okf-tools/issues/439
 [#451]: https://github.com/jjloneman/okf-tools/issues/451
+[#491]: https://github.com/jjloneman/okf-tools/issues/491
