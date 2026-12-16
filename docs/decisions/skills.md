@@ -25,8 +25,8 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T23:24:20Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:01:37Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T01:55:55Z" }
@@ -51,12 +51,14 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
   - **Rejected:** a record skill that restates the content rules.
   - Where the two differ, okf-record wins in a repo that uses okf-tools. **okf-generate records a `human:<id>` verification once the person confirms the content; no okf-tools skill writes `verified`**, and only `okf verify` signs a record off: the person signs off with `okf verify`, or an agent runs `okf verify --yes` only when asked, naming the records.
   - okf-generate's examples write `tags` as a one-line list; okf-record says to write a block list, per [How a record's tags are laid out](tags-layout.md).
-  - okf-record also says to cite in `sources` each repo file a record was written from, since that's what lets `okf check`'s source rules warn when the code moves after a sign-off (issue #133). The record rules in `src/guide.ts`[^guide] say it too, so a repo that reads `okf guide` or the agent block without the skill learns it (issue #135).
+  - okf-record also says to cite in `sources` each repo file a record was written from, since that's what lets `okf check`'s source rules warn when the code moves after a sign-off (issue #133). The record rules in `src/guide.ts`[^guide] say it too, so a repo that reads `okf guide` without the skill learns it (issue #135).
 - **No skill writes a timestamp or tells an agent how to type one.** A new record comes from `okf new` and an edited one is re-stamped by `okf touch`, per [How okf new and okf touch stamp generated](new-and-touch.md).
 - **`okf init` writes each skill to `.claude/skills/<name>/SKILL.md`, whole,** where Claude Code finds a repo's skills, and `--check` fails when one is missing or out of date.
   - Each file carries a marker line after its frontmatter, so a refresh rewrites only a file an earlier `okf init` wrote. A file there without the marker is someone's own skill, and is refused, writing nothing.
   - **Rejected:** a marked block inside the file, as `AGENTS.md` has, since a skill is okf-tools' text from end to end, and a repo that wants to change one copies it under another name.
-  - A copy that differs only in CRLF line breaks counts as current, so a Windows checkout doesn't fail `--check`.
+  - **A copy that differs only in spaces, tabs and line breaks counts as current, as of 2026-12-15 ([#476]),** so neither Prettier, which rewraps Markdown to a repo's own width, nor a Windows checkout fails `--check`, and `okf init` leaves the copy as it is. Until then only CRLF line breaks were allowed for.
+    - A non-breaking space still counts as a change, since it breaks a command pasted into a shell.
+    - **Accepted:** a hand edit to whitespace alone counts as current too, such as a nested bullet moved up a level or frontmatter joined onto one line, which no formatter makes. Telling it from a rewrap would mean parsing both copies as Markdown.
   - **As of 2026-12-15, `okf init --skip skills` leaves the skills out, and saves that in `okf.skip`** ([#475]), so a repo that doesn't want them, whose `.claude` is linked from outside it, or that holds its own skill under an okf name can still run `okf init`. [What `okf init` writes](init.md) has the rules every skipped part follows.
     - All three are skipped together.
     - **Rejected:** a `--no-skills` flag, since nothing would remember it, and the next plain `okf init` would write them again.
@@ -84,6 +86,7 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 - [#387], which added a trivial edit to the re-stamp exceptions the skill quotes
 - [#428], which added an entry that follows a module split to them
 - [#475], which let a repo skip the skills
+- [#476], which counted a rewrapped skill as current
 
 [^skills]: `src/skills.ts`, the skills `okf init` installs.
 
@@ -101,3 +104,4 @@ As of 2026-11-25, from `src/skills.ts`[^skills], `src/init.ts`[^init], `src/guid
 [#387]: https://github.com/jjloneman/okf-tools/issues/387
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
 [#475]: https://github.com/jjloneman/okf-tools/issues/475
+[#476]: https://github.com/jjloneman/okf-tools/issues/476
