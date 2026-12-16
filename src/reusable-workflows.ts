@@ -1,7 +1,8 @@
 /*
- * okf-tools' reusable workflows, `okf-check.yml` and `okf-sign-off.yml`, as
- * the callers `okf init --workflows` writes must call them: each one's
- * inputs, the permissions its jobs ask for, and the secrets it requires.
+ * okf-tools' reusable workflows, `okf-check.yml`, `okf-dashboard.yml` and
+ * `okf-sign-off.yml`, as the callers `okf init` writes must call them: each
+ * one's inputs, the permissions its jobs ask for, and the secrets it
+ * requires.
  *
  * - They must match the files in `.github/workflows/`, which a test checks,
  *   so a release never writes a caller its own workflow refuses.
@@ -56,6 +57,13 @@ export type ReusableWorkflow = {
   file: string;
 
   /**
+   * The `okf init` flag that writes the caller, for messages.
+   *
+   * @example "--workflows"
+   */
+  flag: string;
+
+  /**
    * Every input it declares, sorted by name.
    *
    * @example `[{ name: "bundles", required: false, type: "string" }]`
@@ -103,6 +111,7 @@ export type ReusableWorkflow = {
 export const CHECK_WORKFLOW: ReusableWorkflow = {
   callerPath: ".github/workflows/okf-check-caller.yml",
   file: "okf-check.yml",
+  flag: "--workflows",
   inputs: [
     { name: "bundles", required: false, type: "string" },
     { name: "changed", required: false, type: "boolean" },
@@ -123,6 +132,22 @@ export const CHECK_WORKFLOW: ReusableWorkflow = {
   workflowName: "📚 OKF records",
 };
 
+/** `okf-dashboard.yml`, and the caller `okf init --dashboard` writes for it. */
+export const DASHBOARD_WORKFLOW: ReusableWorkflow = {
+  callerPath: ".github/workflows/okf-dashboard-caller.yml",
+  file: "okf-dashboard.yml",
+  flag: "--dashboard",
+  inputs: [
+    { name: "node-version", required: false, type: "string" },
+    { name: "okf-version", required: false, type: "string" },
+  ],
+  jobId: "dashboard",
+  jobName: "📋 OKF dashboard",
+  permissions: { contents: "read", issues: "write" },
+  secrets: [],
+  workflowName: "📋 OKF dashboard",
+};
+
 /**
  * `okf-sign-off.yml`, and the caller `okf init --sign-off-environment`
  * writes for it.
@@ -130,6 +155,7 @@ export const CHECK_WORKFLOW: ReusableWorkflow = {
 export const SIGN_OFF_WORKFLOW: ReusableWorkflow = {
   callerPath: ".github/workflows/okf-sign-off-caller.yml",
   file: "okf-sign-off.yml",
+  flag: "--sign-off-environment <name>",
   inputs: [
     { name: "checkbox", required: false, type: "boolean" },
     { name: "commands", required: false, type: "boolean" },
@@ -144,6 +170,13 @@ export const SIGN_OFF_WORKFLOW: ReusableWorkflow = {
   secrets: ["OKF_SIGN_OFF_CLIENT_ID", "OKF_SIGN_OFF_PRIVATE_KEY"],
   workflowName: "✍️ OKF sign-off",
 };
+
+/** Every reusable workflow `okf init` can write a caller for. */
+export const REUSABLE_WORKFLOWS: readonly ReusableWorkflow[] = [
+  CHECK_WORKFLOW,
+  DASHBOARD_WORKFLOW,
+  SIGN_OFF_WORKFLOW,
+];
 
 /**
  * Say what keeps a caller's permissions from covering what its workflow's

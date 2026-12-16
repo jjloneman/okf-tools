@@ -2,9 +2,9 @@
  * `okf init`: write the `okf` config, the agent-instructions block, the okf
  * skills, the `.gitattributes` lines for the merge driver, and under
  * `--claude-hook` the `okf hook` entry in `.claude/settings.json`, and
- * under `--workflows` the reusable workflows' callers, then set the driver
- * in the clone's git config, or, with `--check`, only say whether each is
- * current (`init-check.ts`).
+ * under `--workflows` and `--dashboard` the reusable workflows' callers,
+ * then set the driver in the clone's git config, or, with `--check`, only
+ * say whether each is current (`init-check.ts`).
  *
  * - Every file is planned before any is written, so a refusal in one leaves
  *   all of them untouched; the git config is set after the files.
@@ -216,21 +216,18 @@ export function runInit(params: {
       output.info(missingInstall);
     }
 
-    const callers = readCallerTargets({
+    const ask: WorkflowsAsk = {
       isAsked: options.shouldWriteWorkflows,
-      repoRoot,
-    });
+      isDashboardAsked: options.shouldWriteDashboard,
+      signOffEnvironment: options.signOffEnvironment,
+    };
+    const callers = readCallerTargets({ ask, repoRoot });
 
     if (!callers.isOk) {
       output.error(callers.reason);
 
       return EXIT_CODES.failure;
     }
-
-    const ask: WorkflowsAsk = {
-      isAsked: options.shouldWriteWorkflows,
-      signOffEnvironment: options.signOffEnvironment,
-    };
 
     return options.isCheck
       ? checkAll({

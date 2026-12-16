@@ -49,12 +49,17 @@ export type RepoConfig = {
 
 /**
  * Resolve the repo and bundles a command works with when it needs no one's
- * sign-off: `okf check`, `okf deprecate`, `okf index`, `okf migrate`,
- * `okf new`, `okf tags`, and `okf touch`.
+ * sign-off: `okf check`, `okf dashboard`, `okf deprecate`, `okf index`,
+ * `okf migrate`, `okf new`, `okf tags`, and `okf touch`.
  */
 export function buildBundleContext(params: {
-  /** The bundle directories asked for, over the config's. @example [] */
-  bundles: readonly string[];
+  /**
+   * The bundle directories asked for, over the config's, or `undefined` for a
+   * command with no `--bundle`.
+   *
+   * @example []
+   */
+  bundles: readonly string[] | undefined;
 
   /** The directory the command was run from. @example "/repo" */
   cwd: string;
@@ -172,8 +177,13 @@ export function readRepoConfig(params: {
  *   one isn't a folder in the repo.
  */
 export function resolveBundleContext(params: {
-  /** The bundle directories asked for, over the config's. @example [] */
-  bundles: readonly string[];
+  /**
+   * The bundle directories asked for, over the config's, or `undefined` for a
+   * command with no `--bundle`.
+   *
+   * @example []
+   */
+  bundles: readonly string[] | undefined;
 
   /** Where the command prints. @example `createOutput("okf")` */
   output: Output;
@@ -190,14 +200,19 @@ export function resolveBundleContext(params: {
   const bundleDirs = selectBundleDirs({
     config,
     cwd,
-    options: { bundles },
+    options: { bundles: bundles ?? [] },
     repoRoot,
   });
 
   if (bundleDirs.length === 0) {
+    const packageJsonPath = path.join(repoRoot, "package.json");
+
     return {
       isOk: false,
-      reason: describeNoBundles(path.join(repoRoot, "package.json")),
+      reason:
+        bundles === undefined
+          ? `No bundles: set \`okf.bundles\` in ${packageJsonPath}.`
+          : describeNoBundles(packageJsonPath),
     };
   }
 

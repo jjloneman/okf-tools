@@ -43,7 +43,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T00:08:44Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
-  - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
+  - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
 ---
 
 # How the OKF drafts status blocks a merge while drafts wait

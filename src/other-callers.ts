@@ -1,7 +1,7 @@
 /*
  * The workflow files `okf init` didn't write that call okf-tools' reusable
  * workflows, such as a hand-written job in a repo's CI workflow, which the
- * callers `okf init --workflows` writes replace.
+ * callers `okf init` writes replace.
  *
  * - They're found by a `uses:` line that isn't commented out, and never
  *   edited: `okf init` only names them.
@@ -13,9 +13,8 @@ import path from "node:path";
 import type { Output } from "./output.ts";
 
 import {
-  CHECK_WORKFLOW,
+  REUSABLE_WORKFLOWS,
   type ReusableWorkflow,
-  SIGN_OFF_WORKFLOW,
   workflowPath,
 } from "./reusable-workflows.ts";
 
@@ -53,10 +52,7 @@ const USES_KEY = String.raw`^\s*(?:-\s+)?uses:\s*["']?`;
  */
 export function findOtherCallers(repoRoot: string): OtherCaller[] {
   const folder = path.join(repoRoot, WORKFLOWS_DIR);
-  const ours = new Set([
-    CHECK_WORKFLOW.callerPath,
-    SIGN_OFF_WORKFLOW.callerPath,
-  ]);
+  const ours = new Set(REUSABLE_WORKFLOWS.map(({ callerPath }) => callerPath));
   const others: OtherCaller[] = [];
   let names: string[];
 
@@ -84,7 +80,7 @@ export function findOtherCallers(repoRoot: string): OtherCaller[] {
 
     const lines = text.split(/\r?\n/u);
 
-    for (const workflow of [CHECK_WORKFLOW, SIGN_OFF_WORKFLOW]) {
+    for (const workflow of REUSABLE_WORKFLOWS) {
       const target = `${workflowPath(workflow)}@`.replaceAll(
         ".",
         String.raw`\.`

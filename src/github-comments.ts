@@ -1,7 +1,8 @@
 /*
  * The calls on a pull request's conversation that `okf review-comments` and
  * `okf sign-off` make, over the client's session: a comment, the list of
- * them, an edit, a comment's edit history, and a reaction to one.
+ * them, an edit, a comment's edit history, and a reaction to one; the
+ * history read takes an issue too, for `okf dashboard`.
  */
 
 import type { Session } from "./github-client.ts";
@@ -50,14 +51,16 @@ type HistoryPage = {
 };
 
 /**
- * The query for a comment's text and a page of its edit history, newest
- * first, each revision's `diff` holding that revision's whole text, as
- * probed on 2026-12-10.
+ * The query for a text and a page of its edit history, newest first, each
+ * revision's `diff` holding that revision's whole text, as probed on
+ * 2026-12-10 for a comment and 2026-12-14 for an issue.
+ *
+ * - `Comment` is GitHub's interface for both, so one query reads either.
  */
 const HISTORY_QUERY = /* GraphQL */ `
   query CommentHistory($id: ID!, $cursor: String) {
     node(id: $id) {
-      ... on IssueComment {
+      ... on Comment {
         author {
           login
         }
@@ -156,15 +159,15 @@ export async function listPullComments(
 }
 
 /**
- * Read a comment on the conversation and its whole edit history, by its
- * node ID, a page at a time.
+ * Read a comment on the conversation, or an issue, and its whole edit
+ * history, by its node ID, a page at a time.
  */
 export async function readCommentHistory(params: {
-  /** The comment's node ID. @example "IC_kwDOQ" */
+  /** The comment's or issue's node ID. @example "IC_kwDOQ" */
   nodeId: string;
 
-  /** The client and pull request. @example `{ octokit, target }` */
-  session: Session;
+  /** The client to read it with. @example `{ octokit }` */
+  session: Pick<Session, "octokit">;
 }): Promise<CommentHistory> {
   const revisions: CommentRevision[] = [];
   let cursor: null | string = null;
@@ -200,20 +203,20 @@ export async function updatePullComment(params: {
 }
 
 /**
- * Read one page of a comment's edit history, and the cursor of the next.
+ * Read one page of a text's edit history, and the cursor of the next.
  *
- * - An answer without the comment's text or its history would read as a
- *   comment no one edited, so it throws.
+ * - An answer without the text or its history would read as one no one
+ *   edited, so it throws.
  */
 async function readHistoryPage(params: {
   /** Where the page starts, or `null` for the first. @example "Y3Vyc29y" */
   cursor: null | string;
 
-  /** The comment's node ID. @example "IC_kwDOQ" */
+  /** The comment's or issue's node ID. @example "IC_kwDOQ" */
   nodeId: string;
 
-  /** The client and pull request. @example `{ octokit, target }` */
-  session: Session;
+  /** The client to read it with. @example `{ octokit }` */
+  session: Pick<Session, "octokit">;
 }): Promise<HistoryPage> {
   const { cursor, nodeId, session } = params;
   const answer = await session.octokit.graphql<unknown>(HISTORY_QUERY, {
@@ -239,7 +242,7 @@ async function readHistoryPage(params: {
     (hasNextPage === true && typeof endCursor !== "string")
   ) {
     throw new TypeError(
-      "GitHub answered without the sign-off comment's edit history"
+      "GitHub answered without the comment's or issue's edit history"
     );
   }
 

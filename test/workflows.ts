@@ -11,8 +11,10 @@ import type { WorkflowsAsk } from "../src/init-workflows.ts";
 import type { Outcome } from "../src/outcome.ts";
 import type { ReleaseStamp } from "../src/release-stamp.ts";
 
+import { dashboardTriggers } from "../src/dashboard-caller.ts";
 import {
   CHECK_WORKFLOW,
+  DASHBOARD_WORKFLOW,
   type InputValue,
   type ReusableWorkflow,
   SIGN_OFF_WORKFLOW,
@@ -34,6 +36,9 @@ export const FAKE_STAMP: ReleaseStamp = {
 /** The check caller's path, from the repo root. */
 export const CHECK_PATH: string = CHECK_WORKFLOW.callerPath;
 
+/** The dashboard caller's path, from the repo root. */
+export const DASHBOARD_PATH: string = DASHBOARD_WORKFLOW.callerPath;
+
 /** The sign-off caller's path, from the repo root. */
 export const SIGN_OFF_PATH: string = SIGN_OFF_WORKFLOW.callerPath;
 
@@ -43,18 +48,28 @@ export const NO_STAMP = "No stamp.";
 /** No flag asking for a caller. */
 export const NOT_ASKED: WorkflowsAsk = {
   isAsked: false,
+  isDashboardAsked: false,
   signOffEnvironment: undefined,
 };
 
 /** `--workflows`. */
 export const WORKFLOWS: WorkflowsAsk = {
   isAsked: true,
+  isDashboardAsked: false,
+  signOffEnvironment: undefined,
+};
+
+/** `--dashboard`. */
+export const DASHBOARD: WorkflowsAsk = {
+  isAsked: false,
+  isDashboardAsked: true,
   signOffEnvironment: undefined,
 };
 
 /** `--sign-off-environment okf-sign-off`, which implies `--workflows`. */
 export const SIGN_OFF: WorkflowsAsk = {
   isAsked: true,
+  isDashboardAsked: false,
   signOffEnvironment: "okf-sign-off",
 };
 
@@ -90,6 +105,17 @@ export function renderCheck(
   return render({ inputs, workflow: CHECK_WORKFLOW });
 }
 
+/** The dashboard caller for `main`, as the fake stamp's release writes it. */
+export function renderDashboard(
+  inputs: Readonly<Record<string, InputValue>> = {}
+): string {
+  return render({
+    inputs,
+    triggers: dashboardTriggers(["main"]),
+    workflow: DASHBOARD_WORKFLOW,
+  });
+}
+
 /** The default sign-off caller, as the fake stamp's release writes it. */
 export function renderSignOff(
   inputs: Readonly<Record<string, InputValue>> = SIGN_OFF_INPUTS
@@ -101,6 +127,9 @@ export function renderSignOff(
 function render(params: {
   /** The inputs it passes. @example `{ strict: true }` */
   inputs: Readonly<Record<string, InputValue>>;
+
+  /** Its triggers, the default when left out. @example `{ push: {} }` */
+  triggers?: unknown;
 
   /** The workflow it calls. @example CHECK_WORKFLOW */
   workflow: ReusableWorkflow;
