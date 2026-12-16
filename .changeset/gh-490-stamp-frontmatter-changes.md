@@ -1,0 +1,5 @@
+---
+"@jjloneman/okf-tools": minor
+---
+
+Fail a signed-off record whose frontmatter changed with no re-stamp, as `okf check` already does for its body (`T006`). Every key counts, such as `title`, `description` and `sources`, apart from `tags`, `stale_after`, the sign-off keys, and `status` between `draft` and `stable`. Order, quoting and layout never count, nor does a path that follows a moved file, or a GitHub permalink in `sources` re-pinned to another commit. An open pull request that edits a signed-off record's frontmatter can start to fail, in repos that call `okf-check.yml` too: run `okf touch` on the record, then sign it off again. `T006` now also follows renamed and split files on a merge commit, such as the one a pull request's CI checks out, where it used to fail a footnote that only followed its file. `T001` and the sign-off comment name the frontmatter keys that changed, and `okf check --format json` lists them as `changedKeys` in a draft's `draft` facts, which moves its `schemaVersion` to 5.

@@ -10,7 +10,7 @@ import { concept } from "#test/repo";
 
 import { readCheckedFile } from "./check-file.ts";
 import { readParsed } from "./spec-readers.ts";
-import { readCurrentEvents } from "./trust-rules.ts";
+import { readCurrentEvents } from "./trust-events.ts";
 
 /** A `generated` before every current event below. */
 const GENERATED = "generated: { by: a/1, at: 2026-10-05T00:00:00Z }";

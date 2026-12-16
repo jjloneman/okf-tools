@@ -31,7 +31,7 @@ import {
 import { readText } from "./frontmatter/values.ts";
 import { encodePath } from "./markdown.ts";
 import { ATTESTED_COMPUTATION } from "./spec-computation.ts";
-import { readBody } from "./trust-rules.ts";
+import { readBody } from "./trust-events.ts";
 import { readPackageVersion } from "./version.ts";
 
 /**

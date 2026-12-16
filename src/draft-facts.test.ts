@@ -7,6 +7,7 @@ const FACTS: DraftFacts = {
   change: "sources",
   changedAt: "2026-10-03T09:05:00Z",
   changedBy: "claude-code/1.0",
+  changedKeys: ["description"],
   reason: "src/check.ts changed",
   signedOffAt: "2026-10-02T15:00:00Z",
   signedOffBy: "human:a",
@@ -19,9 +20,15 @@ describe("readDraftFacts", () => {
   });
 
   test("drops an optional fact of another type", () => {
-    // Given - a change it doesn't know, a signer that isn't text, and an
-    // empty reason
-    const value = { ...FACTS, change: "body", changedBy: 1, reason: "" };
+    // Given - a change it doesn't know, a signer that isn't text, keys that
+    // aren't all text, and an empty reason
+    const value = {
+      ...FACTS,
+      change: "body",
+      changedBy: 1,
+      changedKeys: ["title", 1],
+      reason: "",
+    };
 
     // When/Then - only the three it needs
     expect(readDraftFacts(value)).toStrictEqual({
@@ -29,6 +36,15 @@ describe("readDraftFacts", () => {
       signedOffAt: FACTS.signedOffAt,
       signedOffBy: FACTS.signedOffBy,
     });
+  });
+
+  test("drops changed keys that aren't a list", () => {
+    // When/Then - every other fact
+    const { changedKeys: _changedKeys, ...rest } = FACTS;
+
+    expect(readDraftFacts({ ...FACTS, changedKeys: "title" })).toStrictEqual(
+      rest
+    );
   });
 
   test.each([

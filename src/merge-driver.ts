@@ -57,7 +57,7 @@ import { readStubTarget } from "./mv-stub.ts";
 import { describeError, type Output, toTerminalLine } from "./output.ts";
 import { currentTimestamp } from "./records.ts";
 import { isTrivialRecordEdit } from "./trivial-edit.ts";
-import { readBody } from "./trust-rules.ts";
+import { readBody } from "./trust-events.ts";
 import { readPackageVersion } from "./version.ts";
 
 /**

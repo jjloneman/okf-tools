@@ -13,8 +13,16 @@ export type DraftChange = (typeof DRAFT_CHANGES)[number];
 /** Why a draft that was signed off before needs signing off again. */
 export type DraftFacts = {
   /**
-   * What the branch changed, or nothing without a base copy to tell by:
-   * the record's text, a file it cites, or only its frontmatter.
+   * What the branch changed, the first of these that fits, or nothing
+   * without a base copy to tell by.
+   *
+   * - `text`: the record's text, whatever else changed.
+   *
+   * - `frontmatter`: its frontmatter, in a key that counts or one that can't
+   *   be compared, with any cited file that changed too in the finding's
+   *   `sources`; or in no key that counts, with no cited file changed.
+   *
+   * - `sources`: a file it cites.
    *
    * @example "sources"
    */
@@ -33,6 +41,18 @@ export type DraftFacts = {
    * @example "claude-code/claude-opus-5-5"
    */
   changedBy?: string;
+
+  /**
+   * The frontmatter keys whose content the branch changed, as `T006` counts
+   * them, sorted, whatever else it changed.
+   *
+   * - Empty when it changed none, such as a re-stamp's own keys alone, and
+   *   missing when they can't be compared one by one, or there's no base copy
+   *   to compare with.
+   *
+   * @example `["description"]`
+   */
+  changedKeys?: string[];
 
   /**
    * The reason a re-stamp recorded for the change, such as the merge
@@ -66,6 +86,7 @@ export function readDraftFacts(value: unknown): DraftFacts | undefined {
   );
   const changedAt = readPath({ keys: ["changedAt"], value });
   const changedBy = readPath({ keys: ["changedBy"], value });
+  const changedKeys = readPath({ keys: ["changedKeys"], value });
   const reason = readPath({ keys: ["reason"], value });
   const signedOffAt = readPath({ keys: ["signedOffAt"], value });
   const signedOffBy = readPath({ keys: ["signedOffBy"], value });
@@ -77,6 +98,10 @@ export function readDraftFacts(value: unknown): DraftFacts | undefined {
         ...(change === undefined ? {} : { change }),
         changedAt,
         ...(typeof changedBy === "string" ? { changedBy } : {}),
+        ...(Array.isArray(changedKeys) &&
+        changedKeys.every((key) => typeof key === "string")
+          ? { changedKeys }
+          : {}),
         ...(typeof reason === "string" && reason !== "" ? { reason } : {}),
         signedOffAt,
         signedOffBy,

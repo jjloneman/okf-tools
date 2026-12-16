@@ -1,9 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { useTestRepo } from "#test/repo";
 
 import { type CheckedFile, readCheckedFile } from "./check-file.ts";
 import { readSignedBases } from "./record-bases.ts";
+import * as trivialEdit from "./trivial-edit.ts";
+
+vi.mock(import("./trivial-edit.ts"), { spy: true });
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -28,14 +31,19 @@ function readBases(params: {
   /** The base commit. @example "5e6f7a8b…" */
   baseCommit: string;
 
+  /** The bundles' folders, `kb` when unset. @example `["docs", "kb"]` */
+  bundleDirs?: readonly string[];
+
   /** The records. @example `[readFile({ filePath: "kb/a.md" })]` */
   files: readonly CheckedFile[];
 }): ReturnType<typeof readSignedBases> {
-  const { baseCommit, files } = params;
+  const { baseCommit, bundleDirs = ["kb"], files } = params;
 
   return readSignedBases({
     baseCommit,
+    bundleDirs,
     comparedPaths: new Set(files.map(({ filePath }) => filePath)),
+    doesExist: () => true,
     files,
     repoRoot: repo.root,
   });
@@ -46,14 +54,17 @@ function readFile(params: {
   /** Its own copy on the base. @example `"---\ntype: Decision\n---\n"` */
   baseText?: string;
 
+  /** Its bundle, `kb` when unset. @example "docs" */
+  bundleDir?: string;
+
   /** Its path. @example "kb/a.md" */
   filePath: string;
 }): CheckedFile {
-  const { baseText, filePath } = params;
+  const { baseText, bundleDir = "kb", filePath } = params;
 
   return readCheckedFile({
     baseText,
-    bundleDir: "kb",
+    bundleDir,
     doesExist: () => true,
     filePath,
     text: repo.read(filePath),
@@ -70,12 +81,16 @@ function signed(params: {
 
   /** Who signed it off. @example "human:a" */
   by?: string;
+
+  /** More of its frontmatter lines. @example `["title: A"]` */
+  more?: readonly string[];
 }): string {
-  const { at = BATCH, body, by = "human:a" } = params;
+  const { at = BATCH, body, by = "human:a", more = [] } = params;
 
   return [
     "---",
     "type: Decision",
+    ...more,
     "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
     `verified: [{ by: ${by}, at: ${at} }]`,
     `---${body}`,
@@ -102,6 +117,37 @@ describe("readSignedBases", () => {
     expect(skipped).toStrictEqual([]);
   });
 
+  test("reads each record of a moved folder once, not once for each other", () => {
+    // Given - records signed off in one batch, then moved together
+    const names = ["a", "b", "c", "d", "e"];
+    const texts = names.map((name) => signed({ body: `\n${name}.\n` }));
+    const baseCommit = commitBase(
+      Object.fromEntries(
+        names.map((name, index) => [`kb/${name}.md`, texts[index] ?? ""])
+      )
+    );
+
+    repo.git("rm", "--quiet", "-r", "kb");
+
+    for (const [index, name] of names.entries()) {
+      repo.write(`kb/sub/${name}.md`, texts[index] ?? "");
+    }
+
+    const files = names.map((name) =>
+      readFile({ filePath: `kb/sub/${name}.md` })
+    );
+
+    vi.mocked(trivialEdit.normalizeBody).mockClear();
+
+    // When - reading their signed bases
+    const bases = readBases({ baseCommit, files }).files;
+
+    // Then - each gets its own, for one read of each body on either side
+    expect(bases.map(({ baseText }) => baseText)).toStrictEqual(texts);
+
+    expect(trivialEdit.normalizeBody).toHaveBeenCalledTimes(2 * names.length);
+  });
+
   test("gives each of two swapped records the other's base copy", () => {
     // Given - two records signed off in one batch, then swapped
     const a = signed({ body: "\nA.\n" });
@@ -122,6 +168,103 @@ describe("readSignedBases", () => {
 
     // Then - each gets the copy whose body it holds
     expect(files.map(({ baseText }) => baseText)).toStrictEqual([b, a]);
+  });
+
+  test.each([
+    { description: "with the same keys", picked: 1, title: "B" },
+    {
+      description: "of the same body when no keys match",
+      picked: 0,
+      title: "C",
+    },
+  ])("picks the record $description", ({ picked, title }) => {
+    // Given - two records with one body, signed off in one batch
+    const texts = ["A", "B"].map((name) =>
+      signed({ body: "\nSame.\n", more: [`title: ${name}`] })
+    );
+    const [a = "", b = ""] = texts;
+    const baseCommit = commitBase({ "kb/a.md": a, "kb/b.md": b });
+
+    // When - both are deleted, and one record takes their place
+    repo.git("rm", "--quiet", "kb/a.md", "kb/b.md");
+
+    repo.write(
+      "kb/new.md",
+      signed({ body: "\nSame.\n", more: [`title: ${title}`] })
+    );
+
+    const { files } = readBases({
+      baseCommit,
+      files: [readFile({ filePath: "kb/new.md" })],
+    });
+
+    // Then - the one that says what it says, or else the first
+    expect(files.map(({ baseText }) => baseText)).toStrictEqual([
+      texts[picked],
+    ]);
+  });
+
+  test("searches for a record whose body matches its own copy but whose keys don't", () => {
+    // Given - two records with one body, swapped
+    const a = signed({ body: "\nSame.\n", more: ["title: A"] });
+    const b = signed({ body: "\nSame.\n", more: ["title: B"] });
+    const baseCommit = commitBase({ "kb/a.md": a, "kb/b.md": b });
+
+    repo.write("kb/a.md", b);
+    repo.write("kb/b.md", a);
+
+    // When - reading their signed bases
+    const { files } = readBases({
+      baseCommit,
+      files: [
+        readFile({ baseText: a, filePath: "kb/a.md" }),
+        readFile({ baseText: b, filePath: "kb/b.md" }),
+      ],
+    });
+
+    // Then - each gets the copy whose title it holds
+    expect(files.map(({ baseText }) => baseText)).toStrictEqual([b, a]);
+  });
+
+  test.each([
+    {
+      basePath: "docs/a.md",
+      bundleDirs: ["docs", "kb"],
+      description: "moved from another bundle, that bundle",
+      expected: "docs",
+    },
+    {
+      basePath: "old/kb/sub/a.md",
+      bundleDirs: ["kb"],
+      description: "moved with its bundle's folder, the old folder",
+      expected: "old/kb",
+    },
+    {
+      basePath: "notes/a.md",
+      bundleDirs: ["kb"],
+      description: "moved from outside any bundle, its own",
+      expected: "kb",
+    },
+  ])("reads the paths of a record $description", (row) => {
+    // Given - a signed-off record at another path on the base
+    const { basePath, bundleDirs, expected } = row;
+    const text = signed({ body: "\nA.\n" });
+    const baseCommit = commitBase({ [basePath]: text });
+
+    repo.git("rm", "--quiet", basePath);
+    repo.write("kb/sub/a.md", text);
+
+    // When - reading its signed base
+    const { files } = readBases({
+      baseCommit,
+      bundleDirs,
+      files: [readFile({ filePath: "kb/sub/a.md" })],
+    });
+
+    // Then - its old path, and the bundle its old paths resolve in
+    expect(
+      files.map((file) => [file.basePath, file.baseBundleDir])
+    ).toStrictEqual([[basePath, expected]]);
   });
 
   test("keeps a record's own copy when it takes the body of one still at its path", () => {
@@ -246,7 +389,9 @@ describe("readSignedBases", () => {
     // When - comparing all but the record, against a commit git doesn't have
     const read = readSignedBases({
       baseCommit: "0".repeat(40),
+      bundleDirs: ["kb"],
       comparedPaths: new Set(["kb/broken.md", "kb/index.md", "kb/untyped.md"]),
+      doesExist: () => true,
       files,
       repoRoot: repo.root,
     });

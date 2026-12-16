@@ -9,9 +9,11 @@
 
 import type { CheckedBundle } from "./check-engine.ts";
 import type { CheckSkipped } from "./check-report.ts";
+import type { ContentMoves } from "./content-keys.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import { readBranchMoves } from "./branch-moves.ts";
 import {
   type CheckedFile,
   type FileChange,
@@ -88,8 +90,12 @@ export type ReadBundles = {
  *
  * - A changed file is also read as the branch's merge base holds it, or
  *   `HEAD` when there's no base to diff against. When its own copy doesn't
- *   settle whether its sign-off covers its body, `readSignedBases` looks for
- *   the base record the sign-off came from, and skips it when git can't.
+ *   settle whether its sign-off covers its content, `readSignedBases` looks
+ *   for the base record the sign-off came from, and skips it when git can't.
+ *
+ * - Where the files such a record names went on the branch is read by
+ *   `readBranchMoves`, unless uncommitted changes don't count, since only
+ *   the source rules are run then.
  *
  * - Under `onlyPath`, only that file's cited paths have their history read,
  *   and only it is read as the base holds it, so the source rules, the
@@ -225,8 +231,23 @@ export function readBundles(params: {
   const signed =
     baseCommit === undefined
       ? { files: read, skipped: [] }
-      : readSignedBases({ baseCommit, comparedPaths, files: read, repoRoot });
-  const { files } = signed;
+      : readSignedBases({
+          baseCommit,
+          bundleDirs,
+          comparedPaths,
+          doesExist,
+          files: read,
+          repoRoot,
+        });
+  const branch =
+    baseCommit === undefined || !shouldCountUncommitted
+      ? { failures: [], moves: new Map<string, ContentMoves>() }
+      : readBranchMoves({ baseCommit, files: signed.files, repoRoot });
+  const files = signed.files.map((file) => {
+    const moves = branch.moves.get(file.filePath);
+
+    return moves === undefined ? file : { ...file, moves };
+  });
 
   skipped.push(...signed.skipped);
 
@@ -279,7 +300,7 @@ export function readBundles(params: {
         }),
       }),
       hasBase: base?.isBranchBase === true,
-      historyFailures,
+      historyFailures: [...branch.failures, ...historyFailures],
       skipped,
     },
   };

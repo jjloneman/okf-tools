@@ -11,12 +11,22 @@
 
 import { type Document, isMap, isNode, type YAMLMap } from "yaml";
 
+import type { ContentMoves } from "./content-keys.ts";
+
 import { findFenceProblem, splitFrontmatter } from "./frontmatter/fence.ts";
 import { findParseProblem } from "./frontmatter/parse-problems.ts";
 import { parseFrontmatter } from "./frontmatter/shared.ts";
 
 /** A Markdown file in a bundle, read once for every rule. */
 export type CheckedFile = {
+  /**
+   * The folder of the bundle that held `baseText`, which a path from a bundle's
+   * root resolves against there; its own bundle's, unless it moved between two.
+   *
+   * @example "docs/decisions"
+   */
+  baseBundleDir: string;
+
   /**
    * Where `baseText` was on the base branch, from the repo root: its own
    * path, or the one its content moved from, which its `sources` resolve
@@ -92,6 +102,14 @@ export type CheckedFile = {
    * @example "log"
    */
   kind: FileKind;
+
+  /**
+   * Where the files it names went since `baseText`, or `undefined` when
+   * nothing turns on it, as for a file whose content is the same.
+   *
+   * @example `{ listRenames: () => ["src/a.ts"], … }`
+   */
+  moves: ContentMoves | undefined;
 
   /**
    * The changes git knows to a path from the repo root, a file or a folder:
@@ -424,6 +442,7 @@ export function readCheckedFile(params: {
 
   return {
     ...params,
+    baseBundleDir: bundleDir,
     basePath: params.filePath,
     baseText: params.baseText,
     doesOpenWithFence: firstLine === "---",
@@ -434,6 +453,7 @@ export function readCheckedFile(params: {
     isAtBundleRoot: folder === bundleDir,
     isOnBranch,
     kind: readKind(name),
+    moves: undefined,
     readChanges,
     readUnseenCommits,
   };

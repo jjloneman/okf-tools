@@ -5,7 +5,8 @@
  *
  * - A source is followed only where `T007` and `T008` already say the code
  *   is the same: to the path git renamed its file to, or to a module a split
- *   moved its declarations to, as `UnseenCommits` holds them.
+ *   moved its declarations to, or where `branch-moves.ts` finds it on the
+ *   branch.
  *
  * - A label follows its source only when every claim that used it uses the
  *   new one, since nothing says which of a shared label's claims moved.
@@ -21,7 +22,7 @@
  *   rule, so what it writes always passes.
  */
 
-import type { UnseenCommits } from "./check-file.ts";
+import type { PathLister } from "./content-keys.ts";
 import type { ParsedFile } from "./spec-readers.ts";
 
 import { type CitedSource, readSourcesById } from "./cited-sources.ts";
@@ -72,9 +73,6 @@ type Footnotes = {
    */
   sources: ReadonlyMap<string, CitedSource>;
 };
-
-/** Lists the paths a path's code was at when the record last read it. */
-type OriginLister = (filePath: string) => readonly string[];
 
 /**
  * Rewrite the old path in the definition of each renamed source's footnote,
@@ -138,25 +136,15 @@ export function isFootnoteFollow(params: {
   before: FootnoteVersion;
 
   /**
-   * The record's unseen commits, which say where its sources' code went.
+   * Lists the paths a path's code was at when the record last read it.
    *
-   * @example `{ renamedPaths, splitOrigins, … }`
+   * @example `() => ["src/a.ts"]`
    */
-  commits: UnseenCommits;
+  listOrigins: PathLister;
 }): boolean {
-  const { commits } = params;
+  const { listOrigins } = params;
   const after = readFootnotes(params.after);
   const before = readFootnotes(params.before);
-  const listOrigins: OriginLister = (filePath) => {
-    const key = toPathKey(filePath);
-
-    return [
-      ...[...commits.renamedPaths]
-        .filter(([, to]) => toPathKey(to) === key)
-        .map(([from]) => from),
-      ...(commits.splitOrigins.get(key) ?? []),
-    ];
-  };
   const paired = pairLabels({ after, before, listOrigins });
 
   if (paired === undefined) {
@@ -196,7 +184,7 @@ function isFollowed(params: {
   from: CitedSource | undefined;
 
   /** Lists where a path's code was. @example `() => ["src/a.ts"]` */
-  listOrigins: OriginLister;
+  listOrigins: PathLister;
 
   /** The source it's cited by now. @example `{ path: "src/b.ts", … }` */
   to: CitedSource | undefined;
@@ -244,7 +232,7 @@ function listFollowed(params: {
   from: CitedSource | undefined;
 
   /** Lists where a path's code was. @example `() => ["src/a.ts"]` */
-  listOrigins: OriginLister;
+  listOrigins: PathLister;
 
   /** The source it joins now. @example `{ path: "src/b.ts", … }` */
   to: CitedSource | undefined;
@@ -290,7 +278,7 @@ function pairLabels(params: {
   before: Footnotes;
 
   /** Lists where a path's code was. @example `() => ["src/a.ts"]` */
-  listOrigins: OriginLister;
+  listOrigins: PathLister;
 }):
   | {
       /** Each label, with its new one. @example `new Map([["a", "b"]])` */
@@ -393,7 +381,7 @@ function undoDefinitions(params: {
   labels: ReadonlyMap<string, string>;
 
   /** Lists where a path's code was. @example `() => ["src/a.ts"]` */
-  listOrigins: OriginLister;
+  listOrigins: PathLister;
 }): {
   /**
    * The edits to the body now.

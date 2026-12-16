@@ -167,26 +167,62 @@ describe("wordDraftDetails", () => {
   test.each([
     {
       change: "text" as const,
+      changedKeys: [],
       description: "the text changed",
       expected: "- **Text:** changed since the base branch",
     },
     {
+      change: "text" as const,
+      changedKeys: ["title"],
+      description: "the text and a frontmatter key changed",
+      expected:
+        "- **Text:** changed since the base branch, and so did `title` in its frontmatter",
+    },
+    {
+      change: "text" as const,
+      changedKeys: undefined,
+      description: "the text and frontmatter it can't compare changed",
+      expected:
+        "- **Text:** changed since the base branch, and so did its frontmatter",
+    },
+    {
       change: "frontmatter" as const,
-      description: "only the frontmatter changed",
+      changedKeys: [],
+      description: "only the frontmatter changed, in no key that counts",
       expected:
         "- **Text:** same as the base branch; only its frontmatter changed",
     },
     {
+      change: "frontmatter" as const,
+      changedKeys: ["description", "title"],
+      description: "two frontmatter keys changed",
+      expected:
+        "- **Text:** same as the base branch, but `description` and `title` in its frontmatter changed",
+    },
+    {
+      change: "frontmatter" as const,
+      changedKeys: ["a`\n<!-- @b", "[x](u)"],
+      description: "keys that would act as markup changed, as code",
+      expected:
+        "- **Text:** same as the base branch, but ``a` <!-- @b`` and `[x](u)` in its frontmatter changed",
+    },
+    {
       change: "sources" as const,
+      changedKeys: [],
       description: "a cited file changed, when the finding names none",
       expected:
         "- **Text:** same as the base branch, but a file it cites changed here",
     },
-  ])("says $description", ({ change, expected }) => {
+  ])("says $description", ({ change, changedKeys, expected }) => {
     // Given - a draft re-stamped by someone, for that change
     const finding: CheckFinding = {
       ...DRAFT,
-      draft: { ...FACTS, change, changedBy: "claude-code/1.0" },
+      draft: {
+        ...FACTS,
+        change,
+        changedBy: "claude-code/1.0",
+        ...(changedKeys === undefined ? {} : { changedKeys }),
+      },
     };
 
     // When/Then - who marked it, then the text bullet
@@ -218,6 +254,34 @@ describe("wordDraftDetails", () => {
       "- **Text:** same as the base branch, but [`src/check.ts`](https://d) and `src/old.ts`, which it cites, changed here",
     ]);
   });
+
+  test.each([
+    {
+      changedKeys: { changedKeys: ["description"] },
+      description: "a changed key",
+      expected: "`description` in its frontmatter",
+    },
+    {
+      changedKeys: {},
+      description: "frontmatter it can't compare",
+      expected: "its frontmatter",
+    },
+  ])(
+    "names $description, then the cited file that changed too",
+    ({ changedKeys, expected }) => {
+      // Given - a draft whose frontmatter and cited file both changed
+      const finding: CheckFinding = {
+        ...DRAFT,
+        draft: { ...FACTS, change: "frontmatter", ...changedKeys },
+        sources: [{ path: "src/a.ts", resource: "../src/a.ts" }],
+      };
+
+      // When/Then - both, the file linked in the diff
+      expect(wordFacts(finding, () => "https://d").at(-1)).toBe(
+        `- **Text:** same as the base branch, but ${expected} changed, and so did [\`src/a.ts\`](https://d), which it cites`
+      );
+    }
+  );
 
   test("sets a cited file's name as code it can't close", () => {
     // Given - a draft re-stamped for a file whose name holds a backtick

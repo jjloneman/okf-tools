@@ -261,11 +261,43 @@ describe("T001 draft", () => {
           change,
           changedAt: "2026-10-03T15:00:00Z",
           changedBy: "claude-code/1.0",
+          changedKeys: [],
           reason: "the API it describes moved",
           signedOffAt: "2026-10-02T15:00:00Z",
           signedOffBy: "human:a",
         },
       ]);
+    });
+
+    test.each([
+      {
+        added: "title: New\nowner: ann\nverified:",
+        description: "names the keys that changed",
+        expected: { changedKeys: ["owner", "title"] },
+      },
+      {
+        added: '1: a\n"1": b\nverified:',
+        description: "names none when they can't be compared",
+        expected: {},
+      },
+    ])("carries facts that $description", ({ added, expected }) => {
+      // When/Then - beside the change, whether the text changed too or not
+      const text = restamped.replace("verified:", added);
+      const facts = {
+        changedAt: "2026-10-03T15:00:00Z",
+        changedBy: "claude-code/1.0",
+        signedOffAt: "2026-10-02T15:00:00Z",
+        signedOffBy: "human:a",
+        ...expected,
+      };
+
+      expect(findFacts({ baseText: signed, text })).toStrictEqual([
+        { ...facts, change: "frontmatter" },
+      ]);
+
+      expect(
+        findFacts({ baseText: signed, text: `${text}\nMore.\n` })
+      ).toStrictEqual([{ ...facts, change: "text" }]);
     });
 
     test("carries only what it can read, without a base copy", () => {
@@ -297,6 +329,30 @@ describe("T001 draft", () => {
         description: "only its frontmatter changed",
         expected: `${outdated}; its text is the same as on the base branch, and only its frontmatter differs; okf verify signs it off again`,
         text: restamped,
+      },
+      {
+        baseText: signed,
+        description: "a frontmatter key changed",
+        expected: `${outdated}; its text is the same as on the base branch, but the title in its frontmatter changed; okf verify signs it off again`,
+        text: restamped.replace("verified:", "title: New\nverified:"),
+      },
+      {
+        baseText: signed,
+        description: "its text and a frontmatter key changed",
+        expected: `${outdated}; its text, and the title in its frontmatter, changed since the base branch; okf verify signs it off again`,
+        text: `${restamped.replace("verified:", "title: New\nverified:")}\nA new paragraph.\n`,
+      },
+      {
+        baseText: signed,
+        description: "its frontmatter can't be compared",
+        expected: `${outdated}; its text is the same as on the base branch, but its frontmatter changed; okf verify signs it off again`,
+        text: restamped.replace("verified:", '1: a\n"1": b\nverified:'),
+      },
+      {
+        baseText: signed,
+        description: "its text changed, and its frontmatter can't be compared",
+        expected: `${outdated}; its text, and its frontmatter, changed since the base branch; okf verify signs it off again`,
+        text: `${restamped.replace("verified:", '1: a\n"1": b\nverified:')}\nA new paragraph.\n`,
       },
       {
         baseText: undefined,
@@ -403,6 +459,37 @@ describe("T001 draft", () => {
           })
         ).toStrictEqual([expected]);
       });
+
+      test.each([
+        {
+          added: "description: New.\nsources:",
+          description: "a changed key",
+          expected: "the description in its frontmatter",
+        },
+        {
+          added: '1: a\n"1": b\nsources:',
+          description: "frontmatter it can't compare",
+          expected: "its frontmatter",
+        },
+      ])(
+        "names $description before a cited file that changed too",
+        ({ added, expected }) => {
+          // Given - a record whose frontmatter and cited file both changed
+          const text = citing(["../src/b.ts"]);
+
+          // When/Then - both, since the signer has read neither
+          expect(
+            findHits({
+              baseText: text.replace("sources:", "description: Old.\nsources:"),
+              code: "T001",
+              readChanges: (filePath) => CHANGES.get(filePath) ?? [],
+              text: text.replace("sources:", added),
+            })
+          ).toStrictEqual([
+            `${outdated}; its text is the same as on the base branch, but ${expected} changed, and its source ../src/b.ts changed on this branch, so check the record still holds against it; okf verify signs it off again\n../src/b.ts -> src/b.ts`,
+          ]);
+        }
+      );
 
       test("names an uncommitted change by default", () => {
         // Given - a cited source with uncommitted changes, and no branch test
@@ -539,128 +626,5 @@ describe("T005 self-verified", () => {
     expect(findHits({ code: "T005", text })).toStrictEqual([
       "4: warning human:José both generated the record and signed it off, so no one else has checked it",
     ]);
-  });
-});
-
-describe("T006 unstamped-change", () => {
-  const signed = concept(["status: stable", GENERATED, SIGNED]);
-  const edited = `${signed}\nA new paragraph.\n`;
-
-  test("fails a body changed since the base under the base's sign-off", () => {
-    // When/Then - the error, on the generated line
-    expect(
-      findHits({ baseText: signed, code: "T006", text: edited })
-    ).toStrictEqual([
-      "4: error the body changed since the base branch beyond formatting, whitespace and link repair, but human:a's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
-    ]);
-  });
-
-  test("passes a body changed since a base copy whose frontmatter doesn't parse", () => {
-    // Given - a base copy whose frontmatter is broken YAML
-    const base = "---\ntype: [\n---\n\nThe old body.\n";
-
-    // When/Then - no sign-off the base held, so nothing to report
-    expect(
-      findHits({ baseText: base, code: "T006", text: edited })
-    ).toStrictEqual([]);
-  });
-
-  test("fails a sign-off the base holds with its accent typed another way", () => {
-    // Given - the base's sign-off decomposed, the head's composed
-    const decomposed = `human:Jose${String.fromCodePoint(0x3_01)}`;
-    const base = concept([
-      "status: stable",
-      GENERATED,
-      `verified: { by: "${decomposed}", at: 2026-10-02T15:00:00Z }`,
-    ]);
-    const text = `${concept([
-      "status: stable",
-      GENERATED,
-      'verified: { by: "human:José", at: 2026-10-02T15:00:00Z }',
-    ])}\nA new paragraph.\n`;
-
-    // When/Then - the same sign-off, still counting
-    expect(findHits({ baseText: base, code: "T006", text })).toStrictEqual([
-      "4: error the body changed since the base branch beyond formatting, whitespace and link repair, but human:José's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
-    ]);
-  });
-
-  test("fails a change whose generated was removed, leaving the sign-off current", () => {
-    // Given - the edit drops generated, so every sign-off counts again
-    const text = `${concept(["status: stable", SIGNED])}\nA new paragraph.\n`;
-
-    // When/Then - the error, on the first line
-    expect(findHits({ baseText: signed, code: "T006", text })).toStrictEqual([
-      "1: error the body changed since the base branch beyond formatting, whitespace and link repair, but human:a's sign-off at 2026-10-02T15:00:00Z, from before the change, still counts; re-stamp generated with okf touch, and sign it off again",
-    ]);
-  });
-
-  test.each([
-    {
-      baseText: undefined,
-      description: "a record the base doesn't hold",
-      text: edited,
-    },
-    {
-      baseText: signed.replaceAll("\n", "\r\n"),
-      description: "a body that changed only in its line breaks",
-      text: signed,
-    },
-    {
-      baseText: `${signed}\nSee [the record](a.md), as #10 says.\n`,
-      description: "a link repaired and an issue linked, under the sign-off",
-      text: `${signed}\nSee [the record](sub/a.md), as\n[#10] says.\n\n[#10]: https://github.com/o/r/issues/10\n`,
-    },
-    {
-      baseText: concept(["status: stable", "tags: [cli]", GENERATED, SIGNED]),
-      description: "a change to tags alone, which keeps generated",
-      text: concept([
-        "status: stable",
-        "tags:",
-        "  - cache",
-        "  - cli",
-        GENERATED,
-        SIGNED,
-      ]),
-    },
-    {
-      baseText: signed,
-      description: "a change re-stamped with a new generated.at",
-      text: concept([
-        "status: draft",
-        "generated: { by: claude-code/1.0, at: 2026-10-03T15:00:00Z }",
-        SIGNED,
-      ]).concat("\nA new paragraph.\n"),
-    },
-    {
-      baseText: concept([
-        "status: stable",
-        GENERATED,
-        "verified:",
-        "  - { by: human:a, at: 2026-10-02T15:00:00Z }",
-        "  - { by: human:a, at: 2026-10-03T15:00:00Z }",
-      ]),
-      description: "a change its signer signed off again on the branch",
-      text: `${concept([
-        "status: stable",
-        GENERATED,
-        "verified:",
-        "  - { by: human:a, at: 2026-10-02T15:00:00Z }",
-        "  - { by: human:a, at: 2026-10-04T15:00:00Z }",
-      ])}\nA new paragraph.\n`,
-    },
-    {
-      baseText: concept(["status: draft", GENERATED]),
-      description: "a change signed off on the branch",
-      text: `${signed}\nA new paragraph.\n`,
-    },
-    {
-      baseText: concept(["status: draft", GENERATED]),
-      description: "a change no one has signed off",
-      text: `${concept(["status: draft", GENERATED])}\nA new paragraph.\n`,
-    },
-  ])("passes $description", ({ baseText, text }) => {
-    // When/Then - nothing
-    expect(findHits({ baseText, code: "T006", text })).toStrictEqual([]);
   });
 });
