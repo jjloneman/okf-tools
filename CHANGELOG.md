@@ -1,5 +1,16 @@
 # @jjloneman/okf-tools
 
+## 0.8.0
+
+### Minor Changes
+
+- 🔧 **check:** **Breaking:** Fail a signed-off record whose frontmatter changed with no re-stamp, as `okf check` already does for its body (`T006`). Every key counts, such as `title`, `description` and `sources`, apart from `tags`, `stale_after`, the sign-off keys, and `status` between `draft` and `stable`. Order, quoting and layout never count, nor does a path that follows a moved file, or a GitHub permalink in `sources` re-pinned to another commit. An open pull request that edits a signed-off record's frontmatter can start to fail, in repos that call `okf-check.yml` too: run `okf touch` on the record, then sign it off again. `T006` now also follows renamed and split files on a merge commit, such as the one a pull request's CI checks out, where it used to fail a footnote that only followed its file. `T001` and the sign-off comment name the frontmatter keys that changed, and `okf check --format json` lists them as `changedKeys` in a draft's `draft` facts, which moves its `schemaVersion` to 5. (3f0025c)
+- ✨ **check:** **Breaking:** Add the house rule `unsigned-not-draft` (`H018`), which fails a record that needs a sign-off but isn't a draft: one edited since it was signed off, or never signed off by anyone `okf.verifiedBy` or `okf.signers` names, whose `status` is `stable`, missing, or one OKF doesn't define. The sign-off comment and the `⏳ OKF drafts` status list drafts alone, so such a record could merge with no one told. The `recommended` preset turns the rule on at `error`, so a repo that uses the preset can start to fail: do what each finding says, which is `okf touch --draft` for a record you edited, or `status: draft` written by hand for one no one edited. To turn the rule off, add `"unsigned-not-draft": "off"` beside `"extends": "recommended"`. `okf check --fix` doesn't clear it. While it's on, `okf check` and `okf format` refuse a signer in the config that isn't an actor, and `I204` isn't reported for a record the rule reports. In every repo, `okf touch --draft`, `okf verify --revoke` and the merge driver now write `status: draft` on a record with no `status`, which they used to leave without one, so the record shows in the sign-off comment and holds `⏳ OKF drafts` until it's signed off. Each refuses a record it can't write that line in safely, and says to edit it by hand. (abfb0fc)
+
+### Patch Changes
+
+- 🔧 **check:** Follow a cited file that was renamed, moved or split in a history with a merge commit, as in a linear one. Before, one merge anywhere in the history, such as `main` merged into a branch or the merge commit GitHub makes for a pull request, turned that off: `T007` asked for a new sign-off though the code was the same, `T008` didn't name the new path, and `okf format` couldn't fix it. Now each file is compared with the record's re-stamp or sign-off that has every other in its history. When two never saw each other, or a merge dropped the newest, a rename is still noted until the record's next sign-off. A merge that only kept both sides' stamps also no longer counts as a check of the record, so you may see new `T007` notices for a change to a cited file that neither side's sign-off saw. They're notices, so they fail no check: read the change, then sign the record off again with `okf verify`. (5ac1e1d)
+
 ## 0.7.1
 
 ### Patch Changes
