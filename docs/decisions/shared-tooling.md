@@ -3,23 +3,16 @@ type: Decision
 title: "How okf-tools takes its tooling from jj-kit"
 description: "okf-tools' lint, format, tsconfig, git hooks, changelog formatter, README badges and `AGENTS.md` size check, and its CI setup, changeset check, release, owner approval and Scorecard workflow, come from the owner's shared jj-kit, as exact-pinned packages and SHA-pinned actions and workflow calls, keeping only what this repo needs beyond them; developing needs Node 26, while the published package and its Node 22 test job stay on Node 22."
 tags:
-  - agent-docs
   - approvals
-  - changelog
-  - changesets
-  - ci
   - config
   - dependencies
   - eslint
   - github-actions
   - hooks
   - jj-kit
-  - node
   - prettier
-  - readme
   - releases
   - testing
-  - typescript
 sources:
   - id: changeset-config
     resource: ../../.changeset/config.json

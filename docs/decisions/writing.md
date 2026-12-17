@@ -5,6 +5,10 @@ description: "Text a person reads, such as --help, output lines, the sign-off co
 tags:
   - agent-docs
   - comments
+  - help
+  - output
+  - readme
+  - style-guide
   - wording
 sources:
   - id: sign-off-checkbox

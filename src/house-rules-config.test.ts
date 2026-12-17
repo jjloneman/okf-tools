@@ -90,6 +90,16 @@ describe("readHouseRules", () => {
       value: "recommended",
     },
     {
+      description: "the recommended-tags preset, with tags-count's defaults",
+      expected: {
+        ...RECOMMENDED_RULES,
+        "tags-count": { level: "error", max: 10, min: 5 },
+        "tags-kebab-case": "error",
+        "tags-required": "error",
+      },
+      value: "recommended-tags",
+    },
+    {
       description: "overrides on top of the recommended preset",
       expected: Object.fromEntries(
         Object.entries({
@@ -125,7 +135,7 @@ describe("readHouseRules", () => {
     {
       description: "a value that isn't an object",
       reason:
-        '`okf.rules` in package.json must be "recommended" or an object of rule levels.',
+        '`okf.rules` in package.json must be "recommended" or "recommended-tags", or an object of rule levels.',
       value: ["wikilink"],
     },
     {
@@ -267,7 +277,7 @@ describe("readHouseRules", () => {
     {
       description: "a preset that doesn't exist",
       reason:
-        '`okf.rules` in package.json names no preset "strict"; the one preset is "recommended".',
+        '`okf.rules` in package.json names no preset "strict"; use "recommended" or "recommended-tags".',
       value: "strict",
     },
     {

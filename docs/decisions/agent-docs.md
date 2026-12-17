@@ -4,7 +4,9 @@ title: "How AGENTS.md stays under 24 KiB"
 description: "AGENTS.md keeps only what an agent needs on every task, under 24 KiB in bytes with any nested AGENTS.md, which jj-kit's `jj-kit-agents-size` enforces in `pnpm check` and CI; the file layout moved word for word to docs/layout.md, and each workflow's details and rules to docs/workflows.md, each linked with when to read it."
 tags:
   - agent-docs
+  - agents
   - ci
+  - file-size
   - jj-kit
   - scripts
 sources:

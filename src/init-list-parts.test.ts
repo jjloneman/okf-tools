@@ -387,6 +387,13 @@ describe("the house rules part", () => {
       state: "in-use",
     },
     {
+      description: "the preset that adds the tag rules",
+      detail: "14 of 18 on",
+      next: [],
+      rules: "recommended-tags",
+      state: "in-use",
+    },
+    {
       description: "some of their own",
       detail: "1 of 18 on; 10 of the 11 recommended not set",
       next: ['add "extends": "recommended" to okf.rules in package.json'],
