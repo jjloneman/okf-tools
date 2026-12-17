@@ -6,9 +6,6 @@ tags:
   - change-detection
   - ci
   - config
-  - git
-  - links
-  - markdown
   - okf-check
   - okf-verify
   - pull-requests

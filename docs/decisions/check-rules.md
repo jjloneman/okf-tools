@@ -6,19 +6,13 @@ tags:
   - attested-computations
   - case-sensitivity
   - checks
-  - ci
   - exit-codes
   - github-actions
   - json
-  - links
-  - markdown
   - okf-check
-  - paths
-  - sources
   - spec
   - upstream
   - validation
-  - yaml
 sources:
   - id: check-engine
     resource: ../../src/check-engine.ts

@@ -3,10 +3,7 @@ type: Decision
 title: "What `okf init` writes, and how it keeps the agent block current"
 description: "`okf init` writes the `okf` block of `package.json`, a block of agent rules between two marker lines in `AGENTS.md`, rewriting only the text between them, the okf skills in `.claude/skills`, marked `.gitattributes` lines for the merge driver, and under `--claude-hook` the `okf hook` entry in `.claude/settings.json`, then sets the driver in the clone's git config; malformed markers, skills it didn't write and another driver's lines are refused, a part `okf.skip` lists is left out, `--check` fails when any of them is missing or stale, and `--list` reports every part okf-tools offers, with the next step for each one missing."
 tags:
-  - agents
-  - config
   - copilot
-  - git
   - gitattributes
   - instructions
   - okf-hook
@@ -16,7 +13,6 @@ tags:
   - refusals
   - safety
   - skills
-  - tags
 sources:
   - id: agent-block
     resource: ../../src/agent-block.ts

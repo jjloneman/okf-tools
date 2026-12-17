@@ -4,7 +4,6 @@ title: "What okf check --fix fixes, and how it writes"
 description: "`okf check --fix`, also `okf format`, fixes only the findings with one obvious fix, sorted tags, a block tags list, sorted sources, key order, index lines, unlinked issues, unquoted values, unsorted link definitions and a source git renamed with no change, moving text by position under verify's guards; it never changes what generated or verified say, only how they're quoted, refuses what it can't move safely, and commits nothing."
 tags:
   - formatting
-  - frontmatter
   - index
   - links
   - okf-check

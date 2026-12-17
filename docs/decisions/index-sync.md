@@ -7,7 +7,6 @@ tags:
   - encoding
   - exit-codes
   - index
-  - links
   - okf-index
   - okf-tags
   - paths

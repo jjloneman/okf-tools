@@ -5,7 +5,6 @@ description: "okf-tools builds the spec rules into `okf check` itself, on the fr
 tags:
   - attested-computations
   - checks
-  - frontmatter
   - landscape
   - node
   - okf-check
