@@ -563,6 +563,7 @@ function fabricateUnseen(): {
     [
       "kb/a.md",
       {
+        comparedStamp: undefined,
         hasUncommittedStamp: false,
         importOnlyPaths: new Set(),
         importOnlyRenames: new Set(),

@@ -14,9 +14,12 @@
  *   layout and where their named imports come from is read by
  *   `import-only.ts`.
  *
+ * - Which re-stamp or sign-off the cited files are compared with, in a
+ *   history with a merge, is read by `last-stamp.ts`.
+ *
  * - Which cited paths git renamed with no change, or a module with none but
- *   where its imports come from, since the record's newest
- *   re-stamp or sign-off is read by `renamed-sources.ts`.
+ *   where its imports come from, since that one is read by
+ *   `renamed-sources.ts`.
  *
  * - Which cited modules a split moved code into or out of since then,
  *   leaving the record citing only code it cited then, is read by
@@ -53,6 +56,7 @@ import {
   readWorkingTree,
 } from "./git-renames.ts";
 import { markImportOnlyPaths } from "./import-only.ts";
+import { markComparedStamps } from "./last-stamp.ts";
 import { markRenamedPaths } from "./renamed-sources.ts";
 import { listRestampCommits, type RecordStamps } from "./restamp-commits.ts";
 import { markSplitSources } from "./split-sources.ts";
@@ -171,9 +175,19 @@ export function readSourceHistory(params: {
     unseen,
   });
 
+  // With no merge, the newest re-stamp saw every other, and it's set above.
+  const stampFailures =
+    order === undefined
+      ? markComparedStamps({
+          carried: stamped.stamps.carried,
+          cited,
+          repoRoot,
+          unseen,
+        })
+      : [];
+
   const renameFailures = markRenamedPaths({
     cited,
-    isLinear: order !== undefined,
     readSinceHead: readSourcesSinceHead,
     repoRoot,
     unseen,
@@ -182,7 +196,6 @@ export function readSourceHistory(params: {
   // After the two above, so it reads only the modules they leave.
   const splitFailures = markSplitSources({
     cited,
-    isLinear: order !== undefined,
     readSinceHead: readSourcesSinceHead,
     repoRoot,
     unseen,
@@ -193,6 +206,7 @@ export function readSourceHistory(params: {
       (reason) => `${reason}; the source rules skip it.`
     ),
     ...importFailures,
+    ...stampFailures,
     ...renameFailures,
     ...splitFailures,
   ];
@@ -321,6 +335,7 @@ function listUnseenCommits(params: {
 
     for (const { filePath, lastSeen } of records) {
       unseen.set(filePath, {
+        comparedStamp: order === undefined ? undefined : lastSeen,
         hasUncommittedStamp: stamps.uncommitted.has(filePath),
         importOnlyPaths: new Set(),
         importOnlyRenames: new Set(),

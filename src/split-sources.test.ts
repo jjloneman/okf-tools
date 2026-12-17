@@ -532,7 +532,7 @@ describe("markSplitSources", () => {
     ]);
   });
 
-  test("notes a split in a history with a merge", () => {
+  test("doesn't note a split in a history with a merge", () => {
     // Given - a record, then a split merged from a branch
     commit({
       message: "add the record",
@@ -550,8 +550,8 @@ describe("markSplitSources", () => {
     repo.write("kb/a.md", cite("a", "b"));
     const findings = readFindings();
 
-    // Then - both are noted
-    expect(findings).toHaveLength(2);
+    // Then - neither is noted, since the merge took the split whole
+    expect(findings).toStrictEqual([]);
   });
 
   test("says why git couldn't read the record", () => {
@@ -564,11 +564,13 @@ describe("markSplitSources", () => {
       readChanges: () => [{ at: 0, commit: { hash, shortHash: "0000000" } }],
       text: cite("a"),
     });
+    const stamp = { hash, path: "kb/a.md", shortHash: "0000000" };
     const commits: UnseenCommits = {
+      comparedStamp: stamp,
       hasUncommittedStamp: false,
       importOnlyPaths: new Set(),
       importOnlyRenames: new Set(),
-      lastSeen: { hash, path: "kb/a.md", shortHash: "0000000" },
+      lastSeen: stamp,
       renamedPaths: new Map(),
       restamps: [hash],
       splitOrigins: new Map(),
@@ -581,7 +583,6 @@ describe("markSplitSources", () => {
     // When - marking its split modules in a folder with no repo
     const failures = markSplitSources({
       cited: [{ file, paths: ["src/a.ts"] }],
-      isLinear: true,
       readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: path.join(repo.root, "missing"),
       unseen,

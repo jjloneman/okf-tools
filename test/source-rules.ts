@@ -186,6 +186,7 @@ export function findHits(params: {
                   readUnseenCommits: (filePath: string) =>
                     filePath === RECORD_PATH
                       ? {
+                          comparedStamp: lastSeen,
                           hasUncommittedStamp,
                           importOnlyPaths: new Set(importOnlyPaths),
                           importOnlyRenames: new Set(importOnlyRenames),

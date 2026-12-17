@@ -1008,7 +1008,7 @@ pnpm okf format
   - A change is a commit to the file that isn't in the history of a commit that re-stamped or signed off the record, changing its `generated` or adding or renewing a `verified` entry, or uncommitted changes to it.
     - So a rebase that re-dates a branch's commits isn't noted, and a branch merged after the record's re-stamp is.
     - A commit that re-stamped the record too doesn't count, so a pull request that updates both passes.
-  - An edit to the record that does neither, such as to `tags` alone, an `okf format`, or a sign-off taken out with `okf verify --revoke`, doesn't count as having seen the file, and neither does a merge that only took one side's re-stamp.
+  - An edit to the record that does neither, such as to `tags` alone, an `okf format`, or a sign-off taken out with `okf verify --revoke`, doesn't count as having seen the file, and neither does a merge that only took one side's re-stamp or kept both sides' sign-offs.
     - A commit that added the record counts, unless it moved it there.
     - A moved record is read across the move, so the move is neither a re-stamp nor a change, and a source change from before it is still noted. That holds for a move with `git mv` or `okf mv`, committed or not, with an edit in the same commit or a stub at the old path.
     - A move counts as the commit that added the record when it's in a merge, when the record it came from can't be told, or when the record was never signed off and moved with a change and no stub.
@@ -1029,6 +1029,7 @@ pnpm okf format
       - When the whole history is judged at once, each commit since the record's newest re-stamp or sign-off is judged alone too, so a later edit to the moved code, which the record doesn't cite, doesn't undo the split.
     - A name added, removed, bound to another name, or changed between a type and a value still counts, and so do imports that run in another order, a name moved to code that isn't the same, an import moved into the code, a side-effect import, an `export … from` re-export, a dynamic `import()`, uncommitted changes, and a file that can't be parsed.
   - A file git renamed with no change, from a path the record cited at its newest re-stamp or sign-off, doesn't count either.
+    - In a history with a merge, the newest is the one that has every other in its history, whatever their dates. When two never saw each other, or a merge dropped the newest, no rename, move or split is followed until the record's next re-stamp or sign-off.
     - `T008` on the old path names the new one.
     - `okf format` cites it there, in the entry's `resource` and wherever its `title` names the old path, keeping `generated` and `status`, so a signed-off record stays signed off.
   - A JavaScript or TypeScript module moved and committed with no change but its layout and where its imports come from, such as one moved a folder deeper with its relative imports rewritten to name the same files, is followed the same way, and `T008` says it was moved.
@@ -1041,8 +1042,8 @@ pnpm okf format
     - Code that runs as its module loads may move too, since the record rests on what the code says.
     - For any other split module, `T007` names the modules its declarations went to that the record doesn't cite yet, and `T008` names them all. `okf format` doesn't cite them there, since which module a claim rests on is your call.
     - A module's header comment isn't compared, so check a claim that rests on one yourself.
-    - A moved declaration the split also edited, a module that holds anything but declarations or has uncommitted changes, a group of more than 32 modules, and a history with a merge still count.
-  - A rename with any other change still counts, and so does a move git hasn't been told of with `git mv` or `git add`, whose new path is untracked, and any rename in a history with a merge, where the newest re-stamp isn't the only one the record was written against.
+    - A moved declaration the split also edited, a module that holds anything but declarations or has uncommitted changes, and a group of more than 32 modules still count.
+  - A rename with any other change still counts, and so does a move git hasn't been told of with `git mv` or `git add`, whose new path is untracked.
     - So does a rename that uncommitted changes touch after a commit touched it, even where the content ends up the same, such as a rename committed and then only its new path's mode changed, since okf check reads the working tree once, against `HEAD`, rather than once for each re-stamp.
   - It works at file level, so it stays a notice: whether the prose still holds is the reviewer's call.
   - It reads the history git has, so in CI fetch it all, as for `T006`: in a shallow checkout the oldest commit seems to change every file, the record included, so it doesn't count.

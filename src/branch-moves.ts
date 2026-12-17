@@ -4,8 +4,8 @@
  *
  * - The branch is read as one change, from the base commit to the working
  *   tree, so a move is found whatever the history's shape, such as on the
- *   merge commit GitHub makes for a pull request, where `T007` and `T008`,
- *   which place each commit against a re-stamp, can't follow one.
+ *   merge commit GitHub makes for a pull request, even for a record whose
+ *   re-stamps `last-stamp.ts` can't settle on one of.
  *
  * - A file renamed with no change is followed from anywhere; a module moved
  *   or split is followed for a path the base copy cited, once it's
@@ -308,25 +308,30 @@ function markSources(params: {
       : []),
   ];
   const unseen = new Map(
-    records.map(({ base, file }): [string, UnseenCommits] => [
-      file.filePath,
-      {
-        hasUncommittedStamp: false,
-        importOnlyPaths: new Set(),
-        importOnlyRenames: new Set(),
-        lastSeen: {
-          hash: baseCommit,
-          path: base.filePath,
-          shortHash: baseCommit,
+    records.map(({ base, file }): [string, UnseenCommits] => {
+      const stamp = {
+        hash: baseCommit,
+        path: base.filePath,
+        shortHash: baseCommit,
+      };
+
+      return [
+        file.filePath,
+        {
+          comparedStamp: stamp,
+          hasUncommittedStamp: false,
+          importOnlyPaths: new Set(),
+          importOnlyRenames: new Set(),
+          lastSeen: stamp,
+          renamedPaths: new Map(),
+          restamps: [baseCommit],
+          splitOrigins: new Map(),
+          splitPaths: new Set(),
+          splitTargets: new Map(),
+          unseen: new Set([BRANCH_COMMIT.hash]),
         },
-        renamedPaths: new Map(),
-        restamps: [baseCommit],
-        splitOrigins: new Map(),
-        splitPaths: new Set(),
-        splitTargets: new Map(),
-        unseen: new Set([BRANCH_COMMIT.hash]),
-      },
-    ])
+      ];
+    })
   );
   const marked = {
     // In its base copy's bundle, since that's where its old paths resolve.
@@ -334,7 +339,6 @@ function markSources(params: {
       file: { ...file, bundleDir: base.bundleDir, readChanges },
       paths: readSourcePaths(file),
     })),
-    isLinear: true,
     readSinceHead: () => ({ isOk: true as const, value: sinceHead }),
     repoRoot,
     unseen,
