@@ -110,6 +110,9 @@ sources:
   - id: moved-split
     resource: ../../src/moved-split.ts
     title: src/moved-split.ts, whether a group of modules holds the same declarations, split differently
+  - id: moved-stamps
+    resource: ../../src/moved-stamps.ts
+    title: src/moved-stamps.ts, the stamps another side of a merge wrote at a record's old path
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification, v0.3
@@ -125,6 +128,9 @@ sources:
   - id: record-origin
     resource: ../../src/record-origin.ts
     title: src/record-origin.ts, which record one that a commit moved came from
+  - id: record-restamps
+    resource: ../../src/record-restamps.ts
+    title: src/record-restamps.ts, whether a commit re-stamped or signed off a record, against its parents
   - id: renamed-sources
     resource: ../../src/renamed-sources.ts
     title: src/renamed-sources.ts, which cited files git renamed with no change
@@ -174,7 +180,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-17T01:40:25Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-17T02:47:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -331,20 +337,23 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** the author time. A rebase or a cherry-pick keeps it, so a commit written before the record was re-stamped but landed after it read as already seen, and the record never warned about a change it never saw.
     - **Rejected:** counting a commit when either its ancestry or its time says it's new. The time alone is what warned after a rebase, so it still would.
     - A commit that re-stamped the record too is in its history, so it doesn't count, as a squash-merged pull request that re-stamps the record changes both in one commit.
-    - An edit that neither changes `generated` nor adds or renews a `verified` entry doesn't count as having seen anything: a change to `tags` alone, which keeps `generated` as it was, an `okf format` or `okf migrate` rewrite, or a merge that only took one side's re-stamp or kept both sides'. The two are compared by what they mean[^source-rules], at each commit and each of its parents, so a change of layout or key order isn't a re-stamp.[^restamp-commits]
+    - An edit that neither changes `generated` nor adds or renews a `verified` entry doesn't count as having seen anything: a change to `tags` alone, which keeps `generated` as it was, an `okf format` or `okf migrate` rewrite, or a merge that only took one side's re-stamp or kept both sides'. The two are compared by what they mean[^source-rules], at each commit and each of its parents, so a change of layout or key order isn't a re-stamp.[^record-restamps]
       - A merge counts only when it wrote a stamp of its own: a `generated` that differs from every parent's, or a sign-off no parent held, as of [#496]. Before, one that kept both sides' sign-offs differed from each parent, so it counted as a check, and hid a change to a cited file that neither sign-off saw.
         - Two sign-offs of the same text still stand after a merge (see [How okf merge-driver merges a record](merge-driver.md)): only a change to a cited file is noted.
-        - Each parent's record is read at whichever path it had there, so a merge of a branch that moved the record isn't a re-stamp.[^restamp-commits]
-        - A stamp written in a merge counts when a side never had the record, as when a branch that adds one merges `main`: that side is left out. When a side had it once and holds it at no path its history leads to, the merge doesn't count, since that side may have written the stamp.[^restamp-commits]
+        - Each parent's record is read at whichever path it had there, so a merge of a branch that moved the record isn't a re-stamp.[^record-restamps]
+        - A stamp written in a merge counts when a side never had the record, as when a branch that adds one merges `main`: that side is left out. When a side had it once and holds it at no path its history leads to, the merge doesn't count, since that side may have written the stamp.[^record-restamps]
       - **Known limitation:** a change to a cited file that either sign-off saw isn't noted, so when each side edited a different file and signed off, neither edit is. When both edited the same file, the merge that combined the edits is noted.
-      - **Known limitation:** a branch that moved the record and signed it off, merged so the record is back at its old path, loses that sign-off from the record's history, so a change it saw is noted again until the next one. It only ever notes too much. Following a record's other path back through a merge would change what `okf diff` reads too.
-    - A sign-off only taken out doesn't count either, as [#262] asked, such as one `okf verify --revoke` removes, since no one read the record against its sources to take it out: a change the record was noted for stays noted.[^restamp-commits]
+      - A stamp another branch gave the record at its old path counts too, as of [#496], when one branch moved the record and the two were merged. The record's own history follows the move, so it never meets the commit that wrote that stamp.[^moved-stamps]
+        - It's looked for only when `HEAD` holds a `generated` or a sign-off no commit in the record's own history wrote, among the commits at the old path that neither come before the move nor after it, so a later file there, such as a stub, is never mixed in, and a stamp the merge didn't keep doesn't count.
+        - `okf diff` doesn't read it: it shows what changed along the record's own history.
+      - **Known limitation:** a branch that moved the record and signed it off, merged so the record is back at its old path, or at a third path the other branch moved it to, loses that sign-off from the record's history, so a change it saw is noted again until the next one. It only ever notes too much. Following a record's other path back through a merge would change what `okf diff` reads too.
+    - A sign-off only taken out doesn't count either, as [#262] asked, such as one `okf verify --revoke` removes, since no one read the record against its sources to take it out: a change the record was noted for stays noted.[^record-restamps]
       - `verified` is read as its entries' `by` and `at` pairs, compared as text, a bare mapping as one entry and one missing either as none[^source-rules], so a commit counts when it holds a pair no parent held: a new signer's sign-off, or a signer's renewed one. The order of the entries, their form, and a pair written twice don't matter.
       - **Rejected:** comparing each signer's latest sign-off. Taking out the newer of a signer's two would leave the older one as their latest, which differs, so a hand-written revocation would still count.
       - **Rejected:** comparing the newest of `generated.at` and every sign-off. Revoking the newest sign-off lowers it, which differs too, and requiring it to rise would stop counting a change to `generated.by` alone.
       - **Known limitation:** the commit that made the revoked sign-off still counts, as it did when it was made, so a change to a source before it stays seen after the revocation; only a change after it warns. Telling which sign-off commits a later revocation undid would mean reading every later version of the record for each.
       - **Known limitation:** a pair put back, such as by a `git revert` of a revocation, or an `at` rewritten by hand to an older time, counts as a sign-off, since a pair the parent lacks is what's compared, not its time.
-    - A commit whose parent held frontmatter that can't be read doesn't count, so repairing a broken frontmatter isn't a re-stamp.[^restamp-commits]
+    - A commit whose parent held frontmatter that can't be read doesn't count, so repairing a broken frontmatter isn't a re-stamp.[^record-restamps]
     - A commit that added the record counts, unless it moved it there, as [#274] asked for a move with no change, [#448] for one with a change, and [#435] for one that left a stub: the record's history is followed back across each move to the path it had before, and the move is judged against the record as it was there, so it's neither a re-stamp nor a change, and a source change from before it still warns after it.[^record-lineage]
       - Any commit in the record's history at a path that moved it there is followed, not only the oldest, so a record moved away and back keeps the history it had at the other path; the path it came from is read from that commit's parent on, so a later file at the old path is never mixed in.
       - A move git's index holds, as an uncommitted `git mv` leaves it, with an edit on top or not, even onto a path `HEAD` holds a stub at, is followed to the path it came from in `HEAD`, through the same diff from `HEAD` to the working tree that the renamed sources use, and the record's uncommitted stamp is judged against `HEAD`'s text there.
@@ -362,7 +371,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
       - **Rejected:** git's default similarity for the record's own renames. Judging a commit by its stamp alone would let an edited move through, but a guessed pair could hand one record another's history, such as two written in the same second with the same `generated`. The sign-off and the stub find an edited move with no guess.
     - **Rejected:** counting any commit that changed the record, which [#140] chose. It couldn't tell an edit that checked the sources from one that didn't, so a tags-only commit hid a change the clock rule before it had warned about.
     - **Rejected:** `git log -G` on the `generated` and `verified` lines. A line pattern misses a change inside a flow mapping or one entry of a sign-off list, and matches a body line, so each commit's frontmatter is parsed instead, read for every record in one `git cat-file --batch`[^git-blobs][^restamp-commits].
-  - Uncommitted changes to the path count, unless the record has an uncommitted re-stamp or sign-off too: its `generated` in the working tree differs from `HEAD`'s, or its `verified` holds an entry `HEAD`'s doesn't, read by what they mean[^source-rules], by the same test as a commit against its parents[^restamp-commits], so a stamp that can't be read on either side isn't one.
+  - Uncommitted changes to the path count, unless the record has an uncommitted re-stamp or sign-off too: its `generated` in the working tree differs from `HEAD`'s, or its `verified` holds an entry `HEAD`'s doesn't, read by what they mean[^source-rules], by the same test as a commit against its parents[^record-restamps], so a stamp that can't be read on either side isn't one.
     - **Known limitation ([#160]):** during an uncommitted merge, the working tree is tested against `HEAD` alone, so a merge that only takes the other side's re-stamp counts as an uncommitted re-stamp, and a source change it would warn about once committed stays hidden until then. CI checks commits, so it never sees this state. A cherry-pick or a rebase stopped at a conflict agrees with its commit, since each replays the re-stamp onto `HEAD` as a commit with one parent.
     - **Rejected:** testing the working tree against `HEAD` and every `MERGE_HEAD` commit, but reading the history from `HEAD` alone. Tried on [#160]: a merge of a branch that re-stamped its record then warned until committed, since the other side's re-stamps and source commits looked unseen or uncommitted.
     - **Rejected:** judging the uncommitted merge as the commit it will become, by reading each path's history from `HEAD` and the merge heads, and counting a path as changed only when it differs from every parent. It reworks the history reads for a state that lasts only until the merge is committed, and that CI never checks.
@@ -536,7 +545,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - In a history with a merge, it reads one `git status` and one `git log` for each path instead, since git simplifies history at a merge by every pathspec at once, and so could follow a parent that the path's own `git log` wouldn't.
     - It then places a source's commits with one `git rev-list` for each set of records re-stamped or signed off in the same commits, which reads about as many commits as landed since they last changed and takes the hashes on stdin, so no list of them outgrows a command line.[^check-history]
     - As of 2026-12-16, a record with two or more re-stamps or sign-offs that cites a path that's gone, or one with an unseen or uncommitted change, adds one `git merge-base --independent`, only in such a history, shared by the records re-stamped in the same commits. It takes the hashes as arguments, since git gives it no `--stdin`; when it fails, stderr says so and the record's renames count ([#496]).[^last-stamp]
-    - As of 2026-12-16, a merge that wrote a stamp of its own on a record one side doesn't hold adds one `git rev-list --full-history` of the record's paths for that side, to tell whether it ever did; when it fails, stderr says so and the source rules skip the record ([#496]).[^restamp-commits]
+    - As of 2026-12-16, a merge that wrote a stamp of its own on a record one side doesn't hold adds one `git rev-list --full-history` of the record's paths for that side, to tell whether it ever did; when it fails, stderr says so and the source rules skip the record ([#496]).[^record-restamps]
+    - As of 2026-12-16, a record that moved, and whose stamp at `HEAD` no commit in its own history wrote, adds for each move one `git log --full-history` of its old path and one `git cat-file --batch`, one `git rev-list` for each stamp found there, and one to sort them by time; when one fails, stderr says so and the source rules skip the record ([#496]).[^moved-stamps]
 - As of 2026-12-13, `okf verify` reads the same history to run `T007` on every prompted run and every `--yes --changed` run, and on a `--yes` run that names records only when one is already signed off, where before [#366] it read none.[^source-changes]
 - When the pin moves, `I201` and `I204` move with `SPEC_RULES`; the `T` rules don't.
 
@@ -665,6 +675,10 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^check-history]: `src/check-history.ts`, the history `okf check` reads for the source rules.
 
 [^restamp-commits]: `src/restamp-commits.ts`, which commits re-stamped or signed off a record.
+
+[^record-restamps]: `src/record-restamps.ts`, whether a commit re-stamped or signed off a record, against its parents.
+
+[^moved-stamps]: `src/moved-stamps.ts`, the stamps another side of a merge wrote at a record's old path.
 
 [^spec-rules]: `src/spec-rules.ts`, the rules the spec states.
 
