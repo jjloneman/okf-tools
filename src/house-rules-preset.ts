@@ -1,46 +1,65 @@
 /*
- * The `recommended` preset: the house rules a repo turns on with one
- * setting, `"rules": "recommended"`, or `"extends": "recommended"` with its
- * own settings on top.
+ * The presets: the house rules a repo turns on with one setting, such as
+ * `"rules": "recommended"`, or `"extends": "recommended"` with its own
+ * settings on top.
  *
- * - It holds the rules whose fix `okf check --fix` runs safely with no one
- *   watching, and that keep a sign-off, each at `error`, so a repo that
+ * - `recommended` holds the rules whose fix `okf check --fix` runs safely with
+ *   no one watching, and that keep a sign-off, each at `error`, so a repo that
  *   adopts it learns of drift in CI and clears it with one fix run.
  *
- * - `unsigned-not-draft` is the one exception, since no fix can sign a record
+ * - `unsigned-not-draft` is its one exception, since no fix can sign a record
  *   off: without it, a record no one signed off merges as settled. It finds
  *   nothing until the repo names a signer.
+ *
+ * - `recommended-tags` adds the tag rules that need no list of the repo's own,
+ *   for a repo that wants every record tagged. No fix can choose a tag, so
+ *   it's a preset of its own.
  *
  * - Other rules that need a person's judgment, such as a tag vocabulary, or a
  *   repo's own option, such as `issue-links`' URL, stay opt-in.
  *
- * - It's expanded before `okf.rules` is read rule by rule, so every reader
- *   sees plain settings and refuses a bad override as it would any setting.
+ * - A preset is expanded before `okf.rules` is read rule by rule, so every
+ *   reader sees plain settings and refuses a bad override as it would any
+ *   setting.
  */
 
 import { isPlainObject } from "./json.ts";
+
+/** The `recommended` preset's settings, which `recommended-tags` adds to. */
+const RECOMMENDED: Readonly<Record<string, unknown>> = {
+  "index-entry-missing": "error",
+  "index-entry-order": "error",
+  "index-entry-stale": "error",
+  "key-order": [
+    "error",
+    { order: ["type", "title", "description", "resource", "tags"] },
+  ],
+  "link-definitions-sorted": "error",
+  "sources-sorted": "error",
+  "tags-layout": ["error", { layout: "block" }],
+  "tags-sorted": "error",
+  "text-quoted": "error",
+  "trust-quoted": "error",
+  "unsigned-not-draft": "error",
+};
 
 /** The presets `okf.rules` can name, by name. */
 export const HOUSE_PRESETS: Readonly<
   Record<string, Readonly<Record<string, unknown>>>
 > = {
-  recommended: {
-    "index-entry-missing": "error",
-    "index-entry-order": "error",
-    "index-entry-stale": "error",
-    "key-order": [
-      "error",
-      { order: ["type", "title", "description", "resource", "tags"] },
-    ],
-    "link-definitions-sorted": "error",
-    "sources-sorted": "error",
-    "tags-layout": ["error", { layout: "block" }],
-    "tags-sorted": "error",
-    "text-quoted": "error",
-    "trust-quoted": "error",
-    "unsigned-not-draft": "error",
+  recommended: RECOMMENDED,
+  "recommended-tags": {
+    ...RECOMMENDED,
+    "tags-count": ["error", { max: 10, min: 5 }],
+    "tags-kebab-case": "error",
+    "tags-required": "error",
   },
 };
+
+/** The presets' names, as a message offers them. */
+const PRESET_CHOICES = Object.keys(HOUSE_PRESETS)
+  .map((name) => `"${name}"`)
+  .join(" or ");
 
 /**
  * Expand `okf.rules` into one setting per rule: a preset's name, an object
@@ -58,7 +77,7 @@ export function expandPreset(value: unknown):
       /**
        * Why not.
        *
-       * @example `names no preset "strict"; the one preset is "recommended".`
+       * @example `must name a preset in "extends", such as "recommended".`
        */
       reason: string;
     }
@@ -80,7 +99,7 @@ export function expandPreset(value: unknown):
   if (!isPlainObject(value)) {
     return {
       isOk: false,
-      reason: `must be "recommended" or an object of rule levels.`,
+      reason: `must be ${PRESET_CHOICES}, or an object of rule levels.`,
     };
   }
 
@@ -158,7 +177,7 @@ function readPreset(name: string):
   return preset === undefined
     ? {
         isOk: false,
-        reason: `names no preset "${name}"; the one preset is "recommended".`,
+        reason: `names no preset "${name}"; use ${PRESET_CHOICES}.`,
       }
     : { isOk: true, settings: { ...preset } };
 }

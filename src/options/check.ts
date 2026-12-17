@@ -86,6 +86,8 @@ run only as \`okf.rules\` in package.json turns each on: warn or error.
 "recommended" turns on every rule whose fix is safe to run unwatched, and
 unsigned-not-draft, which --fix can't clear: it reports a record that needs
 a sign-off but isn't a draft, and says what to run or write.
+"recommended-tags" also requires 5 to 10 kebab-case tags on each record,
+which --fix can't choose for you.
 
 --fix, or \`okf format\`, first fixes the house-rule findings that have
 one obvious fix: unsorted tags, a flow tags list under tags-layout block,

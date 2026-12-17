@@ -178,7 +178,7 @@ Then configure it in `package.json`:
   - `block` an error, for a branch that must not merge drafts;
   - unset, it's a notice.
 - **`okf.rules`** (optional) turns on the house rules `okf check` runs, each `off`, `warn` or `error`, or `[level, { options }]` for one that takes options, as ESLint takes them (see [House rules](#-house-rules)).
-  - Every one is off until named, or until `"recommended"` turns it on.
+  - Every one is off until named, or until a preset, `"recommended"` or `"recommended-tags"`, turns it on.
 - **`okf.signers`** (optional) maps each GitHub login that may sign records off from GitHub to the actor its `verified` entries name, such as `{ "jjloneman": "human:jjloneman" }` (see [Signing off from GitHub](#️-signing-off-from-github)).
   - Unset, no one can.
 - **`okf.skip`** (optional) lists the parts `okf init` leaves out, each one of `agent-block`, `merge-driver` or `skills` (see [Setting up](#-setting-up)).
@@ -785,7 +785,7 @@ pnpm okf mv docs/decisions/caching.md docs/decisions/cache/layers.md --stub
   - It's staged when git tracks the record, so a commit of the move holds it.
   - It's refused when git ignores the old path, since a clone would never get the stub.
   - To move the record back, delete the stub first, since `okf mv` refuses a destination that exists.
-  - A repo that turns on `tags-required` or `tags-count` fails the stub until you add a tag.
+  - A repo that turns on `tags-required` or `tags-count`, as `"recommended-tags"` does, fails the stub until you add its tags: one for `tags-required`, and at least `min`, by default 5, for `tags-count`.
   - A notice that a file the record cites changed before the move (`T007`) goes away once the move is committed, so verify the record before you move it.
 - **It keeps every record's `generated` and `status`**, the moved record's included, so a signed-off record stays signed off.
   - A rewritten link is a link repair, which OKF v0.3 §5.2 says doesn't change `generated.at`, and `okf check` passes it (see [Trust rules](#-trust-rules)).
@@ -1558,14 +1558,14 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 
 - **Conventions the spec leaves open, which a repo turns on in `okf.rules`.**
   - Their `H` codes upstream doesn't use.
-  - Every one is off until named, or until the `recommended` preset turns it on.
+  - Every one is off until named, or until a preset, `recommended` or `recommended-tags`, turns it on.
 - **`"recommended"` turns on every rule whose fix is safe to run with no one watching**, each at `error`, so CI catches drift and one `okf check --fix` clears it:
   - `tags-sorted`, `sources-sorted`, and `tags-layout` with `block`;
   - `key-order` with `type`, `title`, `description`, `resource` and `tags` first, as §4.1's template lists them;
   - `index-entry-missing`, `index-entry-order` and `index-entry-stale`;
   - `text-quoted`, `trust-quoted` and `link-definitions-sorted`.
 - **It also turns on `unsigned-not-draft`, the one rule in it that `--fix` can't clear**, since making a record a draft is an edit for whoever changed it. Each finding says what to run or write.
-- **The rules that need your judgment or your repo's options stay off**: `tags-vocabulary`, `tags-kebab-case`, `tags-count`, `tags-required`, `source-uncited`, `wikilink` and `issue-links`.
+- **The rules that need your judgment or your repo's options stay off under it**: `tags-vocabulary`, `tags-kebab-case`, `tags-count`, `tags-required`, `source-uncited`, `wikilink` and `issue-links`.
 
 ```json
 {
@@ -1575,7 +1575,15 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 }
 ```
 
-- **`"extends": "recommended"` adds your own settings on top**, as ESLint reads them:
+- **`"recommended-tags"` is `"recommended"` plus 5 to 10 kebab-case tags on every record**, for a repo that wants a search to find each one:
+  - it adds `tags-required`, `tags-kebab-case`, and `tags-count` with a `min` of 5 and a `max` of 10, each at `error`;
+  - `okf check --fix` can't choose tags, so to adopt it, retag the records it reports:
+    - for too few or too many tags, by hand or by asking the `okf-record` skill to audit the bundle's tags (see [Choosing tags](#-choosing-tags));
+    - for a tag that isn't kebab-case, by hand, since the audit takes only records outside the count;
+  - a record with no tags gets two findings, one from `tags-required` and one from `tags-count`;
+  - `tags-vocabulary` stays off, since it needs your own list: add it on top, as below;
+  - why 5 to 10 is in [How many tags a record should have](docs/decisions/tag-count.md).
+- **`"extends"` names either preset and adds your own settings on top**, as ESLint reads them:
   - a level alone, such as `"warn"`, keeps the preset's options;
   - `[level, { options }]` replaces them;
   - `"off"` turns the rule off.
@@ -1584,7 +1592,7 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 {
   "okf": {
     "rules": {
-      "extends": "recommended",
+      "extends": "recommended-tags",
       "issue-links": [
         "error",
         { "url": "https://github.com/<owner>/<repo>/issues/" }
@@ -1866,6 +1874,7 @@ The full reasoning is in [How a record's tags are laid out](docs/decisions/tags-
   - Reuse a tag `okf tags` lists before adding one.
   - Prefer specific tags: one on most records helps no search.
   - `okf guide` and the `okf-record` skill print the same tag rules.
+  - The [`recommended-tags`](#-house-rules) preset makes `okf check` fail a record without 5 to 10 kebab-case tags; whether they're the right ones is yours to judge.
 - **A change to `tags` alone keeps `generated` and `status`**, so retagging a signed-off record leaves it signed off.
   - Tags help a reader find a record; they don't change what it says.
   - Any other change in the same edit, `title` and `description` included, is re-stamped with `okf touch` as usual, apart from a reorder of `sources` or of the top-level keys, or a `sources` path, in its entry's `resource` and `title`, that follows its file's rename with no change but a module's layout and where its imports come from, or a `sources` entry added, or repointed in its `resource` and `title`, that follows a split which only moved declarations, to the modules that took them, or a trivial edit (formatting, whitespace, or link repair).
