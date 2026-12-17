@@ -24,8 +24,9 @@ sources:
   - id: tag-rules
     resource: ../../src/tag-rules.ts
     title: src/tag-rules.ts, how an agent chooses a record's tags
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-17T06:22:18Z" }
+verified: { by: "human:jjloneman", at: "2026-12-17T06:40:08Z" }
 ---
 
 # How many tags a record should have

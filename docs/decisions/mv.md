@@ -44,7 +44,7 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-17T06:14:26Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
@@ -59,6 +59,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T06:52:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
   - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
+  - { by: "human:jjloneman", at: "2026-12-17T06:40:08Z" }
 ---
 
 # How okf mv moves a record and fixes the links to it
