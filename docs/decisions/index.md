@@ -12,6 +12,7 @@ description: okf-tools' design decisions, one record per decision, each saying w
 - [How a record's tags are laid out](tags-layout.md) - okf-tools recommends a block list for `tags`, one `- tag` per line, since Prettier rewraps a long one-line flow list; it reads every valid layout, and recommends block only for new and fixed records.
 - [How AGENTS.md stays under 24 KiB](agent-docs.md) - AGENTS.md keeps only what an agent needs on every task, under 24 KiB in bytes with any nested AGENTS.md, which jj-kit's `jj-kit-agents-size` enforces in `pnpm check` and CI; the file layout moved word for word to docs/layout.md, and each workflow's details and rules to docs/workflows.md, each linked with when to read it.
 - [How changelog lines are built](changelog-formatter.md) - Until 2026-12-10, `scripts/changelog.ts` prefixed each changeset's summary with the gitmoji and scope of the squash commit that added it, under changesets' own bump-type headings; jj-kit's `@jjloneman/jj-kit-changesets-changelog`, a port of it, does so now.
+- [How many tags a record should have](tag-count.md) - Aim for 5 to 10 tags on a record, 10 at most, led by the words a reader would search for that the record doesn't use; the spec sets no number, `tags-count` defaults to this range, and the `recommended-tags` preset fails a record outside it.
 - [How okf check judges whether a sign-off still holds](trust-rules.md) - `okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body or frontmatter changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from, a rename with no change but a module's layout and where its imports come from, or a module split the record's `sources` follow, and fails when it's gone, naming where git renamed it or a split moved its code; `--changed` reports only on what the branch changed.
 - [How okf check numbers, ranks and reports its rules](check-rules.md) - `okf check` runs the spec rules on a pure engine, with upstream validate.py's codes and severities: an error where OKF v0.3's §11.1 breaks conformance or a frontmatter fence is a near miss or an anchor is set twice, a warning otherwise, and no finding for a key the spec doesn't define; it exits 1 on an error, or a warning under --strict, and annotates files in GitHub Actions.
 - [How okf dashboard lists the records to verify](dashboard.md) - `okf dashboard`, run by the reusable `okf-dashboard.yml` on a push to the default branch, keeps one GitHub issue listing every record there that no signer's sign-off covers, with why and what changed; the issue closes when the list empties and the same one reopens, an edit by anyone but the bot replaces it, and `okf init --dashboard` writes its caller.
@@ -48,7 +49,7 @@ description: okf-tools' design decisions, one record per decision, each saying w
 - [What the library accepts, and how it refuses](library.md) - `verifyRecord` refuses an `at` that isn't an RFC 3339 date and time with seconds and a zone; a refusal carries a `kind` to switch on; the frontmatter checks are exported; a summary's `writtenStatus` tells an absent status from one OKF doesn't define; and `signOffRecord` is the sign-off `okf verify` makes.
 - [Which actors can sign a record](actor.md) - `okf.verifiedBy`, `--by` and each `okf.signers` actor must be an OKF actor, `<scheme>:<id>` or `<producer>/<version>`, with an id in any script, spaces and punctuation included, but no control character or bidirectional override; it's written quoted and composed (NFC), and there is no default.
 - [Which files in a bundle are records](bundle-contents.md) - A record is what OKF v0.3 §3.2 calls a concept: an `.md` file at any depth under a configured bundle whose frontmatter has a non-empty `type`, other than `index.md` and `log.md` at every level, anything under a name starting with `.`, and the paths `okf.exclude` matches; a bundle inside another counts each record once, and a symlink to a folder is never followed.
-- [Which house rules okf check runs, and how a repo turns them on](house-rules.md) - `okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks, unlinked issues, unquoted values, unsorted link definitions and records that need a sign-off but aren't drafts, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules, or its `recommended` preset turns it on; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead.
+- [Which house rules okf check runs, and how a repo turns them on](house-rules.md) - `okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks, unlinked issues, unquoted values, unsorted link definitions and records that need a sign-off but aren't drafts, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules, or a preset, `recommended` or `recommended-tags`, turns it on; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead.
 - [Which OKF spec okf-tools follows](spec-pin.md) - okf-tools follows the spec at its home, `open-knowledge-format/open-knowledge-format`, pinned in `spec/upstream.json` to the v0.3 text at `527e81a`; every spec link points to the pin, and `okf migrate` moves a v0.1 or v0.2 bundle to it.
 - [Which repo files a decision record cites in sources](record-sources.md) - Each decision record cites in sources the code and config files it was written from, relative to its folder, so okf check's T007 notes when one changes; files every release or most features touch, package.json, src/options/index.ts, src/cli.ts, src/check.ts, README.md and AGENTS.md, are left out.
 - [Which skills okf-tools ships, and how okf init installs them](skills.md) - `okf init` installs three Agent Skills in `.claude/skills`, okf-record, okf-review and okf-architecture, written whole from the installed version; they cover the trust workflow and point at upstream's okf-generate for content, never write `verified`, and stamp only through the CLI.
@@ -88,7 +89,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 ```
 
 - **`type`** — always `Decision`.
-- **`tags`** — every subject the decision covers, usually 5 to 10, from the vocabulary below, as a block list right after `description`, one `- tag` per line (see [How a record's tags are laid out](tags-layout.md)).
+- **`tags`** — the subjects the decision covers and the words a reader would search for, 5 to 10 of them, which `okf check` enforces (see [How many tags a record should have](tag-count.md)), from the vocabulary below, as a block list right after `description`, one `- tag` per line (see [How a record's tags are laid out](tags-layout.md)).
   - Lowercase kebab-case, sorted alphabetically.
   - Add a tag to the vocabulary before using it.
 - **`sources`** — what a decision rests on: each repo file it was written from, relative to the record's folder (`../../src/git.ts`), so `okf check` warns when one changes, leaving out the files AGENTS.md names, such as `package.json`; and any outside material, such as a spec or a tool's docs.
@@ -138,10 +139,12 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `encoding` — How record bytes are read and written, such as UTF-8 and line endings.
 - `eslint` — ESLint, whose rule config the house rules follow.
 - `exit-codes` — What each exit code means.
+- `file-size` — How long or large a file may grow before it's split.
 - `formatting` — How formatters such as Prettier treat records.
 - `frontmatter` — What the tool reads from and writes into a record's frontmatter.
 - `generated` — A record's `generated` field, and who stamps it.
 - `git` — How the tool reads and changes the repo through git.
+- `gitattributes` — The `.gitattributes` lines `okf init` writes.
 - `github-actions` — Workflows and how their runs are approved.
 - `gitmoji` — The gitmoji in commit subjects and changelog lines.
 - `globs` — Glob patterns, such as `okf.exclude`'s.
@@ -156,6 +159,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `issues` — GitHub issues the tool or its workflows open and close.
 - `jj-kit` — The owner's shared kit, which this repo's lint, format, tsconfig, hooks, changelog formatter and CI actions come from.
 - `json` — Output for programs to read, and how its shape is versioned.
+- `keywords` — The words a record is found by.
 - `landscape` — Other OKF tools, and how okf-tools compares.
 - `links` — How docs and records link to the spec and to each other.
 - `logo` — The project's logo, also the sign-off app's avatar.
@@ -177,7 +181,9 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `okf-migrate` — `okf migrate`.
 - `okf-mv` — `okf mv`.
 - `okf-new` — `okf new`.
+- `okf-review-comments` — `okf review-comments`.
 - `okf-sign-off` — `okf sign-off`, and the GitHub App whose token commits its sign-offs.
+- `okf-spec` — `okf spec`.
 - `okf-status` — `okf status`.
 - `okf-tags` — `okf tags`.
 - `okf-touch` — `okf touch`.
@@ -198,6 +204,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `safety` — Guards against half-written records or unintended commits.
 - `scorecard` — OpenSSF Scorecard, its checks and its README badge.
 - `scripts` — Repo scripts that are tested but never published.
+- `search` — How a reader or an agent finds a record, such as with `grep`.
 - `security` — How the repo is scanned for vulnerabilities, graded on its supply-chain practices, and told of a vulnerability.
 - `security-policy` — `SECURITY.md` and private vulnerability reporting: how a vulnerability is reported, and what's supported.
 - `selection` — Which records a run acts on.
@@ -209,6 +216,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `staleness` — When a record goes stale, from its `stale_after`.
 - `startup` — What a command loads before it runs, and how long that takes.
 - `status` — A record's `status` lifecycle: `draft`, `stable`, `deprecated`.
+- `style-guide` — The rules a piece of writing or code follows.
 - `symlinks` — How the tool treats symbolic links in and out of a bundle.
 - `tags` — How a record's `tags` are written and read.
 - `testing` — How the repo's own tests run, such as their timeout.

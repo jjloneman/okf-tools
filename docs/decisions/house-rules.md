@@ -1,19 +1,16 @@
 ---
 type: Decision
 title: "Which house rules okf check runs, and how a repo turns them on"
-description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks, unlinked issues, unquoted values, unsorted link definitions and records that need a sign-off but aren't drafts, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules, or its `recommended` preset turns it on; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
+description: "`okf check` runs okf-tools' own `H` rules on conventions the spec leaves open, tags, key order, index lines, uncited or unsorted sources, wikilinks, unlinked issues, unquoted values, unsorted link definitions and records that need a sign-off but aren't drafts, each off until `okf.rules` names it at `warn` or `error`, as ESLint takes rules, or a preset, `recommended` or `recommended-tags`, turns it on; a convention upstream's validate.py checks, such as a footnote with no source or a broken link, is a spec rule instead."
 tags:
   - checks
   - config
   - eslint
-  - index
   - links
   - okf-check
   - paths
-  - spec
   - status
   - tags
-  - upstream
   - validation
   - verification
 sources:
@@ -34,7 +31,7 @@ sources:
     title: src/house-rules-config.ts, which reads okf.rules
   - id: house-rules-preset
     resource: ../../src/house-rules-preset.ts
-    title: src/house-rules-preset.ts, the recommended preset
+    title: src/house-rules-preset.ts, the presets
   - id: index-nearest
     resource: ../../src/index-nearest.ts
     title: src/index-nearest.ts, the one rule for which index lists a path
@@ -74,8 +71,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T19:43:01Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-17T06:22:18Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
@@ -94,17 +91,22 @@ Repos enforce conventions the spec leaves open by hand: tags from one vocabulary
 
 As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with reading `okf.rules` in `src/house-rules-config.ts`[^house-rules-config]), `src/issue-links.ts`[^issue-links], `src/spec-rules.ts`[^spec-rules] (since [#220], with its checks in `src/spec-checks.ts`[^spec-checks]), `src/index-sync.ts`[^index-sync] (since [#219], with `src/index-read.ts`[^index-read] and `src/index-write.ts`[^index-write]), and `src/config.ts`[^config]:
 
-- **Every house rule is off until `okf.rules` names it**, or its `recommended` preset turns it on, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
+- **Every house rule is off until `okf.rules` names it**, or a preset it names turns it on, so a bundle the spec calls conformant never fails on a convention its repo didn't choose.
 - **`okf.rules` can name the `recommended` preset**, as of 2026-12-14 ([#401]), from `src/house-rules-preset.ts`[^house-rules-preset]: `"recommended"` alone, or an object with `"extends": "recommended"` and the repo's own settings on top.
   - It turns on, each at `error`, every rule whose fix runs safely with no one watching and keeps a sign-off: `tags-sorted`, `sources-sorted`, `tags-layout` with `block`, `key-order` with `type`, `title`, `description`, `resource` and `tags` first, as §4.1's template lists them[^okf-spec], the three index rules, `text-quoted`, `trust-quoted` and `link-definitions-sorted`.
   - **It also turns on `unsigned-not-draft`, the one rule in it no fix clears**, as of 2026-12-16 ([#491]), the owner's call: the rule guards sign-offs, which every repo that uses okf-tools to sign records off wants, and its finding says what to do.
     - **Rejected:** leaving it out, so the preset's promise stays "one `okf check --fix` clears it". Each repo would have to learn of the rule to be guarded by it, and a workflow that runs the latest release refuses a config that names a rule the release doesn't have yet, where the preset's name is one it knows.
-  - The rules that need a person's judgment or the repo's own option stay off: `tags-vocabulary`, `tags-kebab-case`, `tags-count`, `tags-required`, `source-uncited`, `wikilink` and `issue-links`, which needs the repo's issues URL.
+  - The rules that need a person's judgment or the repo's own option stay off under it: `tags-vocabulary`, `tags-kebab-case`, `tags-count`, `tags-required`, `source-uncited`, `wikilink` and `issue-links`, which needs the repo's issues URL.
   - A setting on top wins, as ESLint reads its configs: a level alone keeps the preset's options, `[level, { options }]` replaces them, and `"off"` turns the rule off. An unknown preset is refused, as an unknown rule is.
   - It's expanded before the rules are read one by one, so every reader of `okf.rules` sees plain settings.
   - **Rejected:** the preset at `warn`. A warning never fails CI, so a repo adopting it would never learn its records drifted; every rule in it but `unsigned-not-draft` has a fix, so `error` costs one `okf check --fix` run.
   - **Rejected:** `tags-layout` with `flow`, as §4's examples write tags. The fix writes only block lists.
   - This repo turns it on, with `issue-links` on top, as of [#401].
+- **`okf.rules` can also name the `recommended-tags` preset**, as of 2026-12-17 ([#499]), the owner's call[^house-rules-preset]: `recommended`'s every setting, plus `tags-required`, `tags-kebab-case`, and `tags-count` with 5 to 10, each at `error`. [How many tags a record should have](tag-count.md) says why those rules, why 5 to 10, and what was rejected.
+  - It's named and extended as `recommended` is, and built from it in code, so the two can't drift apart.
+  - No fix can choose a tag, so a repo that adopts it retags the records it reports by hand, or with the okf-record skill's tag audit, which takes only the records outside the count, not one whose only fault is a tag that isn't kebab-case.
+  - A record with no tags gets two findings, `tags-required`'s and `tags-count`'s, since a repo can turn either on alone. **Rejected:** hiding one while the other is on, which would make a rule's findings depend on another rule's setting.
+  - **This repo turns the three rules on by name, on top of `recommended`, until a release has the preset** ([#500]). Its sign-off and dashboard workflows run the latest release from npm, and 0.8.0 refuses a preset it doesn't know but takes the three names, tried on 2026-12-17.
 - **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in the `okf` block of `package.json`.
   - **Rejected:** a key per rule at the top of the `okf` block, such as `okf.tagVocabulary`. The block would grow a key for every rule, and nothing would group them.
   - **Rejected:** an object per rule, `{ "level": "warn", "max": 10 }`. ESLint's pair is the shape users already know, and a level alone stays a string.
@@ -220,6 +222,8 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#439] — HTML blocks, and definitions over two lines, read by `issue-links` as `okf mv` reads them.
 - [#451] — a definition's title, and the text of `<pre>` and the like, read as citing nothing.
 - [#491] — `unsigned-not-draft`, and the `recommended` preset turning it on.
+- [#499] — the `recommended-tags` preset, and this repo's three tag rules.
+- [#500] — this repo's switch to the preset, once a release has it.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -229,7 +233,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 
 [^house-rules-config]: `src/house-rules-config.ts`, which reads `okf.rules`.
 
-[^house-rules-preset]: `src/house-rules-preset.ts`, the `recommended` preset and its expansion.
+[^house-rules-preset]: `src/house-rules-preset.ts`, the presets and their expansion.
 
 [^format-quotes]: `src/frontmatter/format-quotes.ts`, the quoting rules' reader and fix.
 
@@ -283,3 +287,5 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#439]: https://github.com/jjloneman/okf-tools/issues/439
 [#451]: https://github.com/jjloneman/okf-tools/issues/451
 [#491]: https://github.com/jjloneman/okf-tools/issues/491
+[#499]: https://github.com/jjloneman/okf-tools/issues/499
+[#500]: https://github.com/jjloneman/okf-tools/issues/500

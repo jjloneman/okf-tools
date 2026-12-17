@@ -19,7 +19,7 @@ This directory is an [Open Knowledge Format](https://github.com/open-knowledge-f
   - `okf check` reports a record past it (`I201`) when it runs, and `/product-review` treats that record as missing.
   - Signing one off with `pnpm okf:verify --yes --stale-in P2M docs/references/<record>.md`, naming only reference records, moves it to two months past the sign-off; a decision record signed in the same run would get one too.
 - **Each claim says how it was found**, "read" or "tried", with its date.
-- **`tags`** — from the vocabulary below, sorted, as a block list.
+- **`tags`** — 5 to 10 in kebab-case, which `okf check` enforces (see [How many tags a record should have](../decisions/tag-count.md)), from the vocabulary below, sorted, as a block list.
 - **`status`, `generated` and `verified`** — as in [docs/decisions/](../decisions/index.md).
 
 ## Tag vocabulary

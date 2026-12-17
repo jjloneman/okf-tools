@@ -44,8 +44,8 @@ sources:
   - id: options-mv
     resource: ../../src/options/mv.ts
     title: src/options/mv.ts, okf mv's flags and usage
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T22:01:04Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-17T06:14:26Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T01:33:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:41:30Z" }
@@ -118,7 +118,7 @@ Renaming a record by hand breaks every relative link to it in the bundle, its li
     - The `description` names no path, since `okf mv` rewrites `superseded_by` when the record moves again, but never prose.
     - `generated.by` is `okf-tools/<version>`, as `okf merge-driver` stamps what it writes, since okf-tools writes every word of it.
     - It has no `verified`: `okf status` lists it as never signed off, and `okf verify --yes --changed` signs it off like any record.
-    - It has no `tags`, so it doesn't come up beside the record under each one; a repo that turns on `tags-required` or `tags-count` fails it until someone adds a tag.
+    - It has no `tags`, so it doesn't come up beside the record under each one; a repo that turns on `tags-required` or `tags-count` fails it until someone adds a tag, or for `tags-count` as many as its `min`.
   - The old path's index lists it, on a line of its own: the record's line, and any note under it, follow the record.[^mv-index] The line joins the index's first list, as a record `okf new` writes does.
   - It's staged when git tracked the record, so a commit of the move holds the file its index line names.[^mv-apply]
   - It's refused, with nothing written, when git's ignore rules match the old path, even for a record git tracks: `git add` refuses such a stub, and an untracked one would leave each clone's index naming a file it doesn't have.
