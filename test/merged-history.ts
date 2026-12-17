@@ -51,6 +51,9 @@ type MergedHistory = {
   /** Commit a change, or an empty commit without one. */
   commit: (change?: HistoryChange) => void;
 
+  /** The lines of the last JSON report. @example `['{ "findings": … }']` */
+  data: readonly string[];
+
   /** What `okf check` printed to stderr. @example `["Couldn't tell …"]` */
   errors: readonly string[];
 
@@ -112,6 +115,7 @@ export function useMergedHistory(): MergedHistory {
 
   return {
     commit,
+    data,
     errors,
     fork: ({ main = commit, side = commit }) => {
       repo.git("switch", "--quiet", "--create", "side");

@@ -1011,6 +1011,7 @@ pnpm okf format
   - An edit to the record that does neither, such as to `tags` alone, an `okf format`, or a sign-off taken out with `okf verify --revoke`, doesn't count as having seen the file, and neither does a merge that only took one side's re-stamp or kept both sides' sign-offs.
     - A commit that added the record counts, unless it moved it there.
     - A moved record is read across the move, so the move is neither a re-stamp nor a change, and a source change from before it is still noted. That holds for a move with `git mv` or `okf mv`, committed or not, with an edit in the same commit or a stub at the old path.
+    - When one branch moves the record and another re-stamps or signs it off at its old path, that stamp counts once the two are merged, while the record still holds it.
     - A move counts as the commit that added the record when it's in a merge, when the record it came from can't be told, or when the record was never signed off and moved with a change and no stub.
   - While the record's own `generated` differs from `HEAD`'s, or its `verified` holds an entry `HEAD`'s doesn't, both readable, as an uncommitted re-stamp from `okf touch` leaves it, uncommitted changes to the file don't count, and a commit counts only when it's also later than both `generated.at` and the latest sign-off.
     - A record no commit re-stamped or signed off, such as one not committed yet, is judged by that time alone.
