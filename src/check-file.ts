@@ -276,6 +276,16 @@ export type StampCommit = {
  */
 export type UnseenCommits = {
   /**
+   * The re-stamp or sign-off a renamed or split source is compared with:
+   * `lastSeen` in a history with no merge, else the one that has every other
+   * in its history, when `HEAD`'s stamp still rests on it, or `undefined`,
+   * which follows no file.
+   *
+   * @example `{ hash: "5e6f7a8b…", path: "kb/a.md", shortHash: "5e6f7a8" }`
+   */
+  comparedStamp: StampCommit | undefined;
+
+  /**
    * Whether the record has an uncommitted re-stamp or sign-off: its stamp in
    * the working tree can be read and, against `HEAD`'s, which can be read
    * too, changes `generated` or gains or renews a `verified` entry, or no
@@ -314,12 +324,12 @@ export type UnseenCommits = {
   lastSeen: StampCommit | undefined;
 
   /**
-   * The paths, from the repo root, that the record cited at its newest re-stamp
-   * or sign-off and that git renamed since with no change, or, for a module,
-   * with none but its layout and where its imports come from, each to the path
-   * it has in the working tree, so `T008` names where it went and `T007`
-   * doesn't warn about the new path; each old path is keyed by `toPathKey`, and
-   * each new path is as git spells it.
+   * The paths, from the repo root, that the record cited at its
+   * `comparedStamp` and that git renamed since with no change, or, for a
+   * module, with none but its layout and where its imports come from, each to
+   * the path it has in the working tree, so `T008` names where it went and
+   * `T007` doesn't warn about the new path; each old path is keyed by
+   * `toPathKey`, and each new path is as git spells it.
    *
    * @example `new Map([["src/a.ts", "src/lib/a.ts"]])`
    */
@@ -334,8 +344,8 @@ export type UnseenCommits = {
   restamps: readonly string[];
 
   /**
-   * The modules, from the repo root, that the record cited at its newest
-   * re-stamp or sign-off and that each module in `splitPaths`, keyed by
+   * The modules, from the repo root, that the record cited at its
+   * `comparedStamp` and that each module in `splitPaths`, keyed by
    * `toPathKey`, now holds a declaration of, unchanged, so `T006` lets a
    * footnote follow its claim's code there.
    *
@@ -345,8 +355,8 @@ export type UnseenCommits = {
 
   /**
    * The cited modules, from the repo root, that a split moved code into or
-   * out of since the record's newest re-stamp or sign-off, leaving the
-   * record citing only code it cited then, so `T007` doesn't report them.
+   * out of since the record's `comparedStamp`, leaving the record citing only
+   * code it cited then, so `T007` doesn't report them.
    *
    * @example `new Set(["src/a.ts", "src/b.ts"])`
    */

@@ -435,6 +435,7 @@ function fabricateCandidate(params: {
 
   return {
     commits: {
+      comparedStamp: { hash: lastSeen, path: "kb/a.md", shortHash: "" },
       hasUncommittedStamp: false,
       importOnlyPaths: new Set(),
       importOnlyRenames: new Set(),

@@ -23,10 +23,10 @@
  *   record `T007` and `T008` have nothing to say about runs no more git,
  *   and the rest share one `git cat-file --batch` to tell.
  *
- * - Only a history with no merge is read, since there the newest re-stamp
- *   saw every earlier one; with a merge, another re-stamp's text may have
- *   been written against another version of the file, as `import-only.ts`
- *   says, so a rename counts as before.
+ * - In a history with a merge, the re-stamp is the one `last-stamp.ts`
+ *   finds, which saw every other; with none, another re-stamp may have been
+ *   written against another version of the file, so a rename counts as
+ *   before.
  *
  * - Paths are keyed by `toPathKey`, since git on macOS composes the names
  *   it prints, and a record may spell a path decomposed.
@@ -88,6 +88,35 @@ type ExactDiff = {
 };
 
 /**
+ * Say whether a cited path may be part of a rename with no change: git
+ * history has it, as `T008` asks, and it's gone from the working tree, or
+ * one of its changes is uncommitted or in an unseen commit, as the path a
+ * rename added has, even when an older file had its name before the record's
+ * newest re-stamp.
+ */
+export function isRenameCandidate(params: {
+  /** The record's unseen commits. @example `{ lastSeen, unseen, … }` */
+  commits: UnseenCommits;
+
+  /** The record, as read. @example `readCheckedFile({ … })` */
+  file: CitingFile["file"];
+
+  /** The cited path, from the repo root. @example "src/a.ts" */
+  filePath: string;
+}): boolean {
+  const { commits, file, filePath } = params;
+  const changes = file.readChanges(filePath);
+
+  return (
+    changes.length > 0 &&
+    (!file.doesExist(filePath) ||
+      changes.some(
+        ({ commit }) => commit === undefined || commits.unseen.has(commit.hash)
+      ))
+  );
+}
+
+/**
  * Mark the cited paths of each record in `unseen` that git renamed with no
  * change since its newest re-stamp or sign-off, as
  * `UnseenCommits.renamedPaths`.
@@ -117,14 +146,6 @@ export function markRenamedPaths(params: {
   cited: readonly CitingFile[];
 
   /**
-   * Whether the paths' history has no merge, so the newest re-stamp is the
-   * only one to compare with.
-   *
-   * @example true
-   */
-  isLinear: boolean;
-
-  /**
    * Read, once for the whole check, `HEAD`'s commit and what changed from it
    * to the working tree.
    *
@@ -143,12 +164,7 @@ export function markRenamedPaths(params: {
    */
   unseen: Map<string, UnseenCommits>;
 }): string[] {
-  const { cited, isLinear, readSinceHead, repoRoot, unseen } = params;
-
-  if (!isLinear) {
-    return [];
-  }
-
+  const { cited, readSinceHead, repoRoot, unseen } = params;
   const records = cited.flatMap(({ file, paths }) => {
     const commits = unseen.get(file.filePath);
     const lastSeen = readHeldStamp({ commits, file });
@@ -325,8 +341,8 @@ export function readHeldPaths(params: {
 }
 
 /**
- * Read the commit that last re-stamped or signed off a record, when the
- * record can be read there, or `undefined`.
+ * Read the re-stamp or sign-off a record's sources are compared with, when
+ * the record can be read there, or `undefined`.
  *
  * - One no commit re-stamped or signed off has nothing to compare with, one
  *   whose path there has a line break can't be named to git, and one moved
@@ -341,13 +357,13 @@ export function readHeldStamp(params: {
   file: CitingFile["file"];
 }): StampCommit | undefined {
   const { commits, file } = params;
-  const lastSeen = commits?.lastSeen;
+  const stamp = commits?.comparedStamp;
 
-  return lastSeen === undefined ||
-    lastSeen.path.includes("\n") ||
-    !isInsideFolder({ folder: file.bundleDir, linkedPath: lastSeen.path })
+  return stamp === undefined ||
+    stamp.path.includes("\n") ||
+    !isInsideFolder({ folder: file.bundleDir, linkedPath: stamp.path })
     ? undefined
-    : lastSeen;
+    : stamp;
 }
 
 /** Say why git couldn't tell which of a record's sources were renamed. */
@@ -361,35 +377,6 @@ function describeFailure(params: {
   const { filePath, reason } = params;
 
   return `Couldn't tell which sources of ${filePath} were renamed: ${reason}; T006 to T008 judge them as before.`;
-}
-
-/**
- * Say whether a cited path may be part of a rename with no change: git
- * history has it, as `T008` asks, and it's gone from the working tree, or
- * one of its changes is uncommitted or in an unseen commit, as the path a
- * rename added has, even when an older file had its name before the record's
- * newest re-stamp.
- */
-function isRenameCandidate(params: {
-  /** The record's unseen commits. @example `{ lastSeen, unseen, … }` */
-  commits: UnseenCommits;
-
-  /** The record, as read. @example `readCheckedFile({ … })` */
-  file: CitingFile["file"];
-
-  /** The cited path, from the repo root. @example "src/a.ts" */
-  filePath: string;
-}): boolean {
-  const { commits, file, filePath } = params;
-  const changes = file.readChanges(filePath);
-
-  return (
-    changes.length > 0 &&
-    (!file.doesExist(filePath) ||
-      changes.some(
-        ({ commit }) => commit === undefined || commits.unseen.has(commit.hash)
-      ))
-  );
 }
 
 /**

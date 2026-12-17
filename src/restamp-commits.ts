@@ -6,9 +6,20 @@
  *   entry gained or renewed, from what every parent held, each read by what
  *   it means, by `readStamp`; a sign-off only taken out isn't one.
  *
+ * - A merge is one only when no parent held what it wrote: one that only
+ *   combines its sides' stamps, such as by keeping both sign-offs, checked
+ *   the record against nothing. A side that never had the record is left
+ *   out.
+ *
+ * - Which of them `HEAD`'s stamp still rests on is said too, for
+ *   `last-stamp.ts`.
+ *
  * - A record's commits are followed back across its moves, as
  *   `record-lineage.ts` reads them, and a commit is read against its parents
  *   at the path the record had there, so a move is no re-stamp.
+ *
+ * - A stamp another side of a merge wrote at a path the record was moved from
+ *   is found by `moved-stamps.ts`.
  *
  * - The frontmatter at every commit is read in one `git cat-file --batch`
  *   for every record.
@@ -21,7 +32,14 @@ import type { HeadChanges } from "./git-renames.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { readTextsAt } from "./git-blobs.ts";
-import { readRecordLineages } from "./record-lineage.ts";
+import { addMovedStamps } from "./moved-stamps.ts";
+import { type LineageCommit, readRecordLineages } from "./record-lineage.ts";
+import {
+  isRestamp,
+  listParentPaths,
+  readRestamps,
+  type Restamp,
+} from "./record-restamps.ts";
 import { readStamp, type RecordStamp } from "./source-rules.ts";
 
 /**
@@ -29,6 +47,17 @@ import { readStamp, type RecordStamp } from "./source-rules.ts";
  * working tree re-stamps.
  */
 export type RecordStamps = {
+  /**
+   * The re-stamps and sign-offs in `commits` that `HEAD`'s stamp still rests
+   * on, by `isCarried`, by the record's path now from the repo root.
+   *
+   * @example
+   * ```ts
+   * new Map([["kb/a.md", [{ hash: "1a2b3c4d…", path: "kb/a.md", … }]]])
+   * ```
+   */
+  carried: ReadonlyMap<string, readonly StampCommit[]>;
+
   /**
    * Each record's re-stamps and sign-offs, newest first, each with the
    * record's path there, by its path now from the repo root.
@@ -63,7 +92,12 @@ export type RecordStamps = {
  *   isn't a re-stamp.
  *
  * - A merge that took the record from one side doesn't count, since that
- *   side's own commit did.
+ *   side's own commit did, and nor does one that only combined its sides'
+ *   stamps, or one a side of which lost the record, or moved it where it
+ *   isn't known by, since what that side's stamp was can't be told.
+ *
+ * - One another side of a merge wrote at a path the record was moved from
+ *   counts too, by `addMovedStamps`, while `HEAD` holds what it wrote.
  *
  * - A record whose own history couldn't be read gets nothing, and so does
  *   one whose path has a line break, which `git cat-file --batch` can't
@@ -173,15 +207,20 @@ export function listRestampCommits(params: {
         ];
   });
   const names = records.flatMap(({ own }) =>
-    own.flatMap(({ hash, parentPath, parents, path }) => [
-      `${hash}:${path}`,
-      ...parents.map((parent) => `${parent}:${parentPath}`),
+    own.flatMap((commit) => [
+      `${commit.hash}:${commit.path}`,
+      ...commit.parents.flatMap((parent) =>
+        listParentPaths({ commit, paths: own.map(({ path }) => path) }).map(
+          (parentPath) => `${parent}:${parentPath}`
+        )
+      ),
     ])
   );
   const read =
     names.length === 0
       ? { isOk: true as const, value: new Map<string, string | undefined>() }
       : readTextsAt({ names: [...new Set(names)], repoRoot });
+  const carried = new Map<string, readonly StampCommit[]>();
   const uncommittedStamps = new Set<string>();
   const stamps = new Map<string, readonly StampCommit[]>();
 
@@ -194,7 +233,7 @@ export function listRestampCommits(params: {
             `Couldn't tell which commits re-stamped or signed off ${filePath}: ${read.reason}`
         ),
       ],
-      stamps: { commits: stamps, uncommitted: uncommittedStamps },
+      stamps: { carried, commits: stamps, uncommitted: uncommittedStamps },
     };
   }
 
@@ -221,64 +260,99 @@ export function listRestampCommits(params: {
       uncommittedStamps.add(filePath);
     }
 
+    const atHead = readStamp(held);
+    const restamps = readAllRestamps({ atHead, own, repoRoot, texts });
+
+    if (!restamps.isOk) {
+      failures.push(
+        `Couldn't tell which commits re-stamped or signed off ${filePath}: ${restamps.reason}`
+      );
+
+      continue;
+    }
+
+    carried.set(
+      filePath,
+      restamps.value
+        .filter((restamp) => isCarried({ ...restamp, atHead }))
+        .map(({ commit }) => commit)
+    );
+
     stamps.set(
       filePath,
-      own
-        .filter(({ hash, parentPath, parents, path }) =>
-          isRestamp({
-            parentTexts: parents.map((parent) =>
-              texts.get(`${parent}:${parentPath}`)
-            ),
-            stamp: readStamp(texts.get(`${hash}:${path}`)),
-          })
-        )
-        .map(({ hash, path, shortHash }) => ({ hash, path, shortHash }))
+      restamps.value.map(({ commit }) => commit)
     );
   }
 
   return {
     failures,
-    stamps: { commits: stamps, uncommitted: uncommittedStamps },
+    stamps: { carried, commits: stamps, uncommitted: uncommittedStamps },
   };
 }
 
 /**
- * Say whether a version of a record re-stamped or signed it off: its
- * `generated` and `verified` can be read, and, against every version it
- * follows that held the record, each of which can be read too, its
- * `generated` differs or its `verified` holds a sign-off that one doesn't.
+ * Say whether `HEAD`'s stamp still rests on a re-stamp or sign-off, so the
+ * record can be compared with what its sources held there.
  *
- * - A sign-off is a `by` and `at` pair, so a renewed one counts, and one
- *   only taken out, as `okf verify --revoke` does, doesn't, since no one
- *   read the record against its sources to take it out.
+ * - The commit holds `HEAD`'s `generated` and every sign-off `HEAD` does,
+ *   and wrote one of them, so a merge resolved by hand that put an older
+ *   stamp back, or dropped the sign-off the commit added, doesn't rest on
+ *   it.
  */
-function isRestamp(params: {
+function isCarried(params: {
+  /** `HEAD`'s stamp. @example `{ generated: "…", signOffs }` */
+  atHead: RecordStamp | undefined;
+
   /**
-   * The text of each version it follows, a commit's parents or the working
-   * tree's `HEAD`, or `undefined` for one that didn't hold the record.
+   * The record's text in each of the commit's parents.
    *
    * @example `["---\ngenerated: …\n---\n"]`
    */
   parentTexts: readonly (string | undefined)[];
 
-  /** Its stamp, by `readStamp`. @example `{ generated: "…", signOffs }` */
-  stamp: RecordStamp | undefined;
+  /** The commit's stamp. @example `{ generated: "…", signOffs }` */
+  stamp: RecordStamp;
 }): boolean {
-  const { parentTexts, stamp } = params;
+  const { atHead, parentTexts, stamp } = params;
 
   return (
-    stamp !== undefined &&
-    parentTexts.every((text) => {
-      const parentStamp = readStamp(text);
-
-      return (
-        text === undefined ||
-        (parentStamp !== undefined &&
-          (parentStamp.generated !== stamp.generated ||
-            [...stamp.signOffs].some(
-              (signOff) => !parentStamp.signOffs.has(signOff)
-            )))
-      );
-    })
+    atHead?.generated === stamp.generated &&
+    [...atHead.signOffs].every((signOff) => stamp.signOffs.has(signOff)) &&
+    isRestamp({ parentTexts, stamp: atHead })
   );
+}
+
+/**
+ * Read a record's re-stamps and sign-offs, newest first: those in its own
+ * history, and those another side of a merge wrote at a path it was moved
+ * from.
+ */
+function readAllRestamps(params: {
+  /** `HEAD`'s stamp. @example `{ generated: "…", signOffs }` */
+  atHead: RecordStamp | undefined;
+
+  /** Every commit in the record's own history. @example `[commit]` */
+  own: readonly LineageCommit[];
+
+  /** The repo's root folder. @example "/home/me/repo" */
+  repoRoot: string;
+
+  /**
+   * The text of each file read, by `<commit>:<path>`.
+   *
+   * @example `new Map([["1a2b…:kb/a.md", "---\n…"]])`
+   */
+  texts: ReadonlyMap<string, string | undefined>;
+}): Outcome<readonly Restamp[]> {
+  const { atHead, own, repoRoot, texts } = params;
+  const restamps = readRestamps({
+    commits: own,
+    paths: own.map(({ path }) => path),
+    repoRoot,
+    texts,
+  });
+
+  return restamps.isOk
+    ? addMovedStamps({ atHead, own, repoRoot, restamps: restamps.value })
+    : restamps;
 }

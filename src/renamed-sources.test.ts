@@ -124,7 +124,7 @@ describe("markRenamedPaths", () => {
     expect(renamed.get("kb/a.md")).toStrictEqual(["src/a.ts -> src/lib/a.ts"]);
   });
 
-  test("reads no rename in a history with a merge", () => {
+  test("marks a rename in a history with a merge", () => {
     // Given - a record, a merged branch, then its cited file renamed whole
     repo.write("src/a.ts", MODULE);
     repo.write("kb/a.md", CITING);
@@ -143,8 +143,8 @@ describe("markRenamedPaths", () => {
     // When - reading its history
     const { renamed } = readRenamed(["kb/a.md"]);
 
-    // Then - another re-stamp may have seen another version, so none
-    expect(renamed.get("kb/a.md")).toStrictEqual([]);
+    // Then - the rename, since its one re-stamp is in HEAD's history
+    expect(renamed.get("kb/a.md")).toStrictEqual(["src/a.ts -> src/lib/a.ts"]);
   });
 
   test("marks each record that shares a re-stamp", () => {
@@ -348,7 +348,6 @@ describe("markRenamedPaths", () => {
     // When - marking its renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
-      isLinear: true,
       readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: repo.root,
       unseen,
@@ -383,7 +382,6 @@ describe("markRenamedPaths", () => {
     // When - marking its renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
-      isLinear: true,
       readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: repo.root,
       unseen,
@@ -440,7 +438,6 @@ describe("markRenamedPaths", () => {
       // When - marking its renamed paths
       const failures = markRenamedPaths({
         cited: [{ file, paths: ["src/a.ts"] }],
-        isLinear: true,
         readSinceHead: () => readWorkingTree(repo.root),
         repoRoot: repo.root,
         unseen,
@@ -472,7 +469,6 @@ describe("markRenamedPaths", () => {
     // When - marking its renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
-      isLinear: true,
       readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: repo.root,
       unseen,
@@ -497,7 +493,6 @@ describe("markRenamedPaths", () => {
     // When - marking their renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
-      isLinear: true,
       readSinceHead: () => readWorkingTree(path.join(repo.root, "missing")),
       repoRoot: path.join(repo.root, "missing"),
       unseen,
@@ -531,7 +526,6 @@ describe("markRenamedPaths", () => {
     // When - marking its renamed paths
     const failures = markRenamedPaths({
       cited: [{ file, paths: ["src/a.ts"] }],
-      isLinear: true,
       readSinceHead: () => readWorkingTree(repo.root),
       repoRoot: repo.root,
       unseen,
@@ -552,12 +546,14 @@ function unseenAt(params: {
   path?: string;
 }): UnseenCommits {
   const { hash, path: heldPath = "kb/a.md" } = params;
+  const stamp = { hash, path: heldPath, shortHash: hash.slice(0, 7) };
 
   return {
+    comparedStamp: stamp,
     hasUncommittedStamp: false,
     importOnlyPaths: new Set(),
     importOnlyRenames: new Set(),
-    lastSeen: { hash, path: heldPath, shortHash: hash.slice(0, 7) },
+    lastSeen: stamp,
     renamedPaths: new Map(),
     restamps: [hash],
     splitOrigins: new Map(),

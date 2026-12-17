@@ -211,6 +211,7 @@ describe("applyFixes", () => {
         renamedPaths === undefined
           ? undefined
           : {
+              comparedStamp: undefined,
               hasUncommittedStamp: false,
               importOnlyPaths: new Set(),
               importOnlyRenames: new Set(),

@@ -28,9 +28,9 @@
  * - A module that runs code as it loads counts too, since a claim rests on
  *   what the code says, not on when it runs.
  *
- * - Only a history with no merge is read, as `renamed-sources.ts` says, and
- *   not a record with an uncommitted re-stamp, which git can't compare with;
- *   a module with uncommitted changes holds nothing here, since what it holds
+ * - The re-stamp is the one `renamed-sources.ts` compares with. A record
+ *   with an uncommitted one, which git can't compare with, isn't read, and a
+ *   module with uncommitted changes holds nothing here, since what it holds
  *   at `HEAD` isn't what it holds now.
  */
 
@@ -115,14 +115,6 @@ export function markSplitSources(params: {
   cited: readonly CitingFile[];
 
   /**
-   * Whether the paths' history has no merge, so the newest re-stamp is the
-   * only one to compare with.
-   *
-   * @example true
-   */
-  isLinear: boolean;
-
-  /**
    * Read, once for the whole check, `HEAD`'s commit and what changed from it
    * to the working tree.
    *
@@ -141,8 +133,8 @@ export function markSplitSources(params: {
    */
   unseen: Map<string, UnseenCommits>;
 }): string[] {
-  const { cited, isLinear, readSinceHead, repoRoot, unseen } = params;
-  const candidates = isLinear ? listCandidates({ cited, unseen }) : [];
+  const { cited, readSinceHead, repoRoot, unseen } = params;
+  const candidates = listCandidates({ cited, unseen });
   const reader = makeModuleReader(repoRoot);
   const failure = reader.read(
     candidates.map(({ heldPath, lastSeen }) => `${lastSeen}:${heldPath}`)

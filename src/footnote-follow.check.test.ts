@@ -187,9 +187,9 @@ describe("T006 and a footnote that follows its source", () => {
 
     commitOnBranch("follow the split");
 
-    // Then - the branch as a whole says where the code went, so only the
-    // commits T007 can't place are noted
-    expect(readFindings()).toStrictEqual(["T007 kb/a.md", "T007 kb/a.md"]);
+    // Then - nothing, since the merge dropped the edit, so the modules hold
+    // the code the sign-off saw
+    expect(readFindings()).toStrictEqual([]);
   });
 
   test("keeps a sign-off when its record swaps paths with another", () => {
