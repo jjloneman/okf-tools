@@ -37,8 +37,14 @@ const TIMES = [
 /** A fabricated sign-off time, quoted as okf-tools writes it. */
 const AT = '"2026-12-17T10:00:00Z"';
 
+/** The two forms okf-tools writes an `at` in: to the second, and to the ms. */
+const AT_FORMS = [AT, '"2026-12-17T10:00:00.123Z"'] as const;
+
 /** The units an actor's name is built from, one per script measured. */
 const UNITS = ["a", "漢", "😀", "©", "é"] as const;
+
+/** Every unit, with each form of `at`. */
+const CASES = UNITS.flatMap((unit) => AT_FORMS.map((at) => ({ at, unit })));
 
 /** Prettier's options for a Markdown file at its defaults. */
 const PARSER = { parser: "markdown" } as const;
@@ -48,17 +54,20 @@ const COUNTS = Array.from({ length: 50 }, (_, index) => index + 1);
 
 /** Write a record whose `verified` list holds one event, as okf-tools does. */
 function writeRecord(params: {
+  /** The sign-off time, quoted. @example '"2026-12-17T10:00:00Z"' */
+  at: string;
+
   /** The actor's name, after `human:`. @example "a" */
   by: string;
 
   /** How the event is laid out. @example "fit" */
   layout: EventLayout;
 }): string {
-  const { by, layout } = params;
+  const { at, by, layout } = params;
   const event = {
     fields: [
       ["by", `"human:${by}"`],
-      ["at", AT],
+      ["at", at],
     ],
     layout,
   } as const;
@@ -69,12 +78,12 @@ function writeRecord(params: {
 }
 
 describe("writeListItem with Prettier", () => {
-  test.each(UNITS)(
-    "writes one line exactly when Prettier keeps it, for %j",
-    async (unit) => {
+  test.each(CASES)(
+    "writes one line exactly when Prettier keeps it, for $unit at $at",
+    async ({ at, unit }) => {
       // Given - an actor of each length, written to fit
       const records = COUNTS.map((count) =>
-        writeRecord({ by: unit.repeat(count), layout: EVENT_LAYOUTS.fit })
+        writeRecord({ at, by: unit.repeat(count), layout: EVENT_LAYOUTS.fit })
       );
 
       // When - running Prettier over each, and laying them out as one line
@@ -83,7 +92,7 @@ describe("writeListItem with Prettier", () => {
       );
 
       const lines = COUNTS.map((count) =>
-        writeRecord({ by: unit.repeat(count), layout: EVENT_LAYOUTS.line })
+        writeRecord({ at, by: unit.repeat(count), layout: EVENT_LAYOUTS.line })
       );
 
       const oneLineKept = await Promise.all(
@@ -95,7 +104,7 @@ describe("writeListItem with Prettier", () => {
           event: {
             fields: [
               ["by", `"human:${unit.repeat(count)}"`],
-              ["at", AT],
+              ["at", at],
             ],
             layout: EVENT_LAYOUTS.fit,
           },
