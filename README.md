@@ -35,7 +35,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 - **Setup:**
   - `okf init` writes a repo's config, keeps a block of agent instructions and the okf skills current, and turns the merge driver on.
     - `okf init --list` shows every part okf-tools offers, which ones a repo uses, and how to add the rest.
-  - `okf config` lists the config, and sets or removes the display name shown beside an actor.
+  - `okf config` lists the config, and edits any setting but `skip`, such as a bundle, a signer or a house rule's level.
   - `okf migrate` moves a v0.1 or v0.2 bundle to v0.3.
 - **Indexes:**
   - `okf index` keeps each `index.md` in step with its records.
@@ -224,7 +224,7 @@ Or in `okf.config.json` at the repo root, the same settings at its top level, as
 
 - **`okf init --bundle docs/decisions --by human:jjloneman` writes `okf.bundles` and `okf.verifiedBy` for you** (see [Setting up](#-setting-up)).
   - Both can be given on the command line instead (`--bundle`, `--by`); there is no default for either.
-  - `okf.displayNames`, `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag; `okf config displayNames` edits `okf.displayNames` (see [Listing and editing the config](#️-listing-and-editing-the-config)).
+  - `okf.displayNames`, `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag; `okf config` edits them, and every other setting but `okf.skip` (see [Listing and editing the config](#️-listing-and-editing-the-config)).
   - `okf.exclude` applies to `--bundle` too.
 
 - **Every new event has its `by` and `at` quoted**, so YAML reads an actor in any script back as written, and the timestamp as text: in double quotes, or single ones for an actor holding a `"`, as Prettier leaves it:
@@ -254,6 +254,11 @@ okf config list
 okf config displayNames set "Wolfgang Amadeus Mozart"
 okf config displayNames set --none --actor human:TrazomGnagflow1756
 okf config displayNames remove --actor human:TrazomGnagflow1756
+okf config bundles add docs/references
+okf config exclude add 'docs/decisions/drafts/**'
+okf config signers add TrazomGnagflow1756 human:TrazomGnagflow1756
+okf config style set block
+okf config rules set tags-sorted warn
 ```
 
 - **`okf config list` prints every setting, in order, and the file it came from**, `not set` for one that isn't, and writes nothing.
@@ -266,7 +271,15 @@ okf config displayNames remove --actor human:TrazomGnagflow1756
   - It refuses to edit a config `okf verify` would refuse, saying to fix it by hand first.
   - It writes the file that holds the config and commits nothing. In `okf.config.json` it rewrites only `displayNames`, keeping every comment outside it; in `package.json` it rewrites the whole `okf` key, one key per line, as `okf init` does, so a nested value on one line is spread over several.
   - Setting a name an actor already has, or removing one it lacks, writes nothing and exits `0`.
-- **It edits `displayNames` only**: name another setting and it says to edit it by hand.
+- **The other settings take verbs by their shape**, and `skip` alone has none, since `okf init --skip` sets it:
+  - `bundles add` and `remove` take a folder, from where you run it, and store it from the repo root, as `okf init --bundle` does. `add` needs the folder to exist; `remove` matches the path as written, so a folder already deleted can still go, but never the last bundle. Run `okf init` after, to update the okf lines in `.gitattributes`.
+  - `exclude add` and `remove` take one glob, from the repo root wherever you run it, so quote it.
+  - `signers add <login> <actor>` lets a GitHub login sign off from a pull request as the actor, and `signers remove <login>` takes it out. A login matches whatever its case, so `add` refuses one already mapped to another actor until it's removed. A sign-off on GitHub reads `signers` from the default branch, so an edit counts there once merged.
+  - `drafts set`, `style set` and `verifiedBy set` set a single value; a `verifiedBy` actor is written composed (NFC). To unset `drafts`, delete it by hand.
+  - `rules set <rule> off|warn|error` sets one house rule's level, keeping its options, and over a preset named alone writes `{ "extends": <preset>, <rule>: <level> }`. `issue-links`, `key-order` and `tags-vocabulary` need their options, so set those by hand first.
+- **Each edit checks the result as `okf verify` reads it before writing**, and refuses what reading the setting would refuse, with the same message, leaving the file as it was.
+  - An edit that changes nothing writes nothing and exits `0`.
+  - It rewrites the whole value it edits in `okf.config.json`, and the whole `okf` key in `package.json`, so a comment inside that value is lost.
 
 ## 🚀 Usage
 

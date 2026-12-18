@@ -1,4 +1,5 @@
 import { OKF_SETTINGS, type OkfSetting } from "../okf-settings.ts";
+import { parseSettingEdit, type SettingEdit } from "./config-settings.ts";
 import {
   type CommandFlags,
   type ParsedArgs,
@@ -54,6 +55,21 @@ export type ConfigOptions =
        * @example "Wolfgang Amadeus Mozart"
        */
       name: null | string;
+    }
+  | {
+      /**
+       * The edit of a setting other than `displayNames`.
+       *
+       * @example `{ item: "docs", kind: "add-item", setting: "bundles" }`
+       */
+      edit: SettingEdit;
+
+      /**
+       * `okf config <setting> <verb>`: edit one setting.
+       *
+       * @example "edit-setting"
+       */
+      kind: "edit-setting";
     };
 
 /** How to call `okf config`, printed for `--help` and after a usage error. */
@@ -61,6 +77,12 @@ export const CONFIG_USAGE = `usage: okf config list
        okf config displayNames set <name> [--actor <actor>]
        okf config displayNames set --none [--actor <actor>]
        okf config displayNames remove [--actor <actor>]
+       okf config bundles add|remove <folder>
+       okf config exclude add|remove '<glob>'
+       okf config signers add <login> <actor>
+       okf config signers remove <login>
+       okf config drafts|style|verifiedBy set <value>
+       okf config rules set <rule> off|warn|error
 
 Lists the okf config, or edits one setting in the file that holds it,
 okf.config.json or the \`okf\` key of package.json. It commits nothing.
@@ -78,19 +100,47 @@ subcommands:
   displayNames remove
                   delete the actor's entry, so a sign-off writes no
                   display name beside it
+  bundles add|remove <folder>
+                  add or remove a bundle, a folder from where you run it,
+                  stored from the repo root; the last one can't be
+                  removed; run okf init after, to refresh the okf lines
+                  in .gitattributes
+  exclude add|remove '<glob>'
+                  add or remove a glob of files the bundles leave out, from
+                  the repo root wherever you run it; quote it, so the
+                  shell doesn't expand it
+  signers add <login> <actor>
+                  let a GitHub login sign off from a pull request, as the
+                  actor; a sign-off from GitHub reads it from the default
+                  branch, so it counts there once merged
+  signers remove <login>
+                  take a login out, matched whatever its case
+  drafts set allow|block|warn
+                  set what okf check does with a draft record; delete the
+                  key by hand to go back to a notice
+  style set <style>
+                  set how a new sign-off is laid out: match, inline or
+                  block
+  verifiedBy set <actor>
+                  set the actor okf verify signs as
+  rules set <rule> off|warn|error
+                  set a house rule's level, over any preset; issue-links,
+                  key-order and tags-vocabulary need their options in the
+                  file first
 
 options:
-  --actor <actor> the actor whose entry changes (default: \`verifiedBy\`,
-                  who okf verify signs as)
+  --actor <actor> with displayNames: the actor whose entry changes
+                  (default: \`verifiedBy\`, who okf verify signs as)
   --help, -h      print this help
 
 An edit refuses a value okf verify would refuse, and changes nothing when
-the config can't be read. It writes the whole \`displayNames\` value in
-okf.config.json, and the whole \`okf\` value in package.json, in the file's
-own layout, so a comment inside that value is lost.
+the config can't be read. It writes the whole value of the setting it
+edits in okf.config.json, and the whole \`okf\` value in package.json, in
+the file's own layout, so a comment inside that value is lost.
 
-An agent runs it only when the person asks, since it writes a name into
-the repo for them; \`okf guide\` prints the rules.`;
+An agent runs an edit only when the person asks, with the values they gave,
+and never names itself in \`signers\` or \`verifiedBy\`; \`okf guide\` prints
+the rules.`;
 
 /** `okf config`'s flags, which `readCommandLine` reads. */
 const CONFIG_FLAGS = {
@@ -99,11 +149,16 @@ const CONFIG_FLAGS = {
   none: { type: "boolean" },
 } as const satisfies CommandFlags;
 
-/** The setting `okf config` edits so far, as its exact config key. */
+/** The setting whose edits take `--actor` and `--none`, as its config key. */
 const DISPLAY_NAMES: OkfSetting = "displayNames";
 
-/** The settings, for looking one up. */
-const SETTING_NAMES: ReadonlySet<string> = new Set(OKF_SETTINGS);
+/** The setting `okf init --skip` writes, which `okf config` doesn't edit. */
+const SKIP: OkfSetting = "skip";
+
+/** The settings `okf config` edits, for a message. */
+const EDITABLE_SETTINGS: string = OKF_SETTINGS.filter(
+  (setting) => setting !== SKIP
+).join(", ");
 
 /** Read `okf config`'s command line into options, or say why it can't run. */
 export function parseConfigArgs(
@@ -134,7 +189,12 @@ export function parseConfigArgs(
   }
 
   if (setting !== DISPLAY_NAMES) {
-    return { kind: "invalid", message: describeUnknownSetting(setting) };
+    return readSettingEdit({
+      isFlagged: actor !== undefined || isNone,
+      rest,
+      setting,
+      verb,
+    });
   }
 
   if (verb === "remove") {
@@ -166,9 +226,17 @@ function describeUnknownSetting(setting: string): string {
     return `Unknown subcommand: ${setting}. Use displayNames, the setting's key as the config spells it.`;
   }
 
-  return SETTING_NAMES.has(setting)
-    ? `okf config can't edit ${setting} yet; edit it in the okf config by hand, and run okf config list to check it.`
-    : `Unknown subcommand: ${setting}. Use list or displayNames.`;
+  if (setting.toLowerCase() === SKIP) {
+    return "okf init --skip <part> sets skip; to stop skipping a part, take it out of skip in the okf config by hand.";
+  }
+
+  const near = OKF_SETTINGS.find(
+    (each) => each.toLowerCase() === setting.toLowerCase()
+  );
+
+  return near === undefined
+    ? `Unknown subcommand: ${setting}. Use list, or a setting: ${EDITABLE_SETTINGS}.`
+    : `Unknown subcommand: ${setting}. Use ${near}, the setting's key as the config spells it.`;
 }
 
 /** Read `displayNames set`'s name, or `--none`, which takes its place. */
@@ -211,4 +279,40 @@ function readSet(params: {
         kind: "invalid",
         message: `Pass the name as one argument, in quotes, such as "${names.join(" ")}".`,
       };
+}
+
+/**
+ * Read a setting's edit, other than `displayNames`'s, refusing the flags
+ * only `displayNames` takes.
+ */
+function readSettingEdit(params: {
+  /** Whether `--actor` or `--none` was passed. @example false */
+  isFlagged: boolean;
+
+  /** The words after the verb. @example ["docs/decisions"] */
+  rest: readonly string[];
+
+  /** The setting, as typed. @example "bundles" */
+  setting: string;
+
+  /** The verb, if any. @example "add" */
+  verb: string | undefined;
+}): ParsedArgs<ConfigOptions> {
+  const { isFlagged, rest, setting, verb } = params;
+  const edit = parseSettingEdit({ rest, setting, verb });
+
+  if (edit === undefined) {
+    return { kind: "invalid", message: describeUnknownSetting(setting) };
+  }
+
+  if (isFlagged) {
+    return {
+      kind: "invalid",
+      message: `--actor and --none go with displayNames only, not ${setting}.`,
+    };
+  }
+
+  return edit.isOk
+    ? { kind: "options", options: { edit: edit.value, kind: "edit-setting" } }
+    : { kind: "invalid", message: edit.reason };
 }

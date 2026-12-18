@@ -64,6 +64,11 @@ export function findSigner(params: {
   };
 }
 
+/** Whether a value is a GitHub login, as `okf.signers` takes one. */
+export function isLogin(value: string): boolean {
+  return LOGIN.test(value);
+}
+
 /**
  * Whether a parsed JSON value is `okf.signers`: an object whose every key is
  * a login, no two the same but for case, and whose every value is an actor.
@@ -80,7 +85,7 @@ export function isSignerMap(value: unknown): value is Record<string, string> {
     logins.size === entries.length &&
     entries.every(
       ([login, actor]) =>
-        LOGIN.test(login) && typeof actor === "string" && isActor(actor)
+        isLogin(login) && typeof actor === "string" && isActor(actor)
     )
   );
 }
