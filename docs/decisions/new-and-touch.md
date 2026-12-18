@@ -50,7 +50,7 @@ sources:
   - id: touch
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T09:10:54Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
@@ -59,6 +59,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
   - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
   - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-18T21:22:30Z" }
 ---
 
 # How okf new and okf touch stamp generated

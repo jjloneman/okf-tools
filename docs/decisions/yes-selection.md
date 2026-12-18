@@ -39,7 +39,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-13T03:53:01Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
   - { by: "human:jjloneman", at: "2026-12-14T04:23:54Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-18T21:23:07Z" }
 ---
 
 # What `--yes` verifies, and how it exits

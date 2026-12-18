@@ -34,7 +34,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:01:37Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-18T21:22:56Z" }
 ---
 
 # How a record's tags are laid out

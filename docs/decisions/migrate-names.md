@@ -48,8 +48,9 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, a sign-off on disk HEAD lacks
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
+verified: { by: "human:jjloneman", at: "2026-12-18T21:22:18Z" }
 ---
 
 # How okf migrate-names moves a signer's name out of their actor

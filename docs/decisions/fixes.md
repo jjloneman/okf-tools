@@ -45,7 +45,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T18:59:11Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-18T21:21:56Z" }
 ---
 
 # What okf check --fix fixes, and how it writes

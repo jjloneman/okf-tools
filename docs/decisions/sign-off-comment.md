@@ -71,7 +71,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
+  - { by: "human:jjloneman", at: "2026-12-18T21:22:36Z" }
 ---
 
 # How okf-check.yml keeps a sign-off comment on the pull request
