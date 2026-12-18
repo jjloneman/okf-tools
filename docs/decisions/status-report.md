@@ -51,7 +51,7 @@ sources:
     resource: ../../src/status-run.ts
     title: src/status-run.ts, okf status's run
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:56:31Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T11:33:07Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T18:07:16Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }

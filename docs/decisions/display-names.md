@@ -36,7 +36,7 @@ sources:
     resource: ../../src/status.ts
     title: src/status.ts, okf status's report
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T11:01:21Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T11:33:07Z" }
 ---
 
 # How a display name is shown beside a signer
