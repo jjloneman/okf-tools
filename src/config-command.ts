@@ -6,9 +6,10 @@
  *   still be seen, and escapes each value for the terminal, since a pull
  *   request can put any text in them.
  *
- * - `displayNames set` and `remove` read the whole config as `okf verify`
- *   does, refusing to write over one it would refuse, and check the actor
- *   and the name they write with its rules, so an edit never leaves a config
+ * - An edit reads the whole config as `okf verify` does, refusing to write
+ *   over one it would refuse; `displayNames set` and `remove` check the
+ *   actor and the name they write with its rules, and every other setting's
+ *   edit is checked in `config-edits.ts`, so an edit never leaves a config
  *   it can't read.
  *
  * - Every other entry keeps its key, its name and its place; the actor's
@@ -27,6 +28,7 @@ import {
   normalizeActor,
   quoteEscaped,
 } from "./actor.ts";
+import { editSetting } from "./config-edits.ts";
 import { readConfigFiles, readConfigFilesToWrite } from "./config-files.ts";
 import { writeConfigFile, writeHeldSettings } from "./config-write.ts";
 import { readOkfConfig } from "./config.ts";
@@ -36,6 +38,7 @@ import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { findRepoRoot } from "./git.ts";
 import { isPlainObject } from "./json.ts";
 import {
+  type ConfigFiles,
   type ConfigSource,
   describeSetting,
   type OkfBlock,
@@ -52,6 +55,13 @@ export type HeldConfig = {
    * @example `{ displayNames: { "human:a": "A" } }`
    */
   block: Readonly<Record<string, unknown>>;
+
+  /**
+   * Both files, as read, to check a planned text against.
+   *
+   * @example `{ configFile: { kind: "absent" }, packageJson }`
+   */
+  files: ConfigFiles;
 
   /** The file that holds them. @example "okf.config.json" */
   source: ConfigSource;
@@ -143,6 +153,7 @@ export function readHeldConfig(repoRoot: string): Outcome<HeldConfig> {
         isOk: true,
         value: {
           block: config.block,
+          files: files.value,
           source,
           text,
           verifiedBy: config.config.verifiedBy,
@@ -182,12 +193,20 @@ export function runConfig(params: {
     return EXIT_CODES.failure;
   }
 
-  return editDisplayNames({
-    held: held.value,
-    options,
-    output,
-    repoRoot: root.value,
-  });
+  return options.kind === "edit-setting"
+    ? editSetting({
+        cwd,
+        edit: options.edit,
+        held: held.value,
+        output,
+        repoRoot: root.value,
+      })
+    : editDisplayNames({
+        held: held.value,
+        options,
+        output,
+        repoRoot: root.value,
+      });
 }
 
 /**
@@ -242,8 +261,12 @@ function editDisplayNames(params: {
   options: Exclude<
     ConfigOptions,
     {
-      /** `okf config list`, which edits nothing. @example "list" */
-      kind: "list";
+      /**
+       * `okf config list`, which edits nothing, or another setting's edit.
+       *
+       * @example "list"
+       */
+      kind: "edit-setting" | "list";
     }
   >;
 
