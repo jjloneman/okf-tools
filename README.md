@@ -1296,6 +1296,17 @@ jobs:
   - It commits nothing.
   - A record already left at its current text counts as left, so asking twice does no harm, and a comment still posts the status.
   - It refuses a record the repo blocks drafts for with `okf.drafts: block`, since it can't merge as a draft: verify it instead.
+- **Or post that comment from a terminal with `okf leave-draft`**, which runs GitHub's [`gh` CLI](https://cli.github.com), signed in as you, so the comment is yours.
+  - Without `--yes`, it lists the drafts the sign-off comment marks "not verified" and asks which to leave, then to confirm.
+    - A draft already left, or one `okf.drafts: block` blocks, is shown but can't be picked.
+  - `okf leave-draft --yes all`, or `--yes` with the records' paths from the repo root, posts with no prompts; `--yes` alone, or paths without it, is a usage error, as for `okf verify`.
+    - `--dry-run` with `--yes` makes every check and prints the comment, posting nothing.
+  - It finds the current branch's one open pull request, whose head must be your `HEAD`, or the one `--pr <number>` names.
+  - It refuses before posting when `gh` isn't installed or is signed in as a bot, the pull request is closed or from a fork, the sign-off comment is missing or as of an older commit, or a path isn't a draft it can leave.
+  - It reads the pull request's head again just before posting, and stops if it moved.
+  - It prints the comment's link, then the run answers it as above, if the caller sets `commands: true`, and `⏳ OKF drafts` updates once that run finishes.
+  - Its list comes from the sign-off comment as posted; the run still checks it against the comment's edit history, and decides.
+  - It exits `2` when the sign-off comment has no draft to offer the prompts or `--yes all`, as `okf verify --yes` does with nothing to verify.
 - **Or run it from the Actions tab, from the default branch,** with the pull request's number, and the records to sign off, split by commas, or `all` in any case.
 - **It signs a record off only when:**
   - whoever ran it has write access, and `okf.signers` on the default branch maps their login to the actor they sign as, whatever the login's case;

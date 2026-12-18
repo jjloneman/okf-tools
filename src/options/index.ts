@@ -61,6 +61,7 @@ export const OKF_COMMANDS = [
   "hook",
   "index",
   "init",
+  "leave-draft",
   "merge-driver",
   "migrate",
   "mv",
@@ -102,6 +103,9 @@ commands:
           okf skills, or check the block and the skills are current;
           --claude-hook adds okf hook to .claude/settings.json, and
           --skip leaves a part out
+  leave-draft
+          leave a pull request's drafts as drafts, by posting the
+          /okf leave-draft comment as you with gh
   merge-driver
           a git merge driver that merges a record whose only conflict
           is its sign-off stamps, setting it back to draft
