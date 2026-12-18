@@ -67,13 +67,17 @@ export async function syncStandingPull(params: {
    */
   message: string | undefined;
 
+  /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
+  repoUrl: string;
+
   /** Every sign-off that waits, sorted by path. @example [] */
   signOffs: readonly StandingSignOff[];
 
   /** What it is now. @example `{ openPull: 512, … }` */
   state: StandingState;
 }): Promise<Outcome<Standing | undefined>> {
-  const { base, client, files, head, message, signOffs, state } = params;
+  const { base, client, files, head, message, repoUrl, signOffs, state } =
+    params;
   const { branchCommit, openPull, recorded } = state;
 
   if (message === undefined) {
@@ -129,7 +133,7 @@ export async function syncStandingPull(params: {
   }
 
   const text = {
-    body: wordStandingPull(signOffs),
+    body: wordStandingPull({ commit: head, repoUrl, signOffs }),
     title: message.split("\n", 1).join(""),
   };
   const number: Outcome<number> =
@@ -155,7 +159,7 @@ async function editPull(params: {
 
   /** Its new title and text. @example `{ body: "…", title: "…" }` */
   text: {
-    /** Its text. @example "Merging this verifies 2 records." */
+    /** Its text. @example "Merge this to finish verifying these 2 records…" */
     body: string;
 
     /** Its title. @example "docs(kb): 📝 verify 2 decision records" */

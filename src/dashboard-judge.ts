@@ -50,6 +50,14 @@ export type Judged = {
   dropped: readonly OwnRefusal[];
 
   /**
+   * The records judged that are files at the default branch's commit, so a
+   * link to one there opens it; one deleted since isn't.
+   *
+   * @example `new Set(["docs/a.md"])`
+   */
+  filesAtHead: ReadonlySet<string>;
+
+  /**
    * The records checked by people who may not sign, which only lose their
    * check, so no one else can make the run comment.
    *
@@ -149,6 +157,7 @@ export async function judgeSignOffs(params: {
       isOk: true,
       value: {
         dropped: [],
+        filesAtHead: new Set(),
         ignored: [],
         notSigners: [],
         refused: [],
@@ -350,6 +359,7 @@ export async function judgeSignOffs(params: {
         dropped: dropped.filter(
           ({ path }) => !signOffs.some((signOff) => signOff.path === path)
         ),
+        filesAtHead: new Set(files.keys()),
         ignored,
         notSigners: problems,
         refused,

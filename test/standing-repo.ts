@@ -19,7 +19,7 @@ export type FakePull = {
   /** The branch it merges into. @example "main" */
   base: string;
 
-  /** Its text. @example "Merge this to finish verifying this record" */
+  /** Its text. @example "Merge this to finish verifying these 2 records" */
   body: string;
 
   /** The branch it's from. @example "okf-sign-off/dashboard" */
