@@ -39,7 +39,7 @@ sources:
   - id: sign-off-diff
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:09:39Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -56,6 +56,7 @@ As of 2026-12-15, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-dif
 
 - **The diff starts at the commit that set the signer's current sign-off.** Of the record's commits, followed back across each move it made, as `okf check` follows them (see [How okf check judges whether a sign-off still holds](trust-rules.md)), it is the newest that:
   - holds the same `verified.at` for the signer as the disk, compared to the second;
+    - as of 2026-12-18, the signer and each copy's `by` are read as the plain actor, so a `by` in the old form `<scheme>:<id> (<name>)` that `okf migrate-names` moved still finds the commit that made the sign-off ([#508]);
   - has no parent that holds it, so the commit set it rather than inherited it; a commit that adds the record counts, as `okf verify` on a new record or a squash merge does;
   - holds the record verified, not generated again after the sign-off, so what it holds is what was signed.
   - The parents are read as committed, so a merge, or a branch whose commits interleave with it by date, never hides it; `--no-follow` and `--no-show-signature` keep `log.follow` and `log.showSignature` from changing what git lists.
@@ -93,6 +94,7 @@ As of 2026-12-15, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-dif
 - [#283] — following them here too, so a move isn't taken for the sign-off.
 - [#435] — following a record past the stub `okf mv --stub` leaves.
 - [#448] — following a record moved and edited in one commit, which this diff read as unchanged.
+- [#508] — reading a signer written with a display name after the actor as its plain actor.
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What a record counts as changed against](base-ref.md)
@@ -120,3 +122,4 @@ As of 2026-12-15, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-dif
 [#283]: https://github.com/jjloneman/okf-tools/issues/283
 [#435]: https://github.com/jjloneman/okf-tools/issues/435
 [#448]: https://github.com/jjloneman/okf-tools/issues/448
+[#508]: https://github.com/jjloneman/okf-tools/issues/508
