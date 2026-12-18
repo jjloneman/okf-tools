@@ -90,6 +90,17 @@ const ENTRY_STYLE_VALUES: ReadonlySet<unknown> = new Set(
   Object.values(ENTRY_STYLES)
 );
 
+/** How a reader reads an actor before comparing it with the signer. */
+export type ActorReading = {
+  /**
+   * Read an actor, the signer's and each entry's `by`, before they're
+   * compared, such as `readPlainActor`; as written when not given.
+   *
+   * @example `readPlainActor`
+   */
+  readActor?: ((actor: string) => string) | undefined;
+};
+
 /** A key of a `verified` or `generated` entry. */
 export type EntryKey = (typeof ENTRY_KEYS)[keyof typeof ENTRY_KEYS];
 
@@ -118,7 +129,8 @@ export type FindOwnEntryParams = {
    * @example `parseFrontmatter("verified: { by: human:jjloneman }")`
    */
   doc: Document;
-} & Pick<VerifyRecordParams, "verifiedBy">;
+} & ActorReading &
+  Pick<VerifyRecordParams, "verifiedBy">;
 
 /** A record's frontmatter, parsed with every value as text. */
 export type Frontmatter = Document.Parsed;
@@ -210,7 +222,8 @@ type IsSignersByParams = {
    * @example `entry.get("by", true)`
    */
   by: unknown;
-} & Pick<VerifyRecordParams, "verifiedBy">;
+} & ActorReading &
+  Pick<VerifyRecordParams, "verifiedBy">;
 
 /** What `readField` needs: the document, the mapping, and which key. */
 type ReadFieldParams = {
@@ -281,7 +294,7 @@ export function findLatestIndex(
  *   counts, as OKF reads `verified`; `findLatestIndex` picks it for both.
  */
 export function findOwnEntry(params: FindOwnEntryParams): undefined | YAMLMap {
-  const { doc, verifiedBy } = params;
+  const { doc, readActor, verifiedBy } = params;
 
   const verified = readField({
     doc,
@@ -298,6 +311,7 @@ export function findOwnEntry(params: FindOwnEntryParams): undefined | YAMLMap {
         isMap(entry) &&
         isSignersBy({
           by: readField({ doc, key: ENTRY_KEYS.by, map: entry }),
+          readActor,
           verifiedBy,
         })
     );
@@ -398,15 +412,20 @@ export function isRecordStatus(value: string): value is RecordStatus {
 /**
  * Whether an entry's `by` names the signer; a null `by` names nobody, even a
  * signer whose name is spelled `null`.
+ *
+ * - Both actors are read through `readActor` first, when one is given.
  */
 export function isSignersBy(params: IsSignersByParams): boolean {
-  const { by, verifiedBy } = params;
+  const { by, readActor = keepActor, verifiedBy } = params;
 
   // The failsafe schema reads every scalar as text.
   return (
     isScalar(by) &&
     !isNullScalar(by) &&
-    isSameActor({ actor: String(by.value), other: verifiedBy })
+    isSameActor({
+      actor: readActor(String(by.value)),
+      other: readActor(verifiedBy),
+    })
   );
 }
 
@@ -474,4 +493,9 @@ export function resolveAlias(params: ResolveAliasParams): unknown {
 /** Read a time as whole seconds since the epoch, dropping any fraction. */
 export function toSeconds(time: DateTime): number {
   return Math.floor(time.toSeconds());
+}
+
+/** Read an actor as written, the reading `isSignersBy` makes by default. */
+function keepActor(actor: string): string {
+  return actor;
 }

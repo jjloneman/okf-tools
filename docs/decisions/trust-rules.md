@@ -177,7 +177,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -283,6 +283,10 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - Two limits follow. A record copied from one still at its path, keeping its sign-off, and then edited passes, as it did before. And a new record whose sign-off matches that of a record the branch also moved, edited or signed off again is compared with it, so it fails, which it didn't before, until it's re-stamped and signed off again.
     - A search git can't make, or a file it finds and can't read, such as one whose path has a line break, which `git cat-file --batch` can't name, skips each record that needed it, as a base copy git can't read does.
     - **Rejected:** letting a record's own copy decide whenever it holds the sign-off. New records would still be compared with unrelated ones, and two records signed off together and swapped would each fail.
+  - **The same `by` reads an actor written with a name after it, `<scheme>:<id> (<name>)`, as its plain actor**, as of [#508], wherever `T006` and `T007` pair a sign-off across two copies of a record, as the owner chose: `T006`'s base match, the signer's latest current sign-off it judges by, and `T007`'s `[by, at]` pairs, read composed (NFC)[^trust-events][^source-rules].
+    - So the commit `okf migrate-names` makes, which moves the name to `x-okf-display-name` and keeps each `at`, signs off and re-stamps nothing: a pending `T007` stays, and a later edit under the moved sign-off still fails `T006` (see [How okf migrate-names moves a signer's name out of their actor](migrate-names.md)).
+    - Reading the old form as plain only ever pairs a sign-off with the one it was, so it never lets a sign-off made on the branch pass for an older one.
+    - **Rejected:** comparing the actor as written, which read each moved sign-off as one made in the commit that moved it.
     - **Rejected:** git's rename pairing from the merge base, at 1% similarity. It found the issue's moves, but git pairs no rename for a record cut down to a line, or one whose old path holds a new file, sees none outside the bundles' folders, so not a renamed bundle folder, and pairs nothing past `diff.renameLimit`; a wrong pair, as in a chain of moves, hands a record another's base.
     - **Rejected:** that pairing hardened, with copies found, the whole repo diffed, no rename limit and each file read by its blob. A record cut down to a line still has no pair, and two records signed off together and swapped still each fail.
   - **A trivial edit isn't a change**, as of [#387]: OKF v0.3 §5.2 says "a trivial edit (format, whitespace, link repair) does not change `generated.at`"[^okf-spec], so a sign-off still covers the body after one. Each body is normalized, and the two compared exactly, by `isTrivialEdit`[^trivial-edit]:
@@ -602,6 +606,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#491] — the `unsigned-not-draft` house rule, which `I204` gives way to.
 - [#496] — following renamed, moved and split files in a history with a merge, and a merge that only combined two sides' stamps no longer counting as a check.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
+- [#508] — reading an actor written with a name after it as its plain actor when `T006` and `T007` pair a sign-off, so `okf migrate-names` signs off and re-stamps nothing.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^branch-moves]: `src/branch-moves.ts`, where the files a changed record names went on the branch.
@@ -765,3 +770,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#490]: https://github.com/jjloneman/okf-tools/issues/490
 [#491]: https://github.com/jjloneman/okf-tools/issues/491
 [#496]: https://github.com/jjloneman/okf-tools/issues/496
+[#508]: https://github.com/jjloneman/okf-tools/issues/508

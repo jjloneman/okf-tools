@@ -75,7 +75,8 @@ export type RepoConfig = {
 /**
  * Resolve the repo and bundles a command works with when it needs no one's
  * sign-off: `okf check`, `okf dashboard`, `okf deprecate`, `okf index`,
- * `okf migrate`, `okf new`, `okf tags`, and `okf touch`.
+ * `okf migrate`, `okf migrate-names`, `okf new`, `okf tags`, and
+ * `okf touch`.
  */
 export function buildBundleContext(params: {
   /**

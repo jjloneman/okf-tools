@@ -94,6 +94,11 @@ describe("parseCommand", () => {
       expected: { args: ["--write"], kind: "migrate" },
     },
     {
+      args: ["migrate-names", "--write"],
+      description: "migrate-names, with the arguments after it",
+      expected: { args: ["--write"], kind: "migrate-names" },
+    },
+    {
       args: ["--version"],
       description: "--version",
       expected: { kind: "version" },

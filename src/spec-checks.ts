@@ -81,7 +81,7 @@ export function checkActor(params: {
   const { field, file, node } = params;
   const value = readTimestamp(node);
 
-  return value !== undefined && ACTOR.test(value)
+  return value !== undefined && isSpecActor(value)
     ? []
     : [
         {
@@ -297,6 +297,11 @@ export function isRootRelativeIndex(index: CheckedFile | undefined): boolean {
   const [major = 0, minor = 0, ...rest] = declared.map(Number);
 
   return major === 0 && (minor < 2 || (minor === 2 && rest.length === 0));
+}
+
+/** Whether a value is an actor as `W103` reads one (see `ACTOR`). */
+export function isSpecActor(value: string): boolean {
+  return ACTOR.test(value);
 }
 
 /** Read `generated.at` when `generated` has a `by` and a non-blank `at`. */

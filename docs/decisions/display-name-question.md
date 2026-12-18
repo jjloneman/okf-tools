@@ -12,6 +12,9 @@ sources:
   - id: apply
     resource: ../../src/apply.ts
     title: src/apply.ts, which writes and commits the config's edit with the records
+  - id: config
+    resource: ../../src/config.ts
+    title: src/config.ts, whether the run asks for a display name
   - id: display-name-ask
     resource: ../../src/display-name-ask.ts
     title: src/display-name-ask.ts, the question and the config's edit
@@ -28,7 +31,7 @@ sources:
     resource: ../../src/interactive.ts
     title: src/interactive.ts, where the question is asked
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T14:49:46Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
 ---
 
 # How okf verify asks for a missing display name
@@ -38,6 +41,7 @@ A signer whose actor `okf.displayNames` leaves out signs with no display name (s
 ## Decision
 
 - **When it asks:** an interactive `okf verify` whose signer, `okf.verifiedBy` or `--by`, has no key in `okf.displayNames`, matched composed (NFC); a key that maps to `null` is a decision made, so it never asks again.[^display-names]
+  - As of [#508], it doesn't ask while the signer is written in the old form `<scheme>:<id> (<name>)`, which already carries a name, so its answer would save a key under that whole string; `okf migrate-names` moves the name to `okf.displayNames` and the signer to its plain actor (see [How okf migrate-names moves a signer's name out of their actor](migrate-names.md)).[^config]
   - `--yes`, a run with no terminal, `--dry-run`, which needs `--yes`, and the GitHub sign-off never ask, and never guess: they write no display name for a signer the map leaves out.
 - **Where in the run:** after the checklist and the diffs of what changed, before the note of files and the commit message and the confirm, so the note names the config file, and a run with nothing to sign never asks.[^interactive]
   - **Rejected:** asking at the start of the run, which asks when nothing needs signing and leaves the answer with nothing to be committed with.
@@ -77,8 +81,12 @@ A signer whose actor `okf.displayNames` leaves out signs with no display name (s
 ## Links
 
 - [#507] — where the owner settled the question, its suggestions, and committing the answer with the sign-off.
+- [#508] — not asking while the signer is written in the old form, which `okf migrate-names` moves.
+- [How okf migrate-names moves a signer's name out of their actor](migrate-names.md)
 
 [^apply]: `src/apply.ts`, which writes and commits the config's edit with the records.
+
+[^config]: `src/config.ts`, `shouldAskDisplayName`, whether the run asks for a display name.
 
 [^display-name-ask]: `src/display-name-ask.ts`, the question and the config's edit.
 
@@ -91,3 +99,4 @@ A signer whose actor `okf.displayNames` leaves out signs with no display name (s
 [^interactive]: `src/interactive.ts`, where the question is asked.
 
 [#507]: https://github.com/jjloneman/okf-tools/issues/507
+[#508]: https://github.com/jjloneman/okf-tools/issues/508

@@ -17,6 +17,7 @@ import { diffSince, readTextAt } from "./git-blobs.ts";
 import { listPathChanges } from "./git-history.ts";
 import { readWorkingTree } from "./git-renames.ts";
 import { isShallowRepo } from "./git.ts";
+import { readPlainActor } from "./named-actor.ts";
 import { type LineageCommit, readRecordLineages } from "./record-lineage.ts";
 
 /** How a line of `git diff` that starts a hunk starts. */
@@ -200,7 +201,11 @@ export function readSignOffDiff(params: {
   verifiedBy: string;
 }): Outcome<SignOffDiff> {
   const { filePath, repoRoot, text, verifiedBy } = params;
-  const signedAt = readRecordSummary({ text, verifiedBy })?.verifiedAt;
+  const signedAt = readRecordSummary({
+    readActor: readPlainActor,
+    text,
+    verifiedBy,
+  })?.verifiedAt;
 
   if (signedAt === undefined) {
     return { isOk: true, value: { kind: "unsigned", text } };
@@ -464,7 +469,11 @@ function readCommittedSummary(params: {
     value:
       committed.value === undefined
         ? undefined
-        : readRecordSummary({ text: committed.value, verifiedBy }),
+        : readRecordSummary({
+            readActor: readPlainActor,
+            text: committed.value,
+            verifiedBy,
+          }),
   };
 }
 

@@ -37,6 +37,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
     - `okf init --list` shows every part okf-tools offers, which ones a repo uses, and how to add the rest.
   - `okf config` lists the config, and edits any setting but `skip`, such as a bundle, a signer or a house rule's level.
   - `okf migrate` moves a v0.1 or v0.2 bundle to v0.3.
+  - `okf migrate-names` moves each signer's name out of their actor, `human:<id> (<name>)`, into `x-okf-display-name`.
 - **Indexes:**
   - `okf index` keeps each `index.md` in step with its records.
   - `okf tags` lists every tag with its record count.
@@ -67,6 +68,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 - [🧳 Move](#-move)
 - [🔀 Merge driver](#-merge-driver)
 - [🚚 Migrate](#-migrate)
+  - [🏷️ Moving signers' names](#️-moving-signers-names)
 - [🩺 Check](#-check)
   - [🤖 In GitHub Actions](#-in-github-actions)
   - [✍️ Signing off from GitHub](#️-signing-off-from-github)
@@ -293,7 +295,8 @@ okf config rules set tags-sorted warn
   - `okf deprecate --help`, the ones in [Deprecate](#-deprecate);
   - `okf mv --help`, the ones in [Move](#-move);
   - `okf merge-driver --help`, the ones in [Merge driver](#-merge-driver);
-  - `okf migrate --help`, the ones in [Migrate](#-migrate).
+  - `okf migrate --help`, the ones in [Migrate](#-migrate);
+  - `okf migrate-names --help`, the ones in [Moving signers' names](#️-moving-signers-names).
 - **`okf --version` prints the installed version and the OKF version it follows**, such as `okf-tools 0.1.0 (OKF v0.3)`.
 - **`okf guide` prints the guidance for agents** (see [Agents](#-agents)).
 - **`okf spec` prints the OKF spec okf-tools follows**, or one section of it (see [Spec](#-spec)).
@@ -465,6 +468,7 @@ pnpm okf:verify
   - The answer is saved to `okf.displayNames` and committed with the records, in the same commit.
   - When the config file has other uncommitted changes, the answer signs these records but isn't saved: it prints the `okf config displayNames set` command that saves it.
   - When the config can't be saved into, such as one git won't stage or a `package.json` that's a symlink, it doesn't ask, and says why.
+  - When your actor still has a name written into it, such as `human:ana-lima (Ana Lima)`, it doesn't ask: run `okf migrate-names` first (see [Moving signers' names](#️-moving-signers-names)).
   - When a hook rejects the commit, the config keeps the answer on disk, uncommitted: commit it with the records, since a re-run doesn't ask again.
   - A sign-off from GitHub reads `okf.displayNames` from the default branch, so it shows the name once the branch merges.
 - **It needs a terminal on both stdin and stdout**, and refuses to start without one.
@@ -1026,6 +1030,40 @@ pnpm okf migrate --check
 | `--write`        | Apply the changes; without it, print them as diffs.                 |
 | `--check`        | Write nothing; exit `1` when a bundle still needs migrating.        |
 | `--help`, `-h`   | Print the usage.                                                    |
+
+### 🏷️ Moving signers' names
+
+```sh
+# Print what moving each signer's name out of their actor would change
+pnpm okf migrate-names
+
+# Apply it
+pnpm okf migrate-names --write
+```
+
+- **A signer used to write their name into their actor**, as `by: "human:ana-lima (Ana Lima)"`, which `okf check --strict` fails as `W103`, in every event, history included.
+- **It moves the name beside the actor**, where `okf verify` writes one from `okf.displayNames`:
+  - `by: "human:ana-lima (Ana Lima)"` becomes `by: "human:ana-lima"` with `x-okf-display-name: "Ana Lima"`, in every record of every bundle the okf config lists;
+  - `"human:ana-lima": "Ana Lima"` goes into `displayNames` in the okf config;
+  - `verifiedBy`, and each actor in `signers`, lose their names too.
+- **Every `at` is kept**, so no sign-off is renewed.
+  - `okf check` and `okf diff` read `human:ana-lima (Ana Lima)` as `human:ana-lima` when they compare a record with an older copy, so the move signs off nothing: a record whose cited file changed still shows `T007`, and a later edit under the old sign-off still fails `T006`.
+- **It leaves for the signer, as `Left:` lines, and exits `1`:**
+  - an actor written with two names, whose events all stay as they are;
+  - an event whose `x-okf-display-name` already says another name;
+  - a record that holds the same sign-off in both forms, or whose `verified` it can't edit by position, such as an alias;
+  - a `by` that isn't an actor in either form, such as `human:Ana Lima`, to fix by hand;
+  - a `displayNames` entry that already gives the actor another name, or a key written with a name.
+  - An actor moves in every record and the config, or nowhere: a record left keeps the actor's names in every other record, `verifiedBy` and `signers` too, so `okf verify` still finds each of its sign-offs.
+- **Run it when no open pull request changes a record**, and no record is ticked on the dashboard: a branch that edits a record and merges after the move sets that record back to draft.
+- **A sign-off from GitHub reads `signers` from the default branch**, so it uses the old actors until the move merges.
+- **`--write` writes the config and the records in one go**, restoring them all if one fails, and commits nothing.
+- **A second run finds nothing to move** and exits `0`.
+
+| Flag           | Does                                                |
+| -------------- | --------------------------------------------------- |
+| `--write`      | Apply the changes; without it, print them as diffs. |
+| `--help`, `-h` | Print the usage.                                    |
 
 ## 🩺 Check
 

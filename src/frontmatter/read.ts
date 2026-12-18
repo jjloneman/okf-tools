@@ -9,6 +9,7 @@ import { isNode, isScalar, isSeq } from "yaml";
 import { normalizeActor } from "../actor.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import {
+  type ActorReading,
   describeYamlErrors,
   ENTRY_KEYS,
   findLatestIndex,
@@ -40,11 +41,12 @@ import {
   readTimestamp,
 } from "./values.ts";
 
-/** What `readRecordSummary` needs: the record, and whose sign-off counts. */
-export type ReadRecordSummaryParams = Pick<
-  VerifyRecordParams,
-  "text" | "verifiedBy"
->;
+/**
+ * What `readRecordSummary` needs: the record, whose sign-off counts, and how
+ * its actor is read.
+ */
+export type ReadRecordSummaryParams = ActorReading &
+  Pick<VerifyRecordParams, "text" | "verifiedBy">;
 
 /**
  * Where a record stands with the human sign-off.
@@ -435,7 +437,7 @@ export function readLatestByActor<T extends Verification>(
 export function readRecordSummary(
   params: ReadRecordSummaryParams
 ): RecordSummary | undefined {
-  const { text, verifiedBy } = params;
+  const { readActor, text, verifiedBy } = params;
   const block = splitFrontmatter(text);
 
   if (block === undefined) {
@@ -444,7 +446,7 @@ export function readRecordSummary(
 
   const doc = parseFrontmatter(block.text);
   const { contents } = doc;
-  const ownEntry = findOwnEntry({ doc, verifiedBy });
+  const ownEntry = findOwnEntry({ doc, readActor, verifiedBy });
   const { generatedAt, verifications } = readTrustTimes(doc);
 
   const status = readText(

@@ -38,6 +38,7 @@ import { readTime } from "./frontmatter/timestamps.ts";
 import { readTimestamp } from "./frontmatter/values.ts";
 import { toPathKey } from "./git.ts";
 import { isPlainObject } from "./json.ts";
+import { readPlainActor } from "./named-actor.ts";
 import { buildSourceChangeFacts } from "./source-facts.ts";
 import {
   describeChange,
@@ -411,6 +412,9 @@ function readRenamedSource(params: {
  * Read a `verified` value's entries as the JSON of each `[by, at]` pair,
  * where both are text that isn't empty, as the failsafe schema reads every
  * scalar; a bare mapping is one entry, and any other value none.
+ *
+ * - `by` is read as its plain actor, composed (see `readPlainActor`), so a
+ *   sign-off `okf migrate-names` moved is the pair it was, not a new one.
  */
 function readSignOffPairs(verified: unknown): Set<string> {
   const entries: unknown[] = Array.isArray(verified) ? verified : [verified];
@@ -427,7 +431,7 @@ function readSignOffPairs(verified: unknown): Set<string> {
         by !== "" &&
         typeof at === "string" &&
         at !== ""
-        ? [JSON.stringify([by, at])]
+        ? [JSON.stringify([readPlainActor(by), at])]
         : [];
     })
   );

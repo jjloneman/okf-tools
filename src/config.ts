@@ -19,6 +19,7 @@ import {
   type InitPartName,
   readInitParts,
 } from "./init-parts.ts";
+import { readNamedActor } from "./named-actor.ts";
 import {
   type ConfigFiles,
   type ConfigSource,
@@ -164,7 +165,8 @@ export type Settings = {
 
   /**
    * Whether an interactive sign-off asks `verifiedBy` for a display name:
-   * there's a config, and `okf.displayNames` has no key for them.
+   * there's a config, `okf.displayNames` has no key for them, and they
+   * aren't written with a name after them, `<scheme>:<id> (<name>)`.
    *
    * @example true
    */
@@ -452,8 +454,12 @@ export function resolveSettings(params: {
         displayNames: config.displayNames ?? {},
       }),
       excludeGlobs: config.exclude ?? [],
+
+      // A signer still written with a name after it moves the name with
+      // okf migrate-names first, rather than gain a second one.
       shouldAskDisplayName:
         source !== undefined &&
+        readNamedActor(verifiedBy) === undefined &&
         !hasDisplayNameEntry({
           actor: verifiedBy,
           displayNames: config.displayNames ?? {},
