@@ -1,3 +1,5 @@
+import { rmSync } from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { LISTED_CONFIG, readPart } from "#test/list";
@@ -375,6 +377,32 @@ describe("the GitHub sign-off part", () => {
       detail: "okf.signers in package.json lists no one, so no one can sign",
       next: [
         'add "signers": { "YOUR-LOGIN": "human:YOUR-NAME" } to okf in package.json',
+      ],
+      state: "outdated",
+    });
+  });
+
+  test("names package.json when it holds no okf key yet", () => {
+    // Given - the workflow, and a package.json with no settings
+    repo.write(SIGN_OFF_PATH, renderSignOff());
+    repo.write("package.json", "{}\n");
+
+    // When/Then - the setting as package.json would spell it
+    expect(readPart({ name: "github-sign-off", repo })).toMatchObject({
+      detail: "okf.signers in package.json lists no one, so no one can sign",
+    });
+  });
+
+  test("names okf.config.json when there's no package.json", () => {
+    // Given - the workflow, and no config file of either kind
+    repo.write(SIGN_OFF_PATH, renderSignOff());
+    rmSync(path.join(repo.root, "package.json"));
+
+    // When/Then - the setting as the new file would spell it
+    expect(readPart({ name: "github-sign-off", repo })).toStrictEqual({
+      detail: "signers in okf.config.json lists no one, so no one can sign",
+      next: [
+        'add "signers": { "YOUR-LOGIN": "human:YOUR-NAME" } to okf.config.json',
       ],
       state: "outdated",
     });

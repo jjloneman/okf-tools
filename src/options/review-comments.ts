@@ -36,7 +36,7 @@ verify them.
   verified, or changed since someone verified it, with why folded
   under its row.
 
-- It reads okf.signers from the default branch's package.json. When it
+- It reads \`signers\` from the default branch's okf config. When it
   names anyone, the comment gives /okf verify and /okf leave-draft to
   post; otherwise it says to run okf verify in a terminal.
 
@@ -56,7 +56,7 @@ It runs in GitHub Actions:
 
 - It reads GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_EVENT_PATH.
 
-- The token needs contents: read to read okf.signers, pull-requests:
+- The token needs contents: read to read \`signers\`, pull-requests:
   write for the comment, and statuses: write for the ⏳ OKF drafts status.
 
 It exits 1 when <file> can't be read or isn't a list of findings, or

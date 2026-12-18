@@ -147,7 +147,7 @@ function describeCause(standings: readonly Standing[]): string {
 
   return standings.some(({ times }) => isVerifiedUnreadable(times))
     ? "the time of the record's sign-off can't be read, so it doesn't count"
-    : "no signer okf.verifiedBy or okf.signers names has signed the record off";
+    : "no signer the okf config's verifiedBy or signers names has signed the record off";
 }
 
 /** Say how to make the record a draft, leaving `generated` true. */

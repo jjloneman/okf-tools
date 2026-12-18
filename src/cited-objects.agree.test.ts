@@ -86,11 +86,17 @@ describe("the comment's move and the sign-off's refusal", () => {
     const facts = await readHeadFacts({
       client: {
         ...client,
-        readFile: ({ path }) =>
-          Promise.resolve({
+        readFile: ({ path }) => {
+          // The repo keeps its config in package.json, with no okf.config.json.
+          if (path === "okf.config.json") {
+            return Promise.resolve({ isOk: true, value: undefined });
+          }
+
+          return Promise.resolve({
             isOk: true,
             value: path === "package.json" ? PACKAGE_JSON : RECORD,
-          }),
+          });
+        },
       },
       commitId: HEAD,
       drafts: [DRAFT],

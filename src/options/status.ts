@@ -71,9 +71,9 @@ those.
 
 options:
   --bundle <dir>     a bundle directory to scan; repeat for more
-                     (default: \`okf.bundles\` in package.json)
+                     (default: \`bundles\` in the okf config)
   --by <actor>       whose sign-off counts
-                     (default: \`okf.verifiedBy\` in package.json)
+                     (default: \`verifiedBy\` in the okf config)
   --changed          only records changed since their sign-off
   --draft            only records with \`status: draft\`
   --renew            only unchanged records whose cited file changed

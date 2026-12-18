@@ -10,8 +10,10 @@ import {
   sourceChanged,
 } from "#test/review";
 import {
+  CONFIG_ROUTE,
   EVENT,
   MAIN_REF,
+  NO_CONFIG_FILE,
   packageJson,
   postedBody,
   RECORD_ROUTE,
@@ -42,6 +44,7 @@ const { folder, runAgainst } = useReviewRun(output);
 /** GitHub's answers after the files, up to the status, for a new comment. */
 const POSTED: FakeAnswer[] = [
   MAIN_REF,
+  NO_CONFIG_FILE,
   packageJson({ jj: "human:jj" }),
   { body: [] },
   UNTITLED,
@@ -89,6 +92,7 @@ describe("runReviewComments", () => {
       "GET /repos/acme/kb/pulls/5/files?page=1&per_page=100",
       "GET /repos/acme/kb/pulls/5/files?page=2&per_page=100",
       "GET /repos/acme/kb/git/ref/heads%2Fmain",
+      CONFIG_ROUTE,
       "GET /repos/acme/kb/contents/package.json?ref=0f1e2d3c",
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       RECORD_ROUTE,
@@ -234,6 +238,7 @@ describe("runReviewComments", () => {
         HEAD,
         ONE_FILE,
         MAIN_REF,
+        NO_CONFIG_FILE,
         packageJson({ jj: "human:jj" }),
         { body: [] },
         UNTITLED,
@@ -265,6 +270,7 @@ describe("runReviewComments", () => {
         HEAD,
         ONE_FILE,
         MAIN_REF,
+        NO_CONFIG_FILE,
         packageJson({ jj: "human:jj" }),
         { body: [] },
         titled,
@@ -287,6 +293,7 @@ describe("runReviewComments", () => {
         HEAD,
         { body: [] },
         MAIN_REF,
+        NO_CONFIG_FILE,
         packageJson({}),
         { body: [] },
         STATUS,

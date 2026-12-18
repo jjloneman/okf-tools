@@ -12,7 +12,7 @@
  *   commit is gone, moves to the head, and a sign-off of it then passes.
  *
  * - A record's read GitHub fails fails the comment, as any other read
- *   does; a config the head's package.json doesn't give moves no line,
+ *   does; a config the head's okf config doesn't give moves no line,
  *   since `okf sign-off` reads the same config and can't sign without it.
  *
  * - Whether the head holds a `T007` commit comes from `okf check`, in the

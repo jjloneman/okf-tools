@@ -200,7 +200,7 @@ export function wordWaiting(params: {
       ? ""
       : `, or leave ${isOne ? "it as a draft" : "them as drafts"},`;
   const blocked = isBlocked
-    ? `; this repo blocks drafts with \`okf.drafts: block\`, so ${isOne ? "it can't merge as a draft" : "they can't merge as drafts"}`
+    ? `; this repo blocks drafts with \`drafts: block\` in its okf config, so ${isOne ? "it can't merge as a draft" : "they can't merge as drafts"}`
     : "";
 
   return `${who}${leave} before this pull request can merge${blocked}. Until then the \`⏳ OKF drafts\` check fails.`;

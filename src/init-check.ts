@@ -3,7 +3,6 @@
  * clone's git config, is current, writing nothing.
  */
 
-import type { InitPartName } from "./init-parts.ts";
 import type { MergeSetting } from "./merge-config.ts";
 import type { Output } from "./output.ts";
 
@@ -11,7 +10,7 @@ import { findBlock, writeBlock } from "./agent-block.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { checkClaudeHook, type HookPlan } from "./init-hook.ts";
 import { checkGitattributes, checkSettings } from "./init-merge.ts";
-import { reportSkipped } from "./init-skip.ts";
+import { reportSkipped, type RunSkips } from "./init-skip.ts";
 import {
   type CallerTargets,
   checkCallers,
@@ -148,8 +147,12 @@ export function checkAll(params: {
    */
   skills: readonly SkillTarget[];
 
-  /** The parts the repo leaves out. @example ["merge-driver"] */
-  skippedParts: readonly InitPartName[];
+  /**
+   * The parts the repo leaves out, and the setting that lists them.
+   *
+   * @example `{ parts: ["merge-driver"], setting: "the setting" }`
+   */
+  skips: RunSkips;
 
   /** The instruction files to check, each with its text. @example [] */
   targets: readonly Target[];
@@ -162,12 +165,12 @@ export function checkAll(params: {
     repoRoot,
     settings,
     skills,
-    skippedParts,
+    skips,
     targets,
   } = params;
   let isCurrent = true;
 
-  reportSkipped({ output, repoRoot, skippedParts });
+  reportSkipped({ output, repoRoot, skips });
 
   for (const { filePath, text } of targets) {
     const problem = findCheckProblem(text);
@@ -192,7 +195,7 @@ export function checkAll(params: {
   }
 
   const hasCurrentLines =
-    skippedParts.includes("merge-driver") ||
+    skips.parts.includes("merge-driver") ||
     checkGitattributes({ output, repoRoot });
   const hasCurrentHook = checkClaudeHook({ hook, output });
   const hasCurrentCallers = checkCallers({

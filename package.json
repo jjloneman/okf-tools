@@ -71,6 +71,7 @@
   "files": [
     "dist",
     "CHANGELOG.md",
+    "schema.json",
     "spec/LICENSE.md",
     "spec/README.md",
     "spec/SPEC.md"
@@ -155,6 +156,7 @@
     "prepare": "git config core.hooksPath .githooks || true; node src/okf-bin.ts init --git-config-only || true",
     "prune-branches": "git fetch --prune && git-removed-branches",
     "prune-branches:force": "git fetch --prune && git-removed-branches --force --prune",
+    "schema": "node --input-type=module -e \"import('./src/config-schema.ts').then((schema) => process.stdout.write(schema.formatConfigSchema()))\" > schema.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",

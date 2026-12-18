@@ -11,6 +11,7 @@ import type { MergeSetting } from "./merge-config.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 
+import { readConfigFilesToWrite } from "./config-files.ts";
 import { readOkfConfig, selectBundleDirs } from "./config.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { writeConfigValue } from "./git.ts";
@@ -20,6 +21,7 @@ import {
   judgeGitattributes,
   writeGitattributes,
 } from "./gitattributes.ts";
+import { chooseConfigFile, describeSetting } from "./okf-block.ts";
 import { readRepoFile } from "./repo-file.ts";
 import { resolveBundleDirs } from "./repo-paths.ts";
 
@@ -37,8 +39,15 @@ export function checkGitattributes(params: {
   repoRoot: string;
 }): boolean {
   const { output, repoRoot } = params;
-  const manifest = readRepoFile({ filePath: "package.json", repoRoot });
-  const config = manifest.isOk ? readOkfConfig(manifest.value) : manifest;
+  const files = readConfigFilesToWrite(repoRoot);
+
+  if (!files.isOk) {
+    output.error(files.reason);
+
+    return false;
+  }
+
+  const config = readOkfConfig(files.value);
 
   if (!config.isOk) {
     output.error(config.reason);
@@ -55,7 +64,7 @@ export function checkGitattributes(params: {
 
   if (configured.length === 0) {
     output.error(
-      `${GITATTRIBUTES_PATH} can't be checked, since package.json sets no \`okf.bundles\`; run okf init --bundle <dir> to set them.`
+      `${GITATTRIBUTES_PATH} can't be checked, since ${describeSetting({ key: "bundles", source: chooseConfigFile({ files: files.value, source: config.config.source }) })} names no bundles; run okf init --bundle <dir> to set them.`
     );
 
     return false;

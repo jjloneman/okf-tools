@@ -65,7 +65,7 @@ options:
                    to \`status: draft\`
   --dry-run        print each edit as a diff, and write nothing
   --bundle <dir>   a bundle directory the records are in; repeat for more
-                   (default: \`okf.bundles\` in package.json)
+                   (default: \`bundles\` in the okf config)
   --help, -h       print this help`;
 
 /** What `okf touch` says to a `--reason`, which it no longer takes. */

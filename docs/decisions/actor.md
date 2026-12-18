@@ -34,7 +34,7 @@ sources:
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T11:33:07Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
@@ -50,7 +50,7 @@ As of 2026-12-13, okf-tools accepts any actor OKF v0.3 §7 allows, in any script
 
 As of 2026-12-13, from `src/actor.ts`[^actor] and `src/config.ts`[^config]:
 
-- **Who signs** comes from `--by <actor>`, else `okf.verifiedBy` in `package.json`. With neither, the run stops with exit `1` and an error naming the `package.json` it read; there's no default actor.
+- **Who signs** comes from `--by <actor>`, else `okf.verifiedBy` in the okf config, `okf.config.json` or the `okf` key of `package.json` (see [Where okf-tools reads its settings](config-file.md)). With neither, the run stops with exit `1` and an error naming the setting as the repo's file spells it, such as `` `verifiedBy` in okf.config.json ``; there's no default actor.
 - **Each actor `okf.signers` maps a GitHub login to** must be one too, or the config can't be read (see [How a record is signed off from GitHub](sign-off-from-github.md)).
 - **`--by` on `okf touch`, `okf new` and `okf deprecate`**, which names who wrote `generated`, follows the same rule.
 - **An actor is one of §7's two forms**[^okf-spec]:
@@ -94,7 +94,7 @@ As of 2026-12-13, from `src/actor.ts`[^actor] and `src/config.ts`[^config]:
 
 [^actor]: `src/actor.ts`, the actor rule and how two actors are compared.
 
-[^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
+[^config]: `src/config.ts`, which reads the okf config, from `okf.config.json` or the `okf` key of `package.json`.
 
 [^frontmatter-edit]: `src/frontmatter/edit.ts`, `verifyRecord`'s position-based edits.
 

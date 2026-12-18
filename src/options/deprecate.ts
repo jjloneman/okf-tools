@@ -67,8 +67,8 @@ options:
   --superseded-by <record>  the record that replaces it, in the same bundle
   --dry-run                 print each edit as a diff, and write nothing
   --bundle <dir>            a bundle directory the records are in; repeat
-                            for more (default: \`okf.bundles\` in
-                            package.json)
+                            for more (default: \`bundles\` in the okf
+                            config)
   --help, -h                print this help`;
 
 /** `okf deprecate`'s flags, which `readCommandLine` reads. */

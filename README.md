@@ -163,6 +163,29 @@ Then configure it in `package.json`:
 }
 ```
 
+Or in `okf.config.json` at the repo root, the same settings at its top level, as JSON with comments:
+
+```jsonc
+{
+  "$schema": "https://cdn.jsdelivr.net/npm/@jjloneman/okf-tools@0.9/schema.json",
+  // The bundles okf-tools reads.
+  "bundles": ["docs/decisions", "docs/references"],
+  "verifiedBy": "human:jjloneman",
+}
+```
+
+- **The okf config is one of the two, never both.**
+  - okf-tools reads `okf.config.json` when it's there, and otherwise the `okf` key of `package.json`.
+  - With both, every command refuses, naming both files, since a setting edited in the one that lost would silently do nothing; an `okf` key counts even as `{}` or `null`.
+  - A repo with no `package.json` keeps its config in `okf.config.json`; okf-tools still runs through a package manager, such as `npx`.
+    - The merge driver and the Claude Code hook run `node_modules/.bin/okf`, so in a repo that doesn't install okf-tools the driver falls back to git's own merge, and the hook does nothing.
+- **This README names each setting as `package.json` spells it**, such as `okf.bundles`; in `okf.config.json` it's `bundles`. A message names it as the repo's own file spells it.
+- **`okf.config.json` allows `//` and `/* */` comments and trailing commas**, and a byte order mark.
+  - It must be a regular file, not a symlink, of 1 megabyte or less, in UTF-8, so the GitHub sign-off reads it as a local run does.
+  - okf-tools ignores its `$schema`, which an editor reads for completion and checks.
+- **`schema.json` ships in the package**, a JSON Schema of every setting; `okf init` names it in a new `okf.config.json`, by its release's major and minor version, so a patch release keeps the URL.
+- **Before moving the config to `okf.config.json`, bump each workflow caller** to a release that reads it: an older `okf-check.yml`, `okf-sign-off.yml` or `okf-dashboard.yml` reads only `package.json`, and finds no config.
+
 - **`okf.bundles`** lists the bundle directories, relative to the repo root.
   - Records are what [OKF calls concepts](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#32-concepts-assets-and-other-files): the `.md` files at any depth inside each whose frontmatter has a non-empty `type`, other than `index.md` and `log.md` at every level, which [OKF reserves](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#31-reserved-filenames), and anything under a name starting with `.`.
   - A listing skips any other `.md` file, and a command that edits or diffs one refuses it when named, while `okf status` lists it under Skipped; `okf check` warns about one with no `type` as `W120`.
@@ -276,10 +299,12 @@ pnpm exec okf init --check --no-git-config
 pnpm exec okf init --list
 ```
 
-- **It writes the `okf` block of `package.json`.**
+- **It writes the okf config, where the repo keeps it**: `okf.config.json` when there is one, and otherwise the `okf` key of `package.json`.
+  - With neither, it writes the `okf` key of `package.json`, or a new `okf.config.json`, starting with its `$schema`, in a repo with no `package.json`.
   - `--bundle` replaces `okf.bundles`, relative to where you run it, and stored from the repo root.
   - `--by` sets `okf.verifiedBy`.
-  - Every other key, and the rest of the file, is kept.
+  - Every other key, and the rest of the file, comments included, is kept.
+  - With both files defined, it refuses, as every command does; `okf init --git-config-only` says so, sets nothing and exits `0`, so an install never fails on it.
   - The bundles must already exist: it doesn't create folders or records.
     - For a bundle with no root `index.md`, which OKF v0.3 §8.1 asks for, it says how to add one; `okf init --check` doesn't fail for it, and `okf check` warns (`W125`).
   - With no `--bundle`, the configured bundles are kept, and it fails when there are none.
@@ -361,7 +386,7 @@ pnpm exec okf init --list
   - **It works in a repo without okf-tools**, through the `npx` command in [Install](#-install): it finds folders whose `index.md` declares an `okf_version`, and names them in the steps.
   - **It covers the version that runs it.** After that `npx` command, update okf-tools first, since the other steps run the repo's own copy.
   - **A check in CI counts when a file in `.github/workflows`** calls `okf-check.yml`, runs `okf check`, or runs a `package.json` script that does. A script that runs another script isn't followed, so "no check found" doesn't mean the repo has none.
-  - It exits `0` whatever it finds, even a `package.json` it can't read, so use `--check` to fail a build.
+  - It exits `0` whatever it finds, even an okf config it can't read or one defined in both files, so use `--check` to fail a build.
   - It takes no other flag but `--format`.
   - **`--format json`** prints one JSON document to stdout, with no `[okf]` prefix:
 
@@ -384,7 +409,7 @@ pnpm exec okf init --list
     ```
 
     - `state` is `in-use`, `outdated`, `missing` or `not-applicable`.
-    - `problem` says why `package.json` can't be read, and is `null` when it can.
+    - `problem` says why the okf config can't be read, such as a `package.json` that isn't JSON or settings in both files, and is `null` when it can.
     - The shape is public API, typed as `PartsReport`: a change to it bumps `schemaVersion`, and ships as a breaking change. A new part isn't a change to the shape.
 - **A plain `okf init` ends by saying how many optional parts are off**, when any are, and to run `okf init --list` to see them.
 - **It never commits:** review what it wrote, then commit it.
@@ -1222,7 +1247,7 @@ jobs:
 
 | Input               | Does                                                                                                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bundles`           | Bundle directories to check, one per line. Empty, the default, reads `okf.bundles` from `package.json`.                                                                                   |
+| `bundles`           | Bundle directories to check, one per line. Empty, the default, reads `okf.bundles` from the okf config.                                                                                   |
 | `changed`           | Report only on the files the branch changed, as `--changed` does. `true` by default.                                                                                                      |
 | `node-version`      | The Node version to run on, as `actions/setup-node` reads it. `lts/*` by default.                                                                                                         |
 | `okf-version`       | A version of `@jjloneman/okf-tools` to run from npm. Empty, the default, runs the repo's own.                                                                                             |
@@ -1771,8 +1796,9 @@ this block, and keep the repo's own rules outside it. -->
 
 ## OKF records
 
-The Markdown files in the folders that `okf.bundles` in `package.json` lists are
-Open Knowledge Format records, whose sign-offs okf-tools tracks.
+The Markdown files in the folders that `bundles` lists in the okf config,
+`okf.config.json` or the `okf` key of `package.json`, are Open Knowledge Format
+records, whose sign-offs okf-tools tracks.
 
 - **Run `okf guide` before you add, edit, move or verify a record**, through the
   repo's package manager, such as `pnpm exec okf guide`. It prints the full

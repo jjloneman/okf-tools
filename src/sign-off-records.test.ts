@@ -229,7 +229,11 @@ describe("readSignOffConfig", () => {
     // When - reading it
     const config = await readSignOffConfig({
       client: {
-        readFile: () => Promise.resolve({ isOk: true, value: fileOf(text) }),
+        readFile: ({ path }) =>
+          Promise.resolve({
+            isOk: true,
+            value: path === "package.json" ? fileOf(text) : undefined,
+          }),
       },
       ref: "4c2a",
     });
@@ -261,7 +265,7 @@ describe("readSignOffConfig's refusals", () => {
     {
       bundles: [],
       description: "no bundles",
-      reason: "names no bundles in `okf.bundles`",
+      reason: "`okf.bundles` in package.json names no bundles",
     },
   ])("refuses $description", async ({ bundles, reason }) => {
     // Given - a package.json naming the bundles
@@ -270,7 +274,11 @@ describe("readSignOffConfig's refusals", () => {
     // When - reading it
     const config = await readSignOffConfig({
       client: {
-        readFile: () => Promise.resolve({ isOk: true, value: fileOf(text) }),
+        readFile: ({ path }) =>
+          Promise.resolve({
+            isOk: true,
+            value: path === "package.json" ? fileOf(text) : undefined,
+          }),
       },
       ref: "4c2a",
     });
@@ -286,10 +294,13 @@ describe("readSignOffConfig's refusals", () => {
     // When - reading one the head holds as a symlink
     const config = await readSignOffConfig({
       client: {
-        readFile: () =>
+        readFile: ({ path }) =>
           Promise.resolve({
             isOk: true,
-            value: { bytes: undefined, sha: "aaaa", type: "symlink" },
+            value:
+              path === "package.json"
+                ? { bytes: undefined, sha: "aaaa", type: "symlink" }
+                : undefined,
           }),
       },
       ref: "4c2a",
@@ -298,7 +309,8 @@ describe("readSignOffConfig's refusals", () => {
     // Then - refused as not a file, not as missing
     expect(config).toStrictEqual({
       isOk: false,
-      reason: "The pull request's package.json isn't a file.",
+      reason:
+        "The pull request's okf config can't be read: `package.json isn't a file.`",
     });
   });
 });

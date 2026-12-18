@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { inPackageJson } from "#test/config-files";
+
 import {
   checkDisplayNames,
   describeSigner,
@@ -29,7 +31,7 @@ describe("checkDisplayNames", () => {
     };
 
     // When/Then - every key and name composed
-    expect(checkDisplayNames(value)).toStrictEqual({
+    expect(checkDisplayNames({ source: "package.json", value })).toStrictEqual({
       isOk: true,
       value: {
         "human:ada": "Renée",
@@ -45,7 +47,7 @@ describe("checkDisplayNames", () => {
     { description: "null", value: null },
   ])("refuses $description, showing the map's shape", ({ value }) => {
     // When/Then - refused, with an example
-    expect(checkDisplayNames(value)).toStrictEqual({
+    expect(checkDisplayNames({ source: "package.json", value })).toStrictEqual({
       isOk: false,
       reason:
         '`okf.displayNames` in package.json must map each actor to a display name, or to null for an actor shown by username only, such as `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`.',
@@ -90,7 +92,7 @@ describe("checkDisplayNames", () => {
     },
   ])("refuses $description, naming the entry", ({ reason, value }) => {
     // When - checking the map
-    const checked = checkDisplayNames(value);
+    const checked = checkDisplayNames({ source: "package.json", value });
 
     // Then - refused, saying which entry and why
     expect(checked).toMatchObject({
@@ -217,7 +219,10 @@ describe("readDisplayNames", () => {
     { description: "no displayNames", text: '{"okf":{"bundles":["kb"]}}' },
   ])("reads $description as an empty map", ({ text }) => {
     // When/Then - no names
-    expect(readDisplayNames(text)).toStrictEqual({ isOk: true, value: {} });
+    expect(readDisplayNames(inPackageJson(text))).toStrictEqual({
+      isOk: true,
+      value: {},
+    });
   });
 
   test("reads only the names, whatever else the block holds", () => {
@@ -227,7 +232,7 @@ describe("readDisplayNames", () => {
     });
 
     // When/Then - the names
-    expect(readDisplayNames(text)).toStrictEqual({
+    expect(readDisplayNames(inPackageJson(text))).toStrictEqual({
       isOk: true,
       value: { "human:ada": "Ada" },
     });
@@ -246,7 +251,7 @@ describe("readDisplayNames", () => {
     },
   ])("refuses $description", ({ reason, text }) => {
     // When/Then - why
-    expect(readDisplayNames(text)).toMatchObject({
+    expect(readDisplayNames(inPackageJson(text))).toMatchObject({
       isOk: false,
       reason: expect.stringContaining(reason) as string,
     });

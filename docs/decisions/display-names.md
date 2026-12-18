@@ -36,7 +36,7 @@ sources:
     resource: ../../src/status.ts
     title: src/status.ts, okf status's report
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T11:33:07Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
 ---
 
 # How a display name is shown beside a signer
@@ -47,12 +47,13 @@ As of 2026-12-18, a signer can be shown by a name as well as by their actor, so 
 
 As of 2026-12-18, from `src/display-names.ts`[^display-names] and `src/display-name-rule.ts`[^display-name-rule]:
 
-- **`okf.displayNames` in `package.json` maps an actor to a name, or to `null`** for an actor shown by username only, such as `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`.
+- **`okf.displayNames` in the okf config maps an actor to a name, or to `null`** for an actor shown by username only, such as `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`.
   - Every key is an actor, as [Which actors can sign a record](actor.md) says, and two keys that compose (NFC) alike are refused.
   - A name can't be empty or blank, start or end with white space, or hold a character an actor can't, such as a line break or a bidirectional override; it's kept composed.
   - A bad map stops `okf verify`, `okf check` and `okf status`, as a bad `okf.signers` does.
   - **Rejected:** a name per GitHub login in `okf.signers`, which would leave a local sign-off with no name.
-  - **Rejected:** a separate `okf.config.json`, which issue [#505] weighs for all the settings.
+  - It lives where every other setting does, in `okf.config.json` or the `okf` key of `package.json`, as [Where okf-tools reads its settings](config-file.md) says ([#505]).
+    - **Rejected:** a file of its own for the map, which would split the settings over two places.
 - **A sign-off writes the name into its `verified` event** as `x-okf-display-name: "<name>"`, quoted, after `at`, the extension key OKF v0.3 §4.1 allows a producer to add[^okf-spec].
   - An actor the map leaves out, or maps to `null`, gets no key.
   - A new event picks one line or a block mapping by width, as issue [#503] lays out a long event, so a name often makes it a block.

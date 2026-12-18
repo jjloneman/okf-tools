@@ -2,10 +2,11 @@
  * The checks `okf sign-off` makes on the person and the pull request
  * before it signs anything, through GitHub's API, with no checkout.
  *
- * - The signer is read from `package.json` at the default branch's commit
- *   now, found through the git refs API, which matches the branch exactly,
- *   so no branch or tag named like it can stand in for it, and a signer
- *   taken out while the run waited no longer signs.
+ * - The signer is read from the okf config, `okf.config.json` or
+ *   `package.json`, at the default branch's commit now, found through the
+ *   git refs API, which matches the branch exactly, so no branch or tag
+ *   named like it can stand in for it, and a signer taken out while the run
+ *   waited no longer signs.
  *
  * - The head is read once, and every later read and the commit name that
  *   commit, so a push meanwhile can't mix two heads' text.
@@ -14,9 +15,16 @@
 import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 
-import { findSigner } from "./config.ts";
 import { findDisplayName, readDisplayNames } from "./display-names.ts";
-import { readRepoText, type RepoFile } from "./github-contents.ts";
+import { readConfigFilesAt } from "./github-config.ts";
+import {
+  CONFIG_FILE,
+  type ConfigFiles,
+  describeSetting,
+  PACKAGE_JSON,
+  readOkfBlock,
+} from "./okf-block.ts";
+import { findSigner } from "./signing-actors.ts";
 
 /** The pull request's head, which the run reads and commits on. */
 export type CheckedHead = {
@@ -56,8 +64,8 @@ export type SignerCheck =
       isOk: false;
 
       /**
-       * Whether GitHub or `package.json` couldn't be read, so it says
-       * nothing of the person; absent when it does.
+       * Whether GitHub couldn't send a config file or the person's access,
+       * so it says nothing of the person; absent when it does.
        *
        * @example true
        */
@@ -132,53 +140,51 @@ export async function checkSigner(params: {
   login: string;
 }): Promise<SignerCheck> {
   const { client, defaultBranch, login } = params;
-  const readSigners = async (): Promise<Outcome<RepoFile | undefined>> => {
+  const readSigners = async (): Promise<Outcome<ConfigFiles>> => {
     const commit = await client.readBranchCommit(defaultBranch);
 
     return commit.isOk
-      ? client.readFile({ path: "package.json", ref: commit.value })
-      : commit;
+      ? readConfigFilesAt({ client, owner: defaultBranch, ref: commit.value })
+      : {
+          isOk: false,
+          reason: `Couldn't find ${defaultBranch} to read its okf config: ${commit.reason}`,
+        };
   };
-  const [file, permission] = await Promise.all([
+  const [files, permission] = await Promise.all([
     readSigners(),
     client.readPermission(login),
   ]);
 
-  if (!file.isOk) {
-    return {
-      isOk: false,
-      isUnread: true,
-      reason: `Couldn't read package.json on ${defaultBranch}: ${file.reason}`,
-    };
+  if (!files.isOk) {
+    return { isOk: false, isUnread: true, reason: files.reason };
   }
+
+  const block = readOkfBlock(files.value);
 
   // Each of these would read as no signers, so each says why instead.
-  if (file.value === undefined) {
+  if (!block.isOk) {
+    return { isOk: false, reason: `On ${defaultBranch}: ${block.reason}` };
+  }
+
+  const { source } = block.value;
+
+  if (source === undefined) {
     return {
       isOk: false,
-      reason: `${defaultBranch} has no package.json, so it names no one in \`okf.signers\`.`,
+      reason: `${defaultBranch} has no okf config, in ${CONFIG_FILE} or ${PACKAGE_JSON}, so it names no one who signs.`,
     };
   }
 
-  const text = readRepoText(file.value);
-
-  if (!text.isOk) {
-    return {
-      isOk: false,
-      reason: `package.json on ${defaultBranch} ${text.reason}.`,
-    };
-  }
-
-  const actor = findSigner({ login, packageJsonText: text.value });
+  const actor = findSigner({ files: files.value, login });
 
   if (!actor.isOk) {
-    return actor;
+    return { isOk: false, reason: `On ${defaultBranch}: ${actor.reason}` };
   }
 
   if (actor.value === undefined) {
     return {
       isOk: false,
-      reason: `${login} isn't in \`okf.signers\` on ${defaultBranch}, so can't verify or leave drafts from GitHub.`,
+      reason: `${login} isn't in ${describeSetting({ key: "signers", source })} on ${defaultBranch}, so can't verify or leave drafts from GitHub.`,
     };
   }
 
@@ -190,7 +196,7 @@ export async function checkSigner(params: {
     };
   }
 
-  const names = readDisplayNames(text.value);
+  const names = readDisplayNames(files.value);
 
   return SIGNING_PERMISSIONS.has(permission.value)
     ? {

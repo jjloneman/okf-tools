@@ -27,7 +27,6 @@ import type {
 import type { Outcome } from "./outcome.ts";
 
 import { readActionsEvent, readActionsRepo } from "./actions-env.ts";
-import { listSigners } from "./config.ts";
 import { readDraftFacts } from "./draft-facts.ts";
 import { COUNT_FAILED } from "./drafts-status.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
@@ -37,13 +36,14 @@ import {
   type GitHubClient,
   type GitHubTarget,
 } from "./github-client.ts";
-import { readRepoText } from "./github-contents.ts";
+import { readConfigFilesAt } from "./github-config.ts";
 import { readArray, readPath } from "./json.ts";
 import { describeError, type Output, toTerminalLine } from "./output.ts";
 import {
   postDraftsStatus,
   writeSignOffComment,
 } from "./sign-off-comment-run.ts";
+import { listSigners } from "./signing-actors.ts";
 import { isReviewFinding, readSourceChangeFacts } from "./source-facts.ts";
 
 /** The pull request a run is for, and how to reach GitHub. */
@@ -171,7 +171,7 @@ export async function runReviewComments(params: {
   if (!signers.isOk) {
     output.error(
       toTerminalLine(
-        `Couldn't read okf.signers, so the sign-off comment gives okf verify alone: ${signers.reason}`
+        `Couldn't read the default branch's signers, so the sign-off comment gives okf verify alone: ${signers.reason}`
       )
     );
   }
@@ -314,7 +314,7 @@ function readGitHubTarget(params: {
 /**
  * Read the logins `okf.signers` names on the default branch, never the pull
  * request's, so a pull request can't change who the comments name; none
- * when the branch has no `package.json`.
+ * when the branch has no okf config.
  */
 async function readSigners(params: {
   /** The pull request's client. @example `createGitHubClient(target)` */
@@ -330,26 +330,15 @@ async function readSigners(params: {
   }
 
   const commit = await client.readBranchCommit(defaultBranch);
-  const file = commit.isOk
-    ? await client.readFile({ path: "package.json", ref: commit.value })
+  const files = commit.isOk
+    ? await readConfigFilesAt({
+        client,
+        owner: defaultBranch,
+        ref: commit.value,
+      })
     : commit;
 
-  if (!file.isOk) {
-    return file;
-  }
-
-  if (file.value === undefined) {
-    return { isOk: true, value: [] };
-  }
-
-  const text = readRepoText(file.value);
-
-  return text.isOk
-    ? listSigners(text.value)
-    : {
-        isOk: false,
-        reason: `package.json on ${defaultBranch} ${text.reason}`,
-      };
+  return files.isOk ? listSigners(files.value) : files;
 }
 
 /** Read one source of a finding, or nothing when it isn't one. */

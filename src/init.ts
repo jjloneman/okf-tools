@@ -50,7 +50,7 @@ import {
   writeSettings,
 } from "./init-merge.ts";
 import { AGENTS_PATH, type InitPartName } from "./init-parts.ts";
-import { readRunSkips, reportSkipped } from "./init-skip.ts";
+import { readRunSkips, reportSkipped, type RunSkips } from "./init-skip.ts";
 import {
   type CallerTargets,
   planCallers,
@@ -162,18 +162,26 @@ export function runInit(params: {
 
     const skips = readRunSkips({ options, repoRoot });
 
+    // An install runs `--git-config-only`, so a config it can't read, which
+    // the package manager doesn't read, says so but never fails it.
     if (!skips.isOk) {
-      output.error(skips.reason);
+      const isInstall = options.gitConfig === "only" && !options.isCheck;
 
-      return EXIT_CODES.failure;
+      output.error(
+        isInstall
+          ? `${skips.reason} Left this clone's git config alone; fix the okf config, then run okf init --git-config-only.`
+          : skips.reason
+      );
+
+      return isInstall ? EXIT_CODES.ok : EXIT_CODES.failure;
     }
 
-    const skippedParts = skips.value;
+    const skippedParts = skips.value.parts;
     const isMergeDriverSkipped = skippedParts.includes("merge-driver");
 
     if (options.gitConfig === "only" && isMergeDriverSkipped) {
       output.info(
-        "Left this clone's git config alone, since `okf.skip` names merge-driver."
+        `Left this clone's git config alone, since ${skips.value.setting} names merge-driver.`
       );
 
       return EXIT_CODES.ok;
@@ -249,7 +257,7 @@ export function runInit(params: {
           repoRoot,
           settings,
           skills: skills.value,
-          skippedParts,
+          skips: skips.value,
           targets: targets.value,
         })
       : writeAll({
@@ -263,7 +271,7 @@ export function runInit(params: {
           repoRoot,
           settings,
           skills: skills.value,
-          skippedParts,
+          skips: skips.value,
           targets: targets.value,
         });
   } catch (error) {
@@ -404,8 +412,12 @@ function writeAll(params: {
    */
   skills: readonly SkillTarget[];
 
-  /** The parts the repo leaves out. @example ["merge-driver"] */
-  skippedParts: readonly InitPartName[];
+  /**
+   * The parts the repo leaves out, and the setting that lists them.
+   *
+   * @example `{ parts: ["merge-driver"], setting: "the setting" }`
+   */
+  skips: RunSkips;
 
   /**
    * The instruction files to write the block to, each with its text.
@@ -425,7 +437,7 @@ function writeAll(params: {
     repoRoot,
     settings,
     skills,
-    skippedParts,
+    skips,
     targets,
   } = params;
   const config = planConfig({ cwd, options, output, repoRoot });
@@ -437,15 +449,12 @@ function writeAll(params: {
   }
 
   const writes: PlannedWrite[] = [];
+  const { filePath: configPath, isNew, text: configText } = config.value;
 
-  if (config.value.text === undefined) {
-    output.info("package.json's okf config is up to date.");
+  if (configText === undefined) {
+    output.info(`${configPath}'s okf config is up to date.`);
   } else {
-    writes.push({
-      filePath: "package.json",
-      isNew: false,
-      text: config.value.text,
-    });
+    writes.push({ filePath: configPath, isNew, text: configText });
   }
 
   for (const { filePath, text } of targets) {
@@ -484,7 +493,7 @@ function writeAll(params: {
     }
   }
 
-  if (!skippedParts.includes("merge-driver")) {
+  if (!skips.parts.includes("merge-driver")) {
     const attributes = planGitattributes({
       bundleDirs: config.value.bundleDirs,
       repoRoot,
@@ -540,8 +549,8 @@ function writeAll(params: {
       const done = written.length > 0 ? written.join(", ") : "nothing";
 
       // It's written first, so any later failure leaves `okf.skip` saved.
-      if (filePath !== "package.json") {
-        reportSkipped({ output, repoRoot, skippedParts });
+      if (filePath !== configPath) {
+        reportSkipped({ output, repoRoot, skips });
       }
 
       output.error(
@@ -556,7 +565,7 @@ function writeAll(params: {
   }
 
   // Only once the files are written, so `okf.skip` holds what `--skip` gave.
-  reportSkipped({ output, repoRoot, skippedParts });
+  reportSkipped({ output, repoRoot, skips });
 
   const code = writeSettings({ output, repoRoot, settings });
 

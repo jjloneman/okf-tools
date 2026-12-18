@@ -88,7 +88,7 @@ const RECORD_BODY = [
   "   - Run `okf verify --yes <record>...` only when the person asks you to verify, naming the records they approved; pass `--changed` instead only when they asked for every changed record. Never verify a record as a side effect of writing it.",
   "2. **The CLI owns the clock.** Never type `generated.at`, or any other timestamp: a wrong time makes a record look changed, or signed off, when it isn't. `okf new` and `okf touch` take the time from the clock.",
   `3. **A record you write or edit stays \`status: draft\`** until the person signs it off, unless you changed only ${OWNED_RESTAMP_EXCEPTIONS}, which keeps its status.`,
-  "4. **Record yourself in `generated.by`** with `--by <producer>/<version>`, such as `--by claude-code/2.1.316`; never the person, whose actor `okf.verifiedBy` in `package.json` holds for signing off.",
+  "4. **Record yourself in `generated.by`** with `--by <producer>/<version>`, such as `--by claude-code/2.1.316`; never the person, whose actor `verifiedBy` in the okf config holds for signing off.",
   "",
   "## Start a record",
   "",
@@ -115,7 +115,7 @@ const RECORD_BODY = [
   "",
   "When the person asks you to audit a bundle's tags, or to fill out sparse ones:",
   "",
-  "1. Find the records to retag. When `okf.rules` in `package.json` turns `tags-count` on, run `okf check --format json` and take the `path` of each finding whose `rule` is `tags-count`. `okf check` exits 1 when any finding is an error, but still prints the report, so read it either way. Otherwise read each record's `tags`, in whichever layout it's written, and take each with fewer than 5 or more than 10.",
+  "1. Find the records to retag. When `rules` in the okf config turns `tags-count` on, run `okf check --format json` and take the `path` of each finding whose `rule` is `tags-count`. `okf check` exits 1 when any finding is an error, but still prints the report, so read it either way. Otherwise read each record's `tags`, in whichever layout it's written, and take each with fewer than 5 or more than 10.",
   "2. Run `okf tags` for the bundle's vocabulary, then read each record you took.",
   "3. Propose a list for each, by the rules above, in one table for the person: the record, its tags now, and the tags you propose, with each new tag marked. Write nothing yet.",
   "   - Name each near-duplicate pair the bundle already has, such as `brew` and `homebrew`, so the person picks one name.",
@@ -321,7 +321,7 @@ export const SKILLS: readonly Skill[] = [
   buildSkill({
     body: RECORD_BODY,
     description:
-      "Draft or edit an Open Knowledge Format (OKF) record in a repo that uses okf-tools, keeping its trust state honest: start it with okf new, re-stamp it with okf touch, leave it a draft, and never write verified. Use this skill whenever you create, rewrite, retitle, or retag a record, or audit sparse tags, in a bundle that okf.bundles in package.json lists, alongside upstream's okf-generate skill for what to write.",
+      "Draft or edit an Open Knowledge Format (OKF) record in a repo that uses okf-tools, keeping its trust state honest: start it with okf new, re-stamp it with okf touch, leave it a draft, and never write verified. Use this skill whenever you create, rewrite, retitle, or retag a record, or audit sparse tags, in a bundle the okf config lists, alongside upstream's okf-generate skill for what to write.",
     name: "okf-record",
   }),
   buildSkill({

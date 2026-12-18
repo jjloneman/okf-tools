@@ -1,11 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-
 import type { CliOptions } from "../options/verify.ts";
 import type { Outcome } from "../outcome.ts";
 import type { Output } from "../output.ts";
 import type { BundleContext, RunContext } from "../run-context.ts";
 
+import { readConfigFiles } from "../config-files.ts";
 import {
   describeNoBundles,
   type OkfConfig,
@@ -14,6 +12,11 @@ import {
   selectBundleDirs,
 } from "../config.ts";
 import { findRepoRoot } from "../git.ts";
+import {
+  type ConfigFiles,
+  describeSetting,
+  describeSettings,
+} from "../okf-block.ts";
 import { resolveBundleDirs } from "../repo-paths.ts";
 import { listSigningActors } from "../signing-actors.ts";
 import { spellLikeRepoRoot } from "../working-directory.ts";
@@ -32,10 +35,24 @@ export type CommandParams = {
   output: Output;
 };
 
-/** A repo found from a folder, with the `okf` block of its `package.json`. */
+/**
+ * A repo's bundles and the settings that come with them, for a command that
+ * reads its bundles.
+ */
+export type ConfiguredBundles = {
+  /**
+   * The repo's config files, as read, for a reader of one more setting.
+   *
+   * @example `{ configFile: { kind: "absent" }, packageJson: … }`
+   */
+  files: ConfigFiles;
+} & BundleContext &
+  Pick<OkfConfig, "displayNames" | "drafts" | "rules" | "source">;
+
+/** A repo found from a folder, with its okf settings. */
 export type RepoConfig = {
   /**
-   * The `okf` block of the repo's `package.json`.
+   * The repo's okf settings.
    *
    * @example `{ bundles: ["docs/decisions"], … }`
    */
@@ -43,6 +60,13 @@ export type RepoConfig = {
 
   /** The directory, spelled as the repo's root is. @example "/repo/docs" */
   cwd: string;
+
+  /**
+   * The repo's config files, as read, for a reader of one more setting.
+   *
+   * @example `{ configFile: { kind: "absent" }, packageJson: … }`
+   */
+  files: ConfigFiles;
 
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
@@ -67,9 +91,7 @@ export function buildBundleContext(params: {
 
   /** Where the command prints. @example `createOutput("okf")` */
   output: Output;
-}): Outcome<
-  BundleContext & Pick<OkfConfig, "displayNames" | "drafts" | "rules">
-> {
+}): Outcome<ConfiguredBundles> {
   const { bundles, output } = params;
   const repo = readRepo(params.cwd);
 
@@ -148,7 +170,7 @@ export function buildContext(params: {
 
 /**
  * Spell a folder in a repo already found as its root does, and read the
- * `okf` block of the repo's `package.json`.
+ * repo's okf settings.
  */
 export function readRepoConfig(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
@@ -159,19 +181,14 @@ export function readRepoConfig(params: {
 }): Outcome<RepoConfig> {
   const { repoRoot, runFrom } = params;
   const cwd = spellLikeRepoRoot({ cwd: runFrom, repoRoot });
-  const packageJsonPath = path.join(repoRoot, "package.json");
-
-  const config = readOkfConfig(
-    existsSync(packageJsonPath)
-      ? readFileSync(packageJsonPath, "utf8")
-      : undefined
-  );
+  const files = readConfigFiles(repoRoot);
+  const config = readOkfConfig(files);
 
   if (!config.isOk) {
     return config;
   }
 
-  return { isOk: true, value: { config: config.config, cwd, repoRoot } };
+  return { isOk: true, value: { config: config.config, cwd, files, repoRoot } };
 }
 
 /**
@@ -183,32 +200,22 @@ export function readRepoConfig(params: {
  *
  * @returns the actors, none with the rule off, or why one isn't an actor.
  */
-export function readRuleSigners(params: {
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-
-  /**
-   * The house rules the repo turned on.
-   *
-   * @example `{ "unsigned-not-draft": "error" }`
-   */
-  rules: OkfConfig["rules"];
-}): Outcome<string[]> {
-  const { repoRoot, rules } = params;
+export function readRuleSigners(
+  params: Pick<ConfiguredBundles, "files" | "repoRoot" | "rules" | "source">
+): Outcome<string[]> {
+  const { files, repoRoot, rules, source } = params;
 
   if (rules["unsigned-not-draft"] === undefined) {
     return { isOk: true, value: [] };
   }
 
-  // It's there, since the rule was read from it.
-  const packageJsonPath = path.join(repoRoot, "package.json");
-  const signers = listSigningActors(readFileSync(packageJsonPath, "utf8"));
+  const signers = listSigningActors(files);
 
   return signers.isOk
     ? signers
     : {
         isOk: false,
-        reason: `The house rule unsigned-not-draft can't tell whose sign-off counts, from okf.verifiedBy and okf.signers in ${packageJsonPath}: ${signers.reason}`,
+        reason: `The house rule unsigned-not-draft can't tell whose sign-off counts, from ${describeSettings({ join: "and", keys: ["verifiedBy", "signers"], repoRoot, source })}: ${signers.reason}`,
       };
 }
 
@@ -237,11 +244,10 @@ export function resolveBundleContext(params: {
    * @example `{ config: { bundles: ["docs"] }, cwd: "/repo", … }`
    */
   repo: RepoConfig;
-}): Outcome<
-  BundleContext & Pick<OkfConfig, "displayNames" | "drafts" | "rules">
-> {
+}): Outcome<ConfiguredBundles> {
   const { bundles, output, repo } = params;
-  const { config, cwd, repoRoot } = repo;
+  const { config, cwd, files, repoRoot } = repo;
+  const { source } = config;
   const bundleDirs = selectBundleDirs({
     config,
     cwd,
@@ -250,14 +256,12 @@ export function resolveBundleContext(params: {
   });
 
   if (bundleDirs.length === 0) {
-    const packageJsonPath = path.join(repoRoot, "package.json");
-
     return {
       isOk: false,
       reason:
         bundles === undefined
-          ? `No bundles: set \`okf.bundles\` in ${packageJsonPath}.`
-          : describeNoBundles(packageJsonPath),
+          ? `No bundles: set ${describeSetting({ key: "bundles", repoRoot, source })}.`
+          : describeNoBundles({ repoRoot, source }),
     };
   }
 
@@ -275,9 +279,11 @@ export function resolveBundleContext(params: {
       displayNames: config.displayNames,
       drafts: config.drafts,
       excludeGlobs: config.exclude ?? [],
+      files,
       output,
       repoRoot,
       rules: config.rules,
+      source,
       style: config.style,
     },
   };

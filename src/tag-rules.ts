@@ -23,7 +23,7 @@ export const TAG_RULES: string = [
   "- **A change to `tags` alone keeps `generated` and `status`**, so a signed-off record stays signed off: don't run `okf touch` for it.",
   `  - Any other change in the same edit, to the body or another field, \`title\` and \`description\` included, is re-stamped as usual, apart from ${RESTAMP_OTHER_EDITS}.`,
   "  - Run `okf index` after it, which syncs each tag index.",
-  "- **Where `okf.rules` in `package.json` turns on a tag rule, it wins over these:**",
+  "- **Where `rules` in the okf config turns on a tag rule, it wins over these:**",
   "  - `tags-count`'s `min` and `max` replace 5 to 10;",
   "  - `tags-layout` with `flow` means a one-line `[a, b]` list;",
   "  - `tags-vocabulary` allows only the tags it lists, so ask the person before adding one to it.",

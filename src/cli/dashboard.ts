@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import type { DisplayNames } from "../display-names.ts";
 import type { ExitCode } from "../exit-codes.ts";
 import type { Outcome } from "../outcome.ts";
 import type { BundleContext } from "../run-context.ts";
 
+import { describeSettings } from "../okf-block.ts";
 import { DASHBOARD_USAGE, parseDashboardArgs } from "../options/dashboard.ts";
 import { listSigningActors } from "../signing-actors.ts";
 import { buildBundleContext, type CommandParams } from "./context.ts";
@@ -72,9 +70,8 @@ function buildDashboardContext(
     return bundles;
   }
 
-  // It's there, since `okf.bundles` was read from it.
-  const packageJsonPath = path.join(bundles.value.repoRoot, "package.json");
-  const signers = listSigningActors(readFileSync(packageJsonPath, "utf8"));
+  const { files, repoRoot, source } = bundles.value;
+  const signers = listSigningActors(files);
 
   if (!signers.isOk) {
     return signers;
@@ -83,7 +80,7 @@ function buildDashboardContext(
   return signers.value.length === 0
     ? {
         isOk: false,
-        reason: `No signer to judge the records by: set \`okf.verifiedBy\` or \`okf.signers\` in ${packageJsonPath}.`,
+        reason: `No signer to judge the records by: set ${describeSettings({ join: "or", keys: ["verifiedBy", "signers"], repoRoot, source })}.`,
       }
     : {
         isOk: true,

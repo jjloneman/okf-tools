@@ -2,9 +2,11 @@ import { describe, expect, test } from "vitest";
 
 import { HEAD_COMMIT } from "#test/review";
 import {
+  CONFIG_ROUTE,
   FILES,
   MAIN,
   MAIN_REF,
+  NO_CONFIG_FILE,
   packageJson,
   postedBody,
   RECORD_ROUTE,
@@ -65,6 +67,7 @@ describe("runReviewComments' sign-off comment", () => {
       HEAD,
       FILES,
       MAIN_REF,
+      NO_CONFIG_FILE,
       packageJson({ jj: "human:jj" }),
       { body: [] },
       UNTITLED,
@@ -83,6 +86,7 @@ describe("runReviewComments' sign-off comment", () => {
       "GET /repos/acme/kb/pulls/5",
       "GET /repos/acme/kb/pulls/5/files?page=1&per_page=100",
       "GET /repos/acme/kb/git/ref/heads%2Fmain",
+      CONFIG_ROUTE,
       `GET /repos/acme/kb/contents/package.json?ref=${MAIN}`,
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       RECORD_ROUTE,
@@ -96,13 +100,13 @@ describe("runReviewComments' sign-off comment", () => {
     const asOf = "[\\s\\S]*As of \\[`e8da364`\\]";
     const marker = String.raw`[\s\S]*<!-- okf-check: sign-off-comment -->$`;
 
-    expect(requests[6]?.body).toStrictEqual({
+    expect(requests[7]?.body).toStrictEqual({
       body: expect.stringMatching(
         new RegExp([heading, signer, leaveAll, asOf, marker].join(""), "u")
       ) as unknown,
     });
 
-    expect(requests[7]?.body).toStrictEqual({
+    expect(requests[8]?.body).toStrictEqual({
       context: "⏳ OKF drafts",
       description: "1 draft to verify or leave with /okf leave-draft.",
       state: "failure",
@@ -144,6 +148,7 @@ describe("runReviewComments' sign-off comment", () => {
         ],
       },
       MAIN_REF,
+      NO_CONFIG_FILE,
       { status: 404 },
       { body: others },
       {
@@ -169,7 +174,7 @@ describe("runReviewComments' sign-off comment", () => {
     // Then - no signers, the second page read, and the comment edited
     expect(errors).toStrictEqual([]);
 
-    expect(routes(requests).slice(4)).toStrictEqual([
+    expect(routes(requests).slice(5)).toStrictEqual([
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       "GET /repos/acme/kb/issues/5/comments?page=2&per_page=100",
       "POST /graphql",
@@ -211,6 +216,7 @@ describe("runReviewComments' sign-off comment", () => {
       HEAD,
       FILES,
       MAIN_REF,
+      NO_CONFIG_FILE,
       { status: 404 },
       {
         body: [
@@ -254,7 +260,7 @@ describe("runReviewComments' sign-off comment", () => {
       // Then - the new comment first, then the old one edited
       expect(errors).toStrictEqual([]);
 
-      expect(routes(requests).slice(4)).toStrictEqual([
+      expect(routes(requests).slice(5)).toStrictEqual([
         "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
         "POST /graphql",
         RECORD_ROUTE,
@@ -263,11 +269,11 @@ describe("runReviewComments' sign-off comment", () => {
         STATUS_ROUTE,
       ]);
 
-      expect(requests[7]?.body).toMatchObject({
+      expect(requests[8]?.body).toMatchObject({
         body: expect.stringContaining(MARKER) as unknown,
       });
 
-      expect(requests[8]?.body).toMatchObject({
+      expect(requests[9]?.body).toMatchObject({
         body: expect.not.stringContaining(MARKER) as unknown,
       });
 

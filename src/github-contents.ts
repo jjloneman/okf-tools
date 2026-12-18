@@ -80,6 +80,13 @@ export type RepoSession = {
 /** The HTTP status GitHub answers for a path or ref it doesn't have. */
 export const NOT_FOUND = 404;
 
+/**
+ * Why a file over the contents API's 1-megabyte limit can't be read, for a
+ * local read of a file the GitHub sign-off reads too.
+ */
+export const OVER_LIMIT_REASON =
+  "is over 1 megabyte, more than GitHub's contents API sends, so it can't be read from GitHub";
+
 /** The mutation that commits files to a branch. */
 const COMMIT_MUTATION = /* GraphQL */ `
   mutation ($input: CreateCommitOnBranchInput!) {
@@ -241,9 +248,7 @@ export function readRepoText(file: RepoFile | undefined): Outcome<string> {
   }
 
   if (file.bytes === undefined) {
-    return refuse(
-      "is over 1 megabyte, more than GitHub's contents API sends, so it can't be read from GitHub"
-    );
+    return refuse(OVER_LIMIT_REASON);
   }
 
   if (toGitBlobId(file.bytes) !== file.sha) {

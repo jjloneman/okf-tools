@@ -6,14 +6,12 @@
  *   deleted, and never fails `--check`, since the repo may keep it on purpose.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-
 import type { InitOptions } from "./options/init.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 
 import { findBlock, findMarkedBlock } from "./agent-block.ts";
+import { readConfigFiles, readConfigFilesToWrite } from "./config-files.ts";
 import { readSkippedParts } from "./config.ts";
 import {
   GITATTRIBUTES_END,
@@ -21,8 +19,27 @@ import {
   GITATTRIBUTES_START,
 } from "./gitattributes.ts";
 import { AGENTS_PATH, INIT_PARTS, type InitPartName } from "./init-parts.ts";
+import {
+  chooseConfigFile,
+  describeSetting,
+  readOkfBlock,
+} from "./okf-block.ts";
 import { readRepoFile } from "./repo-file.ts";
 import { judgeSkill, skillFilePath, SKILLS } from "./skills.ts";
+
+/** The parts a run leaves out, and the setting that lists them. */
+export type RunSkips = {
+  /** The parts. @example ["skills"] */
+  parts: readonly InitPartName[];
+
+  /**
+   * The setting that lists them, or that `--skip` writes them to, as its
+   * file spells it.
+   *
+   * @example "`okf.skip` in package.json"
+   */
+  setting: string;
+};
 
 /** A file that may still hold a skipped part, and how to tell. */
 type Leftover = {
@@ -65,11 +82,13 @@ const LEFTOVERS: Readonly<Record<InitPartName, readonly Leftover[]>> = {
 };
 
 /**
- * Read the parts a run leaves out: `--skip`'s, or else `okf.skip`'s.
+ * Read the parts a run leaves out: `--skip`'s, or else `okf.skip`'s, and
+ * name the setting that lists them, as the file that holds it spells it.
  *
- * - `package.json` is read as `planConfig` reads it, refusing one linked from
- *   outside the repo, but not under `--git-config-only`, which writes no
- *   file, so a link never stops an install.
+ * - The config files are read as `planConfig` reads them, refusing a
+ *   `package.json` linked from outside the repo, but not under
+ *   `--git-config-only`, which writes no file, so a link never stops an
+ *   install.
  */
 export function readRunSkips(params: {
   /** The parsed `okf init` flags. @example `{ skippedParts: [], … }` */
@@ -77,26 +96,33 @@ export function readRunSkips(params: {
 
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
-}): Outcome<readonly InitPartName[]> {
+}): Outcome<RunSkips> {
   const { options, repoRoot } = params;
+  const files =
+    options.gitConfig === "only"
+      ? { isOk: true as const, value: readConfigFiles(repoRoot) }
+      : readConfigFilesToWrite(repoRoot);
+
+  if (!files.isOk) {
+    return files;
+  }
+
+  const block = readOkfBlock(files.value);
+  const source = chooseConfigFile({
+    files: files.value,
+    source: block.isOk ? block.value.source : undefined,
+  });
+  const setting = describeSetting({ key: "skip", source });
 
   if (options.skippedParts.length > 0) {
-    return { isOk: true, value: options.skippedParts };
+    return { isOk: true, value: { parts: options.skippedParts, setting } };
   }
 
-  if (options.gitConfig === "only") {
-    const packageJsonPath = path.join(repoRoot, "package.json");
+  const parts = readSkippedParts(files.value);
 
-    return readSkippedParts(
-      existsSync(packageJsonPath)
-        ? readFileSync(packageJsonPath, "utf8")
-        : undefined
-    );
-  }
-
-  const read = readRepoFile({ filePath: "package.json", repoRoot });
-
-  return read.isOk ? readSkippedParts(read.value) : read;
+  return parts.isOk
+    ? { isOk: true, value: { parts: parts.value, setting } }
+    : parts;
 }
 
 /**
@@ -110,11 +136,12 @@ export function reportSkipped(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 
-  /** The parts the run leaves out. @example ["skills"] */
-  skippedParts: readonly InitPartName[];
+  /** The parts the run leaves out, and their setting. @example `{ parts }` */
+  skips: RunSkips;
 }): void {
-  const { output, repoRoot, skippedParts } = params;
-  const skipped = INIT_PARTS.filter(({ name }) => skippedParts.includes(name));
+  const { output, repoRoot, skips } = params;
+  const { setting } = skips;
+  const skipped = INIT_PARTS.filter(({ name }) => skips.parts.includes(name));
 
   if (skipped.length === 0) {
     return;
@@ -122,7 +149,7 @@ export function reportSkipped(params: {
 
   const list = skipped.map(({ name, where }) => `${name} (${where})`);
 
-  output.info(`Skipped, as \`okf.skip\` says: ${list.join(", ")}.`);
+  output.info(`Skipped, as ${setting} says: ${list.join(", ")}.`);
 
   for (const { name } of skipped) {
     for (const { filePath, isHeld, noun } of LEFTOVERS[name]) {
@@ -130,7 +157,7 @@ export function reportSkipped(params: {
 
       if (text !== undefined && isHeld(text)) {
         output.info(
-          `${filePath} still holds the ${noun}, which okf init no longer refreshes; delete the ${noun}, or take ${name} out of \`okf.skip\`.`
+          `${filePath} still holds the ${noun}, which okf init no longer refreshes; delete the ${noun}, or take ${name} out of ${setting}.`
         );
       }
     }

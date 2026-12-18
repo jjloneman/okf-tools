@@ -506,15 +506,14 @@ describe("okf init --check's merge driver", () => {
     ).toHaveLength(1);
   });
 
-  const prefix = String.raw`^\[okf\] \.gitattributes can't be checked,`;
-  const cause = String.raw` since package\.json sets no `;
-  const bundles = "`okf\\.bundles`";
+  const prefix = String.raw`^\[okf\] \.gitattributes can't be checked, since `;
+  const bundles = "`okf\\.bundles` in package\\.json names no bundles";
   const advice = String.raw`; run okf init --bundle <dir> to set them\.$`;
 
   test.each([
     {
       description: "no okf.bundles",
-      error: new RegExp(String.raw`${prefix}${cause}${bundles}${advice}`, "u"),
+      error: new RegExp(String.raw`${prefix}${bundles}${advice}`, "u"),
       packageJson: "{}\n",
     },
     {

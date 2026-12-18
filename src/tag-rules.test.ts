@@ -12,7 +12,7 @@ describe("TAG_RULES", () => {
     { description: "the recommended-tags preset", value: "recommended-tags" },
   ])("asks for as many tags as $description", ({ value }) => {
     // When - reading the rules either way
-    const read = readHouseRules(value);
+    const read = readHouseRules({ source: "package.json", value });
 
     // Then - the bounds are the ones the guide's text names
     const count = read.isOk ? read.rules["tags-count"] : undefined;

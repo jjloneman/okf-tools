@@ -99,7 +99,7 @@ commands:
           it; okf init --claude-hook adds it
   index   sync each index.md's record lines and tag index from the
           records' frontmatter, or check they're current
-  init    write the \`okf\` config, the agent-instructions block, and the
+  init    write the okf config, the agent-instructions block, and the
           okf skills, or check the block and the skills are current;
           --claude-hook adds okf hook to .claude/settings.json, and
           --skip leaves a part out
@@ -126,6 +126,9 @@ commands:
   touch   re-stamp records' \`generated\` from the clock after an edit
   verify  mark records \`status: stable\` with a \`verified\` entry, then
           commit just those files
+
+The okf config is okf.config.json at the repo root, or the \`okf\` key of
+package.json, never both.
 
 Run \`okf <command> --help\` for a command's options, and \`okf --version\`
 for the installed version and the OKF version it supports. \`okf-verify\` is

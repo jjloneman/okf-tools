@@ -277,7 +277,8 @@ describe("resolveRecordPaths", () => {
     // Then - why
     expect(result).toStrictEqual({
       isOk: false,
-      reason: "docs/decisions/drafts/c.md is excluded by `okf.exclude`.",
+      reason:
+        "docs/decisions/drafts/c.md is excluded by `exclude` in the okf config.",
     });
   });
 

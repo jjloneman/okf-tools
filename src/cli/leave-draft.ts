@@ -231,7 +231,7 @@ async function chooseDrafts(params: {
       })),
       ...choices.blocked.map((path) => ({
         disabled: true,
-        hint: "okf.drafts: block; verify it instead",
+        hint: "drafts: block; verify it instead",
         label: path,
         value: path,
       })),

@@ -1,8 +1,13 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  findSigner,
-  listSigners,
+  inConfigFile,
+  inPackageJson,
+  NO_CONFIG_FILES,
+} from "#test/config-files";
+
+import {
+  describeNoBundles,
   readOkfConfig,
   readSkippedParts,
   resolveSettings,
@@ -15,6 +20,7 @@ const EMPTY = {
   drafts: undefined,
   exclude: undefined,
   rules: {},
+  source: undefined,
   style: undefined,
   verifiedBy: undefined,
 };
@@ -24,15 +30,22 @@ const REPO_ROOT = "/repo";
 
 describe("readOkfConfig", () => {
   test.each([
-    { description: "no package.json", text: undefined },
+    { description: "no config file", files: NO_CONFIG_FILES },
     {
       description: "a package.json without an okf block",
-      text: '{"name":"x"}',
+      files: inPackageJson('{"name":"x"}'),
     },
-    { description: "a package.json that isn't an object", text: "[]" },
-  ])("reads $description as an empty config", ({ text }) => {
+    {
+      description: "a package.json that isn't an object",
+      files: inPackageJson("[]"),
+    },
+  ])("reads $description as an empty config", ({ files }) => {
     // When/Then - nothing configured
-    expect(readOkfConfig(text)).toStrictEqual({ config: EMPTY, isOk: true });
+    expect(readOkfConfig(files)).toStrictEqual({
+      block: {},
+      config: EMPTY,
+      isOk: true,
+    });
   });
 
   test("reads the bundles, the drafts policy, the exclusions, the house rules, the style, and the actor, checking the signers", () => {
@@ -47,9 +60,37 @@ describe("readOkfConfig", () => {
     };
     const okf = { ...config, signers: { jjloneman: "human:jjloneman" } };
 
-    // When/Then - every key but the signers, which only okf sign-off reads
-    expect(readOkfConfig(JSON.stringify({ okf }))).toStrictEqual({
-      config: { ...config, displayNames: undefined },
+    // When/Then - every key but the signers, which only okf sign-off reads,
+    // with the block as the file holds it
+    expect(readOkfConfig(inPackageJson(JSON.stringify({ okf })))).toStrictEqual(
+      {
+        block: okf,
+        config: { ...config, displayNames: undefined, source: "package.json" },
+        isOk: true,
+      }
+    );
+  });
+
+  test("reads okf.config.json with comments, without its $schema", () => {
+    // Given - the config file, commented, naming its schema
+    const files = inConfigFile(
+      [
+        "{",
+        '  "$schema": "https://example.com/schema.json",',
+        "  // Where the decisions live.",
+        '  "bundles": ["docs/decisions"],',
+        "}",
+      ].join("\n")
+    );
+
+    // When/Then - the settings, from the config file
+    expect(readOkfConfig(files)).toStrictEqual({
+      block: { bundles: ["docs/decisions"] },
+      config: {
+        ...EMPTY,
+        bundles: ["docs/decisions"],
+        source: "okf.config.json",
+      },
       isOk: true,
     });
   });
@@ -60,19 +101,18 @@ describe("readOkfConfig", () => {
       okf: {
         displayNames: {
           "human:ada": "Ada Lovelace",
-          "human:jose": "José",
+          "human:jose": "Jose\u{301}",
           "human:nobody": null,
         },
       },
     });
 
     // When/Then - the names are composed, and a null is kept
-    expect(readOkfConfig(text)).toStrictEqual({
+    expect(readOkfConfig(inPackageJson(text))).toMatchObject({
       config: {
-        ...EMPTY,
         displayNames: {
           "human:ada": "Ada Lovelace",
-          "human:jose": "José",
+          "human:jose": "Jos\u{E9}",
           "human:nobody": null,
         },
       },
@@ -95,7 +135,7 @@ describe("readOkfConfig", () => {
     const text = JSON.stringify({ okf: { displayNames } });
 
     // When/Then - refused, naming the key
-    expect(readOkfConfig(text)).toStrictEqual({
+    expect(readOkfConfig(inPackageJson(text))).toStrictEqual({
       isOk: false,
       reason: expect.stringContaining("okf.displayNames") as string,
     });
@@ -106,7 +146,7 @@ describe("readOkfConfig", () => {
     const text = JSON.stringify({ okf: { rules: { "tag-case": "warn" } } });
 
     // When/Then - refused, naming the rule
-    expect(readOkfConfig(text)).toStrictEqual({
+    expect(readOkfConfig(inPackageJson(text))).toStrictEqual({
       isOk: false,
       reason: expect.stringContaining('no house rule "tag-case"') as string,
     });
@@ -117,16 +157,8 @@ describe("readOkfConfig", () => {
     const text = JSON.stringify({ okf: { exclude: ["!(docs)/**"] } });
 
     // When/Then - read as written
-    expect(readOkfConfig(text)).toStrictEqual({
-      config: {
-        bundles: undefined,
-        displayNames: undefined,
-        drafts: undefined,
-        exclude: ["!(docs)/**"],
-        rules: {},
-        style: undefined,
-        verifiedBy: undefined,
-      },
+    expect(readOkfConfig(inPackageJson(text))).toMatchObject({
+      config: { exclude: ["!(docs)/**"] },
       isOk: true,
     });
   });
@@ -167,7 +199,7 @@ describe("readOkfConfig", () => {
     ...["!docs/decisions/README.md", "/docs/drafts", "docs/drafts/"].map(
       (glob) => ({
         description: `the gitignore-style exclusion ${glob}`,
-        reason: `\`okf.exclude\` glob "${glob}" can't start with \`!\` or \`/\`, or end with \`/\`; globs are relative to the repo root, and a folder's name excludes all of it.`,
+        reason: `The glob "${glob}" in \`okf.exclude\` in package.json can't start with \`!\` or \`/\`, or end with \`/\`; globs are relative to the repo root, and a folder's name excludes all of it.`,
         text: JSON.stringify({ okf: { exclude: [glob] } }),
       })
     ),
@@ -214,23 +246,76 @@ describe("readOkfConfig", () => {
     },
   ])("rejects $description", ({ reason, text }) => {
     // When/Then - why it can't be read
-    expect(readOkfConfig(text)).toStrictEqual({ isOk: false, reason });
+    expect(readOkfConfig(inPackageJson(text))).toStrictEqual({
+      isOk: false,
+      reason,
+    });
   });
+
+  test.each([
+    {
+      description: "bundles that aren't a list",
+      reason: "`bundles` in okf.config.json must be a list of directories.",
+      text: '{"bundles":"docs"}',
+    },
+    {
+      description: "a gitignore-style exclusion",
+      reason: expect.stringMatching(
+        /^The glob "\/docs" in `exclude` in okf\.config\.json can't start/u
+      ) as unknown,
+      text: '{"exclude":["/docs"]}',
+    },
+    {
+      description: "signers that aren't a map",
+      reason: expect.stringMatching(
+        /^`signers` in okf\.config\.json must map each GitHub login/u
+      ) as unknown,
+      text: '{"signers":[]}',
+    },
+    {
+      description: "a house rule nothing defines",
+      reason: expect.stringContaining("`rules` in okf.config.json") as unknown,
+      text: '{"rules":{"tag-case":"warn"}}',
+    },
+  ])(
+    "names the setting as okf.config.json spells it, for $description",
+    ({ reason, text }) => {
+      // When/Then - the setting's own name, in the config file
+      expect(readOkfConfig(inConfigFile(text))).toStrictEqual({
+        isOk: false,
+        reason,
+      });
+    }
+  );
 });
 
 describe("readSkippedParts", () => {
   test.each([
-    { description: "no package.json", parts: [], text: undefined },
-    { description: "no list", parts: [], text: '{"okf":{}}' },
-    { description: "an empty list", parts: [], text: '{"okf":{"skip":[]}}' },
+    { description: "no package.json", files: NO_CONFIG_FILES, parts: [] },
+    { description: "no list", files: inPackageJson('{"okf":{}}'), parts: [] },
+    {
+      description: "an empty list",
+      files: inPackageJson('{"okf":{"skip":[]}}'),
+      parts: [],
+    },
     {
       description: "a list beside a key this version can't read",
+      files: inPackageJson(
+        '{"okf":{"style":1,"skip":["skills","agent-block","skills"]}}'
+      ),
       parts: ["agent-block", "skills"],
-      text: '{"okf":{"style":1,"skip":["skills","agent-block","skills"]}}',
     },
-  ])("reads $description, sorted", ({ parts, text }) => {
+    {
+      description: "a list in okf.config.json",
+      files: inConfigFile('{"skip":["skills"]}'),
+      parts: ["skills"],
+    },
+  ])("reads $description, sorted", ({ files, parts }) => {
     // When/Then - the parts, each once
-    expect(readSkippedParts(text)).toStrictEqual({ isOk: true, value: parts });
+    expect(readSkippedParts(files)).toStrictEqual({
+      isOk: true,
+      value: parts,
+    });
   });
 
   test.each([
@@ -239,91 +324,36 @@ describe("readSkippedParts", () => {
     { description: "a null list", text: '{"okf":{"skip":null}}' },
   ])("says why it can't read $description", ({ text }) => {
     // When/Then - the same reason readOkfConfig gives
-    const read = readSkippedParts(text);
+    const read = readSkippedParts(inPackageJson(text));
 
     expect(read.isOk).toBe(false);
-    expect(read).toStrictEqual(readOkfConfig(text));
+    expect(read).toStrictEqual(readOkfConfig(inPackageJson(text)));
   });
 });
 
-describe("listSigners", () => {
+describe("describeNoBundles", () => {
   test.each([
-    { description: "no package.json", logins: [], text: undefined },
-    { description: "no signers", logins: [], text: '{"okf":{}}' },
     {
-      description: "signers beside a key this version can't read",
-      logins: ["ann", "jj"],
-      text: '{"okf":{"style":1,"signers":{"jj":"human:jj","ann":"human:ann"}}}',
+      description: "package.json",
+      expected:
+        "No bundles: pass --bundle <dir>, or set `okf.bundles` in /repo/package.json.",
+      source: "package.json" as const,
     },
-  ])("lists $description, sorted", ({ logins, text }) => {
-    // When/Then - the logins
-    expect(listSigners(text)).toStrictEqual({ isOk: true, value: logins });
-  });
-
-  test.each([
-    { description: "a package.json that isn't JSON", text: "{" },
-    { description: "signers that aren't a map", text: '{"okf":{"signers":1}}' },
-  ])("says why it can't read $description", ({ text }) => {
-    // When/Then - a reason
-    expect(listSigners(text)).toStrictEqual({
-      isOk: false,
-      reason: expect.any(String) as unknown,
-    });
-  });
-});
-
-describe("findSigner", () => {
-  test.each([
-    { description: "no package.json", text: undefined },
-    { description: "a package.json that isn't an object", text: "[]" },
-    { description: "no signers", text: '{"okf":{}}' },
     {
-      description: "signers that don't list the login",
-      text: '{"okf":{"signers":{"ann":"human:ann"}}}',
+      description: "okf.config.json",
+      expected:
+        "No bundles: pass --bundle <dir>, or set `bundles` in /repo/okf.config.json.",
+      source: "okf.config.json" as const,
     },
-  ])("finds no one in $description", ({ text }) => {
-    // When/Then - nobody to sign as
-    expect(findSigner({ login: "jj", packageJsonText: text })).toStrictEqual({
-      isOk: true,
-      value: undefined,
-    });
-  });
-
-  test("finds an Enterprise Managed User's login", () => {
-    // Given - a login with a shortcode
-    const text = JSON.stringify({
-      okf: { signers: { jdoe_acme: "human:jdoe" } },
-    });
-
-    // When/Then - the actor
-    expect(
-      findSigner({ login: "jdoe_acme", packageJsonText: text })
-    ).toStrictEqual({ isOk: true, value: "human:jdoe" });
-  });
-
-  test("finds a login whatever its case, ignoring the rest of the block", () => {
-    // Given - signers beside a key this version can't read
-    const text = JSON.stringify({
-      okf: { rules: { "tag-case": "warn" }, signers: { jj: "human:jj" } },
-    });
-
-    // When/Then - the actor
-    expect(findSigner({ login: "JJ", packageJsonText: text })).toStrictEqual({
-      isOk: true,
-      value: "human:jj",
-    });
-  });
-});
-
-describe("findSigner's refusals", () => {
-  test("refuses an okf block that isn't an object", () => {
-    // When/Then - the same reason readOkfConfig gives
-    expect(
-      findSigner({ login: "jj", packageJsonText: '{"okf":1}' })
-    ).toStrictEqual({
-      isOk: false,
-      reason: "`okf` in package.json must be an object.",
-    });
+    {
+      description: "neither file",
+      expected:
+        "No bundles: pass --bundle <dir>, or set `bundles` in /repo/okf.config.json, or `okf.bundles` in /repo/package.json.",
+      source: undefined,
+    },
+  ])("names the setting in $description", ({ expected, source }) => {
+    // When/Then - the setting, where the repo keeps it
+    expect(describeNoBundles({ repoRoot: REPO_ROOT, source })).toBe(expected);
   });
 });
 
@@ -334,6 +364,7 @@ describe("resolveSettings", () => {
     drafts: undefined,
     exclude: undefined,
     rules: {},
+    source: "package.json" as const,
     style: undefined,
     verifiedBy: "human:jjloneman",
   };
@@ -372,7 +403,7 @@ describe("resolveSettings", () => {
     // Then - the signer composed, as a sign-off writes it
     expect(result).toMatchObject({
       isOk: true,
-      settings: { verifiedBy: "human:Jos\u00e9" },
+      settings: { verifiedBy: "human:Jos\u{E9}" },
     });
   });
 
@@ -436,37 +467,32 @@ describe("resolveSettings", () => {
   test.each([
     {
       by: "human:jjloneman",
-      config: EMPTY,
+      config: { ...EMPTY, source: "package.json" as const },
       description: "no bundles anywhere",
       reason:
         "No bundles: pass --bundle <dir>, or set `okf.bundles` in /repo/package.json.",
     },
     {
       by: undefined,
-      config: {
-        bundles: ["docs"],
-        displayNames: undefined,
-        drafts: undefined,
-        exclude: undefined,
-        rules: {},
-        style: undefined,
-        verifiedBy: undefined,
-      },
+      config: { ...EMPTY, bundles: ["docs"], source: "package.json" as const },
       description: "no actor anywhere",
       reason:
         "No one to sign as: pass --by <actor>, or set `okf.verifiedBy` in /repo/package.json.",
     },
     {
-      by: "jj loneman",
+      by: undefined,
       config: {
+        ...EMPTY,
         bundles: ["docs"],
-        displayNames: undefined,
-        drafts: undefined,
-        exclude: undefined,
-        rules: {},
-        style: undefined,
-        verifiedBy: undefined,
+        source: "okf.config.json" as const,
       },
+      description: "no actor in okf.config.json",
+      reason:
+        "No one to sign as: pass --by <actor>, or set `verifiedBy` in /repo/okf.config.json.",
+    },
+    {
+      by: "jj loneman",
+      config: { ...EMPTY, bundles: ["docs"] },
       description: "an actor with neither a colon nor a slash",
       reason:
         '"jj loneman" isn\'t an actor a record can hold, such as human:jjloneman.',
@@ -485,15 +511,7 @@ describe("resolveSettings", () => {
       "12:30",
     ].map((by) => ({
       by,
-      config: {
-        bundles: ["docs"],
-        displayNames: undefined,
-        drafts: undefined,
-        exclude: undefined,
-        rules: {},
-        style: undefined,
-        verifiedBy: undefined,
-      },
+      config: { ...EMPTY, bundles: ["docs"] },
       description: `the YAML-special actor ${by}`,
       reason: `"${by}" isn't an actor a record can hold, such as human:jjloneman.`,
     })),

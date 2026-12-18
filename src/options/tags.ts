@@ -35,7 +35,7 @@ each record's frontmatter. It writes nothing, and exits 0 whatever it finds.
 
 options:
   --bundle <dir>     a bundle directory to scan; repeat for more
-                     (default: \`okf.bundles\` in package.json)
+                     (default: \`bundles\` in the okf config)
   --format <format>  text (the default) or json
   --help, -h         print this help`;
 

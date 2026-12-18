@@ -35,7 +35,7 @@ with its records. Everything else in the file is kept as written.
 
 options:
   --bundle <dir>  a bundle directory to sync; repeat for more
-                  (default: \`okf.bundles\` in package.json)
+                  (default: \`bundles\` in the okf config)
   --check         write nothing; fail when an index is out of date
   --help, -h      print this help`;
 

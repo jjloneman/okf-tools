@@ -236,7 +236,7 @@ describe("runLeaveDraftCommand", () => {
       args: ["--yes", "kb/c.md"],
       description: "a blocked draft",
       reason:
-        "kb/c.md can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; verify it instead.",
+        "kb/c.md can't merge as a draft, since this repo blocks drafts with `drafts: block` in its okf config; verify it instead.",
       scene: sceneOf(signOffBodyOf([BLOCKED_LINE, HEAD_LINE])),
     },
     {
@@ -389,7 +389,7 @@ describe("runLeaveDraftCommand's prompts", () => {
       },
       {
         disabled: true,
-        hint: "okf.drafts: block; verify it instead",
+        hint: "drafts: block; verify it instead",
         label: "kb/c.md",
         value: "kb/c.md",
       },

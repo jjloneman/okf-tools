@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import type { OkfSetting } from "./okf-settings.ts";
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 
@@ -17,8 +18,13 @@ import {
   type InitPartName,
   readInitParts,
 } from "./init-parts.ts";
-import { isPlainObject } from "./json.ts";
-import { readOkfBlock } from "./okf-block.ts";
+import {
+  type ConfigFiles,
+  type ConfigSource,
+  describeSetting,
+  readOkfBlock,
+} from "./okf-block.ts";
+import { describeBadSigners, isSignerMap } from "./signing-actors.ts";
 
 /**
  * How `okf check` reports a draft record: not at all, as a warning, or as an
@@ -26,7 +32,7 @@ import { readOkfBlock } from "./okf-block.ts";
  */
 export type DraftPolicy = (typeof DRAFT_POLICIES)[number];
 
-/** The `okf` block of a consumer's `package.json`. */
+/** A repo's okf settings, from `okf.config.json` or `package.json`. */
 export type OkfConfig = {
   /**
    * Bundle directories, relative to the repo root.
@@ -66,6 +72,14 @@ export type OkfConfig = {
   rules: HouseRules;
 
   /**
+   * The file the settings came from, or `undefined` with none, so a message
+   * names each setting as that file spells it.
+   *
+   * @example "okf.config.json"
+   */
+  source: ConfigSource | undefined;
+
+  /**
    * How a new `verified` entry is laid out.
    *
    * @example "block"
@@ -83,6 +97,13 @@ export type OkfConfig = {
 /** The `okf` block, or why it can't be read. */
 export type OkfConfigResult =
   | {
+      /**
+       * The settings as the file holds them, unchecked; empty with none.
+       *
+       * @example `{ bundles: ["docs/decisions"] }`
+       */
+      block: Partial<Record<OkfSetting, unknown>>;
+
       /**
        * The block was read; any missing key is `undefined`.
        *
@@ -111,7 +132,7 @@ export type OkfConfigResult =
       /**
        * Why not.
        *
-       * @example "`okf.bundles` in package.json must be a list of directories."
+       * @example "`bundles` in okf.config.json must be a list of directories."
        */
       reason: string;
     };
@@ -193,105 +214,51 @@ export type SettingsResult =
 /** The values `okf.drafts` takes. */
 export const DRAFT_POLICIES = ["allow", "block", "warn"] as const;
 
-/**
- * A GitHub user's login: letters, digits and single hyphens, with no hyphen
- * first or last, and an Enterprise Managed User's `_shortcode` suffix.
- */
-const LOGIN = /^(?!-)(?!.*--)[\dA-Za-z-]{1,39}(?<!-)(?:_[\dA-Za-z]+)?$/u;
-
-/** Why `okf.signers` can't be read. */
-const BAD_SIGNERS =
-  '`okf.signers` in package.json must map each GitHub login, no two the same but for case, to the actor it signs as, such as `{ "jjloneman": "human:jjloneman" }`.';
-
-/** Why `okf.skip` can't be read. */
-const BAD_SKIP = `\`okf.skip\` in package.json must be a list of the parts okf init leaves out, each one of ${INIT_PART_NAMES}.`;
-
 /** Say that no bundles are configured, and how to name one. */
-export function describeNoBundles(packageJsonPath: string): string {
-  return `No bundles: pass --bundle <dir>, or set \`okf.bundles\` in ${packageJsonPath}.`;
+export function describeNoBundles(params: {
+  /** The repo's root, as an absolute path. @example "/repo" */
+  repoRoot: string;
+
+  /** The file the settings came from, if any. @example "package.json" */
+  source: ConfigSource | undefined;
+}): string {
+  return `No bundles: pass --bundle <dir>, or set ${describeSetting({ key: "bundles", ...params })}.`;
 }
 
 /**
- * Find the actor `okf.signers` maps a GitHub login to, reading only that key
- * of a `package.json`'s text, so another key on the default branch can't
- * stop the signer check; `okf sign-off` reads the pull request's whole
- * block, as `okf verify` does.
+ * Read a repo's okf settings from its config files, checked.
  *
- * - Logins match whatever their case, as GitHub's do.
- *
- * @returns the actor, composed (NFC), or `undefined` when the login isn't
- * listed.
+ * - Neither file holding any reads as an empty config, so flags alone can
+ *   configure a run.
  */
-export function findSigner(params: {
-  /** The GitHub login. @example "JJLoneman" */
-  login: string;
-
-  /** The `package.json`'s text. @example `'{"okf":{"signers":{}}}'` */
-  packageJsonText: string | undefined;
-}): Outcome<string | undefined> {
-  const { login, packageJsonText } = params;
-  const read = readSigning(packageJsonText);
+export function readOkfConfig(files: ConfigFiles): OkfConfigResult {
+  const read = readOkfBlock(files);
 
   if (!read.isOk) {
     return read;
   }
 
-  const key = login.toLowerCase();
-  const actor = Object.entries(read.value.signers).find(
-    ([listed]) => listed.toLowerCase() === key
-  )?.[1];
-
-  return {
-    isOk: true,
-    value: actor === undefined ? undefined : normalizeActor(actor),
-  };
-}
-
-/**
- * List the GitHub logins `okf.signers` names in a `package.json`'s text,
- * sorted, reading only that key, as `findSigner` does; none when it's
- * missing.
- */
-export function listSigners(
-  packageJsonText: string | undefined
-): Outcome<string[]> {
-  const read = readSigning(packageJsonText);
-
-  return read.isOk
-    ? { isOk: true, value: Object.keys(read.value.signers).sort() }
-    : read;
-}
-
-/**
- * Read the `okf` block from the text of a `package.json`.
- *
- * - No text (no `package.json`) or no block reads as an empty config, so flags
- *   alone can configure a run.
- */
-export function readOkfConfig(
-  packageJsonText: string | undefined
-): OkfConfigResult {
-  const empty = {
-    bundles: undefined,
-    displayNames: undefined,
-    drafts: undefined,
-    exclude: undefined,
-    rules: {},
-    style: undefined,
-    verifiedBy: undefined,
-  };
-
-  const read = readOkfBlock(packageJsonText);
-
-  if (!read.isOk) {
-    return read;
-  }
-
-  const block = read.value;
+  const { block, source } = read.value;
 
   if (block === undefined) {
-    return { config: empty, isOk: true };
+    return {
+      block: {},
+      config: {
+        bundles: undefined,
+        displayNames: undefined,
+        drafts: undefined,
+        exclude: undefined,
+        rules: {},
+        source,
+        style: undefined,
+        verifiedBy: undefined,
+      },
+      isOk: true,
+    };
   }
+
+  /** Name a setting as `source` spells it. */
+  const name = (key: OkfSetting): string => describeSetting({ key, source });
 
   const {
     bundles,
@@ -308,14 +275,14 @@ export function readOkfConfig(
   if (bundles !== undefined && !isStringList(bundles)) {
     return {
       isOk: false,
-      reason: "`okf.bundles` in package.json must be a list of directories.",
+      reason: `${name("bundles")} must be a list of directories.`,
     };
   }
 
   if (exclude !== undefined && !isStringList(exclude)) {
     return {
       isOk: false,
-      reason: "`okf.exclude` in package.json must be a list of globs.",
+      reason: `${name("exclude")} must be a list of globs.`,
     };
   }
 
@@ -325,59 +292,60 @@ export function readOkfConfig(
   if (unmatchable !== undefined) {
     return {
       isOk: false,
-      reason: `\`okf.exclude\` glob "${unmatchable}" can't start with \`!\` or \`/\`, or end with \`/\`; globs are relative to the repo root, and a folder's name excludes all of it.`,
+      reason: `The glob "${unmatchable}" in ${name("exclude")} can't start with \`!\` or \`/\`, or end with \`/\`; globs are relative to the repo root, and a folder's name excludes all of it.`,
     };
   }
 
   if (verifiedBy !== undefined && typeof verifiedBy !== "string") {
-    return {
-      isOk: false,
-      reason: "`okf.verifiedBy` in package.json must be a string.",
-    };
+    return { isOk: false, reason: `${name("verifiedBy")} must be a string.` };
   }
 
   if (signers !== undefined && !isSignerMap(signers)) {
-    return { isOk: false, reason: BAD_SIGNERS };
+    return { isOk: false, reason: describeBadSigners(source) };
   }
 
   if (skip !== undefined && readInitParts(skip) === undefined) {
-    return { isOk: false, reason: BAD_SKIP };
+    return { isOk: false, reason: describeBadSkip(source) };
   }
 
   if (style !== undefined && !isEntryStyle(style)) {
     return {
       isOk: false,
-      reason: `\`okf.style\` in package.json must be one of ${ENTRY_STYLE_NAMES}.`,
+      reason: `${name("style")} must be one of ${ENTRY_STYLE_NAMES}.`,
     };
   }
 
   if (drafts !== undefined && !isDraftPolicy(drafts)) {
     return {
       isOk: false,
-      reason: `\`okf.drafts\` in package.json must be one of ${DRAFT_POLICIES.join(", ")}.`,
+      reason: `${name("drafts")} must be one of ${DRAFT_POLICIES.join(", ")}.`,
     };
   }
 
-  const houseRules = readHouseRules(rules);
+  const houseRules = readHouseRules({ source, value: rules });
 
   if (!houseRules.isOk) {
     return houseRules;
   }
 
   const names =
-    displayNames === undefined ? undefined : checkDisplayNames(displayNames);
+    displayNames === undefined
+      ? undefined
+      : checkDisplayNames({ source, value: displayNames });
 
   if (names?.isOk === false) {
     return names;
   }
 
   return {
+    block,
     config: {
       bundles,
       displayNames: names?.value,
       drafts,
       exclude,
       rules: houseRules.rules,
+      source,
       style,
       verifiedBy,
     },
@@ -386,53 +354,24 @@ export function readOkfConfig(
 }
 
 /**
- * Read who signs from a `package.json`'s text, its `okf.signers` checked and
- * its `okf.verifiedBy` as it is, or why `okf.signers` can't be read.
+ * Read the parts `okf.skip` lists, reading only that key, as `findSigner`
+ * does; none when it's missing.
+ *
+ * - So another key can't stop `okf init --git-config-only` on install, but
+ *   config files it can't read do, since the repo may skip the merge driver.
  */
-export function readSigning(packageJsonText: string | undefined): Outcome<{
-  /** The map, empty when missing. @example `{ jjloneman: "human:jj" }` */
-  signers: Readonly<Record<string, string>>;
+export function readSkippedParts(files: ConfigFiles): Outcome<InitPartName[]> {
+  const read = readOkfBlock(files);
 
-  /** The value, unchecked. @example "human:jjloneman" */
-  verifiedBy: unknown;
-}> {
-  const block = readOkfBlock(packageJsonText);
-
-  if (!block.isOk) {
-    return block;
+  if (!read.isOk) {
+    return read;
   }
 
-  const { signers = {}, verifiedBy } = block.value ?? {};
-
-  return isSignerMap(signers)
-    ? { isOk: true, value: { signers, verifiedBy } }
-    : { isOk: false, reason: BAD_SIGNERS };
-}
-
-/**
- * Read the parts `okf.skip` lists in a `package.json`'s text, reading only
- * that key, as `findSigner` does; none when it's missing.
- *
- * - So another key can't stop `okf init --git-config-only` on install, but a
- *   file that isn't JSON, or an `okf` that isn't an object, does, since the
- *   repo may skip the merge driver.
- *
- * @param packageJsonText - the file's text, or `undefined` when there's none.
- */
-export function readSkippedParts(
-  packageJsonText: string | undefined
-): Outcome<InitPartName[]> {
-  const block = readOkfBlock(packageJsonText);
-
-  if (!block.isOk) {
-    return block;
-  }
-
-  const skip = block.value?.skip;
+  const skip = read.value.block?.skip;
   const parts = skip === undefined ? [] : readInitParts(skip);
 
   return parts === undefined
-    ? { isOk: false, reason: BAD_SKIP }
+    ? { isOk: false, reason: describeBadSkip(read.value.source) }
     : { isOk: true, value: parts };
 }
 
@@ -475,12 +414,11 @@ export function resolveSettings(params: {
   repoRoot: string;
 }): SettingsResult {
   const { config, cwd, options, repoRoot } = params;
-  const packageJsonPath = path.join(repoRoot, "package.json");
-
+  const { source } = config;
   const bundleDirs = selectBundleDirs({ config, cwd, options, repoRoot });
 
   if (bundleDirs.length === 0) {
-    return { isOk: false, reason: describeNoBundles(packageJsonPath) };
+    return { isOk: false, reason: describeNoBundles({ repoRoot, source }) };
   }
 
   const verifiedBy = options.by ?? config.verifiedBy;
@@ -488,7 +426,7 @@ export function resolveSettings(params: {
   if (verifiedBy === undefined) {
     return {
       isOk: false,
-      reason: `No one to sign as: pass --by <actor>, or set \`okf.verifiedBy\` in ${packageJsonPath}.`,
+      reason: `No one to sign as: pass --by <actor>, or set ${describeSetting({ key: "verifiedBy", repoRoot, source })}.`,
     };
   }
 
@@ -556,30 +494,14 @@ export function selectBundleDirs(params: {
     : (config.bundles ?? []).map((dir) => path.resolve(repoRoot, dir));
 }
 
+/** Say why `okf.skip` can't be read, naming it as its file spells it. */
+function describeBadSkip(source: ConfigSource | undefined): string {
+  return `${describeSetting({ key: "skip", source })} must be a list of the parts okf init leaves out, each one of ${INIT_PART_NAMES}.`;
+}
+
 /** Whether a parsed JSON value is one of `okf.drafts`' values. */
 function isDraftPolicy(value: unknown): value is DraftPolicy {
   return DRAFT_POLICIES.some((policy) => policy === value);
-}
-
-/**
- * Whether a parsed JSON value is `okf.signers`: an object whose every key is
- * a login, no two the same but for case, and whose every value is an actor.
- */
-function isSignerMap(value: unknown): value is Record<string, string> {
-  if (!isPlainObject(value)) {
-    return false;
-  }
-
-  const entries = Object.entries(value);
-  const logins = new Set(entries.map(([login]) => login.toLowerCase()));
-
-  return (
-    logins.size === entries.length &&
-    entries.every(
-      ([login, actor]) =>
-        LOGIN.test(login) && typeof actor === "string" && isActor(actor)
-    )
-  );
 }
 
 /** Whether a parsed JSON value is a list of non-empty strings. */

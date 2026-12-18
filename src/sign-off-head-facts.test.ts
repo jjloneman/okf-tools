@@ -16,6 +16,12 @@ import type { DraftLine } from "./sign-off-lines.ts";
 
 import { readHeadFacts } from "./sign-off-head-facts.ts";
 
+/** The paths the fake head doesn't hold unless a test gives them. */
+const ABSENT_UNLESS_GIVEN: ReadonlySet<string> = new Set([
+  "kb/a.md",
+  "okf.config.json",
+]);
+
 /** The head's package.json, naming the `kb` bundle. */
 const PACKAGE_JSON = JSON.stringify({ okf: { bundles: ["kb"] } });
 
@@ -63,7 +69,7 @@ function fakeClient(params: {
         return Promise.resolve({
           isOk: true,
           value:
-            path === "kb/a.md" && text === undefined
+            ABSENT_UNLESS_GIVEN.has(path) && text === undefined
               ? undefined
               : file(text ?? ""),
         });
@@ -276,7 +282,11 @@ describe("readHeadFacts", () => {
       value: { headBlobs: new Map(), movedPaths: new Set() },
     });
 
-    expect(calls).toStrictEqual(["file kb/a.md", "file package.json"]);
+    expect(calls).toStrictEqual([
+      "file kb/a.md",
+      "file okf.config.json",
+      "file package.json",
+    ]);
   });
 
   test.each([

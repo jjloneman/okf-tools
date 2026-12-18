@@ -20,9 +20,9 @@ the whole record when no commit did. It changes nothing.
 
 options:
   --bundle <dir>  a bundle directory the records are in; repeat for more
-                  (default: \`okf.bundles\` in package.json)
+                  (default: \`bundles\` in the okf config)
   --by <actor>    whose sign-off to diff from
-                  (default: \`okf.verifiedBy\` in package.json)
+                  (default: \`verifiedBy\` in the okf config)
   --help, -h      print this help`;
 
 /** `okf diff`'s flags, which `readCommandLine` reads. */

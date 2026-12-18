@@ -8,6 +8,12 @@ import type { Outcome } from "./outcome.ts";
 import { type RepoFile, toGitBlobId } from "./github-contents.ts";
 import { checkHead, checkSigner } from "./sign-off-checks.ts";
 
+/** The config file's path, as the default branch holds it. */
+const CONFIG = "okf.config.json";
+
+/** The manifest's path, as the default branch holds it. */
+const PACKAGE = "package.json";
+
 /** An open pull request's head, with its branch in `acme/kb`. */
 const OPEN: PullHead = {
   branch: "topic",
@@ -16,10 +22,13 @@ const OPEN: PullHead = {
   sha: "4c2a",
 };
 
-/** A client whose default branch holds the file, and whose access is set. */
+/**
+ * A client whose default branch holds these files, by path, and whose
+ * access is set; a read of one it names as a string fails with that reason.
+ */
 function clientWith(params: {
-  /** The default branch's package.json, if any. @example `fileOf("{}")` */
-  file: RepoFile | undefined;
+  /** The default branch's files. @example `{ "package.json": fileOf("{}") }` */
+  files: Readonly<Record<string, RepoFile | string>>;
 
   /** The signer's access. @example "write" */
   permission?: string;
@@ -27,15 +36,21 @@ function clientWith(params: {
   /** Each ref a file was read at. @example ["0f1e…"] */
   refs: string[];
 } & Pick<GitHubClient, "readBranchCommit" | "readFile" | "readPermission"> {
-  const { file, permission = "write" } = params;
+  const { files, permission = "write" } = params;
   const refs: string[] = [];
 
   return {
     readBranchCommit: () => Promise.resolve({ isOk: true, value: MAIN_REF }),
-    readFile: ({ ref }) => {
+    readFile: ({ path, ref }) => {
       refs.push(ref);
 
-      return Promise.resolve({ isOk: true, value: file });
+      const file = files[path];
+
+      return Promise.resolve(
+        typeof file === "string"
+          ? { isOk: false, reason: file }
+          : { isOk: true, value: file }
+      );
     },
     readPermission: () => Promise.resolve({ isOk: true, value: permission }),
     refs,
@@ -95,7 +110,11 @@ describe("checkSigner", () => {
   test("gives the actor a writer's login maps to, read at the branch's commit", async () => {
     // Given - a default branch naming jj
     const client = clientWith({
-      file: fileOf(JSON.stringify({ okf: { signers: { jj: "human:jj" } } })),
+      files: {
+        [PACKAGE]: fileOf(
+          JSON.stringify({ okf: { signers: { jj: "human:jj" } } })
+        ),
+      },
     });
 
     // When - checking jj
@@ -114,7 +133,29 @@ describe("checkSigner", () => {
       },
     });
 
-    expect(client.refs).toStrictEqual([MAIN_REF]);
+    expect(client.refs).toStrictEqual([MAIN_REF, MAIN_REF]);
+  });
+
+  test("reads the signers from okf.config.json", async () => {
+    // Given - a default branch naming jj in the config file, with comments
+    const client = clientWith({
+      files: {
+        [CONFIG]: fileOf(
+          '{\n  // Who signs.\n  "signers": { "jj": "human:jj" },\n}\n'
+        ),
+        [PACKAGE]: fileOf('{"name":"kb"}'),
+      },
+    });
+
+    // When - checking jj
+    const signer = await checkSigner({
+      client,
+      defaultBranch: "main",
+      login: "jj",
+    });
+
+    // Then - their actor
+    expect(signer).toMatchObject({ isOk: true, value: { actor: "human:jj" } });
   });
 
   test("gives the display name the default branch maps the actor to", async () => {
@@ -123,7 +164,9 @@ describe("checkSigner", () => {
       displayNames: { "human:jj": "Wolfgang Amadeus Mozart" },
       signers: { jj: "human:jj" },
     };
-    const client = clientWith({ file: fileOf(JSON.stringify({ okf })) });
+    const client = clientWith({
+      files: { [PACKAGE]: fileOf(JSON.stringify({ okf })) },
+    });
 
     // When - checking jj
     const signer = await checkSigner({
@@ -145,7 +188,9 @@ describe("checkSigner", () => {
   test("lets a signer through a display-name map it can't read, saying why", async () => {
     // Given - a default branch whose display names are a list
     const okf = { displayNames: ["Wolfgang"], signers: { jj: "human:jj" } };
-    const client = clientWith({ file: fileOf(JSON.stringify({ okf })) });
+    const client = clientWith({
+      files: { [PACKAGE]: fileOf(JSON.stringify({ okf })) },
+    });
 
     // When - checking jj
     const signer = await checkSigner({
@@ -172,29 +217,59 @@ describe("checkSigner", () => {
 
   test.each([
     {
-      description: "no package.json",
-      file: undefined,
-      reason: "main has no package.json",
+      description: "no config file",
+      files: {},
+      reason:
+        "main has no okf config, in okf.config.json or package.json, so it names no one who signs.",
     },
     {
       description: "a package.json that isn't a file",
-      file: { bytes: undefined, sha: "aaaa", type: "symlink" },
-      reason: "package.json on main isn't a file",
+      files: { [PACKAGE]: { bytes: undefined, sha: "aaaa", type: "symlink" } },
+      reason: "On main: package.json isn't a file.",
     },
     {
       description: "a package.json too big to send",
-      file: { bytes: undefined, sha: "aaaa", type: "file" },
-      reason: "package.json on main is over 1 megabyte",
+      files: { [PACKAGE]: { bytes: undefined, sha: "aaaa", type: "file" } },
+      reason: "On main: package.json is over 1 megabyte",
+    },
+    {
+      description: "an okf.config.json that's a symlink",
+      files: {
+        [CONFIG]: { bytes: Buffer.from("x"), sha: "aaaa", type: "file" },
+      },
+      reason: "On main: okf.config.json is a symlink",
+    },
+    {
+      description: "settings in both files",
+      files: {
+        [CONFIG]: fileOf('{"signers":{"jj":"human:jj"}}'),
+        [PACKAGE]: fileOf('{"okf":{}}'),
+      },
+      reason: "On main: Both okf.config.json and the `okf` key",
     },
     {
       description: "a login okf.signers doesn't name",
-      file: fileOf(JSON.stringify({ okf: { signers: {} } })),
-      reason: "jj isn't in `okf.signers` on main",
+      files: { [PACKAGE]: fileOf(JSON.stringify({ okf: { signers: {} } })) },
+      reason: "jj isn't in `okf.signers` in package.json on main",
     },
-  ])("refuses $description", async ({ file, reason }) => {
+    {
+      description: "a login signers in okf.config.json doesn't name",
+      files: { [CONFIG]: fileOf('{"signers":{}}') },
+      reason: "jj isn't in `signers` in okf.config.json on main",
+    },
+  ] satisfies {
+    /** The row's name. @example "no config file" */
+    description: string;
+
+    /** The default branch's files. @example `{}` */
+    files: Readonly<Record<string, RepoFile>>;
+
+    /** The start of why. @example "On main: package.json isn't a file." */
+    reason: string;
+  }[])("refuses $description", async ({ files, reason }) => {
     // When - checking jj
     const signer = await checkSigner({
-      client: clientWith({ file }),
+      client: clientWith({ files }),
       defaultBranch: "main",
       login: "jj",
     });
@@ -205,4 +280,26 @@ describe("checkSigner", () => {
       reason: expect.stringContaining(reason) as unknown,
     });
   });
+
+  test.each([
+    { description: "okf.config.json", path: CONFIG },
+    { description: "package.json", path: PACKAGE },
+  ])(
+    "calls the config unread when $description can't be read",
+    async ({ path }) => {
+      // When - checking jj, with one file's read failing
+      const signer = await checkSigner({
+        client: clientWith({ files: { [path]: "GitHub answered 502" } }),
+        defaultBranch: "main",
+        login: "jj",
+      });
+
+      // Then - unread, never absent, naming the file
+      expect(signer).toStrictEqual({
+        isOk: false,
+        isUnread: true,
+        reason: `Couldn't read main's ${path}: GitHub answered 502`,
+      });
+    }
+  );
 });

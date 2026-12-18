@@ -284,7 +284,7 @@ describe("planSignOffComment", () => {
     expect(bodyOf(action).slice(0, 6)).toStrictEqual([
       "## 📝 2 drafts to verify",
       "",
-      "Verify them in a terminal before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so they can't merge as drafts. Until then the `⏳ OKF drafts` check fails.",
+      "Verify them in a terminal before this pull request can merge; this repo blocks drafts with `drafts: block` in its okf config, so they can't merge as drafts. Until then the `⏳ OKF drafts` check fails.",
       "",
       `- ${LINK} · not verified: edited in this pull request`,
       expect.stringMatching(B_EDITED),

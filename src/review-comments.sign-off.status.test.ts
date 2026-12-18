@@ -5,6 +5,7 @@ import {
   EVENT,
   FILES,
   MAIN_REF,
+  NO_CONFIG_FILE,
   packageJson,
   postedBody,
   routes,
@@ -27,6 +28,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
       HEAD,
       { body: [] },
       MAIN_REF,
+      NO_CONFIG_FILE,
       packageJson({ jj: "human:jj" }),
       { body: [] },
       STATUS,
@@ -36,12 +38,12 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
     const { requests } = await runSignOff({ answers, drafts: [] });
 
     // Then - no comment, but a passing status with no link
-    expect(routes(requests).slice(4)).toStrictEqual([
+    expect(routes(requests).slice(5)).toStrictEqual([
       "GET /repos/acme/kb/issues/5/comments?page=1&per_page=100",
       STATUS_ROUTE,
     ]);
 
-    expect(requests[5]?.body).toStrictEqual({
+    expect(requests[6]?.body).toStrictEqual({
       context: "⏳ OKF drafts",
       description: "No draft is waiting to be verified.",
       state: "success",
@@ -58,7 +60,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
       reason: `GET ${API}/repos/acme/kb/git/ref/heads%2Fmain answered 500`,
     },
     {
-      answers: [MAIN_REF, packageJson("jj")],
+      answers: [MAIN_REF, NO_CONFIG_FILE, packageJson("jj")],
       description: "okf.signers isn't a map of signers",
       event: EVENT,
       reason:
@@ -67,6 +69,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
     {
       answers: [
         MAIN_REF,
+        NO_CONFIG_FILE,
         {
           body: {
             content: Buffer.from("{}").toString("base64"),
@@ -78,7 +81,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
       ],
       description: "package.json isn't its blob's text",
       event: EVENT,
-      reason: "package.json on main is a symlink, or its text isn't its blob's",
+      reason: "package.json is a symlink, or its text isn't its blob's.",
     },
     {
       answers: [],
@@ -105,7 +108,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
 
       // Then - why, and the comment gives okf verify alone
       expect(errors).toStrictEqual([
-        `Couldn't read okf.signers, so the sign-off comment gives okf verify alone: ${reason}`,
+        `Couldn't read the default branch's signers, so the sign-off comment gives okf verify alone: ${reason}`,
       ]);
 
       expect(postedBody(requests)).toContain(
@@ -132,7 +135,15 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
   ])("says so when $description", async ({ answers, reason }) => {
     // When - running on a draft
     const { code } = await runSignOff({
-      answers: [HEAD, FILES, MAIN_REF, packageJson({}), ...answers, STATUS],
+      answers: [
+        HEAD,
+        FILES,
+        MAIN_REF,
+        NO_CONFIG_FILE,
+        packageJson({}),
+        ...answers,
+        STATUS,
+      ],
     });
 
     // Then - why, and still a pass
@@ -189,6 +200,7 @@ describe("runReviewComments, when nothing posts or a read fails", () => {
         HEAD,
         FILES,
         MAIN_REF,
+        NO_CONFIG_FILE,
         packageJson({}),
         { body: [] },
         UNTITLED,

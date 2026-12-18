@@ -414,7 +414,7 @@ export function resolveRecordPaths(params: {
     if (isExcluded(filePath)) {
       return {
         isOk: false,
-        reason: `${recordPath} is excluded by \`okf.exclude\`.`,
+        reason: `${recordPath} is excluded by \`exclude\` in the okf config.`,
       };
     }
 

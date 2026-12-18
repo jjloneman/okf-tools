@@ -43,7 +43,7 @@ with a path that names different files under the two readings, or a newer
 
 options:
   --bundle <dir>  a bundle directory to migrate; repeat for more
-                  (default: \`okf.bundles\` in package.json)
+                  (default: \`bundles\` in the okf config)
   --write         apply the changes
   --check         write nothing; fail when a bundle still needs migrating
   --help, -h      print this help`;

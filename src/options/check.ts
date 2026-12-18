@@ -79,10 +79,10 @@ A record whose body or frontmatter changed since the base branch is an
 error while a sign-off from before the change still counts, as when
 generated.at wasn't re-stamped. Formatting, link repair, tags, stale_after
 and the order of keys or sources don't count as a change. A draft is a
-notice, or as \`okf.drafts\` in package.json says: allow, warn, or block.
+notice, or as \`drafts\` in the okf config says: allow, warn, or block.
 
 The house rules, such as sorted tags or an index that matches its records,
-run only as \`okf.rules\` in package.json turns each on: warn or error.
+run only as \`rules\` in the okf config turns each on: warn or error.
 "recommended" turns on every rule whose fix is safe to run unwatched, and
 unsigned-not-draft, which --fix can't clear: it reports a record that needs
 a sign-off but isn't a draft, and says what to run or write.
@@ -112,7 +112,7 @@ that fails, and under --strict on a warning too; otherwise 0.
 
 options:
   --bundle <dir>     a bundle directory to check; repeat for more
-                     (default: \`okf.bundles\` in package.json)
+                     (default: \`bundles\` in the okf config)
   --changed          report only on files changed since the base branch
   --fix              fix what has one obvious fix, then report the rest
   --dry-run          with --fix: print each fix as a diff, and write
@@ -129,7 +129,7 @@ options:
 export const FORMAT_USAGE = `usage: okf format [options]
 
 The same as okf check --fix: fixes what okf check finds that has one
-obvious fix, as the house rules \`okf.rules\` turns on in package.json
+obvious fix, as the house rules \`rules\` turns on in the okf config
 ask, then reports what's left. It never changes what generated or
 verified say, and commits nothing; run \`okf check --help\` for what it
 fixes.
@@ -140,7 +140,7 @@ under --strict on a warning too; otherwise 0.
 
 options:
   --bundle <dir>     a bundle directory to fix; repeat for more
-                     (default: \`okf.bundles\` in package.json)
+                     (default: \`bundles\` in the okf config)
   --changed          fix only the files changed since the base branch,
                      and their indexes, and report on those
   --dry-run          print each fix as a diff, and write nothing

@@ -353,7 +353,8 @@ describe("runSignOff", () => {
     {
       answer: { status: 404 },
       description: "no package.json",
-      reason: "The pull request has no package.json",
+      reason:
+        "The pull request has no okf config, in okf.config.json or package.json, so no record can be verified.",
     },
     {
       answer: undefined,

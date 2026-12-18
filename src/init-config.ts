@@ -1,6 +1,11 @@
 /*
- * The `okf` block of `package.json` that `okf init` plans: the flags over
- * what's there, written by position so every other byte is kept.
+ * The okf config `okf init` plans: the flags over what's there, written to
+ * the file that holds it by position, so every other byte is kept.
+ *
+ * - It goes where the settings are now: `okf.config.json`, or the `okf` key
+ *   of `package.json`. With neither, it goes in `package.json` when there is
+ *   one, since a Node repo keeps its tools' config there, and in a new
+ *   `okf.config.json` otherwise.
  */
 
 import path from "node:path";
@@ -10,6 +15,7 @@ import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 
 import { describeBadActor, isActor, normalizeActor } from "./actor.ts";
+import { readConfigFilesToWrite } from "./config-files.ts";
 import {
   describeNoBundles,
   readOkfConfig,
@@ -21,11 +27,20 @@ import { INDEX_FILE } from "./index-links.ts";
 import { listHeldIndexes } from "./index-nearest.ts";
 import { writeJsonMember } from "./json-member.ts";
 import { isPlainObject } from "./json.ts";
-import { readRepoFile } from "./repo-file.ts";
+import {
+  chooseConfigFile,
+  CONFIG_FILE,
+  type ConfigFiles,
+  type ConfigSource,
+  describeSetting,
+  PACKAGE_JSON,
+  SCHEMA_KEY,
+} from "./okf-block.ts";
+import { readReleaseStamp, type ReleaseStamp } from "./release-stamp.ts";
 import { resolveBundleDirs } from "./repo-paths.ts";
 import { SUPPORTED_SPEC_VERSION } from "./version.ts";
 
-/** The `okf` config `okf init` plans, and the bundles it names. */
+/** The okf config `okf init` plans, and the bundles it names. */
 export type PlannedConfig = {
   /**
    * The bundles' folders, from the repo root, with `/` separators.
@@ -35,7 +50,17 @@ export type PlannedConfig = {
   bundleDirs: string[];
 
   /**
-   * The new `package.json` text, or `undefined` when it wouldn't change.
+   * The file the config goes in, from the repo root.
+   *
+   * @example "package.json"
+   */
+  filePath: ConfigSource;
+
+  /** Whether the file is new. @example false */
+  isNew: boolean;
+
+  /**
+   * The file's new text, or `undefined` when it wouldn't change.
    *
    * @example `"{\n  \"okf\": { … }\n}\n"`
    */
@@ -43,11 +68,32 @@ export type PlannedConfig = {
 };
 
 /**
- * Plan the `okf` block of `package.json`: the flags over what's there.
+ * Where the published JSON Schema for `okf.config.json` is, for one release
+ * line: jsDelivr serves each npm package's files by version.
+ */
+const SCHEMA_URL = "https://cdn.jsdelivr.net/npm/@jjloneman/okf-tools@";
+
+/**
+ * The `$schema` a new `okf.config.json` names: the running release's, on
+ * jsDelivr, by its major and minor version, so a patch release, which adds
+ * no setting a repo must type, keeps the URL; none from a build that isn't
+ * a published release, such as one run from source, whose schema may not be
+ * on npm.
+ */
+export function describeSchemaUrl(
+  stamp: Outcome<ReleaseStamp>
+): string | undefined {
+  return stamp.isOk
+    ? `${SCHEMA_URL}${stamp.value.version.split(".").slice(0, 2).join(".")}/schema.json`
+    : undefined;
+}
+
+/**
+ * Plan the okf config: the flags over what's there.
  *
  * - `--bundle` replaces `okf.bundles`, stored from the repo root; `--by`
  *   replaces `okf.verifiedBy`, and `--skip` replaces `okf.skip`. Every other
- *   key is kept, in its place, and only the `okf` member's text changes (see
+ *   key is kept, in its place, and only those members' text changes (see
  *   `writeJsonMember`).
  *
  * - `package.json` is read as the instruction files are, so one linked from
@@ -60,8 +106,8 @@ export type PlannedConfig = {
  *   named, with how to add one; it's never written, nor a reason to fail.
  *   One `okf check` doesn't read, such as an ignored one, counts as none.
  *
- * @returns the new text, or `undefined` when the block wouldn't change, and
- *   the bundles it names.
+ * @returns the file and its new text, or `undefined` when the config
+ *   wouldn't change, and the bundles it names.
  */
 export function planConfig(params: {
   /** The directory the command was run from. @example "/repo" */
@@ -73,37 +119,35 @@ export function planConfig(params: {
   /** Where the run prints its lines. @example createOutput("okf") */
   output: Output;
 
+  /**
+   * Read the running release's stamp, for a new `okf.config.json`'s
+   * `$schema`.
+   *
+   * @example readReleaseStamp
+   */
+  readStamp?: () => Outcome<ReleaseStamp>;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): Outcome<PlannedConfig> {
   const { cwd, options, output, repoRoot } = params;
-  const packageJsonPath = path.join(repoRoot, "package.json");
-  const read = readRepoFile({ filePath: "package.json", repoRoot });
+  const files = readConfigFilesToWrite(repoRoot);
 
-  if (!read.isOk) {
-    return read;
+  if (!files.isOk) {
+    return files;
   }
 
-  const text = read.value;
-
-  if (text === undefined) {
-    return {
-      isOk: false,
-      reason: `No package.json at ${repoRoot}; okf-tools reads its config from there, so add one first.`,
-    };
-  }
-
-  const config = readOkfConfig(text);
+  const config = readOkfConfig(files.value);
 
   if (!config.isOk) {
     return config;
   }
 
-  const manifest: unknown = JSON.parse(text);
-
-  if (!isPlainObject(manifest)) {
-    return { isOk: false, reason: "package.json must hold a JSON object." };
-  }
+  // The file that holds the config, or that init writes it to, names a gap.
+  const source = chooseConfigFile({
+    files: files.value,
+    source: config.config.source,
+  });
 
   const bundleDirs = selectBundleDirs({
     config: config.config,
@@ -113,7 +157,7 @@ export function planConfig(params: {
   });
 
   if (bundleDirs.length === 0) {
-    return { isOk: false, reason: describeNoBundles(packageJsonPath) };
+    return { isOk: false, reason: describeNoBundles({ repoRoot, source }) };
   }
 
   const bundles = resolveBundleDirs({ bundleDirs, repoRoot });
@@ -132,7 +176,7 @@ export function planConfig(params: {
 
   if (verifiedBy === undefined) {
     output.info(
-      "No `okf.verifiedBy` set, so okf verify will need --by <actor>; pass --by to okf init to set one."
+      `${describeSetting({ key: "verifiedBy", source })} isn't set, so okf verify will need --by <actor>; pass --by to okf init to set it.`
     );
   }
 
@@ -148,27 +192,24 @@ export function planConfig(params: {
     );
   }
 
-  const current = isPlainObject(manifest.okf) ? manifest.okf : {};
-
-  const next = {
-    ...current,
-    ...(options.bundles.length > 0 ? { bundles: bundles.value } : {}),
-    ...(options.skippedParts.length > 0 ? { skip: options.skippedParts } : {}),
-    ...(verifiedBy === undefined
-      ? {}
-      : { verifiedBy: normalizeActor(verifiedBy) }),
-  };
-
-  return {
-    isOk: true,
-    value: {
-      bundleDirs: bundles.value,
-      text:
-        JSON.stringify(next) === JSON.stringify(current)
-          ? undefined
-          : writeJsonMember({ key: "okf", text, value: next }),
+  const write = writeConfig({
+    changes: {
+      ...(options.bundles.length > 0 ? { bundles: bundles.value } : {}),
+      ...(options.skippedParts.length > 0
+        ? { skip: options.skippedParts }
+        : {}),
+      ...(verifiedBy === undefined
+        ? {}
+        : { verifiedBy: normalizeActor(verifiedBy) }),
     },
-  };
+    current: config.block,
+    files: files.value,
+    readStamp: params.readStamp ?? readReleaseStamp,
+  });
+
+  return write.isOk
+    ? { isOk: true, value: { bundleDirs: bundles.value, ...write.value } }
+    : write;
 }
 
 /**
@@ -207,4 +248,96 @@ function listUnindexed(params: {
   return bundleDirs.filter(
     (bundleDir) => !held.has(toPathKey(path.posix.join(bundleDir, INDEX_FILE)))
   );
+}
+
+/**
+ * Write the flags' settings to the file that holds the config, or to a new
+ * `okf.config.json` when no `package.json` can hold them.
+ */
+function writeConfig(params: {
+  /**
+   * The settings the flags set.
+   *
+   * @example `{ bundles: ["docs/decisions"] }`
+   */
+  changes: Record<string, unknown>;
+
+  /**
+   * The settings as the file holds them now.
+   *
+   * @example `{ bundles: ["docs"] }`
+   */
+  current: Record<string, unknown>;
+
+  /** The config files, as read. @example `{ configFile, packageJson }` */
+  files: ConfigFiles;
+
+  /** Read the running release's stamp. @example readReleaseStamp */
+  readStamp: () => Outcome<ReleaseStamp>;
+}): Outcome<Omit<PlannedConfig, "bundleDirs">> {
+  const { changes, current, files, readStamp } = params;
+  const { configFile, packageJson } = files;
+  const changed = Object.entries(changes).filter(
+    ([key, value]) => JSON.stringify(value) !== JSON.stringify(current[key])
+  );
+
+  if (configFile.kind === "text") {
+    return {
+      isOk: true,
+      value: {
+        filePath: CONFIG_FILE,
+        isNew: false,
+        text:
+          changed.length === 0
+            ? undefined
+            : changed.reduce(
+                (text, [key, value]) => writeJsonMember({ key, text, value }),
+                configFile.text
+              ),
+      },
+    };
+  }
+
+  if (packageJson.kind === "text") {
+    if (!isPlainObject(JSON.parse(packageJson.text))) {
+      return {
+        isOk: false,
+        reason: `${PACKAGE_JSON} must hold a JSON object.`,
+      };
+    }
+
+    return {
+      isOk: true,
+      value: {
+        filePath: PACKAGE_JSON,
+        isNew: false,
+        text:
+          changed.length === 0
+            ? undefined
+            : writeJsonMember({
+                key: "okf",
+                text: packageJson.text,
+                value: { ...current, ...changes },
+              }),
+      },
+    };
+  }
+
+  const schemaUrl = describeSchemaUrl(readStamp());
+
+  return {
+    isOk: true,
+    value: {
+      filePath: CONFIG_FILE,
+      isNew: true,
+      text: `${JSON.stringify(
+        {
+          ...(schemaUrl === undefined ? {} : { [SCHEMA_KEY]: schemaUrl }),
+          ...changes,
+        },
+        undefined,
+        2
+      )}\n`,
+    },
+  };
 }

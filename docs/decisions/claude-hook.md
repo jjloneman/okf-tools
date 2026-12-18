@@ -33,8 +33,8 @@ sources:
   - id: record-bases
     resource: ../../src/record-bases.ts
     title: src/record-bases.ts, the base record each changed record's sign-off came from
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T21:51:24Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T04:13:48Z" }
   - { by: "human:jjloneman", at: "2026-12-15T18:13:15Z" }
@@ -59,7 +59,7 @@ As of 2026-12-03, from `src/hook.ts`[^hook], `src/init-hook.ts`[^init-hook], `sr
   - **Rejected:** running the bin regardless, which in a fresh worktree shows a hook error after every `Edit` or `Write`, code files included, since a matcher can't filter by path.
 - **`okf init` finds its own hook by the comment its command ends with, `# okf init --claude-hook`**, so a later version can change the command and still refresh it in place.
   - Only that handler's `command` is rewritten; its matcher, its timeout, and every other hook and setting stay as the person left them. A second okf handler, as two branches' merged settings can hold, is dropped, with a matcher group it leaves empty, since it would run the check twice. A settings file that already holds it is refreshed without the flag, as a Copilot file that holds the agent block is.
-  - Only the `hooks` member of the file is rewritten, by position, as `okf init` writes `package.json`'s `okf` member; inside it, the hooks are written out with the file's indent.
+  - Only the `hooks` member of the file is rewritten, by position, as `okf init` writes a member of the okf config; inside it, the hooks are written out with the file's indent.
   - Settings that aren't a JSON object, or whose `hooks` or `hooks.PostToolUse` isn't the shape Claude Code reads, are refused under `--claude-hook`, and nothing is written; without the flag, they're skipped.
   - **Rejected:** finding the hook by its exact command, which leaves an old command behind as a second hook after an upgrade.
   - **Rejected:** a marker key in the handler, which Claude Code's settings schema may refuse.

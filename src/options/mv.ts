@@ -80,7 +80,7 @@ options:
                    new one
   --dry-run        print each edit as a diff, and write nothing
   --bundle <dir>   a bundle directory the record is in; repeat for more
-                   (default: \`okf.bundles\` in package.json)
+                   (default: \`bundles\` in the okf config)
   --help, -h       print this help`;
 
 /** `okf mv`'s flags, which `readCommandLine` reads. */

@@ -95,8 +95,8 @@ just those files. Without --yes it asks which records, in a terminal.
 
 options:
   --bundle <dir>  a bundle directory to scan; repeat for more
-                  (default: \`okf.bundles\` in package.json)
-  --by <actor>    who signs off (default: \`okf.verifiedBy\` in package.json)
+                  (default: \`bundles\` in the okf config)
+  --by <actor>    who signs off (default: \`verifiedBy\` in the okf config)
   --yes, -y       run with no prompts; needs --changed or record paths
   --changed       with --yes: every changed record still needing a sign-off
   --no-commit     edit the files but leave committing to you

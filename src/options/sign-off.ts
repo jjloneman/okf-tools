@@ -37,8 +37,8 @@ commit through GitHub's API, with no checkout.
     nothing, and the run reacts to nothing.
 
 - It verifies a record only when:
-  - the person has write access, and okf.signers on the default
-    branch maps their login, whatever its case, to the actor they
+  - the person has write access, and \`signers\` in the default
+    branch's okf config maps their login, whatever its case, to the actor they
     verify as;
   - the run started from the default branch, and is a first attempt,
     not a re-run, and a comment's sender is its author;
@@ -69,7 +69,7 @@ commit through GitHub's API, with no checkout.
   leaves records as drafts instead, after the same checks:
   - the sign-off comment must list the drafts as of the pull request's
     head, and a record is left when its line passes the checks above
-    and isn't one okf.drafts: block gave;
+    and isn't one \`drafts: block\` gave;
   - it writes left and the person's login on each record's line in the
     sign-off comment, in one edit with OKF_ACTIONS_TOKEN, then posts the
     ⏳ OKF drafts status: success once nothing is left waiting;
