@@ -30,8 +30,8 @@ function candidate(text: string): Pick<Candidate, "filePath" | "text"> {
 
 describe("planIndexRevocations", () => {
   test("names a staged sign-off whose layout the edit refuses as stuck", () => {
-    // Given - a committed draft, and a sign-off staged in a list over
-    // several lines
+    // Given - a committed draft, and a sign-off staged sharing its line with
+    // another
     repo.write(FILE_PATH, DRAFT);
     repo.commitAll("add b");
 
@@ -40,8 +40,8 @@ describe("planIndexRevocations", () => {
       record([
         ...HEAD_LINES,
         "status: stable",
-        "verified: [ { by: human:jjloneman,",
-        "  at: 2026-10-02T13:30:00Z } ]",
+        "verified: [ { by: human:someone, at: 2026-10-01T13:30:00Z },",
+        "  { by: human:jjloneman, at: 2026-10-02T13:30:00Z } ]",
       ])
     );
 

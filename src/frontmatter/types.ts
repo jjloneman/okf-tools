@@ -16,7 +16,8 @@ export const ENTRY_STYLES = {
 /**
  * How `verifyRecord` lays out a new `verified` entry.
  *
- * - `match`: the form of the record's `generated`, else `inline`.
+ * - `match`: a block mapping when an entry is one, or, with none, when
+ *   `generated` is; else one line, unless it would pass 80 columns.
  * - `inline`: one `{ by, at }` mapping on one line.
  * - `block`: `by` and `at` on lines of their own, in a `-` list.
  */

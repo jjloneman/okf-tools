@@ -242,6 +242,7 @@ function planMove(params: {
         bundleDir,
         from,
         repoRoot,
+        style: context.style,
         summary,
         to,
       })

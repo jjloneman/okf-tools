@@ -260,11 +260,6 @@ function isOneLine(params: IsOneLineParams): boolean {
  */
 function readEntry(params: ReadEntryParams): LayoutPartResult<Entry> {
   const { field, node, text, verifiedBy } = params;
-
-  if (node.flow === true && !isOneLine({ node, text })) {
-    return { isOk: false, reason: spansLines(field) };
-  }
-
   const by = readEntryField({ field, key: ENTRY_KEYS.by, map: node, text });
 
   if (!by.isOk) {
@@ -389,17 +384,13 @@ function readVerifiedLayout(
 
 /**
  * Check that every item of a `verified` list is an entry in an editable
- * layout, and that a flow list sits on one line.
+ * layout; a flow list, or a flow entry, may span lines, as Prettier wraps
+ * one wider than its line.
  */
 function readVerifiedList(
   params: ReadVerifiedListParams
 ): LayoutPartResult<VerifiedLayout> {
   const { field, key, node, text, verifiedBy } = params;
-
-  if (node.flow === true && !isOneLine({ node, text })) {
-    return { isOk: false, reason: spansLines(field) };
-  }
-
   const entries: Entry[] = [];
 
   const itemField = `a ${field} item`;

@@ -16,9 +16,12 @@
   "dependencies": {
     "@clack/prompts": "1.8.1",
     "@octokit/core": "7.0.8",
+    "emoji-regex": "10.6.0",
     "es-module-lexer": "3.0.5",
+    "get-east-asian-width": "1.6.0",
     "js-tokens": "10.0.2",
     "luxon": "3.7.2",
+    "narrow-emojis": "0.0.3",
     "picomatch": "4.0.7",
     "yaml": "2.9.1"
   },

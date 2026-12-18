@@ -110,6 +110,7 @@ export function runDeprecate(params: {
     const deprecated = deprecateRecord({
       at: toEditTimestamp({ now, verifications }),
       by,
+      style: context.style,
       supersededBy: replacement?.value,
       text,
     });

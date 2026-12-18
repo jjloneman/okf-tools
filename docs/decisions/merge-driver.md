@@ -48,8 +48,8 @@ sources:
   - id: verified-events
     resource: ../../src/frontmatter/verified-events.ts
     title: src/frontmatter/verified-events.ts, which reads each version's verified events
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T19:43:01Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T09:10:54Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
@@ -96,7 +96,10 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - **`verified` merges event by event, three ways**, as of 2026-12-13, since OKF v0.3 §5.3 keeps each sign-off as history and the owner chose in [#386] that okf-tools keeps it, so a merge keeps both sides' sign-offs.[^merge-verified]
   - An event is the same on every side when its `by` names the same actor and its `at` the same instant, however each is written.
   - An event only one side added goes in; one the ancestor had and one side took out, as a renewal or a revocation does, stays out.
-  - The current side's events keep their text, and each added one is written on one line after them, every value quoted, as `okf verify` writes one; a bare event becomes a `-` list first.
+  - The current side's events keep their text, and each added one is written after them, every value quoted, as `okf verify` writes one; a bare event becomes a `-` list first.
+    - As of 2026-12-18, an added event is laid out as `okf.style`'s `match`, the default, lays one out, read from the merged record's text: a block mapping when any event there is one, or when one line would pass 80 columns, else one line ([#503]; see [How okf-verify writes and commits records](writes.md)).
+    - **Rejected:** reading the repo's `okf.style`, since `package.json` may itself be mid-merge, and a driver reads only the three versions git hands it.
+    - An added event keeps every field it was written with, each value quoted, or `~` for a null one; one with no fields is written `{}`.
   - The record is edited in a fixed number of steps, one per event it should hold, then the removals, then a check that it holds those events and every other field as before, so no input can keep it editing.
   - A `verified` holding an anchor, alias, tag or comment in any version, the common ancestor's included, a value that isn't text or null, such as a number, or an event written twice, or one event two versions write with different fields, leaves git's markers for a person, since the edits can't carry them across unchanged and either copy of a changed event loses the other's change; a `verified` every version writes the same is kept as it is, whatever it holds.[^verified-events]
   - **Rejected:** keeping only the current side's `verified`, as before [#386], which lost the other side's sign-off from the history, though the re-stamp after the merge leaves neither current.
@@ -145,6 +148,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - [Issue #390][#390], which made a merge stop at a stub
 - [Issue #475][#475], which let a repo leave the driver out of `okf init`
 - [Issue #491][#491], which had a merge draft a record with no `status`
+- [Issue #503][#503], which lays out an added event as `okf.style`'s `match` does
 - [How okf mv moves a record and fixes the links to it](mv.md)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
@@ -183,3 +187,4 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
 [#475]: https://github.com/jjloneman/okf-tools/issues/475
 [#491]: https://github.com/jjloneman/okf-tools/issues/491
+[#503]: https://github.com/jjloneman/okf-tools/issues/503

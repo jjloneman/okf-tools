@@ -122,7 +122,8 @@ export type Settings = {
   excludeGlobs: readonly string[];
 
   /**
-   * How a new `verified` entry is laid out; `match` unless configured.
+   * How a new `verified` event, or a new `generated`, is laid out; `match`
+   * unless configured.
    *
    * @example "match"
    */

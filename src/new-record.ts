@@ -89,6 +89,7 @@ export function runNew(params: {
     at: currentTimestamp(),
     by,
     description,
+    style: context.style,
     tags,
     title,
     type,

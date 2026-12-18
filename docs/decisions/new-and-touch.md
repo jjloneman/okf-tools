@@ -32,6 +32,9 @@ sources:
   - id: frontmatter-touch
     resource: ../../src/frontmatter/touch.ts
     title: src/frontmatter/touch.ts, the re-stamp edit
+  - id: generated-fields
+    resource: ../../src/frontmatter/generated-fields.ts
+    title: src/frontmatter/generated-fields.ts, the edits and lines that write generated
   - id: new-record
     resource: ../../src/new-record.ts
     title: src/new-record.ts, the okf new command
@@ -47,8 +50,8 @@ sources:
   - id: touch
     resource: ../../src/touch.ts
     title: src/touch.ts, the okf touch command
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T19:43:01Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T09:10:54Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -64,7 +67,10 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 
 ## Decision
 
-- **`okf new <record> --type <type> --by <producer>`**[^frontmatter-scaffold] writes a record holding only frontmatter: `type`, then `title`, `description`, and `tags` when given, `status: draft`, and an inline `generated: { by, at }`.
+- **`okf new <record> --type <type> --by <producer>`**[^frontmatter-scaffold] writes a record holding only frontmatter: `type`, then `title`, `description`, and `tags` when given, `status: draft`, and `generated: { by, at }`.
+  - As of 2026-12-18, `generated` is laid out as `okf.style` asks, as a new `verified` event is ([#503]; see [How okf-verify writes and commits records](writes.md)): `block` writes `generated:` with `by:` and `at:` on lines of their own, `inline` one line, and `match`, the default, one line unless that line would pass 80 columns, then a block mapping.[^generated-fields]
+    - `okf mv`'s stub and `okf deprecate` follow it too, since both write through the same code, and so does the merge driver's re-stamp, under `match`, since it reads no config.
+    - **Rejected:** an inline `generated` in every style, as before, which Prettier wraps over several lines for a long `--by`, such as a 99-column line, and which then read differently from a record's block `verified` events under `block`.
   - Tags are a block list, sorted, each once, as [How a record's tags are laid out](tags-layout.md) recommends.
   - The body is left to the writer, out of scope by the issue.
   - It never overwrites anything at the path, a broken symlink included, and never makes folders.
@@ -73,6 +79,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
   - **Rejected:** writing the record and leaving a failed index for `okf index`, which would leave a half-done change for a broken record elsewhere in the bundle.
   - **Rejected:** adding only the new line, which would need a second way of placing a line beside `okf index`'s.
 - **`okf touch <record>... --by <producer>`**[^frontmatter-touch] re-stamps `generated.by` and `generated.at` in place, with the same position-based edits and refusals as `okf verify`, adding either key, or `generated` after `status`, when missing.
+  - An existing `generated` keeps its layout; a missing, null or empty one is written as `okf.style` asks, as `okf new` writes it, on the lines after its key when it's a block mapping.[^generated-fields]
   - `--draft` sets a `stable` record back to `status: draft`, only when asked, as the issue says; any other status is kept.
     - **A record with no `status` gets `status: draft` too**, as of 2026-12-16 ([#491]), and so does one whose `status` is null or empty, since OKF reads each as `stable` (§5.4, §11.2)[^okf-spec].[^frontmatter-draft-status] Before, the record was re-stamped and stayed `stable`, so nothing listed it as waiting for a sign-off.
     - The new line goes right before `generated`, or before `verified` with no `generated`, so `okf merge-driver` masks it with the stamps beside it.
@@ -150,6 +157,7 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 - [#474], which stamps an edit later than a sign-off made in the same second, and named `human:<id>` in `--by`'s help
 - [#490], which had `T006` hold these exceptions to the frontmatter, and named the ones for `stale_after` and a re-pinned permalink
 - [#491], which had `okf touch --draft` draft a record with no `status`
+- [#503], which lays out a new `generated` as `okf.style` asks
 - [#329], which moved the quoted reason from a review thread for each draft to the sign-off comment
 - [What okf check --fix fixes, and how it writes](fixes.md)
 - [How okf merge-driver merges a record whose only conflict is its stamps](merge-driver.md)
@@ -164,6 +172,8 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [^new-record]: `src/new-record.ts`, the `okf new` command.
 
 [^frontmatter-touch]: `src/frontmatter/touch.ts`, the re-stamp edit.
+
+[^generated-fields]: `src/frontmatter/generated-fields.ts`, the edits and lines that write `generated`, laid out as `okf.style` asks.
 
 [^frontmatter-draft-status]: `src/frontmatter/draft-status.ts`, the edit that sets a record back to `draft`.
 
@@ -198,3 +208,4 @@ Agents typed `generated.at` by hand and got it wrong, and a time later than a si
 [#474]: https://github.com/jjloneman/okf-tools/issues/474
 [#490]: https://github.com/jjloneman/okf-tools/issues/490
 [#491]: https://github.com/jjloneman/okf-tools/issues/491
+[#503]: https://github.com/jjloneman/okf-tools/issues/503

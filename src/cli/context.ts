@@ -271,6 +271,7 @@ export function resolveBundleContext(params: {
       output,
       repoRoot,
       rules: config.rules,
+      style: config.style,
     },
   };
 }

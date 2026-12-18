@@ -171,7 +171,7 @@ export type VerifiedLayout =
       key: Placed<Scalar>;
 
       /**
-       * The layout: a list, flow on one line or block.
+       * The layout: a list, flow or block.
        *
        * @example "list"
        */

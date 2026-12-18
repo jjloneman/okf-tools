@@ -95,7 +95,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - **It sets `status: draft` to `stable`.** Any other status is left alone.
   - **It adds a `verified` event** with the current UTC time, and keeps the signer's earlier ones as history, as [OKF v0.3 §5.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md#53-trust-tiers) says.
     - When nothing changed since the signer's latest event, its `at` at or after `generated.at`, that event's `at` is renewed instead, so a re-run adds no line.
-    - A new event is written on one line, both values quoted (see [Install](#-install)).
+    - A new event is written on one line, or as a block mapping when `okf.style` asks for one, both values quoted (see [Install](#-install)).
   - **It takes out `x-okf-restamp-reason`**, the reason a re-stamp gave, such as the merge driver's, with its whole line.
     - So an old reason never outlives the review it was written for.
     - It refuses one in a flow mapping, or with an anchor or tag before its key.
@@ -116,8 +116,9 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
     - absent;
     - empty or null (`~`, `null`, `""`);
     - one `{ by, at }` event, inline or a block mapping, which becomes a `-` list when an event is added to it;
-    - an inline list on one line;
-    - or a `-` list.
+    - an inline list, on one line or wrapped over several, as Prettier wraps one past 80 columns;
+    - or a `-` list, whose events may be inline, wrapped or block mappings.
+  - **In a wrapped inline list**, it takes out the signer's event only where that event's lines hold no other.
   - **Every event's `by`, and the signer's own `at`:** one value on one line, quoted or not, empty (`at:`), or absent.
     - A bare key with no colon, `{ by: x, at }`, is refused.
 
@@ -183,26 +184,33 @@ Then configure it in `package.json`:
   - Unset, no one can.
 - **`okf.skip`** (optional) lists the parts `okf init` leaves out, each one of `agent-block`, `merge-driver` or `skills` (see [Setting up](#-setting-up)).
   - `okf init --skip <part>` writes it.
-- **`okf.style`** is where a record's first `verified` event goes, and is optional:
-  - `match`, the default, follows how the record writes `generated`: in a `-` list when `generated` is a block mapping, else bare;
-  - `inline` always writes it bare, `verified: { by, at }`;
-  - `block` always writes it in a `-` list.
+- **`okf.style`** is how a new `verified` event, or a new `generated` entry, is laid out, and is optional:
+  - `match`, the default, follows the record:
+    - a block mapping when any `verified` event is one, or, with no event, when `generated` is;
+    - otherwise one line, unless that line would pass 80 columns, then a block mapping;
+  - `inline` always writes one line, however wide;
+  - `block` always writes a block mapping, with `by:` and `at:` on lines of their own.
+  - A first event goes bare, `verified: { by, at }`, when it's one line, and in a `-` list when it's a block mapping.
 
 - **`okf init --bundle docs/decisions --by human:jjloneman` writes `okf.bundles` and `okf.verifiedBy` for you** (see [Setting up](#-setting-up)).
   - Both can be given on the command line instead (`--bundle`, `--by`); there is no default for either.
   - `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag.
   - `okf.exclude` applies to `--bundle` too.
 
-- **Every new event is one line**, in every style, with its `by` and `at` quoted, so YAML reads an actor in any script back as written, and the timestamp as text: in double quotes, or single ones for an actor holding a `"`, as Prettier leaves it:
+- **Every new event has its `by` and `at` quoted**, so YAML reads an actor in any script back as written, and the timestamp as text: in double quotes, or single ones for an actor holding a `"`, as Prettier leaves it:
 
 ```yaml
 verified:
   - { by: "human:jjloneman", at: "2026-10-02T13:30:00Z" }
-  - { by: "human:José García", at: "2026-10-09T08:15:00Z" }
+  - by: "human:José García (Departamento de Arquitectura)"
+    at: "2026-10-09T08:15:00Z"
 ```
 
-- **A later event goes after the last one**, as a `- { … }` line in a `-` list or an item in an inline list; a bare event becomes a `-` list first.
-- **An earlier event keeps its layout**, and a renewed one only its `at`, written quoted.
+- **80 columns is measured as Prettier measures it**, at its default `printWidth`, counting a wide East Asian character or an emoji as two, so Prettier keeps every line `match` and `block` lay out as it is; a line `inline` writes, or an event in an inline list, may still pass it.
+  - A repo's own `printWidth` isn't read.
+- **A later event goes after the last one**, as a `-` item in a `-` list or an item in an inline list; a bare event becomes a `-` list first.
+  - An inline list always takes an event on one line, on a line of its own when the list is wrapped.
+- **An earlier event keeps its layout**, even past 80 columns, and a renewed one only its `at`, written quoted.
 
 - **Node 22 or later, and git, are required.**
 
@@ -681,6 +689,7 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
 - **Both commands take it from the clock instead**, and neither has a flag for it.
 
 - **`okf new` writes only the frontmatter**: `type`, then `title`, `description`, and `tags` when given, `status: draft`, and `generated: { by, at }`.
+  - Under `okf.style: block`, `generated` is a block mapping, with `by:` and `at:` on lines of their own; under `match`, it's one line unless that would pass 80 columns.
   - You write the body.
   - Tags are written as a block list, sorted, each once.
   - The path must be a record's in a bundle, in a folder that exists, with nothing there yet, not even a symlink.
@@ -689,7 +698,7 @@ pnpm okf touch docs/decisions/caching.md --by claude-code/2.1.316 --draft
   - It writes nothing when that index can't be synced, and removes the record again if writing the index fails.
 - **`okf touch` re-stamps `generated`**: `by` from `--by` and `at` from the clock.
   - When the record was signed off in that same second, `at` is written with milliseconds, such as `2026-12-15T21:31:33.412Z`, so that sign-off doesn't count for the new text.
-  - It adds either, or `generated` itself after `status`, when it's missing.
+  - It adds either, or `generated` itself after `status`, when it's missing, laid out as `okf.style` asks, as `okf new` lays it out.
   - With `--draft`, a `stable` record goes back to `status: draft`; any other status is kept.
     - A record with no `status`, or an empty one, gets `status: draft` too, since OKF reads it as `stable` (§5.4, §11.2).
     - It refuses a record it can't write that status in safely, such as one whose frontmatter is in braces, or whose `status` has an anchor: write `status: draft` by hand, then run it again.
@@ -838,7 +847,7 @@ docs/decisions/**/*.md merge=okf
 - **When only the stamps conflicted**, it keeps the current side's stamps.
   - It adds each stamp field only the other side has, unless one side took out a field the common ancestor had.
   - It merges the `verified` events one by one, so the record keeps both sides' sign-offs as history:
-    - an event only one side added goes in, after the others, on one line;
+    - an event only one side added goes in, after the others, laid out as `okf.style`'s `match` would, since a merge driver reads no config;
     - one the common ancestor had and one side renewed or revoked stays out;
     - an event is the same on both sides when it names the same actor and the same instant.
   - When both sides hold the merged text, up to a trivial edit, and the same `generated`, such as two branches that each signed off the same text, it stops there, and the record stays signed off.

@@ -347,6 +347,16 @@ describe("mergeVerified", () => {
       event: "{ by: human:c, at: soon }",
       written: '{ by: "human:c", at: "soon" }',
     },
+    {
+      description: "a null at",
+      event: "{ by: human:c, at: ~ }",
+      written: '{ by: "human:c", at: ~ }',
+    },
+    {
+      description: "no fields",
+      event: "{}",
+      written: "{}",
+    },
   ])("adds an event with $description, as written", ({ event, written }) => {
     // Given - their new event written that way
     const ours = withVerified([`verified: ${OLD}`]);
@@ -359,6 +369,94 @@ describe("mergeVerified", () => {
     expect(merged).toStrictEqual({
       isOk: true,
       value: withVerified(["verified:", `  - ${OLD}`, `  - ${written}`]),
+    });
+  });
+
+  test.each([
+    {
+      description: "a block mapping when ours holds one",
+      expected: [
+        "verified:",
+        "  - by: human:b",
+        "    at: 2026-10-04T00:00:00Z",
+        '  - by: "human:c"',
+        '    at: "2026-10-05T00:00:00Z"',
+      ],
+      ours: ["verified:", "  - by: human:b", "    at: 2026-10-04T00:00:00Z"],
+      theirs: [`verified: ${NEW}`],
+    },
+    {
+      description: "a block mapping when one line would pass 80 columns",
+      expected: [
+        "verified:",
+        "  - { by: human:b, at: 2026-10-04T00:00:00Z }",
+        `  - by: "human:${"c".repeat(60)}"`,
+        '    at: "2026-10-05T00:00:00Z"',
+      ],
+      ours: ["verified: { by: human:b, at: 2026-10-04T00:00:00Z }"],
+      theirs: [
+        `verified: { by: human:${"c".repeat(60)}, at: 2026-10-05T00:00:00Z }`,
+      ],
+    },
+    {
+      description: "a first event as a block list item, past 80 columns",
+      expected: [
+        "verified:",
+        `  - by: "human:${"c".repeat(60)}"`,
+        '    at: "2026-10-05T00:00:00Z"',
+      ],
+      ours: [],
+      theirs: [
+        `verified: { by: human:${"c".repeat(60)}, at: 2026-10-05T00:00:00Z }`,
+      ],
+    },
+  ])(
+    "lays out an added event as $description",
+    ({ expected, ours, theirs }) => {
+      // Given - an ancestor with no events, and each side's events
+      const base = withVerified([]);
+
+      // When - merging, with our `verified` restored in the merged record
+      const merged = mergeVerified({
+        base,
+        ours: withVerified(ours),
+        text: withVerified(ours),
+        theirs: withVerified(theirs),
+      });
+
+      // Then - their event laid out as match lays it out
+      expect(merged).toStrictEqual({
+        isOk: true,
+        value: withVerified(expected),
+      });
+    }
+  );
+
+  test("lays out a first added event as a block generated is laid out", () => {
+    // Given - a block generated, and an event only theirs holds
+    const toRecord = (lines: readonly string[]): string =>
+      withVerified(lines).replace(
+        HEAD[3] ?? "",
+        "generated:\n  by: a/1\n  at: 2026-10-01T00:00:00Z"
+      );
+    const ours = toRecord([]);
+
+    // When - merging
+    const merged = mergeVerified({
+      base: ours,
+      ours,
+      text: ours,
+      theirs: toRecord([`verified: ${NEW}`]),
+    });
+
+    // Then - their event a block mapping in a one-item list
+    expect(merged).toStrictEqual({
+      isOk: true,
+      value: toRecord([
+        "verified:",
+        '  - by: "human:c"',
+        '    at: "2026-10-05T00:00:00Z"',
+      ]),
     });
   });
 
@@ -561,8 +659,8 @@ describe("mergeVerified", () => {
   });
 
   test("refuses to append to a layout the edits refuse", () => {
-    // Given - a merged record whose `verified` list spans lines
-    const ours = withVerified(["verified: [", `  ${OLD} ]`]);
+    // Given - a merged record whose `verified` key is quoted
+    const ours = withVerified([`"verified": [ ${OLD} ]`]);
     const theirs = withVerified(["verified:", `  - ${OLD}`, `  - ${NEW}`]);
 
     // When - merging

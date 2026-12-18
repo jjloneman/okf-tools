@@ -12,7 +12,7 @@ import type { RecordVerification } from "./edit.ts";
 
 import { type FieldWrite, writeFields } from "./fields.ts";
 import { FRONTMATTER_KEYS } from "./shared.ts";
-import { touchRecord } from "./touch.ts";
+import { touchRecord, type TouchRecordParams } from "./touch.ts";
 import { RECORD_STATUSES, type Timestamp } from "./types.ts";
 
 /** What `deprecateRecord` needs: the record, who deprecated it, and when. */
@@ -45,7 +45,7 @@ export type DeprecateRecordParams = {
    * @example `"---\ntype: Metric\nstatus: stable\n---\n"`
    */
   text: string;
-};
+} & Pick<TouchRecordParams, "style">;
 
 /**
  * Deprecate a record: set `status: deprecated`, and `superseded_by` when
@@ -65,12 +65,13 @@ export type DeprecateRecordParams = {
 export function deprecateRecord(
   params: DeprecateRecordParams
 ): RecordVerification {
-  const { at, by, supersededBy, text } = params;
+  const { at, by, style, supersededBy, text } = params;
   const touched = touchRecord({
     at,
     by,
     reason: undefined,
     shouldDraft: false,
+    style,
     text,
   });
 

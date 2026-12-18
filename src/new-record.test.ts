@@ -77,14 +77,18 @@ function runNewRecord(params: {
    * @example `{ recordPath: "docs/decisions/b.md" }`
    */
   options?: Partial<NewOptions>;
+
+  /** How a new `generated` is laid out. @example "block" */
+  style?: BundleContext["style"];
 }): number {
-  const { directory = ".", excludeGlobs = [], options = {} } = params;
+  const { directory = ".", excludeGlobs = [], options = {}, style } = params;
   const context: BundleContext = {
     bundleDirs: ["docs/decisions"],
     cwd: path.join(repo.root, directory),
     excludeGlobs,
     output,
     repoRoot: repo.root,
+    style,
   };
 
   return runNew({ context, options: { ...NEW_OPTIONS, ...options } });
@@ -123,6 +127,24 @@ describe("runNew", () => {
 
     expect(repo.read("docs/decisions/index.md")).toBe(
       "# Decisions\n\n- [A](a.md) - The first.\n- [New](new.md) - The new one.\n"
+    );
+  });
+
+  test("lays out generated as okf.style asks", () => {
+    // Given - a bundle with an index
+    writeBundle();
+
+    // When - writing a new record under the block style
+    const code = runNewRecord({ style: "block" });
+
+    // Then - generated a block mapping, the rest as before
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(repo.read(NEW_RECORD_PATH)).toBe(
+      NEW_RECORD.replace(
+        `generated: { by: "${STAMP_BY}", at: "${STAMP_AT}" }`,
+        `generated:\n  by: "${STAMP_BY}"\n  at: "${STAMP_AT}"`
+      )
     );
   });
 
