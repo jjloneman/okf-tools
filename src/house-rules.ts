@@ -307,7 +307,7 @@ const HOUSE_RULES: {
                 : [
                     {
                       line: readNodeLine({ file, node }),
-                      message: `tag "${value}" isn't in the vocabulary \`okf.rules\` lists`,
+                      message: `tag "${value}" isn't in the vocabulary \`rules\` in the okf config lists`,
                     },
                   ]
             )

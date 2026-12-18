@@ -253,7 +253,7 @@ describe("okf diff", () => {
     );
   });
 
-  test("reports an unexpected error instead of throwing", async () => {
+  test("says why when package.json can't be read, instead of throwing", async () => {
     // Given - a package.json that is a folder, which can't be read
     rmSync(path.join(repo.root, "package.json"));
     mkdirSync(path.join(repo.root, "package.json"));
@@ -263,6 +263,7 @@ describe("okf diff", () => {
 
     // Then - the error, as a failure
     expect(code).toBe(1);
-    expect(errors[0]).toMatch(/^\[okf\] EISDIR/u);
+
+    expect(errors[0]).toMatch(/^\[okf\] package\.json can't be read: EISDIR/u);
   });
 });

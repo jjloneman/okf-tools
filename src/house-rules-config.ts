@@ -8,6 +8,7 @@
 import { expandPreset } from "./house-rules-preset.ts";
 import { isPlainObject } from "./json.ts";
 import { hasScheme } from "./markdown.ts";
+import { type ConfigSource, describeSetting } from "./okf-block.ts";
 
 /** How loud a house rule is once turned on. */
 export type HouseLevel = (typeof HOUSE_LEVELS)[number];
@@ -263,7 +264,7 @@ export const TAGS_LAYOUTS = ["any", "block", "flow"] as const;
 const DEFAULT_TAG_COUNT = { max: 10, min: 5 } as const;
 
 /** The options each rule takes; a rule not listed takes none. */
-const RULE_OPTIONS: Readonly<
+export const RULE_OPTIONS: Readonly<
   Partial<Record<HouseRuleName, readonly string[]>>
 > = {
   "issue-links": ["url"],
@@ -283,30 +284,33 @@ const RULE_OPTIONS: Readonly<
  * - A name, level or option it doesn't know is refused, so a typo can't
  *   silently turn a rule off.
  */
-export function readHouseRules(value: unknown): HouseRulesResult {
+export function readHouseRules(params: {
+  /** The file the settings came from, if any. @example "package.json" */
+  source: ConfigSource | undefined;
+
+  /** The value, unchecked. @example `{ "tags-sorted": "error" }` */
+  value: unknown;
+}): HouseRulesResult {
+  const { source, value } = params;
+
   if (value === undefined) {
     return { isOk: true, rules: {} };
   }
 
+  const setting = describeSetting({ key: "rules", source });
   const expanded = expandPreset(value);
 
   if (!expanded.isOk) {
-    return {
-      isOk: false,
-      reason: `\`okf.rules\` in package.json ${expanded.reason}`,
-    };
+    return { isOk: false, reason: `${setting} ${expanded.reason}` };
   }
 
   const rules: Record<string, unknown> = {};
 
-  for (const [name, setting] of Object.entries(expanded.settings)) {
-    const read = readHouseRule({ name, setting });
+  for (const [name, ruleSetting] of Object.entries(expanded.settings)) {
+    const read = readHouseRule({ name, setting: ruleSetting });
 
     if (!read.isOk) {
-      return {
-        isOk: false,
-        reason: `\`okf.rules\` in package.json: ${read.reason}`,
-      };
+      return { isOk: false, reason: `${setting}: ${read.reason}` };
     }
 
     if (read.rule !== undefined) {

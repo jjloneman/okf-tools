@@ -1,4 +1,11 @@
-import { rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -113,7 +120,12 @@ describe("planConfig", () => {
     );
 
     // Then - the bundle, and nothing to write
-    expect(planned).toStrictEqual({ bundleDirs: ["kb"], text: undefined });
+    expect(planned).toStrictEqual({
+      bundleDirs: ["kb"],
+      filePath: "package.json",
+      isNew: false,
+      text: undefined,
+    });
   });
 
   test("writes the bundles and the signer the flags give", () => {
@@ -187,21 +199,188 @@ describe("planConfig", () => {
     });
   });
 
-  test("refuses a repo with no package.json", () => {
-    // Given - no package.json
-    rmSync(path.join(repo.root, "package.json"));
+  test.each([
+    {
+      description: "the release's schema, by its minor version",
+      expected: [
+        "{",
+        '  "$schema": "https://cdn.jsdelivr.net/npm/@jjloneman/okf-tools@0.9/schema.json",',
+        '  "bundles": [',
+        '    "kb"',
+        "  ],",
+        '  "verifiedBy": "human:jj"',
+        "}",
+        "",
+      ].join("\n"),
+      stamp: {
+        isOk: true as const,
+        value: { commit: "a".repeat(40), version: "0.9.3" },
+      },
+    },
+    {
+      description: "no schema, from a build that isn't a release",
+      expected: [
+        "{",
+        '  "bundles": [',
+        '    "kb"',
+        "  ],",
+        '  "verifiedBy": "human:jj"',
+        "}",
+        "",
+      ].join("\n"),
+      stamp: { isOk: false as const, reason: "no stamp" },
+    },
+  ])(
+    "starts okf.config.json in a repo with no package.json, naming $description",
+    ({ expected, stamp }) => {
+      // Given - no package.json
+      rmSync(path.join(repo.root, "package.json"));
+      repo.write("kb/index.md", "# KB\n");
+
+      // When - planning a bundle and a signer
+      const planned = planConfig({
+        cwd: repo.root,
+        options: { ...OPTIONS, bundles: ["kb"], by: "human:jj" },
+        output: createOutput("okf"),
+        readStamp: () => stamp,
+        repoRoot: repo.root,
+      });
+
+      // Then - a new okf.config.json
+      expect(planned).toStrictEqual({
+        isOk: true,
+        value: {
+          bundleDirs: ["kb"],
+          filePath: "okf.config.json",
+          isNew: true,
+          text: expected,
+        },
+      });
+    }
+  );
+
+  test("edits okf.config.json in place, keeping its comments", () => {
+    // Given - a commented okf.config.json, and no okf key in package.json
+    repo.write("kb/index.md", "# KB\n");
+    repo.write("package.json", '{ "name": "kb" }\n');
+
+    repo.write(
+      "okf.config.json",
+      [
+        "{",
+        '  "$schema": "https://example.com/schema.json",',
+        "  // The decisions.",
+        '  "bundles": ["kb"],',
+        "}",
+        "",
+      ].join("\n")
+    );
+
+    // When - planning a signer
+    const planned = unwrap(
+      planConfig({
+        cwd: repo.root,
+        options: { ...OPTIONS, by: "human:jj" },
+        output: createOutput("okf"),
+        repoRoot: repo.root,
+      })
+    );
+
+    // Then - the signer added after the last setting, the rest kept
+    expect(planned).toStrictEqual({
+      bundleDirs: ["kb"],
+      filePath: "okf.config.json",
+      isNew: false,
+      text: [
+        "{",
+        '  "$schema": "https://example.com/schema.json",',
+        "  // The decisions.",
+        '  "bundles": ["kb"],',
+        '  "verifiedBy": "human:jj",',
+        "}",
+        "",
+      ].join("\n"),
+    });
+  });
+
+  test("names verifiedBy as okf.config.json spells it when it's unset", () => {
+    // Given - an okf.config.json with a bundle and no signer
+    repo.write("kb/index.md", "# KB\n");
+    repo.write("package.json", '{ "name": "kb" }\n');
+    repo.write("okf.config.json", '{ "bundles": ["kb"] }\n');
+
+    // When - planning with no flags
+    planConfig({
+      cwd: repo.root,
+      options: OPTIONS,
+      output,
+      repoRoot: repo.root,
+    });
+
+    // Then - the setting, in the config file
+    expect(infos).toContainEqual(
+      expect.stringMatching(/^`verifiedBy` in okf\.config\.json isn't set/u)
+    );
+  });
+
+  test.each([
+    {
+      description: "settings in both files",
+      files: {
+        "okf.config.json": '{ "bundles": ["kb"] }\n',
+        "package.json": '{ "okf": { "bundles": ["kb"] } }\n',
+      },
+      reason:
+        "Both okf.config.json and the `okf` key of package.json hold okf settings; keep one.",
+    },
+    {
+      description: "a package.json that isn't an object",
+      files: { "package.json": "[]\n" },
+      reason: "package.json must hold a JSON object.",
+    },
+    {
+      description: "an okf.config.json that's a folder",
+      files: { "okf.config.json/x": "" },
+      reason: "okf.config.json isn't a file.",
+    },
+  ])("refuses $description", ({ files, reason }) => {
+    // Given - the files
+    repo.write("kb/index.md", "# KB\n");
+    for (const [filePath, text] of Object.entries(files)) {
+      repo.write(filePath, text);
+    }
 
     // When/Then - why
     expect(
       planConfig({
         cwd: repo.root,
-        options: OPTIONS,
+        options: { ...OPTIONS, bundles: ["kb"], by: "human:jj" },
         output: createOutput("okf"),
         repoRoot: repo.root,
       })
-    ).toStrictEqual({
-      isOk: false,
-      reason: expect.stringMatching(/^No package\.json at /u) as unknown,
+    ).toStrictEqual({ isOk: false, reason });
+  });
+
+  test("refuses a package.json linked from outside the repo", () => {
+    // Given - package.json a link to a file outside
+    const outside = path.join(mkdtempSync(path.join(tmpdir(), "okf-")), "p");
+
+    writeFileSync(outside, "{}\n");
+    rmSync(path.join(repo.root, "package.json"));
+    symlinkSync(outside, path.join(repo.root, "package.json"));
+
+    // When - planning
+    const planned = planConfig({
+      cwd: repo.root,
+      options: OPTIONS,
+      output: createOutput("okf"),
+      repoRoot: repo.root,
     });
+
+    // Then - refused, with nothing written through the link
+    expect(planned.isOk).toBe(false);
+    expect(readFileSync(outside, "utf8")).toBe("{}\n");
+
+    rmSync(path.dirname(outside), { force: true, recursive: true });
   });
 });

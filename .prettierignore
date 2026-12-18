@@ -3,6 +3,9 @@
 CHANGELOG.md
 pnpm-lock.yaml
 
+# Written by `pnpm run schema`, which a test compares byte for byte.
+schema.json
+
 # The OKF spec okf-tools follows, copied verbatim, which a test hashes.
 spec/SPEC.md
 spec/LICENSE.md

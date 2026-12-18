@@ -682,7 +682,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 [^spec-readers]: `src/spec-readers.ts`, the readers `okf check`'s rules share.
 
-[^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
+[^config]: `src/config.ts`, which reads the okf config, from `okf.config.json` or the `okf` key of `package.json`.
 
 [^git]: `src/git.ts`, running git, its config and base ref, and commits.
 

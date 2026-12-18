@@ -15,11 +15,13 @@ import {
   describeBundleFlags,
   describeInit,
   hasSigner,
+  nameSetting,
   type RepoFacts,
   SIGNER_PLACEHOLDER,
 } from "./init-list-facts.ts";
 import { type CallerTargets, findUnpairedCheckbox } from "./init-workflows.ts";
 import { isPlainObject } from "./json.ts";
+import { PACKAGE_JSON } from "./okf-block.ts";
 import { findOtherCallers, WORKFLOWS_DIR } from "./other-callers.ts";
 import {
   CHECK_WORKFLOW,
@@ -125,7 +127,7 @@ export function readDashboard(facts: RepoFacts): PartReading {
       describeBundleFlags(facts).length > 0 ? [] : ["--by", SIGNER_PLACEHOLDER];
 
     return {
-      detail: "okf.verifiedBy and okf.signers name no one, so its runs fail",
+      detail: `${nameSetting({ facts, key: "verifiedBy" })} and ${nameSetting({ facts, key: "signers" })} name no one, so its runs fail`,
       next: [describeInit({ facts, flags })],
       state: "outdated",
     };
@@ -226,10 +228,13 @@ export function readSignOffFromGitHub(facts: RepoFacts): PartReading {
   }
 
   if (facts.signers.length === 0) {
+    const target = facts.configTarget;
+    const place = target === PACKAGE_JSON ? `okf in ${target}` : target;
+
     return {
-      detail: "okf.signers in package.json lists no one, so no one can sign",
+      detail: `${nameSetting({ facts, key: "signers" })} in ${target} lists no one, so no one can sign`,
       next: [
-        `add "signers": { "YOUR-LOGIN": "${SIGNER_PLACEHOLDER}" } to okf in package.json`,
+        `add "signers": { "YOUR-LOGIN": "${SIGNER_PLACEHOLDER}" } to ${place}`,
       ],
       state: "outdated",
     };

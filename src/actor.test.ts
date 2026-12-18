@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 
+import { inPackageJson } from "#test/config-files";
+
 import {
   describeBadActor,
   hasUnwritableCharacter,
@@ -8,10 +10,10 @@ import {
   isSameActor,
   normalizeActor,
 } from "./actor.ts";
-import { findSigner } from "./config.ts";
 import { verifyRecord } from "./frontmatter/edit.ts";
 import { readLatestByActor, readRecordSummary } from "./frontmatter/read.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
+import { findSigner } from "./signing-actors.ts";
 
 /** A combining acute accent, which follows the letter it marks. */
 const ACUTE = String.fromCodePoint(0x3_01);
@@ -221,14 +223,15 @@ describe("an actor written and read back", () => {
     "maps a GitHub login to $actor, composed",
     ({ actor }) => {
       // Given - okf.signers mapping a login to the actor
-      const packageJsonText = JSON.stringify({
-        okf: { signers: { jjloneman: actor } },
-      });
+      const files = inPackageJson(
+        JSON.stringify({ okf: { signers: { jjloneman: actor } } })
+      );
 
       // When/Then - the actor, composed, as a sign-off writes it
-      expect(findSigner({ login: "JJLoneman", packageJsonText })).toStrictEqual(
-        { isOk: true, value: actor.normalize("NFC") }
-      );
+      expect(findSigner({ files, login: "JJLoneman" })).toStrictEqual({
+        isOk: true,
+        value: actor.normalize("NFC"),
+      });
     }
   );
 });

@@ -96,7 +96,8 @@ describe("the okf-tools part", () => {
 
     // When/Then - the first step is adding one
     expect(readOkfTools()).toStrictEqual({
-      detail: "no package.json",
+      detail:
+        "no package.json, so okf-tools isn't pinned; okf init keeps the config in okf.config.json",
       next: [
         "create a package.json, such as with npm init --yes",
         "npm install --save-dev @jjloneman/okf-tools@9.8.7",

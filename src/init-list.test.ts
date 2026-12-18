@@ -195,7 +195,7 @@ describe("buildPartsReport", () => {
     });
 
     expect(report.parts).toContainEqual({
-      detail: "not checked, since package.json can't be read",
+      detail: "not checked, since the okf config can't be read",
       name: "bundles",
       next: [],
       state: "outdated",
@@ -346,7 +346,7 @@ describe("formatPartsReport", () => {
     expect(formatPartsReport(build()).split("\n").slice(0, 5)).toStrictEqual([
       "okf-tools 9.8.7. This repo's version can't be read.",
       "",
-      "Fix package.json first: package.json must hold a JSON object.",
+      "Fix the okf config first: package.json must hold a JSON object.",
       "The parts that depend on it weren't checked.",
       "",
     ]);

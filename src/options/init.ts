@@ -110,7 +110,11 @@ export const INIT_USAGE = `usage: okf init [options]
 
 Sets a repo up for okf-tools, writing only what's out of date.
 
-- It writes the \`okf\` block of package.json.
+- It writes the okf config: okf.config.json when the repo has one or no
+  package.json, and otherwise the \`okf\` key of package.json.
+  - Edits keep every other byte, comments included.
+
+  - A new okf.config.json names the release's JSON schema in \`$schema\`.
 
 - It writes a block of agent instructions between \`<!-- okf:start -->\` and
   \`<!-- okf:end -->\` in AGENTS.md, and the okf-architecture, okf-record,
@@ -165,7 +169,7 @@ Sets a repo up for okf-tools, writing only what's out of date.
     adds the trigger and the secrets it needs.
 
 - With --skip <part>, it leaves a part out, and saves the choice as
-  \`okf.skip\` in package.json, so every later run and --check leave it out
+  \`skip\` in the okf config, so every later run and --check leave it out
   too. The parts are:
   - agent-block, the block in AGENTS.md;
 
@@ -182,8 +186,8 @@ Sets a repo up for okf-tools, writing only what's out of date.
 
 options:
   --bundle <dir>     a bundle directory to configure; repeat for more
-                     (default: keep \`okf.bundles\`)
-  --by <actor>       who signs off (default: keep \`okf.verifiedBy\`)
+                     (default: keep \`bundles\`)
+  --by <actor>       who signs off (default: keep \`verifiedBy\`)
   --claude-hook      add okf hook to .claude/settings.json; settings that
                      already hold it are always refreshed
   --copilot          write the block to .github/copilot-instructions.md too;
@@ -195,9 +199,9 @@ options:
                      write the okf-sign-off.yml caller too, with the
                      environment that holds the app's secrets
   --skip <part>      leave out agent-block, merge-driver or skills; repeat for
-                     more (default: keep \`okf.skip\`). It replaces the
+                     more (default: keep \`skip\`). It replaces the
                      list, so a part you don't name comes back; to bring
-                     them all back, delete \`okf.skip\`. Nothing is deleted
+                     them all back, delete \`skip\`. Nothing is deleted
   --no-git-config    leave this clone's git config alone, as in CI or a
                      read-only clone
   --git-config-only  only set this clone's git config, as on install

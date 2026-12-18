@@ -125,7 +125,7 @@ describe("readHouseRules", () => {
     },
   ])("reads $description", ({ expected, value }) => {
     // When/Then - the rules turned on
-    expect(readHouseRules(value)).toStrictEqual({
+    expect(readHouseRules({ source: "package.json", value })).toStrictEqual({
       isOk: true,
       rules: expected,
     });
@@ -288,7 +288,10 @@ describe("readHouseRules", () => {
     },
   ])("refuses $description", ({ reason, value }) => {
     // When/Then - refused, naming the rule
-    expect(readHouseRules(value)).toStrictEqual({ isOk: false, reason });
+    expect(readHouseRules({ source: "package.json", value })).toStrictEqual({
+      isOk: false,
+      reason,
+    });
   });
 });
 

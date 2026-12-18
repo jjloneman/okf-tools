@@ -189,7 +189,7 @@ describe("runSignOff's refusals", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(HARNESS.errors).toStrictEqual([
-      "constructor isn't in `okf.signers` on main, so can't verify or leave drafts from GitHub.",
+      "constructor isn't in `okf.signers` in package.json on main, so can't verify or leave drafts from GitHub.",
     ]);
   });
 
@@ -197,12 +197,12 @@ describe("runSignOff's refusals", () => {
     {
       answer: { status: 500 },
       description: "a default branch it can't read",
-      reason: "Couldn't read package.json on main:",
+      reason: "Couldn't read main's package.json:",
     },
     {
       branch: { status: 404 },
       description: "a default branch it can't find",
-      reason: "Couldn't read package.json on main:",
+      reason: "Couldn't find main to read its okf config:",
     },
     {
       branch: {
@@ -214,12 +214,13 @@ describe("runSignOff's refusals", () => {
     {
       answer: { status: 404 },
       description: "a default branch with no package.json",
-      reason: "main has no package.json",
+      reason:
+        "main has no okf config, in okf.config.json or package.json, so it names no one who signs.",
     },
     {
       answer: { body: { sha: "aaaa", type: "symlink" } },
       description: "a default branch whose package.json isn't a file",
-      reason: "package.json on main isn't a file.",
+      reason: "On main: package.json isn't a file.",
     },
     {
       answer: fileAnswer('{"okf":{"signers":["jj"]}}\n'),

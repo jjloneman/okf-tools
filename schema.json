@@ -1,0 +1,651 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allowComments": true,
+  "allowTrailingCommas": true,
+  "description": "The settings okf-tools reads, in okf.config.json at the repo root, or under the okf key of package.json.",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "bundles": {
+      "description": "The bundles' folders, from the repo root.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "displayNames": {
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": "The display name a sign-off writes beside each actor, or null for none.",
+      "type": "object"
+    },
+    "drafts": {
+      "description": "How okf check reports a draft record.",
+      "enum": [
+        "allow",
+        "block",
+        "warn"
+      ]
+    },
+    "exclude": {
+      "description": "Globs, from the repo root, of files in the bundles that hold no records.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "rules": {
+      "description": "The house rules okf check runs: a preset's name, or each rule's level.",
+      "oneOf": [
+        {
+          "enum": [
+            "recommended",
+            "recommended-tags"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "extends": {
+              "enum": [
+                "recommended",
+                "recommended-tags"
+              ]
+            },
+            "index-entry-missing": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "index-entry-order": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "index-entry-stale": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "issue-links": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "url": {}
+                      },
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "key-order": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "order": {}
+                      },
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "link-definitions-sorted": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "source-uncited": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "sources-sorted": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "tags-count": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "max": {},
+                        "min": {}
+                      },
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "tags-kebab-case": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "tags-layout": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "layout": {}
+                      },
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "tags-required": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "tags-sorted": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "tags-vocabulary": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "tags": {}
+                      },
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "text-quoted": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "trust-quoted": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "unsigned-not-draft": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "wikilink": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off",
+                    "error",
+                    "warn"
+                  ]
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "enum": [
+                        "off",
+                        "error",
+                        "warn"
+                      ]
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ],
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "signers": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Each GitHub login whose sign-off from a pull request counts, to the actor it signs as.",
+      "type": "object"
+    },
+    "skip": {
+      "description": "The parts okf init leaves out.",
+      "items": {
+        "enum": [
+          "agent-block",
+          "merge-driver",
+          "skills"
+        ]
+      },
+      "type": "array"
+    },
+    "style": {
+      "description": "How a new verified entry is laid out.",
+      "enum": [
+        "block",
+        "inline",
+        "match"
+      ]
+    },
+    "verifiedBy": {
+      "description": "The OKF actor a sign-off is recorded as.",
+      "type": "string"
+    }
+  },
+  "title": "okf-tools config",
+  "type": "object"
+}

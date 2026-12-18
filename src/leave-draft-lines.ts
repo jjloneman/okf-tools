@@ -57,7 +57,7 @@ export type LineLeavePlan = {
 
 /** Why a record a repo blocks isn't left. */
 const BLOCKED =
-  "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; verify it instead";
+  "can't merge as a draft, since this repo blocks drafts with `drafts: block` in its okf config; verify it instead";
 
 /**
  * List the records a leave-draft run reads at the head: each named, or each

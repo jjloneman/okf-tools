@@ -30,14 +30,20 @@ function clientAfterABadMap(): Pick<
 
   return {
     readBranchCommit: () => Promise.resolve({ isOk: true, value: NEW_TIP }),
-    readFile: ({ path, ref }) =>
-      Promise.resolve({
+    readFile: ({ path, ref }) => {
+      // The repo keeps its config in package.json, with no okf.config.json.
+      if (path === "okf.config.json") {
+        return Promise.resolve({ isOk: true, value: undefined });
+      }
+
+      return Promise.resolve({
         isOk: true,
         value:
           path === "package.json"
             ? manifest({ [VERIFIED_BY]: ref === OLD_HEAD ? "Ada" : " " })
             : record,
-      }),
+      });
+    },
     readObjectIds: () => Promise.resolve({ isOk: true, value: new Map() }),
     readPermission: () => Promise.resolve({ isOk: true, value: "write" }),
   };

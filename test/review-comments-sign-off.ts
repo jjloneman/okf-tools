@@ -80,6 +80,16 @@ export const MAIN_REF: FakeAnswer = {
   body: { object: { sha: MAIN, type: "commit" }, ref: "refs/heads/main" },
 };
 
+/**
+ * GitHub's answer for `okf.config.json` on `main`, which isn't there, read
+ * just before `package.json`.
+ */
+export const NO_CONFIG_FILE: FakeAnswer = { status: 404 };
+
+/** The route `okf.config.json` is read on `main` by. */
+export const CONFIG_ROUTE: string =
+  "GET /repos/acme/kb/contents/okf.config.json?ref=".concat(MAIN);
+
 /** The pull request's files: the fabricated record, at its blob. */
 export const FILES: FakeAnswer = { body: [{ filename: "kb/a.md", sha: BLOB }] };
 

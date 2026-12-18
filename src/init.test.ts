@@ -250,7 +250,7 @@ describe("okf init", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos[0]).toBe(
-      "[okf] No `okf.verifiedBy` set, so okf verify will need --by <actor>; pass --by to okf init to set one."
+      "[okf] `okf.verifiedBy` in package.json isn't set, so okf verify will need --by <actor>; pass --by to okf init to set it."
     );
   });
 
@@ -431,21 +431,6 @@ describe("okf init", () => {
     ]);
 
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
-  });
-
-  test("refuses a repo with no package.json", async () => {
-    // Given - no package.json
-    rmSync(path.join(repo.root, "package.json"));
-
-    // When - initializing
-    const code = await runInit(["--bundle", "docs/decisions"]);
-
-    // Then - a refusal that says where to add one
-    expect(code).toBe(EXIT_CODES.failure);
-
-    expect(errors).toStrictEqual([
-      `[okf] No package.json at ${repo.root}; okf-tools reads its config from there, so add one first.`,
-    ]);
   });
 
   test("refuses malformed markers and writes nothing", async () => {

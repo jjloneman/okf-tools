@@ -267,7 +267,7 @@ function checkFile(params: {
     return none;
   }
 
-  const signers = readRuleSigners({ repoRoot, rules });
+  const signers = readRuleSigners(context.value);
 
   if (!signers.isOk) {
     return signers;

@@ -11,11 +11,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { InitPartName } from "./init-parts.ts";
+import type { OkfSetting } from "./okf-settings.ts";
 import type { Outcome } from "./outcome.ts";
 import type { ReleaseStamp } from "./release-stamp.ts";
 
+import { readConfigFilesToWrite } from "./config-files.ts";
 import {
-  listSigners,
   type OkfConfig,
   readOkfConfig,
   readSkippedParts,
@@ -36,12 +37,20 @@ import {
   readCallerTargets,
   type WorkflowsAsk,
 } from "./init-workflows.ts";
-import { isPlainObject, readPath } from "./json.ts";
+import { isPlainObject } from "./json.ts";
 import { findSourceEntry, quoteForShell } from "./merge-config.ts";
 import { readDeclaredVersion } from "./migrate-index.ts";
+import {
+  chooseConfigFile,
+  CONFIG_FILE,
+  type ConfigFiles,
+  type ConfigSource,
+  PACKAGE_JSON,
+  readOkfBlock,
+} from "./okf-block.ts";
 import { describeError } from "./output.ts";
-import { readRepoFile } from "./repo-file.ts";
 import { resolveBundleDirs } from "./repo-paths.ts";
+import { listSigners } from "./signing-actors.ts";
 
 /** What a repo's `okf.rules` says of the house rules. */
 export type HouseRuleFacts = {
@@ -96,6 +105,14 @@ export type RepoFacts = {
    * @example `{ isOk: true, value: { bundles: ["docs/decisions"], … } }`
    */
   config: Outcome<OkfConfig>;
+
+  /**
+   * The file that holds the okf config, or that `okf init` would write it
+   * to: `package.json` unless there's none.
+   *
+   * @example "okf.config.json"
+   */
+  configTarget: ConfigSource;
 
   /**
    * The folders that look like bundles, from the repo root, when
@@ -172,7 +189,7 @@ export const SIGNER_PLACEHOLDER = "human:YOUR-NAME";
 
 /**
  * The `--bundle` flags a command needs in this repo: none once `okf.bundles`
- * names the bundles, or while `package.json` can't be read.
+ * names the bundles, or while the okf config can't be read.
  */
 export function describeBundleFlags(facts: RepoFacts): string[] {
   if (!facts.config.isOk || (facts.config.value.bundles ?? []).length > 0) {
@@ -211,6 +228,22 @@ export function hasSigner(facts: RepoFacts): boolean {
   return facts.config.isOk && facts.config.value.verifiedBy !== undefined;
 }
 
+/**
+ * Name a setting as the config's file spells it, for a row: `bundles` in
+ * `okf.config.json`, `okf.bundles` in `package.json`.
+ */
+export function nameSetting(params: {
+  /** What the repo holds. @example readRepoFacts(…) */
+  facts: RepoFacts;
+
+  /** The setting. @example "bundles" */
+  key: OkfSetting;
+}): string {
+  const { facts, key } = params;
+
+  return facts.configTarget === CONFIG_FILE ? key : `okf.${key}`;
+}
+
 /** Read what a repo holds, once. */
 export function readRepoFacts(params: {
   /** The `okf` entry that's running. @example "/repo/src/okf-bin.ts" */
@@ -226,16 +259,19 @@ export function readRepoFacts(params: {
   running: string;
 }): RepoFacts {
   const { binPath, readStamp, repoRoot, running } = params;
-  const read = attempt(() =>
-    readRepoFile({ filePath: "package.json", repoRoot })
-  );
-  const text = read.isOk ? read.value : undefined;
+  const read = attempt(() => readConfigFilesToWrite(repoRoot));
+  const files: ConfigFiles = read.isOk
+    ? read.value
+    : { configFile: { kind: "absent" }, packageJson: { kind: "absent" } };
+  const text =
+    files.packageJson.kind === "text" ? files.packageJson.text : undefined;
   const manifest = parseManifest(text);
-  const config = read.isOk ? readConfig({ manifest, text }) : read;
+  const config = read.isOk ? readConfig({ files, manifest, text }) : read;
   const entry = findSourceEntry({ binPath, repoRoot });
   const isSource = entry !== undefined;
-  const signers = listSigners(text);
-  const skippedParts = readSkippedParts(text);
+  const block = readOkfBlock(files);
+  const signers = listSigners(files);
+  const skippedParts = readSkippedParts(files);
   const manager = readPackageManager({ manifest, repoRoot });
 
   const bundles: Outcome<readonly string[]> = config.isOk
@@ -263,8 +299,15 @@ export function readRepoFacts(params: {
     callers: attempt(() => readCallerTargets({ ask: NO_CALLER, repoRoot })),
     ci: readCi({ isSource, manifest, repoRoot }),
     config,
+    configTarget: chooseConfigFile({
+      files,
+      source: block.isOk ? block.value.source : undefined,
+    }),
     foundBundles: found.isOk ? found.value : [],
-    houseRules: readHouseRuleFacts({ config, manifest }),
+    houseRules: readHouseRuleFacts({
+      config,
+      rules: block.isOk ? block.value.block?.rules : undefined,
+    }),
     install: readInstall({ isSource, manifest, repoRoot, running }),
     manager,
     manifestState: readManifestState({ isRead: read.isOk, manifest, text }),
@@ -337,24 +380,32 @@ function parseManifest(
   }
 }
 
-/** Read the `okf` config, refusing a `package.json` that isn't an object. */
+/**
+ * Read the okf config, refusing a `package.json` that isn't an object while
+ * it's where `okf init` would write the config.
+ */
 function readConfig(params: {
-  /** The file, parsed, if it's an object. @example `{ name: "app" }` */
+  /** The config files, as read. @example `{ configFile, packageJson }` */
+  files: ConfigFiles;
+
+  /** `package.json`, parsed, if it's an object. @example `{ name: "app" }` */
   manifest: Record<string, unknown> | undefined;
 
-  /** The file's text, if it exists. @example `'{ "name": "app" }'` */
+  /** `package.json`'s text, if it exists. @example `'{ "name": "app" }'` */
   text: string | undefined;
 }): Outcome<OkfConfig> {
-  const { manifest, text } = params;
-  const config = readOkfConfig(text);
+  const { files, manifest, text } = params;
+  const config = readOkfConfig(files);
 
   if (!config.isOk) {
     return config;
   }
 
-  return text === undefined || manifest !== undefined
+  return text === undefined ||
+    manifest !== undefined ||
+    config.config.source === CONFIG_FILE
     ? { isOk: true, value: config.config }
-    : { isOk: false, reason: "package.json must hold a JSON object." };
+    : { isOk: false, reason: `${PACKAGE_JSON} must hold a JSON object.` };
 }
 
 /** Read which house rules `okf.rules` sets, and how many it turns on. */
@@ -362,11 +413,10 @@ function readHouseRuleFacts(params: {
   /** The config, or why it can't be read. @example readOkfConfig(…) */
   config: Outcome<OkfConfig>;
 
-  /** `package.json`, parsed. @example `{ okf: { rules: {} } }` */
-  manifest: unknown;
+  /** `okf.rules` as the file holds it. @example `{ "tags-sorted": "warn" }` */
+  rules: unknown;
 }): HouseRuleFacts {
-  const { config, manifest } = params;
-  const rules = readPath({ keys: ["okf", "rules"], value: manifest });
+  const { config, rules } = params;
   const expanded = expandPreset(rules ?? {});
 
   return {

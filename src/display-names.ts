@@ -21,7 +21,12 @@ import {
 } from "./actor.ts";
 import { checkDisplayName } from "./display-name-rule.ts";
 import { isPlainObject } from "./json.ts";
-import { readOkfBlock } from "./okf-block.ts";
+import {
+  type ConfigFiles,
+  type ConfigSource,
+  describeSetting,
+  readOkfBlock,
+} from "./okf-block.ts";
 import { toTerminalLine } from "./output.ts";
 
 /**
@@ -73,18 +78,27 @@ const EXAMPLE = '`{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`';
  * @returns the map, its keys and names composed (NFC), or why it's refused,
  * naming the actor whose entry is wrong.
  */
-export function checkDisplayNames(value: unknown): Outcome<DisplayNames> {
+export function checkDisplayNames(params: {
+  /** The file the settings came from, if any. @example "package.json" */
+  source: ConfigSource | undefined;
+
+  /** The value, unchecked. @example `{ "human:a": "A" }` */
+  value: unknown;
+}): Outcome<DisplayNames> {
+  const { source, value } = params;
+  const setting = describeSetting({ key: "displayNames", source });
+
   if (!isPlainObject(value)) {
     return {
       isOk: false,
-      reason: `\`okf.displayNames\` in package.json must map each actor to a display name, or to null for an actor shown by username only, such as ${EXAMPLE}.`,
+      reason: `${setting} must map each actor to a display name, or to null for an actor shown by username only, such as ${EXAMPLE}.`,
     };
   }
 
   const names: Record<string, null | string> = {};
 
   for (const [actor, name] of Object.entries(value)) {
-    const reason = checkEntry({ actor, name });
+    const reason = checkEntry({ actor, name, setting });
 
     if (reason !== undefined) {
       return { isOk: false, reason };
@@ -95,7 +109,7 @@ export function checkDisplayNames(value: unknown): Outcome<DisplayNames> {
     if (Object.hasOwn(names, key)) {
       return {
         isOk: false,
-        reason: `\`okf.displayNames\` in package.json names ${JSON.stringify(key)} twice, typed two ways; keep one.`,
+        reason: `${setting} names ${JSON.stringify(key)} twice, typed two ways; keep one.`,
       };
     }
 
@@ -171,24 +185,22 @@ export function findEventDisplayName(params: {
 }
 
 /**
- * Read `okf.displayNames` from a `package.json`'s text, reading only that
- * key, so another key can't stop a sign-off from GitHub; none when it's
- * missing.
+ * Read `okf.displayNames`, reading only that key, so another key can't stop
+ * a sign-off from GitHub; none when it's missing.
  */
-export function readDisplayNames(
-  packageJsonText: string | undefined
-): Outcome<DisplayNames> {
-  const block = readOkfBlock(packageJsonText);
+export function readDisplayNames(files: ConfigFiles): Outcome<DisplayNames> {
+  const read = readOkfBlock(files);
 
-  if (!block.isOk) {
-    return block;
+  if (!read.isOk) {
+    return read;
   }
 
-  const value = block.value?.displayNames;
+  const { block, source } = read.value;
+  const value = block?.displayNames;
 
   return value === undefined
     ? { isOk: true, value: {} }
-    : checkDisplayNames(value);
+    : checkDisplayNames({ source, value });
 }
 
 /**
@@ -229,11 +241,18 @@ function checkEntry(params: {
 
   /** The value, unchecked. @example "Wolfgang Amadeus Mozart" */
   name: unknown;
+
+  /**
+   * The setting, named as its file spells it.
+   *
+   * @example "`okf.displayNames` in package.json"
+   */
+  setting: string;
 }): string | undefined {
-  const { actor, name } = params;
+  const { actor, name, setting } = params;
 
   if (!isActor(actor)) {
-    return `\`okf.displayNames\` in package.json must map actors: ${describeBadActor(actor)}`;
+    return `${setting} must map actors: ${describeBadActor(actor)}`;
   }
 
   const shown = JSON.stringify(actor);
@@ -243,12 +262,12 @@ function checkEntry(params: {
   }
 
   if (typeof name !== "string") {
-    return `\`okf.displayNames\` in package.json gives ${shown} a value that isn't a name or null.`;
+    return `${setting} gives ${shown} a value that isn't a name or null.`;
   }
 
   const reason = checkDisplayName(name);
 
   return reason === undefined
     ? undefined
-    : `\`okf.displayNames\` in package.json gives ${shown} a display name that ${reason}.`;
+    : `${setting} gives ${shown} a display name that ${reason}.`;
 }

@@ -22,7 +22,7 @@ const CHANGED =
 
 /** The start of a message for a record no signer signed off. */
 const NEVER =
-  "no signer okf.verifiedBy or okf.signers names has signed the record off";
+  "no signer the okf config's verifiedBy or signers names has signed the record off";
 
 /** What a message says of a `stable` record. */
 const IS_STABLE =

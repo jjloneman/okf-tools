@@ -32,7 +32,7 @@ commit that needs verifying, and why.
   - a file it cites changed since it was verified;
   - its newest sign-off is dated ahead of the clock.
 
-- Anyone in okf.verifiedBy or okf.signers in package.json counts as a
+- Anyone in \`verifiedBy\` or \`signers\` in the okf config counts as a
   signer.
 
 - The issue opens when a record first needs verifying, closes once none

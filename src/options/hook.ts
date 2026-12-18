@@ -26,7 +26,7 @@ don't run it yourself.
 
 - It reads the JSON Claude Code sends a hook on stdin, and checks the file
   the tool wrote when okf check reads that file: a Markdown file in a
-  bundle that \`okf.bundles\` in package.json lists.
+  bundle that \`bundles\` in the okf config lists.
 
 - It shows the agent each error and warning okf check's rules find in that
   file, but the draft notice, and prints nothing when there are none.

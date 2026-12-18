@@ -123,7 +123,7 @@ const BOX_STEPS: readonly string[] = [
   "**Checking a box says you read that record and it's right.** To verify a record:",
   "",
   "1. Open it and read it.",
-  "2. Check its box. Only someone in `okf.signers` can.",
+  "2. Check its box. Only someone in the okf config's `signers` can.",
   "3. Merge the pull request that then opens or updates. Each record checked here goes on the same one.",
   "",
   "Or run `okf verify` in a terminal, then push.",

@@ -98,7 +98,7 @@ describe("checkRequested", () => {
       expected: {
         isOk: false,
         reason:
-          "kb/c.md can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; verify it instead.",
+          "kb/c.md can't merge as a draft, since this repo blocks drafts with `drafts: block` in its okf config; verify it instead.",
       },
       requested: ["kb/c.md"],
     },

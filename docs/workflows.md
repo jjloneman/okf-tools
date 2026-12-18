@@ -4,6 +4,7 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
 
 ## 🤖 CI
 
+- **The three reusable workflows read the caller's okf config as `okf` reads it**, from `okf.config.json` or the `okf` key of `package.json`, never both; one pinned to a release older than `okf.config.json` reads only `package.json`, so the README says to bump a caller before moving its config.
 - **`okf-check.yml` is a reusable workflow** that other repos call, pinned by commit SHA, to run `okf check` on their bundles (see the README's "In GitHub Actions").
   - It runs against the caller's checkout, so it sets up pnpm and Node itself rather than through jj-kit's `setup` action, which needs the caller's `packageManager` and lockfile.
   - Every action it uses, like every action in every workflow here, is pinned by full commit SHA with its tag in a comment, since a caller's run never reads this repo's settings (see [How okf-tools pins its actions](decisions/action-pins.md)).

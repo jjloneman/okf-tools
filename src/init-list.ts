@@ -14,7 +14,11 @@ import type { StatusFormat } from "./options/status.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
-import { readRepoFacts, type RepoFacts } from "./init-list-facts.ts";
+import {
+  nameSetting,
+  readRepoFacts,
+  type RepoFacts,
+} from "./init-list-facts.ts";
 import { PACKAGE_NAME } from "./init-list-install.ts";
 import { LISTED_PARTS, type PartRow } from "./init-list-parts.ts";
 import {
@@ -101,7 +105,7 @@ export function formatPartsReport(report: PartsReport): string {
       ? []
       : [
           "",
-          `Fix package.json first: ${toTerminalLine(problem)}`,
+          `Fix the okf config first: ${toTerminalLine(problem)}`,
           "The parts that depend on it weren't checked.",
         ]),
     "",
@@ -222,7 +226,7 @@ function readRow(params: {
     facts.skippedParts.includes(row.skippedAs)
   ) {
     return {
-      detail: "skipped in okf.skip",
+      detail: `skipped in ${nameSetting({ facts, key: "skip" })}`,
       next: [],
       state: "not-applicable",
     };
@@ -230,7 +234,7 @@ function readRow(params: {
 
   if (row.needsConfig && !facts.config.isOk) {
     return {
-      detail: "not checked, since package.json can't be read",
+      detail: "not checked, since the okf config can't be read",
       next: [],
       state: "outdated",
     };

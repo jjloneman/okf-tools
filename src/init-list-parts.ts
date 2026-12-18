@@ -20,6 +20,7 @@ import {
   describeInit,
   FIRST_BUNDLE,
   hasSigner,
+  nameSetting,
   type RepoFacts,
   SIGNER_PLACEHOLDER,
 } from "./init-list-facts.ts";
@@ -40,6 +41,7 @@ import {
 import { AGENTS_PATH, type InitPartName } from "./init-parts.ts";
 import { compareVersions, readDeclaredVersion } from "./migrate-index.ts";
 import { UNDECLARED_VERSION } from "./migrate-plan.ts";
+import { CONFIG_FILE } from "./okf-block.ts";
 import { readRepoFile } from "./repo-file.ts";
 import { SUPPORTED_SPEC_VERSION } from "./version.ts";
 
@@ -245,7 +247,9 @@ function readBundles(facts: RepoFacts): PartReading {
       next:
         describeBundleFlags(facts).length > 0
           ? []
-          : ["fix okf.bundles in package.json"],
+          : [
+              `fix ${nameSetting({ facts, key: "bundles" })} in ${facts.configTarget}`,
+            ],
       state: "outdated",
     };
   }
@@ -256,7 +260,7 @@ function readBundles(facts: RepoFacts): PartReading {
     return hasSigner(facts)
       ? { detail: list, next: [], state: "in-use" }
       : {
-          detail: `${list}; okf.verifiedBy names no one`,
+          detail: `${list}; ${nameSetting({ facts, key: "verifiedBy" })} names no one`,
           next: [describeInit({ facts, flags: ["--by", SIGNER_PLACEHOLDER] })],
           state: "outdated",
         };
@@ -264,7 +268,7 @@ function readBundles(facts: RepoFacts): PartReading {
 
   return foundBundles.length > 0
     ? {
-        detail: `okf.bundles names none; found ${foundBundles.join(", ")}`,
+        detail: `${nameSetting({ facts, key: "bundles" })} names none; found ${foundBundles.join(", ")}`,
         next: [describeInit({ facts })],
         state: "missing",
       }
@@ -352,9 +356,10 @@ function readHouseRules(facts: RepoFacts): PartReading {
   const { isSet, names, onCount } = facts.houseRules;
   const recommended = Object.keys({ ...HOUSE_PRESETS.recommended });
   const unset = recommended.filter((name) => !names.includes(name));
+  const target = facts.configTarget;
   const next = isSet
-    ? 'add "extends": "recommended" to okf.rules in package.json'
-    : 'add "rules": "recommended" to okf in package.json';
+    ? `add "extends": "recommended" to ${nameSetting({ facts, key: "rules" })} in ${target}`
+    : `add "rules": "recommended" to ${target === CONFIG_FILE ? target : `okf in ${target}`}`;
 
   if (names.length === 0) {
     return { detail: "none on", next: [next], state: "missing" };
@@ -387,7 +392,7 @@ function readOkfTools(facts: RepoFacts): PartReading {
 
   if (manifestState === "missing") {
     return {
-      detail: "no package.json",
+      detail: `no package.json, so okf-tools isn't pinned; okf init keeps the config in ${CONFIG_FILE}`,
       next: ["create a package.json, such as with npm init --yes", step],
       state: "missing",
     };

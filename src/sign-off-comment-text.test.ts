@@ -668,7 +668,7 @@ describe("wordSignOffComment's words", () => {
     {
       description: "a repo that blocks drafts",
       expected:
-        "`jj` or `ann` needs to verify them before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so they can't merge as drafts. Until then the `⏳ OKF drafts` check fails.",
+        "`jj` or `ann` needs to verify them before this pull request can merge; this repo blocks drafts with `drafts: block` in its okf config, so they can't merge as drafts. Until then the `⏳ OKF drafts` check fails.",
       isBlocked: true,
       signers: ["jj", "ann"],
     },
@@ -693,7 +693,7 @@ describe("wordSignOffComment's words", () => {
 
     // Then - the line under the heading, and no way to leave it
     expect(lines[2]).toBe(
-      "`jj` needs to verify it before this pull request can merge; this repo blocks drafts with `okf.drafts: block`, so it can't merge as a draft. Until then the `⏳ OKF drafts` check fails."
+      "`jj` needs to verify it before this pull request can merge; this repo blocks drafts with `drafts: block` in its okf config, so it can't merge as a draft. Until then the `⏳ OKF drafts` check fails."
     );
 
     expect(lines).not.toContain("/okf leave-draft all");

@@ -125,7 +125,7 @@ describe("planLineLeave", () => {
       anchors: [anchor({ isBlocked: true, path: "kb/a.md" })],
       description: "a record in a repo that blocks drafts",
       reason:
-        "can't merge as a draft, since this repo blocks drafts with `okf.drafts: block`; verify it instead",
+        "can't merge as a draft, since this repo blocks drafts with `drafts: block` in its okf config; verify it instead",
       unread: new Map<string, string>(),
     },
     {

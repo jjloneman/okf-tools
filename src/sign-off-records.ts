@@ -4,7 +4,8 @@
  * checkout, so a record it wouldn't sign there isn't signed here either.
  *
  * - The config, `okf.bundles`, `okf.exclude` and `okf.style`, is read from
- *   `package.json` at the head, as `okf verify` reads the checkout's.
+ *   `okf.config.json` or `package.json` at the head, as `okf verify` reads
+ *   the checkout's.
  *
  * - A record is checked against the blob GitHub names for its path, so a
  *   symlink, whose text the contents API follows to its target, is refused,
@@ -23,11 +24,13 @@ import { readOkfConfig } from "./config.ts";
 import { formatOwnText } from "./draft-wording.ts";
 import { signOffRecord } from "./frontmatter/sign-off.ts";
 import { ENTRY_STYLES } from "./frontmatter/types.ts";
+import { readConfigFilesAt } from "./github-config.ts";
 import {
   type FileText,
   readRepoText,
   type RepoFile,
 } from "./github-contents.ts";
+import { CONFIG_FILE, describeSetting, PACKAGE_JSON } from "./okf-block.ts";
 import { describeError } from "./output.ts";
 import { checkRecordText } from "./record-text.ts";
 import {
@@ -166,8 +169,8 @@ export async function readRecordFiles(params: {
 }
 
 /**
- * Read `okf.bundles`, `okf.exclude` and `okf.style` from `package.json` at
- * a commit, as `okf verify` reads them from the checkout.
+ * Read `okf.bundles`, `okf.exclude` and `okf.style` from the okf config at a
+ * commit, as `okf verify` reads them from the checkout.
  *
  * - A bundle outside the repo is refused, as `okf verify` refuses one.
  *
@@ -178,7 +181,7 @@ export async function readSignOffConfig(params: {
   client: Pick<GitHubClient, "readFile">;
 
   /**
-   * Whose `package.json` it is, for the failures.
+   * Whose config it is, for the failures.
    *
    * @example "the default branch"
    */
@@ -189,50 +192,35 @@ export async function readSignOffConfig(params: {
 }): Promise<Outcome<SignOffConfig>> {
   const { client, owner = "the pull request", ref } = params;
   const ownerAtStart = `${owner.charAt(0).toUpperCase()}${owner.slice(1)}`;
-  const file = await client.readFile({ path: "package.json", ref });
+  const files = await readConfigFilesAt({ client, owner, ref });
 
-  if (!file.isOk) {
-    return {
-      isOk: false,
-      reason: `Couldn't read ${owner}'s package.json: ${file.reason}`,
-    };
+  if (!files.isOk) {
+    return files;
   }
 
-  if (file.value === undefined) {
-    return {
-      isOk: false,
-      reason: `${ownerAtStart} has no package.json, so it names no bundles to verify records in.`,
-    };
-  }
-
-  const text = readRepoText(file.value);
-
-  if (!text.isOk) {
-    return {
-      isOk: false,
-      reason: `${ownerAtStart}'s package.json ${text.reason}.`,
-    };
-  }
-
-  const read = readOkfConfig(text.value);
+  const read = readOkfConfig(files.value);
 
   if (!read.isOk) {
     return {
       isOk: false,
-      reason: `${ownerAtStart}'s package.json can't be read: ${formatOwnText(read.reason)}`,
+      reason: `${ownerAtStart}'s okf config can't be read: ${formatOwnText(read.reason)}`,
     };
   }
 
   const {
     bundles = [],
     exclude = [],
+    source,
     style = ENTRY_STYLES.match,
   } = read.config;
 
   if (bundles.length === 0) {
     return {
       isOk: false,
-      reason: `${ownerAtStart}'s package.json names no bundles in \`okf.bundles\`, so no record can be verified.`,
+      reason:
+        source === undefined
+          ? `${ownerAtStart} has no okf config, in ${CONFIG_FILE} or ${PACKAGE_JSON}, so no record can be verified.`
+          : `${ownerAtStart}'s ${describeSetting({ key: "bundles", source })} names no bundles, so no record can be verified.`,
     };
   }
 
@@ -244,7 +232,7 @@ export async function readSignOffConfig(params: {
   if (outside !== undefined) {
     return {
       isOk: false,
-      reason: `${ownerAtStart}'s \`okf.bundles\` names ${formatOwnText(outside)}, which is outside the repo.`,
+      reason: `${ownerAtStart}'s ${describeSetting({ key: "bundles", source })} names ${formatOwnText(outside)}, which is outside the repo.`,
     };
   }
 
@@ -554,7 +542,7 @@ function loadRecord(params: {
     return {
       isOk: false,
       reason:
-        "isn't a record in the bundles `okf.bundles` names, is under a name starting with `.`, or `okf.exclude` leaves it out",
+        "isn't a record in the bundles the okf config names, is under a name starting with `.`, or its `exclude` leaves it out",
     };
   }
 

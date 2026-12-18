@@ -37,7 +37,11 @@ const SKIP_ALL = INIT_PARTS.flatMap(({ name }) => ["--skip", name]);
 
 /** What a run that skips every part says. */
 const SKIPPED_ALL =
-  "[okf] Skipped, as `okf.skip` says: agent-block (AGENTS.md), merge-driver (.gitattributes and git config), skills (.claude/skills).";
+  "[okf] Skipped, as `okf.skip` in package.json says: agent-block (AGENTS.md), merge-driver (.gitattributes and git config), skills (.claude/skills).";
+
+/** How an install's run on a config it can't read ends its error. */
+const LEFT_ALONE =
+  "Left this clone's git config alone; fix the okf config, then run okf init --git-config-only.";
 
 /** Each part, with a file only it writes. */
 const PART_FILES = [
@@ -131,7 +135,7 @@ describe("okf init --skip", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos).toStrictEqual([
-      expect.stringMatching(/No `okf\.verifiedBy` set/u),
+      expect.stringMatching(/`okf\.verifiedBy` in package\.json isn't set/u),
       "[okf] Updated package.json.",
       SKIPPED_ALL,
       OPTIONAL_OFF,
@@ -169,7 +173,10 @@ describe("okf init --skip", () => {
 
   test.each([
     { args: ["--check"], description: "checking" },
-    { args: ["--git-config-only"], description: "setting the git config" },
+    {
+      args: ["--git-config-only", "--check"],
+      description: "checking the git config",
+    },
     { args: [], description: "refreshing" },
   ])(
     "refuses an okf.skip that names an unknown part, when $description",
@@ -191,6 +198,45 @@ describe("okf init --skip", () => {
 
       expect(repo.read("package.json")).toBe(text);
       expect(isWritten("AGENTS.md")).toBe(false);
+      expect(readGitConfig({ key: "merge.okf.name", repo })).toBeUndefined();
+    }
+  );
+
+  test.each([
+    {
+      description: "an okf.skip that names an unknown part",
+      files: {
+        "package.json":
+          '{ "okf": { "bundles": ["docs/decisions"], "skip": ["bogus"] } }\n',
+      },
+      reason: "agent-block, merge-driver, skills",
+    },
+    {
+      description: "settings in both files",
+      files: {
+        "okf.config.json": '{ "bundles": ["docs/decisions"] }\n',
+        "package.json": '{ "okf": { "bundles": ["docs/decisions"] } }\n',
+      },
+      reason: "Both okf.config.json and the `okf` key of package.json",
+    },
+  ])(
+    "says why but passes an install on $description, leaving the git config alone",
+    async ({ files, reason }) => {
+      // Given - a config the install can't read
+      for (const [filePath, text] of Object.entries(files)) {
+        repo.write(filePath, text);
+      }
+
+      // When - running it as an install does
+      const code = await runInit(["--git-config-only"]);
+
+      // Then - why, and how to retry, but a pass, with nothing set
+      expect(code).toBe(EXIT_CODES.ok);
+
+      expect(errors).toStrictEqual([expect.stringContaining(reason)]);
+
+      expect(errors[0]?.endsWith(LEFT_ALONE)).toBe(true);
+
       expect(readGitConfig({ key: "merge.okf.name", repo })).toBeUndefined();
     }
   );
@@ -292,11 +338,11 @@ describe("okf init --skip", () => {
 
     // Then - each file okf init wrote is named and kept, the other isn't
     const left = [
-      "[okf] AGENTS.md still holds the okf block, which okf init no longer refreshes; delete the okf block, or take agent-block out of `okf.skip`.",
-      "[okf] .gitattributes still holds the okf lines, which okf init no longer refreshes; delete the okf lines, or take merge-driver out of `okf.skip`.",
+      "[okf] AGENTS.md still holds the okf block, which okf init no longer refreshes; delete the okf block, or take agent-block out of `okf.skip` in package.json.",
+      "[okf] .gitattributes still holds the okf lines, which okf init no longer refreshes; delete the okf lines, or take merge-driver out of `okf.skip` in package.json.",
       ...["okf-architecture", "okf-record"].map(
         (name) =>
-          `[okf] ${skillFilePath(name)} still holds the okf skill, which okf init no longer refreshes; delete the okf skill, or take skills out of \`okf.skip\`.`
+          `[okf] ${skillFilePath(name)} still holds the okf skill, which okf init no longer refreshes; delete the okf skill, or take skills out of \`okf.skip\` in package.json.`
       ),
     ];
 
@@ -366,7 +412,7 @@ describe("okf init --git-config-only with merge-driver skipped", () => {
     expect(errors).toStrictEqual([]);
 
     expect(infos).toStrictEqual([
-      "[okf] Left this clone's git config alone, since `okf.skip` names merge-driver.",
+      "[okf] Left this clone's git config alone, since `okf.skip` in package.json names merge-driver.",
     ]);
 
     expect(readGitConfig({ key: "merge.okf.driver", repo })).toBeUndefined();

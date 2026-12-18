@@ -68,7 +68,7 @@ export function checkRequested(params: {
     if (choices.blocked.includes(path)) {
       return {
         isOk: false,
-        reason: `${path} can't merge as a draft, since this repo blocks drafts with \`okf.drafts: block\`; verify it instead.`,
+        reason: `${path} can't merge as a draft, since this repo blocks drafts with \`drafts: block\` in its okf config; verify it instead.`,
       };
     }
 

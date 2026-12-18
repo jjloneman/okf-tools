@@ -108,8 +108,8 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - No fix can choose a tag, so a repo that adopts it retags the records it reports by hand, or with the okf-record skill's tag audit, which takes only the records outside the count, not one whose only fault is a tag that isn't kebab-case.
   - A record with no tags gets two findings, `tags-required`'s and `tags-count`'s, since a repo can turn either on alone. **Rejected:** hiding one while the other is on, which would make a rule's findings depend on another rule's setting.
   - **This repo turns the three rules on by name, on top of `recommended`, until a release has the preset** ([#500]). Its sign-off and dashboard workflows run the latest release from npm, and 0.8.0 refuses a preset it doesn't know but takes the three names, tried on 2026-12-17.
-- **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in the `okf` block of `package.json`.
-  - **Rejected:** a key per rule at the top of the `okf` block, such as `okf.tagVocabulary`. The block would grow a key for every rule, and nothing would group them.
+- **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in `okf.rules` in the okf config, `okf.config.json` or the `okf` key of `package.json` (see [Where okf-tools reads its settings](config-file.md)).
+  - **Rejected:** a key per rule at the top of the okf config, such as `okf.tagVocabulary`. The config would grow a key for every rule, and nothing would group them.
   - **Rejected:** an object per rule, `{ "level": "warn", "max": 10 }`. ESLint's pair is the shape users already know, and a level alone stays a string.
 - **A name, level or option `okf check` doesn't know refuses the config**[^house-rules-config], so a typo can't silently leave a rule off.
   - Since [#245], the rules' names are listed once, as `HOUSE_RULE_NAMES` in `src/house-rules-config.ts`[^house-rules-config], which the rules' table is keyed by, so reading `okf.rules` never loads the rules themselves.
@@ -164,7 +164,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - Each issue is reported once, on the line of its first mention, since one Links line clears them all.
 - **`okf check --fix` links an unlinked issue reference-style, as `[#N]` with its definition at the end of the record**, since #211 (see [What okf check --fix fixes, and how it writes](fixes.md)); it adds no `## Links` line, which needs a description of what the issue settled, which only the record's author can write.
   - **Rejected:** adding `- [#N](url)` with no description. It would pass the rule with a line that says nothing, in a section another tool doesn't own.
-- **The vocabulary is `tags-vocabulary`'s own option**, a list in `package.json`.
+- **The vocabulary is `tags-vocabulary`'s own option**, a list in the okf config.
   - **Rejected:** reading it from the tag index in `index.md`. `okf index` adds every tag a record carries there, so it would never refuse one.
 - **The index rules judge an index against what `okf index` would write**, so running it clears them all.
   - Both find a record's index by the same rule, `src/index-nearest.ts`[^index-nearest]: the nearest `index.md` the bundle holds, so an index git ignores or `okf.exclude` leaves out is never the one a finding asks for ([#256]).
@@ -256,7 +256,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 
 [^issue-links]: `src/issue-links.ts`, the `issue-links` rule and its fix.
 
-[^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
+[^config]: `src/config.ts`, which reads the okf config, from `okf.config.json` or the `okf` key of `package.json`.
 
 [^markdown-lines]: `src/markdown-lines.ts`, a body's lines with code and HTML masked.
 

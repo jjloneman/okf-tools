@@ -511,7 +511,7 @@ describe("runNew", () => {
     expect(code).toBe(EXIT_CODES.failure);
 
     expect(errors).toStrictEqual([
-      "docs/decisions/templates/new.md is excluded by `okf.exclude`.",
+      "docs/decisions/templates/new.md is excluded by `exclude` in the okf config.",
     ]);
 
     expect(
@@ -628,7 +628,7 @@ describe("runNew", () => {
       expect(code).toBe(EXIT_CODES.failure);
 
       expect(errors).toStrictEqual([
-        "docs/decisions/Templates/new.md is excluded by `okf.exclude`.",
+        "docs/decisions/Templates/new.md is excluded by `exclude` in the okf config.",
       ]);
 
       expect(

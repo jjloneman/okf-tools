@@ -15,8 +15,8 @@ on:
       bundles:
         default: ""
         description: >-
-          Bundle directories to check, one per line; empty reads `okf.bundles`
-          from package.json.
+          Bundle directories to check, one per line; empty reads `bundles`
+          from the okf config, okf.config.json or package.json's `okf` key.
         required: false
         type: string
       changed:
@@ -44,8 +44,8 @@ on:
           On a pull request from the same repo, keep one comment on its
           conversation listing its drafts and how to verify them, and post
           the `⏳ OKF drafts` commit status on the head, `failure` while a draft
-          waits, to require in a ruleset. When the default branch's
-          `okf.signers` names anyone, the comment gives `/okf verify` and
+          waits, to require in a ruleset. When `signers` in the default
+          branch's okf config names anyone, the comment gives `/okf verify` and
           `/okf leave-draft` to post, which okf-sign-off.yml's `commands:
           true` answers, verifying only what this comment's hidden lines
           show.
