@@ -16,6 +16,7 @@ import type { Output } from "./output.ts";
 
 import { describeBadActor, isActor, normalizeActor } from "./actor.ts";
 import { readConfigFilesToWrite } from "./config-files.ts";
+import { writeSettings } from "./config-write.ts";
 import {
   describeNoBundles,
   readOkfConfig,
@@ -25,15 +26,12 @@ import { readWorkingPaths } from "./git-paths.ts";
 import { toPathKey } from "./git.ts";
 import { INDEX_FILE } from "./index-links.ts";
 import { listHeldIndexes } from "./index-nearest.ts";
-import { writeJsonMember } from "./json-member.ts";
-import { isPlainObject } from "./json.ts";
 import {
   chooseConfigFile,
   CONFIG_FILE,
   type ConfigFiles,
   type ConfigSource,
   describeSetting,
-  PACKAGE_JSON,
   SCHEMA_KEY,
 } from "./okf-block.ts";
 import { readReleaseStamp, type ReleaseStamp } from "./release-stamp.ts";
@@ -276,51 +274,12 @@ function writeConfig(params: {
   readStamp: () => Outcome<ReleaseStamp>;
 }): Outcome<Omit<PlannedConfig, "bundleDirs">> {
   const { changes, current, files, readStamp } = params;
-  const { configFile, packageJson } = files;
-  const changed = Object.entries(changes).filter(
-    ([key, value]) => JSON.stringify(value) !== JSON.stringify(current[key])
-  );
+  const existing = writeSettings({ changes, current, files });
 
-  if (configFile.kind === "text") {
-    return {
-      isOk: true,
-      value: {
-        filePath: CONFIG_FILE,
-        isNew: false,
-        text:
-          changed.length === 0
-            ? undefined
-            : changed.reduce(
-                (text, [key, value]) => writeJsonMember({ key, text, value }),
-                configFile.text
-              ),
-      },
-    };
-  }
-
-  if (packageJson.kind === "text") {
-    if (!isPlainObject(JSON.parse(packageJson.text))) {
-      return {
-        isOk: false,
-        reason: `${PACKAGE_JSON} must hold a JSON object.`,
-      };
-    }
-
-    return {
-      isOk: true,
-      value: {
-        filePath: PACKAGE_JSON,
-        isNew: false,
-        text:
-          changed.length === 0
-            ? undefined
-            : writeJsonMember({
-                key: "okf",
-                text: packageJson.text,
-                value: { ...current, ...changes },
-              }),
-      },
-    };
+  if (existing !== undefined) {
+    return existing.isOk
+      ? { isOk: true, value: { ...existing.value, isNew: false } }
+      : existing;
   }
 
   const schemaUrl = describeSchemaUrl(readStamp());
