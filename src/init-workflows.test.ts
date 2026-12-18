@@ -458,7 +458,7 @@ describe("readCallerTargets", () => {
         // Then - a refusal naming the link
         expect(targets).toStrictEqual({
           isOk: false,
-          reason: `${filePath} leads through a symlink to ${target}, outside the repo; okf init writes only inside it.`,
+          reason: `${filePath} leads through a symlink to ${target}, outside the repo; okf writes only inside it.`,
         });
       } finally {
         rmSync(path.dirname(target), { force: true, recursive: true });
@@ -545,7 +545,7 @@ describe("readCallerTargets", () => {
       // Then - a refusal naming the link
       expect(targets).toStrictEqual({
         isOk: false,
-        reason: `${CHECK_PATH} leads through a symlink to ${target}, outside the repo; okf init writes only inside it.`,
+        reason: `${CHECK_PATH} leads through a symlink to ${target}, outside the repo; okf writes only inside it.`,
       });
     } finally {
       rmSync(path.dirname(target), { force: true, recursive: true });

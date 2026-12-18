@@ -53,6 +53,7 @@ export type ParsedCommand =
 /** The commands `okf` runs, by the name its first argument gives. */
 export const OKF_COMMANDS = [
   "check",
+  "config",
   "dashboard",
   "deprecate",
   "diff",
@@ -85,6 +86,8 @@ commands:
   check   report problems in the bundles against OKF's spec rules,
           and whether each sign-off still holds, writing nothing
           unless --fix
+  config  list the okf config, or set or remove an actor's display
+          name in it
   dashboard
           keep one GitHub issue listing every record that needs
           verifying, in GitHub Actions

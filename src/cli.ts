@@ -76,8 +76,8 @@ type DispatchParams = {
 
 /**
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
- * `okf check`, `okf dashboard`, `okf deprecate`, `okf diff`, `okf guide`,
- * `okf hook`, `okf index`, `okf init`, `okf leave-draft`,
+ * `okf check`, `okf config`, `okf dashboard`, `okf deprecate`, `okf diff`,
+ * `okf guide`, `okf hook`, `okf index`, `okf init`, `okf leave-draft`,
  * `okf merge-driver`, `okf migrate`,
  * `okf mv`, `okf new`, `okf review-comments`, `okf sign-off`, `okf spec`,
  * `okf status`, `okf tags`, `okf touch`, or `okf verify`; `okf --version`
@@ -243,6 +243,12 @@ async function dispatch(params: DispatchParams): Promise<ExitCode> {
     const { runMergeDriverCommand } = await import("./cli/merge-driver.ts");
 
     return runMergeDriverCommand({ args: parsed.args, output });
+  }
+
+  if (parsed.kind === "config") {
+    const { runConfigCommand } = await import("./cli/config.ts");
+
+    return runConfigCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "leave-draft") {

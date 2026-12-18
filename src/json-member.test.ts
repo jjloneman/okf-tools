@@ -199,6 +199,16 @@ describe("writeJsonMember", () => {
     );
   });
 
+  test("writes an empty object as {}", () => {
+    // Given - an indented file
+    const text = '{\n  "displayNames": { "human:a": "A" }\n}\n';
+
+    // When/Then - the member emptied, on one line
+    expect(writeJsonMember({ key: "displayNames", text, value: {} })).toBe(
+      '{\n  "displayNames": {}\n}\n'
+    );
+  });
+
   test("replaces the last okf member, as JSON.parse reads it", () => {
     // Given - two okf members
     const text = '{"okf":{},"okf":{"bundles":[]}}';

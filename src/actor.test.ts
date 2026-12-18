@@ -5,6 +5,7 @@ import { inPackageJson } from "#test/config-files";
 
 import {
   describeBadActor,
+  escapeUnwritable,
   hasUnwritableCharacter,
   isActor,
   isSameActor,
@@ -106,6 +107,15 @@ describe("isActor", () => {
   ])("refuses $description", ({ actor }) => {
     // When/Then - not an actor
     expect(isActor(actor)).toBe(false);
+  });
+});
+
+describe("escapeUnwritable", () => {
+  test("escapes what can't reach a terminal, keeping the rest", () => {
+    // Given/When/Then - a C1 control, a bidi override and a line separator
+    expect(escapeUnwritable('{"a\u009b":"b\u202e\u2028é"}')).toBe(
+      String.raw`{"a\u009b":"b\u202e\u2028é"}`
+    );
   });
 });
 
