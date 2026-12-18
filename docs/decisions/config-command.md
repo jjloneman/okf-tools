@@ -27,7 +27,7 @@ sources:
     resource: ../../src/options/config.ts
     title: src/options/config.ts, the command's subcommands, flags and usage
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:36:37Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:58:51Z" }
 ---
 
 # How okf config lists and edits the config
