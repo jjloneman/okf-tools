@@ -65,6 +65,7 @@ export const OKF_COMMANDS = [
   "leave-draft",
   "merge-driver",
   "migrate",
+  "migrate-names",
   "mv",
   "new",
   "review-comments",
@@ -114,6 +115,10 @@ commands:
           is its sign-off stamps, setting it back to draft
   migrate move bundles from OKF v0.1 or v0.2 to v0.3, rewriting the paths
           whose meaning changes; a dry run unless --write
+  migrate-names
+          move each signer's name out of their actor, \`human:<id> (<name>)\`,
+          into \`x-okf-display-name\` and \`displayNames\`; a dry run unless
+          --write
   mv      move a record, rewriting every link to it and its index line
   new     write a new draft record's frontmatter, stamped from the clock,
           and its index line

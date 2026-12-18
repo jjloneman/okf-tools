@@ -78,7 +78,7 @@ type DispatchParams = {
  * Run `okf` or `okf-verify`: read the arguments, then dispatch to a command:
  * `okf check`, `okf config`, `okf dashboard`, `okf deprecate`, `okf diff`,
  * `okf guide`, `okf hook`, `okf index`, `okf init`, `okf leave-draft`,
- * `okf merge-driver`, `okf migrate`,
+ * `okf merge-driver`, `okf migrate`, `okf migrate-names`,
  * `okf mv`, `okf new`, `okf review-comments`, `okf sign-off`, `okf spec`,
  * `okf status`, `okf tags`, `okf touch`, or `okf verify`; `okf --version`
  * prints the installed version.
@@ -231,6 +231,12 @@ async function dispatch(params: DispatchParams): Promise<ExitCode> {
     const { runMigrateCommand } = await import("./cli/migrate.ts");
 
     return runMigrateCommand({ args: parsed.args, cwd, output });
+  }
+
+  if (parsed.kind === "migrate-names") {
+    const { runMigrateNamesCommand } = await import("./cli/migrate-names.ts");
+
+    return runMigrateNamesCommand({ args: parsed.args, cwd, output });
   }
 
   if (parsed.kind === "hook") {
