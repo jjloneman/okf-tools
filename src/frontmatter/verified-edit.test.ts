@@ -27,6 +27,12 @@ const GENERATED_BLOCK = [
 /** The event a sign-off appends: `VERIFIED_BY` at `SIGNED_AT`. */
 const NEW_EVENT = `{ by: "${VERIFIED_BY}", at: "${SIGNED_AT}" }`;
 
+/** The same event as a `-` list item laid out as a block mapping. */
+const NEW_BLOCK_ITEM = [
+  `  - by: "${VERIFIED_BY}"`,
+  `    at: "${SIGNED_AT}"`,
+] as const;
+
 /** How a renewed `at` is written: `SIGNED_AT`, double-quoted. */
 const RENEWED_AT = `"${SIGNED_AT}"`;
 
@@ -292,7 +298,7 @@ describe("verifyRecord's new event", () => {
           "status: stable",
           ...generated,
           ...(isList
-            ? ["verified:", `  - ${NEW_EVENT}`]
+            ? ["verified:", ...NEW_BLOCK_ITEM]
             : [`verified: ${NEW_EVENT}`]),
         ]),
       });
@@ -318,7 +324,7 @@ describe("verifyRecord's new event", () => {
           GENERATED_LINE,
           "verified: # theirs",
           `  - { by: human:someone, at: ${EARLY_AT} }`,
-          `  - ${NEW_EVENT}`,
+          ...(style === "block" ? NEW_BLOCK_ITEM : [`  - ${NEW_EVENT}`]),
         ]),
       });
     }
@@ -350,7 +356,7 @@ describe("verifyRecord's new event", () => {
         "    # checked the sources",
         `    at: ${EARLY_AT}`,
         "    x-okf-note: kept",
-        `  - ${NEW_EVENT}`,
+        ...NEW_BLOCK_ITEM,
         "title: T",
       ]),
     });
@@ -376,7 +382,7 @@ describe("verifyRecord's new event", () => {
         "verified:",
         `  - by: ${VERIFIED_BY}`,
         `    at: ${EARLY_AT}`,
-        `  - ${NEW_EVENT}`,
+        ...NEW_BLOCK_ITEM,
       ]),
     });
   });

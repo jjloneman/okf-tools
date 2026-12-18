@@ -248,10 +248,11 @@ describe("revokeRecord", () => {
       verifiedBy: VERIFIED_BY,
     },
     {
-      description: "a verified list spread over several lines",
+      description:
+        "a verified list over several lines, the signer's item sharing a line",
       expected: {
         kind: "unsupportedLayout",
-        reason: `\`verified\` spans several lines${HAND_EDIT_HINT}`,
+        reason: `a \`verified\` item shares its line with another${HAND_EDIT_HINT}`,
       },
       lines: [`verified: [ { by: ${VERIFIED_BY} },`, "  { by: human:a } ]"],
       verifiedBy: VERIFIED_BY,

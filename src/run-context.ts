@@ -2,10 +2,18 @@ import type { EntryStyle } from "./frontmatter/types.ts";
 import type { Output } from "./output.ts";
 
 /**
- * What a command that only reads the bundles needs, with no one's sign-off:
- * `okf index` and `okf tags`.
+ * What a command needs that works with no one's sign-off, such as
+ * `okf index`, `okf tags` or `okf new`.
  */
-export type BundleContext = Pick<
+export type BundleContext = {
+  /**
+   * How a new `generated` is laid out, from `okf.style`, for the commands
+   * that write one; `match` when not given.
+   *
+   * @example "match"
+   */
+  style?: EntryStyle | undefined;
+} & Pick<
   RunContext,
   "bundleDirs" | "cwd" | "excludeGlobs" | "output" | "repoRoot"
 >;
@@ -65,7 +73,8 @@ export type RunContext = {
   staleIn: string | undefined;
 
   /**
-   * How a new `verified` entry is laid out.
+   * How a new `verified` event, or a new `generated`, is laid out, from
+   * `okf.style`.
    *
    * @example "match"
    */

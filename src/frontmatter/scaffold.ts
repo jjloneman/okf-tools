@@ -9,9 +9,17 @@
 
 import { Document, parse, Scalar } from "yaml";
 
-import { createEntry, toQuoted } from "./meaning.ts";
+import { normalizeActor } from "../actor.ts";
+import { writeGeneratedField } from "./generated-fields.ts";
+import { toQuoted } from "./meaning.ts";
+import { LF } from "./position.ts";
 import { FRONTMATTER_KEYS } from "./shared.ts";
-import { RECORD_STATUSES, type Timestamp } from "./types.ts";
+import {
+  ENTRY_STYLES,
+  type EntryStyle,
+  RECORD_STATUSES,
+  type Timestamp,
+} from "./types.ts";
 
 /** What `scaffoldRecord` writes into a new record's frontmatter. */
 export type ScaffoldRecordParams = {
@@ -35,6 +43,13 @@ export type ScaffoldRecordParams = {
    * @example "Every export returns a fallback instead of throwing."
    */
   description: string | undefined;
+
+  /**
+   * How `generated` is laid out, as `okf.style` asks; `match` when not given.
+   *
+   * @example "match"
+   */
+  style?: EntryStyle | undefined;
 
   /**
    * Its tags, written as a block list in the order given; none leaves `tags`
@@ -61,8 +76,9 @@ export type ScaffoldRecordParams = {
 
 /**
  * Write a new record: a frontmatter block of `type`, then `title`,
- * `description`, and `tags` when given, then `status: draft` and an inline
- * `generated` entry, with no body.
+ * `description`, and `tags` when given, then `status: draft` and a
+ * `generated` entry, one line or a block mapping as `style` asks, with no
+ * body.
  *
  * - `title` and `description` are always quoted, as the `text-quoted` house
  *   rule asks, so they read as written whatever they hold (§4).
@@ -71,7 +87,7 @@ export type ScaffoldRecordParams = {
  *   back as the text given.
  */
 export function scaffoldRecord(params: ScaffoldRecordParams): string {
-  const { at, by, description, tags, title, type } = params;
+  const { at, by, description, style, tags, title, type } = params;
   const doc = new Document({
     [FRONTMATTER_KEYS.type]: toScalar(type),
     ...(title === undefined
@@ -86,9 +102,15 @@ export function scaffoldRecord(params: ScaffoldRecordParams): string {
     [FRONTMATTER_KEYS.status]: RECORD_STATUSES.draft,
   });
 
-  doc.set(FRONTMATTER_KEYS.generated, createEntry({ at, verifiedBy: by }));
+  const generated = writeGeneratedField({
+    at,
+    by: normalizeActor(by),
+    indent: "",
+    lineBreak: LF,
+    style: style ?? ENTRY_STYLES.match,
+  });
 
-  return `---\n${doc.toString({ lineWidth: 0 })}---\n`;
+  return `---\n${doc.toString({ lineWidth: 0 })}${generated}\n---\n`;
 }
 
 /**

@@ -18,7 +18,7 @@
  */
 
 import { isDeepStrictEqual } from "node:util";
-import { isMap, isScalar, stringify, type YAMLMap } from "yaml";
+import { isMap, isScalar } from "yaml";
 
 import type { RecordVerification } from "./edit.ts";
 
@@ -30,7 +30,13 @@ import {
 import { DRAFT_LINE, planDraftStatus } from "./draft-status.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { removeField, writeFields } from "./fields.ts";
-import { createEntry, findAmbiguity, writeQuoted } from "./meaning.ts";
+import {
+  planGeneratedFields,
+  planOverNull,
+  type TouchPlan,
+  writeGeneratedField,
+} from "./generated-fields.ts";
+import { findAmbiguity } from "./meaning.ts";
 import { findLineEnd, readIndent, readLineBreak } from "./position.ts";
 import { refuseLayout } from "./refuse.ts";
 import {
@@ -41,17 +47,17 @@ import {
   FRONTMATTER_KEYS,
   isPlaced,
   parseFrontmatter,
-  type Placed,
   readNodeEnd,
 } from "./shared.ts";
-import {
-  applyEdits,
-  type TextEdit,
-  writeOverEmpty,
-  writeScalar,
-} from "./text-edit.ts";
+import { applyEdits } from "./text-edit.ts";
 import { isWritableTimestamp } from "./timestamps.ts";
-import { RECORD_STATUSES, REFUSAL_KINDS, type Timestamp } from "./types.ts";
+import {
+  ENTRY_STYLES,
+  type EntryStyle,
+  RECORD_STATUSES,
+  REFUSAL_KINDS,
+  type Timestamp,
+} from "./types.ts";
 import { isEmptyScalar } from "./values.ts";
 
 /** What `touchRecord` needs: the record, who edited it, when, and why. */
@@ -89,52 +95,22 @@ export type TouchRecordParams = {
   shouldDraft: boolean;
 
   /**
+   * How a new `generated` is laid out, as `okf.style` asks; `match` when not
+   * given, as the merge driver, which reads no config, leaves it.
+   *
+   * - An existing `generated` keeps its layout, whatever the style.
+   *
+   * @example "match"
+   */
+  style?: EntryStyle | undefined;
+
+  /**
    * The record's text, frontmatter included.
    *
    * @example `"---\ntype: Decision\ngenerated: { by: a/1, at: 2026-01-01T00:00:00Z }\n---\n"`
    */
   text: string;
 };
-
-/** The edits that re-stamp a record, or why they can't be made. */
-type TouchPlan =
-  | {
-      /**
-       * The edits to make, none overlapping another.
-       *
-       * @example `[{ end: 13, start: 8, text: "draft" }]`
-       */
-      edits: TextEdit[];
-
-      /**
-       * Whether the record is set back to `status: draft`.
-       *
-       * @example true
-       */
-      isDrafted: boolean;
-
-      /**
-       * Whether the edits can be made; `true` here.
-       *
-       * @example true
-       */
-      isOk: true;
-    }
-  | {
-      /**
-       * Whether the edits can be made; `false` here.
-       *
-       * @example false
-       */
-      isOk: false;
-
-      /**
-       * Why not.
-       *
-       * @example "`generated` isn't a mapping"
-       */
-      reason: string;
-    };
 
 /**
  * Re-stamp a record's `generated`: `by` becomes `by`, and `at` becomes `at`,
@@ -143,6 +119,10 @@ type TouchPlan =
  *
  * - Both are written double-quoted, `by` composed (NFC), as `createEntry`
  *   writes a sign-off, whatever quotes they had.
+ *
+ * - A `generated` that exists keeps its layout; a new one, or one written
+ *   over a null, is one line or a block mapping as `style` asks (see
+ *   `generated-fields.ts`).
  *
  * - With `shouldDraft`, a `stable` status becomes `draft`, and a record with
  *   none gains it, as `planDraftStatus` plans; any other status is left as
@@ -228,7 +208,15 @@ export function touchRecord(params: TouchRecordParams): RecordVerification {
     return refuseLayout({ problem: ambiguity });
   }
 
-  const plan = planTouch({ at, by, doc, lineBreak, shouldDraft, text });
+  const plan = planTouch({
+    at,
+    by,
+    doc,
+    lineBreak,
+    shouldDraft,
+    style: params.style ?? ENTRY_STYLES.match,
+    text,
+  });
 
   if (!plan.isOk) {
     return refuseLayout({ problem: plan.reason });
@@ -269,62 +257,6 @@ export function touchRecord(params: TouchRecordParams): RecordVerification {
         fields: [{ key: FRONTMATTER_KEYS.restampReason, value: reason }],
         text: removed.text,
       });
-}
-
-/**
- * Plan the edits that add `by` and `at` to a `generated` mapping lacking
- * them: after its last item when it's inline, or on lines of their own when
- * it's a block.
- */
-function addFields(params: {
-  /** The `key: value` items to add. @example ["at: 2026-11-25T21:24:51Z"] */
-  fields: readonly string[];
-
-  /** The `generated` mapping to add them to. @example `new YAMLMap()` */
-  map: Placed<YAMLMap>;
-
-  /** The frontmatter, without its fences. @example `"type: Decision\n"` */
-  text: string;
-}): TextEdit {
-  const { fields, map, text } = params;
-
-  if (map.flow === true) {
-    if (map.items.length === 0) {
-      const [open, close] = map.range;
-      const inside = text.slice(open + 1, close - 1);
-      const joined = fields.join(", ");
-
-      // Spaces inside `{ }` are kept on both sides of the fields.
-      return {
-        end: close - 1,
-        start: open + 1,
-        text: inside === "" ? joined : ` ${joined} `,
-      };
-    }
-
-    const insertAt = Math.max(
-      ...map.items.flatMap(({ key, value }) => [
-        readNodeEnd(key),
-        readNodeEnd(value),
-      ])
-    );
-
-    return {
-      end: insertAt,
-      start: insertAt,
-      text: fields.map((field) => `, ${field}`).join(""),
-    };
-  }
-
-  const insertAt = findLineEnd({ index: readNodeEnd(map), text });
-  const lineBreak = readLineBreak({ index: insertAt, text });
-  const indent = readIndent({ index: map.range[0], text });
-
-  return {
-    end: insertAt,
-    start: insertAt,
-    text: fields.map((field) => `${lineBreak}${indent}${field}`).join(""),
-  };
 }
 
 /**
@@ -385,54 +317,6 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Plan the edits that write `by` and `at` into the `generated` mapping that
- * holds them, renewing each that's a single value and adding each missing.
- */
-function planGeneratedFields(params: {
-  /** The time to write as `generated.at`. @example "2026-11-25T21:24:51Z" */
-  at: Timestamp;
-
-  /** Who edited the record, to write as `generated.by`. @example "human:jj" */
-  by: string;
-
-  /** The `generated` mapping to write into. @example `new YAMLMap()` */
-  map: Placed<YAMLMap>;
-
-  /** The frontmatter, without its fences. @example `"type: Decision\n"` */
-  text: string;
-}): TouchPlan {
-  const { map, text } = params;
-  const edits: TextEdit[] = [];
-  const missing: string[] = [];
-
-  for (const key of [ENTRY_KEYS.by, ENTRY_KEYS.at]) {
-    const value = params[key];
-    const pair = findPair({ key, map });
-
-    if (pair === undefined) {
-      missing.push(`${key}: ${writeQuoted(value)}`);
-
-      continue;
-    }
-
-    if (!isScalar(pair.value) || !isPlaced(pair.value)) {
-      return {
-        isOk: false,
-        reason: `\`generated.${key}\` isn't a single value`,
-      };
-    }
-
-    edits.push(writeScalar({ isQuoted: true, node: pair.value, text, value }));
-  }
-
-  if (missing.length > 0) {
-    edits.push(addFields({ fields: missing, map, text }));
-  }
-
-  return { edits, isDrafted: false, isOk: true };
-}
-
 /** Plan every edit: the status, when asked, and `generated`. */
 function planTouch(params: {
   /** The time to write as `generated.at`. @example "2026-11-25T21:24:51Z" */
@@ -454,14 +338,13 @@ function planTouch(params: {
   /** Whether to set a `stable` record back to `draft`. @example true */
   shouldDraft: boolean;
 
+  /** How a new `generated` is laid out. @example "match" */
+  style: EntryStyle;
+
   /** The frontmatter, without its fences. @example `"type: Decision\n"` */
   text: string;
 }): TouchPlan {
-  const { at, by, doc, shouldDraft, text } = params;
-  const field = `${FRONTMATTER_KEYS.generated}: ${stringify(
-    createEntry({ at, verifiedBy: by }),
-    { lineWidth: 0 }
-  ).trimEnd()}`;
+  const { at, by, doc, shouldDraft, style, text } = params;
   const map = doc.contents;
 
   // Frontmatter of only comments, or nothing, parses to no mapping, so the
@@ -474,6 +357,7 @@ function planTouch(params: {
             index: findLineEnd({ index: text.length, text }),
             text,
           });
+    const field = writeGeneratedField({ at, by, indent: "", lineBreak, style });
 
     return {
       edits: [
@@ -529,7 +413,13 @@ function planTouch(params: {
         {
           end: insertAt,
           start: insertAt,
-          text: `${lineBreak}${indent}${field}`,
+          text: `${lineBreak}${indent}${writeGeneratedField({
+            at,
+            by,
+            indent,
+            lineBreak,
+            style,
+          })}`,
         },
         ...statusEdits,
       ],
@@ -542,10 +432,13 @@ function planTouch(params: {
     return {
       edits: [
         ...statusEdits,
-        writeOverEmpty({
+        ...planOverNull({
+          at,
+          by,
+          keyStart: generatedPair.key.range[0],
           node: generated,
+          style,
           text,
-          value: field.slice(`${FRONTMATTER_KEYS.generated}: `.length),
         }),
       ],
       isDrafted,

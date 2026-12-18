@@ -10,16 +10,18 @@
  *   sign-off redone later, as `uncommitted-sign-offs.ts` redoes one, makes
  *   the same choice.
  *
- * - A new event is one line, `{ by: "…", at: "…" }`, both values
- *   double-quoted, so every YAML reader reads it back as written.
+ * - A new event is `by`, then `at`, both values double-quoted, so every YAML
+ *   reader reads it back as written; it's one line, `{ by: "…", at: "…" }`,
+ *   or a block mapping, as `okf.style` and `event-layout.ts` decide.
  */
 
-import { isMap, stringify } from "yaml";
-
 import type { EditableLayout, Entry } from "./layout-types.ts";
+import type { EntryStyle, Timestamp, VerifyRecordParams } from "./types.ts";
 
+import { normalizeActor } from "../actor.ts";
+import { type NewEvent, readEventLayout } from "./event-layout.ts";
 import { readEntries } from "./layout.ts";
-import { createEntry, writeQuoted } from "./meaning.ts";
+import { writeQuoted } from "./meaning.ts";
 import { findLineEnd, readIndent, readLineBreak } from "./position.ts";
 import {
   ENTRY_KEYS,
@@ -35,14 +37,8 @@ import {
 import { type TextEdit, writeScalar } from "./text-edit.ts";
 import { readTime } from "./timestamps.ts";
 import { readTrustTimes } from "./trust-times.ts";
-import {
-  ENTRY_STYLES,
-  type EntryStyle,
-  type Timestamp,
-  type VerifyRecordParams,
-} from "./types.ts";
 import { readTimestamp } from "./values.ts";
-import { planAppend } from "./verified-append.ts";
+import { isFirstEventListed, planAppend } from "./verified-append.ts";
 
 /**
  * How an `at` with milliseconds is written: RFC 3339 in UTC, as luxon's
@@ -81,7 +77,7 @@ export type PlanVerifiedEditParams = {
   lineBreak: string;
 
   /**
-   * Where a first event goes, as `okf.style` asks.
+   * How a new event is laid out, as `okf.style` asks.
    *
    * @example "match"
    */
@@ -157,9 +153,11 @@ type RenewParams = {
  * - `isCurrent` says whether the new `at` is current, for `verifyRecord` to
  *   refuse one that never would be.
  *
- * - A first event goes bare, `verified: { … }`, or in a `-` list, as
- *   `okf.style` says (see `isListAsked`); a bare mapping, flow or block,
- *   becomes a list when an event is added.
+ * - The event's layout comes from `okf.style` and the record, as
+ *   `readEventLayout` reads it; a first event goes in a `-` list when it's a
+ *   block mapping, and bare, `verified: { … }`, otherwise (see
+ *   `isFirstEventListed`); a bare mapping, flow or block, becomes a list
+ *   when an event is added.
  *
  * - The `at` is written with milliseconds when, as given, it falls in the
  *   same second as a later `generated.at`, such as another producer's
@@ -171,8 +169,24 @@ export function planVerifiedEdit(
   const { doc, layout, style, text, verifiedBy } = params;
   const { generatedAt } = readTrustTimes(doc);
   const at = readSignOffTime({ at: params.at, generatedAt });
-  const isList = isListAsked({ layout, style });
-  const ownEntries = readEntries(layout.verified).filter(
+  const entries = readEntries(layout.verified);
+  const event: NewEvent = {
+    fields: [
+      [ENTRY_KEYS.by, writeQuoted(normalizeActor(verifiedBy))],
+      [ENTRY_KEYS.at, writeQuoted(at)],
+    ],
+    layout: readEventLayout({
+      events: entries.map(({ node }) => node),
+      generated:
+        layout.map === undefined
+          ? undefined
+          : findPair({ key: FRONTMATTER_KEYS.generated, map: layout.map })
+              ?.value,
+      style,
+    }),
+  };
+  const isList = isFirstEventListed({ event, layout, text });
+  const ownEntries = entries.filter(
     ({ by }) => by !== undefined && isSignersBy({ by, verifiedBy })
   );
   const ownEntry =
@@ -193,9 +207,6 @@ export function planVerifiedEdit(
     };
   }
 
-  const event = stringify(createEntry({ at, verifiedBy }), {
-    lineWidth: 0,
-  }).trimEnd();
   return {
     at,
     edits: planAppend({ ...params, event, isList }),
@@ -231,37 +242,6 @@ function addTimestamp(params: RenewParams): TextEdit {
     start: insertAt,
     text: `${lineBreak}${indent}${field}`,
   };
-}
-
-/**
- * Whether a first event goes in a `-` list: `block` asks for one, and
- * `match` does when `generated` is written as a block mapping; `inline`
- * writes it bare.
- */
-function isListAsked(params: {
-  /**
-   * The frontmatter's `status` and `verified`, checked editable.
-   *
-   * @example `readEditableLayout({ doc, text }).layout`
-   */
-  layout: EditableLayout;
-
-  /** The style asked for. @example "match" */
-  style: EntryStyle;
-}): boolean {
-  const { layout, style } = params;
-  const { map } = layout;
-  const generated =
-    map === undefined
-      ? undefined
-      : findPair({ key: FRONTMATTER_KEYS.generated, map })?.value;
-
-  return (
-    style === ENTRY_STYLES.block ||
-    (style === ENTRY_STYLES.match &&
-      isMap(generated) &&
-      generated.flow !== true)
-  );
 }
 
 /**

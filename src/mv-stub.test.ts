@@ -33,6 +33,7 @@ function plan(params: {
     bundleDir: "docs/decisions",
     from: MOVE_FROM,
     repoRoot: repo.root,
+    style: undefined,
     summary: { title, type },
     to,
   });

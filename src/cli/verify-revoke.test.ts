@@ -153,7 +153,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
 
     test("writes nothing when any record refuses the edit", async () => {
-      // Given - a revocable record, and one whose list spans several lines
+      // Given - a revocable record, and one whose sign-off shares its line
       repo.write(
         "docs/decisions/a.md",
         verifiedRecord({ by: "human:jjloneman", title: "A" })
@@ -164,8 +164,8 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         record([
           ...HEAD_LINES,
           "status: stable",
-          "verified: [ { by: human:jjloneman,",
-          "  at: 2026-10-02T13:30:00Z } ]",
+          "verified: [ { by: human:someone, at: 2026-10-01T13:30:00Z },",
+          "  { by: human:jjloneman, at: 2026-10-02T13:30:00Z } ]",
         ])
       );
 
@@ -183,7 +183,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect({ code, errors }).toStrictEqual({
         code: 1,
         errors: [
-          `${invocation.prefix} No files changed.\n${invocation.prefix} docs/decisions/b.md: \`verified\` spans several lines; edit the record by hand`,
+          `${invocation.prefix} No files changed.\n${invocation.prefix} docs/decisions/b.md: a \`verified\` item shares its line with another; edit the record by hand`,
         ],
       });
 
@@ -469,15 +469,15 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
     });
 
     test("commits a sign-off taken out by hand from a layout the edit refuses", async () => {
-      // Given - a committed sign-off in a list over several lines, then
+      // Given - a committed sign-off sharing its line with another, then
       // taken out by hand
       repo.write(
         "docs/decisions/b.md",
         record([
           ...HEAD_LINES,
           "status: stable",
-          "verified: [ { by: human:jjloneman,",
-          "  at: 2026-10-02T13:30:00Z } ]",
+          "verified: [ { by: human:someone, at: 2026-10-01T13:30:00Z },",
+          "  { by: human:jjloneman, at: 2026-10-02T13:30:00Z } ]",
         ])
       );
 

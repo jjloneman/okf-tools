@@ -1,6 +1,6 @@
 /*
- * Reads one version's `verified` events, and writes one on a line, for
- * `merge-verified.ts`.
+ * Reads one version's `verified` events, and writes an added one's fields,
+ * for `merge-verified.ts`.
  *
  * - An event is read as its fields, each key's text or null, and its
  *   identity: its `by`, normalized, and its `at` as an instant.
@@ -21,6 +21,7 @@ import {
 } from "yaml";
 
 import type { Outcome } from "../outcome.ts";
+import type { EventFields } from "./event-layout.ts";
 
 import { normalizeActor } from "../actor.ts";
 import { parseRecord } from "./fields.ts";
@@ -163,17 +164,15 @@ export function readSide(recordText: string): Outcome<Side> {
 }
 
 /**
- * Write an added event on one line, each value quoted as `writeQuoted`
- * picks the quotes, and a null as `~`.
+ * Write an added event's fields as YAML text, for `event-layout.ts` to lay
+ * out: a key plain where it can be, each value quoted as `writeQuoted` picks
+ * the quotes, and a null as `~`.
  */
-export function writeEvent(event: Event): string {
-  const fields = event.fields.map(([key, value]) => {
-    const name = PLAIN_KEY.test(key) ? key : writeEventText(key);
-
-    return `${name}: ${value === null ? "~" : writeEventText(value)}`;
-  });
-
-  return `{ ${fields.join(", ")} }`;
+export function writeEventFields(event: Event): EventFields {
+  return event.fields.map(([key, value]) => [
+    PLAIN_KEY.test(key) ? key : writeEventText(key),
+    value === null ? "~" : writeEventText(value),
+  ]);
 }
 
 /** Whether a YAML 1.2 core reader takes a plain value as text. */

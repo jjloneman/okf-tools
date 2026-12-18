@@ -24,6 +24,7 @@ import {
   readField,
 } from "./frontmatter/shared.ts";
 import {
+  type EntryStyle,
   RECORD_STATUSES,
   REFUSAL_KINDS,
   type Timestamp,
@@ -70,13 +71,16 @@ export function planStub(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 
+  /** How the stub's `generated` is laid out. @example "match" */
+  style: EntryStyle | undefined;
+
   /** The moved record's fields. @example `{ type: "Decision", … }` */
   summary: Pick<Candidate["summary"], "title" | "type">;
 
   /** Its path after the move. @example "docs/decisions/sub/a.md" */
   to: string;
 }): RecordVerification {
-  const { at, bundleDir, from, repoRoot, summary, to } = params;
+  const { at, bundleDir, from, repoRoot, style, summary, to } = params;
 
   if (isIgnored({ filePath: from, repoRoot })) {
     return {
@@ -92,11 +96,13 @@ export function planStub(params: {
   return deprecateRecord({
     at,
     by,
+    style,
     supersededBy: `/${target}`,
     text: scaffoldRecord({
       at,
       by,
       description: STUB_DESCRIPTION,
+      style,
       tags: [],
       title: toStubTitle(summary.title),
       type:

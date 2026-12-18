@@ -309,6 +309,14 @@ type VerifiedModel =
       entries: EntryModel[];
 
       /**
+       * Whether the list spans lines, as Prettier wraps a wide one: `[` and
+       * `]` on lines of their own, each item on its own with a comma.
+       *
+       * @example false
+       */
+      isWrapped: boolean;
+
+      /**
        * The layout.
        *
        * @example "flowList"
@@ -464,6 +472,15 @@ const YAMLISH_CHARACTERS = [
   "\uFEFF",
 ];
 
+/**
+ * How many layouts a block list's items take in turn: one line, a block
+ * mapping, then a flow mapping wrapped over lines as Prettier wraps one.
+ */
+const BLOCK_LIST_LAYOUTS = 3;
+
+/** Which of a block list's item layouts, in turn, is a block mapping. */
+const BLOCK_ITEM = 1;
+
 /** The `status` values a generated record draws from, `draft` twice. */
 const STATUSES = ["deprecated", "draft", "draft", "stable", "wip"];
 
@@ -481,9 +498,6 @@ const REFUSED_FRAGMENTS: string[][] = [
   ["verified: someone"],
   ['verified: "null"'],
   ["verified: |", "  someone"],
-  ["verified: { by: human:someone,", "  at: 2026-09-01T00:00:00Z }"],
-  ["verified: [", "  { by: human:someone },", "  ]"],
-  ["verified:", "  - { by: human:someone,", "      at: 2026-09-01T00:00:00Z }"],
   ["theirs: &e { by: human:someone }", "verified: [*e]"],
   ["verified: [someone]"],
   ["verified: [[a]]"],
@@ -674,7 +688,11 @@ function verifiedArb(verifiedBy: string): fc.Arbitrary<VerifiedModel> {
       kind: fc.constant("null" as const),
       spelling: fc.constantFrom(...NULL_SPELLINGS),
     }),
-    fc.record({ entries, kind: fc.constant("flowList" as const) }),
+    fc.record({
+      entries,
+      isWrapped: fc.boolean(),
+      kind: fc.constant("flowList" as const),
+    }),
     fc.record({
       blockIndent: fc.constantFrom("", "  ", "    "),
       entries: fc.array(entry, { maxLength: 3, minLength: 1 }),
@@ -845,6 +863,39 @@ function findGeneratedEntry(model: RecordModel): GeneratedModel | undefined {
   );
 
   return field !== undefined && "by" in field.value ? field.value : undefined;
+}
+
+/**
+ * Whether a new entry is a block mapping: never in a flow list; always under
+ * `block`; and under `match`, when an entry is one, or, with none, when
+ * `generated` is. Every name the model signs with fits on one line.
+ */
+function isBlockExpected(model: RecordModel): boolean {
+  const { style, verified } = model;
+  const { layout } = verified;
+
+  if (layout.kind === "flowList" || style === "inline") {
+    return false;
+  }
+
+  if (style === "block") {
+    return true;
+  }
+
+  const isGeneratedBlock = findGeneratedEntry(model)?.isBlock === true;
+
+  if (layout.kind === "entry") {
+    return layout.isBlock;
+  }
+
+  // Every third item of a block list, from the second, is a block mapping.
+  if (layout.kind === "blockList" && layout.entries.length > 0) {
+    return layout.entries.some(
+      (_entry, index) => index % BLOCK_LIST_LAYOUTS === BLOCK_ITEM
+    );
+  }
+
+  return isGeneratedBlock;
 }
 
 /** Whether a sign-off of someone else's still counts in a revoked record. */
@@ -1113,15 +1164,18 @@ function renderTouchableVerified(params: {
       return [
         key,
         ...layout.entries.flatMap((entry, index) => {
+          const marked = (line: string, lineIndex: number): string =>
+            lineIndex === 0 ? `${itemIndent}- ${line.trimStart()}` : line;
           const lines =
-            index % 2 === 0
-              ? [`${itemIndent}- ${renderFlowEntry(entry)}`]
-              : renderBlockEntry({ entry, indent: `${itemIndent}  ` }).map(
-                  (line, lineIndex) =>
-                    lineIndex === 0
-                      ? `${itemIndent}- ${line.trimStart()}`
-                      : line
-                );
+            [
+              [`${itemIndent}- ${renderFlowEntry(entry)}`],
+              renderBlockEntry({ entry, indent: `${itemIndent}  ` }).map(
+                marked
+              ),
+              renderWrappedFlowEntry({ entry, indent: `${itemIndent}  ` }).map(
+                marked
+              ),
+            ].at(index % BLOCK_LIST_LAYOUTS) ?? [];
 
           return index === 0
             ? lines
@@ -1138,7 +1192,19 @@ function renderTouchableVerified(params: {
     }
 
     case "flowList": {
-      return [`${key} [${layout.entries.map(renderFlowEntry).join(", ")}]`];
+      return layout.isWrapped
+        ? [
+            key,
+            `${indent}  [`,
+            ...layout.entries.flatMap((entry) =>
+              renderWrappedFlowEntry({ entry, indent: `${indent}    ` }).map(
+                (line, index, lines) =>
+                  index === lines.length - 1 ? `${line},` : line
+              )
+            ),
+            `${indent}  ]`,
+          ]
+        : [`${key} [${layout.entries.map(renderFlowEntry).join(", ")}]`];
     }
 
     case "null": {
@@ -1188,6 +1254,34 @@ function renderVerified(params: {
     isTouchable: true,
     line,
   }));
+}
+
+/**
+ * Write an entry as Prettier wraps a wide flow mapping: `{` on the first
+ * line, each field on its own with a comma, and `}` two spaces left of
+ * them; an entry with no fields stays `{}`.
+ */
+function renderWrappedFlowEntry(params: {
+  /** The entry to write. @example `{ at, by, keyProperty: "", note }` */
+  entry: EntryModel;
+
+  /** The indent of the first line, `{`'s. @example "  " */
+  indent: string;
+}): string[] {
+  const { entry, indent } = params;
+  const pairs = (["by", "at", "note"] as const).flatMap((key) => {
+    const value = entry[key];
+
+    return value === undefined ? [] : [`${key}: ${renderScalar(value)}`];
+  });
+
+  return pairs.length === 0
+    ? [`${indent}{}`]
+    : [
+        `${indent}{`,
+        ...pairs.map((pair) => `${indent}    ${pair},`),
+        `${indent}  }`,
+      ];
 }
 
 /** Split text into lines that keep their line breaks. */
@@ -1260,9 +1354,15 @@ describe("verifyRecord over generated layouts", () => {
             edited.indexOf(TRAILING_COMMENT) < edited.indexOf(SIGNED_AT)
         ).toBe(true);
 
-        // Then - the at double-quoted, and a new entry on one line
-        const atLine =
-          splitLines(edited).find((line) => line.includes(SIGNED_AT)) ?? "";
+        // Then - the at double-quoted, and a new entry on one line, or as a
+        // block mapping where the style or the record asks for one
+        const editedLines = splitLines(edited);
+        const atIndex = editedLines.findIndex((line) =>
+          line.includes(SIGNED_AT)
+        );
+        const atLine = editedLines[atIndex] ?? "";
+        const byLine = editedLines[atIndex - 1] ?? "";
+        const by = JSON.stringify(model.verifiedBy.normalize("NFC"));
         const quote = '"';
 
         expect(
@@ -1272,11 +1372,24 @@ describe("verifyRecord over generated layouts", () => {
             )
         ).toBe(true);
 
+        const isNewWritten = isBlockExpected(model)
+          ? byLine.trimEnd().endsWith(`by: ${by}`) &&
+            atLine.trim() === `at: ${quote}${SIGNED_AT}${quote}`
+          : atLine.includes(`{ by: ${by}, at: ${quote}${SIGNED_AT}${quote} }`);
+
+        expect(!isNew || isNewWritten).toBe(true);
+
+        // Then - in a wrapped flow list, a new item at the last one's indent
+        const readLeading = (line: string): number =>
+          line.length - line.trimStart().length;
+        const isAfterWrappedItem =
+          isNew &&
+          layout.kind === "flowList" &&
+          layout.isWrapped &&
+          layout.entries.length > 0;
+
         expect(
-          !isNew ||
-            atLine.includes(
-              `{ by: ${JSON.stringify(model.verifiedBy.normalize("NFC"))}, at: ${quote}${SIGNED_AT}${quote} }`
-            )
+          !isAfterWrappedItem || readLeading(atLine) === readLeading(byLine)
         ).toBe(true);
       }),
       RUN_OPTIONS

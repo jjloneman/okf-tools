@@ -100,6 +100,7 @@ export function runTouch(params: {
       by,
       reason: undefined,
       shouldDraft,
+      style: context.style,
       text,
     });
 

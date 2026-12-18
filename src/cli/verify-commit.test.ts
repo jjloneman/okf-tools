@@ -11,6 +11,7 @@ import {
 } from "#test/cli";
 import {
   draftRecord,
+  record,
   REFUSAL_REASON,
   refusedRecord,
   verifiedRecord,
@@ -194,6 +195,45 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       );
     });
 
+    test("re-commits a one-line sign-off an earlier style appended", async () => {
+      // Given - okf.style set to block, and a one-line sign-off on disk after
+      // someone's event, as okf-tools wrote one under block before
+      configureStyle("block");
+
+      const lines = [
+        "type: Decision",
+        'title: "B"',
+        "generated: { by: claude-code/2.1.316, at: 2026-10-01T15:00:00Z }",
+        "verified:",
+        "  - { by: human:someone, at: 2026-09-01T00:00:00Z }",
+      ];
+
+      repo.write("docs/decisions/b.md", record(["status: draft", ...lines]));
+      repo.commitAll("add b");
+
+      repo.write(
+        "docs/decisions/b.md",
+        record([
+          "status: stable",
+          ...lines,
+          '  - { by: "human:jjloneman", at: "2026-10-02T13:30:00Z" }',
+        ])
+      );
+
+      // When - running okf verify on it
+      const code = await runIn(["--yes", "docs/decisions/b.md"]);
+
+      // Then - recognized as the sign-off alone, with no warning of other
+      // changes, and committed
+      expect(code).toBe(0);
+      expect(repo.git("status", "--porcelain")).toBe("");
+
+      expect(infos).toStrictEqual([
+        `${invocation.prefix} committing docs/decisions/b.md: already verified, not yet committed`,
+        expect.stringMatching(/ committed [0-9a-f]+$/u),
+      ]);
+    });
+
     test("writes and re-commits a sign-off in the configured style", async () => {
       // Given - okf.style set to block, and a sign-off a hook rejected
       configureStyle("block");
@@ -210,7 +250,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(repo.git("status", "--porcelain")).toBe("");
 
       expect(repo.read("docs/decisions/a.md")).toMatch(
-        /^verified:\n {2}- \{ by: "human:jjloneman", at: "\S+" \}\n/mu
+        /^verified:\n {2}- by: "human:jjloneman"\n {4}at: "\S+"\n/mu
       );
 
       expect(infos).toContain(

@@ -10,8 +10,9 @@
  *   a revocation does, stays out; one only the other side added goes in.
  *
  * - The merged record's events keep their text, and an added one is written
- *   on one line, every value double-quoted, after the others; nothing else
- *   in the record changes (§4).
+ *   after the others, every value double-quoted, on one line or as a block
+ *   mapping as `okf.style: match` reads the record; nothing else in the
+ *   record changes (§4).
  *
  * - Nothing here touches the file system, git, or the clock.
  */
@@ -21,6 +22,7 @@ import { isMap, type YAMLSeq } from "yaml";
 import type { Outcome } from "../outcome.ts";
 import type { EditableLayout } from "./layout-types.ts";
 
+import { type NewEvent, readEventLayout } from "./event-layout.ts";
 import { parseRecord, removeLines } from "./fields.ts";
 import { readEditableLayout, readEntries } from "./layout.ts";
 import { findAmbiguity } from "./meaning.ts";
@@ -33,12 +35,13 @@ import {
   readNodeEnd,
 } from "./shared.ts";
 import { applyEdits, type TextEdit } from "./text-edit.ts";
-import { planAppend } from "./verified-append.ts";
+import { ENTRY_STYLES } from "./types.ts";
+import { isFirstEventListed, planAppend } from "./verified-append.ts";
 import {
   type Event,
   readFieldEvents,
   readSide,
-  writeEvent,
+  writeEventFields,
 } from "./verified-events.ts";
 
 /**
@@ -406,21 +409,34 @@ function mergeEvents(params: {
  */
 function planNextAppend(params: StepParams): Outcome<TextEdit[]> {
   const { editable, intended } = params;
-  const { block, events, layout } = editable;
+  const { block, doc, events, layout } = editable;
   const added = intended.find((event) => !hasEvent({ event, events }));
+
+  if (added === undefined) {
+    return { isOk: true, value: [] };
+  }
+
+  // The merge reads no config, which may be mid-merge too, so the record's
+  // own text decides the layout, as `match` reads it.
+  const event: NewEvent = {
+    fields: writeEventFields(added),
+    layout: readEventLayout({
+      events: readEntries(layout.verified).map(({ node }) => node),
+      generated: doc.get(FRONTMATTER_KEYS.generated, true),
+      style: ENTRY_STYLES.match,
+    }),
+  };
+  const { text } = block;
 
   return {
     isOk: true,
-    value:
-      added === undefined
-        ? []
-        : planAppend({
-            event: writeEvent(added),
-            isList: false,
-            layout,
-            lineBreak: block.lineBreak,
-            text: block.text,
-          }),
+    value: planAppend({
+      event,
+      isList: isFirstEventListed({ event, layout, text }),
+      layout,
+      lineBreak: block.lineBreak,
+      text,
+    }),
   };
 }
 

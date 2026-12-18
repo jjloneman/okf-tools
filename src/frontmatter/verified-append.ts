@@ -6,6 +6,9 @@
  *   event, and a null `verified` a one-item list, with no value rewritten
  *   (§4).
  *
+ * - A new event in a `-` list is one line or a block mapping, as its layout
+ *   and `event-layout.ts` decide; one in a flow list, or bare, is one line.
+ *
  * - `verified-edit.ts` decides whether an event is appended at all, and the
  *   merge driver appends through it too.
  */
@@ -14,6 +17,12 @@ import type { Scalar, YAMLMap, YAMLSeq } from "yaml";
 
 import type { EditableLayout } from "./layout-types.ts";
 
+import {
+  isBlockEvent,
+  type NewEvent,
+  writeListItem,
+  writeOneLine,
+} from "./event-layout.ts";
 import {
   findLineEnd,
   LF,
@@ -34,17 +43,23 @@ import { type TextEdit, writeOverEmpty } from "./text-edit.ts";
 /** How far a list written under `verified` is indented past its key. */
 const LIST_INDENT = "  ";
 
+/**
+ * A line break that starts a line with something on it, so a shifted line
+ * never gains spaces on a blank one.
+ */
+const LATER_LINE = /\n(?!\r?\n)/gu;
+
 /** What starts a list item's line. */
 const LIST_MARKER = "- ";
 
 /** What an edit that writes the signer's new event needs. */
 export type EventEditParams = {
   /**
-   * The new event, written on one line.
+   * The new event, laid out where it's written.
    *
-   * @example `'{ by: "human:jjloneman", at: "2026-10-02T13:30:00Z" }'`
+   * @example `{ fields: [["by", '"human:jjloneman"']], layout: "fit" }`
    */
-  event: string;
+  event: NewEvent;
 } & TextParams;
 
 /** What the edits that turn a bare mapping into a list need. */
@@ -63,6 +78,46 @@ type ToListParams = {
    */
   node: Placed<YAMLMap>;
 } & EventEditParams;
+
+/**
+ * Whether a first event, one that `verified` absent or null gets, goes in a
+ * `-` list rather than bare: when it's a block mapping at the bare event's
+ * place, since a bare event is one line; any other layout appends to what
+ * `verified` holds, so it says no.
+ */
+export function isFirstEventListed(
+  params: {
+    /**
+     * The frontmatter's `status` and `verified`, checked editable.
+     *
+     * @example `readEditableLayout({ doc, text }).layout`
+     */
+    layout: EditableLayout;
+  } & EventEditParams
+): boolean {
+  const { event, layout, text } = params;
+  const { map, verified } = layout;
+  const key = `${FRONTMATTER_KEYS.verified}: `;
+
+  switch (verified.kind) {
+    case "absent": {
+      const indent =
+        map === undefined ? "" : readIndent({ index: map.range[0], text });
+
+      return isBlockEvent({ event, prefix: `${indent}${key}` });
+    }
+
+    case "null": {
+      const indent = readIndent({ index: verified.key.range[0], text });
+
+      return isBlockEvent({ event, prefix: `${indent}${key}` });
+    }
+
+    default: {
+      return false;
+    }
+  }
+}
 
 /** Plan the edits that add the signer's event after any others. */
 export function planAppend(
@@ -117,13 +172,102 @@ export function planAppend(
     case "null": {
       return isList
         ? replaceNull({
-            ...params,
             keyStart: verified.key.range[0],
             node: verified.node,
+            text,
+            writeLines: ({ indent, lineBreak }) =>
+              writeListItem({ event: params.event, indent, lineBreak }),
           })
-        : [writeOverEmpty({ node: verified.node, text, value: params.event })];
+        : [
+            writeOverEmpty({
+              node: verified.node,
+              text,
+              value: writeOneLine(params.event.fields),
+            }),
+          ];
     }
   }
+}
+
+/**
+ * Plan the edits that replace a null value with lines after its key, such as
+ * a `-` list of the signer's event under `verified`, or a block `generated`.
+ *
+ * - An empty null has no characters, so the key's line is left as it is.
+ *
+ * - A null on the key's line goes with the spaces before it, so a comment
+ *   after it stays on the key's line.
+ *
+ * - A null on a later line goes with its whole line when nothing else is on
+ *   it, or alone when a comment follows it, so that comment keeps its line.
+ */
+export function replaceNull(
+  params: {
+    /**
+     * Where the key starts, so the new lines are indented past it.
+     *
+     * @example 0
+     */
+    keyStart: number;
+
+    /**
+     * The null value.
+     *
+     * @example `doc.get("verified", true)`
+     */
+    node: Placed<Scalar>;
+
+    /**
+     * Write the new lines, each starting with the line break given, at the
+     * indent given, two spaces past the key's.
+     *
+     * @example `({ indent, lineBreak }) => lineBreak + indent + "- a"`
+     */
+    writeLines: (params: {
+      /** The indent past the key's. @example "  " */
+      indent: string;
+
+      /** The line break each new line starts with. @example `"\n"` */
+      lineBreak: string;
+    }) => string;
+  } & TextParams
+): TextEdit[] {
+  const { keyStart, node, text, writeLines } = params;
+  const [start, end] = node.range;
+  const keyEnd = readContentEnd({ index: start, text });
+  const insertAt = findLineEnd({
+    index: start === end ? keyEnd : end,
+    text,
+  });
+
+  const lineBreak = readLineBreak({ index: insertAt, text });
+  const indent = `${readIndent({ index: keyStart, text })}${LIST_INDENT}`;
+  const item = {
+    end: insertAt,
+    start: insertAt,
+    text: writeLines({ indent, lineBreak }),
+  };
+
+  if (start === end) {
+    return [item];
+  }
+
+  if (!text.slice(keyEnd, start).includes(LF)) {
+    return [{ end, start: keyEnd, text: "" }, item];
+  }
+
+  const hasComment = text.slice(end, insertAt).trim() !== "";
+  const previousLineEnd = findLineEnd({
+    index: readLineStart({ index: start, text }) - 1,
+    text,
+  });
+
+  return [
+    hasComment
+      ? { end, start, text: "" }
+      : { end: insertAt, start: previousLineEnd, text: "" },
+    item,
+  ];
 }
 
 /**
@@ -181,21 +325,46 @@ function appendToSequence(
   const { event, sequence, text } = params;
 
   if (sequence.flow === true) {
+    const line = writeOneLine(event.fields);
+    const [open, close] = sequence.range;
+
     if (sequence.items.length === 0) {
-      const [open, close] = sequence.range;
       const inside = text.slice(open + 1, close - 1);
 
       // Spaces inside `[ ]` are kept on both sides of the event.
       return {
         end: close - 1,
         start: open + 1,
-        text: inside === "" ? event : ` ${event} `,
+        text: inside === "" ? line : ` ${line} `,
       };
     }
 
     const insertAt = Math.max(...sequence.items.map(readNodeEnd));
 
-    return { end: insertAt, start: insertAt, text: `, ${event}` };
+    /*
+     * A list that spans lines, as Prettier wraps one, gets the event on a
+     * line of its own, before any trailing comma, at the indent of the line
+     * its last item ends on, which Prettier gives every item.
+     */
+    if (text.slice(open, close).includes(LF)) {
+      const lineBreak = readLineBreak({
+        index: findLineEnd({ index: open, text }),
+        text,
+      });
+      const lastLine = text.slice(
+        readLineStart({ index: insertAt, text }),
+        insertAt
+      );
+      const indent = " ".repeat(lastLine.length - lastLine.trimStart().length);
+
+      return {
+        end: insertAt,
+        start: insertAt,
+        text: `,${lineBreak}${indent}${line}`,
+      };
+    }
+
+    return { end: insertAt, start: insertAt, text: `, ${line}` };
   }
 
   const insertAt = findLineEnd({ index: readNodeEnd(sequence), text });
@@ -293,14 +462,17 @@ function convertBlockMapping(params: ToListParams): TextEdit[] {
 }
 
 /**
- * Plan the edits that turn a bare one-line mapping into a block list of that
+ * Plan the edits that turn a bare flow mapping into a block list of that
  * mapping and the signer's event, keeping every line break and comment.
  *
  * - A mapping on a later line than the key gains its list marker where it
- *   stands, so the key's line, with its comment and line break, is untouched.
+ *   stands, so the key's line, with its comment and line break, is untouched;
+ *   each later line of one that spans lines, as Prettier wraps one, gains as
+ *   many spaces, so it stays under the marker.
  *
  * - A mapping on the key's line moves to the line after it, behind the key
- *   line's own line break, and any comment after it stays on the key's line.
+ *   line's own line break, and any comment after it stays on the key's line;
+ *   each later line of one that spans lines moves as far as its first.
  *
  * - The signer's event goes after the comment lines the parser reads as
  *   trailing the mapping, so it never comes between the mapping and them.
@@ -317,9 +489,20 @@ function convertFlowMapping(params: ToListParams): TextEdit[] {
 
   if (text.slice(keyEnd, start).includes(LF)) {
     const indent = readIndent({ index: start, text });
+    const shift = " ".repeat(LIST_MARKER.length);
+
+    // A mapping Prettier wrapped keeps its later lines under the marker.
+    const lineStarts = [...text.slice(start, end).matchAll(LATER_LINE)].map(
+      ({ index }) => start + index + 1
+    );
 
     return [
       { end: start, start, text: LIST_MARKER },
+      ...lineStarts.map((lineStart) => ({
+        end: lineStart,
+        start: lineStart,
+        text: shift,
+      })),
       {
         end: insertAt,
         start: insertAt,
@@ -331,7 +514,10 @@ function convertFlowMapping(params: ToListParams): TextEdit[] {
   const lineEnd = findLineEnd({ index: end, text });
   const comment = text.slice(end, lineEnd);
   const indent = `${readIndent({ index: keyStart, text })}${LIST_INDENT}`;
-  const value = text.slice(start, end);
+
+  // A mapping wrapped by hand gives its later lines the marker's width too.
+  const shift = " ".repeat(LIST_INDENT.length + LIST_MARKER.length);
+  const value = text.slice(start, end).replaceAll(LATER_LINE, `${LF}${shift}`);
 
   return [
     {
@@ -344,73 +530,6 @@ function convertFlowMapping(params: ToListParams): TextEdit[] {
       start: insertAt,
       text: writeListItem({ event, indent, lineBreak }),
     },
-  ];
-}
-
-/**
- * Plan the edits that replace a null `verified` with a `-` list of the
- * signer's event, on the lines after the key.
- *
- * - An empty null has no characters, so the key's line is left as it is.
- *
- * - A null on the key's line goes with the spaces before it, so a comment
- *   after it stays on the key's line.
- *
- * - A null on a later line goes with its whole line when nothing else is on
- *   it, or alone when a comment follows it, so that comment keeps its line.
- */
-function replaceNull(
-  params: {
-    /**
-     * Where the `verified` key starts, so the new list is indented past it.
-     *
-     * @example 0
-     */
-    keyStart: number;
-
-    /**
-     * The null `verified` value.
-     *
-     * @example `doc.get("verified", true)`
-     */
-    node: Placed<Scalar>;
-  } & EventEditParams
-): TextEdit[] {
-  const { event, keyStart, node, text } = params;
-  const [start, end] = node.range;
-  const keyEnd = readContentEnd({ index: start, text });
-  const insertAt = findLineEnd({
-    index: start === end ? keyEnd : end,
-    text,
-  });
-
-  const lineBreak = readLineBreak({ index: insertAt, text });
-  const indent = `${readIndent({ index: keyStart, text })}${LIST_INDENT}`;
-  const item = {
-    end: insertAt,
-    start: insertAt,
-    text: writeListItem({ event, indent, lineBreak }),
-  };
-
-  if (start === end) {
-    return [item];
-  }
-
-  if (!text.slice(keyEnd, start).includes(LF)) {
-    return [{ end, start: keyEnd, text: "" }, item];
-  }
-
-  const hasComment = text.slice(end, insertAt).trim() !== "";
-  const previousLineEnd = findLineEnd({
-    index: readLineStart({ index: start, text }) - 1,
-    text,
-  });
-
-  return [
-    hasComment
-      ? { end, start, text: "" }
-      : { end: insertAt, start: previousLineEnd, text: "" },
-    item,
   ];
 }
 
@@ -435,21 +554,5 @@ function writeField(
 
   return isList
     ? `${key}${writeListItem({ event, indent: `${indent}${LIST_INDENT}`, lineBreak })}`
-    : `${key} ${event}`;
-}
-
-/** Write the event as a `-` list item on a line of its own. */
-function writeListItem(params: {
-  /** The event, on one line. @example `'{ by: "human:a", at: "…" }'` */
-  event: string;
-
-  /** The indent the marker starts at. @example "  " */
-  indent: string;
-
-  /** The line break before the item. @example `"\n"` */
-  lineBreak: string;
-}): string {
-  const { event, indent, lineBreak } = params;
-
-  return `${lineBreak}${indent}${LIST_MARKER}${event}`;
+    : `${key} ${writeOneLine(event.fields)}`;
 }

@@ -59,6 +59,12 @@ import { readTimestamp } from "./values.ts";
  */
 const LIST_ITEM_PREFIX = /^[ \t]*-[ \t]/u;
 
+/**
+ * What may follow an inline list's item to the end of its line for the
+ * item to have the line to itself: its comma, blanks and a comment.
+ */
+const ALONE_AFTER_ITEM = /^[ \t]*,?[ \t]*(?:#.*)?\r?$/u;
+
 /** One of the signer's `verified` events, as a revocation judges it. */
 export type OwnEvent = {
   /**
@@ -132,8 +138,12 @@ type OwnEventsParams = {
  * Plan the edits that take the signer's items out of a `verified` list that
  * keeps someone else's.
  *
- * - An inline list is written again from the items it keeps, joined by
- *   `, `, keeping any space inside its brackets.
+ * - An inline list on one line is written again from the items it keeps,
+ *   joined by `, `, keeping any space inside its brackets.
+ *
+ * - An inline list that spans lines, as Prettier wraps one, loses each of
+ *   the signer's items with its whole line or lines, so the others keep
+ *   their lines and any trailing comma (see `planWrappedItemRemoval`).
  *
  * - A block list loses each of the signer's items with its whole line or
  *   lines, so comments on lines of their own are kept.
@@ -153,9 +163,17 @@ export function planItemRemoval(
   const { entries, ownIndexes, sequence, text } = params;
   const kept = entries.filter((_entry, index) => !ownIndexes.has(index));
   const own = entries.filter((_entry, index) => ownIndexes.has(index));
+  const [open, close] = sequence.range;
+
+  if (
+    sequence.flow === true &&
+    kept.length > 0 &&
+    text.slice(open, close).includes("\n")
+  ) {
+    return planWrappedItemRemoval({ own, text });
+  }
 
   if (sequence.flow === true) {
-    const [open, close] = sequence.range;
     const inside = text.slice(open + 1, close - 1);
     const before = inside.slice(
       0,
@@ -486,6 +504,42 @@ function isSignedOffByOthers(params: {
       !isSameActor({ actor: by, other: verifiedBy }) &&
       isHeldSignOff({ at, generatedAt })
   );
+}
+
+/**
+ * Plan the edits that take the signer's items out of an inline list that
+ * spans lines, each with its whole line or lines, its comma and any comment
+ * after it included.
+ *
+ * - An item that shares a line with another item or a bracket is refused,
+ *   since taking out its lines would take the other with it.
+ */
+function planWrappedItemRemoval(
+  params: {
+    /** The signer's entries. @example `readEntries(layout.verified)` */
+    own: readonly Entry[];
+  } & TextParams
+): FieldsPlan {
+  const { own, text } = params;
+  const edits: TextEdit[] = [];
+
+  for (const { node } of own) {
+    const [start] = node.range;
+    const end = readNodeEnd(node);
+    const before = text.slice(readLineStart({ index: start, text }), start);
+    const after = text.slice(end, findLineEnd({ index: end, text }));
+
+    if (before.trim() !== "" || !ALONE_AFTER_ITEM.test(after)) {
+      return {
+        isOk: false,
+        reason: "a `verified` item shares its line with another",
+      };
+    }
+
+    edits.push(removeLines({ from: start, text, to: end }));
+  }
+
+  return { edits, isOk: true };
 }
 
 /**
