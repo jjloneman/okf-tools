@@ -31,7 +31,7 @@ sources:
     resource: ../../src/interactive.ts
     title: src/interactive.ts, where the question is asked
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T14:49:46Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
 ---
 
 # How okf verify asks for a missing display name

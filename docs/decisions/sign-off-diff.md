@@ -40,7 +40,7 @@ sources:
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T16:09:39Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
