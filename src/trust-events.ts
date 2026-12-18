@@ -10,14 +10,18 @@
  *   last change, and not ahead of the clock. `readChangedAt` alone says what
  *   the last change is, so a later spec that moves it to a new key changes
  *   one function.
+ *
+ * - A sign-off is paired with another copy's by its plain actor, so one
+ *   `okf migrate-names` moved from `<scheme>:<id> (<name>)` is still the
+ *   sign-off it was (see `named-actor.ts`).
  */
 
-import { isSameActor } from "./actor.ts";
 import { type CheckedFile, readCheckedFile } from "./check-file.ts";
 import { DISPLAY_NAME_KEY, readDisplayName } from "./display-name-rule.ts";
 import { isStandingSignOff, readLatestByActor } from "./frontmatter/read.ts";
 import { readTimestamp } from "./frontmatter/values.ts";
 import { findBodyStart } from "./markdown.ts";
+import { readPlainActor } from "./named-actor.ts";
 import { readGeneratedAt } from "./spec-checks.ts";
 import { type ParsedFile, readEvents, readParsed } from "./spec-readers.ts";
 import { isTrivialEdit } from "./trivial-edit.ts";
@@ -54,7 +58,10 @@ export type TrustEvent = {
   node: unknown;
 };
 
-/** Say whether one of some events is the given one, by the same actor. */
+/**
+ * Say whether one of some events is the given one: the same `at`, by the
+ * same plain actor (see `readPlainActor`).
+ */
 export function holdsEvent(params: {
   /** The event to look for. @example `{ at: "2026-10-02T13:30:00Z", … }` */
   event: TrustEvent;
@@ -63,10 +70,10 @@ export function holdsEvent(params: {
   events: readonly TrustEvent[];
 }): boolean {
   const { event, events } = params;
+  const actor = readPlainActor(event.by);
 
   return events.some(
-    ({ at, by }) =>
-      at === event.at && isSameActor({ actor: by, other: event.by })
+    ({ at, by }) => at === event.at && readPlainActor(by) === actor
   );
 }
 
@@ -87,6 +94,9 @@ export function isSameBody(params: {
 /**
  * List a record's current sign-offs that its base copy held, as `T006`
  * judges it by, since each was made before whatever changed on the branch.
+ *
+ * - Each signer's latest is read by plain actor, so a sign-off made on the
+ *   branch outranks the same signer's older one in the old form.
  */
 export function listHeldSignOffs(params: {
   /** Its base copy. @example `readBaseFile(file)` */
@@ -97,9 +107,15 @@ export function listHeldSignOffs(params: {
 }): TrustEvent[] {
   const events = readHeldEvents(params.base);
 
-  return readCurrentEvents(params.parsed).filter((event) =>
-    holdsEvent({ event, events })
-  );
+  return readLatestByActor(
+    readStandingEvents(params.parsed).map((event) => ({
+      at: event.at,
+      by: readPlainActor(event.by),
+      event,
+    }))
+  )
+    .map(({ event }) => event)
+    .filter((event) => holdsEvent({ event, events }));
 }
 
 /**
@@ -145,13 +161,7 @@ export function readChangedAt(parsed: ParsedFile): unknown {
  *   is ahead of the clock still counts by an earlier one that's current.
  */
 export function readCurrentEvents(parsed: ParsedFile): TrustEvent[] {
-  const generatedAt = readTimestamp(readChangedAt(parsed));
-
-  return readLatestByActor(
-    readTrustEvents(parsed).filter(({ at }) =>
-      isStandingSignOff({ at, generatedAt })
-    )
-  );
+  return readLatestByActor(readStandingEvents(parsed));
 }
 
 /**
@@ -186,4 +196,16 @@ export function readTrustEvents(parsed: ParsedFile): TrustEvent[] {
       },
     ];
   });
+}
+
+/**
+ * Read every `verified` event that counts for okf-tools' checks, history
+ * included, as `isStandingSignOff` says.
+ */
+function readStandingEvents(parsed: ParsedFile): TrustEvent[] {
+  const generatedAt = readTimestamp(readChangedAt(parsed));
+
+  return readTrustEvents(parsed).filter(({ at }) =>
+    isStandingSignOff({ at, generatedAt })
+  );
 }

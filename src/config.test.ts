@@ -463,6 +463,12 @@ describe("resolveSettings", () => {
       displayNames: undefined,
       source: undefined,
     },
+    {
+      by: "human:ana-lima (Ana Lima)",
+      description: "the signer is written with a name after them",
+      displayNames: undefined,
+      source: "package.json" as const,
+    },
   ])(
     "asks for no display name when $description",
     ({ by, displayNames, source }) => {

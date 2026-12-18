@@ -17,6 +17,7 @@ import { signOffRecord } from "./frontmatter/sign-off.ts";
 import { ENTRY_STYLES, type Timestamp } from "./frontmatter/types.ts";
 import { readCommittedText } from "./git-blobs.ts";
 import { listDirtyPaths } from "./git-paths.ts";
+import { readPlainActor } from "./named-actor.ts";
 import { type Candidate, needsSignOff, writeStaleAfter } from "./records.ts";
 
 /** The sign-offs on disk that `HEAD` doesn't hold yet. */
@@ -94,7 +95,11 @@ export function findUncommittedSignOffs(params: {
     const headSummary =
       headText === undefined
         ? undefined
-        : readRecordSummary({ text: headText, verifiedBy });
+        : readRecordSummary({
+            readActor: readPlainActor,
+            text: headText,
+            verifiedBy,
+          });
 
     const isSignOffOnly =
       headText !== undefined &&
