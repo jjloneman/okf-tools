@@ -105,9 +105,69 @@ describe("checkSigner", () => {
       login: "jj",
     });
 
-    // Then - their actor, read at the commit
-    expect(signer).toStrictEqual({ isOk: true, value: "human:jj" });
+    // Then - their actor, read at the commit, with no display name
+    expect(signer).toStrictEqual({
+      isOk: true,
+      value: {
+        actor: "human:jj",
+        displayName: { isOk: true, value: undefined },
+      },
+    });
+
     expect(client.refs).toStrictEqual([MAIN_REF]);
+  });
+
+  test("gives the display name the default branch maps the actor to", async () => {
+    // Given - a default branch naming jj, with a display name
+    const okf = {
+      displayNames: { "human:jj": "Wolfgang Amadeus Mozart" },
+      signers: { jj: "human:jj" },
+    };
+    const client = clientWith({ file: fileOf(JSON.stringify({ okf })) });
+
+    // When - checking jj
+    const signer = await checkSigner({
+      client,
+      defaultBranch: "main",
+      login: "jj",
+    });
+
+    // Then - the actor, and the name beside it
+    expect(signer).toStrictEqual({
+      isOk: true,
+      value: {
+        actor: "human:jj",
+        displayName: { isOk: true, value: "Wolfgang Amadeus Mozart" },
+      },
+    });
+  });
+
+  test("lets a signer through a display-name map it can't read, saying why", async () => {
+    // Given - a default branch whose display names are a list
+    const okf = { displayNames: ["Wolfgang"], signers: { jj: "human:jj" } };
+    const client = clientWith({ file: fileOf(JSON.stringify({ okf })) });
+
+    // When - checking jj
+    const signer = await checkSigner({
+      client,
+      defaultBranch: "main",
+      login: "jj",
+    });
+
+    // Then - the actor, and why no name can be read, which only a sign-off
+    // stops on
+    expect(signer).toMatchObject({
+      isOk: true,
+      value: {
+        actor: "human:jj",
+        displayName: {
+          isOk: false,
+          reason: expect.stringMatching(
+            /^On main: `okf\.displayNames` in package\.json must map/u
+          ) as string,
+        },
+      },
+    });
   });
 
   test.each([

@@ -11,6 +11,7 @@ import {
 /** The config read when nothing is configured: no rules, every other unset. */
 const EMPTY = {
   bundles: undefined,
+  displayNames: undefined,
   drafts: undefined,
   exclude: undefined,
   rules: {},
@@ -48,8 +49,55 @@ describe("readOkfConfig", () => {
 
     // When/Then - every key but the signers, which only okf sign-off reads
     expect(readOkfConfig(JSON.stringify({ okf }))).toStrictEqual({
-      config,
+      config: { ...config, displayNames: undefined },
       isOk: true,
+    });
+  });
+
+  test("reads the display names composed", () => {
+    // Given - a name typed with a combining accent, and one already composed
+    const text = JSON.stringify({
+      okf: {
+        displayNames: {
+          "human:ada": "Ada Lovelace",
+          "human:jose": "José",
+          "human:nobody": null,
+        },
+      },
+    });
+
+    // When/Then - the names are composed, and a null is kept
+    expect(readOkfConfig(text)).toStrictEqual({
+      config: {
+        ...EMPTY,
+        displayNames: {
+          "human:ada": "Ada Lovelace",
+          "human:jose": "José",
+          "human:nobody": null,
+        },
+      },
+      isOk: true,
+    });
+  });
+
+  test.each([
+    { description: "a list", displayNames: ["Ada Lovelace"] },
+    {
+      description: "a blank name",
+      displayNames: { "human:ada": "  " },
+    },
+    {
+      description: "a key that isn't an actor",
+      displayNames: { ada: "Ada Lovelace" },
+    },
+  ])("refuses display names that are $description", ({ displayNames }) => {
+    // Given - a map the check refuses
+    const text = JSON.stringify({ okf: { displayNames } });
+
+    // When/Then - refused, naming the key
+    expect(readOkfConfig(text)).toStrictEqual({
+      isOk: false,
+      reason: expect.stringContaining("okf.displayNames") as string,
     });
   });
 
@@ -72,6 +120,7 @@ describe("readOkfConfig", () => {
     expect(readOkfConfig(text)).toStrictEqual({
       config: {
         bundles: undefined,
+        displayNames: undefined,
         drafts: undefined,
         exclude: ["!(docs)/**"],
         rules: {},
@@ -281,6 +330,7 @@ describe("findSigner's refusals", () => {
 describe("resolveSettings", () => {
   const configured = {
     bundles: ["docs/decisions"],
+    displayNames: undefined,
     drafts: undefined,
     exclude: undefined,
     rules: {},
@@ -302,6 +352,7 @@ describe("resolveSettings", () => {
       isOk: true,
       settings: {
         bundleDirs: ["/repo/docs/decisions"],
+        displayName: undefined,
         excludeGlobs: [],
         style: "match",
         verifiedBy: "human:jjloneman",
@@ -339,6 +390,7 @@ describe("resolveSettings", () => {
       isOk: true,
       settings: {
         bundleDirs: ["/repo/docs/references"],
+        displayName: undefined,
         excludeGlobs: ["docs/decisions/drafts"],
         style: "match",
         verifiedBy: "human:jjloneman",
@@ -373,6 +425,7 @@ describe("resolveSettings", () => {
       isOk: true,
       settings: {
         bundleDirs: ["/repo/docs/references"],
+        displayName: undefined,
         excludeGlobs: [],
         style: "match",
         verifiedBy: "claude-code/2.1.316",
@@ -392,6 +445,7 @@ describe("resolveSettings", () => {
       by: undefined,
       config: {
         bundles: ["docs"],
+        displayNames: undefined,
         drafts: undefined,
         exclude: undefined,
         rules: {},
@@ -406,6 +460,7 @@ describe("resolveSettings", () => {
       by: "jj loneman",
       config: {
         bundles: ["docs"],
+        displayNames: undefined,
         drafts: undefined,
         exclude: undefined,
         rules: {},
@@ -432,6 +487,7 @@ describe("resolveSettings", () => {
       by,
       config: {
         bundles: ["docs"],
+        displayNames: undefined,
         drafts: undefined,
         exclude: undefined,
         rules: {},

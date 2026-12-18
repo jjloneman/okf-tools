@@ -11,9 +11,11 @@ import {
   contentsRoute,
   DISPATCH,
   type FakeAnswer,
+  fileAnswer,
   HEAD_SHA,
   HISTORY,
   historyAnswer,
+  MAIN_REF,
   OBJECT_IDS,
   ONLY_A,
   PULL_COMMENTS,
@@ -22,10 +24,10 @@ import {
   signOffBody,
   useSignOff,
 } from "#test/sign-off";
+import { readCommit } from "#test/sign-off-commit";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { toGitBlobId } from "./github-contents.ts";
-import { readPath } from "./json.ts";
 import { planSignOffComment } from "./sign-off-comment.ts";
 
 /** The fake GitHub each test runs against. */
@@ -54,34 +56,6 @@ function citingRoutes(
   };
 }
 
-/** Read the one commit the run made, its files' text decoded. */
-function readCommit(): {
-  /** The commit's input, as GitHub received it. @example `{ … }` */
-  input: unknown;
-
-  /** Each file's path and decoded text. @example `[["kb/a.md", "---\n…"]]` */
-  texts: [string, string][];
-} {
-  expect(HARNESS.commits).toHaveLength(1);
-
-  const [input] = HARNESS.commits;
-  const additions = readPath({
-    keys: ["fileChanges", "additions"],
-    value: input,
-  });
-
-  return {
-    input,
-    texts: (Array.isArray(additions) ? additions : []).map((addition) => [
-      String(readPath({ keys: ["path"], value: addition })),
-      Buffer.from(
-        String(readPath({ keys: ["contents"], value: addition })),
-        "base64"
-      ).toString("utf8"),
-    ]),
-  };
-}
-
 describe("runSignOff", () => {
   test.each([
     { description: "another event", name: "push" },
@@ -106,7 +80,7 @@ describe("runSignOff", () => {
     // Then - one commit on the branch, over the head, signing the current one
     expect(code).toBe(EXIT_CODES.ok);
 
-    const { input, texts } = readCommit();
+    const { input, texts } = readCommit(HARNESS);
 
     expect(input).toMatchObject({
       branch: { branchName: "topic", repositoryNameWithOwner: "acme/kb" },
@@ -139,6 +113,31 @@ describe("runSignOff", () => {
           "u"
         )
       ) as unknown,
+    ]);
+  });
+
+  test("writes the signer's display name from the default branch beside the actor, and reports it", async () => {
+    // Given - main's package.json maps the signer to a name
+    const routes = {
+      [contentsRoute({ path: "package.json", ref: MAIN_REF })]: fileAnswer(
+        `${JSON.stringify({
+          okf: {
+            displayNames: { "human:jj": "Ada Lovelace" },
+            signers: { JJ: "human:jj" },
+          },
+        })}\n`
+      ),
+    };
+
+    // When - run for the current draft alone
+    const code = await HARNESS.run({ event: ONLY_A, routes });
+
+    // Then - the name is in the signed record and the info line
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(readCommit(HARNESS).texts[0]?.[1]).toContain('"Ada Lovelace"');
+
+    expect(HARNESS.infos).toStrictEqual([
+      `1 verified as human:jj (Ada Lovelace) in ${COMMIT_OID}, 0 refused.`,
     ]);
   });
 
@@ -219,9 +218,9 @@ describe("runSignOff", () => {
     // Then - one committed, the other refused as signed off
     expect(code).toBe(EXIT_CODES.ok);
 
-    expect(readCommit().texts.map(([filePath]) => filePath)).toStrictEqual([
-      "kb/a.md",
-    ]);
+    expect(
+      readCommit(HARNESS).texts.map(([filePath]) => filePath)
+    ).toStrictEqual(["kb/a.md"]);
 
     expect(HARNESS.comments).toStrictEqual([
       expect.stringContaining(

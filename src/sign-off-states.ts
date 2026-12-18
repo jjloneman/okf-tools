@@ -88,6 +88,13 @@ export type RecordState = (
       signedOffBy: string;
 
       /**
+       * The display name that sign-off holds, when it holds one.
+       *
+       * @example "Wolfgang Amadeus Mozart"
+       */
+      signedOffByDisplayName?: string;
+
+      /**
        * It's signed off, but a file it cites changed since, so a comment can
        * sign it off again.
        *
@@ -142,6 +149,9 @@ type SignedOff = {
 
   /** Who made it. @example "human:jjloneman" */
   by: string;
+
+  /** The display name it holds, if any. @example "Ada Lovelace" */
+  displayName?: string;
 };
 
 /**
@@ -333,6 +343,9 @@ function listRenewal(params: {
         path,
         signedOffAt: signedOff.at,
         signedOffBy: signedOff.by,
+        ...(signedOff.displayName === undefined
+          ? {}
+          : { signedOffByDisplayName: signedOff.displayName }),
         state: "renew",
       };
 }
@@ -348,7 +361,15 @@ function readSignedOff(
     sourceChange?.signedOffAt === undefined ||
     sourceChange.signedOffBy === undefined
       ? []
-      : [{ at: sourceChange.signedOffAt, by: sourceChange.signedOffBy }]
+      : [
+          {
+            at: sourceChange.signedOffAt,
+            by: sourceChange.signedOffBy,
+            ...(sourceChange.signedOffByDisplayName === undefined
+              ? {}
+              : { displayName: sourceChange.signedOffByDisplayName }),
+          },
+        ]
   );
 
   return signedOff;

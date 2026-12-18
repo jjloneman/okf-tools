@@ -155,8 +155,11 @@ export type FindingSource = {
   resource: string;
 };
 
-/** The version of the JSON report's shape. */
-export const CHECK_SCHEMA_VERSION = 5;
+/**
+ * The version of the JSON report's shape; `6` added `signedOffByDisplayName`
+ * to `draft` and `sourceChange`.
+ */
+export const CHECK_SCHEMA_VERSION = 6;
 
 /** The severities, from most to least serious. */
 export const CHECK_SEVERITIES = ["error", "warning", "info"] as const;

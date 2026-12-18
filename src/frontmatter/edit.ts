@@ -15,8 +15,10 @@
 import {
   hasUnwritableCharacter,
   normalizeActor,
+  quoteEscaped,
   UNWRITABLE_ACTOR,
 } from "../actor.ts";
+import { checkDisplayName } from "../display-name-rule.ts";
 import { findFenceProblem, splitFrontmatter } from "./fence.ts";
 import { readEditableLayout } from "./layout.ts";
 import { checkMeaning, findAmbiguity } from "./meaning.ts";
@@ -49,7 +51,7 @@ export const LISTING_AT = "9999-12-31T23:59:59Z";
 /** What `findEditProblem` needs: the record, and who would sign it. */
 export type FindEditProblemParams = Pick<
   VerifyRecordParams,
-  "text" | "verifiedBy"
+  "displayName" | "text" | "verifiedBy"
 >;
 
 /** The outcome of verifying one record: its new text, or why it was refused. */
@@ -138,8 +140,12 @@ export function findEditProblem(
  *   there is no `generated`, or at the end, bare or in a `-` list as `style`
  *   says, `match` by default.
  *
- * - A new event is one line, `by` and `at` double-quoted, `by` composed
- *   (NFC), and a renewed `at` is written double-quoted.
+ * - A new event has `by` and `at` double-quoted, `by` composed (NFC), and a
+ *   renewed `at` is written double-quoted.
+ *
+ * - A `displayName` goes in the event as `x-okf-display-name`, quoted and
+ *   composed; a renewal adds, rewrites or takes out the event's own to match,
+ *   and a name `checkDisplayName` refuses is refused as `invalidParams`.
  *
  * - Everything outside the edited characters, line endings included, is kept
  *   byte for byte, `x-okf-restamp-reason` too; `signOffRecord` is the
@@ -148,6 +154,7 @@ export function findEditProblem(
 export function verifyRecord(params: VerifyRecordParams): RecordVerification {
   const { at, style = ENTRY_STYLES.match, text: recordText } = params;
   const verifiedBy = normalizeActor(params.verifiedBy);
+  const displayName = params.displayName?.normalize("NFC");
 
   // A control character would be written as an escape, and an override
   // shows the name in another order than it's stored.
@@ -156,6 +163,17 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
       isOk: false,
       kind: REFUSAL_KINDS.invalidParams,
       reason: `the signer's name ${UNWRITABLE_ACTOR}`,
+    };
+  }
+
+  const nameProblem =
+    displayName === undefined ? undefined : checkDisplayName(displayName);
+
+  if (displayName !== undefined && nameProblem !== undefined) {
+    return {
+      isOk: false,
+      kind: REFUSAL_KINDS.invalidParams,
+      reason: `the display name ${quoteEscaped(displayName)} ${nameProblem}`,
     };
   }
 
@@ -224,6 +242,7 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
 
   const plan = planVerifiedEdit({
     at,
+    displayName,
     doc,
     layout: layout.layout,
     lineBreak,
@@ -231,6 +250,10 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
     text,
     verifiedBy,
   });
+
+  if (plan.problem !== undefined) {
+    return refuseLayout({ problem: plan.problem });
+  }
 
   // An event before `generated.at` is never current (§5.3), so writing one
   // would only add history no read trusts; the CLI refuses the same record.
@@ -256,6 +279,7 @@ export function verifyRecord(params: VerifyRecordParams): RecordVerification {
   const editedDoc = parseFrontmatter(edited);
   const meaningProblem = checkMeaning({
     at: plan.at,
+    displayName,
     doc,
     editedDoc,
     isList: plan.isList,

@@ -26,7 +26,12 @@ import type {
 } from "./dashboard-records.ts";
 
 import { encodeLinkPath, formatBox, formatRowName } from "./dashboard-box.ts";
-import { formatDay, formatOwnText, formatOwnTitle } from "./draft-wording.ts";
+import {
+  formatDay,
+  formatOwnSigner,
+  formatOwnText,
+  formatOwnTitle,
+} from "./draft-wording.ts";
 import { nameCited } from "./sign-off-comment-rows.ts";
 import {
   type DraftLine,
@@ -532,15 +537,15 @@ function wordUnread(unread: readonly string[]): string[] {
 function wordWhy(why: WaitingReason): string {
   switch (why.kind) {
     case "ahead": {
-      return `not verified: ${formatOwnText(why.signOff.by)}'s sign-off is dated ahead of the clock, on ${formatDay(why.signOff.at)}.`;
+      return `not verified: ${formatOwnSigner(why.signOff)}'s sign-off is dated ahead of the clock, on ${formatDay(why.signOff.at)}.`;
     }
 
     case "changed": {
-      return `not verified: changed since ${formatOwnText(why.signOff.by)} verified it on ${formatDay(why.signOff.at)}.`;
+      return `not verified: changed since ${formatOwnSigner(why.signOff)} verified it on ${formatDay(why.signOff.at)}.`;
     }
 
     case "renew": {
-      return `verify again: ${formatOwnText(why.signOff.by)} verified it on ${formatDay(why.signOff.at)}, then ${nameCited({ link: () => undefined, paths: why.cited })} changed.`;
+      return `verify again: ${formatOwnSigner(why.signOff)} verified it on ${formatDay(why.signOff.at)}, then ${nameCited({ link: () => undefined, paths: why.cited })} changed.`;
     }
 
     case "unverified": {

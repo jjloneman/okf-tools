@@ -160,7 +160,12 @@ type NotWritten = Extract<ApplyOutcome, Record<"kind", "notWritten">>;
 /** What applying a verification plan reads from the run. */
 type VerificationContext = Pick<
   RunContext,
-  "repoRoot" | "shouldCommit" | "staleIn" | "style" | "verifiedBy"
+  | "displayName"
+  | "repoRoot"
+  | "shouldCommit"
+  | "staleIn"
+  | "style"
+  | "verifiedBy"
 >;
 
 /**
@@ -517,7 +522,7 @@ function prepareVerification(params: {
     }
   | NotWritten {
   const { context, plan } = params;
-  const { repoRoot, staleIn, style, verifiedBy } = context;
+  const { displayName, repoRoot, staleIn, style, verifiedBy } = context;
   const { candidates, uncommitted } = plan;
   const diskChange = findDiskChange({
     records: [...candidates, ...uncommitted],
@@ -531,6 +536,7 @@ function prepareVerification(params: {
   const { edits, failures } = prepareEdits({
     at: currentTimestamp(),
     candidates,
+    displayName,
     staleIn,
     style,
     verifiedBy,

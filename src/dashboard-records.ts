@@ -19,6 +19,11 @@ import type { Outcome } from "./outcome.ts";
 import type { Candidate } from "./records.ts";
 import type { BundleContext } from "./run-context.ts";
 
+import {
+  type DisplayNames,
+  findDisplayName,
+  findEventDisplayName,
+} from "./display-names.ts";
 import { isVerifiedAhead } from "./frontmatter/read.ts";
 import { findLatestIndex } from "./frontmatter/shared.ts";
 import { readLocalObjectIds } from "./git-objects.ts";
@@ -189,10 +194,18 @@ export function readDashboardRecords(params: {
   /** The repo and bundles to read. @example `buildBundleContext(…)` */
   context: BundleContext;
 
+  /**
+   * The names `okf.displayNames` gives the signers, which their sign-offs
+   * would write.
+   *
+   * @example `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`
+   */
+  displayNames: DisplayNames;
+
   /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
   signers: readonly string[];
 }): Outcome<DashboardRecords> {
-  const { context, signers } = params;
+  const { context, displayNames, signers } = params;
   const { bundleDirs, repoRoot } = context;
 
   if (isShallowRepo(repoRoot)) {
@@ -258,7 +271,7 @@ export function readDashboardRecords(params: {
     waiting.push({
       blob,
       path: filePath,
-      refusal: findRefusal({ signers, text }),
+      refusal: findRefusal({ displayNames, signers, text }),
       text,
       title: summary.title,
       why: why.reason,
@@ -273,15 +286,27 @@ export function readDashboardRecords(params: {
  * whoever signs, by the check `okf verify` and `okf sign-off` make.
  */
 function findRefusal(params: {
+  /**
+   * The names the signers' sign-offs would write.
+   *
+   * @example `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`
+   */
+  displayNames: DisplayNames;
+
   /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
   signers: readonly string[];
 
   /** The record's text. @example `"---\ntype: Decision\n---\n"` */
   text: string;
 }): string | undefined {
-  const { signers, text } = params;
+  const { displayNames, signers, text } = params;
   const problems = signers.flatMap((verifiedBy) => {
-    const checked = checkRecordText({ isReadOnly: false, text, verifiedBy });
+    const checked = checkRecordText({
+      displayName: findDisplayName({ actor: verifiedBy, displayNames }),
+      isReadOnly: false,
+      text,
+      verifiedBy,
+    });
 
     return checked.kind === "invalid" ? [checked.problem] : [];
   });
@@ -348,13 +373,26 @@ function loadForSigners(params: {
         first: candidate,
         signed: [],
       };
+      const { verifiedAt } = summary;
+      const displayName =
+        verifiedAt === undefined
+          ? undefined
+          : findEventDisplayName({
+              at: verifiedAt,
+              by: verifiedBy,
+              verifications: summary.verifications,
+            });
       const view =
-        summary.verifiedAt === undefined
+        verifiedAt === undefined
           ? []
           : [
               {
                 candidate,
-                signOff: { at: summary.verifiedAt, by: verifiedBy },
+                signOff: {
+                  at: verifiedAt,
+                  by: verifiedBy,
+                  ...(displayName === undefined ? {} : { displayName }),
+                },
               },
             ];
 

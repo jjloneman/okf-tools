@@ -88,6 +88,17 @@ export type Verification = {
    * @example "human:jjloneman"
    */
   by: string;
+
+  /**
+   * The display name the event holds beside the actor, as
+   * `x-okf-display-name`, composed (NFC); absent when it holds none, or a
+   * value that isn't one, such as a blank one.
+   *
+   * - Anyone can write one, so it's shown only beside the actor.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string;
 };
 
 /** What `verifyRecord` needs: the record, who signs it, and when. */
@@ -101,6 +112,20 @@ export type VerifyRecordParams = {
    * @example "2026-10-02T13:30:00Z"
    */
   at: Timestamp;
+
+  /**
+   * The signer's display name, written beside the actor as
+   * `x-okf-display-name`, composed (NFC); none when not given.
+   *
+   * - A renewed event takes it too: a different name is replaced, and one
+   *   not given removes the event's.
+   *
+   * - A blank name, one with white space at either end, or one holding a
+   *   character an actor can't is refused.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string | undefined;
 
   /**
    * How a new entry is laid out; `match` when not given.

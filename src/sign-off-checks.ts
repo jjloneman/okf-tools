@@ -15,6 +15,7 @@ import type { GitHubClient, PullHead } from "./github-client.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { findSigner } from "./config.ts";
+import { findDisplayName, readDisplayNames } from "./display-names.ts";
 import { readRepoText, type RepoFile } from "./github-contents.ts";
 
 /** The pull request's head, which the run reads and commits on. */
@@ -26,14 +27,29 @@ export type CheckedHead = {
   sha: string;
 };
 
+/** Who a person who may sign off signs as. */
+export type CheckedSigner = {
+  /** The actor they sign as. @example "human:jjloneman" */
+  actor: string;
+
+  /**
+   * The display name `okf.displayNames` gives the actor on the default
+   * branch, or why that map can't be read, which stops a sign-off but not
+   * `/okf leave-draft`, which writes no name.
+   *
+   * @example `{ isOk: true, value: "Wolfgang Amadeus Mozart" }`
+   */
+  displayName: Outcome<string | undefined>;
+};
+
 /** Whether a person may sign off, and who they sign as. */
 export type SignerCheck =
   | {
       /** They may. @example true */
       isOk: true;
 
-      /** The actor they sign as. @example "human:jjloneman" */
-      value: string;
+      /** Who they sign as. @example `{ actor: "human:jjloneman", … }` */
+      value: CheckedSigner;
     }
   | {
       /** They may not, or no one can say. @example false */
@@ -174,8 +190,27 @@ export async function checkSigner(params: {
     };
   }
 
+  const names = readDisplayNames(text.value);
+
   return SIGNING_PERMISSIONS.has(permission.value)
-    ? { isOk: true, value: actor.value }
+    ? {
+        isOk: true,
+        value: {
+          actor: actor.value,
+          displayName: names.isOk
+            ? {
+                isOk: true,
+                value: findDisplayName({
+                  actor: actor.value,
+                  displayNames: names.value,
+                }),
+              }
+            : {
+                isOk: false,
+                reason: `On ${defaultBranch}: ${names.reason}`,
+              },
+        },
+      }
     : {
         isOk: false,
         reason: `${login} has ${permission.value} access, and verifying or leaving drafts needs write.`,

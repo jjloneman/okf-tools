@@ -36,6 +36,14 @@ export type RunContext = {
   cwd: string;
 
   /**
+   * The display name `okf.displayNames` gives `verifiedBy`, which a sign-off
+   * writes beside it; none when not given.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string | undefined;
+
+  /**
    * Globs, relative to the repo root, of files and folders in the bundles
    * that hold no records.
    *

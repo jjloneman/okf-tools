@@ -8,6 +8,7 @@ import { isSeq } from "yaml";
 
 import type { Timestamp, Verification } from "./types.ts";
 
+import { DISPLAY_NAME_KEY, readDisplayName } from "../display-name-rule.ts";
 import {
   ENTRY_KEYS,
   type Frontmatter,
@@ -70,10 +71,17 @@ function readVerifications(doc: Frontmatter): Verification[] {
 
   return entries.flatMap((map) => {
     // `readTimestamp` reads any single non-null, non-empty value, a `by`
-    // too.
+    // and a display name too.
     const by = readTimestamp(readField({ doc, key: ENTRY_KEYS.by, map }));
     const at = readTimestamp(readField({ doc, key: ENTRY_KEYS.at, map }));
+    const displayName = readDisplayName(
+      readTimestamp(readField({ doc, key: DISPLAY_NAME_KEY, map }))
+    );
 
-    return by === undefined || at === undefined ? [] : [{ at, by }];
+    if (by === undefined || at === undefined) {
+      return [];
+    }
+
+    return displayName === undefined ? [{ at, by }] : [{ at, by, displayName }];
   });
 }

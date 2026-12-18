@@ -12,6 +12,7 @@
 
 import type { ParsedFile } from "./spec-readers.ts";
 
+import { readDisplayName } from "./display-name-rule.ts";
 import { findLatestIndex } from "./frontmatter/shared.ts";
 import { readText } from "./frontmatter/values.ts";
 import { readPath } from "./json.ts";
@@ -50,6 +51,14 @@ export type SourceChangeFacts = {
    * @example "human:jjloneman"
    */
   signedOffBy?: string;
+
+  /**
+   * The display name that sign-off holds beside `signedOffBy`, when it
+   * holds one.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  signedOffByDisplayName?: string;
 };
 
 /** A commit's full hash: 40 hex digits for SHA-1, or 64 for SHA-256. */
@@ -85,7 +94,14 @@ export function buildSourceChangeFacts(params: {
 
   return latest === undefined
     ? { commit }
-    : { commit, signedOffAt: latest.at, signedOffBy: latest.by };
+    : {
+        commit,
+        signedOffAt: latest.at,
+        signedOffBy: latest.by,
+        ...(latest.displayName === undefined
+          ? {}
+          : { signedOffByDisplayName: latest.displayName }),
+      };
 }
 
 /**
@@ -122,6 +138,9 @@ export function readSourceChangeFacts(
   const isInHead = readPath({ keys: ["isInHead"], value });
   const signedOffAt = readPath({ keys: ["signedOffAt"], value });
   const signedOffBy = readPath({ keys: ["signedOffBy"], value });
+  const signedOffByDisplayName = readDisplayName(
+    readPath({ keys: ["signedOffByDisplayName"], value })
+  );
 
   if (typeof commit !== "string" || !COMMIT_HASH.test(commit)) {
     return undefined;
@@ -131,7 +150,13 @@ export function readSourceChangeFacts(
     commit,
     ...(typeof isInHead === "boolean" ? { isInHead } : {}),
     ...(typeof signedOffAt === "string" && typeof signedOffBy === "string"
-      ? { signedOffAt, signedOffBy }
+      ? {
+          signedOffAt,
+          signedOffBy,
+          ...(signedOffByDisplayName === undefined
+            ? {}
+            : { signedOffByDisplayName }),
+        }
       : {}),
   };
 }

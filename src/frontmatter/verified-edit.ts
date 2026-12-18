@@ -10,19 +10,23 @@
  *   sign-off redone later, as `uncommitted-sign-offs.ts` redoes one, makes
  *   the same choice.
  *
- * - A new event is `by`, then `at`, both values double-quoted, so every YAML
- *   reader reads it back as written; it's one line, `{ by: "…", at: "…" }`,
- *   or a block mapping, as `okf.style` and `event-layout.ts` decide.
+ * - A new event is `by`, then `at`, then any display name, every value
+ *   double-quoted, so every YAML reader reads it back as written; it's one
+ *   line, `{ by: "…", at: "…" }`, or a block mapping, as `okf.style` and
+ *   `event-layout.ts` decide. A renewed one takes the display name too, as
+ *   `display-name-edit.ts` writes it.
  */
 
+import type { Outcome } from "../outcome.ts";
 import type { EditableLayout, Entry } from "./layout-types.ts";
 import type { EntryStyle, Timestamp, VerifyRecordParams } from "./types.ts";
 
 import { normalizeActor } from "../actor.ts";
+import { DISPLAY_NAME_KEY } from "../display-name-rule.ts";
+import { addFields, planDisplayNameEdit } from "./display-name-edit.ts";
 import { type NewEvent, readEventLayout } from "./event-layout.ts";
 import { readEntries } from "./layout.ts";
 import { writeQuoted } from "./meaning.ts";
-import { findLineEnd, readIndent, readLineBreak } from "./position.ts";
 import {
   ENTRY_KEYS,
   findLatestIndex,
@@ -30,7 +34,6 @@ import {
   type Frontmatter,
   FRONTMATTER_KEYS,
   isSignersBy,
-  readNodeEnd,
   type TextParams,
   toSeconds,
 } from "./shared.ts";
@@ -82,7 +85,7 @@ export type PlanVerifiedEditParams = {
    * @example "match"
    */
   style: EntryStyle;
-} & Pick<VerifyRecordParams, "at" | "verifiedBy"> &
+} & Pick<VerifyRecordParams, "at" | "displayName" | "verifiedBy"> &
   TextParams;
 
 /** The planned edits, with what the meaning check needs to check them. */
@@ -118,6 +121,14 @@ export type VerifiedEditPlan = {
   isList: boolean;
 
   /**
+   * Why the signer's renewed event can't take the display name, if it
+   * can't, as `planDisplayNameEdit` says.
+   *
+   * @example "the signer's x-okf-display-name isn't a one-line value…"
+   */
+  problem?: string;
+
+  /**
    * Whether a new event is appended, rather than the signer's latest renewed.
    *
    * @example true
@@ -125,7 +136,7 @@ export type VerifiedEditPlan = {
   shouldAppend: boolean;
 };
 
-/** What `renewOwnEntry` and `addTimestamp` need: the event and its `at`. */
+/** What `renewOwnEntry` needs: the event, its `at` and its display name. */
 type RenewParams = {
   /**
    * The timestamp to write.
@@ -133,6 +144,13 @@ type RenewParams = {
    * @example "2026-10-02T13:30:00Z"
    */
   at: Timestamp;
+
+  /**
+   * The display name to write, or `undefined` for none.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName: string | undefined;
 
   /**
    * The signer's event.
@@ -166,7 +184,7 @@ type RenewParams = {
 export function planVerifiedEdit(
   params: PlanVerifiedEditParams
 ): VerifiedEditPlan {
-  const { doc, layout, style, text, verifiedBy } = params;
+  const { displayName, doc, layout, style, text, verifiedBy } = params;
   const { generatedAt } = readTrustTimes(doc);
   const at = readSignOffTime({ at: params.at, generatedAt });
   const entries = readEntries(layout.verified);
@@ -174,6 +192,14 @@ export function planVerifiedEdit(
     fields: [
       [ENTRY_KEYS.by, writeQuoted(normalizeActor(verifiedBy))],
       [ENTRY_KEYS.at, writeQuoted(at)],
+      ...(displayName === undefined
+        ? []
+        : [
+            [DISPLAY_NAME_KEY, writeQuoted(displayName)] satisfies [
+              string,
+              string,
+            ],
+          ]),
     ],
     layout: readEventLayout({
       events: entries.map(({ node }) => node),
@@ -198,11 +224,14 @@ export function planVerifiedEdit(
     generatedTime.toMillis() <= readTime(at).toMillis();
 
   if (ownEntry !== undefined && isRenewal({ entry: ownEntry, generatedAt })) {
+    const renewal = renewOwnEntry({ at, displayName, entry: ownEntry, text });
+
     return {
       at,
-      edits: [renewOwnEntry({ at, entry: ownEntry, text })],
+      edits: renewal.isOk ? renewal.value : [],
       isCurrent,
       isList,
+      ...(renewal.isOk ? {} : { problem: renewal.reason }),
       shouldAppend: false,
     };
   }
@@ -213,34 +242,6 @@ export function planVerifiedEdit(
     isCurrent,
     isList,
     shouldAppend: true,
-  };
-}
-
-/** Plan the edit that adds an `at` to the signer's event, which has none. */
-function addTimestamp(params: RenewParams): TextEdit {
-  const { at, entry, text } = params;
-  const { node } = entry;
-  const field = `${ENTRY_KEYS.at}: ${writeQuoted(at)}`;
-
-  if (node.flow === true) {
-    const insertAt = Math.max(
-      ...node.items.flatMap(({ key, value }) => [
-        readNodeEnd(key),
-        readNodeEnd(value),
-      ])
-    );
-
-    return { end: insertAt, start: insertAt, text: `, ${field}` };
-  }
-
-  const insertAt = findLineEnd({ index: readNodeEnd(node), text });
-  const lineBreak = readLineBreak({ index: insertAt, text });
-  const indent = readIndent({ index: node.range[0], text });
-
-  return {
-    end: insertAt,
-    start: insertAt,
-    text: `${lineBreak}${indent}${field}`,
   };
 }
 
@@ -321,11 +322,35 @@ function readSignOffTime(params: {
   return generatedTime.toUTC().toFormat(MILLISECOND_TIMESTAMP);
 }
 
-/** Plan the edit that renews the signer's `at`, or adds one it lacks. */
-function renewOwnEntry(params: RenewParams): TextEdit {
-  const { at, entry, text } = params;
+/**
+ * Plan the edits that renew the signer's event: its `at` rewritten, or
+ * added when it has none, and its display name brought in line with the
+ * one given, as `planDisplayNameEdit` plans it.
+ *
+ * - Fields the event lacks are added in one edit, `at` first, so two
+ *   insertions never land at one place.
+ *
+ * @returns the edits, or why the display name can't be changed.
+ */
+function renewOwnEntry(params: RenewParams): Outcome<TextEdit[]> {
+  const { at, displayName, entry, text } = params;
+  const name = planDisplayNameEdit({ displayName, entry, text });
 
-  return entry.at === undefined
-    ? addTimestamp(params)
-    : writeScalar({ isQuoted: true, node: entry.at, text, value: at });
+  if (!name.isOk) {
+    return name;
+  }
+
+  const fields = [
+    ...(entry.at === undefined ? [`${ENTRY_KEYS.at}: ${writeQuoted(at)}`] : []),
+    ...(name.field === undefined ? [] : [name.field]),
+  ];
+  const edits = [
+    ...(entry.at === undefined
+      ? []
+      : [writeScalar({ isQuoted: true, node: entry.at, text, value: at })]),
+    ...(name.edit === undefined ? [] : [name.edit]),
+    ...(fields.length === 0 ? [] : [addFields({ entry, fields, text })]),
+  ];
+
+  return { isOk: true, value: edits };
 }

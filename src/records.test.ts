@@ -240,6 +240,7 @@ describe("prepareEdits", () => {
     const result = prepareEdits({
       at: SIGNED_AT,
       candidates,
+      displayName: undefined,
       staleIn: undefined,
       style: "match",
       verifiedBy: VERIFIED_BY,
@@ -272,6 +273,7 @@ describe("prepareEdits", () => {
     const result = prepareEdits({
       at: SIGNED_AT,
       candidates,
+      displayName: undefined,
       staleIn: undefined,
       style: "match",
       verifiedBy: VERIFIED_BY,
@@ -304,6 +306,7 @@ describe("prepareEdits", () => {
       const result = prepareEdits({
         at: "2026-01-31T09:30:00+00:00",
         candidates,
+        displayName: undefined,
         staleIn,
         style: "match",
         verifiedBy: VERIFIED_BY,
@@ -329,6 +332,7 @@ describe("prepareEdits", () => {
     const result = prepareEdits({
       at: SIGNED_AT,
       candidates,
+      displayName: undefined,
       staleIn: "P90D",
       style: "match",
       verifiedBy: VERIFIED_BY,

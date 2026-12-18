@@ -283,6 +283,7 @@ export function useFakeStanding(repo: TestRepo): StandingHarness {
       context: unwrap(
         buildBundleContext({ bundles: [], cwd: repo.root, output })
       ),
+      displayNames: {},
       env: {
         GITHUB_REPOSITORY: "o/r",
         GITHUB_TOKEN: ACTIONS_TOKEN,

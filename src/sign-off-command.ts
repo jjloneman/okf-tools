@@ -41,6 +41,7 @@ import type { Outcome } from "./outcome.ts";
 import type { DraftAnchor } from "./sign-off-history.ts";
 
 import { readActionsRepo } from "./actions-env.ts";
+import { describeSigner } from "./display-names.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import {
   createGitHubClient,
@@ -222,10 +223,11 @@ export async function runSignOff(params: {
           retry,
         })
       : await signChecked({
-          actor: signer.value,
+          actor: signer.value.actor,
           anchors: asked.anchors,
           askedAt: asked.askedAt,
           client,
+          displayName: signer.value.displayName,
           fullName,
           output,
           pull,
@@ -326,6 +328,14 @@ async function signChecked(params: {
   /** The pull request's client. @example `createGitHubClient(target)` */
   client: GitHubClient;
 
+  /**
+   * The display name written beside the actor, once read from the default
+   * branch.
+   *
+   * @example `{ isOk: true, value: "Wolfgang Amadeus Mozart" }`
+   */
+  displayName: Outcome<string | undefined>;
+
   /** The repo the run is in, as `owner/name`. @example "jjloneman/okf-tools" */
   fullName: string;
 
@@ -338,8 +348,17 @@ async function signChecked(params: {
   /** What the run was asked. @example `{ askedBy: { kind: "manual" }, … }` */
   request: CheckboxRequest | CommentRequest | ManualRequest;
 }): Promise<CheckedEnd> {
-  const { actor, anchors, askedAt, client, fullName, output, pull, request } =
-    params;
+  const {
+    actor,
+    anchors,
+    askedAt,
+    client,
+    displayName,
+    fullName,
+    output,
+    pull,
+    request,
+  } = params;
   const { askedBy, login, requested } = request;
   const retry = RETRY[askedBy.kind];
   const failed: CheckedEnd = { code: EXIT_CODES.failure, isAllDone: false };
@@ -357,6 +376,10 @@ async function signChecked(params: {
 
   if (!requested.isOk) {
     return refuse(requested.reason);
+  }
+
+  if (!displayName.isOk) {
+    return refuse(displayName.reason);
   }
 
   const head = checkHead({ fullName, head: pull });
@@ -421,6 +444,7 @@ async function signChecked(params: {
     actor,
     client,
     config,
+    displayName: displayName.value,
     files,
     head: head.value,
     retry,
@@ -457,7 +481,7 @@ async function signChecked(params: {
   const refused = [...plan.refused, ...records.refused];
 
   output.info(
-    `${String(sign.length)} verified as ${actor}${commit === undefined ? "" : ` in ${commit}`}, ${String(refused.length)} refused.`
+    `${String(sign.length)} verified as ${describeSigner({ by: actor, displayName: displayName.value })}${commit === undefined ? "" : ` in ${commit}`}, ${String(refused.length)} refused.`
   );
 
   if (refused.length > 0) {

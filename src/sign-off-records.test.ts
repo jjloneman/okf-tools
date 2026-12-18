@@ -350,6 +350,7 @@ describe("signPlanned", () => {
       actor: "human:jj",
       client,
       config: Promise.resolve({ isOk: true, value: CONFIG }),
+      displayName: undefined,
       files: new Map([["kb/a.md", fileOf(text)]]),
       head: { branch: "topic", sha: "4c2a9f0e" },
       retry: "start a new run",

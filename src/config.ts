@@ -1,10 +1,14 @@
 import path from "node:path";
 
-import type { OkfSetting } from "./okf-settings.ts";
 import type { CliOptions } from "./options/verify.ts";
 import type { Outcome } from "./outcome.ts";
 
 import { describeBadActor, isActor, normalizeActor } from "./actor.ts";
+import {
+  checkDisplayNames,
+  type DisplayNames,
+  findDisplayName,
+} from "./display-names.ts";
 import { ENTRY_STYLE_NAMES, isEntryStyle } from "./frontmatter/shared.ts";
 import { ENTRY_STYLES, type EntryStyle } from "./frontmatter/types.ts";
 import { type HouseRules, readHouseRules } from "./house-rules-config.ts";
@@ -14,7 +18,7 @@ import {
   readInitParts,
 } from "./init-parts.ts";
 import { isPlainObject } from "./json.ts";
-import { describeError } from "./output.ts";
+import { readOkfBlock } from "./okf-block.ts";
 
 /**
  * How `okf check` reports a draft record: not at all, as a warning, or as an
@@ -30,6 +34,14 @@ export type OkfConfig = {
    * @example `["docs/decisions", "docs/references"]`
    */
   bundles: readonly string[] | undefined;
+
+  /**
+   * The display name a sign-off writes beside each actor, checked and
+   * composed; none when unset.
+   *
+   * @example `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`
+   */
+  displayNames: DisplayNames | undefined;
 
   /**
    * How `okf check` reports a draft record; a notice when unset.
@@ -112,6 +124,13 @@ export type Settings = {
    * @example `["/repo/docs/decisions"]`
    */
   bundleDirs: readonly string[];
+
+  /**
+   * The display name `okf.displayNames` gives `verifiedBy`, if any.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName: string | undefined;
 
   /**
    * Globs, relative to the repo root, of files and folders in the bundles
@@ -254,6 +273,7 @@ export function readOkfConfig(
 ): OkfConfigResult {
   const empty = {
     bundles: undefined,
+    displayNames: undefined,
     drafts: undefined,
     exclude: undefined,
     rules: {},
@@ -273,8 +293,17 @@ export function readOkfConfig(
     return { config: empty, isOk: true };
   }
 
-  const { bundles, drafts, exclude, rules, signers, skip, style, verifiedBy } =
-    block;
+  const {
+    bundles,
+    displayNames,
+    drafts,
+    exclude,
+    rules,
+    signers,
+    skip,
+    style,
+    verifiedBy,
+  } = block;
 
   if (bundles !== undefined && !isStringList(bundles)) {
     return {
@@ -335,9 +364,17 @@ export function readOkfConfig(
     return houseRules;
   }
 
+  const names =
+    displayNames === undefined ? undefined : checkDisplayNames(displayNames);
+
+  if (names?.isOk === false) {
+    return names;
+  }
+
   return {
     config: {
       bundles,
+      displayNames: names?.value,
       drafts,
       exclude,
       rules: houseRules.rules,
@@ -463,6 +500,10 @@ export function resolveSettings(params: {
     isOk: true,
     settings: {
       bundleDirs,
+      displayName: findDisplayName({
+        actor: verifiedBy,
+        displayNames: config.displayNames ?? {},
+      }),
       excludeGlobs: config.exclude ?? [],
       style: config.style ?? ENTRY_STYLES.match,
       verifiedBy: normalizeActor(verifiedBy),
@@ -547,38 +588,4 @@ function isStringList(value: unknown): value is string[] {
     Array.isArray(value) &&
     value.every((item) => typeof item === "string" && item !== "")
   );
-}
-
-/**
- * Read the `okf` block of a `package.json`'s text.
- *
- * - No text, a manifest that isn't an object, or no block reads as no block.
- *
- * @returns the block, or `undefined` when there's none.
- */
-function readOkfBlock(
-  packageJsonText: string | undefined
-): Outcome<Partial<Record<OkfSetting, unknown>> | undefined> {
-  if (packageJsonText === undefined) {
-    return { isOk: true, value: undefined };
-  }
-
-  let manifest: unknown;
-
-  try {
-    manifest = JSON.parse(packageJsonText);
-  } catch (error) {
-    return {
-      isOk: false,
-      reason: `package.json isn't valid JSON: ${describeError(error)}`,
-    };
-  }
-
-  const block = isPlainObject(manifest) ? manifest.okf : undefined;
-
-  if (block !== undefined && !isPlainObject(block)) {
-    return { isOk: false, reason: "`okf` in package.json must be an object." };
-  }
-
-  return { isOk: true, value: block };
 }

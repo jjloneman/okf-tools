@@ -216,6 +216,52 @@ describe("composeDashboard", () => {
     );
   });
 
+  test.each([
+    {
+      expected:
+        "· not verified: changed since `human:jj` (`Ada Lovelace`) verified it on October 2, 2026.",
+      kind: "changed" as const,
+    },
+    {
+      expected:
+        "· not verified: `human:jj` (`Ada Lovelace`)'s sign-off is dated ahead of the clock, on October 2, 2026.",
+      kind: "ahead" as const,
+    },
+  ])(
+    "names the signer's display name after them when a row is $kind",
+    ({ expected, kind }) => {
+      // Given - a sign-off whose event holds a name
+      const signOff = { ...SIGN_OFF, displayName: "Ada Lovelace" };
+      const why =
+        kind === "ahead"
+          ? ({ kind, signOff } as const)
+          : ({ diff: undefined, kind, signOff } as const);
+
+      // When - writing the issue's text
+      const body = compose({ waiting: [waiting({ why })] });
+
+      // Then - the name follows the actor
+      expect(body).toContain(expected);
+    }
+  );
+
+  test("names the display name of the signer to verify again", () => {
+    // Given - a record to verify again, whose sign-off holds a name
+    const why = {
+      cited: ["src/a.ts"],
+      kind: "renew",
+      signOff: { ...SIGN_OFF, displayName: "Ada Lovelace" },
+    } as const;
+
+    // When - writing the issue's text
+    const body = compose({ waiting: [waiting({ why })] });
+
+    // Then - its row names the signer and the name
+    expect(body).toContain(
+      "· verify again: `human:jj` (`Ada Lovelace`) verified it on October 2, 2026, then `src/a.ts` changed."
+    );
+  });
+
   test("folds what changed under its row, past 80 lines with a link", () => {
     // Given - a record with 82 changed lines, two kinds of fence among them
     const diff = ["+```", "+`````", ...Array<string>(80).fill("+x")].join("\n");

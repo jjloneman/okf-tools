@@ -18,6 +18,7 @@
  *   can't read of the repo or GitHub fails the run.
  */
 
+import type { DisplayNames } from "./display-names.ts";
 import type { Outcome } from "./outcome.ts";
 import type { BundleContext } from "./run-context.ts";
 
@@ -87,6 +88,13 @@ export async function runDashboard(params: {
   /** The repo and bundles to read. @example `buildBundleContext(…)` */
   context: BundleContext;
 
+  /**
+   * The names `okf.displayNames` gives the signers.
+   *
+   * @example `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`
+   */
+  displayNames: DisplayNames;
+
   /** The job's environment, for its repo and token. @example process.env */
   env: Env;
 
@@ -105,8 +113,17 @@ export async function runDashboard(params: {
   /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
   signers: readonly string[];
 }): Promise<ExitCode> {
-  const { context, env, fetch, hasBoxes, isDryRun, output, signers } = params;
-  const records = readDashboardRecords({ context, signers });
+  const {
+    context,
+    displayNames,
+    env,
+    fetch,
+    hasBoxes,
+    isDryRun,
+    output,
+    signers,
+  } = params;
+  const records = readDashboardRecords({ context, displayNames, signers });
 
   if (!records.isOk) {
     output.error(toTerminalLine(records.reason));

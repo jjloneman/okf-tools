@@ -21,7 +21,12 @@ import { createHash } from "node:crypto";
 import type { DraftFacts } from "./draft-facts.ts";
 import type { RecordState } from "./sign-off-states.ts";
 
-import { formatDay, formatOwnText, formatOwnTitle } from "./draft-wording.ts";
+import {
+  formatDay,
+  formatOwnSigner,
+  formatOwnText,
+  formatOwnTitle,
+} from "./draft-wording.ts";
 
 /** How a row waiting to be verified says so, before why. */
 const NOT_VERIFIED = "not verified: ";
@@ -244,7 +249,7 @@ export function wordRowEnd(params: {
     }
 
     case "renew": {
-      return `${VERIFY_AGAIN}${formatOwnText(record.signedOffBy)} verified it on ${formatDay(record.signedOffAt)}, then ${cited(record.cited)} changed.`;
+      return `${VERIFY_AGAIN}${formatOwnSigner({ by: record.signedOffBy, displayName: record.signedOffByDisplayName })} verified it on ${formatDay(record.signedOffAt)}, then ${cited(record.cited)} changed.`;
     }
 
     case "renewed": {
@@ -314,7 +319,7 @@ function wordWhyWaiting(params: {
   const { draft, isNew } = params;
 
   if (draft !== undefined) {
-    return `changed since ${formatOwnText(draft.signedOffBy)} verified it on ${formatDay(draft.signedOffAt)}`;
+    return `changed since ${formatOwnSigner({ by: draft.signedOffBy, displayName: draft.signedOffByDisplayName })} verified it on ${formatDay(draft.signedOffAt)}`;
   }
 
   return isNew ? "new in this pull request" : "edited in this pull request";

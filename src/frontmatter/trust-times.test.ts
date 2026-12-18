@@ -50,4 +50,25 @@ describe("readTrustTimes", () => {
     // Then - only the whole entry counts
     expect(times.verifications).toStrictEqual([{ at: AT, by: "human:b" }]);
   });
+
+  test("reads an event's display name, and drops one that isn't a name", () => {
+    // Given - one event with a name, one with a blank one
+    const doc = parseFrontmatter(
+      [
+        "verified:",
+        `  - { by: human:b, at: ${AT}, x-okf-display-name: "Ada Lovelace" }`,
+        `  - { by: human:c, at: ${AT}, x-okf-display-name: " " }`,
+        "",
+      ].join("\n")
+    );
+
+    // When - reading its trust times
+    const times = readTrustTimes(doc);
+
+    // Then - the name beside its actor, and none for the blank one
+    expect(times.verifications).toStrictEqual([
+      { at: AT, by: "human:b", displayName: "Ada Lovelace" },
+      { at: AT, by: "human:c" },
+    ]);
+  });
 });

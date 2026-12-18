@@ -38,6 +38,27 @@ describe("readDraftFacts", () => {
     });
   });
 
+  test("keeps a valid signer's display name, composed", () => {
+    // Given - a name typed with a combining accent
+    const value = { ...FACTS, signedOffByDisplayName: "José" };
+
+    // When/Then - the name is read composed
+    expect(readDraftFacts(value)).toStrictEqual({
+      ...FACTS,
+      signedOffByDisplayName: "José",
+    });
+  });
+
+  test.each([
+    { description: "blank", name: " " },
+    { description: "not text", name: 1 },
+  ])("drops a signer's display name that is $description", ({ name }) => {
+    // When/Then - every other fact
+    expect(
+      readDraftFacts({ ...FACTS, signedOffByDisplayName: name })
+    ).toStrictEqual(FACTS);
+  });
+
   test("drops changed keys that aren't a list", () => {
     // When/Then - every other fact
     const { changedKeys: _changedKeys, ...rest } = FACTS;

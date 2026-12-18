@@ -322,6 +322,39 @@ describe("listRecordStates, for a cited file's change", () => {
     }
   );
 
+  test("lists a renewal with the display name its sign-off holds", () => {
+    // Given - a T007 whose sign-off holds a name
+    const finding = sourceChanged({ cited: "src/a.ts", isSignedOff: true });
+    const named: CheckFinding = {
+      ...finding,
+      sourceChange: {
+        commit: CHANGE_COMMIT,
+        signedOffAt: FACTS.signedOffAt,
+        signedOffBy: FACTS.signedOffBy,
+        signedOffByDisplayName: "Ada Lovelace",
+      },
+    };
+
+    // When - listing it
+    const states = listRecordStates({
+      drafts: [named],
+      files: changed([["kb/a.md", BLOB]]),
+    });
+
+    // Then - the renewal carries the name
+    expect(states).toStrictEqual([
+      {
+        blob: BLOB,
+        cited: ["src/a.ts"],
+        path: "kb/a.md",
+        signedOffAt: FACTS.signedOffAt,
+        signedOffBy: FACTS.signedOffBy,
+        signedOffByDisplayName: "Ada Lovelace",
+        state: "renew",
+      },
+    ]);
+  });
+
   test("lists a record behind the base branch, naming only those files", () => {
     // Given - two cited files, one changed in a commit the head doesn't hold
     const drafts = [

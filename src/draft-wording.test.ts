@@ -9,6 +9,7 @@ import { buildCheckReport } from "./check-engine.ts";
 import { readCheckedFile } from "./check-file.ts";
 import {
   formatDay,
+  formatOwnSigner,
   formatOwnText,
   formatOwnTitle,
   wordDraftDetails,
@@ -70,6 +71,34 @@ describe("formatOwnText", () => {
   ])("sets $description as code", ({ expected, text }) => {
     // When/Then - one code span it can't close
     expect(formatOwnText(text)).toBe(expected);
+  });
+});
+
+describe("formatOwnSigner", () => {
+  test.each([
+    {
+      description: "the actor alone",
+      expected: "`human:jj`",
+      signer: { by: "human:jj" },
+    },
+    {
+      description: "the name in code after the actor",
+      expected: "`human:jj` (`Ada Lovelace`)",
+      signer: { by: "human:jj", displayName: "Ada Lovelace" },
+    },
+    {
+      description: "the actor alone for a name with nothing to show",
+      expected: "`human:jj`",
+      signer: { by: "human:jj", displayName: "\u200B" },
+    },
+    {
+      description: "a name with a backtick, with a longer fence",
+      expected: "`human:jj` (``Ada`Lovelace``)",
+      signer: { by: "human:jj", displayName: "Ada`Lovelace" },
+    },
+  ])("sets $description", ({ expected, signer }) => {
+    // When/Then - the name never replaces the actor, and can't close its code
+    expect(formatOwnSigner(signer)).toBe(expected);
   });
 });
 

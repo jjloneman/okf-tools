@@ -37,18 +37,9 @@ const ACTOR = /^(?:[^\s/:]+\/|\p{Letter}[^\s/:]*:).+$/su;
 export const UNWRITABLE_ACTOR =
   "holds a character an actor can't, such as a line break";
 
-/**
- * Say why a value can't be a `verified` entry's actor, showing each character
- * `hasUnwritableCharacter` refuses as an escape, so none reaches the terminal.
- */
+/** Say why a value can't be a `verified` entry's actor, quoted escaped. */
 export function describeBadActor(value: string): string {
-  const shown = JSON.stringify(value).replaceAll(
-    new RegExp(UNWRITABLE, "gu"),
-    (character) =>
-      `\\u${character.charCodeAt(0).toString(HEX).padStart(4, "0")}`
-  );
-
-  return `${shown} isn't an actor a record can hold, such as human:jjloneman.`;
+  return `${quoteEscaped(value)} isn't an actor a record can hold, such as human:jjloneman.`;
 }
 
 /** Whether a value holds a character no actor may (see `UNWRITABLE`). */
@@ -84,4 +75,17 @@ export function isSameActor(params: {
 /** Write an actor in Unicode's composed form (NFC). */
 export function normalizeActor(actor: string): string {
   return actor.normalize("NFC");
+}
+
+/**
+ * Quote a value for a message, as JSON does, with each character
+ * `hasUnwritableCharacter` refuses written as an escape, so none reaches the
+ * terminal.
+ */
+export function quoteEscaped(value: string): string {
+  return JSON.stringify(value).replaceAll(
+    new RegExp(UNWRITABLE, "gu"),
+    (character) =>
+      `\\u${character.charCodeAt(0).toString(HEX).padStart(4, "0")}`
+  );
 }

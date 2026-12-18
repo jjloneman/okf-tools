@@ -56,6 +56,27 @@ describe("buildSourceChangeFacts", () => {
     });
   });
 
+  test("names the display name the latest sign-off holds", () => {
+    // Given - a stable record whose newer event holds a name, the older none
+    const parsed = parse([
+      "status: stable",
+      "verified:",
+      '  - { by: human:jj, at: 2026-10-03T00:00:00Z, x-okf-display-name: "Ada Lovelace" }',
+      "  - { by: human:ann, at: 2026-10-02T00:00:00Z }",
+    ]);
+
+    // When - building the facts
+    const facts = buildSourceChangeFacts({ commit: COMMIT, parsed });
+
+    // Then - the name beside the actor
+    expect(facts).toStrictEqual({
+      commit: COMMIT,
+      signedOffAt: "2026-10-03T00:00:00Z",
+      signedOffBy: "human:jj",
+      signedOffByDisplayName: "Ada Lovelace",
+    });
+  });
+
   test.each([
     {
       description: "a draft, even one signed off",
@@ -114,6 +135,35 @@ describe("readSourceChangeFacts", () => {
         commit: COMMIT,
         signedOffAt: "2026-10-02T00:00:00Z",
         signedOffBy: "human:jj",
+      },
+    },
+    {
+      description: "a sign-off with a display name",
+      expected: {
+        commit: COMMIT,
+        signedOffAt: "2026-10-02T00:00:00Z",
+        signedOffBy: "human:jj",
+        signedOffByDisplayName: "Ada Lovelace",
+      },
+      value: {
+        commit: COMMIT,
+        signedOffAt: "2026-10-02T00:00:00Z",
+        signedOffBy: "human:jj",
+        signedOffByDisplayName: "Ada Lovelace",
+      },
+    },
+    {
+      description: "a sign-off, dropping a blank display name",
+      expected: {
+        commit: COMMIT,
+        signedOffAt: "2026-10-02T00:00:00Z",
+        signedOffBy: "human:jj",
+      },
+      value: {
+        commit: COMMIT,
+        signedOffAt: "2026-10-02T00:00:00Z",
+        signedOffBy: "human:jj",
+        signedOffByDisplayName: " ",
       },
     },
     {

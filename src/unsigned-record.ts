@@ -229,7 +229,11 @@ function readStanding(params: {
   /** The signer to read it for. @example "human:jjloneman" */
   verifiedBy: string;
 }): Standing[] {
-  const read = checkRecordText({ ...params, isReadOnly: true });
+  const read = checkRecordText({
+    ...params,
+    displayName: undefined,
+    isReadOnly: true,
+  });
 
   return read.kind === "record"
     ? [{ state: read.record.state, times: read.record.summary }]
