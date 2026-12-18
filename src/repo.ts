@@ -219,6 +219,14 @@ export function listBundleChanges(params: {
  * non-empty `type` in it.
  */
 export function loadCandidate(params: {
+  /**
+   * The display name a sign-off would write beside `verifiedBy`, if any, so
+   * a layout that refuses it is reported.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string | undefined;
+
   /** The record's path from the repo root. @example "docs/decisions/a.md" */
   filePath: string;
 
@@ -236,7 +244,13 @@ export function loadCandidate(params: {
   /** The actor each state is read for. @example "human:jjloneman" */
   verifiedBy: string;
 }): LoadedRecord {
-  const { filePath, isReadOnly = false, repoRoot, verifiedBy } = params;
+  const {
+    displayName,
+    filePath,
+    isReadOnly = false,
+    repoRoot,
+    verifiedBy,
+  } = params;
   let text: string;
 
   try {
@@ -257,7 +271,12 @@ export function loadCandidate(params: {
     };
   }
 
-  const checked = checkRecordText({ isReadOnly, text, verifiedBy });
+  const checked = checkRecordText({
+    displayName,
+    isReadOnly,
+    text,
+    verifiedBy,
+  });
 
   switch (checked.kind) {
     case "invalid": {
@@ -308,6 +327,14 @@ export function loadCandidate(params: {
 export function loadCandidates(params: {
   /** The bundles' folders, from the repo root. @example ["docs/decisions"] */
   bundleDirs: readonly string[];
+
+  /**
+   * The display name a sign-off would write beside `verifiedBy`, if any, as
+   * `loadCandidate` takes it.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string | undefined;
 
   /**
    * The globs, from the repo root, of the files to leave out.
@@ -396,6 +423,14 @@ export function loadCandidatesAt(params: {
   bundleDirs: readonly string[];
 
   /**
+   * The display name a sign-off would write beside `verifiedBy`, if any, as
+   * `loadCandidate` takes it.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string | undefined;
+
+  /**
    * The globs, from the repo root, of the files to leave out.
    *
    * @example ["docs/decisions/drafts/**"]
@@ -421,6 +456,7 @@ export function loadCandidatesAt(params: {
 }): LoadedRecords {
   const {
     bundleDirs,
+    displayName,
     excludeGlobs,
     filePaths,
     isReadOnly,
@@ -436,6 +472,7 @@ export function loadCandidatesAt(params: {
     }
 
     const record = loadCandidate({
+      displayName,
       filePath,
       isReadOnly,
       repoRoot,

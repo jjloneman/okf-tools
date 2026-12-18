@@ -28,7 +28,7 @@ import {
 } from "./dashboard-ticks.ts";
 import { formatOwnText } from "./draft-wording.ts";
 import { describeError } from "./output.ts";
-import { checkSigner } from "./sign-off-checks.ts";
+import { type CheckedSigner, checkSigner } from "./sign-off-checks.ts";
 import { planSignOff, type Refusal } from "./sign-off-plan.ts";
 import {
   readRecordFiles,
@@ -87,6 +87,13 @@ type Claim = {
 
   /** The commit its row's line named. @example "e8da3644c0b1…" */
   commit: string;
+
+  /**
+   * The display name written beside the actor, if any.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName: string | undefined;
 
   /** Whether its row asked to renew a sign-off. @example false */
   isRenewal: boolean;
@@ -203,14 +210,14 @@ export async function judgeSignOffs(params: {
 
   for (const { isWaiting, tick } of asked) {
     const { askedAt, issue, login, path } = tick;
-    const actor = actors.get(login);
+    const signer = actors.get(login);
 
     // An earlier run verified it, and no refresh has taken its box off yet.
     if (claims.has(path)) {
       continue;
     }
 
-    if (actor === undefined) {
+    if (signer === undefined) {
       if (isWaiting) {
         dropped.push({
           login,
@@ -220,6 +227,18 @@ export async function judgeSignOffs(params: {
       } else {
         ignored.push(path);
       }
+
+      continue;
+    }
+
+    // The signer check reads the branch as it is now, which may have moved
+    // past `head` to a map that can't be read: it would write no name.
+    if (!signer.displayName.isOk) {
+      (isWaiting ? dropped : refused).push({
+        login,
+        path,
+        reason: `can't be verified: ${formatOwnText(signer.displayName.reason)}`,
+      });
 
       continue;
     }
@@ -258,12 +277,13 @@ export async function judgeSignOffs(params: {
 
     for (const { commit, isRenewal = false } of plan.sign) {
       claims.set(path, {
-        actor,
+        actor: signer.actor,
         at: askedAt,
 
         // The plan signs only a record whose blob is its line's.
         blob: String(blobs.get(path)),
         commit,
+        displayName: signer.displayName.value,
         isRenewal,
         issue,
         isWaiting,
@@ -361,14 +381,14 @@ async function checkSigners(params: {
 }): Promise<
   Outcome<{
     /** Who each signer signs as, by login. @example `new Map()` */
-    actors: ReadonlyMap<string, string>;
+    actors: ReadonlyMap<string, CheckedSigner>;
 
     /** Why each other person may not sign, as sentences. @example [] */
     problems: readonly string[];
   }>
 > {
   const { client, defaultBranch, logins } = params;
-  const actors = new Map<string, string>();
+  const actors = new Map<string, CheckedSigner>();
   const problems: string[] = [];
 
   for (const login of new Set(logins)) {

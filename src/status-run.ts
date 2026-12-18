@@ -36,7 +36,7 @@ export function runStatus(params: {
   options: StatusOptions;
 }): ExitCode {
   const { context, options } = params;
-  const { output, verifiedBy } = context;
+  const { displayName, output, verifiedBy } = context;
   const loaded = loadStatusRecords({
     context,
     recordPaths: options.recordPaths,
@@ -68,6 +68,7 @@ export function runStatus(params: {
   }
 
   const report = buildStatusReport({
+    displayName,
     filters: options.filters,
     loaded: loaded.value,
     renewals,

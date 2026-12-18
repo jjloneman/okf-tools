@@ -82,6 +82,15 @@ export type CheckedText =
  */
 export function checkRecordText(params: {
   /**
+   * The display name the sign-off would write beside `verifiedBy`, if any,
+   * so the check refuses what the sign-off would; a read for a report gives
+   * none.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName: string | undefined;
+
+  /**
    * Whether it's read for a report, skipping the refusals an edit needs.
    *
    * @example true
@@ -94,7 +103,7 @@ export function checkRecordText(params: {
   /** The actor its state is read for. @example "human:jjloneman" */
   verifiedBy: string;
 }): CheckedText {
-  const { isReadOnly, text, verifiedBy } = params;
+  const { displayName, isReadOnly, text, verifiedBy } = params;
   const problem = findFrontmatterProblem(text) ?? findShapeProblem(text);
 
   if (problem !== undefined) {
@@ -131,7 +140,7 @@ export function checkRecordText(params: {
 
   // A layout the sign-off refuses is reported now, since choosing it would
   // stop the records chosen with it from being written too.
-  const editProblem = findSignOffProblem({ text, verifiedBy });
+  const editProblem = findSignOffProblem({ displayName, text, verifiedBy });
 
   if (editProblem !== undefined) {
     return { kind: "invalid", problem: editProblem };

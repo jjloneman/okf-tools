@@ -65,6 +65,14 @@ export type Signature = {
   at: string;
 
   /**
+   * The display name written beside the actor, from `okf.displayNames` on
+   * the default branch; none when it gives none.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string | undefined;
+
+  /**
    * Whether its line lists it to sign off again, so the signer may have
    * signed it off already.
    *
@@ -275,9 +283,11 @@ export function signEach(params: {
   const selected: Candidate[] = [];
   const signed: FileText[] = [];
 
-  for (const { actor, at, isRenewal, path: filePath } of signatures) {
+  for (const signature of signatures) {
+    const { actor, at, displayName, isRenewal, path: filePath } = signature;
     const loaded = loadRecord({
       actor,
+      displayName,
       file: files.get(filePath),
       isRecord: isRecordName({ bundleDirs, filePath }) && !isExcluded(filePath),
       isRenewal,
@@ -292,7 +302,13 @@ export function signEach(params: {
 
     // Loading checked the same text for the sign-off, so this guards against
     // the two checks ever disagreeing, as for a time it can't write.
-    const result = signOffRecord({ at, style, text, verifiedBy: actor });
+    const result = signOffRecord({
+      at,
+      displayName,
+      style,
+      text,
+      verifiedBy: actor,
+    });
 
     if (result.isOk) {
       selected.push({ filePath, ...loaded.value });
@@ -336,6 +352,13 @@ export async function signPlanned(params: {
   config: Promise<Outcome<SignOffConfig>>;
 
   /**
+   * The display name written beside the actor, if any.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName: string | undefined;
+
+  /**
    * The records as the head holds them.
    *
    * @example `new Map([["kb/a.md", { bytes, sha: "78981922", type: "file" }]])`
@@ -363,7 +386,8 @@ export async function signPlanned(params: {
     records: SignedRecords;
   }>
 > {
-  const { actor, client, config, files, head, retry, targets } = params;
+  const { actor, client, config, displayName, files, head, retry, targets } =
+    params;
 
   if (targets.length === 0) {
     return {
@@ -399,6 +423,7 @@ export async function signPlanned(params: {
       actor,
       at: currentTimestamp(),
       config: read.value,
+      displayName,
       files,
       paths: checked.unchanged,
       renewals: new Set(
@@ -455,6 +480,13 @@ export function signRecords(params: {
   config: SignOffConfig;
 
   /**
+   * The display name written beside the actor; none when not given.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string | undefined;
+
+  /**
    * Each record as the head holds it.
    *
    * @example `new Map([["kb/a.md", { bytes, sha: "78981922", type: "file" }]])`
@@ -472,7 +504,7 @@ export function signRecords(params: {
    */
   renewals?: ReadonlySet<string>;
 }): SignedRecords {
-  const { actor, at, config, files, paths } = params;
+  const { actor, at, config, displayName, files, paths } = params;
   const renewals = params.renewals ?? new Set<string>();
 
   return signEach({
@@ -481,6 +513,7 @@ export function signRecords(params: {
     signatures: paths.map((filePath) => ({
       actor,
       at,
+      displayName,
       isRenewal: renewals.has(filePath),
       path: filePath,
     })),
@@ -494,6 +527,9 @@ export function signRecords(params: {
 function loadRecord(params: {
   /** Who signs, whose state the record is read in. @example "human:jj" */
   actor: string;
+
+  /** The display name the sign-off writes, if any. @example "Ada" */
+  displayName: string | undefined;
 
   /** The file at the head, if any. @example `{ bytes, sha, type: "file" }` */
   file: RepoFile | undefined;
@@ -512,7 +548,7 @@ function loadRecord(params: {
    */
   isRenewal: boolean;
 }): Outcome<Omit<Candidate, "filePath">> {
-  const { actor, file, isRecord, isRenewal } = params;
+  const { actor, displayName, file, isRecord, isRenewal } = params;
 
   if (!isRecord) {
     return {
@@ -529,6 +565,7 @@ function loadRecord(params: {
   }
 
   const checked = checkRecordText({
+    displayName,
     isReadOnly: false,
     text: text.value,
     verifiedBy: actor,

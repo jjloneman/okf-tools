@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import type { DisplayNames } from "../display-names.ts";
 import type { ExitCode } from "../exit-codes.ts";
 import type { Outcome } from "../outcome.ts";
 import type { BundleContext } from "../run-context.ts";
@@ -14,6 +15,14 @@ import { runParsedCommand } from "./run-command.ts";
 type DashboardContext = {
   /** The repo and its bundles. @example `{ bundleDirs: ["kb"], … }` */
   bundles: BundleContext;
+
+  /**
+   * The names `okf.displayNames` gives the signers, which their sign-offs
+   * write.
+   *
+   * @example `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`
+   */
+  displayNames: DisplayNames;
 
   /** Every actor whose sign-off counts. @example ["human:jjloneman"] */
   signers: readonly string[];
@@ -37,6 +46,7 @@ export function runDashboardCommand(params: CommandParams): Promise<ExitCode> {
 
       return runDashboard({
         context: context.bundles,
+        displayNames: context.displayNames,
         env: process.env,
         fetch: globalThis.fetch,
         hasBoxes: options.hasBoxes,
@@ -75,5 +85,12 @@ function buildDashboardContext(
         isOk: false,
         reason: `No signer to judge the records by: set \`okf.verifiedBy\` or \`okf.signers\` in ${packageJsonPath}.`,
       }
-    : { isOk: true, value: { bundles: bundles.value, signers: signers.value } };
+    : {
+        isOk: true,
+        value: {
+          bundles: bundles.value,
+          displayNames: bundles.value.displayNames ?? {},
+          signers: signers.value,
+        },
+      };
 }

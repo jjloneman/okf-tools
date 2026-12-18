@@ -33,7 +33,7 @@ sources:
   - id: yaml-spec
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T23:59:39Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
@@ -61,7 +61,7 @@ As of 2026-12-13, from `src/actor.ts`[^actor] and `src/config.ts`[^config]:
 - **Anything else is refused** before a record is touched, with an error that shows each refused character as an escape.
 - **Every `by` and `at` okf-tools writes is quoted**, following the owner's decision in issue [#386]: a new `verified` entry, `{ by: "human:José García", at: "2026-12-12T19:57:42Z" }`[^frontmatter-meaning], and `generated` from `okf new`, `okf touch`, `okf mv`, `okf deprecate` and the merge driver[^frontmatter-touch]. Only `\` and `"` are escaped, and other characters are written as UTF-8.
   - Double quotes, unless the actor holds a `"` and nothing else needs an escape: then single quotes, `'human:Ada "A" L'`, since Prettier rewrites `"human:Ada \"A\" L"` that way, so a hook running both never flips it, as of [#401] (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
-  - Renewing a signer's existing entry rewrites only its `at`, keeping that value's quotes[^frontmatter-edit].
+  - Renewing a signer's existing entry rewrites only its `at`, keeping that value's quotes[^frontmatter-edit], and its display name, as [How a display name is shown beside a signer](display-names.md) says.
 - **Actors are written and compared composed (NFC):** `José` typed as one character or as `e` and a combining accent is the same actor, so a signer's own entry, an `okf.signers` entry and `okf check`'s comparisons all match whichever way it was typed.
 - **`okf check`'s `W103` still warns about an actor with whitespace, or a scheme of anything but ASCII letters, digits, `+`, `.` and `-` after a first ASCII letter**, as upstream's `validate.py` does, since okf-tools keeps its checks in step with upstream's (issue [#388]).
   - So a record signed off as `human:Ada Lovelace` or `ñandú:abc` fails `okf check --strict`, which fails on a warning, and no setting turns `W103` off; a repo that checks with `--strict` signs with an actor without spaces whose scheme is ASCII, such as `human`.

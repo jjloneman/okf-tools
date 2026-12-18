@@ -11,6 +11,7 @@ import type { Candidate } from "./records.ts";
 import type { LoadedRecords } from "./repo.ts";
 import type { Renewals } from "./status-renewal.ts";
 
+import { describeSigner, type Signer } from "./display-names.ts";
 import {
   getTrustTier,
   isStale,
@@ -186,6 +187,14 @@ export type StatusReport = {
    * @example "human:jjloneman"
    */
   verifiedBy: string;
+
+  /**
+   * The display name `okf.displayNames` gives `verifiedBy`, which a
+   * sign-off would write beside it, or `null` when it gives none.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  verifiedByDisplayName: null | string;
 };
 
 /** A file `okf status` couldn't read as a record, and why. */
@@ -229,17 +238,19 @@ export const STATUS_GROUPS = [
  *
  * - `3` added the `renew` state and group, `changedSources`, and
  *   `renewalFailures`.
+ *
+ * - `4` added `verifiedByDisplayName`.
  */
-export const STATUS_SCHEMA_VERSION = 3;
+export const STATUS_SCHEMA_VERSION = 4;
 
 /** Each group's heading in the text report. */
-const GROUP_HEADINGS: Record<StatusGroup, (verifiedBy: string) => string> = {
+const GROUP_HEADINGS: Record<StatusGroup, (signer: Signer) => string> = {
   changed: () => "Changed since sign-off",
   draft: () => "Draft",
   renew: () => "Cited file changed since sign-off",
   settled: () => "Settled",
   stale: () => "Stale",
-  unverified: (verifiedBy) => `Never signed off by ${verifiedBy}`,
+  unverified: (signer) => `Never signed off by ${describeSigner(signer)}`,
 };
 
 /**
@@ -247,6 +258,13 @@ const GROUP_HEADINGS: Record<StatusGroup, (verifiedBy: string) => string> = {
  * filter, or all of them with none.
  */
 export function buildStatusReport(params: {
+  /**
+   * The display name `okf.displayNames` gives `verifiedBy`, if any.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName: string | undefined;
+
   /**
    * The filters asked for; a record matching any is kept.
    *
@@ -276,7 +294,7 @@ export function buildStatusReport(params: {
    */
   verifiedBy: string;
 }): StatusReport {
-  const { filters, loaded, renewals, verifiedBy } = params;
+  const { displayName, filters, loaded, renewals, verifiedBy } = params;
 
   const records = loaded.candidates
     .map((candidate) =>
@@ -301,6 +319,7 @@ export function buildStatusReport(params: {
       reason,
     })),
     verifiedBy,
+    verifiedByDisplayName: displayName ?? null,
   };
 }
 
@@ -328,7 +347,7 @@ export function formatStatusText(params: {
     if (records.length > 0) {
       sections.push(
         [
-          `${GROUP_HEADINGS[group](report.verifiedBy)} (${records.length})`,
+          `${GROUP_HEADINGS[group]({ by: report.verifiedBy, displayName: report.verifiedByDisplayName ?? undefined })} (${records.length})`,
           ...records.map((record) => `  ${describeRecord(record)}`),
         ].join("\n")
       );

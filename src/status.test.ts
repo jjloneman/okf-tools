@@ -201,7 +201,7 @@ describe("okf status", () => {
           },
         ],
         "renewalFailures": [],
-        "schemaVersion": 3,
+        "schemaVersion": 4,
         "skipped": [
           {
             "path": "docs/decisions/broken.md",
@@ -209,6 +209,7 @@ describe("okf status", () => {
           },
         ],
         "verifiedBy": "human:jjloneman",
+        "verifiedByDisplayName": null,
       }
     `);
   });
@@ -546,6 +547,43 @@ describe("okf status", () => {
     expect(errors).toStrictEqual([
       "[okf] notes.md isn't a record in docs/decisions.",
     ]);
+  });
+
+  test("shows the display name beside the signer in the heading, in text and JSON", async () => {
+    // Given - a name mapped to the signer, and a record they never signed
+    repo.write(
+      "package.json",
+      JSON.stringify({
+        okf: {
+          bundles: ["docs/decisions"],
+          displayNames: { [VERIFIED_BY]: "Ada Lovelace" },
+          verifiedBy: VERIFIED_BY,
+        },
+      })
+    );
+
+    repo.write(
+      "docs/decisions/never.md",
+      record(["type: Decision", "title: Never signed"])
+    );
+
+    // When - listing them in text, then as JSON
+    const textCode = await runStatus([]);
+    const textLines = infos.splice(0).join("\n").split("\n");
+    const jsonCode = await runStatus(["--format", "json"]);
+
+    // Then - the name follows the actor in the heading, and is in the report
+    expect(textCode).toBe(EXIT_CODES.ok);
+    expect(jsonCode).toBe(EXIT_CODES.ok);
+
+    expect(textLines[0]).toBe(
+      `[okf] Never signed off by ${VERIFIED_BY} (Ada Lovelace) (1)`
+    );
+
+    expect(JSON.parse(infos.join(""))).toMatchObject({
+      verifiedBy: VERIFIED_BY,
+      verifiedByDisplayName: "Ada Lovelace",
+    });
   });
 
   test("judges each record against --by's sign-off", async () => {

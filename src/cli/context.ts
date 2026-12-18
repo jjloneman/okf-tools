@@ -67,7 +67,9 @@ export function buildBundleContext(params: {
 
   /** Where the command prints. @example `createOutput("okf")` */
   output: Output;
-}): Outcome<BundleContext & Pick<OkfConfig, "drafts" | "rules">> {
+}): Outcome<
+  BundleContext & Pick<OkfConfig, "displayNames" | "drafts" | "rules">
+> {
   const { bundles, output } = params;
   const repo = readRepo(params.cwd);
 
@@ -119,7 +121,8 @@ export function buildContext(params: {
     return settings;
   }
 
-  const { bundleDirs, excludeGlobs, style, verifiedBy } = settings.settings;
+  const { bundleDirs, displayName, excludeGlobs, style, verifiedBy } =
+    settings.settings;
   const bundles = resolveBundleDirs({ bundleDirs, repoRoot });
 
   if (!bundles.isOk) {
@@ -131,6 +134,7 @@ export function buildContext(params: {
     value: {
       bundleDirs: bundles.value,
       cwd,
+      displayName,
       excludeGlobs,
       output,
       repoRoot,
@@ -233,7 +237,9 @@ export function resolveBundleContext(params: {
    * @example `{ config: { bundles: ["docs"] }, cwd: "/repo", … }`
    */
   repo: RepoConfig;
-}): Outcome<BundleContext & Pick<OkfConfig, "drafts" | "rules">> {
+}): Outcome<
+  BundleContext & Pick<OkfConfig, "displayNames" | "drafts" | "rules">
+> {
   const { bundles, output, repo } = params;
   const { config, cwd, repoRoot } = repo;
   const bundleDirs = selectBundleDirs({
@@ -266,6 +272,7 @@ export function resolveBundleContext(params: {
     value: {
       bundleDirs: resolved.value,
       cwd,
+      displayNames: config.displayNames,
       drafts: config.drafts,
       excludeGlobs: config.exclude ?? [],
       output,

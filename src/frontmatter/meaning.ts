@@ -24,6 +24,7 @@ import {
 } from "yaml";
 
 import { normalizeActor } from "../actor.ts";
+import { DISPLAY_NAME_KEY } from "../display-name-rule.ts";
 import { findUnreadableTag } from "./build-problems.ts";
 import { isSameKey } from "./core-schema.ts";
 import {
@@ -70,8 +71,11 @@ export type CheckMeaningParams = {
   editedDoc: Frontmatter;
 } & AddIntendedEntryParams;
 
-/** What `createEntry` needs: who signs, and when. */
-export type FormatEntryParams = Pick<VerifyRecordParams, "at" | "verifiedBy">;
+/** What `createEntry` needs: who signs, their display name, and when. */
+export type FormatEntryParams = Pick<
+  VerifyRecordParams,
+  "at" | "displayName" | "verifiedBy"
+>;
 
 /** What `addIntendedEntry` needs: the parse, who, when, and how. */
 type AddIntendedEntryParams = {
@@ -91,7 +95,7 @@ type AddIntendedEntryParams = {
    */
   shouldAppend: boolean;
 } & Pick<FindOwnEntryParams, "doc"> &
-  Pick<VerifyRecordParams, "at" | "verifiedBy">;
+  Pick<VerifyRecordParams, "at" | "displayName" | "verifiedBy">;
 
 /** What `readKeyMeaning` needs: the key, and the document it's in. */
 type ReadKeyMeaningParams = {
@@ -171,22 +175,28 @@ export function compareMeaning(params: {
 }
 
 /**
- * Build the signer's new entry as a flow mapping of `by`, then `at`, which
- * the edits re-lay as the record's style asks.
+ * Build the signer's new entry as a flow mapping of `by`, then `at`, then
+ * the display name when there is one, which the edits re-lay as the
+ * record's style asks.
  *
- * - Both values are double-quoted, so YAML reads an actor in
+ * - Every value is double-quoted, so YAML reads an actor or a name in
  *   any script, with spaces, quotes, `#` or commas, back as written, and a
  *   timestamp as text, never a date.
  *
  * - The actor is written composed (NFC), as `isSameActor` compares it.
  */
 export function createEntry(params: FormatEntryParams): YAMLMap {
-  const { at, verifiedBy } = params;
+  const { at, displayName, verifiedBy } = params;
   const entry = new YAMLMap();
 
   // Set one at a time, since `by` before `at` is the order records read in.
   entry.set(ENTRY_KEYS.by, toQuoted(normalizeActor(verifiedBy)));
   entry.set(ENTRY_KEYS.at, toQuoted(at));
+
+  if (displayName !== undefined) {
+    entry.set(DISPLAY_NAME_KEY, toQuoted(displayName));
+  }
+
   entry.flow = true;
 
   return entry;
@@ -310,10 +320,11 @@ export function writeQuoted(text: Scalar | string): string {
  * the meaning check expects to find it.
  *
  * - A renewal finds the signer's latest event with `findOwnEntry`, which
- *   picks it as the edit does, so a disagreement only refuses.
+ *   picks it as the edit does, so a disagreement only refuses; it takes
+ *   the display name given, or loses its own when none is.
  */
 function addIntendedEntry(params: AddIntendedEntryParams): void {
-  const { at, doc, isList, shouldAppend, verifiedBy } = params;
+  const { at, displayName, doc, isList, shouldAppend, verifiedBy } = params;
   const ownEntry = findOwnEntry({ doc, verifiedBy });
 
   if (!shouldAppend && ownEntry !== undefined) {
@@ -325,10 +336,16 @@ function addIntendedEntry(params: AddIntendedEntryParams): void {
       ownEntry.set(ENTRY_KEYS.at, at);
     }
 
+    if (displayName === undefined) {
+      ownEntry.delete(DISPLAY_NAME_KEY);
+    } else {
+      ownEntry.set(DISPLAY_NAME_KEY, displayName);
+    }
+
     return;
   }
 
-  const entry = createEntry({ at, verifiedBy });
+  const entry = createEntry({ at, displayName, verifiedBy });
   const verified = doc.get(FRONTMATTER_KEYS.verified, true);
 
   if (isSeq(verified)) {

@@ -271,6 +271,35 @@ describe("T001 draft", () => {
 
     test.each([
       {
+        description: "holds a valid name, composed",
+        expected: { signedOffByDisplayName: "José" },
+        name: '"José"',
+      },
+      { description: "holds a blank name", expected: {}, name: '" "' },
+    ])(
+      "carries the facts when the sign-off $description",
+      ({ expected, name }) => {
+        // Given - the latest sign-off holds a name, as written by a sign-off
+        const text = restamped.replace(
+          "  - { by: human:a, at: 2026-10-02T15:00:00Z }",
+          `  - { by: human:a, at: 2026-10-02T15:00:00Z, x-okf-display-name: ${name} }`
+        );
+
+        // When/Then - the name rides with the signer, only when it's valid
+        expect(findFacts({ text })).toStrictEqual([
+          {
+            changedAt: "2026-10-03T15:00:00Z",
+            changedBy: "claude-code/1.0",
+            signedOffAt: "2026-10-02T15:00:00Z",
+            signedOffBy: "human:a",
+            ...expected,
+          },
+        ]);
+      }
+    );
+
+    test.each([
+      {
         added: "title: New\nowner: ann\nverified:",
         description: "names the keys that changed",
         expected: { changedKeys: ["owner", "title"] },

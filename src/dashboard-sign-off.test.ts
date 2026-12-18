@@ -81,6 +81,35 @@ describe("runDashboardSignOff", () => {
   });
 });
 
+describe("runDashboardSignOff with display names", () => {
+  test("writes the signer's name from the default branch into the record", async () => {
+    // Given - main maps the signer to a name, and a dashboard of records
+    repo.write(
+      "package.json",
+      JSON.stringify({
+        okf: {
+          bundles: ["docs/decisions"],
+          displayNames: { [VERIFIED_BY]: "Ada Lovelace" },
+          signers: { ann: "human:ann", jj: VERIFIED_BY },
+          verifiedBy: VERIFIED_BY,
+        },
+      })
+    );
+
+    await openDashboard();
+
+    // When - the signer checks a box
+    expect(await GITHUB.round(GITHUB.tick({}))).toBe(0);
+
+    // Then - the signed record holds the name beside the actor
+    expect(GITHUB.console.errors).toStrictEqual([]);
+
+    expect(GITHUB.readSigned(RECORD)).toContain(
+      'x-okf-display-name: "Ada Lovelace"'
+    );
+  });
+});
+
 describe("runDashboardSignOff between runs", () => {
   beforeEach(openDashboard);
 

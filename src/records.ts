@@ -194,6 +194,13 @@ export function prepareEdits(params: {
   /** The records chosen for sign-off. @example [candidate] */
   candidates: readonly Candidate[];
 
+  /**
+   * The display name written beside `verifiedBy`, if any.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName: string | undefined;
+
   /** The `--stale-in` duration to set `stale_after` by. @example "P90D" */
   staleIn: string | undefined;
 
@@ -203,7 +210,7 @@ export function prepareEdits(params: {
   /** Who is signing off. @example "human:jjloneman" */
   verifiedBy: string;
 }): PreparedEdits {
-  const { at, candidates, staleIn, style, verifiedBy } = params;
+  const { at, candidates, displayName, staleIn, style, verifiedBy } = params;
   const staleAfter =
     staleIn === undefined ? undefined : addDuration({ at, duration: staleIn });
 
@@ -211,7 +218,13 @@ export function prepareEdits(params: {
   const failures: string[] = [];
 
   candidates.forEach(({ filePath, text }) => {
-    const verified = signOffRecord({ at, style, text, verifiedBy });
+    const verified = signOffRecord({
+      at,
+      displayName,
+      style,
+      text,
+      verifiedBy,
+    });
     const result =
       verified.isOk && staleAfter !== undefined
         ? writeStaleAfter({ staleAfter, text: verified.text })

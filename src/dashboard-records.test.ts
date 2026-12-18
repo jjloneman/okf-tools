@@ -52,7 +52,11 @@ function read(
 ): ReturnType<typeof readDashboardRecords> {
   const context = unwrap(buildBundleContext({ bundles: [], cwd, output }));
 
-  return readDashboardRecords({ context, signers: SIGNERS });
+  return readDashboardRecords({
+    context,
+    displayNames: context.displayNames ?? {},
+    signers: SIGNERS,
+  });
 }
 
 describe("readDashboardRecords", () => {
@@ -254,6 +258,89 @@ describe("readDashboardRecords", () => {
     expect(records.unread).toStrictEqual([]);
   });
 
+  test("carries the display name the sign-off's own event holds", () => {
+    // Given - a record signed off with a name in its event, then changed
+    repo.write(
+      "docs/decisions/a.md",
+      dashboardRecord({
+        by: [VERIFIED_BY],
+        generatedAt: "2026-10-05T10:00:00Z",
+      }).replace(
+        `by: ${VERIFIED_BY}, at: ${SIGNED} }`,
+        `by: ${VERIFIED_BY}, at: ${SIGNED}, x-okf-display-name: "Ada Lovelace" }`
+      )
+    );
+
+    repo.commitAll("add a record");
+
+    // When - reading which wait
+    const records = unwrap(read());
+
+    // Then - the sign-off carries the name beside the actor
+    expect(find({ name: "a", records })?.why).toMatchObject({
+      kind: "changed",
+      signOff: { at: SIGNED, by: VERIFIED_BY, displayName: "Ada Lovelace" },
+    });
+  });
+
+  test.each([
+    {
+      description: "lists it as signable when the map gives each name",
+      displayNames: { [SECOND_SIGNER]: "Ann B", [VERIFIED_BY]: "Jay C" },
+      shouldRefuse: false,
+    },
+    {
+      description: "refuses it when the map gives none to keep",
+      displayNames: undefined,
+      shouldRefuse: true,
+    },
+  ])("$description", ({ displayNames, shouldRefuse }) => {
+    // Given - both signers' names, each beside a comment, and a cited file
+    // changed
+    const config = JSON.parse(DASHBOARD_CONFIG) as {
+      /** The config's block. @example `{ bundles: ["docs"] }` */
+      okf: object;
+    };
+
+    repo.write(
+      "package.json",
+      JSON.stringify({ okf: { ...config.okf, displayNames } })
+    );
+
+    repo.write(SOURCE, "export const a = 1;\n");
+
+    repo.write(
+      "docs/decisions/a.md",
+      dashboardRecord({ cites: true }).replace(
+        "\n---",
+        [
+          "",
+          "verified:",
+          ...[
+            [VERIFIED_BY, "Jay C"],
+            [SECOND_SIGNER, "Ann B"],
+          ].flatMap(([by, name]) => [
+            `  - by: ${String(by)}`,
+            `    at: ${SIGNED}`,
+            `    x-okf-display-name: "${String(name)}" # in person`,
+          ]),
+          "---",
+        ].join("\n")
+      )
+    );
+
+    repo.commitAll("add a record");
+    repo.write(SOURCE, "export const a = 2;\n");
+    repo.commitAll("change a cited file");
+
+    // When - reading which wait
+    const waiting = find({ name: "a", records: unwrap(read()) });
+
+    // Then - refused only when a sign-off would have to take a name out
+    expect(waiting?.why.kind).toBe("renew");
+    expect(waiting?.refusal === undefined).toBe(!shouldRefuse);
+  });
+
   test("leaves out a record git ignores, which no commit holds", () => {
     // Given - an ignored record in the bundle
     repo.write(".gitignore", "docs/decisions/mine.md\n");
@@ -321,7 +408,9 @@ describe("readDashboardRecords", () => {
     repo.write(".git/index", "garbage\n");
 
     // When/Then - git's failure
-    expect(readDashboardRecords({ context, signers: SIGNERS })).toStrictEqual({
+    expect(
+      readDashboardRecords({ context, displayNames: {}, signers: SIGNERS })
+    ).toStrictEqual({
       isOk: false,
       reason: expect.stringContaining("index file smaller") as unknown,
     });
@@ -339,6 +428,7 @@ describe("readDashboardRecords", () => {
     expect(
       readDashboardRecords({
         context: { ...context, bundleDirs: ["docs/gone"] },
+        displayNames: {},
         signers: SIGNERS,
       })
     ).toStrictEqual({

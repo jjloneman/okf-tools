@@ -151,6 +151,33 @@ describe("runSignOff's refusals", () => {
     expect(HARNESS.commits).toStrictEqual([]);
   });
 
+  test("refuses, posting why, when the default branch's display names can't be read", async () => {
+    // Given - main's package.json maps a signer to a blank name
+    const routes = {
+      [contentsRoute({ path: "package.json", ref: MAIN_REF })]: fileAnswer(
+        `${JSON.stringify({
+          okf: {
+            displayNames: { "human:jj": " " },
+            signers: { JJ: "human:jj" },
+          },
+        })}\n`
+      ),
+    };
+
+    // When - run
+    const code = await HARNESS.run({ routes });
+
+    // Then - refused with the reason, nothing signed, and the reason posted
+    const saysWhy = expect.stringContaining(
+      "On main: `okf.displayNames`"
+    ) as unknown;
+
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(HARNESS.errors).toStrictEqual([saysWhy]);
+    expect(HARNESS.comments).toStrictEqual([saysWhy]);
+    expect(HARNESS.commits).toStrictEqual([]);
+  });
+
   test("refuses a signer okf.signers doesn't name", async () => {
     // Given - a dispatch from someone unlisted
     const event = { ...DISPATCH, sender: { login: "constructor" } };

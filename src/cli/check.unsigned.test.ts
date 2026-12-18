@@ -203,6 +203,7 @@ describe("unsigned-not-draft beside the other commands", () => {
             output: createOutput("okf"),
           })
         ),
+        displayNames: {},
         signers: SIGNERS,
       })
     );

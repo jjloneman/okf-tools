@@ -358,7 +358,14 @@ function applySelection(params: {
  * with changes that cites a path the branch changed.
  */
 function loadChanged(context: RunContext): LoadResult {
-  const { bundleDirs, excludeGlobs, output, repoRoot, verifiedBy } = context;
+  const {
+    bundleDirs,
+    displayName,
+    excludeGlobs,
+    output,
+    repoRoot,
+    verifiedBy,
+  } = context;
   const changes = listBundleChanges({ bundleDirs, repoRoot });
 
   if (!changes.isOk) {
@@ -386,6 +393,7 @@ function loadChanged(context: RunContext): LoadResult {
 
   const { candidates, skipped } = loadCandidatesAt({
     bundleDirs,
+    displayName,
     excludeGlobs,
     filePaths,
     repoRoot,
@@ -430,7 +438,8 @@ function loadNamed(params: {
   recordPaths: readonly string[];
 }): LoadResult {
   const { context, recordPaths } = params;
-  const { bundleDirs, cwd, excludeGlobs, repoRoot, verifiedBy } = context;
+  const { bundleDirs, cwd, displayName, excludeGlobs, repoRoot, verifiedBy } =
+    context;
 
   const resolved = resolveRecordPaths({
     bundleDirs,
@@ -447,7 +456,12 @@ function loadNamed(params: {
   const candidates: Candidate[] = [];
 
   for (const filePath of resolved.value) {
-    const record = loadCandidate({ filePath, repoRoot, verifiedBy });
+    const record = loadCandidate({
+      displayName,
+      filePath,
+      repoRoot,
+      verifiedBy,
+    });
 
     if (record.kind !== "record") {
       return { isOk: false, reason: record.reason };

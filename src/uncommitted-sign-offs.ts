@@ -6,6 +6,7 @@
 import type { Outcome } from "./outcome.ts";
 import type { RunContext } from "./run-context.ts";
 
+import { findEventDisplayName } from "./display-names.ts";
 import {
   getRecordState,
   isVerifiedAhead,
@@ -192,10 +193,25 @@ function isSignOffOf(params: {
   verifiedBy: string;
 }): boolean {
   const { at, headText, text, verifiedBy } = params;
-  const staleAfter = readRecordSummary({ text, verifiedBy })?.staleAfter;
+  const summary = readRecordSummary({ text, verifiedBy });
+  const staleAfter = summary?.staleAfter;
+
+  // The name the event on disk holds, which the run wrote then, even if
+  // `okf.displayNames` changed since.
+  const displayName = findEventDisplayName({
+    at,
+    by: verifiedBy,
+    verifications: summary?.verifications,
+  });
 
   return Object.values(ENTRY_STYLES).some((style) => {
-    const result = signOffRecord({ at, style, text: headText, verifiedBy });
+    const result = signOffRecord({
+      at,
+      displayName,
+      style,
+      text: headText,
+      verifiedBy,
+    });
 
     if (!result.isOk) {
       return false;

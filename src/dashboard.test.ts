@@ -67,6 +67,7 @@ function runAgainst(
     context: unwrap(
       buildBundleContext({ bundles: [], cwd: repo.root, output })
     ),
+    displayNames: {},
     env,
     fetch: ISSUES.fetch,
     hasBoxes,

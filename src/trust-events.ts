@@ -14,6 +14,7 @@
 
 import { isSameActor } from "./actor.ts";
 import { type CheckedFile, readCheckedFile } from "./check-file.ts";
+import { DISPLAY_NAME_KEY, readDisplayName } from "./display-name-rule.ts";
 import { isStandingSignOff, readLatestByActor } from "./frontmatter/read.ts";
 import { readTimestamp } from "./frontmatter/values.ts";
 import { findBodyStart } from "./markdown.ts";
@@ -36,6 +37,14 @@ export type TrustEvent = {
    * @example "human:jjloneman"
    */
   by: string;
+
+  /**
+   * The display name it holds beside `by`, as `readDisplayName` reads one;
+   * absent when it holds none.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  displayName?: string;
 
   /**
    * Its `at` node, for the line a finding is on.
@@ -160,9 +169,21 @@ export function readTrustEvents(parsed: ParsedFile): TrustEvent[] {
   return readEvents(parsed).flatMap((event) => {
     const at = readTimestamp(event.at);
     const by = readTimestamp(event.by);
+    const displayName = readDisplayName(
+      readTimestamp(parsed.read(event.node, DISPLAY_NAME_KEY))
+    );
 
-    return at === undefined || by === undefined
-      ? []
-      : [{ at, by, node: event.at }];
+    if (at === undefined || by === undefined) {
+      return [];
+    }
+
+    return [
+      {
+        at,
+        by,
+        ...(displayName === undefined ? {} : { displayName }),
+        node: event.at,
+      },
+    ];
   });
 }

@@ -13,6 +13,7 @@ export type OkfSetting = (typeof OKF_SETTINGS)[number];
  */
 export const OKF_SETTINGS = [
   "bundles",
+  "displayNames",
   "drafts",
   "exclude",
   "rules",

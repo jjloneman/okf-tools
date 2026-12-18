@@ -11,6 +11,7 @@
 import type { CheckFinding } from "./check-report.ts";
 import type { DraftFacts } from "./draft-facts.ts";
 
+import { type Signer, toNameLine } from "./display-names.ts";
 import { readTime } from "./frontmatter/timestamps.ts";
 import { toTerminalLine } from "./output.ts";
 import { nameKeys } from "./unstamped-change.ts";
@@ -69,6 +70,19 @@ export function formatDay(at: string): string {
   const time = readTime(at).toUTC().setLocale("en-US");
 
   return time.isValid ? time.toFormat(DATE_FORMAT) : formatOwnText(at);
+}
+
+/**
+ * Set who signed as code, the actor then the display name in parentheses,
+ * each on one line, so neither can act as markup or reorder the line; the
+ * name keeps its joiners, as `toNameLine` says.
+ */
+export function formatOwnSigner(signer: Signer): string {
+  const { by, displayName } = signer;
+  const actor = formatOwnText(by);
+  const name = displayName === undefined ? undefined : toNameLine(displayName);
+
+  return name === undefined ? actor : `${actor} (${formatCode(name)})`;
 }
 
 /**
@@ -279,6 +293,7 @@ function wordFacts(params: {
     reason,
     signedOffAt,
     signedOffBy,
+    signedOffByDisplayName,
   } = draft;
   const by = changedBy === undefined ? "" : `, by ${formatOwnText(changedBy)}`;
 
@@ -325,7 +340,7 @@ function wordFacts(params: {
   const format = isSameMinute ? SECOND_FORMAT : MINUTE_FORMAT;
 
   return [
-    `- **Last verified:** ${formatTime({ at: signedOffAt, format })}, by ${formatOwnText(signedOffBy)}`,
+    `- **Last verified:** ${formatTime({ at: signedOffAt, format })}, by ${formatOwnSigner({ by: signedOffBy, displayName: signedOffByDisplayName })}`,
     `- **Marked as changed:** ${formatTime({ at: changedAt, format })}${by}`,
     ...(defused === undefined || defused === ""
       ? []

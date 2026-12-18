@@ -171,6 +171,47 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
       expect(repo.git("status", "--porcelain")).toBe("");
     });
 
+    test("a re-run after a rejected commit commits a sign-off with a display name, though the map changed since", async () => {
+      // Given - a sign-off with a display name left on disk by a rejected
+      // commit
+      const config = {
+        okf: {
+          bundles: ["docs/decisions", "docs/references"],
+          displayNames: { "human:jjloneman": "Ada Lovelace" },
+          verifiedBy: "human:jjloneman",
+        },
+      };
+
+      repo.write("package.json", JSON.stringify(config));
+      repo.commitAll("map a display name");
+      repo.installFailingHook({ output: "hook says no" });
+      await runIn(["--yes", "docs/decisions/a.md"]);
+      unlinkSync(path.join(repo.root, ".git/hooks/pre-commit"));
+
+      const signedOff = repo.read("docs/decisions/a.md");
+
+      repo.write(
+        "package.json",
+        JSON.stringify({
+          okf: { ...config.okf, displayNames: { "human:jjloneman": "Ada" } },
+        })
+      );
+
+      infos.length = 0;
+
+      // When - running it again, now that the map names someone else
+      const code = await runIn(["--yes", "docs/decisions/a.md"]);
+
+      // Then - committed as it is, with the name it was signed with
+      expect(code).toBe(0);
+      expect(signedOff).toContain("x-okf-display-name");
+      expect(repo.read("docs/decisions/a.md")).toBe(signedOff);
+
+      expect(infos[0]).toBe(
+        `${invocation.prefix} committing docs/decisions/a.md: already verified, not yet committed`
+      );
+    });
+
     test("a re-run after a rejected commit commits a sign-off with stale_after", async () => {
       // Given - a sign-off with stale_after left on disk by a rejected commit
       repo.installFailingHook({ output: "hook says no" });

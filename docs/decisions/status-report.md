@@ -50,7 +50,7 @@ sources:
   - id: status-run
     resource: ../../src/status-run.ts
     title: src/status-run.ts, okf status's run
-status: stable
+status: draft
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T17:56:31Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T18:07:16Z" }
@@ -122,6 +122,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
   - **The shape is public API**: it carries `schemaVersion`, and a change to it bumps that number and ships as a breaking change. `StatusReport` types it in the library.
     - As of 2026-12-13 it's `2`, which added `isStaleAfterMalformed` and counts a `stale_after` that can't be read as stale ([#383]).
     - As of 2026-12-14 it's `3`, which added the `renew` state and group, `changedSources`, and the report's `renewalFailures` ([#437]).
+    - As of 2026-12-18 it's `4`, which added `verifiedByDisplayName`, the name `okf.displayNames` gives the signer ([#504]).
 - **`status` runs only under `okf`**; the `okf-verify` alias stays `okf verify` alone.
 
 ## Why
@@ -145,6 +146,7 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 - [#437] — a signed-off record a cited file changed under listed as `renew`, with `schemaVersion` 3.
 - [#445] — cited files judged as `HEAD` holds them, by `okf verify` too.
 - [#446] — the `--renew` filter.
+- [#504] — the signer's display name, with `schemaVersion` 4.
 - [How okf-tools lays out its commands](command-layout.md)
 - [Who verifies a record](who-verifies.md)
 - [Which actors can sign a record](actor.md)
@@ -186,3 +188,4 @@ As of 2026-11-25, from `src/status.ts`[^status], `src/options.ts` (since [#200],
 [#437]: https://github.com/jjloneman/okf-tools/issues/437
 [#445]: https://github.com/jjloneman/okf-tools/issues/445
 [#446]: https://github.com/jjloneman/okf-tools/issues/446
+[#504]: https://github.com/jjloneman/okf-tools/issues/504

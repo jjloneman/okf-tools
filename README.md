@@ -169,6 +169,11 @@ Then configure it in `package.json`:
   - A bundle inside another counts each record once.
   - A folder git ignores or that holds only ignored files, `.git`, a folder holding another clone, and a symlink to a folder are never read.
 - **`okf.verifiedBy`** is the OKF actor each `verified` entry names.
+- **`okf.displayNames`** (optional) maps an actor to the name shown beside it, such as `{ "human:TrazomGnagflow1756": "Wolfgang Amadeus Mozart" }`, or to `null` for an actor shown by username only.
+  - A sign-off writes the name into its event, as `x-okf-display-name`, the extension key OKF v0.3 §4.1 allows, and renewing the event brings it in line with the map: added, changed, or taken out.
+  - `okf status`, the sign-off comment, the dashboard and the GitHub sign-off show it after the actor, never instead of it: `human:TrazomGnagflow1756 (Wolfgang Amadeus Mozart)`.
+  - A name can't be empty or blank, start or end with white space, or hold a control character, a line or paragraph separator or a bidirectional override; it's compared and written composed (NFC), and two keys that compose alike are refused.
+  - A sign-off from GitHub reads the map from the default branch, as it reads `okf.signers`, and refuses with the reason when it can't be read; the dashboard's run fails then, as for a bad `okf.signers`.
 - **`okf.exclude`** (optional) lists globs, relative to the repo root, of Markdown in a bundle that isn't a record, such as `["**/README.md", "docs/decisions/drafts"]`.
   - A glob that matches a folder excludes everything in it.
   - `*` matches dot files too.
@@ -194,7 +199,7 @@ Then configure it in `package.json`:
 
 - **`okf init --bundle docs/decisions --by human:jjloneman` writes `okf.bundles` and `okf.verifiedBy` for you** (see [Setting up](#-setting-up)).
   - Both can be given on the command line instead (`--bundle`, `--by`); there is no default for either.
-  - `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag.
+  - `okf.displayNames`, `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag.
   - `okf.exclude` applies to `--bundle` too.
 
 - **Every new event has its `by` and `at` quoted**, so YAML reads an actor in any script back as written, and the timestamp as text: in double quotes, or single ones for an actor holding a `"`, as Prettier leaves it:
@@ -204,13 +209,16 @@ verified:
   - { by: "human:jjloneman", at: "2026-10-02T13:30:00Z" }
   - by: "human:José García (Departamento de Arquitectura)"
     at: "2026-10-09T08:15:00Z"
+  - by: "human:TrazomGnagflow1756"
+    at: "2026-10-11T09:40:00Z"
+    x-okf-display-name: "Wolfgang Amadeus Mozart"
 ```
 
 - **80 columns is measured as Prettier measures it**, at its default `printWidth`, counting a wide East Asian character or an emoji as two, so Prettier keeps every line `match` and `block` lay out as it is; a line `inline` writes, or an event in an inline list, may still pass it.
   - A repo's own `printWidth` isn't read.
 - **A later event goes after the last one**, as a `-` item in a `-` list or an item in an inline list; a bare event becomes a `-` list first.
   - An inline list always takes an event on one line, on a line of its own when the list is wrapped.
-- **An earlier event keeps its layout**, even past 80 columns, and a renewed one only its `at`, written quoted.
+- **An earlier event keeps its layout**, even past 80 columns, and a renewed one only its `at`, written quoted, and its `x-okf-display-name`.
 
 - **Node 22 or later, and git, are required.**
 
@@ -568,11 +576,15 @@ pnpm okf status
     }
   ],
   "renewalFailures": [],
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "skipped": [{ "path": "docs/decisions/broken.md", "reason": "…" }],
-  "verifiedBy": "human:jjloneman"
+  "verifiedBy": "human:TrazomGnagflow1756",
+  "verifiedByDisplayName": "Wolfgang Amadeus Mozart"
 }
 ```
+
+- **`verifiedByDisplayName`** is the name `okf.displayNames` gives `verifiedBy`, or `null`.
+  - `schemaVersion` 4 added it.
 
 - **`records`** holds the records listed, after any filters, in the order the bundles list them.
   - `path` is from the repo root.
@@ -1072,6 +1084,8 @@ pnpm okf format
     - `schemaVersion` 3 added it, and 5 added `changedKeys`.
     - When a cited file changed beside a key in `changedKeys`, or beside frontmatter that can't be compared, and the text didn't, `change` is `frontmatter` and the finding's `sources` lists that file.
     - `changedKeys` is empty when no key that `T006` counts changed, and left out when the frontmatter can't be compared key by key.
+  - `draft` and the `sourceChange` of a `T007` give `signedOffByDisplayName` too, the name that sign-off's event holds, when it holds one.
+    - `schemaVersion` 6 added it.
   - Its shape is public API.
     - A change to it bumps `schemaVersion`.
     - Its TypeScript type is exported as `CheckReport`.

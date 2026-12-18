@@ -5,6 +5,7 @@
  *   the finding's message.
  */
 
+import { readDisplayName } from "./display-name-rule.ts";
 import { readPath } from "./json.ts";
 
 /** What a branch changed in a draft, as `T001` judges it. */
@@ -71,6 +72,14 @@ export type DraftFacts = {
 
   /** Who made the latest sign-off. @example "human:jjloneman" */
   signedOffBy: string;
+
+  /**
+   * The display name that sign-off holds beside `signedOffBy`, when it
+   * holds one.
+   *
+   * @example "Wolfgang Amadeus Mozart"
+   */
+  signedOffByDisplayName?: string;
 };
 
 /** What a branch can have changed in a draft, as a finding names it. */
@@ -90,6 +99,9 @@ export function readDraftFacts(value: unknown): DraftFacts | undefined {
   const reason = readPath({ keys: ["reason"], value });
   const signedOffAt = readPath({ keys: ["signedOffAt"], value });
   const signedOffBy = readPath({ keys: ["signedOffBy"], value });
+  const signedOffByDisplayName = readDisplayName(
+    readPath({ keys: ["signedOffByDisplayName"], value })
+  );
 
   return typeof changedAt === "string" &&
     typeof signedOffAt === "string" &&
@@ -105,6 +117,9 @@ export function readDraftFacts(value: unknown): DraftFacts | undefined {
         ...(typeof reason === "string" && reason !== "" ? { reason } : {}),
         signedOffAt,
         signedOffBy,
+        ...(signedOffByDisplayName === undefined
+          ? {}
+          : { signedOffByDisplayName }),
       }
     : undefined;
 }

@@ -123,7 +123,7 @@ describe("okf status, for a record whose cited file changed", () => {
 
     // Then - renew, with the changed file, and nothing it couldn't judge
     expect(errors).toStrictEqual([]);
-    expect(report.schemaVersion).toBe(3);
+    expect(report.schemaVersion).toBe(4);
     expect(report.renewalFailures).toStrictEqual([]);
 
     expect(
@@ -257,7 +257,7 @@ describe("okf status, for a record whose cited file changed", () => {
     const report = await readReport({ args });
 
     // Then - those records alone, in the same shape
-    expect(report.schemaVersion).toBe(3);
+    expect(report.schemaVersion).toBe(4);
 
     expect(
       report.records.map(({ path: filePath }) => path.basename(filePath))

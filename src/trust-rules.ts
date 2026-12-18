@@ -196,6 +196,9 @@ function checkDraft(file: CheckedFile): RuleHit[] {
           ...(reason === undefined ? {} : { reason }),
           signedOffAt: last.at,
           signedOffBy: last.by,
+          ...(last.displayName === undefined
+            ? {}
+            : { signedOffByDisplayName: last.displayName }),
         },
         line: readNodeLine({ file, node }),
         message: `the record was marked as changed at ${generatedAt}, after ${last.by}'s sign-off at ${last.at}, so that sign-off no longer covers the record (§5.3) and its status is back to draft${clause}${reasonClause}; okf verify signs it off again`,

@@ -43,10 +43,14 @@ import {
 } from "./types.ts";
 import { isNullScalar, readTimestamp } from "./values.ts";
 
-/** The keys of one `verified` or `generated` entry. */
+/**
+ * The keys of one `verified` or `generated` entry, the display name being a
+ * `verified` event's own (OKF v0.3 §4.1).
+ */
 export const ENTRY_KEYS = {
   at: "at",
   by: "by",
+  displayName: "x-okf-display-name",
 } as const;
 
 /**

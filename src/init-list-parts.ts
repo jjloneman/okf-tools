@@ -115,7 +115,7 @@ export const LISTED_PARTS: readonly PartRow[] = [
   {
     covers: {
       flags: ["bundle", "by"],
-      settings: ["bundles", "verifiedBy"],
+      settings: ["bundles", "displayNames", "verifiedBy"],
     },
     isOptional: false,
     name: "bundles",

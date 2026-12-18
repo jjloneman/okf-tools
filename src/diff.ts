@@ -64,7 +64,12 @@ export function runDiff(params: {
       continue;
     }
 
-    const checked = checkRecordText({ isReadOnly: true, text, verifiedBy });
+    const checked = checkRecordText({
+      displayName: undefined,
+      isReadOnly: true,
+      text,
+      verifiedBy,
+    });
 
     if (checked.kind === "notRecord") {
       output.error(

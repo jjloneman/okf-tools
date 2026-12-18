@@ -24,6 +24,7 @@ describe("checkRecordText", () => {
   test("reads a draft as an unverified record", () => {
     // When - checking a draft
     const checked = checkRecordText({
+      displayName: undefined,
       isReadOnly: false,
       text: draftRecord("A"),
       verifiedBy: "human:jj",
@@ -101,7 +102,12 @@ describe("checkRecordText", () => {
   ])("refuses $description for an edit", ({ expected, text }) => {
     // When/Then - what it is
     expect(
-      checkRecordText({ isReadOnly: false, text, verifiedBy: "human:jj" })
+      checkRecordText({
+        displayName: undefined,
+        isReadOnly: false,
+        text,
+        verifiedBy: "human:jj",
+      })
     ).toMatchObject(expected);
   });
 
@@ -112,7 +118,12 @@ describe("checkRecordText", () => {
   ])("reads $description as a record for a report", ({ text }) => {
     // When/Then - a record, since a report edits nothing
     expect(
-      checkRecordText({ isReadOnly: true, text, verifiedBy: "human:jj" })
+      checkRecordText({
+        displayName: undefined,
+        isReadOnly: true,
+        text,
+        verifiedBy: "human:jj",
+      })
     ).toMatchObject({ kind: "record" });
   });
 
@@ -134,6 +145,7 @@ describe("checkRecordText", () => {
   ])("agrees with okf check on $description", ({ text }) => {
     // When - listing it, and checking it as okf check does
     const { kind } = checkRecordText({
+      displayName: undefined,
       isReadOnly: true,
       text,
       verifiedBy: "human:jj",

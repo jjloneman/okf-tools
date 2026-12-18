@@ -212,6 +212,20 @@ describe("wordRowEnd, for a cited file's change", () => {
       },
     },
     {
+      description: "a renewal, naming the signer's display name after them",
+      expected:
+        "verify again: `human:a` (`Ada Lovelace`) verified it on October 2, 2026, then a file it cites changed.",
+      record: {
+        blob: "aaaa",
+        cited: [],
+        path: "kb/a.md",
+        signedOffAt: "2026-10-02T15:00:00Z",
+        signedOffBy: "human:a",
+        signedOffByDisplayName: "Ada Lovelace",
+        state: "renew",
+      },
+    },
+    {
       description: "a renewal whose findings named no cited file",
       expected:
         "verify again: `human:a` verified it on October 2, 2026, then a file it cites changed.",
