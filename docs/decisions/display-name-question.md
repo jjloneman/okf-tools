@@ -30,8 +30,9 @@ sources:
   - id: interactive
     resource: ../../src/interactive.ts
     title: src/interactive.ts, where the question is asked
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
+verified: { by: "human:jjloneman", at: "2026-12-18T21:21:51Z" }
 ---
 
 # How okf verify asks for a missing display name

@@ -33,13 +33,14 @@ sources:
   - id: yaml-spec
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
   - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
+  - { by: "human:jjloneman", at: "2026-12-18T21:21:29Z" }
 ---
 
 # Which actors can sign a record

@@ -27,8 +27,9 @@ sources:
   - id: options-leave-draft
     resource: ../../src/options/leave-draft.ts
     title: src/options/leave-draft.ts, the command's flags and usage
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T10:06:42Z" }
+verified: { by: "human:jjloneman", at: "2026-12-18T21:22:06Z" }
 ---
 
 # How okf leave-draft leaves drafts from a terminal
