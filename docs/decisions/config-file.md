@@ -37,7 +37,7 @@ sources:
     resource: ../../src/okf-block.ts
     title: src/okf-block.ts, the one rule for which file holds the settings
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T12:27:26Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
 ---
 
 # Where okf-tools reads its settings: okf.config.json or package.json
