@@ -47,6 +47,7 @@ export async function mockClack(
     note: vi.fn(),
     outro: vi.fn(),
     select: vi.fn(),
+    text: vi.fn(),
     updateSettings: vi.fn(),
   };
 }

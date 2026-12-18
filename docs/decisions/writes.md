@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf-verify writes and commits records"
-description: "Edits only an allowlist of layouts, appending a new verified event and keeping earlier ones as history, on one line or as a block mapping as okf.style asks, never through a symlink; all or nothing; each record is re-read just before writing and the time re-stamped at confirmation, a commit git would refuse writes nothing, a failed write rolls back the others, the commit names only the verified files and is unstaged if rejected, and it never pushes or skips hooks."
+description: "Edits only an allowlist of layouts, appending a new verified event and keeping earlier ones as history, on one line or as a block mapping as okf.style asks, never through a symlink; all or nothing; each record is re-read just before writing and the time re-stamped at confirmation, a commit git would refuse writes nothing, a failed write rolls back the others, the commit names only the verified files, and the config when it saves a display name asked for, and is unstaged if rejected, and it never pushes or skips hooks."
 tags:
   - commits
   - encoding
@@ -81,7 +81,7 @@ sources:
     resource: ../../src/frontmatter/verified-edit.ts
     title: src/frontmatter/verified-edit.ts, the edits that append or renew the signer's verified event
 status: draft
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T11:33:07Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T14:49:46Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
@@ -188,6 +188,10 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 - **Failures are outcomes, not exceptions:** as of 2026-11-25, a file or git call that fails on the way (re-reading a record, listing a bundle, `git status`) ends the run with exit `1` and a message naming the path, and closes the interactive prompts cleanly (issue [#34]).
   - A commit whose hash can't be read back still counts as committed, reported as `(hash unknown)`, since git made it.
 - **The commit names only the verified files:** `git add -- <files>`, then `git commit -m <message> -- <files>`, so anything else staged stays out of it.
+  - As of 2026-12-18, an interactive sign-off that asked for the signer's display name names the config file too, `okf.config.json` or `package.json`, with the answer saved to `okf.displayNames`, as the owner settled in issue [#507] (see [How okf verify asks for a missing display name](display-name-question.md)).[^apply]
+    - The config's edit is one more file in the same all-or-nothing write: it's re-read before writing, checked with git, and rolled back with the records.
+    - A config with other uncommitted changes is never committed: the name signs the records, and the config is left as it was.
+    - When a hook rejects the commit, the config's edit stays on disk with the records, and the message says to commit it with them, since a re-run doesn't ask again and so names only the records.
   - A chosen record with other uncommitted changes is committed whole, with a warning listing it first.
     - As of 2026-11-25, a record new to the repo (untracked, or added to the index) isn't listed, since every line of it is new (issue [#35]).
 - **A rejected commit is unstaged:** if a hook rejects it, the files are unstaged again so the next unrelated commit doesn't pick them up; the edits stay on disk, and the hook's output is printed.
@@ -241,6 +245,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 - [#386] — where the owner chose to keep every sign-off as history, and write each new event on one line, both values double-quoted.
 - [#401] — single quotes for an actor holding a `"`, and `okf check --fix` quoting `by` and `at`.
 - [#503] — where the owner chose to accept events Prettier wrapped, write block mappings under `block`, and have `match` switch to one past 80 columns.
+- [#507] — where the owner chose to commit the display name an interactive sign-off asks for with the records it signs.
 
 [^apply]: `src/apply.ts`, which writes and commits sign-offs.
 
@@ -306,3 +311,4 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
 [#503]: https://github.com/jjloneman/okf-tools/issues/503
+[#507]: https://github.com/jjloneman/okf-tools/issues/507

@@ -21,6 +21,9 @@ afterEach(() => {
 /** The permissions a stub `gh` needs to run: `rwxr-xr-x`, in octal. */
 const EXECUTABLE = 0o755;
 
+/** A time limit for `gh`, in milliseconds, that no real call meets. */
+const SHORT_TIMEOUT = 100;
+
 /** More bytes than a pipe holds, 64 KiB on macOS and Linux, four times over. */
 const PIPE_OVERFLOW = 4 * 65_536;
 
@@ -65,6 +68,20 @@ describe("createGhRunner", () => {
 
     // Then - it read nothing, and didn't wait
     expect(ran).toStrictEqual({ isOk: true, value: "" });
+  });
+
+  test("stops a gh that runs past its time limit, and fails", async () => {
+    // Given - a gh that never finishes
+    stubGh("exec sleep 30");
+
+    // When - it runs with a short time limit
+    const ran = await createGhRunner(repo.root)({
+      args: ["api", "user"],
+      timeout: SHORT_TIMEOUT,
+    });
+
+    // Then - it failed, well before the gh would have finished
+    expect(ran.isOk).toBe(false);
   });
 
   test("passes on gh's own message when it fails", async () => {
