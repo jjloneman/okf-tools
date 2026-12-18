@@ -1,5 +1,6 @@
 /*
- * Read a file `okf init` may write, refusing one it couldn't write safely.
+ * Read a file `okf init` or `okf config` may write, refusing one it couldn't
+ * write safely.
  *
  * - The file, or its nearest existing folder, must resolve inside the repo,
  *   so a write never lands through a symlink outside it.
@@ -58,7 +59,7 @@ export function readRepoFile(params: {
   ) {
     return {
       isOk: false,
-      reason: `${filePath} leads through a symlink to ${realPath}, outside the repo; okf init writes only inside it.`,
+      reason: `${filePath} leads through a symlink to ${realPath}, outside the repo; okf writes only inside it.`,
     };
   }
 

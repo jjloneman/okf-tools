@@ -475,7 +475,7 @@ describe("okf init", () => {
       expect(code).toBe(EXIT_CODES.failure);
 
       expect(errors).toStrictEqual([
-        `[okf] .github/copilot-instructions.md leads through a symlink to ${outside}, outside the repo; okf init writes only inside it.`,
+        `[okf] .github/copilot-instructions.md leads through a symlink to ${outside}, outside the repo; okf writes only inside it.`,
       ]);
 
       expect(existsSync(path.join(outside, "copilot-instructions.md"))).toBe(
@@ -529,7 +529,7 @@ describe("okf init", () => {
       expect(code).toBe(EXIT_CODES.failure);
 
       expect(errors).toStrictEqual([
-        `[okf] package.json leads through a symlink to ${outside}/package.json, outside the repo; okf init writes only inside it.`,
+        `[okf] package.json leads through a symlink to ${outside}/package.json, outside the repo; okf writes only inside it.`,
       ]);
 
       expect(readFileSync(path.join(outside, "package.json"), "utf8")).toBe(

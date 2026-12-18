@@ -82,6 +82,14 @@ export type OkfBlock = {
    * @example "okf.config.json"
    */
   source: ConfigSource | undefined;
+
+  /**
+   * The whole text of the file they came from, for a writer, or `undefined`
+   * with none.
+   *
+   * @example `'{ "bundles": ["docs"] }'`
+   */
+  text: string | undefined;
 };
 
 /** The standalone config file, at the repo root. */
@@ -219,14 +227,25 @@ export function readOkfBlock(files: ConfigFiles): Outcome<OkfBlock> {
       : readConfigFile(configFile.text);
   }
 
-  if (!isPlainObject(manifest.value) || !hasKey) {
-    return { isOk: true, value: { block: undefined, source: undefined } };
+  // A manifest with the key was read as text, which the last test tells TS.
+  if (
+    !isPlainObject(manifest.value) ||
+    !hasKey ||
+    packageJson.kind !== "text"
+  ) {
+    return {
+      isOk: true,
+      value: { block: undefined, source: undefined, text: undefined },
+    };
   }
 
   const block = manifest.value.okf;
 
   return isPlainObject(block)
-    ? { isOk: true, value: { block, source: PACKAGE_JSON } }
+    ? {
+        isOk: true,
+        value: { block, source: PACKAGE_JSON, text: packageJson.text },
+      }
     : {
         isOk: false,
         reason: `\`okf\` in ${PACKAGE_JSON} must be an object.`,
@@ -273,7 +292,7 @@ function readConfigFile(text: string): Outcome<OkfBlock> {
 
   const { [SCHEMA_KEY]: _schema, ...block } = parsed.value;
 
-  return { isOk: true, value: { block, source: CONFIG_FILE } };
+  return { isOk: true, value: { block, source: CONFIG_FILE, text } };
 }
 
 /** Parse `package.json`, or nothing when there's none. */

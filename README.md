@@ -35,6 +35,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 - **Setup:**
   - `okf init` writes a repo's config, keeps a block of agent instructions and the okf skills current, and turns the merge driver on.
     - `okf init --list` shows every part okf-tools offers, which ones a repo uses, and how to add the rest.
+  - `okf config` lists the config, and sets or removes the display name shown beside an actor.
   - `okf migrate` moves a v0.1 or v0.2 bundle to v0.3.
 - **Indexes:**
   - `okf index` keeps each `index.md` in step with its records.
@@ -50,6 +51,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 
 - [🎯 Why](#-why)
 - [📦 Install](#-install)
+  - [🎛️ Listing and editing the config](#️-listing-and-editing-the-config)
 - [🚀 Usage](#-usage)
   - [🧰 Setting up](#-setting-up)
   - [🖐️ Interactive](#️-interactive)
@@ -222,7 +224,7 @@ Or in `okf.config.json` at the repo root, the same settings at its top level, as
 
 - **`okf init --bundle docs/decisions --by human:jjloneman` writes `okf.bundles` and `okf.verifiedBy` for you** (see [Setting up](#-setting-up)).
   - Both can be given on the command line instead (`--bundle`, `--by`); there is no default for either.
-  - `okf.displayNames`, `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag.
+  - `okf.displayNames`, `okf.drafts`, `okf.exclude`, `okf.rules`, `okf.signers` and `okf.style` have no flag; `okf config displayNames` edits `okf.displayNames` (see [Listing and editing the config](#️-listing-and-editing-the-config)).
   - `okf.exclude` applies to `--bundle` too.
 
 - **Every new event has its `by` and `at` quoted**, so YAML reads an actor in any script back as written, and the timestamp as text: in double quotes, or single ones for an actor holding a `"`, as Prettier leaves it:
@@ -244,6 +246,27 @@ verified:
 - **An earlier event keeps its layout**, even past 80 columns, and a renewed one only its `at`, written quoted, and its `x-okf-display-name`.
 
 - **Node 22 or later, and git, are required.**
+
+### 🎛️ Listing and editing the config
+
+```sh
+okf config list
+okf config displayNames set "Wolfgang Amadeus Mozart"
+okf config displayNames set --none --actor human:TrazomGnagflow1756
+okf config displayNames remove --actor human:TrazomGnagflow1756
+```
+
+- **`okf config list` prints every setting, in order, and the file it came from**, `not set` for one that isn't, and writes nothing.
+  - It prints a config `okf verify` would refuse as it is, so you can see what to fix, and a key okf-tools doesn't read is marked `(not an okf setting)`.
+  - A character that could change how the terminal shows the line, such as a bidirectional override, is printed as a `\u` escape.
+  - With no config, it says to run `okf init`, and exits `0`.
+- **`okf config displayNames set <name>` gives an actor its display name**, and `set --none` records `null`, for an actor shown by username only; `remove` takes its entry out.
+  - The actor is `okf.verifiedBy` unless `--actor` names another.
+  - The name and the actor are checked as `okf verify` checks them, and written composed (NFC); an entry whose key composes to the same actor is replaced where it is.
+  - It refuses to edit a config `okf verify` would refuse, saying to fix it by hand first.
+  - It writes the file that holds the config and commits nothing. In `okf.config.json` it rewrites only `displayNames`, keeping every comment outside it; in `package.json` it rewrites the whole `okf` key, one key per line, as `okf init` does, so a nested value on one line is spread over several.
+  - Setting a name an actor already has, or removing one it lacks, writes nothing and exits `0`.
+- **It edits `displayNames` only**: name another setting and it says to edit it by hand.
 
 ## 🚀 Usage
 

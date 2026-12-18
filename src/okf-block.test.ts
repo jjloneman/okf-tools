@@ -34,34 +34,42 @@ describe("readOkfBlock", () => {
   test.each([
     {
       description: "neither file",
-      expected: { block: undefined, source: undefined },
+      expected: { block: undefined, source: undefined, text: undefined },
       files: NO_CONFIG_FILES,
     },
     {
       description: "a package.json with no okf key",
-      expected: { block: undefined, source: undefined },
+      expected: { block: undefined, source: undefined, text: undefined },
       files: inPackageJson('{ "name": "x" }'),
     },
     {
       description: "a package.json that isn't an object",
-      expected: { block: undefined, source: undefined },
+      expected: { block: undefined, source: undefined, text: undefined },
       files: inPackageJson("[]"),
     },
     {
       description: "the okf key of package.json",
-      expected: { block: { bundles: ["docs"] }, source: "package.json" },
+      expected: {
+        block: { bundles: ["docs"] },
+        source: "package.json",
+        text: '{ "okf": { "bundles": ["docs"] } }',
+      },
       files: inPackageJson('{ "okf": { "bundles": ["docs"] } }'),
     },
     {
       description: "okf.config.json, without its $schema",
-      expected: { block: { bundles: ["docs"] }, source: "okf.config.json" },
+      expected: {
+        block: { bundles: ["docs"] },
+        source: "okf.config.json",
+        text: '{\n  "$schema": "https://example.com/s.json",\n  // c\n  "bundles": ["docs"],\n}',
+      },
       files: inConfigFile(
         '{\n  "$schema": "https://example.com/s.json",\n  // c\n  "bundles": ["docs"],\n}'
       ),
     },
     {
       description: "okf.config.json beside a package.json with no okf key",
-      expected: { block: {}, source: "okf.config.json" },
+      expected: { block: {}, source: "okf.config.json", text: "{}" },
       files: inBoth({ configText: "{}", packageText: '{ "name": "x" }' }),
     },
   ])("reads $description", ({ expected, files }) => {

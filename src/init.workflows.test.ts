@@ -213,7 +213,7 @@ describe("okf init with .github/workflows linked from outside the repo", () => {
       expect(code).toBe(EXIT_CODES.failure);
 
       expect(errors).toStrictEqual([
-        `[okf] ${CHECK_PATH} leads through a symlink to ${outside}, outside the repo; okf init writes only inside it.`,
+        `[okf] ${CHECK_PATH} leads through a symlink to ${outside}, outside the repo; okf writes only inside it.`,
       ]);
 
       expect(readdirSync(outside)).toStrictEqual([]);
@@ -297,7 +297,7 @@ describe("okf init with one caller's path linked from outside the repo", () => {
       expect(code).toBe(EXIT_CODES.failure);
 
       expect(errors).toStrictEqual([
-        `[okf] ${CHECK_PATH} leads through a symlink to ${path.join(outside, "caller.yml")}, outside the repo; okf init writes only inside it.`,
+        `[okf] ${CHECK_PATH} leads through a symlink to ${path.join(outside, "caller.yml")}, outside the repo; okf writes only inside it.`,
       ]);
     } finally {
       rmSync(outside, { force: true, recursive: true });

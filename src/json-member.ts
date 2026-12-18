@@ -247,6 +247,11 @@ function formatValue(
     return formatItem({ ...params, outer: indent });
   }
 
+  // An empty object has no lines to break, as `JSON.stringify` writes it.
+  if (Object.keys(value).length === 0) {
+    return "{}";
+  }
+
   const inner = indent.repeat(2);
   const lines = Object.entries(value).map(
     ([key, item]) =>

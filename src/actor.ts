@@ -42,6 +42,18 @@ export function describeBadActor(value: string): string {
   return `${quoteEscaped(value)} isn't an actor a record can hold, such as human:jjloneman.`;
 }
 
+/**
+ * Write each character `hasUnwritableCharacter` refuses in a text as a `\u`
+ * escape, such as in JSON shown on a terminal, so none reaches it raw.
+ */
+export function escapeUnwritable(text: string): string {
+  return text.replaceAll(
+    new RegExp(UNWRITABLE, "gu"),
+    (character) =>
+      `\\u${character.charCodeAt(0).toString(HEX).padStart(4, "0")}`
+  );
+}
+
 /** Whether a value holds a character no actor may (see `UNWRITABLE`). */
 export function hasUnwritableCharacter(value: string): boolean {
   return UNWRITABLE.test(value);
@@ -83,9 +95,5 @@ export function normalizeActor(actor: string): string {
  * terminal.
  */
 export function quoteEscaped(value: string): string {
-  return JSON.stringify(value).replaceAll(
-    new RegExp(UNWRITABLE, "gu"),
-    (character) =>
-      `\\u${character.charCodeAt(0).toString(HEX).padStart(4, "0")}`
-  );
+  return escapeUnwritable(JSON.stringify(value));
 }
