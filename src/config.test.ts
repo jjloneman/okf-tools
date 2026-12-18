@@ -385,6 +385,7 @@ describe("resolveSettings", () => {
         bundleDirs: ["/repo/docs/decisions"],
         displayName: undefined,
         excludeGlobs: [],
+        shouldAskDisplayName: true,
         style: "match",
         verifiedBy: "human:jjloneman",
       },
@@ -423,6 +424,7 @@ describe("resolveSettings", () => {
         bundleDirs: ["/repo/docs/references"],
         displayName: undefined,
         excludeGlobs: ["docs/decisions/drafts"],
+        shouldAskDisplayName: true,
         style: "match",
         verifiedBy: "human:jjloneman",
       },
@@ -442,6 +444,43 @@ describe("resolveSettings", () => {
     expect(result).toMatchObject({ settings: { style: "inline" } });
   });
 
+  test.each([
+    {
+      by: undefined,
+      description: "the signer maps to null",
+      displayNames: { "human:jjloneman": null },
+      source: "package.json" as const,
+    },
+    {
+      by: "human:José",
+      description: "--by types the signer decomposed",
+      displayNames: { "human:José": "José" },
+      source: "package.json" as const,
+    },
+    {
+      by: undefined,
+      description: "there's no config to save to",
+      displayNames: undefined,
+      source: undefined,
+    },
+  ])(
+    "asks for no display name when $description",
+    ({ by, displayNames, source }) => {
+      // When - resolving that config
+      const result = resolveSettings({
+        config: { ...configured, displayNames, source },
+        cwd: REPO_ROOT,
+        options: { bundles: [], by },
+        repoRoot: REPO_ROOT,
+      });
+
+      // Then - no question
+      expect(result).toMatchObject({
+        settings: { shouldAskDisplayName: false },
+      });
+    }
+  );
+
   test("lets the flags replace the config, bundles from the cwd", () => {
     // When - resolving with both flags
     const result = resolveSettings({
@@ -458,6 +497,7 @@ describe("resolveSettings", () => {
         bundleDirs: ["/repo/docs/references"],
         displayName: undefined,
         excludeGlobs: [],
+        shouldAskDisplayName: true,
         style: "match",
         verifiedBy: "claude-code/2.1.316",
       },

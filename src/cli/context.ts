@@ -143,8 +143,14 @@ export function buildContext(params: {
     return settings;
   }
 
-  const { bundleDirs, displayName, excludeGlobs, style, verifiedBy } =
-    settings.settings;
+  const {
+    bundleDirs,
+    displayName,
+    excludeGlobs,
+    shouldAskDisplayName,
+    style,
+    verifiedBy,
+  } = settings.settings;
   const bundles = resolveBundleDirs({ bundleDirs, repoRoot });
 
   if (!bundles.isOk) {
@@ -160,6 +166,7 @@ export function buildContext(params: {
       excludeGlobs,
       output,
       repoRoot,
+      shouldAskDisplayName,
       shouldCommit: options.shouldCommit ?? false,
       staleIn: options.staleIn,
       style,

@@ -66,6 +66,15 @@ export type RunContext = {
   repoRoot: string;
 
   /**
+   * Whether an interactive sign-off asks `verifiedBy` for a display name:
+   * the repo has a config and its `displayNames` has no key for them, not
+   * even `null`.
+   *
+   * @example true
+   */
+  shouldAskDisplayName?: boolean | undefined;
+
+  /**
    * Whether to commit the verified files.
    *
    * @example true

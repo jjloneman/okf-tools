@@ -163,6 +163,7 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
           info: expect.any(Function) as unknown,
         },
         repoRoot: repo.root,
+        shouldAskDisplayName: true,
         shouldCommit: false,
         style: "match",
         verifiedBy: "human:jjloneman",

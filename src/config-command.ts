@@ -45,7 +45,7 @@ import {
 import { OKF_SETTINGS } from "./okf-settings.ts";
 
 /** The config an edit writes into, as read and checked. */
-type HeldConfig = {
+export type HeldConfig = {
   /**
    * The settings as the file holds them.
    *
@@ -73,6 +73,82 @@ const NO_CONFIG =
 
 /** What an edit adds to a config it can't read. */
 const FIX_BY_HAND = "Fix it by hand, then run okf config again.";
+
+/**
+ * Read `displayNames`' entries in order, and where the actor's is, matching
+ * each key composed (NFC), so `okf config` and `okf verify`'s question agree
+ * on whether an actor has one.
+ */
+export function readDisplayNameEntries(params: {
+  /**
+   * The settings as the file holds them.
+   *
+   * @example `{ displayNames: { "human:a": "A" } }`
+   */
+  block: Readonly<Record<string, unknown>>;
+
+  /** The actor, composed (NFC). @example "human:a" */
+  key: string;
+}): {
+  /** The map's entries, in order. @example `[["human:a", "A"]]` */
+  entries: (readonly [string, unknown])[];
+
+  /** The actor's entry's place, or `-1` when it has none. @example 0 */
+  index: number;
+} {
+  const { block, key } = params;
+  const { displayNames } = block;
+  const entries = Object.entries(
+    isPlainObject(displayNames) ? displayNames : {}
+  );
+
+  return {
+    entries,
+    index: entries.findIndex(([each]) => normalizeActor(each) === key),
+  };
+}
+
+/**
+ * Read the config an edit writes into: both files as `okf init` reads them,
+ * then the settings as `okf verify` checks them.
+ *
+ * @returns the config, or why it can't be edited: a file can't be read, a
+ *   setting is refused, or there's no config yet.
+ */
+export function readHeldConfig(repoRoot: string): Outcome<HeldConfig> {
+  const files = readConfigFilesToWrite(repoRoot);
+
+  if (!files.isOk) {
+    return files;
+  }
+
+  const read = readOkfBlock(files.value);
+
+  if (!read.isOk) {
+    return { isOk: false, reason: `${read.reason} ${FIX_BY_HAND}` };
+  }
+
+  // Once the files read, only a refused setting fails the checked read.
+  const config = readOkfConfig(files.value);
+
+  if (!config.isOk) {
+    return { isOk: false, reason: `${config.reason} ${FIX_BY_HAND}` };
+  }
+
+  const { source, text }: OkfBlock = read.value;
+
+  return source === undefined || text === undefined
+    ? { isOk: false, reason: NO_CONFIG }
+    : {
+        isOk: true,
+        value: {
+          block: config.block,
+          source,
+          text,
+          verifiedBy: config.config.verifiedBy,
+        },
+      };
+}
 
 /** Run `okf config` in the repo the directory is in. */
 export function runConfig(params: {
@@ -112,6 +188,35 @@ export function runConfig(params: {
     output,
     repoRoot: root.value,
   });
+}
+
+/**
+ * Give an actor's `displayNames` entry a value, in place when it has one and
+ * last when it doesn't, keeping every other entry as it is.
+ *
+ * @returns the map's new entries, in order.
+ */
+export function setDisplayNameEntry(params: {
+  /**
+   * The settings as the file holds them.
+   *
+   * @example `{ displayNames: { "human:a": "A" } }`
+   */
+  block: Readonly<Record<string, unknown>>;
+
+  /** The actor, composed (NFC). @example "human:a" */
+  key: string;
+
+  /** The name, composed (NFC), or `null` for username only. @example "A" */
+  value: null | string;
+}): (readonly [string, unknown])[] {
+  const { block, key, value } = params;
+  const { entries, index } = readDisplayNameEntries({ block, key });
+  const entry = [key, value] as const;
+
+  return index === -1
+    ? [...entries, entry]
+    : entries.map((each, position) => (position === index ? entry : each));
 }
 
 /** Name the file the settings came from, for `list`'s first line. */
@@ -168,11 +273,7 @@ function editDisplayNames(params: {
   }
 
   const key = normalizeActor(actor);
-  const { displayNames } = block;
-  const entries = Object.entries(
-    isPlainObject(displayNames) ? displayNames : {}
-  );
-  const index = entries.findIndex(([each]) => normalizeActor(each) === key);
+  const { entries, index } = readDisplayNameEntries({ block, key });
   const shown = quoteEscaped(key);
 
   if (options.kind === "remove-display-name") {
@@ -209,17 +310,13 @@ function editDisplayNames(params: {
   }
 
   const value = name === null ? null : name.normalize("NFC");
-  const entry: [string, unknown] = [key, value];
 
   return writeDisplayNames({
     done:
       value === null
         ? `${setting} now shows ${shown} by username only.`
         : `${setting} now shows ${describeSigner({ by: key, displayName: value })}.`,
-    entries:
-      index === -1
-        ? [...entries, entry]
-        : entries.map((each, position) => (position === index ? entry : each)),
+    entries: setDisplayNameEntry({ block, key, value }),
     held,
     output,
     repoRoot,
@@ -273,48 +370,6 @@ function listConfig(params: {
   }
 
   return EXIT_CODES.ok;
-}
-
-/**
- * Read the config an edit writes into: both files as `okf init` reads them,
- * then the settings as `okf verify` checks them.
- *
- * @returns the config, or why it can't be edited: a file can't be read, a
- *   setting is refused, or there's no config yet.
- */
-function readHeldConfig(repoRoot: string): Outcome<HeldConfig> {
-  const files = readConfigFilesToWrite(repoRoot);
-
-  if (!files.isOk) {
-    return files;
-  }
-
-  const read = readOkfBlock(files.value);
-
-  if (!read.isOk) {
-    return { isOk: false, reason: `${read.reason} ${FIX_BY_HAND}` };
-  }
-
-  // Once the files read, only a refused setting fails the checked read.
-  const config = readOkfConfig(files.value);
-
-  if (!config.isOk) {
-    return { isOk: false, reason: `${config.reason} ${FIX_BY_HAND}` };
-  }
-
-  const { source, text }: OkfBlock = read.value;
-
-  return source === undefined || text === undefined
-    ? { isOk: false, reason: NO_CONFIG }
-    : {
-        isOk: true,
-        value: {
-          block: config.block,
-          source,
-          text,
-          verifiedBy: config.config.verifiedBy,
-        },
-      };
 }
 
 /** Show a setting's value on one line of a terminal, or that it's unset. */

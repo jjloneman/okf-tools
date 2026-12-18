@@ -1,6 +1,7 @@
 /*
- * Run GitHub's `gh` CLI for `okf leave-draft`, signed in as the person, so
- * okf-tools never holds a token of its own.
+ * Run GitHub's `gh` CLI for `okf leave-draft`, and for the name `okf verify`
+ * suggests, signed in as the person, so okf-tools never holds a token of its
+ * own.
  *
  * - `gh` runs with its prompts and colors off, and with `GH_FORCE_TTY` and
  *   `CLICOLOR_FORCE` unset, either of which would color and indent its JSON
@@ -24,6 +25,14 @@ export type GhRun = (params: {
    * @example `'{"body":"/okf leave-draft all"}'`
    */
   input?: string | undefined;
+
+  /**
+   * How long `gh` may run, in milliseconds, before it's stopped and the call
+   * fails; it may run as long as it needs when absent.
+   *
+   * @example 2000
+   */
+  timeout?: number | undefined;
 }) => Promise<Outcome<string>>;
 
 /** Why `gh` can't run when it isn't installed, as a sentence. */
@@ -35,7 +44,7 @@ const NOT_FOUND = "ENOENT";
 
 /** Make a `gh` runner that runs in a folder, such as the repo's root. */
 export function createGhRunner(cwd: string): GhRun {
-  return ({ args, input }) =>
+  return ({ args, input, timeout }) =>
     new Promise((resolve) => {
       const child = execFile(
         "gh",
@@ -48,6 +57,9 @@ export function createGhRunner(cwd: string): GhRun {
           // Unbounded, since one sign-off comment alone may be 65,536
           // characters.
           maxBuffer: Infinity,
+
+          // Node's `0` means no limit.
+          timeout: timeout ?? 0,
         },
         (error, stdout, stderr) => {
           resolve(

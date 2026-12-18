@@ -152,7 +152,7 @@ export function findDisplayName(params: {
   const { actor, displayNames } = params;
   const key = normalizeActor(actor);
 
-  return Object.hasOwn(displayNames, key)
+  return hasDisplayNameEntry({ actor, displayNames })
     ? (displayNames[key] ?? undefined)
     : undefined;
 }
@@ -182,6 +182,26 @@ export function findEventDisplayName(params: {
   return verifications.find(
     (event) => event.at === at && isSameActor({ actor: event.by, other: by })
   )?.displayName;
+}
+
+/**
+ * Whether the map has a key for an actor, compared composed, even one that
+ * maps to `null`: a decision made, which `okf verify` doesn't ask again.
+ */
+export function hasDisplayNameEntry(params: {
+  /** The actor. @example "human:TrazomGnagflow1756" */
+  actor: string;
+
+  /**
+   * The map, checked, its keys composed.
+   *
+   * @example `{ "human:TrazomGnagflow1756": null }`
+   */
+  displayNames: DisplayNames;
+}): boolean {
+  const { actor, displayNames } = params;
+
+  return Object.hasOwn(displayNames, normalizeActor(actor));
 }
 
 /**

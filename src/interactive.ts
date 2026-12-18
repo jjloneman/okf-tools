@@ -20,9 +20,12 @@ import {
   type ApplyOutcome,
   applyVerification,
   describeDirtyPaths,
+  listCommitPaths,
   planVerification,
 } from "./apply.ts";
+import { chooseDisplayName } from "./display-name-ask.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import { createGhRunner } from "./gh.ts";
 import { toPathKey } from "./git.ts";
 import { toTerminalLine } from "./output.ts";
 import { type Candidate, describeState, needsSignOff } from "./records.ts";
@@ -171,13 +174,32 @@ export async function runInteractive(context: RunContext): Promise<ExitCode> {
 
   showSignOffDiffs({ repoRoot, selected, verifiedBy });
 
-  const plan = planVerification({ context, selected, statusPaths });
+  const choice = await chooseDisplayName({
+    context,
+    gh: createGhRunner(repoRoot),
+  });
+
+  if (choice === undefined) {
+    return cancelRun();
+  }
+
+  const planned = planVerification({ context, selected, statusPaths });
+  const { configEdit, messageLine } = choice;
+  const plan = {
+    ...planned,
+    configEdit,
+    message:
+      messageLine === undefined
+        ? planned.message
+        : `${planned.message}\n${messageLine}`,
+  };
   const { dirtyPaths, filePaths, message } = plan;
+  const commitPaths = listCommitPaths(plan);
 
   note(
     shouldCommit
-      ? `${filePaths.join("\n")}\n\n${message}`
-      : filePaths.join("\n"),
+      ? `${commitPaths.join("\n")}\n\n${message}`
+      : commitPaths.join("\n"),
     shouldCommit ? "Files and commit message" : "Files"
   );
 
@@ -197,7 +219,10 @@ export async function runInteractive(context: RunContext): Promise<ExitCode> {
 
   return reportOutcome({
     count: filePaths.length,
-    outcome: applyVerification({ context, plan }),
+    outcome: applyVerification({
+      context: { ...context, displayName: choice.name },
+      plan,
+    }),
   });
 }
 

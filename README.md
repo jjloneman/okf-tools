@@ -446,6 +446,14 @@ pnpm okf:verify
 
 - **Lists the records changed on the branch** (against the remote's default branch, or `main`) plus uncommitted ones, with a choice to widen to every record.
 - **You pick records**, review what changed in each since your last sign-off (see [Diff](#-diff)), review the files and commit message, and confirm.
+- **The first time you sign, it asks once for your display name**, when `okf.displayNames` has no key for your actor: the name shown beside it in the records you verify.
+  - The field starts with a suggestion you confirm or edit: your GitHub profile name, when `gh` is signed in as your actor and answers within 2 seconds; else the `author` or `contributors` entry in `package.json` whose email is `git config user.email`; else `git config user.name`.
+  - Leave it empty to be shown by username only, saved as `null`, so it never asks again either way.
+  - The answer is saved to `okf.displayNames` and committed with the records, in the same commit.
+  - When the config file has other uncommitted changes, the answer signs these records but isn't saved: it prints the `okf config displayNames set` command that saves it.
+  - When the config can't be saved into, such as one git won't stage or a `package.json` that's a symlink, it doesn't ask, and says why.
+  - When a hook rejects the commit, the config keeps the answer on disk, uncommitted: commit it with the records, since a re-run doesn't ask again.
+  - A sign-off from GitHub reads `okf.displayNames` from the default branch, so it shows the name once the branch merges.
 - **It needs a terminal on both stdin and stdout**, and refuses to start without one.
 
 ### 🤖 Non-interactive

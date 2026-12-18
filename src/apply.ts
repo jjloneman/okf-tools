@@ -123,6 +123,15 @@ export type VerificationPlan = {
   candidates: readonly Candidate[];
 
   /**
+   * The config file's edit that saves the signer's display name, written
+   * with the records, all or nothing, and committed with them; none when
+   * the run saves no name.
+   *
+   * @example `{ filePath: "okf.config.json", originalText: "{}", text: "…" }`
+   */
+  configEdit?: RecordEdit | undefined;
+
+  /**
    * The edited records that have other uncommitted changes, which a commit
    * will include; empty when the run doesn't commit.
    *
@@ -199,18 +208,28 @@ export function applyVerification(params: {
 }): ApplyOutcome {
   const { context, plan } = params;
   const { repoRoot, shouldCommit } = context;
-  const { filePaths, message } = plan;
+  const { configEdit } = plan;
   const ready = prepareVerification(params);
 
-  return ready.kind === "notWritten"
-    ? ready
-    : commitEdits({
-        edits: ready.edits,
-        filePaths,
-        message,
-        repoRoot,
-        shouldCommit,
-      });
+  if (ready.kind === "notWritten") {
+    return ready;
+  }
+
+  const outcome = commitEdits({
+    edits: ready.edits,
+    filePaths: listCommitPaths(plan),
+    message: plan.message,
+    repoRoot,
+    shouldCommit,
+  });
+
+  // A re-run doesn't ask again, so it wouldn't commit the saved name.
+  return outcome.kind === "commitFailed" && configEdit !== undefined
+    ? {
+        ...outcome,
+        message: `${outcome.message}\n${configEdit.filePath} keeps your display name uncommitted, and okf verify won't commit it again: commit it with the records.`,
+      }
+    : outcome;
 }
 
 /**
@@ -315,6 +334,17 @@ export function findDiskChange(params: {
         message: `${changedPaths.join(", ")} changed on disk since it was read; nothing written.`,
       }
     : undefined;
+}
+
+/** List the files a plan's commit names: its records, then any config. */
+export function listCommitPaths(
+  plan: Pick<VerificationPlan, "configEdit" | "filePaths">
+): string[] {
+  const { configEdit, filePaths } = plan;
+
+  return configEdit === undefined
+    ? [...filePaths]
+    : [...filePaths, configEdit.filePath];
 }
 
 /**
@@ -442,7 +472,7 @@ export function previewVerification(params: {
     ? ready
     : previewCommit({
         edits: ready.edits,
-        filePaths: plan.filePaths,
+        filePaths: listCommitPaths(plan),
         repoRoot: context.repoRoot,
         shouldCommit: context.shouldCommit,
       });
@@ -523,9 +553,13 @@ function prepareVerification(params: {
   | NotWritten {
   const { context, plan } = params;
   const { displayName, repoRoot, staleIn, style, verifiedBy } = context;
-  const { candidates, uncommitted } = plan;
+  const { candidates, configEdit, uncommitted } = plan;
+  const configs =
+    configEdit === undefined
+      ? []
+      : [{ filePath: configEdit.filePath, text: configEdit.originalText }];
   const diskChange = findDiskChange({
-    records: [...candidates, ...uncommitted],
+    records: [...candidates, ...uncommitted, ...configs],
     repoRoot,
   });
 
@@ -547,5 +581,8 @@ function prepareVerification(params: {
         kind: "notWritten",
         message: `No files changed.\n${failures.join("\n")}`,
       }
-    : { edits, kind: "ready" };
+    : {
+        edits: configEdit === undefined ? edits : [...edits, configEdit],
+        kind: "ready",
+      };
 }

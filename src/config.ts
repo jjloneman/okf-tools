@@ -9,6 +9,7 @@ import {
   checkDisplayNames,
   type DisplayNames,
   findDisplayName,
+  hasDisplayNameEntry,
 } from "./display-names.ts";
 import { ENTRY_STYLE_NAMES, isEntryStyle } from "./frontmatter/shared.ts";
 import { ENTRY_STYLES, type EntryStyle } from "./frontmatter/types.ts";
@@ -160,6 +161,14 @@ export type Settings = {
    * @example `["docs/decisions/README.md", "docs/drafts"]`
    */
   excludeGlobs: readonly string[];
+
+  /**
+   * Whether an interactive sign-off asks `verifiedBy` for a display name:
+   * there's a config, and `okf.displayNames` has no key for them.
+   *
+   * @example true
+   */
+  shouldAskDisplayName: boolean;
 
   /**
    * How a new `verified` event, or a new `generated`, is laid out; `match`
@@ -443,6 +452,12 @@ export function resolveSettings(params: {
         displayNames: config.displayNames ?? {},
       }),
       excludeGlobs: config.exclude ?? [],
+      shouldAskDisplayName:
+        source !== undefined &&
+        !hasDisplayNameEntry({
+          actor: verifiedBy,
+          displayNames: config.displayNames ?? {},
+        }),
       style: config.style ?? ENTRY_STYLES.match,
       verifiedBy: normalizeActor(verifiedBy),
     },

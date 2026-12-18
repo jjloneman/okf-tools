@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { draftRecord, useTestRepo, VERIFIED_BY } from "#test/repo";
 
@@ -9,6 +11,9 @@ const BIN = path.resolve(import.meta.dirname, "bin.ts");
 
 /** The bundle the scratch repo's records live in. */
 const BUNDLE = "docs/decisions";
+
+/** The permissions the stub `gh` needs to run: `rwxr-xr-x`, in octal. */
+const EXECUTABLE = 0o755;
 
 /**
  * The source of a Python driver that runs the command in a pseudo-terminal,
@@ -99,14 +104,39 @@ const PROMPTS = [
     text: "Which records do you verify?",
   },
   {
-    name: "the confirmation",
+    name: "the display name question",
     steps: [
       ["Which records?", "\r"],
       ["Which records do you verify?", " \r"],
     ],
+    text: "Your display name",
+  },
+  {
+    name: "the confirmation",
+    steps: [
+      ["Which records?", "\r"],
+      ["Which records do you verify?", " \r"],
+      ["Your display name", "\r"],
+    ],
     text: "Verify and commit?",
   },
 ];
+
+/**
+ * A folder holding a stub `gh` that fails at once, put first on `PATH`, so
+ * the suggested name never comes from the real `gh` or the network.
+ */
+let stubBin = "";
+
+beforeAll(() => {
+  stubBin = mkdtempSync(path.join(tmpdir(), "okf-tools-gh-"));
+  writeFileSync(path.join(stubBin, "gh"), "#!/bin/sh\nexit 1\n");
+  chmodSync(path.join(stubBin, "gh"), EXECUTABLE);
+});
+
+afterAll(() => {
+  rmSync(stubBin, { force: true, recursive: true });
+});
 
 /** The current test's scratch repo, fresh for each test. */
 const { repo } = useTestRepo();
@@ -128,6 +158,7 @@ function runInTerminal(steps: readonly (readonly string[])[]): {
     ...process.env,
     INIT_CWD: undefined,
     npm_package_json: undefined,
+    PATH: `${stubBin}${path.delimiter}${process.env.PATH ?? ""}`,
   };
   const result = spawnSync(
     "python3",
