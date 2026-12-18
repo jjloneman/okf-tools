@@ -144,6 +144,37 @@ type RequestFields = {
  */
 export const OKF_COMMANDS: readonly OkfCommand[] = ["leave-draft", "verify"];
 
+/**
+ * Read the command a comment's first line opens with and the records it
+ * names, as a comment's run reads them; `undefined` when it opens with none.
+ *
+ * - `okf leave-draft` reads its own comment back with this before posting
+ *   it, so the records it posts are the records the run reads.
+ */
+export function readCommentCommand(body: string):
+  | {
+      /** The command. @example "leave-draft" */
+      command: OkfCommand;
+
+      /**
+       * The records named, or why none can be read.
+       *
+       * @example `{ isOk: true, value: ["docs/a.md"] }`
+       */
+      requested: Outcome<RequestedPaths>;
+    }
+  | undefined {
+  const [firstLine = ""] = body.split(/\r\n?|\n/u);
+  const found = readCommand(firstLine.trimEnd());
+
+  return found === undefined
+    ? undefined
+    : {
+        command: found.command,
+        requested: readRequestedPaths(dropBackticks(found.rest)),
+      };
+}
+
 /** Read what a run's event asks, by the job's environment. */
 export function readSignOffAsk(
   env: Readonly<Record<string, string | undefined>>
@@ -224,9 +255,7 @@ function readCommentAsk(event: unknown): Outcome<SignOffAsk> {
   }
 
   const body = read(["comment", "body"]);
-  const [firstLine = ""] =
-    typeof body === "string" ? body.split(/\r\n?|\n/u) : [];
-  const found = readCommand(firstLine.trimEnd());
+  const found = readCommentCommand(typeof body === "string" ? body : "");
   const pullRequest = read(["issue", "pull_request"]);
 
   if (
@@ -292,7 +321,7 @@ function readCommentAsk(event: unknown): Outcome<SignOffAsk> {
         defaultBranch,
         login,
         number,
-        requested: readRequestedPaths(dropBackticks(found.rest)),
+        requested: found.requested,
       },
     },
   };

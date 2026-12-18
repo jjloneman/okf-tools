@@ -400,6 +400,7 @@ describe("okf-sign-off.yml's job if", () => {
     "/okf verify all",
     "/OKF VERIFY kb/a.md",
     "/okf leave-draft all",
+    "/okf leave-draft `kb/a.md`, `kb/b.md`",
     "/Okf Leave-Draft kb/a.md",
     "/okf leave-draft",
     "/okf leave-draft\tkb/a.md",
