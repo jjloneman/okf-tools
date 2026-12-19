@@ -66,7 +66,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
-  - { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T23:18:44Z" }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current

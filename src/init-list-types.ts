@@ -47,8 +47,8 @@ export type PartsReport = {
   parts: readonly ListedPart[];
 
   /**
-   * Why `package.json` or its `okf` config can't be read, which leaves the
-   * parts that depend on it unchecked, or `null` when it can.
+   * Why the okf config can't be read, which leaves the parts that depend on
+   * it unchecked, or `null` when it can.
    *
    * @example "`okf.bundles` in package.json must be a list of directories."
    */

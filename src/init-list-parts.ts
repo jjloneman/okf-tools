@@ -61,7 +61,7 @@ export type PartRow = {
      */
     flags?: readonly string[];
 
-    /** The `okf` settings in `package.json`. @example `["signers"]` */
+    /** The settings in the okf config. @example `["signers"]` */
     settings?: readonly OkfSetting[];
 
     /** The reusable workflows' file names. @example `["okf-sign-off.yml"]` */
@@ -80,7 +80,7 @@ export type PartRow = {
   name: string;
 
   /**
-   * Whether the part can't be read while `package.json` can't.
+   * Whether the part can't be read while the okf config can't.
    *
    * @example false
    */

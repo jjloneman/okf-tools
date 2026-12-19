@@ -75,7 +75,7 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T23:09:27Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T18:58:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
@@ -85,6 +85,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T01:33:50Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T23:18:44Z" }
 ---
 
 # How a record is signed off from GitHub
@@ -102,7 +103,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - `thread-replies`, a `/okf verify` or `/okf leave-draft` reply in a draft's review thread through a relay workflow, came on 2026-12-10 and went with the threads in [#329] (see [How okf-sign-off.yml answers a reply in a review thread](thread-replies.md)).
   - `checkbox` is a person's tick of the checkbox in the sign-off comment, as of 2026-12-11, from the caller's `issue_comment` with `edited` in its types, which asks for `all`[^sign-off-checkbox][^sign-off-checkbox-ask][^sign-off-tick]; see **Asking with the checkbox** below. It takes up [#209]'s checkboxes, as [#332].
   - An approve step is [#207]. As of 2026-12-15, an issue lists every record on the default branch that needs verifying ([#208]; see [How okf dashboard lists the records to verify](dashboard.md)), and as of 2026-12-16, a box there signs one off, on a pull request of its own, by these same checks ([#438]; see [How a record is signed off from the dashboard](dashboard-sign-off.md)).
-  - Each way is a workflow input, not an `okf` block setting, since the caller lists the matching trigger in the same file.
+  - Each way is a workflow input, not an okf config setting, since the caller lists the matching trigger in the same file.
   - **Rejected:** one way only. The owner wanted every way, each opt-in.
 - **Who signs is the event's `sender`, whom GitHub names**, never text a request holds[^sign-off-command]:
   - they need write or admin access, read from `GET /repos/{owner}/{repo}/collaborators/{username}/permission`;

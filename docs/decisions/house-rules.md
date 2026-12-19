@@ -84,7 +84,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-17T06:40:08Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:22:01Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
-  - { by: "human:jjloneman", at: "2026-12-19T08:01:50Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T23:18:44Z" }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
