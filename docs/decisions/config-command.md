@@ -32,11 +32,12 @@ sources:
   - id: options-config-settings
     resource: ../../src/options/config-settings.ts
     title: src/options/config-settings.ts, the other settings' verbs
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T04:42:19Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-18T21:21:42Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
 ---
 
 # How okf config lists and edits the config

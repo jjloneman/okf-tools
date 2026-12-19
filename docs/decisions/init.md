@@ -56,7 +56,7 @@ sources:
   - id: options-init
     resource: ../../src/options/init.ts
     title: src/options/init.ts, okf init's flags and usage
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T04:42:19Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
@@ -66,6 +66,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
