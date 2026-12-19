@@ -16,7 +16,7 @@ tags:
 sources:
   - id: config
     resource: ../../src/config.ts
-    title: src/config.ts, which reads the okf block of package.json
+    title: src/config.ts, which reads the okf settings out of okf.config.json or package.json
   - id: okf-spec
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md
     title: Open Knowledge Format specification
@@ -30,10 +30,11 @@ sources:
     resource: ../../src/repo-paths.ts
     title: src/repo-paths.ts, resolving bundles and record paths
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:37:27Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:05:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T05:49:50Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:31Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T03:00:18Z" }
 ---
 
 # Which files in a bundle are records
@@ -92,7 +93,7 @@ As of 2026-11-25, from `src/repo.ts`[^repo], `src/repo-paths.ts`[^repo-paths], a
 
 [^repo-paths]: `src/repo-paths.ts`, resolving bundles and record paths.
 
-[^config]: `src/config.ts`, which reads the `okf` block of `package.json`.
+[^config]: `src/config.ts`, which reads the okf settings out of `okf.config.json` or the `okf` key of `package.json`, once `src/config-files.ts` has read both files.
 
 [#42]: https://github.com/jjloneman/okf-tools/issues/42
 [#381]: https://github.com/jjloneman/okf-tools/issues/381

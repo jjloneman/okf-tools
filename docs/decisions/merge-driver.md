@@ -49,7 +49,7 @@ sources:
     resource: ../../src/frontmatter/verified-events.ts
     title: src/frontmatter/verified-events.ts, which reads each version's verified events
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T09:10:54Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:05:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
@@ -58,6 +58,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
   - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:22:16Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T03:00:18Z" }
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps
@@ -99,7 +100,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - An event only one side added goes in; one the ancestor had and one side took out, as a renewal or a revocation does, stays out.
   - The current side's events keep their text, and each added one is written after them, every value quoted, as `okf verify` writes one; a bare event becomes a `-` list first.
     - As of 2026-12-18, an added event is laid out as `okf.style`'s `match`, the default, lays one out, read from the merged record's text: a block mapping when any event there is one, or when one line would pass 80 columns, else one line ([#503]; see [How okf-verify writes and commits records](writes.md)).
-    - **Rejected:** reading the repo's `okf.style`, since `package.json` may itself be mid-merge, and a driver reads only the three versions git hands it.
+    - **Rejected:** reading the repo's `okf.style`, since the okf config, `okf.config.json` or `package.json`, may itself be mid-merge, and a driver reads only the three versions git hands it.
     - An added event keeps every field it was written with, each value quoted, or `~` for a null one; one with no fields is written `{}`.
   - The record is edited in a fixed number of steps, one per event it should hold, then the removals, then a check that it holds those events and every other field as before, so no input can keep it editing.
   - A `verified` holding an anchor, alias, tag or comment in any version, the common ancestor's included, a value that isn't text or null, such as a number, or an event written twice, or one event two versions write with different fields, leaves git's markers for a person, since the edits can't carry them across unchanged and either copy of a changed event loses the other's change; a `verified` every version writes the same is kept as it is, whatever it holds.[^verified-events]
