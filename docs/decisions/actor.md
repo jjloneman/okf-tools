@@ -39,8 +39,8 @@ sources:
   - id: yaml-spec
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:35:26Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T05:18:26Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
