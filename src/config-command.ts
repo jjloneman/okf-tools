@@ -78,9 +78,13 @@ export type HeldConfig = {
   verifiedBy: string | undefined;
 };
 
-/** What `okf config` prints when neither file holds a config. */
+/**
+ * The reason a held-config read gives when neither file holds a config,
+ * which `okf config`, `okf verify`'s display-name question and
+ * `okf migrate-names` print.
+ */
 const NO_CONFIG =
-  "No okf config yet: neither okf.config.json nor the `okf` key of package.json holds one. Run okf init to write it.";
+  "No okf config yet: neither okf.config.json nor the `okf` key of package.json holds one. To write the config, run okf init --bundle <dir>, naming the folder that holds the records.";
 
 /** What an edit adds to a config it can't read. */
 const FIX_BY_HAND = "Fix it by hand, then run okf config again.";

@@ -266,7 +266,7 @@ okf config rules set tags-sorted warn
 - **`okf config list` prints every setting, in order, and the file it came from**, `not set` for one that isn't, and writes nothing.
   - It prints a config `okf verify` would refuse as it is, so you can see what to fix, and a key okf-tools doesn't read is marked `(not an okf setting)`.
   - A character that could change how the terminal shows the line, such as a bidirectional override, is printed as a `\u` escape.
-  - With no config, it says to run `okf init`, and exits `0`.
+  - With no config, it says to run `okf init --bundle <dir>`, and exits `0`.
 - **`okf config displayNames set <name>` gives an actor its display name**, and `set --none` records `null`, for an actor shown by username only; `remove` takes its entry out.
   - The actor is `okf.verifiedBy` unless `--actor` names another.
   - The name and the actor are checked as `okf verify` checks them, and written composed (NFC); an entry whose key composes to the same actor is replaced where it is.
@@ -282,6 +282,7 @@ okf config rules set tags-sorted warn
   - `rules set <rule> off|warn|error` sets one house rule's level, keeping its options, and over a preset named alone writes `{ "extends": <preset>, <rule>: <level> }`. `issue-links`, `key-order` and `tags-vocabulary` need their options, so set those by hand first.
 - **Each edit checks the result as `okf verify` reads it before writing**, and refuses what reading the setting would refuse, with the same message, leaving the file as it was.
   - An edit that changes nothing writes nothing and exits `0`.
+  - With no config, an edit refuses, saying to run `okf init --bundle <dir>` first.
   - It rewrites the whole value it edits in `okf.config.json`, and the whole `okf` key in `package.json`, so a comment inside that value is lost.
 
 ## 🚀 Usage
