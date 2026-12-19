@@ -66,6 +66,13 @@ export type Event = {
    * @example `'["human:a",1790899200000]'`
    */
   identity: string;
+
+  /**
+   * Its `at` in milliseconds, or `undefined` when it can't be read.
+   *
+   * @example 1790899200000
+   */
+  millis: number | undefined;
 };
 
 /** One version of the record: its `verified` field's text, and its events. */
@@ -249,13 +256,15 @@ function readEvent(node: unknown): Event | undefined {
   const by = read(ENTRY_KEYS.by);
   const at = read(ENTRY_KEYS.at);
   const time = at === null ? undefined : readTime(at);
+  const millis = time?.isValid === true ? time.toMillis() : undefined;
 
   return {
     fields,
     identity: JSON.stringify([
       by === null ? null : normalizeActor(by),
-      time?.isValid === true ? time.toMillis() : at,
+      millis ?? at,
     ]),
+    millis,
   };
 }
 
