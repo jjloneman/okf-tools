@@ -39,7 +39,7 @@ sources:
   - id: yaml-spec
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T05:18:26Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
@@ -48,6 +48,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:29Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
 ---
 
 # Which actors can sign a record
