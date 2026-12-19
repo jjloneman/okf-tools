@@ -19,7 +19,7 @@ export function runMigrateNamesCommand(
 
   return runParsedCommand({
     args,
-    buildContext: () => buildBundleContext({ bundles: [], cwd, output }),
+    buildContext: () => buildBundleContext({ bundles: undefined, cwd, output }),
     output,
     parse: parseMigrateNamesArgs,
     run: ({ context, options }) =>
