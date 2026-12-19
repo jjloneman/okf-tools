@@ -81,13 +81,14 @@ sources:
     resource: ../../src/frontmatter/verified-edit.ts
     title: src/frontmatter/verified-edit.ts, the edits that append or renew the signer's verified event
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T14:49:46Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:05:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
   - { by: "human:jjloneman", at: "2026-12-15T16:28:35Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:23:05Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T03:00:18Z" }
 ---
 
 # How okf-verify writes and commits records
@@ -133,7 +134,7 @@ As of 2026-11-11, from `src/apply.ts`[^apply], `src/frontmatter/edit.ts`[^frontm
   - An earlier event is never rewritten, and an old unquoted one stays unquoted, since §4 says a producer "SHOULD NOT re-serialize values that it did not change"; a renewed `at` is written quoted.
     - **Rejected:** re-quoting every event on the next sign-off, which would touch lines the sign-off didn't mean to change.
 - **Each new event quoted, on one line or as a block mapping:** as of 2026-12-13, a new event's values are both double-quoted, whatever the record's other timestamps look like, following the owner's decision in issue [#386], or single-quoted for an actor holding a `"`, as Prettier leaves it, as of [#401]; the actor is written composed (NFC) (see [Which actors can sign a record](actor.md)).[^frontmatter-meaning]
-  - As of 2026-12-18, `okf.style` in `package.json` (`style` for `verifyRecord`) decides how a new event is laid out, as the owner settled in issue [#503]: on one line, `{ by: "…", at: "…" }`, or as a block mapping, `by:` and `at:` on lines of their own.[^event-layout]
+  - As of 2026-12-18, the `style` setting in the okf config, `okf.config.json` or the `okf` key of `package.json`, which reaches `verifyRecord` as its `style` option, decides how a new event is laid out, as the owner settled in issue [#503]: on one line, `{ by: "…", at: "…" }`, or as a block mapping, `by:` and `at:` on lines of their own.[^event-layout]
     - `inline` always writes one line, however wide.
     - `block` always writes a block mapping.
     - `match`, the default, writes a block mapping when any existing event is one, or, with no event, when `generated` is; otherwise one line, unless that line would pass 80 columns, then a block mapping.
