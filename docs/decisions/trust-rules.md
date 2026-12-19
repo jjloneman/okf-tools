@@ -31,7 +31,7 @@ sources:
     title: CommonMark specification, version 0.31.2
   - id: config
     resource: ../../src/config.ts
-    title: src/config.ts, which reads the okf block of package.json
+    title: src/config.ts, which reads the okf config, from okf.config.json or package.json
   - id: content-keys
     resource: ../../src/content-keys.ts
     title: src/content-keys.ts, which frontmatter keys say something else in two versions of a record
@@ -177,7 +177,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T05:18:26Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -201,6 +201,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
   - { by: "human:jjloneman", at: "2026-12-17T03:30:52Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:22:59Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
 ---
 
 # How okf check judges whether a sign-off still holds

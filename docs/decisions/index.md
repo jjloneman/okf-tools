@@ -136,7 +136,7 @@ verified: { by: human:jjloneman, at: 2026-11-12T09:00:00Z }
 - `commands` — How the tool's commands are laid out and named.
 - `comments` — Comments on a pull request: the sign-off comment okf-check keeps, and the commands a person posts.
 - `commits` — The git commits the tool or the release flow makes.
-- `config` — The `okf` block in `package.json`.
+- `config` — The okf config, in `okf.config.json` or the `okf` key of `package.json`.
 - `copilot` — GitHub Copilot's instruction file.
 - `dependencies` — How consumers depend on the package.
 - `deprecation` — Retiring a record as `status: deprecated`, and what replaces it.

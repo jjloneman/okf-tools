@@ -20,7 +20,7 @@ sources:
     title: src/cli/verify.ts, the verify command's runner
   - id: config
     resource: ../../src/config.ts
-    title: src/config.ts, which reads the okf block of package.json
+    title: src/config.ts, which reads the okf config, from okf.config.json or package.json
   - id: frontmatter-edit
     resource: ../../src/frontmatter/edit.ts
     title: src/frontmatter/edit.ts, verifyRecord's position-based edits
@@ -40,7 +40,7 @@ sources:
     resource: https://yaml.org/spec/1.2.2/
     title: YAML 1.2.2 specification
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:35:26Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T05:18:26Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
@@ -48,6 +48,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:29Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
 ---
 
 # Which actors can sign a record

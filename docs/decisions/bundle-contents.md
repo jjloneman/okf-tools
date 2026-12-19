@@ -34,7 +34,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:05:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T05:49:50Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:31Z" }
-  - { by: "human:jjloneman", at: "2026-12-19T03:00:18Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
 ---
 
 # Which files in a bundle are records

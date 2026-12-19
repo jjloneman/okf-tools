@@ -19,7 +19,7 @@ sources:
     title: src/cli/context.ts, which reads the signers a rule judges by
   - id: config
     resource: ../../src/config.ts
-    title: src/config.ts, which reads the okf block of package.json
+    title: src/config.ts, which reads the okf config, from okf.config.json or package.json
   - id: format-quotes
     resource: ../../src/frontmatter/format-quotes.ts
     title: src/frontmatter/format-quotes.ts, the quoting rules' reader and fix
@@ -72,7 +72,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T05:18:26Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
@@ -83,6 +83,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
   - { by: "human:jjloneman", at: "2026-12-17T06:40:08Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:22:01Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
