@@ -401,7 +401,7 @@ export function readSkippedParts(files: ConfigFiles): Outcome<InitPartName[]> {
  */
 export function resolveSettings(params: {
   /**
-   * The `okf` block of `package.json`, read.
+   * The okf config, read from `okf.config.json` or `package.json`.
    *
    * @example `{ bundles: ["docs/decisions"], verifiedBy: "human:jjloneman" }`
    */

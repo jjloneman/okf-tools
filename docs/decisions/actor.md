@@ -20,7 +20,7 @@ sources:
     title: src/cli/verify.ts, the verify command's runner
   - id: config
     resource: ../../src/config.ts
-    title: src/config.ts, which reads the okf block of package.json
+    title: src/config.ts, which reads the okf config, from okf.config.json or package.json
   - id: frontmatter-edit
     resource: ../../src/frontmatter/edit.ts
     title: src/frontmatter/edit.ts, verifyRecord's position-based edits

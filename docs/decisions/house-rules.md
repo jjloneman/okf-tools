@@ -19,7 +19,7 @@ sources:
     title: src/cli/context.ts, which reads the signers a rule judges by
   - id: config
     resource: ../../src/config.ts
-    title: src/config.ts, which reads the okf block of package.json
+    title: src/config.ts, which reads the okf config, from okf.config.json or package.json
   - id: format-quotes
     resource: ../../src/frontmatter/format-quotes.ts
     title: src/frontmatter/format-quotes.ts, the quoting rules' reader and fix

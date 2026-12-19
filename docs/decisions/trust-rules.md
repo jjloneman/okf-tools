@@ -31,7 +31,7 @@ sources:
     title: CommonMark specification, version 0.31.2
   - id: config
     resource: ../../src/config.ts
-    title: src/config.ts, which reads the okf block of package.json
+    title: src/config.ts, which reads the okf config, from okf.config.json or package.json
   - id: content-keys
     resource: ../../src/content-keys.ts
     title: src/content-keys.ts, which frontmatter keys say something else in two versions of a record
