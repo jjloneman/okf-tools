@@ -112,16 +112,13 @@
       "docs/references"
     ],
     "rules": {
-      "extends": "recommended",
+      "extends": "recommended-tags",
       "issue-links": [
         "error",
         {
           "url": "https://github.com/jjloneman/okf-tools/issues/"
         }
-      ],
-      "tags-count": "error",
-      "tags-kebab-case": "error",
-      "tags-required": "error"
+      ]
     },
     "signers": {
       "jjloneman": "human:jjloneman"

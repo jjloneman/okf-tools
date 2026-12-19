@@ -72,7 +72,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T05:18:26Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T07:55:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
@@ -84,6 +84,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-17T06:40:08Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:22:01Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T08:01:50Z" }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
@@ -104,12 +105,12 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - It's expanded before the rules are read one by one, so every reader of `okf.rules` sees plain settings.
   - **Rejected:** the preset at `warn`. A warning never fails CI, so a repo adopting it would never learn its records drifted; every rule in it but `unsigned-not-draft` has a fix, so `error` costs one `okf check --fix` run.
   - **Rejected:** `tags-layout` with `flow`, as §4's examples write tags. The fix writes only block lists.
-  - This repo turns it on, with `issue-links` on top, as of [#401].
+  - This repo turned it on, with `issue-links` on top, as of [#401], until it moved to `recommended-tags` ([#500]).
 - **`okf.rules` can also name the `recommended-tags` preset**, as of 2026-12-17 ([#499]), the owner's call[^house-rules-preset]: `recommended`'s every setting, plus `tags-required`, `tags-kebab-case`, and `tags-count` with 5 to 10, each at `error`. [How many tags a record should have](tag-count.md) says why those rules, why 5 to 10, and what was rejected.
   - It's named and extended as `recommended` is, and built from it in code, so the two can't drift apart.
   - No fix can choose a tag, so a repo that adopts it retags the records it reports by hand, or with the okf-record skill's tag audit, which takes only the records outside the count, not one whose only fault is a tag that isn't kebab-case.
   - A record with no tags gets two findings, `tags-required`'s and `tags-count`'s, since a repo can turn either on alone. **Rejected:** hiding one while the other is on, which would make a rule's findings depend on another rule's setting.
-  - **This repo turns the three rules on by name, on top of `recommended`, until a release has the preset** ([#500]). Its sign-off and dashboard workflows run the latest release from npm, and 0.8.0 refuses a preset it doesn't know but takes the three names, tried on 2026-12-17.
+  - **This repo turns it on, with `issue-links` on top**, as of 2026-12-19 ([#500]). It named the three rules on top of `recommended` until 0.9.0, the first release with the preset, was on npm, since its sign-off and dashboard workflows run the latest release, and 0.8.0 refuses a preset it doesn't know, tried on 2026-12-17.
 - **A rule takes a level, `off`, `warn` or `error`, or `[level, { options }]`**, as ESLint takes rules, in `okf.rules` in the okf config, `okf.config.json` or the `okf` key of `package.json` (see [Where okf-tools reads its settings](config-file.md)).
   - **Rejected:** a key per rule at the top of the okf config, such as `okf.tagVocabulary`. The config would grow a key for every rule, and nothing would group them.
   - **Rejected:** an object per rule, `{ "level": "warn", "max": 10 }`. ESLint's pair is the shape users already know, and a level alone stays a string.
@@ -226,7 +227,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#451] — a definition's title, and the text of `<pre>` and the like, read as citing nothing.
 - [#491] — `unsigned-not-draft`, and the `recommended` preset turning it on.
 - [#499] — the `recommended-tags` preset, and this repo's three tag rules.
-- [#500] — this repo's switch to the preset, once a release has it.
+- [#500] — this repo's switch to the preset, once 0.9.0 had it.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
