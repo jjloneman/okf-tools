@@ -33,8 +33,10 @@ sources:
     resource: ../../src/options/config-settings.ts
     title: src/options/config-settings.ts, the other settings' verbs
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T15:43:24Z" }
-verified: { by: "human:jjloneman", at: "2026-12-18T21:21:42Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:35:26Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-18T21:21:42Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
 ---
 
 # How okf config lists and edits the config
@@ -55,6 +57,7 @@ As of 2026-12-18, from `src/options/config.ts`[^options-config], `src/cli/config
   - With no config it says to run `okf init`, and exits `0`, since nothing failed; it never creates one.
 - **An edit first reads the whole config as `okf verify` does**, with `readOkfConfig`, and refuses one it would refuse, for any setting, saying to fix it by hand and run `okf config` again, so it never writes over a config it can't read.
   - The actor, from `--actor` or `verifiedBy`, is held to the actor rule, and the name to `checkDisplayName`; a blank name points at `--none` rather than at writing `null` by hand.
+  - As of [#521], `set` also refuses an actor written with a name after it, `<scheme>:<id> (<name>)`, which would become a key in the old form; `remove` still takes one, since it's how such a key, which `okf migrate-names` reports, is taken out (see [Which actors can sign a record](actor.md)).
   - With neither `--actor` nor `verifiedBy`, it names both ways to give an actor, as a run failure rather than a usage error, since the arguments were valid.
 - **An entry is matched by its actor composed (NFC)**: an entry typed decomposed is replaced where it is, its key and name written composed, rather than a second entry added, which `checkDisplayNames` would refuse. Every other entry keeps its key, name and place.
   - The final map isn't checked again: every other entry passed `readOkfConfig`'s check, and the one written was just checked and its key matched composed, so a second check could never refuse it.
@@ -80,7 +83,7 @@ As of 2026-12-18, [#509] added an edit for every other setting but `skip`, from 
   - **`--actor` and `--none` go with `displayNames` only**, and any other setting refuses them.
   - **A rule's options are edited by hand**, so `rules set` takes a level alone; `issue-links`, `key-order` and `tags-vocabulary` need options, so a bare level for them is refused until the file gives them, which the usage says.
 - **Every edit is checked the same way**: it plans the setting's whole new value, writes the file's planned text in memory, and reads it back with `readOkfConfig`, writing the file only when that passes, so it refuses what reading the setting would refuse, with the reader's message, and leaves the file as it was.
-  - A value it can say more about is checked first, for a message that names the fault: an actor for `verifiedBy` or `signers`, with the actor rule; a login, with GitHub's login rule, `isLogin`; and a rule's name, refused in the reader's words, so `extends` is never taken for a rule.
+  - A value it can say more about is checked first, for a message that names the fault: an actor for `verifiedBy` or `signers`, with the actor rule, and, as of [#521], refused when it's written with a name after it, even the value already held; a login, with GitHub's login rule, `isLogin`; and a rule's name, refused in the reader's words, so `extends` is never taken for a rule.
   - **Rejected: a check per setting, beside the reader's**, which could drift from what `okf verify` accepts.
 - **A bundle is stored from the repo root**, wherever the command runs, through `resolveBundleDirs`, as `okf init --bundle` stores it, so `add` needs the folder to exist inside the repo; the repo root is stored as `.`.
   - **`remove` matches a path as written**, resolved from where it runs and compared with each listed bundle resolved the same way (composed, NFC), with no test that it exists, so a folder already deleted can still be taken out.
@@ -113,6 +116,7 @@ As of 2026-12-18, [#509] added an edit for every other setting but `skip`, from 
 - [#505], which moved the config to `okf.config.json` as well as `package.json`
 - [#507], whose question in `okf verify` writes through the same writer
 - [#509], which added the other settings' edits
+- [#521], which refuses an actor written with a name after it
 - [How a display name is shown beside a signer](display-names.md)
 - [Where okf-tools reads its settings: okf.config.json or package.json](config-file.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
@@ -134,3 +138,4 @@ As of 2026-12-18, [#509] added an edit for every other setting but `skip`, from 
 [#506]: https://github.com/jjloneman/okf-tools/issues/506
 [#507]: https://github.com/jjloneman/okf-tools/issues/507
 [#509]: https://github.com/jjloneman/okf-tools/issues/509
+[#521]: https://github.com/jjloneman/okf-tools/issues/521

@@ -306,6 +306,11 @@ describe("okf init", () => {
       description: "an actor a record can't hold",
       error: /^\[okf\] "jj" isn't an actor a record can hold/u,
     },
+    {
+      args: ["--bundle", "docs/decisions", "--by", "human:ana (Ana Lima)"],
+      description: "an actor written with a name",
+      error: /^\[okf\] "human:ana \(Ana Lima\)" writes a name after/u,
+    },
   ])("refuses $description and writes nothing", async ({ args, error }) => {
     // When - initializing with it
     const code = await runInit(args);
@@ -431,6 +436,27 @@ describe("okf init", () => {
     ]);
 
     expect(existsSync(path.join(repo.root, "AGENTS.md"))).toBe(false);
+  });
+
+  test("keeps a configured actor written with a name, until it moves", async () => {
+    // Given - a config whose signer is in the old form
+    const config = {
+      okf: {
+        bundles: ["docs/decisions"],
+        verifiedBy: "human:ana (Ana Lima)",
+      },
+    };
+
+    repo.write("package.json", JSON.stringify(config));
+
+    // When - initializing with no flags
+    const code = await runInit([]);
+
+    // Then - it passes, the signer as it was
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(errors).toStrictEqual([]);
+
+    expect(JSON.parse(repo.read("package.json"))).toMatchObject(config);
   });
 
   test("refuses malformed markers and writes nothing", async () => {

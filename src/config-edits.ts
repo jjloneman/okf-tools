@@ -25,12 +25,7 @@ import type {
 import type { Outcome } from "./outcome.ts";
 import type { Output } from "./output.ts";
 
-import {
-  describeBadActor,
-  isActor,
-  normalizeActor,
-  quoteEscaped,
-} from "./actor.ts";
+import { normalizeActor, quoteEscaped } from "./actor.ts";
 import { writeConfigFile, writeHeldSettings } from "./config-write.ts";
 import { readOkfConfig } from "./config.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
@@ -41,6 +36,7 @@ import {
   readHouseRules,
 } from "./house-rules-config.ts";
 import { isPlainObject } from "./json.ts";
+import { checkSignerActor } from "./named-actor.ts";
 import { CONFIG_FILE, type ConfigFiles, describeSetting } from "./okf-block.ts";
 import { resolveBundleDirs, toRepoPath } from "./repo-paths.ts";
 import { isLogin } from "./signing-actors.ts";
@@ -375,8 +371,10 @@ function planSignerAdd(params: {
     };
   }
 
-  if (!isActor(actor)) {
-    return { isOk: false, reason: describeBadActor(actor) };
+  const refused = checkSignerActor(actor);
+
+  if (refused !== undefined) {
+    return { isOk: false, reason: refused };
   }
 
   const key = normalizeActor(actor);
@@ -447,8 +445,11 @@ function planValue(params: {
   const { held, setting, value } = params;
   const named = describeSetting({ key: setting, source: held.source });
 
-  if (setting === "verifiedBy" && !isActor(value)) {
-    return { isOk: false, reason: describeBadActor(value) };
+  const refused =
+    setting === "verifiedBy" ? checkSignerActor(value) : undefined;
+
+  if (refused !== undefined) {
+    return { isOk: false, reason: refused };
   }
 
   const stored = setting === "verifiedBy" ? normalizeActor(value) : value;

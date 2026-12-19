@@ -37,6 +37,7 @@ import { describeSigner } from "./display-names.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { findRepoRoot } from "./git.ts";
 import { isPlainObject } from "./json.ts";
+import { checkDisplayNameActor } from "./named-actor.ts";
 import {
   type ConfigFiles,
   type ConfigSource,
@@ -321,6 +322,15 @@ function editDisplayNames(params: {
       repoRoot,
       unchanged: absent,
     });
+  }
+
+  // Checked after remove, which is how a key in the old form is taken out.
+  const refused = checkDisplayNameActor(actor);
+
+  if (refused !== undefined) {
+    output.error(refused);
+
+    return EXIT_CODES.failure;
   }
 
   const { name } = options;

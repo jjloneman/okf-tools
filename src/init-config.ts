@@ -26,6 +26,7 @@ import { readWorkingPaths } from "./git-paths.ts";
 import { toPathKey } from "./git.ts";
 import { INDEX_FILE } from "./index-links.ts";
 import { listHeldIndexes } from "./index-nearest.ts";
+import { checkSignerActor } from "./named-actor.ts";
 import {
   chooseConfigFile,
   CONFIG_FILE,
@@ -170,6 +171,14 @@ export function planConfig(params: {
   // rejects.
   if (verifiedBy !== undefined && !isActor(verifiedBy)) {
     return { isOk: false, reason: describeBadActor(verifiedBy) };
+  }
+
+  // A configured one in the old form still signs, until okf migrate-names.
+  const named =
+    options.by === undefined ? undefined : checkSignerActor(options.by);
+
+  if (named !== undefined) {
+    return { isOk: false, reason: named };
   }
 
   if (verifiedBy === undefined) {

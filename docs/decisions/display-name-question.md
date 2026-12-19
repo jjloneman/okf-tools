@@ -31,8 +31,10 @@ sources:
     resource: ../../src/interactive.ts
     title: src/interactive.ts, where the question is asked
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
-verified: { by: "human:jjloneman", at: "2026-12-18T21:21:51Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:35:26Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-18T21:21:51Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
 ---
 
 # How okf verify asks for a missing display name
@@ -42,7 +44,7 @@ A signer whose actor `okf.displayNames` leaves out signs with no display name (s
 ## Decision
 
 - **When it asks:** an interactive `okf verify` whose signer, `okf.verifiedBy` or `--by`, has no key in `okf.displayNames`, matched composed (NFC); a key that maps to `null` is a decision made, so it never asks again.[^display-names]
-  - As of [#508], it doesn't ask while the signer is written in the old form `<scheme>:<id> (<name>)`, which already carries a name, so its answer would save a key under that whole string; `okf migrate-names` moves the name to `okf.displayNames` and the signer to its plain actor (see [How okf migrate-names moves a signer's name out of their actor](migrate-names.md)).[^config]
+  - As of [#508], it doesn't ask while `okf.verifiedBy` is written in the old form `<scheme>:<id> (<name>)`, which already carries a name, so its answer would save a key under that whole string; as of [#521], `--by` in that form is refused before it could ask (see [Which actors can sign a record](actor.md)). `okf migrate-names` moves the name to `okf.displayNames` and the signer to its plain actor (see [How okf migrate-names moves a signer's name out of their actor](migrate-names.md)).[^config]
   - `--yes`, a run with no terminal, `--dry-run`, which needs `--yes`, and the GitHub sign-off never ask, and never guess: they write no display name for a signer the map leaves out.
 - **Where in the run:** after the checklist and the diffs of what changed, before the note of files and the commit message and the confirm, so the note names the config file, and a run with nothing to sign never asks.[^interactive]
   - **Rejected:** asking at the start of the run, which asks when nothing needs signing and leaves the answer with nothing to be committed with.
@@ -83,6 +85,7 @@ A signer whose actor `okf.displayNames` leaves out signs with no display name (s
 
 - [#507] — where the owner settled the question, its suggestions, and committing the answer with the sign-off.
 - [#508] — not asking while the signer is written in the old form, which `okf migrate-names` moves.
+- [#521] — refusing `--by` in the old form, so only `okf.verifiedBy` can still be in it.
 - [How okf migrate-names moves a signer's name out of their actor](migrate-names.md)
 
 [^apply]: `src/apply.ts`, which writes and commits the config's edit with the records.
@@ -101,3 +104,4 @@ A signer whose actor `okf.displayNames` leaves out signs with no display name (s
 
 [#507]: https://github.com/jjloneman/okf-tools/issues/507
 [#508]: https://github.com/jjloneman/okf-tools/issues/508
+[#521]: https://github.com/jjloneman/okf-tools/issues/521
