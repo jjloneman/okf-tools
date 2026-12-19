@@ -1,5 +1,27 @@
 # @jjloneman/okf-tools
 
+## 0.9.0
+
+### Minor Changes
+
+- ✨ **verify:** **Breaking:** Accept `verified` events and lists that Prettier wrapped over several lines, and lay out each new event, and each new `generated`, as `okf.style` asks: `block` writes `by:` and `at:` on lines of their own, and `match`, the default, switches to that layout when one line would pass 80 columns, measured as Prettier measures it. (2c349d8)
+- ✨ **verify:** **Breaking:** Add `okf.displayNames`, which maps an actor to the name shown beside it: a sign-off writes the name into its `verified` event as `x-okf-display-name`, a renewal brings it in line with the map, and `okf status`, the sign-off comment, the dashboard and the GitHub sign-off show it after the actor, never instead of it. `okf status --format json` adds `verifiedByDisplayName` (`schemaVersion` 4), and `okf check --format json` adds `signedOffByDisplayName` to `draft` and `sourceChange` (`schemaVersion` 6). (705ec56)
+
+### Patch Changes
+
+- ✨ **check:** Add a `recommended-tags` preset to `okf.rules`: `recommended`, plus 5 to 10 kebab-case tags required on every record. (4afaae2)
+- ✨ **config:** Read the okf settings from `okf.config.json` at the repo root, JSON with comments and trailing commas, as well as from the `okf` key of `package.json`; a repo keeps them in one or the other, and every command, the GitHub sign-off included, refuses settings in both. `okf init` writes where the repo keeps them, and in a repo with no `package.json` it starts an `okf.config.json` that names the `schema.json` the package now ships. The agent block and the skills now say "the okf config", so `okf init --check` reports them stale until `okf init` runs again. (2891e64)
+- ✨ **config:** Add `okf config`: `okf config list` prints every setting and the file it came from, and `okf config displayNames set <name>`, `set --none` and `remove` edit the display name shown beside your actor, or another's with `--actor`, checked as `okf verify` checks it, committing nothing. (2da881d)
+- ✨ **verify:** The interactive `okf verify` asks once for your display name when `okf.displayNames` has no key for your actor, suggesting your GitHub profile name, your `package.json` author entry or your git name, and commits the answer to `okf.displayNames` with the records it signs; leave it empty to be shown by username only. (2cb8d24)
+- ✨ **migrate:** New `okf migrate-names` command: it moves each signer's name out of their actor, from `by: "human:<id> (<name>)"` to `by: "human:<id>"` with `x-okf-display-name`, in every record, and adds the name to `okf.displayNames` and writes `okf.verifiedBy` and `okf.signers` plain in the same config write. It prints the changes and writes nothing; `--write` applies them, committing nothing. `okf check`, `okf diff` and `okf verify` now read a signer written in the old form as its plain actor, so a moved sign-off still counts as the same signer's, and an interactive `okf verify` doesn't ask for a display name while `okf.verifiedBy` is in the old form. (450736c)
+- ✨ **config:** `okf config` now edits every setting but `skip`: `bundles add|remove <folder>`, `exclude add|remove '<glob>'`, `signers add <login> <actor>` and `signers remove <login>`, `drafts`, `style` and `verifiedBy set <value>`, and `rules set <rule> off|warn|error`. Each edit is read back as `okf verify` reads the config before it's written, so it refuses what `okf verify` would, with the same message, and commits nothing. (6270bd6)
+- ✨ **cli:** Add `okf leave-draft`, which posts the `/okf leave-draft` comment on the branch's pull request as you, through the `gh` CLI: it asks which drafts in a terminal, or takes `--yes` with `all` or record paths, and `--pr <number>` names the pull request. (6ac957a)
+- ✨ **config:** Edit one setting inside `package.json`'s `okf` key in place: `okf config`, `okf init`, `okf migrate-names` and `okf verify`'s display-name question now rewrite only the setting they change, so another setting written on one line, such as a rule's options, keeps its line. An `okf` key whose first setting doesn't start a line of its own, such as one on one line, is still rewritten whole. (e3e62d0)
+- 🔧 **config:** Name `--bundle <dir>` in the hint `okf config` and `okf verify` give when there's no okf config, since `okf init` can't write one without it. (970de4a)
+- ✨ **config:** Refuse a signer's actor typed with a name after it, such as `human:ana (Ana Lima)`, in `okf verify --by`, `okf init --by` and `okf config verifiedBy set`, `signers add` and `displayNames set`, naming the plain actor and the `okf config displayNames set` command that saves the name. One already in the config still signs until `okf migrate-names` moves it. (c688932)
+- ✨ **dashboard:** Number, group and link the records in the dashboard's sign-off pull request: its text gives the count, lists each signer's records under `Verified by <login>:`, and links each path to the record; the comment for records not verified or taken off numbers and links them the same way. (1642329)
+- 🔧 **migrate:** `okf migrate-names` with no bundles in the okf config now says to set `bundles`, rather than to pass `--bundle`, which it doesn't take. (0c66150)
+
 ## 0.8.0
 
 ### Minor Changes
