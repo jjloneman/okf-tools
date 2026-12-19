@@ -6,10 +6,19 @@
  *
  * - One parser serves both, so the pairing reads exactly what the command
  *   moves: a moved event pairs with the one it was, and nothing else does.
+ *
+ * - The same parser refuses the form wherever a person types a signer's
+ *   actor, so the names the command moved never come back.
  */
 
-import { isActor, normalizeActor } from "./actor.ts";
+import {
+  describeBadActor,
+  isActor,
+  normalizeActor,
+  quoteEscaped,
+} from "./actor.ts";
 import { checkDisplayName } from "./display-name-rule.ts";
+import { quoteForShell } from "./merge-config.ts";
 
 /** An actor written with a name after it, as `readNamedActor` reads one. */
 export type NamedActor = {
@@ -28,6 +37,27 @@ const NAMED_ACTOR = /^[A-Za-z][\d+.A-Za-z-]*:\S+ \(.+\)$/su;
 
 /** How many characters, ` (`, sit between the actor and its name. */
 const NAME_OPENING_LENGTH = 2;
+
+/**
+ * Say why `okf config displayNames set` refuses an actor in the old form,
+ * which would become a key in it: the plain actor to pass instead, for the
+ * name the person gave. `undefined` for an actor in any other form.
+ */
+export function checkDisplayNameActor(value: string): string | undefined {
+  const named = readNamedActor(value);
+
+  return named === undefined
+    ? undefined
+    : `${quoteEscaped(value)} writes a name after the actor, so it can't be a key in displayNames. Pass --actor ${quoteForShell(named.actor)} to name the plain actor. To move names already in records, run okf migrate-names.`;
+}
+
+/**
+ * Say why a signer's actor a person typed is refused: one that isn't an
+ * actor, or one in the old form; `undefined` when it can sign.
+ */
+export function checkSignerActor(value: string): string | undefined {
+  return isActor(value) ? describeNamedActor(value) : describeBadActor(value);
+}
 
 /**
  * Read a `by` written in the old form, `<scheme>:<id> (<name>)`, as its
@@ -60,6 +90,25 @@ export function readNamedActor(by: string): NamedActor | undefined {
  */
 export function readPlainActor(by: string): string {
   return normalizeActor(readNamedActor(by)?.actor ?? by);
+}
+
+/**
+ * Say why a signer's actor typed in the old form is refused, and how to name
+ * the signer instead, or `undefined` for an actor in any other form.
+ */
+function describeNamedActor(value: string): string | undefined {
+  const named = readNamedActor(value);
+
+  if (named === undefined) {
+    return undefined;
+  }
+
+  const { actor, name } = named;
+
+  // `--` keeps a name that starts with `-` from being read as a flag.
+  const end = name.startsWith("-") ? "-- " : "";
+
+  return `${quoteEscaped(value)} writes a name after the actor, which okf check --strict fails in a record. Use ${quoteEscaped(actor)}, and save the name with: okf config displayNames set --actor ${quoteForShell(actor)} ${end}${quoteForShell(name)}. To move names already in records, run okf migrate-names.`;
 }
 
 /** Whether each `)` in a text closes an earlier `(`, and every `(` closes. */

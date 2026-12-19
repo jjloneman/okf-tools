@@ -86,6 +86,12 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
         directory: ".",
         expected: "isn't an actor a record can hold",
       },
+      {
+        args: ["--by", "human:ana (Ana Lima)", "--bundle", "."],
+        description: "an actor written with a name",
+        directory: ".",
+        expected: `"human:ana (Ana Lima)" writes a name after the actor, which okf check --strict fails in a record. Use "human:ana", and save the name with: okf config displayNames set --actor 'human:ana' 'Ana Lima'. To move names already in records, run okf migrate-names.`,
+      },
     ])("fails on $description", async ({ args, directory, expected }) => {
       // When - running there
       const code = await runCli({
@@ -133,6 +139,29 @@ describe.each(INVOCATIONS)("as $command", (invocation) => {
 
       expect(repo.read("decisions/a.md")).toContain(
         'verified: { by: "human:jjloneman"'
+      );
+    });
+
+    test("still signs as a configured actor written with a name", async () => {
+      // Given - verifiedBy in the old form, which okf migrate-names moves
+      repo.write(
+        "package.json",
+        JSON.stringify({
+          okf: { bundles: ["decisions"], verifiedBy: "human:ana (Ana Lima)" },
+        })
+      );
+
+      repo.write("decisions/a.md", draftRecord("A"));
+      repo.commitAll("add a");
+
+      // When - verifying with no --by
+      const code = await runIn(["--yes", "--no-commit", "decisions/a.md"]);
+
+      // Then - signed as configured
+      expect(code).toBe(0);
+
+      expect(repo.read("decisions/a.md")).toContain(
+        'verified: { by: "human:ana (Ana Lima)"'
       );
     });
   });

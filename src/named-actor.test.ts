@@ -1,6 +1,63 @@
 import { describe, expect, test } from "vitest";
 
-import { readNamedActor, readPlainActor } from "./named-actor.ts";
+import {
+  checkDisplayNameActor,
+  checkSignerActor,
+  readNamedActor,
+  readPlainActor,
+} from "./named-actor.ts";
+
+describe("checkSignerActor", () => {
+  test.each([
+    {
+      description: "a plain actor",
+      expected: undefined,
+      value: "human:ana-lima",
+    },
+    {
+      description: "a value that isn't an actor",
+      expected:
+        '"ana" isn\'t an actor a record can hold, such as human:jjloneman.',
+      value: "ana",
+    },
+    {
+      description: "an actor written with a name, quoted for a shell",
+      expected: `"human:o'neil (Ann O'Neil)" writes a name after the actor, which okf check --strict fails in a record. Use "human:o'neil", and save the name with: okf config displayNames set --actor 'human:o'\\''neil' 'Ann O'\\''Neil'. To move names already in records, run okf migrate-names.`,
+      value: "human:o'neil (Ann O'Neil)",
+    },
+    {
+      description: "a name that starts with a hyphen, after --",
+      expected: `"human:ana (-x)" writes a name after the actor, which okf check --strict fails in a record. Use "human:ana", and save the name with: okf config displayNames set --actor 'human:ana' -- -x. To move names already in records, run okf migrate-names.`,
+      value: "human:ana (-x)",
+    },
+    {
+      description: "a near miss, which W103 still fails in a record",
+      expected: undefined,
+      value: "human:ana  (Ana)",
+    },
+  ])("answers $description", ({ expected, value }) => {
+    // When/Then - the refusal, or none
+    expect(checkSignerActor(value)).toBe(expected);
+  });
+});
+
+describe("checkDisplayNameActor", () => {
+  test.each([
+    {
+      description: "a plain actor",
+      expected: undefined,
+      value: "human:ana",
+    },
+    {
+      description: "an actor written with a name, naming the plain actor",
+      expected: `"human:ana (Ana)" writes a name after the actor, so it can't be a key in displayNames. Pass --actor 'human:ana' to name the plain actor. To move names already in records, run okf migrate-names.`,
+      value: "human:ana (Ana)",
+    },
+  ])("answers $description", ({ expected, value }) => {
+    // When/Then - the refusal, or none
+    expect(checkDisplayNameActor(value)).toBe(expected);
+  });
+});
 
 describe("readNamedActor", () => {
   test.each([

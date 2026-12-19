@@ -12,6 +12,12 @@ import { EXIT_CODES } from "./exit-codes.ts";
 /** The current test's scratch repo, and the lines each run prints. */
 const { errors, infos, repo, runOkf } = useCli("{}\n");
 
+/** A signer's actor written with a name after it, the old form. */
+const NAMED_ACTOR = "human:ana (Ana Lima)";
+
+/** Why `NAMED_ACTOR` is refused, and how to name the signer instead. */
+const NAMED_ACTOR_REFUSAL = `"human:ana (Ana Lima)" writes a name after the actor, which okf check --strict fails in a record. Use "human:ana", and save the name with: okf config displayNames set --actor 'human:ana' 'Ana Lima'. To move names already in records, run okf migrate-names.`;
+
 /** A file mode anyone can read and no one can write, in octal. */
 const READ_ONLY = 0o444;
 
@@ -231,6 +237,27 @@ describe("okf config signers", () => {
     expect(repo.read("okf.config.json")).toBe(text);
   });
 
+  test("refuses an actor written with a name, even one already listed", async () => {
+    // Given - a signer listed in the old form
+    const text = writeConfig({ signers: { ana: NAMED_ACTOR } });
+
+    // When - adding a login with an actor in the old form, then the same one
+    const codes = [
+      await runConfig(["signers", "add", "bo", "human:bo (Bo Li)"]),
+      await runConfig(["signers", "add", "ana", NAMED_ACTOR]),
+    ];
+
+    // Then - both refused, naming the plain actor, the file as it was
+    expect(codes).toStrictEqual([1, 1]);
+
+    expect(errors).toStrictEqual([
+      `[okf] "human:bo (Bo Li)" writes a name after the actor, which okf check --strict fails in a record. Use "human:bo", and save the name with: okf config displayNames set --actor 'human:bo' 'Bo Li'. To move names already in records, run okf migrate-names.`,
+      `[okf] ${NAMED_ACTOR_REFUSAL}`,
+    ]);
+
+    expect(repo.read("okf.config.json")).toBe(text);
+  });
+
   test("removes a login whatever its case, in package.json", async () => {
     // Given - two signers in package.json
     repo.write(
@@ -296,6 +323,19 @@ describe("okf config set", () => {
       '[okf] "jose" isn\'t an actor a record can hold, such as human:jjloneman.'
     );
 
+    expect(repo.read("okf.config.json")).toBe(text);
+  });
+
+  test("refuses a verifiedBy written with a name, even the one held", async () => {
+    // Given - a signer set in the old form
+    const text = writeConfig({ verifiedBy: NAMED_ACTOR });
+
+    // When - setting it again
+    const code = await runConfig(["verifiedBy", "set", NAMED_ACTOR]);
+
+    // Then - refused, the file as it was
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(errors).toStrictEqual([`[okf] ${NAMED_ACTOR_REFUSAL}`]);
     expect(repo.read("okf.config.json")).toBe(text);
   });
 

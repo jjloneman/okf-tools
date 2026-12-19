@@ -286,6 +286,49 @@ describe("run as okf config", () => {
     expect(repo.read("okf.config.json")).toBe(text);
   });
 
+  test("refuses to name an actor written with a name, but removes its entry", async () => {
+    // Given - the signer set in the old form, with an entry under it
+    const text =
+      '{ "verifiedBy": "human:ana (Ana Lima)", "displayNames": { "human:ana (Ana Lima)": "Ana", "human:bo (Bo)": "Bo" } }\n';
+
+    repo.write("okf.config.json", text);
+
+    // When - naming the signer, and another actor in the old form
+    const codes = [
+      await runOkf({ args: ["config", "displayNames", "set", "Ana"] }),
+      await runOkf({
+        args: [
+          "config",
+          "displayNames",
+          "set",
+          "Bo",
+          "--actor",
+          "human:bo (Bo)",
+        ],
+      }),
+    ];
+    const written = repo.read("okf.config.json");
+
+    // When - removing both entries
+    const removed = [
+      await runOkf({ args: ["config", "displayNames", "remove"] }),
+      await runOkf({
+        args: ["config", "displayNames", "remove", "--actor", "human:bo (Bo)"],
+      }),
+    ];
+
+    // Then - each name refused, writing nothing, and each entry removed
+    expect([...codes, ...removed]).toStrictEqual([1, 1, 0, 0]);
+    expect(written).toBe(text);
+
+    expect(errors).toStrictEqual([
+      `[okf] "human:ana (Ana Lima)" writes a name after the actor, so it can't be a key in displayNames. Pass --actor 'human:ana' to name the plain actor. To move names already in records, run okf migrate-names.`,
+      `[okf] "human:bo (Bo)" writes a name after the actor, so it can't be a key in displayNames. Pass --actor 'human:bo' to name the plain actor. To move names already in records, run okf migrate-names.`,
+    ]);
+
+    expect(readConfig()).toMatchObject({ config: { displayNames: {} } });
+  });
+
   test("accepts exactly the names and actors okf verify's rule accepts", async () => {
     // Given - names and actors at the rule's edges
     const cases = [
