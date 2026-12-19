@@ -5,10 +5,13 @@
  *
  * - The pull requests are the one thing git doesn't hold, so they're a list
  *   the harness in `#test/standing` keeps.
+ *
+ * - A `git` call takes about 10 milliseconds, and far longer on a loaded
+ *   machine, so an answer about many files makes a few calls, never one each.
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -62,6 +65,18 @@ type CommitBody = {
   tree: string;
 };
 
+/** A file or folder in a commit. */
+type CommitEntry = {
+  /** A file's bytes, or `undefined` for a folder. @example undefined */
+  content: Buffer | undefined;
+
+  /** Its mode, in git's octal. @example "100644" */
+  mode: string;
+
+  /** Its object. @example "9f3c…" */
+  sha: string;
+};
+
 /** What opens or changes a pull request. */
 type PullBody = Partial<
   Record<"base" | "body" | "head" | "state" | "title", string>
@@ -96,6 +111,12 @@ type TreeBody = {
     path: string;
   }[];
 };
+
+/**
+ * What each commit read so far holds, by repo and commit, each read once
+ * since a commit never changes.
+ */
+const COMMITS = new Map<string, ReadonlyMap<string, CommitEntry>>();
 
 /** Answer with JSON. */
 export function answer(body: unknown, status = 200): Promise<Response> {
@@ -157,18 +178,22 @@ export function answerRepo(params: {
   if (route.startsWith(`GET ${ROOT}/contents/`)) {
     const name = tail("contents");
     const ref = url.searchParams.get("ref") ?? "";
-    const sha = tryGit(repo, "rev-parse", "--verify", `${ref}:${name}`);
+    const entry = readCommit({ ref, repo })?.get(name);
 
-    return sha === undefined
-      ? answer({ message: "Not Found" }, STATUS.missing)
-      : answer({
-          content: execFileSync("git", ["cat-file", "blob", sha], {
-            cwd: repo.root,
-          }).toString("base64"),
-          encoding: "base64",
-          sha,
-          type: "file",
-        });
+    if (entry === undefined) {
+      return answer({ message: "Not Found" }, STATUS.missing);
+    }
+
+    if (entry.content === undefined) {
+      throw new Error(`The fake has no answer for the folder ${name}`);
+    }
+
+    return answer({
+      content: entry.content.toString("base64"),
+      encoding: "base64",
+      sha: entry.sha,
+      type: "file",
+    });
   }
 
   if (route.startsWith(`GET ${ROOT}/collaborators/`)) {
@@ -288,6 +313,92 @@ export function readQuery(body: unknown): string | undefined {
     : undefined;
 }
 
+/** Read files' bytes, by their objects. */
+function readBlobs(params: {
+  /** The scratch repo. @example `useTestRepo().repo` */
+  repo: TestRepo;
+
+  /** The files' objects. @example ["9f3c…"] */
+  shas: readonly string[];
+}): ReadonlyMap<string, Buffer> {
+  const { repo, shas } = params;
+  const printed = execFileSync("git", ["cat-file", "--batch"], {
+    cwd: repo.root,
+    input: shas.map((sha) => `${sha}\n`).join(""),
+
+    // Node's default, 1 MiB, would cap a commit's files together.
+    maxBuffer: Number.POSITIVE_INFINITY,
+  });
+  const blobs = new Map<string, Buffer>();
+  let start = 0;
+
+  // Each is `<sha> blob <size>`, then that many bytes and a line break.
+  for (const sha of shas) {
+    const end = printed.indexOf("\n", start);
+    const header = printed.toString("utf8", start, end);
+    const size = Number(header.slice(`${sha} blob `.length));
+
+    if (!header.startsWith(`${sha} blob `)) {
+      throw new Error(`git can't read ${sha}: ${header}`);
+    }
+
+    blobs.set(sha, printed.subarray(end + 1, end + 1 + size));
+    start = end + 1 + size + 1;
+  }
+
+  return blobs;
+}
+
+/**
+ * Read every file and folder a commit holds, by path, or give nothing when
+ * the repo has no such commit.
+ */
+function readCommit(params: {
+  /** The commit, or a name for it. @example "4c2a…" */
+  ref: string;
+
+  /** The scratch repo. @example `useTestRepo().repo` */
+  repo: TestRepo;
+}): ReadonlyMap<string, CommitEntry> | undefined {
+  const { ref, repo } = params;
+  const known = COMMITS.get(`${repo.root}:${ref}`);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  const commit = tryGit(repo, "rev-parse", "--verify", `${ref}^{commit}`);
+
+  if (commit === undefined) {
+    return undefined;
+  }
+
+  const listed = repo
+    .git("ls-tree", "-r", "-t", "-z", commit)
+    .split("\0")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const tab = line.indexOf("\t");
+      const [mode = "", type = "", sha = ""] = line.slice(0, tab).split(" ");
+
+      return { mode, path: line.slice(tab + 1), sha, type };
+    });
+  const blobs = readBlobs({
+    repo,
+    shas: listed.filter(({ type }) => type === "blob").map(({ sha }) => sha),
+  });
+  const entries = new Map(
+    listed.map(({ mode, path: filePath, sha }) => [
+      filePath,
+      { content: blobs.get(sha), mode, sha },
+    ])
+  );
+
+  COMMITS.set(`${repo.root}:${commit}`, entries);
+
+  return entries;
+}
+
 /** Read each file's mode at a commit, as `Commit.file` gives it. */
 function readModes(params: {
   /** The scratch repo. @example `useTestRepo().repo` */
@@ -298,6 +409,7 @@ function readModes(params: {
 }): unknown {
   const { repo, variables } = params;
   const { oid = "" } = variables;
+  const entries = readCommit({ ref: oid, repo });
 
   return {
     tree: { oid: repo.git("rev-parse", `${oid}^{tree}`).trim() },
@@ -306,14 +418,7 @@ function readModes(params: {
         .filter(([name]) => /^p\d+$/u.test(name))
         .map(([name, filePath]) => [
           name.replace("p", "f"),
-          {
-            mode: Number.parseInt(
-              repo
-                .git("ls-tree", oid, "--", filePath)
-                .slice(0, "100644".length),
-              8
-            ),
-          },
+          { mode: Number.parseInt(entries?.get(filePath)?.mode ?? "", 8) },
         ])
     ),
   };
@@ -369,11 +474,29 @@ function writeTree(params: {
 
   git(["read-tree", body.base_tree]);
 
-  for (const { content, mode, path: filePath } of body.tree) {
-    const blob = git(["hash-object", "-w", "--stdin"], content);
+  const texts = body.tree.map(({ content }, index) => {
+    const textPath = path.join(folder, String(index));
 
-    git(["update-index", "--cacheinfo", `${mode},${blob},${filePath}`]);
-  }
+    writeFileSync(textPath, content);
 
-  return git(["write-tree"]);
+    return textPath;
+  });
+  const blobs = git(
+    ["hash-object", "-w", "--no-filters", "--stdin-paths"],
+    texts.map((textPath) => `${textPath}\n`).join("")
+  ).split("\n");
+
+  git([
+    "update-index",
+    ...body.tree.flatMap(({ mode, path: filePath }, index) => [
+      "--cacheinfo",
+      `${mode},${String(blobs[index])},${filePath}`,
+    ]),
+  ]);
+
+  const tree = git(["write-tree"]);
+
+  rmSync(folder, { recursive: true });
+
+  return tree;
 }
