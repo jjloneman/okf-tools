@@ -78,7 +78,7 @@ A signer whose actor `okf.displayNames` leaves out signs with no display name (s
 ## Consequences
 
 - A sign-off from GitHub on the same pull request reads the map from the default branch, so it writes no name until the branch with the answer merges, and its renewal of a record signed here takes the name out again (see [How a display name is shown beside a signer](display-names.md)).
-- A config in `package.json` has its whole `okf` member rewritten, one key per line, as `okf config` writes it, so the sign-off's commit can carry that reformat too.
+- A config in `package.json` has only `displayNames` rewritten inside its `okf` member, as `okf config` writes it, unless that member's first setting doesn't start a line of its own, such as one on one line, which is rewritten whole in the file's layout, so the sign-off's commit can carry that reformat too.
 - A record whose own event the display name edit refuses, such as one beside a key that isn't plain text, was listed with no name and is refused at write time with the name, writing nothing, config included.
 
 ## Links

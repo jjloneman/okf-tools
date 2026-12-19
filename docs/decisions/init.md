@@ -84,7 +84,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
   - **Rejected:** repairing them, which means guessing where the person's text ends.
 - **`AGENTS.md` gets the block, unless `okf.skip` lists `agent-block`, as below; `.github/copilot-instructions.md` gets it under `--copilot`,** or whenever it already holds a marker, so a refresh doesn't depend on remembering the flag. A Copilot file that isn't asked for and can't be read is skipped, not refused.
 - **The okf config takes the flags over what's there**, planned in `src/init-config.ts`[^init-config]. `--bundle` replaces `okf.bundles`, read from where it's run and stored from the repo root; `--by` sets `okf.verifiedBy`, and `--skip` replaces `okf.skip`. Only the changed member's text changes, found by position: every other byte of the file is kept, comments included, and the new value follows the file's indent, line breaks, and whether its arrays sit on one line (a one-line file stays on one line). It's written only when the config changes.
-  - As of 2026-12-18, it writes the config where the repo keeps it, `okf.config.json` or the `okf` key of `package.json`, as [Where okf-tools reads its settings](config-file.md) says ([#505]): each setting the flags change is one top-level member of `okf.config.json`, or the whole `okf` member of `package.json`.
+  - As of 2026-12-18, it writes the config where the repo keeps it, `okf.config.json` or the `okf` key of `package.json`, as [Where okf-tools reads its settings](config-file.md) says ([#505]): each setting the flags change is one top-level member of `okf.config.json`, or, as of [#517], one member inside `package.json`'s `okf`, which is rewritten whole only when its first setting doesn't start a line of its own, such as when it's missing, empty or on one line.
   - **Rejected:** re-serializing the whole file with `JSON.stringify`, which reformats unrelated keys, unescapes strings, and rewrites numbers such as `1.0`, so a Prettier check fails after every run.
   - The bundles must already exist inside the repo, checked as `okf verify` checks them; `okf init` creates no folders or records.
   - **A bundle with no root `index.md` gets a line that says how to add one**, as of 2026-12-15 ([#474]): create it with `okf_version` in its frontmatter, then run `okf index`, which lists the records. OKF v0.3 §8.1 says producers "SHOULD put a bundle-root `index.md` with `okf_version` in each bundle"[^okf-spec], and until then only `okf check` said so (`W125`).[^init-config]
@@ -189,6 +189,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #475][#475], where a repo came to leave parts out with `okf.skip`
 - [Issue #476][#476], which cut the block down and compared it with whitespace collapsed
 - [Issue #505][#505], where `okf init` came to write `okf.config.json`, and a repo with no `package.json` came to be set up
+- [Issue #517][#517], where `okf init` came to write one setting inside `package.json`'s `okf` member
 - [How okf init writes the workflow callers](workflow-callers.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
@@ -242,3 +243,4 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#475]: https://github.com/jjloneman/okf-tools/issues/475
 [#476]: https://github.com/jjloneman/okf-tools/issues/476
 [#505]: https://github.com/jjloneman/okf-tools/issues/505
+[#517]: https://github.com/jjloneman/okf-tools/issues/517
