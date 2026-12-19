@@ -50,6 +50,39 @@ export type RowTick = {
   path: string;
 };
 
+/** What one issue's history says of each check asked about. */
+export type TickReader = {
+  /**
+   * Whether the issue has ever listed a record with a box, so a check made
+   * on an earlier issue is spent; a text GitHub kept none of counts too.
+   *
+   * @example `reader.isListed("docs/decisions/a.md")`
+   */
+  isListed: (path: string) => boolean;
+
+  /**
+   * Read the dashboard's lines as they were when a person checked a box,
+   * each with when it was first shown, from the revision that checked it.
+   *
+   * - The issue must be a dashboard no one but the bot had written in by
+   *   then, and the revision that person's own, at that time, checking that
+   *   box and changing no line; and since then no one may have unchecked the
+   *   box, nor the record been listed again.
+   *
+   * - Its row must link to the record on this repo's site, at the commit its
+   *   line names, so what that person could open is the text they verify.
+   *
+   * @returns the lines, which the checks of one edit share, or `undefined`
+   *   when the history holds no such check.
+   *
+   * @example `reader.readAnchors({ login: "jj", path: "docs/a.md", … })`
+   */
+  readAnchors: (tick: RowTick) => Anchors | undefined;
+};
+
+/** Each record's line, by path. */
+type Anchors = ReadonlyMap<string, DraftAnchor>;
+
 /** One revision, with its rows' boxes. */
 type BoxedRevision = {
   /** Each row's box. @example `new Map([["docs/a.md", true]])` */
@@ -58,6 +91,100 @@ type BoxedRevision = {
   /** The revision. @example `{ body: "…", editor: "jjloneman", … }` */
   revision: CommentRevision;
 };
+
+/** The issue's lines as of one revision. */
+type RevisionLines = {
+  /** The lines, or `undefined` when they can't be read. @example `new Map()` */
+  anchors: Anchors | undefined;
+
+  /** Whether no one but the bot had written in it by then. @example true */
+  isTrusted: boolean;
+};
+
+/**
+ * Read an issue's history for every check asked about: its boxes once, and
+ * its lines once for each revision that made one.
+ */
+export function createTickReader(params: {
+  /** The issue, with its revisions. @example `{ body: "…", … }` */
+  history: CommentHistory;
+
+  /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
+  repoUrl: string;
+}): TickReader {
+  const { history, repoUrl } = params;
+  const revisions = listBoxes(history);
+  const listed = new Set(
+    [readBoxes(history.body), ...revisions.map(({ boxes }) => boxes)].flatMap(
+      (boxes) => [...boxes.keys()]
+    )
+  );
+  const isTextMissing = history.revisions.some(
+    ({ body }) => body === undefined
+  );
+  const linesByIndex = new Map<number, RevisionLines>();
+
+  const readLinesAt = (index: number, body: string): RevisionLines => {
+    const known = linesByIndex.get(index);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    const then = {
+      ...history,
+      body,
+      revisions: history.revisions.slice(index),
+    };
+    const anchors = readAnchors(then);
+    const lines = {
+      anchors: anchors.isOk ? anchors.value : undefined,
+      isTrusted: isTrustedHistory(then),
+    };
+
+    linesByIndex.set(index, lines);
+
+    return lines;
+  };
+
+  return {
+    isListed: (path) => isTextMissing || listed.has(path),
+    readAnchors: (tick) => {
+      const { path } = tick;
+
+      for (const [index, { revision }] of revisions.entries()) {
+        const { body, editedAt } = revision;
+
+        if (
+          body === undefined ||
+          editedAt !== tick.askedAt ||
+          !isDashboard(body) ||
+          !isStanding({ index, revisions, tick }) ||
+          isWithdrawn({ index, path, revisions }) ||
+          isRelisted({ index, path, revisions })
+        ) {
+          continue;
+        }
+
+        const { anchors, isTrusted } = readLinesAt(index, body);
+
+        // An older revision of the same second may still be trusted.
+        if (!isTrusted) {
+          continue;
+        }
+
+        const commit = anchors?.get(path)?.commit;
+
+        return commit !== undefined &&
+          isLinkedTo({ body, path, url: linkFile({ commit, path, repoUrl }) })
+          ? anchors
+          : undefined;
+      }
+
+      return undefined;
+    },
+  };
+}
 
 /**
  * Find each check the dashboard's history holds: every box checked now, then
@@ -87,11 +214,7 @@ export function findTicks(params: {
   const ticks = new Map<string, RowTick>();
 
   for (const [path, isTicked] of readBoxes(history.body)) {
-    // The oldest of the newest unbroken run of revisions that hold it checked.
-    const end = revisions.findIndex(({ boxes }) => boxes.get(path) !== true);
-    const tick = isTicked
-      ? readTick({ index: end - 1, path, revisions })
-      : undefined;
+    const tick = isTicked ? readStandingTick({ path, revisions }) : undefined;
 
     if (tick !== undefined) {
       ticks.set(path, tick);
@@ -118,89 +241,6 @@ export function findTicks(params: {
   }
 
   return [...ticks.values()];
-}
-
-/**
- * Whether a dashboard opened after a check has ever listed its record with a
- * box, so the check is spent; a text GitHub kept none of counts too.
- */
-export function isListedIn(params: {
-  /** The later issue, with its revisions. @example `{ body: "…", … }` */
-  history: CommentHistory;
-
-  /** The record, from the repo root. @example "docs/decisions/a.md" */
-  path: string;
-}): boolean {
-  const { history, path } = params;
-
-  return [history.body, ...history.revisions.map(({ body }) => body)].some(
-    (body) => body === undefined || readBoxes(body).has(path)
-  );
-}
-
-/**
- * Read the dashboard's lines as they were when a person checked a box, each
- * with when it was first shown, from the revision that checked it.
- *
- * - The issue must be a dashboard no one but the bot had written in by then,
- *   and the revision that person's own, at that time, checking that box and
- *   changing no line; and since then no one may have unchecked the box, nor
- *   the record been listed again.
- *
- * - Its row must link to the record on this repo's site, at the commit its
- *   line names, so what that person could open is the text they verify.
- *
- * @returns the lines, or `undefined` when the history holds no such check.
- */
-export function readTickAnchors(params: {
-  /** The issue, with its revisions. @example `{ body: "…", … }` */
-  history: CommentHistory;
-
-  /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
-  repoUrl: string;
-
-  /** The check. @example `{ login: "jj", path: "docs/a.md", … }` */
-  tick: RowTick;
-}): Map<string, DraftAnchor> | undefined {
-  const { history, repoUrl, tick } = params;
-  const { path } = tick;
-  const revisions = listBoxes(history);
-
-  for (const [index, { body, editedAt }] of history.revisions.entries()) {
-    if (body === undefined || editedAt !== tick.askedAt) {
-      continue;
-    }
-
-    const then = {
-      ...history,
-      body,
-      revisions: history.revisions.slice(index),
-    };
-    const isFound = findTicks({ eventBody: undefined, history: then }).some(
-      (found) =>
-        found.askedAt === tick.askedAt &&
-        found.login === tick.login &&
-        found.path === path
-    );
-
-    if (
-      isFound &&
-      isDashboard(body) &&
-      !isWithdrawn({ index, path, revisions }) &&
-      !isRelisted({ index, path, revisions })
-    ) {
-      const anchors = readAnchors(then);
-      const commit = anchors.isOk ? anchors.value.get(path)?.commit : undefined;
-
-      return anchors.isOk &&
-        commit !== undefined &&
-        isLinkedTo({ body, path, url: linkFile({ commit, path, repoUrl }) })
-        ? anchors.value
-        : undefined;
-    }
-  }
-
-  return undefined;
 }
 
 /**
@@ -257,6 +297,26 @@ function isRestored(params: {
   );
 }
 
+/** Whether a check is the one that stands for its record at a revision. */
+function isStanding(params: {
+  /** The revision, newest first. @example 2 */
+  index: number;
+
+  /** Every revision, newest first. @example [] */
+  revisions: readonly BoxedRevision[];
+
+  /** The check. @example `{ login: "jj", path: "docs/a.md", … }` */
+  tick: RowTick;
+}): boolean {
+  const { index, revisions, tick } = params;
+  const found = readStandingTick({
+    path: tick.path,
+    revisions: revisions.slice(index),
+  });
+
+  return found?.askedAt === tick.askedAt && found.login === tick.login;
+}
+
 /** Whether a person unchecked a record's box after a revision. */
 function isWithdrawn(params: {
   /** The revision that checked it, newest first. @example 2 */
@@ -286,6 +346,25 @@ function listBoxes(history: CommentHistory): BoxedRevision[] {
     boxes: readBoxes(revision.body ?? ""),
     revision,
   }));
+}
+
+/**
+ * Read the check that a record's box, checked in the newest revision, stands
+ * by: the oldest of the newest unbroken run of revisions that hold it
+ * checked, or nothing when that isn't a person's check, as when every
+ * revision holds it.
+ */
+function readStandingTick(params: {
+  /** The record, from the repo root. @example "docs/decisions/a.md" */
+  path: string;
+
+  /** The revisions, newest first. @example [] */
+  revisions: readonly BoxedRevision[];
+}): RowTick | undefined {
+  const { path, revisions } = params;
+  const end = revisions.findIndex(({ boxes }) => boxes.get(path) !== true);
+
+  return readTick({ index: end - 1, path, revisions });
 }
 
 /**
