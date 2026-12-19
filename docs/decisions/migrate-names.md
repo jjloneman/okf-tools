@@ -53,6 +53,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:35:26Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-18T21:22:18Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T05:34:19Z" }
 ---
 
 # How okf migrate-names moves a signer's name out of their actor

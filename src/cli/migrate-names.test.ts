@@ -16,6 +16,18 @@ const AT = "2026-12-02T10:00:00Z";
 /** The signer, in the old form. */
 const NAMED = `${ACTOR} (Ana Lima)`;
 
+/** How the no-bundles reason opens, as the command words it. */
+const NO_BUNDLES = String.raw`^\[okf\] No bundles: set `;
+
+/** The reason's `package.json` setting, after any path. */
+const PACKAGE_SETTING = String.raw`\x60okf\.bundles\x60 in \S+/package\.json\.$`;
+
+/** The reason's `okf.config.json` setting, after any path. */
+const CONFIG_FILE_SETTING = [
+  String.raw`\x60bundles\x60 in `,
+  String.raw`\S+/okf\.config\.json, or `,
+].join("");
+
 /** What the output says after any change, as the command words it. */
 const OPEN_WORK =
   "[okf] Run it when no open pull request changes a record and no record is ticked on the dashboard: a branch that edits a record and merges after the move sets that record back to draft, and a tick signs a record only as it was ticked.";
@@ -290,16 +302,34 @@ describe("run as okf migrate-names", () => {
     }
   });
 
-  test("fails when there's no config", async () => {
-    // Given - a package.json with no okf key
-    repo.write("package.json", "{}\n");
+  test.each([
+    {
+      description: "no config",
+      packageJson: "{}\n",
+      reason: new RegExp(
+        `${NO_BUNDLES}${CONFIG_FILE_SETTING}${PACKAGE_SETTING}`,
+        "u"
+      ),
+    },
+    {
+      description: "a config with no bundles",
+      packageJson: '{ "okf": {} }\n',
+      reason: new RegExp(`${NO_BUNDLES}${PACKAGE_SETTING}`, "u"),
+    },
+  ])(
+    "says to set bundles, not to pass --bundle, with $description",
+    async ({ packageJson, reason }) => {
+      // Given - a package.json that names no bundles
+      repo.write("package.json", packageJson);
 
-    // When - running it
-    const code = await runMigrateNames([]);
+      // When - running it
+      const code = await runMigrateNames([]);
 
-    // Then - why, and exit 1
-    expect(code).toBe(EXIT_CODES.failure);
-    expect(errors.join("\n")).toContain("package.json");
-    expect(infos).toStrictEqual([]);
-  });
+      // Then - the setting to add, no flag it doesn't take, and exit 1
+      expect(code).toBe(EXIT_CODES.failure);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatch(reason);
+      expect(infos).toStrictEqual([]);
+    }
+  );
 });
