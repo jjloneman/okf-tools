@@ -934,7 +934,7 @@ docs/decisions/**/*.md merge=okf
 - **When only the stamps conflicted**, it keeps the current side's stamps.
   - It adds each stamp field only the other side has, unless one side took out a field the common ancestor had.
   - It merges the `verified` events one by one, so the record keeps both sides' sign-offs as history:
-    - an event only one side added goes in, after the others, laid out as `okf.style`'s `match` would, since a merge driver reads no config;
+    - an event only one side added goes in where its time falls, laid out as `okf.style`'s `match` would, since a merge driver reads no config;
     - one the common ancestor had and one side renewed or revoked stays out;
     - an event is the same on both sides when it names the same actor and the same instant.
   - When both sides hold the merged text, up to a trivial edit, and the same `generated`, such as two branches that each signed off the same text, it stops there, and the record stays signed off.

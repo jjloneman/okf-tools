@@ -10,9 +10,11 @@
  *   a revocation does, stays out; one only the other side added goes in.
  *
  * - The merged record's events keep their text, and an added one is written
- *   after the others, every value double-quoted, on one line or as a block
- *   mapping as `okf.style: match` reads the record; nothing else in the
- *   record changes (§4).
+ *   with every value double-quoted, on one line or as a block mapping as
+ *   `okf.style: match` reads the record; nothing else in the record changes
+ *   (§4).
+ *
+ * - `order-events.ts` places each added event by its time.
  *
  * - Nothing here touches the file system, git, or the clock.
  */
@@ -26,6 +28,7 @@ import { type NewEvent, readEventLayout } from "./event-layout.ts";
 import { parseRecord, removeLines } from "./fields.ts";
 import { readEditableLayout, readEntries } from "./layout.ts";
 import { findAmbiguity } from "./meaning.ts";
+import { orderEvents, planEventOrder } from "./order-events.ts";
 import { planItemRemoval } from "./revoke.ts";
 import {
   ENTRY_KEYS,
@@ -124,7 +127,7 @@ type Editable = {
   /**
    * The record's `verified` events, in the order written.
    *
-   * @example `[{ fields: [["by", "human:a"]], identity: '["human:a",null]' }]`
+   * @example `side.events`
    */
   events: readonly Event[];
 
@@ -147,7 +150,7 @@ type StepParams = {
   /**
    * The events it should hold.
    *
-   * @example `[{ fields: [["by", "human:a"]], identity: '["human:a",null]' }]`
+   * @example `side.events`
    */
   intended: readonly Event[];
 };
@@ -159,16 +162,21 @@ type StepParams = {
  *   is returned as it is, whatever its layout.
  *
  * - The events kept are the current side's, less any the ancestor had that
- *   the other side took out, then the other side's own, less any the
- *   ancestor had: each side's additions go in, and each side's removals
- *   stay out.
+ *   the other side took out, and the other side's own, less any the
+ *   ancestor had, each placed by its time, as `orderEvents` says: each
+ *   side's additions go in, and each side's removals stay out.
  *
  * - The merged record is edited in a fixed number of steps, read again
  *   before each, so no input can keep it editing: one per intended event,
  *   which appends the first it lacks, if any, after the last one, a bare
  *   mapping becoming a `-` list first; then one that takes out every event
  *   it shouldn't hold, each with its line, or the whole field when none is
- *   left; then a check that it holds what was intended.
+ *   left; then a check that it holds what was intended; then one that puts
+ *   the events in order, checked again.
+ *
+ * - When the events can't be put in order, the added ones stay after the
+ *   others, since §5.2 gives their order no meaning, so it's no reason to
+ *   leave a conflict.
  *
  * @returns the record, or why its events can't be merged by these edits,
  * such as an anchor, alias, tag or comment in any version's `verified`, a
@@ -267,6 +275,31 @@ function applyStep(params: {
 }
 
 /**
+ * Apply each step in turn, each to what the one before it left.
+ *
+ * @returns the record, or why the first step that refused it did.
+ */
+function applySteps(params: {
+  /**
+   * The steps' planners, in order.
+   *
+   * @example `[(editable) => planRemoval({ editable, intended })]`
+   */
+  steps: readonly Step[];
+
+  /** The record's text. @example `"---\nverified: { … }\n---\n"` */
+  text: string;
+}): Outcome<string> {
+  const { steps, text } = params;
+
+  return steps.reduce<Outcome<string>>(
+    (applied, plan) =>
+      applied.isOk ? applyStep({ plan, text: applied.value }) : applied,
+    { isOk: true, value: text }
+  );
+}
+
+/**
  * Find an event two versions write with different fields, such as one side
  * adding a note to it, which keeping either side's copy would lose.
  */
@@ -315,7 +348,7 @@ function isMergedAsIntended(params: {
   /**
    * The events it should hold.
    *
-   * @example `[{ fields: [["by", "human:a"]], identity: '["human:a",null]' }]`
+   * @example `side.events`
    */
   intended: readonly Event[];
 
@@ -371,36 +404,52 @@ function mergeEvents(params: {
     };
   }
 
-  const intended = [
-    ...ours.filter(
+  const intended = orderEvents({
+    added: theirs.filter(
+      (event) =>
+        !hasEvent({ event, events: ours }) && !hasEvent({ event, events: base })
+    ),
+    kept: ours.filter(
       (event) =>
         !hasEvent({ event, events: base }) ||
         hasEvent({ event, events: theirs })
     ),
-    ...theirs.filter(
-      (event) =>
-        !hasEvent({ event, events: ours }) && !hasEvent({ event, events: base })
-    ),
-  ];
-  const steps: Step[] = [
-    ...intended.map(
-      () => (editable: Editable) => planNextAppend({ editable, intended })
-    ),
-    (editable: Editable) => planRemoval({ editable, intended }),
-    (editable: Editable) =>
-      isMergedAsIntended({ editable, intended, original: text })
-        ? { isOk: true, value: [] }
-        : {
-            isOk: false,
-            reason: "the edits wouldn't leave exactly both sides' events",
-          },
-  ];
+    theirs,
+  });
+  const check: Step = (editable) =>
+    isMergedAsIntended({ editable, intended, original: text })
+      ? { isOk: true, value: [] }
+      : {
+          isOk: false,
+          reason: "the edits wouldn't leave exactly both sides' events",
+        };
+  const merged = applySteps({
+    steps: [
+      ...intended.map(
+        () => (editable: Editable) => planNextAppend({ editable, intended })
+      ),
+      (editable) => planRemoval({ editable, intended }),
+      check,
+    ],
+    text,
+  });
 
-  return steps.reduce<Outcome<string>>(
-    (merged, plan) =>
-      merged.isOk ? applyStep({ plan, text: merged.value }) : merged,
-    { isOk: true, value: text }
-  );
+  if (!merged.isOk) {
+    return merged;
+  }
+
+  const ordered = applySteps({
+    steps: [
+      ({ block, events, layout: { verified } }) => ({
+        isOk: true,
+        value: planEventOrder({ events, intended, text: block.text, verified }),
+      }),
+      check,
+    ],
+    text: merged.value,
+  });
+
+  return ordered.isOk ? ordered : merged;
 }
 
 /**
