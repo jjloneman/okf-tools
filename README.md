@@ -272,7 +272,7 @@ okf config rules set tags-sorted warn
   - The name and the actor are checked as `okf verify` checks them, and written composed (NFC); an entry whose key composes to the same actor is replaced where it is.
   - `set` refuses an actor with a name written into it, such as `human:ana-lima (Ana Lima)`, as `verifiedBy set` and `signers add` do; `remove` takes one, to take out a key `okf migrate-names` left (see [Moving signers' names](#️-moving-signers-names)).
   - It refuses to edit a config `okf verify` would refuse, saying to fix it by hand first.
-  - It writes the file that holds the config and commits nothing. In `okf.config.json` it rewrites only `displayNames`, keeping every comment outside it; in `package.json` it rewrites the whole `okf` key, one key per line, as `okf init` does, so a nested value on one line is spread over several.
+  - It writes the file that holds the config and commits nothing. In `okf.config.json` and in `package.json`'s `okf` key it rewrites only `displayNames`, keeping every other setting's text and every comment outside it; an `okf` key whose first setting doesn't start a line of its own, one level in, such as one on one line, is rewritten whole in the file's layout, as `okf init` does.
   - Setting a name an actor already has, or removing one it lacks, writes nothing and exits `0`.
 - **The other settings take verbs by their shape**, and `skip` alone has none, since `okf init --skip` sets it:
   - `bundles add` and `remove` take a folder, from where you run it, and store it from the repo root, as `okf init --bundle` does. `add` needs the folder to exist; `remove` matches the path as written, so a folder already deleted can still go, but never the last bundle. Run `okf init` after, to update the okf lines in `.gitattributes`.
@@ -283,7 +283,7 @@ okf config rules set tags-sorted warn
 - **Each edit checks the result as `okf verify` reads it before writing**, and refuses what reading the setting would refuse, with the same message, leaving the file as it was.
   - An edit that changes nothing writes nothing and exits `0`.
   - With no config, an edit refuses, saying to run `okf init --bundle <dir>` first.
-  - It rewrites the whole value it edits in `okf.config.json`, and the whole `okf` key in `package.json`, so a comment inside that value is lost.
+  - It rewrites the whole value it edits, in `okf.config.json` or in `package.json`'s `okf` key, in the file's own layout, so a comment inside that value is lost and a value on one line may spread over several; every other setting keeps its text, unless the `okf` key is rewritten whole, as above.
 
 ## 🚀 Usage
 

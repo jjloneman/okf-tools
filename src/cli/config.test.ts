@@ -140,8 +140,8 @@ describe("run as okf config", () => {
     ]);
   });
 
-  test("sets the signer's name in package.json, rewriting the okf key", async () => {
-    // Given - the config in package.json
+  test("sets the signer's name in package.json, keeping the other settings' lines", async () => {
+    // Given - the config in package.json, its rules on one line
     repo.write("package.json", PACKAGE_CONFIG);
 
     // When - setting the signer's name
@@ -149,7 +149,7 @@ describe("run as okf config", () => {
       args: ["config", "displayNames", "set", "Wolfgang Amadeus Mozart"],
     });
 
-    // Then - the name, said and written, the okf key one key per line
+    // Then - the name, said and added after the last setting, rules as it was
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos).toStrictEqual([
@@ -160,15 +160,7 @@ describe("run as okf config", () => {
   "name": "x",
   "okf": {
     "bundles": ["docs/decisions"],
-    "rules": {
-      "tags-count": [
-        "error",
-        {
-          "max": 10,
-          "min": 5
-        }
-      ]
-    },
+    "rules": { "tags-count": ["error", { "max": 10, "min": 5 }] },
     "verifiedBy": "human:jjloneman",
     "displayNames": {
       "human:jjloneman": "Wolfgang Amadeus Mozart"

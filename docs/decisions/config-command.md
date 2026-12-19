@@ -33,10 +33,11 @@ sources:
     resource: ../../src/options/config-settings.ts
     title: src/options/config-settings.ts, the other settings' verbs
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:35:26Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T04:42:19Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-18T21:21:42Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
 ---
 
 # How okf config lists and edits the config
@@ -65,7 +66,9 @@ As of 2026-12-18, from `src/options/config.ts`[^options-config], `src/cli/config
 - **One writer, shared with `okf init`**: `config-write.ts` holds the edit of whichever file holds the config, moved from `init-config.ts`, so both commands edit a file the same way.
   - It also holds `okf config`'s write of that one file, whose failure message says to restore the file from git if it was written in part; `okf init` still writes its several files in its own loop, which names the files written before a failure.
   - In `okf.config.json`, only the member an edit changes is rewritten, with `writeJsonMember`, so every comment outside it is kept; a comment inside it is lost, which the usage says.
-  - In `package.json`, the whole `okf` member is rewritten, as `okf init` writes it, so a nested value written on one line there, such as a rule's options, comes back one key per line. The README and the usage say so.
+  - In `package.json`, as of [#517], only the setting an edit changes is rewritten inside the `okf` member, with `writeNestedJsonMember`, so a nested value written on one line in another setting, such as a rule's options, keeps its line; the setting it edits is written whole in the file's layout, as in `okf.config.json`. The README and the usage say so.
+    - An `okf` member whose first setting doesn't start a line of its own, one level in past its closing brace, such as one that's missing, empty or on one line, is still rewritten whole in the file's layout, since it has no setting lines to copy the layout from.
+    - **Rejected: rewriting the whole `okf` member on every edit**, as before [#517], which spread every other setting's one-line value over several lines.
   - An empty map is written as `{}`, not as an object with a blank line inside it.
   - **Rejected: a second writer for `okf config`**, since `okf init`, `okf config` and the question `okf verify` asks in [#507] would then edit the same files two ways.
 - **It commits nothing**, as `okf init` doesn't; the person reviews and commits the change.
@@ -116,6 +119,7 @@ As of 2026-12-18, [#509] added an edit for every other setting but `skip`, from 
 - [#505], which moved the config to `okf.config.json` as well as `package.json`
 - [#507], whose question in `okf verify` writes through the same writer
 - [#509], which added the other settings' edits
+- [#517], which rewrites only the edited setting inside `package.json`'s `okf` member
 - [#521], which refuses an actor written with a name after it
 - [How a display name is shown beside a signer](display-names.md)
 - [Where okf-tools reads its settings: okf.config.json or package.json](config-file.md)
@@ -138,4 +142,5 @@ As of 2026-12-18, [#509] added an edit for every other setting but `skip`, from 
 [#506]: https://github.com/jjloneman/okf-tools/issues/506
 [#507]: https://github.com/jjloneman/okf-tools/issues/507
 [#509]: https://github.com/jjloneman/okf-tools/issues/509
+[#517]: https://github.com/jjloneman/okf-tools/issues/517
 [#521]: https://github.com/jjloneman/okf-tools/issues/521

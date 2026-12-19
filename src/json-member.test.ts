@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 
-import { writeJsonMember } from "./json-member.ts";
+import { writeJsonMember, writeNestedJsonMember } from "./json-member.ts";
 import { parseJsonc } from "./jsonc.ts";
 
 /** The fixed seed and run count of the property. */
@@ -251,6 +251,179 @@ describe("writeJsonMember", () => {
             .filter((comment) => !written.includes(comment));
 
           expect(lost).toStrictEqual([]);
+        }
+      ),
+      RUN_OPTIONS
+    );
+  });
+});
+
+/** A `package.json` whose `okf` holds a one-line nested value. */
+const PACKAGE_JSON = `{
+  "name": "x",
+  "okf": {
+    "bundles": ["docs"],
+    "rules": { "tags-count": ["error", { "max": 10 }] },
+    "verifiedBy": "human:x"
+  }
+}
+`;
+
+describe("writeNestedJsonMember", () => {
+  test.each([
+    {
+      description: "replaces one setting, keeping the others' lines",
+      expected: PACKAGE_JSON.replace('"human:x"', '"human:y"'),
+      key: "verifiedBy",
+      text: PACKAGE_JSON,
+      value: "human:y",
+    },
+    {
+      description: "adds an object after the last setting, one level in",
+      expected: PACKAGE_JSON.replace(
+        '"human:x"\n',
+        '"human:x",\n    "displayNames": {\n      "human:x": "X"\n    }\n'
+      ),
+      key: "displayNames",
+      text: PACKAGE_JSON,
+      value: { "human:x": "X" },
+    },
+    {
+      description: "writes a nested object's levels in the file's unit",
+      expected:
+        '{\n\t"okf": {\n\t\t"rules": {\n\t\t\t"a": [\n\t\t\t\t1\n\t\t\t]\n\t\t}\n\t}\n}',
+      key: "rules",
+      text: '{\n\t"okf": {\n\t\t"rules": {}\n\t}\n}',
+      value: { a: [1] },
+    },
+    {
+      description: "keeps CRLF line breaks",
+      expected:
+        '{\r\n  "okf": {\r\n    "a": 1,\r\n    "b": [\r\n      2\r\n    ]\r\n  }\r\n}\r\n',
+      key: "b",
+      text: '{\r\n  "okf": {\r\n    "a": 1\r\n  }\r\n}\r\n',
+      value: [2],
+    },
+    {
+      description: "takes the unit from okf's own lines in a compact file",
+      expected: '{"name":"x","okf":{\n  "a": 1,\n  "b": {\n    "c": 2\n  }\n}}',
+      key: "b",
+      text: '{"name":"x","okf":{\n  "a": 1\n}}',
+      value: { c: 2 },
+    },
+    {
+      description: "takes the unit from the closing brace, past the key",
+      expected:
+        '{ "okf": {\n    "a": 1,\n    "b": {\n      "c": 2\n    }\n  }\n}',
+      key: "b",
+      text: '{ "okf": {\n    "a": 1\n  }\n}',
+      value: { c: 2 },
+    },
+    {
+      description: "adds after a second setting on the first one's line",
+      expected: '{\n  "okf": {\n    "a": 1, "b": 2,\n    "c": 3\n  }\n}',
+      key: "c",
+      text: '{\n  "okf": {\n    "a": 1, "b": 2\n  }\n}',
+      value: 3,
+    },
+    {
+      description: "replaces the last of two settings with one key",
+      expected: '{\n  "okf": {\n    "a": 1,\n    "a": 3\n  }\n}',
+      key: "a",
+      text: '{\n  "okf": {\n    "a": 1,\n    "a": 2\n  }\n}',
+      value: 3,
+    },
+    {
+      description: "writes into the last okf member",
+      expected:
+        '{\n  "okf": {\n    "a": 1\n  },\n  "okf": {\n    "a": 3\n  }\n}',
+      key: "a",
+      text: '{\n  "okf": {\n    "a": 1\n  },\n  "okf": {\n    "a": 2\n  }\n}',
+      value: 3,
+    },
+  ])("$description", ({ expected, key, text, value }) => {
+    // Given/When/Then - only that setting's text changed
+    expect(writeNestedJsonMember({ key, parent: "okf", text, value })).toBe(
+      expected
+    );
+  });
+
+  test.each([
+    { description: "no okf member", text: '{\n  "name": "x"\n}' },
+    { description: "an okf that isn't an object", text: '{\n  "okf": []\n}' },
+    { description: "an okf with no members", text: '{\n  "okf": {\n  }\n}' },
+    {
+      description: "a first setting on the brace's line",
+      text: '{\n  "okf": { "a": 1,\n    "b": 2\n  }\n}',
+    },
+    {
+      description: "settings no deeper than the closing brace",
+      text: '{\n  "okf": {\n  "a": 1\n  }\n}',
+    },
+    {
+      description: "settings indented apart from the closing brace's line",
+      text: '{\n\t"okf": {\n    "a": 1\n\t}\n}',
+    },
+    {
+      description: "a closing brace on the last setting's line",
+      text: '{\n  "okf": {\n    "a": 1 }\n}',
+    },
+  ])("can't write in place: $description", ({ text }) => {
+    // Given/When/Then - nothing written
+    expect(
+      writeNestedJsonMember({ key: "a", parent: "okf", text, value: 2 })
+    ).toBeUndefined();
+  });
+
+  test("reads back as okf with the setting set, the rest of the file kept", () => {
+    fc.assert(
+      fc.property(
+        fc.array(MEMBER, { maxLength: 4, minLength: 1 }),
+        fc.boolean(),
+        KEY,
+        fc.jsonValue({ maxDepth: 2 }),
+        (members, hasTrailing, key, value) => {
+          /*
+           * Given - okf's settings with comments around them, one a line.
+           * - The first setting's line starts with white space alone, as
+           *   writeNestedJsonMember needs to write in place.
+           */
+          const settings = members.map((member, index) =>
+            index === 0 ? { ...member, before: undefined } : member
+          );
+          const okf = buildFile({ hasTrailing, members: settings })
+            .trimEnd()
+            .replaceAll("\n", "\n  ");
+          const head = '{\n  "name": "x",\n  "okf": ';
+          const tail = ',\n  "private": true\n}\n';
+          const text = `${head}${okf}${tail}`;
+          const before = parseJsonc(okf);
+
+          // When - setting one of them
+          const written = writeNestedJsonMember({
+            key,
+            parent: "okf",
+            text,
+            value,
+          });
+
+          // Then - okf with that setting set, and every other byte kept
+          expect(written?.startsWith(head)).toBe(true);
+          expect(written?.endsWith(tail)).toBe(true);
+
+          expect(parseJsonc(written ?? "")).toStrictEqual({
+            isOk: true,
+            value: JSON.parse(
+              JSON.stringify({
+                name: "x",
+                okf: {
+                  ...(before.isOk ? (before.value as object) : {}),
+                  [key]: value,
+                },
+                private: true,
+              })
+            ) as unknown,
+          });
         }
       ),
       RUN_OPTIONS
