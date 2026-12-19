@@ -80,8 +80,8 @@ sources:
   - id: verified-edit
     resource: ../../src/frontmatter/verified-edit.ts
     title: src/frontmatter/verified-edit.ts, the edits that append or renew the signer's verified event
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T14:49:46Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:05:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T21:43:51Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }

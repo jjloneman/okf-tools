@@ -29,8 +29,8 @@ sources:
   - id: repo-paths
     resource: ../../src/repo-paths.ts
     title: src/repo-paths.ts, resolving bundles and record paths
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-14T05:37:27Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:05:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T05:49:50Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:31Z" }
