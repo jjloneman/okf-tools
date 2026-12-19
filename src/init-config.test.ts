@@ -176,6 +176,28 @@ describe("planConfig", () => {
     );
   });
 
+  test("sets --by inside a multi-line okf, keeping a one-line rule", () => {
+    // Given - a config whose rules sit on one line
+    const before =
+      '{\n  "okf": {\n    "bundles": ["kb"],\n    "rules": { "tags-count": ["error", { "max": 10 }] },\n    "verifiedBy": "human:a"\n  }\n}\n';
+
+    repo.write("package.json", before);
+    repo.write("kb/index.md", "# Index\n");
+
+    // When - planning it with another signer
+    const planned = unwrap(
+      planConfig({
+        cwd: repo.root,
+        options: { ...OPTIONS, by: "human:b" },
+        output,
+        repoRoot: repo.root,
+      })
+    );
+
+    // Then - only verifiedBy changed
+    expect(planned.text).toBe(before.replace('"human:a"', '"human:b"'));
+  });
+
   test("writes the signer composed, however --by types its accent", () => {
     // Given - a bundle folder
     repo.write("kb/index.md", "# KB\n");

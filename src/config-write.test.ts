@@ -30,20 +30,51 @@ describe("writeHeldSettings", () => {
     );
   });
 
-  test("writes the whole okf member of package.json", () => {
-    // Given/When - a setting added to a package.json with no okf key
+  test("writes each changed setting of package.json's okf in place", () => {
+    // Given/When - two settings, one already there, beside a one-line rule
     const text = writeHeldSettings({
-      changes: { verifiedBy: "human:a" },
-      current: {},
+      changes: { bundles: ["a"], verifiedBy: "human:a" },
+      current: { bundles: ["docs"], rules: { r: "error" } },
       source: "package.json",
-      text: '{\n  "name": "x"\n}\n',
+      text: '{\n  "okf": {\n    "bundles": ["docs"],\n    "rules": { "r": "error" }\n  }\n}\n',
     });
 
-    // Then - the okf key holds it
+    // Then - the setting replaced, the other added, the rule's line kept
     expect(text).toBe(
-      '{\n  "name": "x",\n  "okf": {\n    "verifiedBy": "human:a"\n  }\n}\n'
+      '{\n  "okf": {\n    "bundles": ["a"],\n    "rules": { "r": "error" },\n    "verifiedBy": "human:a"\n  }\n}\n'
     );
   });
+
+  test.each([
+    {
+      current: {},
+      description: "a package.json with no okf key",
+      expected:
+        '{\n  "files": ["dist"],\n  "okf": {\n    "bundles": ["a"],\n    "verifiedBy": "human:a"\n  }\n}\n',
+      text: '{\n  "files": ["dist"]\n}\n',
+    },
+    {
+      current: { bundles: ["docs"] },
+      description: "an okf on one line",
+      expected:
+        '{\n  "okf": {\n    "bundles": ["a"],\n    "verifiedBy": "human:a"\n  }\n}\n',
+      text: '{\n  "okf": { "bundles": ["docs"] }\n}\n',
+    },
+  ])(
+    "writes the whole okf member of $description",
+    ({ current, expected, text }) => {
+      // Given/When - two settings
+      const written = writeHeldSettings({
+        changes: { bundles: ["a"], verifiedBy: "human:a" },
+        current,
+        source: "package.json",
+        text,
+      });
+
+      // Then - the okf key holds both, one key per line
+      expect(written).toBe(expected);
+    }
+  );
 });
 
 describe("writeSettings", () => {

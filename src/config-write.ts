@@ -6,9 +6,13 @@
  * - `okf.config.json`: each changed setting is its own top-level member, so
  *   only that member's text changes.
  *
- * - `package.json`: the whole `okf` member is written again in the file's
- *   layout, so a nested value that sat on one line, such as a rule's
- *   options, comes back one key per line.
+ * - `package.json`: each changed setting is a member of the `okf` object, so
+ *   only that member's text changes too.
+ *
+ * - An `okf` member that `writeNestedJsonMember` can't edit in place, such as
+ *   one that's missing, empty, on one line, or whose first setting doesn't
+ *   start a line of its own one level in, is written again whole, in the
+ *   file's layout.
  */
 
 import { writeFileSync } from "node:fs";
@@ -16,7 +20,7 @@ import path from "node:path";
 
 import type { Outcome } from "./outcome.ts";
 
-import { writeJsonMember } from "./json-member.ts";
+import { writeJsonMember, writeNestedJsonMember } from "./json-member.ts";
 import { isPlainObject } from "./json.ts";
 import {
   CONFIG_FILE,
@@ -71,8 +75,8 @@ export function writeConfigFile(params: {
 
 /**
  * Write settings into the text of the file that holds them: each changed one
- * as its own member of `okf.config.json`, or the whole `okf` member of
- * `package.json`, which it adds when missing.
+ * as its own member of `okf.config.json`, or of `package.json`'s `okf`
+ * object, else the whole `okf` member, which it adds when missing.
  *
  * @returns the new text, or `undefined` when no setting changes.
  */
@@ -106,13 +110,26 @@ export function writeHeldSettings(params: {
     return undefined;
   }
 
-  return source === CONFIG_FILE
-    ? changed.reduce(
-        (written, [key, value]) =>
-          writeJsonMember({ key, text: written, value }),
-        text
-      )
-    : writeJsonMember({ key: "okf", text, value: { ...current, ...changes } });
+  if (source === CONFIG_FILE) {
+    return changed.reduce(
+      (written, [key, value]) => writeJsonMember({ key, text: written, value }),
+      text
+    );
+  }
+
+  // The first edit decides: one that can't be made in place writes it whole.
+  const inPlace = changed.reduce<string | undefined>(
+    (written, [key, value]) =>
+      written === undefined
+        ? undefined
+        : writeNestedJsonMember({ key, parent: "okf", text: written, value }),
+    text
+  );
+
+  return (
+    inPlace ??
+    writeJsonMember({ key: "okf", text, value: { ...current, ...changes } })
+  );
 }
 
 /**

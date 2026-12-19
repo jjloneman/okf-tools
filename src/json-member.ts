@@ -1,11 +1,14 @@
 /*
- * Write one top-level member of a JSON file by position, such as the `okf`
- * member of a `package.json`, a setting of `okf.config.json`, or the `hooks`
- * member of Claude Code's `.claude/settings.json`, so the rest of the file
- * keeps its text byte for byte.
+ * Write one member of a JSON file by position, such as a setting of
+ * `okf.config.json`, the `hooks` member of Claude Code's
+ * `.claude/settings.json`, or one setting inside `package.json`'s `okf`
+ * member, so the rest of the file keeps its text byte for byte.
  *
  * - Only the member's value is replaced, or one member is added after the
  *   last; every other key, escape, number, comment and line keeps its form.
+ *
+ * - A member is a top-level one, or one inside a top-level member's object
+ *   when its members sit on lines of their own.
  *
  * - It reads the text with the tokenizer `parseJsonc` uses, so a comment,
  *   or a quote or brace inside one, never moves a member's bounds.
@@ -95,68 +98,92 @@ export function writeJsonMember(params: {
   value: unknown;
 }): string {
   const { key, text, value } = params;
-  const layout = readObjectLayout(text);
-  const first = layout.members[0];
-  const comments = first === undefined ? listComments({ layout, text }) : [];
 
-  // The indent comes from the first member, or with none, the first comment.
-  const anchor = first?.keyStart ?? comments[0]?.start;
-  const lineStart =
-    anchor === undefined ? 0 : text.lastIndexOf("\n", anchor) + 1;
-  const lead = anchor === undefined ? "" : text.slice(lineStart, anchor);
-  const indent = /^[ \t]+$/u.test(lead) ? lead : undefined;
-  const lineBreak = text.includes("\r\n") ? "\r\n" : "\n";
+  return writeObjectMember({
+    isInline: hasInlineArrays(text),
+    key,
+    text,
+    unit: undefined,
+    value,
+  });
+}
 
-  const json =
-    indent === undefined
-      ? JSON.stringify(value)
-      : formatValue({
-          indent,
-          isInline: /\[[^\n\]]*"[^\n\]]*\]/u.test(text),
-          lineBreak,
-          value,
-        });
+/**
+ * Write a value as a member of the object a top-level member holds, such as
+ * one setting inside `package.json`'s `okf`, keeping every other byte.
+ *
+ * - The last `parent` member is the one written into, and in it the last
+ *   member with the key, as `JSON.parse` reads the last.
+ *
+ * - Each level inside the new value adds one indent unit: the members' indent
+ *   less the leading white space of the object's closing brace's line.
+ *
+ * @returns the new text, or `undefined` when it can't be written in place:
+ *   no `parent` member, a value that isn't an object, an object with no
+ *   members, a first member that doesn't start a line of its own, or one
+ *   that isn't indented past the closing brace's line.
+ */
+export function writeNestedJsonMember(params: {
+  /** The member's key, inside the parent's object. @example "displayNames" */
+  key: string;
 
-  const existing = layout.members.filter((member) => member.key === key).at(-1);
+  /** The top-level member that holds the object. @example "okf" */
+  parent: string;
 
-  if (existing !== undefined) {
-    return `${text.slice(0, existing.start)}${json}${text.slice(existing.end)}`;
-  }
-
-  const name = JSON.stringify(key);
-  const member =
-    indent === undefined
-      ? `${name}:${json}`
-      : `${lineBreak}${indent}${name}: ${json}`;
-
-  const last = layout.members.at(-1);
-
-  /*
-   * An object with no members gets its member after its comments, each kept.
+  /**
+   * The file's text.
    *
-   * - On an indented line of its own after the last comment when the first
-   *   comment sits on one, and otherwise compact, just before the `}`, so a
-   *   line comment can't swallow it.
-   *
-   * - With no comments, the braces hold only white space, which goes.
+   * @example `"{\n  \"okf\": {\n    \"bundles\": [\"docs\"]\n  }\n}\n"`
    */
-  if (last === undefined) {
-    const lastComment = comments.at(-1);
+  text: string;
 
-    if (lastComment === undefined) {
-      return `${text.slice(0, layout.open + 1)}${member}${text.slice(layout.close)}`;
-    }
+  /**
+   * The member's new value, any JSON value.
+   *
+   * @example `{ "human:ana": "Ana" }`
+   */
+  value: unknown;
+}): string | undefined {
+  const { key, parent, text, value } = params;
+  const holder = readObjectLayout(text)
+    .members.filter((member) => member.key === parent)
+    .at(-1);
 
-    const at = indent === undefined ? layout.close : lastComment.end;
-
-    return `${text.slice(0, at)}${member}${text.slice(at)}`;
+  if (holder === undefined || text.charAt(holder.start) !== "{") {
+    return undefined;
   }
 
-  if (indent === undefined) {
-    return `${text.slice(0, last.end)},${member}${text.slice(last.end)}`;
+  const object = text.slice(holder.start, holder.end);
+  const layout = readObjectLayout(object);
+  const { lead } = readLead({ layout, text: object });
+
+  if (layout.members.length === 0 || lead === undefined) {
+    return undefined;
   }
 
-  return appendOnNewLine({ end: last.end, member, text });
+  // The closing brace sits at the object's own indent, as Prettier writes it.
+  const closeLine = object.slice(
+    object.lastIndexOf("\n", layout.close) + 1,
+    layout.close
+  );
+  const base = closeLine.slice(
+    0,
+    closeLine.length - closeLine.trimStart().length
+  );
+
+  if (!lead.startsWith(base) || lead.length === base.length) {
+    return undefined;
+  }
+
+  const written = writeObjectMember({
+    isInline: hasInlineArrays(text),
+    key,
+    text: object,
+    unit: lead.slice(base.length),
+    value,
+  });
+
+  return `${text.slice(0, holder.start)}${written}${text.slice(holder.end)}`;
 }
 
 /**
@@ -229,22 +256,25 @@ function formatItem(
 }
 
 /**
- * Format a member's value one level in: an object one key per line, and
- * anything else as `formatItem` does.
+ * Format a member's value as it sits on the member's line: an object one key
+ * per line, and anything else as `formatItem` does.
  *
  * - An array of strings sits on one line when the file keeps its arrays on
  *   one line, as Prettier does, and one item per line otherwise.
  */
 function formatValue(
   params: {
+    /** The indent of the member's line. @example "    " */
+    lead: string;
+
     /** The value. @example `{ bundles: ["docs/decisions"] }` */
     value: unknown;
   } & ValueLayout
 ): string {
-  const { indent, lineBreak, value } = params;
+  const { indent, lead, lineBreak, value } = params;
 
   if (!isPlainObject(value)) {
-    return formatItem({ ...params, outer: indent });
+    return formatItem({ ...params, outer: lead });
   }
 
   // An empty object has no lines to break, as `JSON.stringify` writes it.
@@ -252,13 +282,18 @@ function formatValue(
     return "{}";
   }
 
-  const inner = indent.repeat(2);
+  const inner = `${lead}${indent}`;
   const lines = Object.entries(value).map(
     ([key, item]) =>
       `${inner}${JSON.stringify(key)}: ${formatItem({ ...params, outer: inner, value: item })}`
   );
 
-  return `{${lineBreak}${lines.join(`,${lineBreak}`)}${lineBreak}${indent}}`;
+  return `{${lineBreak}${lines.join(`,${lineBreak}`)}${lineBreak}${lead}}`;
+}
+
+/** Whether a file keeps its arrays of strings on one line, as Prettier does. */
+function hasInlineArrays(text: string): boolean {
+  return /\[[^\n\]]*"[^\n\]]*\]/u.test(text);
 }
 
 /** Whether a value is an array of strings, which Prettier keeps on one line. */
@@ -286,6 +321,37 @@ function listComments(params: {
       end: token.end + offset,
       start: token.start + offset,
     }));
+}
+
+/**
+ * Read the indent of an object's members from its first member, or with
+ * none, its first comment, when that line starts with white space alone.
+ */
+function readLead(params: {
+  /** The object's braces and members. @example `{ close: 1, … }` */
+  layout: ObjectLayout;
+
+  /** The object's text. @example `"{\n  \"a\": 1\n}"` */
+  text: string;
+}): {
+  /** The comments, listed only when there are no members. @example [] */
+  comments: JsoncToken[];
+
+  /** The members' indent, or `undefined` when compact. @example "  " */
+  lead: string | undefined;
+} {
+  const { layout, text } = params;
+  const first = layout.members[0];
+  const comments = first === undefined ? listComments({ layout, text }) : [];
+  const anchor = first?.keyStart ?? comments[0]?.start;
+
+  if (anchor === undefined) {
+    return { comments, lead: undefined };
+  }
+
+  const line = text.slice(text.lastIndexOf("\n", anchor) + 1, anchor);
+
+  return { comments, lead: /^[ \t]+$/u.test(line) ? line : undefined };
 }
 
 /**
@@ -349,4 +415,91 @@ function readObjectLayout(text: string): ObjectLayout {
   }
 
   return { close, members, open };
+}
+
+/**
+ * Write a value as a member of the object a text opens with, as
+ * `writeJsonMember` describes.
+ */
+function writeObjectMember(params: {
+  /**
+   * Whether the file keeps its arrays of strings on one line.
+   *
+   * @example true
+   */
+  isInline: boolean;
+
+  /** The member's key. @example "okf" */
+  key: string;
+
+  /** The object's text. @example `"{\n  \"name\": \"x\"\n}"` */
+  text: string;
+
+  /**
+   * One level of the file's indent, or `undefined` when it's the members'
+   * own indent, as at the top level.
+   *
+   * @example "  "
+   */
+  unit: string | undefined;
+
+  /** The member's new value, any JSON value. @example ["docs"] */
+  value: unknown;
+}): string {
+  const { isInline, key, text, unit, value } = params;
+  const layout = readObjectLayout(text);
+  const { comments, lead } = readLead({ layout, text });
+  const lineBreak = text.includes("\r\n") ? "\r\n" : "\n";
+
+  const json =
+    lead === undefined
+      ? JSON.stringify(value)
+      : formatValue({
+          indent: unit ?? lead,
+          isInline,
+          lead,
+          lineBreak,
+          value,
+        });
+
+  const existing = layout.members.filter((member) => member.key === key).at(-1);
+
+  if (existing !== undefined) {
+    return `${text.slice(0, existing.start)}${json}${text.slice(existing.end)}`;
+  }
+
+  const name = JSON.stringify(key);
+  const member =
+    lead === undefined
+      ? `${name}:${json}`
+      : `${lineBreak}${lead}${name}: ${json}`;
+
+  const last = layout.members.at(-1);
+
+  /*
+   * An object with no members gets its member after its comments, each kept.
+   *
+   * - On an indented line of its own after the last comment when the first
+   *   comment sits on one, and otherwise compact, just before the `}`, so a
+   *   line comment can't swallow it.
+   *
+   * - With no comments, the braces hold only white space, which goes.
+   */
+  if (last === undefined) {
+    const lastComment = comments.at(-1);
+
+    if (lastComment === undefined) {
+      return `${text.slice(0, layout.open + 1)}${member}${text.slice(layout.close)}`;
+    }
+
+    const at = lead === undefined ? layout.close : lastComment.end;
+
+    return `${text.slice(0, at)}${member}${text.slice(at)}`;
+  }
+
+  if (lead === undefined) {
+    return `${text.slice(0, last.end)},${member}${text.slice(last.end)}`;
+  }
+
+  return appendOnNewLine({ end: last.end, member, text });
 }

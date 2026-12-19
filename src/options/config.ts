@@ -135,8 +135,11 @@ options:
 
 An edit refuses a value okf verify would refuse, and changes nothing when
 the config can't be read. It writes the whole value of the setting it
-edits in okf.config.json, and the whole \`okf\` value in package.json, in
-the file's own layout, so a comment inside that value is lost.
+edits, in okf.config.json or in the \`okf\` value of package.json, in the
+file's own layout, so a comment inside that value is lost; every other
+setting keeps its text, unless the first setting of the \`okf\` value
+doesn't start a line of its own, one level in, when it's written again
+whole.
 
 An agent runs an edit only when the person asks, with the values they gave,
 and never names itself in \`signers\` or \`verifiedBy\`; \`okf guide\` prints
