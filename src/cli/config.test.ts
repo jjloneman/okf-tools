@@ -90,7 +90,7 @@ describe("run as okf config", () => {
     expect(infos[0]).toBe("[okf] The okf config is in okf.config.json:");
   });
 
-  test("says to run okf init when there's no config to list", async () => {
+  test("says to run okf init --bundle when there's no config to list", async () => {
     // Given/When - a repo with no config
     const code = await runOkf({ args: ["config", "list"] });
 
@@ -98,8 +98,30 @@ describe("run as okf config", () => {
     expect(code).toBe(EXIT_CODES.ok);
 
     expect(infos).toStrictEqual([
-      "[okf] No okf config yet: neither okf.config.json nor the `okf` key of package.json holds one. Run okf init to write it.",
+      "[okf] No okf config yet: neither okf.config.json nor the `okf` key of package.json holds one. To write the config, run okf init --bundle <dir>, naming the folder that holds the records.",
     ]);
+  });
+
+  test("writes a config when the no-config hint is followed", async () => {
+    // Given - no config, and a folder of records
+    repo.write("docs/decisions/.gitkeep", "");
+
+    /*
+     * When - running okf init as the hint says, then listing the config.
+     * - `--no-git-config` leaves the scratch clone's git config alone, since
+     *   the hint is about the okf config, not the merge driver.
+     */
+    const initCode = await runOkf({
+      args: ["init", "--no-git-config", "--bundle", "docs/decisions"],
+    });
+    infos.length = 0;
+    const listCode = await runOkf({ args: ["config", "list"] });
+
+    // Then - okf init worked, and the config names the bundle
+    expect(errors).toStrictEqual([]);
+    expect(initCode).toBe(EXIT_CODES.ok);
+    expect(listCode).toBe(EXIT_CODES.ok);
+    expect(infos).toContain('[okf]   bundles: ["docs/decisions"]');
   });
 
   test("fails to list a config in both files", async () => {
@@ -366,7 +388,7 @@ describe("run as okf config", () => {
     {
       description: "no config",
       error:
-        "[okf] No okf config yet: neither okf.config.json nor the `okf` key of package.json holds one. Run okf init to write it.",
+        "[okf] No okf config yet: neither okf.config.json nor the `okf` key of package.json holds one. To write the config, run okf init --bundle <dir>, naming the folder that holds the records.",
       files: {},
     },
   ])("refuses an edit with $description", async ({ error, files }) => {
