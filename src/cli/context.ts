@@ -299,7 +299,8 @@ export function resolveBundleContext(params: {
 
 /**
  * Find the repo the command was run in, spell the directory as its root
- * does, and read the `okf` block of its `package.json`.
+ * does, and read its okf config, from `okf.config.json` or the `okf` key of
+ * `package.json`.
  */
 function readRepo(runFrom: string): Outcome<RepoConfig> {
   const root = findRepoRoot(runFrom);
