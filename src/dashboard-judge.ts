@@ -21,11 +21,7 @@ import type { Outcome } from "./outcome.ts";
 import type { CommentHistory } from "./sign-off-history.ts";
 import type { StandingSignOff } from "./standing-lines.ts";
 
-import {
-  isListedIn,
-  readTickAnchors,
-  type RowTick,
-} from "./dashboard-ticks.ts";
+import { createTickReader, type RowTick } from "./dashboard-ticks.ts";
 import { formatOwnText } from "./draft-wording.ts";
 import { describeError } from "./output.ts";
 import { type CheckedSigner, checkSigner } from "./sign-off-checks.ts";
@@ -208,6 +204,14 @@ export async function judgeSignOffs(params: {
   const claims = new Map<string, Claim>();
   const blobs = new Map([...files].map(([path, { sha }]) => [path, sha]));
 
+  // One for each issue, so its text isn't read again for every check.
+  const readers = new Map(
+    [...histories].map(([issue, history]) => [
+      issue,
+      createTickReader({ history, repoUrl }),
+    ])
+  );
+
   // What waits comes first, so it's never pushed out by a newer check.
   const asked = [
     ...waiting.map(({ at, issue, login, path }) => ({
@@ -262,16 +266,13 @@ export async function judgeSignOffs(params: {
       continue;
     }
 
-    const history = histories.get(issue);
-    const isSpent = [...histories].some(
-      ([number, later]) =>
-        number > issue && isListedIn({ history: later, path })
+    const isSpent = [...readers].some(
+      ([number, later]) => number > issue && later.isListed(path)
     );
     const plan = planSignOff({
       anchors:
-        (history === undefined || isSpent
-          ? undefined
-          : readTickAnchors({ history, repoUrl, tick })) ?? new Map(),
+        (isSpent ? undefined : readers.get(issue)?.readAnchors(tick)) ??
+        new Map(),
       askedAt,
       files: blobs,
       place: "dashboard",

@@ -6,11 +6,14 @@ import type { CommentHistory, CommentRevision } from "./sign-off-history.ts";
 
 import { formatBox, formatRowName } from "./dashboard-box.ts";
 import { DASHBOARD_MARKER } from "./dashboard-text.ts";
-import { findTicks, isListedIn, readTickAnchors } from "./dashboard-ticks.ts";
+import { createTickReader, findTicks } from "./dashboard-ticks.ts";
 import { formatDraftLine, formatHeadLine } from "./sign-off-lines.ts";
 
 /** The records each text lists. */
 const PATHS = ["docs/a.md", "docs/b.md"];
+
+/** The repo's page. */
+const REPO_URL = "https://github.com/o/r";
 
 /** One step of an issue's history, oldest first. */
 type Step = {
@@ -245,10 +248,7 @@ describe("findTicks", () => {
   });
 });
 
-describe("readTickAnchors", () => {
-  /** The repo's page. */
-  const REPO_URL = "https://github.com/o/r";
-
+describe("createTickReader's readAnchors", () => {
   /** The check jj made at step 1. */
   const TICK = { askedAt: timeOf(1), login: "jj", path: "docs/a.md" };
 
@@ -265,11 +265,10 @@ describe("readTickAnchors", () => {
     };
 
     // When - reading the lines at that check
-    const anchors = readTickAnchors({
+    const anchors = createTickReader({
       history: edited,
       repoUrl: REPO_URL,
-      tick: TICK,
-    });
+    }).readAnchors(TICK);
 
     // Then - each record's line, first shown when the issue opened
     expect([...(anchors?.keys() ?? [])]).toStrictEqual(PATHS);
@@ -295,11 +294,10 @@ describe("readTickAnchors", () => {
     };
 
     // When - reading the lines at that check
-    const anchors = readTickAnchors({
+    const anchors = createTickReader({
       history: later,
       repoUrl: REPO_URL,
-      tick: TICK,
-    });
+    }).readAnchors(TICK);
 
     // Then - the commit the person was shown
     expect(anchors?.get("docs/a.md")?.commit).toBe("c".repeat(40));
@@ -347,11 +345,10 @@ describe("readTickAnchors", () => {
   ])("reads nothing for $description", ({ steps, tick }) => {
     // When/Then - no such check
     expect(
-      readTickAnchors({
+      createTickReader({
         history: historyOf(steps ?? [{ checked: "a" }]),
         repoUrl: REPO_URL,
-        tick: { ...TICK, ...tick },
-      })
+      }).readAnchors({ ...TICK, ...tick })
     ).toBeUndefined();
   });
 
@@ -380,11 +377,9 @@ describe("readTickAnchors", () => {
   ])("still reads a check while $description", ({ steps }) => {
     // When/Then - its row
     expect(
-      readTickAnchors({
-        history: historyOf(steps),
-        repoUrl: REPO_URL,
-        tick: TICK,
-      })?.has(TICK.path)
+      createTickReader({ history: historyOf(steps), repoUrl: REPO_URL })
+        .readAnchors(TICK)
+        ?.has(TICK.path)
     ).toBe(true);
   });
 
@@ -423,7 +418,7 @@ describe("readTickAnchors", () => {
     expect(findTicks({ eventBody: undefined, history })).toHaveLength(1);
 
     expect(
-      readTickAnchors({ history, repoUrl: REPO_URL, tick: TICK })
+      createTickReader({ history, repoUrl: REPO_URL }).readAnchors(TICK)
     ).toBeUndefined();
   });
 
@@ -435,7 +430,7 @@ describe("readTickAnchors", () => {
 
     // When/Then - no lines to judge by
     expect(
-      readTickAnchors({
+      createTickReader({
         history: {
           ...read,
           body: strip(read.body),
@@ -445,8 +440,7 @@ describe("readTickAnchors", () => {
           })),
         },
         repoUrl: REPO_URL,
-        tick: TICK,
-      })
+      }).readAnchors(TICK)
     ).toBeUndefined();
   });
 
@@ -468,12 +462,127 @@ describe("readTickAnchors", () => {
     expect(findTicks({ eventBody: undefined, history: other })).toHaveLength(1);
 
     expect(
-      readTickAnchors({ history: other, repoUrl: REPO_URL, tick: TICK })
+      createTickReader({ history: other, repoUrl: REPO_URL }).readAnchors(TICK)
     ).toBeUndefined();
   });
+
+  test("reads one edit's lines once for every box it checked", () => {
+    // Given - both boxes checked in one edit
+    const reader = createTickReader({
+      history: historyOf([{ checked: "ab" }]),
+      repoUrl: REPO_URL,
+    });
+
+    // When - asking about each
+    const [first, second] = PATHS.map((path) =>
+      reader.readAnchors({ ...TICK, path })
+    );
+
+    // Then - the same lines, not read again
+    expect(first?.size).toBe(PATHS.length);
+    expect(second).toBe(first);
+  });
+
+  test("reads each person's check by the text they had", () => {
+    // Given - jj's check, the bot's text naming another commit, then ann's
+    const read = historyOf([
+      { checked: "a" },
+      { checked: "a", editor: "github-actions" },
+      { checked: "ab", editor: "ann" },
+    ]);
+    const reader = createTickReader({
+      history: {
+        ...read,
+        revisions: read.revisions.map((revision, index) => ({
+          ...revision,
+          body:
+            index < 2
+              ? revision.body?.replaceAll("c".repeat(40), "d".repeat(40))
+              : revision.body,
+        })),
+      },
+      repoUrl: REPO_URL,
+    });
+
+    // When - asking about both, the later first
+    const later = reader.readAnchors({
+      askedAt: timeOf(3),
+      login: "ann",
+      path: "docs/b.md",
+    });
+    const earlier = reader.readAnchors(TICK);
+
+    // Then - each has its own text's commit
+    expect(later?.get("docs/b.md")?.commit).toBe("d".repeat(40));
+    expect(earlier?.get("docs/a.md")?.commit).toBe("c".repeat(40));
+  });
+
+  test.each<{
+    /** The text saved in the check's second, after it. @example "…" */
+    body: string;
+
+    /** The table row's name. @example "someone's edit" */
+    description: string;
+
+    /** Who saved it. @example "eve" */
+    editor: string;
+
+    /** The commit read, if any. @example "cccc…" */
+    expected: string | undefined;
+  }>([
+    {
+      body: `${textOf("a")}\n${DASHBOARD_MARKER}`,
+      description: "past someone's edit that lost the issue its trust",
+      editor: "eve",
+      expected: "c".repeat(40),
+    },
+    {
+      body: "gone",
+      description: "past the bot's text with no rows",
+      editor: "github-actions",
+      expected: "c".repeat(40),
+    },
+    {
+      body: textOf("a").replaceAll("c".repeat(40), "d".repeat(40)),
+      description: "the bot's newer text that keeps the box checked",
+      editor: "github-actions",
+      expected: "d".repeat(40),
+    },
+    {
+      body: textOf("a").replace(/<!-- okf-head.*\n/u, ""),
+      description: "nothing when the bot's newer text has no head line",
+      editor: "github-actions",
+      expected: undefined,
+    },
+  ])(
+    "reads $description, saved in the same second",
+    ({ body, editor, expected }) => {
+      // Given - a check, and another save GitHub dates the same
+      const read = historyOf([{ checked: "a" }]);
+      const reader = createTickReader({
+        history: {
+          ...read,
+          body,
+          revisions: [
+            {
+              body,
+              editedAt: TICK.askedAt,
+              editor,
+              isPerson: editor !== "github-actions",
+            },
+            ...read.revisions,
+          ],
+        },
+        repoUrl: REPO_URL,
+      });
+
+      // When/Then - the newest text of that second that holds the check
+      expect(reader.readAnchors(TICK)?.get(TICK.path)?.commit).toBe(expected);
+    }
+  );
 });
 
-describe("isListedIn", () => {
+describe("createTickReader's isListed", () => {
   test.each<{
     /** The table row's name. @example "never listed it" */
     description: string;
@@ -517,6 +626,10 @@ describe("isListedIn", () => {
     },
   ])("says $expected for an issue that $description", ({ expected, read }) => {
     // When/Then - whether it had a box there
-    expect(isListedIn({ history: read, path: "docs/a.md" })).toBe(expected);
+    expect(
+      createTickReader({ history: read, repoUrl: REPO_URL }).isListed(
+        "docs/a.md"
+      )
+    ).toBe(expected);
   });
 });
