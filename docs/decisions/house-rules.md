@@ -71,7 +71,7 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T07:55:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
@@ -84,6 +84,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-17T06:40:08Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:22:01Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
+  - { by: "human:jjloneman", at: "2026-12-19T08:01:50Z" }
 ---
 
 # Which house rules okf check runs, and how a repo turns them on
