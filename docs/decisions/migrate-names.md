@@ -107,7 +107,7 @@ As of 2026-12-18, from `src/migrate-names.ts`[^migrate-names], `src/migrate-name
   - **Rejected:** reading the old form everywhere an actor is compared, the writers included: a renewal would then renew an old-form event in place, keeping the old `by`.
   - **Rejected:** a wider parser for the pairing than for the move. One parser means the pairing reads exactly what the command moves.
 - The rules that read one copy, such as `T002`, `T005` and `okf status`, and the writers, `okf verify`'s renewal and `--revoke`, still compare the actor as written.
-- **`okf verify` doesn't ask for a display name while `verifiedBy` or `--by` is in the old form**[^config], since the answer would sit beside the old actor and leave its events unmoved (see [How okf verify asks for a missing display name](display-name-question.md)).
+- **`okf verify` doesn't ask for a display name while `verifiedBy` is in the old form**[^config], since the answer would sit beside the old actor and leave its events unmoved (see [How okf verify asks for a missing display name](display-name-question.md)).
 
 ## Why
 
@@ -119,7 +119,8 @@ As of 2026-12-18, from `src/migrate-names.ts`[^migrate-names], `src/migrate-name
 
 - A repo with no old-form actors sees nothing change: `readPlainActor` returns a plain actor composed, as the pairing already compared it.
 - An old-form actor in `generated.by` or `sources[].author` isn't moved, as [#504] leaves them out too.
-- **Known limitation:** `okf config` and `--by` still accept an actor in the old form.
+- **As of [#521], a signer's actor typed in the old form is refused**, through the same parser, so the form doesn't come back once moved: `okf verify --by`, `okf init --by`, and `okf config verifiedBy set`, `signers add` and `displayNames set` (see [Which actors can sign a record](actor.md)).
+  - One already in the config still signs until this command moves it, and `okf verify --revoke`, `okf status`, `okf diff` and `okf config displayNames remove` still take one, so a signer can revoke, list or remove what this command leaves.
 
 ## Links
 
@@ -127,6 +128,7 @@ As of 2026-12-18, from `src/migrate-names.ts`[^migrate-names], `src/migrate-name
 - [#504], which added `x-okf-display-name` and `displayNames`
 - [#506], whose writer adds each name to `displayNames`
 - [#507], `okf verify`'s question for a missing display name
+- [#521], which refuses a signer's actor typed in the old form
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [What a re-verification shows as changed](sign-off-diff.md)
 
@@ -158,3 +160,4 @@ As of 2026-12-18, from `src/migrate-names.ts`[^migrate-names], `src/migrate-name
 [#506]: https://github.com/jjloneman/okf-tools/issues/506
 [#507]: https://github.com/jjloneman/okf-tools/issues/507
 [#508]: https://github.com/jjloneman/okf-tools/issues/508
+[#521]: https://github.com/jjloneman/okf-tools/issues/521

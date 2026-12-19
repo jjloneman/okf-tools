@@ -270,6 +270,7 @@ okf config rules set tags-sorted warn
 - **`okf config displayNames set <name>` gives an actor its display name**, and `set --none` records `null`, for an actor shown by username only; `remove` takes its entry out.
   - The actor is `okf.verifiedBy` unless `--actor` names another.
   - The name and the actor are checked as `okf verify` checks them, and written composed (NFC); an entry whose key composes to the same actor is replaced where it is.
+  - `set` refuses an actor with a name written into it, such as `human:ana-lima (Ana Lima)`, as `verifiedBy set` and `signers add` do; `remove` takes one, to take out a key `okf migrate-names` left (see [Moving signers' names](#️-moving-signers-names)).
   - It refuses to edit a config `okf verify` would refuse, saying to fix it by hand first.
   - It writes the file that holds the config and commits nothing. In `okf.config.json` it rewrites only `displayNames`, keeping every comment outside it; in `package.json` it rewrites the whole `okf` key, one key per line, as `okf init` does, so a nested value on one line is spread over several.
   - Setting a name an actor already has, or removing one it lacks, writes nothing and exits `0`.
@@ -468,7 +469,7 @@ pnpm okf:verify
   - The answer is saved to `okf.displayNames` and committed with the records, in the same commit.
   - When the config file has other uncommitted changes, the answer signs these records but isn't saved: it prints the `okf config displayNames set` command that saves it.
   - When the config can't be saved into, such as one git won't stage or a `package.json` that's a symlink, it doesn't ask, and says why.
-  - When your actor still has a name written into it, such as `human:ana-lima (Ana Lima)`, it doesn't ask: run `okf migrate-names` first (see [Moving signers' names](#️-moving-signers-names)).
+  - When `okf.verifiedBy` still has a name written into it, such as `human:ana-lima (Ana Lima)`, it doesn't ask: run `okf migrate-names` first (see [Moving signers' names](#️-moving-signers-names)).
   - When a hook rejects the commit, the config keeps the answer on disk, uncommitted: commit it with the records, since a re-run doesn't ask again.
   - A sign-off from GitHub reads `okf.displayNames` from the default branch, so it shows the name once the branch merges.
 - **It needs a terminal on both stdin and stdout**, and refuses to start without one.
@@ -1059,6 +1060,10 @@ pnpm okf migrate-names --write
 - **A sign-off from GitHub reads `signers` from the default branch**, so it uses the old actors until the move merges.
 - **`--write` writes the config and the records in one go**, restoring them all if one fails, and commits nothing.
 - **A second run finds nothing to move** and exits `0`.
+- **A signer's actor typed with a name is refused**, so the old form doesn't come back: `okf verify --by`, `okf init --by`, and `okf config verifiedBy set`, `signers add` and `displayNames set` exit `1`, naming the plain actor and, outside `displayNames set`, the `okf config displayNames set` command that saves the name.
+  - One already in the config still signs, until this command moves it.
+  - `okf verify --revoke --by`, `okf status --by`, `okf diff --by` and `okf config displayNames remove` still take one, since they write no actor, so you can revoke, list or remove what this command left.
+  - Only the exact form is refused; a near miss, such as two spaces before the name, isn't, and `okf check --strict` fails it as `W103` in a record.
 
 | Flag           | Does                                                |
 | -------------- | --------------------------------------------------- |
