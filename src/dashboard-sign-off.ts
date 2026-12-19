@@ -213,12 +213,13 @@ export async function runDashboardSignOff(params: {
     return failJudging(`Couldn't read ${defaultBranch}: ${head.reason}`);
   }
 
+  const repoUrl = readRepoUrl(env);
   const judged = await judgeSignOffs({
     client,
     defaultBranch,
     head: head.value,
     histories,
-    repoUrl: readRepoUrl(env),
+    repoUrl,
     ticks,
     waiting: listWaiting(state.value),
   });
@@ -238,6 +239,7 @@ export async function runDashboardSignOff(params: {
     client: standing,
     ...signed,
     head: head.value,
+    repoUrl,
     signOffs,
     state: state.value,
   });
@@ -248,7 +250,11 @@ export async function runDashboardSignOff(params: {
     );
   }
 
-  for (const body of wordEach(judged.value)) {
+  for (const body of wordEach({
+    commit: head.value,
+    judged: judged.value,
+    repoUrl,
+  })) {
     await comment(body);
   }
 
@@ -412,8 +418,22 @@ async function readState(params: {
 }
 
 /** Word one comment for each person something was refused or taken off for. */
-function wordEach(judged: Judged): string[] {
-  const { dropped, refused } = judged;
+function wordEach(params: {
+  /**
+   * The commit the records were read at, which each link is to.
+   *
+   * @example "4c2a"
+   */
+  commit: string;
+
+  /** What was judged. @example `{ dropped: [], refused: [], … }` */
+  judged: Judged;
+
+  /** The repo's page. @example "https://github.com/jjloneman/okf-tools" */
+  repoUrl: string;
+}): string[] {
+  const { commit, judged, repoUrl } = params;
+  const { dropped, filesAtHead, refused } = judged;
   const isBy =
     (login: string) =>
     (refusal: OwnRefusal): boolean =>
@@ -422,9 +442,12 @@ function wordEach(judged: Judged): string[] {
   return [...new Set([...refused, ...dropped].map(({ login }) => login))].map(
     (login) =>
       wordRefusals({
+        commit,
         dropped: dropped.filter(isBy(login)),
+        files: filesAtHead,
         login,
         refused: refused.filter(isBy(login)),
+        repoUrl,
       })
   );
 }

@@ -60,6 +60,13 @@ describe("runDashboardSignOff", () => {
     expect(GITHUB.readSigned(OTHER)).toContain('by: "human:ann"');
     expect(GITHUB.readSigned(RECORD)).toContain('by: "human:jjloneman"');
 
+    // Then - its text links each record under its signer, at main's commit
+    const main = repo.git("rev-parse", "main").trim();
+
+    expect(GITHUB.pulls[0]?.body).toContain(
+      `Verified by \`ann\`:\n\n1. [\`${OTHER}\`](https://github.com/o/r/blob/${main}/${OTHER})`
+    );
+
     expect(
       repo.git("rev-list", "--count", "main..okf-sign-off/dashboard").trim()
     ).toBe("1");

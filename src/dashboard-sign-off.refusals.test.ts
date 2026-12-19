@@ -414,6 +414,10 @@ describe("runDashboardSignOff on text that changed since", () => {
       "changed after the dashboard listed it"
     );
 
+    expect(GITHUB.issues.comments[0]?.body).toContain(
+      `Not verified:\n\n1. [\`${RECORD}\`](https://github.com/o/r/blob/${repo.git("rev-parse", "main").trim()}/${RECORD}) changed`
+    );
+
     expect(GITHUB.issue().body).not.toContain("- [x]");
   });
 
@@ -466,6 +470,22 @@ describe("runDashboardSignOff on text that changed since", () => {
     expect(GITHUB.readSigned(OTHER)).toContain("verified");
     expect(GITHUB.issues.comments[0]?.body).toContain("Taken off");
     expect(GITHUB.pulls[0]?.title).toContain("verify 1 decision record");
+  });
+
+  test("names a waiting record deleted since without a link, which would open nothing", async () => {
+    // Given - two records waiting
+    GITHUB.tick({});
+    expect(await GITHUB.round(GITHUB.tick({ path: OTHER }))).toBe(0);
+
+    // When - a push deletes one
+    repo.git("rm", "--quiet", RECORD);
+    repo.commitAll("delete a record");
+    expect(await GITHUB.round()).toBe(0);
+
+    // Then - it's taken off, named as code alone
+    expect(GITHUB.issues.comments[0]?.body).toContain(
+      `still listed:\n\n1. \`${RECORD}\` changed`
+    );
   });
 
   test("closes the pull request when its one record's cited file changes", async () => {
