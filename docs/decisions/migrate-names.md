@@ -48,8 +48,8 @@ sources:
   - id: uncommitted-sign-offs
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, a sign-off on disk HEAD lacks
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:35:26Z" }
 verified: { by: "human:jjloneman", at: "2026-12-18T21:22:18Z" }
 ---
 
