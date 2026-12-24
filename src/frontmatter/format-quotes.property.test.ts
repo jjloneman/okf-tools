@@ -151,12 +151,14 @@ describe("quoteRecord, over generated values", () => {
           expect(result.refusals).toStrictEqual([]);
           expect(readCore(result.text)).toStrictEqual(expected);
 
+          const quoted = splitFrontmatter(result.text)?.text ?? "";
+
           expect(
             findUnquoted({
-              map: parseFrontmatter(splitFrontmatter(result.text)?.text ?? "")
-                .contents,
+              map: parseFrontmatter(quoted).contents,
               shouldQuoteText: true,
               shouldQuoteTrust: true,
+              text: quoted,
             })
           ).toStrictEqual([]);
 

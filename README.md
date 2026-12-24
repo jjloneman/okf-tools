@@ -1767,7 +1767,7 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 | H012 | `key-order`               | `order`, the keys to put first; required | A top-level key out of that order; keys it doesn't list belong after it, as they were.                         |
 | H013 | `sources-sorted`          |                                          | A `sources` entry whose `id` sorts before the one above it, at the first out of place.                         |
 | H014 | `issue-links`             | `url`, the issues' URL; required         | An issue cited as `#N` in a record's body, outside code, HTML comments and tags, that no link there points to. |
-| H015 | `text-quoted`             |                                          | A top-level `title` or `description` written unquoted.                                                         |
+| H015 | `text-quoted`             |                                          | A top-level `title` or `description` written unquoted, or one there or in a source that a ` #` cuts short.     |
 | H016 | `trust-quoted`            |                                          | A `by` or `at` written unquoted, in `generated` or a `verified` event.                                         |
 | H017 | `link-definitions-sorted` |                                          | The link definitions ending a record's body, such as `[#12]: <url>`, out of order by label.                    |
 | H018 | `unsigned-not-draft`      |                                          | A record no current sign-off covers, whose `status` isn't `draft` or `deprecated`.                             |
@@ -1788,6 +1788,8 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
 - **`text-quoted` and `trust-quoted` ask for quotes, of either kind,** since an unquoted value can read as something else (§4):
   - `1.0` and `true` read as a number and a boolean under YAML 1.2, and `null`, `~` or nothing as no value at all (§11.2);
   - a `: ` or ` #` inside a value breaks it, or cuts it short.
+  - `text-quoted` says when a ` #` cuts a `title` or `description` short, in a record or in its `sources`: YAML reads `title: Fix issue #12 in the parser` as "Fix issue", and the rest as a comment.
+    - Quote the whole text by hand, or only the value if the rest is a comment.
   - A block scalar, `>-` or `|`, reads as written, and so does a null or empty value, so neither is reported.
 - **`link-definitions-sorted` reads only the run of definitions that ends the body**: each on one line, unindented, with nothing but blank lines between them.
   - Labels sort as Markdown matches them, ignoring case, with a run of digits by its value, so `[#9]` comes before `[#10]`, and the rest by code unit, with no locale.
@@ -1852,6 +1854,7 @@ pnpm okf format --changed
 - **It refuses what it can't fix without changing a meaning**, and keeps the finding:
   - a value that would read as something else quoted, such as `title: 1.0`, which you quote by hand if text was meant;
   - a value carrying an anchor or a tag;
+  - a `title` or `description` that a ` #` cuts short, since okf can't tell a comment from text you meant to keep;
   - a label defined twice at the end of the body, or a sort that would move one definition's title past another's, since a title counts as text, so moving it would need a new sign-off.
 - **It moves text as written**, with no YAML round-trip.
   - So a fixed record's diff shows only the fix.

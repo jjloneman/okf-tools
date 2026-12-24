@@ -538,6 +538,26 @@ describe("runCheck --fix", () => {
     );
   });
 
+  test("leaves a title a hash cuts short byte for byte, and reports it", () => {
+    // Given - an unquoted title holding an issue number
+    const text = record(["type: Decision", "title: Fix issue #12 in it"]);
+    repo.write("kb/index.md", ROOT_INDEX);
+    repo.write("kb/a.md", text);
+
+    // When - checking with --fix
+    const code = check({ houseRules: FORMATTING, isFix: true });
+
+    // Then - the file as it was, the title named, the finding kept
+    expect(code).toBe(EXIT_CODES.failure);
+    expect(repo.read("kb/a.md")).toBe(text);
+
+    expect(errors).toStrictEqual([
+      "Not fixed: kb/a.md: a ` #` cuts `title: Fix issue` short, since YAML reads what follows as a comment; quote the whole text by hand, or only the value if the rest is a comment",
+    ]);
+
+    expect(infos.at(-1)).toContain("1 error");
+  });
+
   test.skipIf(isRoot)("fails, writing nothing, when a write fails", () => {
     // Given - two records to fix, the second read-only
     repo.write("kb/index.md", ROOT_INDEX);

@@ -480,9 +480,18 @@ function checkQuoted(
   }
 
   return withConcept(file, () =>
-    findUnquoted({ ...params, map: frontmatter.map }).map(({ key, node }) => ({
+    findUnquoted({
+      ...params,
+      map: frontmatter.map,
+
+      // The nodes' positions count from here, and the closing fence ends any
+      // search past the last value.
+      text: file.text.slice(frontmatter.start),
+    }).map(({ isCutShort, key, node }) => ({
       line: readNodeLine({ file, node }),
-      message: `\`${key}\` is written unquoted; quote it, such as \`${key}: "…"\`, so it always reads as the text written (§4)`,
+      message: isCutShort
+        ? `a \` #\` cuts \`${key}\` short, since YAML reads what follows as a comment; quote the whole text by hand, such as \`${key}: "…"\`, or only the value if the rest is a comment (§4)`
+        : `\`${key}\` is written unquoted; quote it, such as \`${key}: "…"\`, so it always reads as the text written (§4)`,
     }))
   );
 }

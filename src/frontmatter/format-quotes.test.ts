@@ -23,10 +23,12 @@ function listUnquoted(
   } & typeof BOTH
 ): string[] {
   const { lines, ...targets } = params;
+  const text = lines.join("\n");
 
   return findUnquoted({
     ...targets,
-    map: parseFrontmatter(lines.join("\n")).contents,
+    map: parseFrontmatter(text).contents,
+    text,
   }).map(({ key, node }) => `${key}: ${String(node.value)}`);
 }
 
@@ -103,6 +105,20 @@ describe("findUnquoted", () => {
       expected: [],
       lines: ["generated: claude-code/1.0"],
     },
+    {
+      description: "no source's title or description that nothing cuts short",
+      expected: [],
+      lines: [
+        "sources:",
+        "  - title: A",
+        "    # a comment on the next key",
+        "    description: B#1",
+        "  - { title: C, # a comment after the comma",
+        "      id: c }",
+        '  - title: "D" # a comment after a quoted value',
+        "  - not a source",
+      ],
+    },
   ])("finds $description", ({ expected, lines }) => {
     // When/Then - the keys and values written unquoted, in file order
     expect(listUnquoted({ ...BOTH, lines })).toStrictEqual(expected);
@@ -131,7 +147,9 @@ describe("findUnquoted", () => {
     // Given/When/Then - a list at the top, then no frontmatter
     expect(listUnquoted({ ...BOTH, lines: ["- title: A"] })).toStrictEqual([]);
 
-    expect(findUnquoted({ ...BOTH, map: undefined })).toStrictEqual([]);
+    expect(findUnquoted({ ...BOTH, map: undefined, text: "" })).toStrictEqual(
+      []
+    );
   });
 });
 
@@ -140,9 +158,10 @@ describe("quoteRecord", () => {
     // Given - plain text and stamps, a comment, and the body
     const text = head([
       "type: Decision",
-      "title: A plain title # kept",
+      "title: A plain title",
+      "# kept",
       "description: Why it's so.",
-      "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z }",
+      "generated: { by: claude-code/1.0, at: 2026-10-01T15:00:00Z } # kept",
       "verified:",
       "  - by: human:a",
       "    at: 2026-10-02T00:00:00Z",
@@ -156,13 +175,97 @@ describe("quoteRecord", () => {
       refusals: [],
       text: head([
         "type: Decision",
-        'title: "A plain title" # kept',
+        'title: "A plain title"',
+        "# kept",
         `description: "Why it's so."`,
-        'generated: { by: "claude-code/1.0", at: "2026-10-01T15:00:00Z" }',
+        'generated: { by: "claude-code/1.0", at: "2026-10-01T15:00:00Z" } # kept',
         "verified:",
         '  - by: "human:a"',
         '    at: "2026-10-02T00:00:00Z"',
       ]),
+    });
+  });
+
+  test.each([
+    {
+      cut: "title: Fix issue",
+      description: "on its line",
+      lines: ["title: Fix issue #12 in the parser"],
+    },
+    {
+      cut: "description: a long wrapped",
+      description: "on a wrapped line",
+      lines: ["description: a long", "  wrapped #12 tail"],
+    },
+    {
+      cut: "title: a long",
+      description: "starting a wrapped line",
+      lines: ["title: a long", "  #12 tail"],
+    },
+    {
+      cut: "title: a long",
+      description: "after a blank line",
+      lines: ["title: a long", "", "  #12 tail"],
+    },
+    {
+      cut: "title: a long",
+      description: "on a line indented with a tab",
+      lines: ["title: a long", "\t#12 tail"],
+    },
+    {
+      cut: "title: the parser",
+      description: "before the wrapped text",
+      lines: ["title: #12 fix", "  the parser"],
+    },
+    {
+      cut: "title: A",
+      description: "on a line ending in CRLF",
+      lines: ["title: A #12\r", "type: Decision\r"],
+    },
+    {
+      cut: "title: A",
+      description: "after an anchored value",
+      lines: ["title: &t A #12"],
+    },
+    {
+      cut: "title: A",
+      description: "in a block source",
+      lines: ["sources:", "  - title: A #12", "    id: b"],
+    },
+    {
+      cut: "description: A",
+      description: "in a flow source",
+      lines: ["sources:", "  - { description: A #12, id: b", "    }"],
+    },
+    {
+      cut: "title: A",
+      description: "in a bare source, indented with a tab",
+      lines: ["sources:", "  title: A", "    \t#12"],
+    },
+  ])("leaves text a hash cuts short $description", ({ cut, lines }) => {
+    // Given - the text, and a plain stamp
+    const text = head([...lines, "generated: { by: a/1 }"]);
+
+    // When - quoting it
+    const quoted = quoteRecord({ ...BOTH, text });
+
+    // Then - the text refused and left byte for byte, the stamp quoted
+    expect(quoted).toStrictEqual({
+      refusals: [
+        `a \` #\` cuts \`${cut}\` short, since YAML reads what follows as a comment; quote the whole text by hand, or only the value if the rest is a comment`,
+      ],
+      text: head([...lines, 'generated: { by: "a/1" }']),
+    });
+  });
+
+  test("keeps a comment after a stamp, which isn't text", () => {
+    // Given - a plain stamp with a comment
+    const text = head(["generated:", "  by: a/1 # kept"]);
+
+    // When/Then - quoted, the comment kept
+    expect(quoteRecord({ ...BOTH, text })).toStrictEqual({
+      refusals: [],
+      text: head(["generated:", '  by: "a/1" # kept']),
     });
   });
 
