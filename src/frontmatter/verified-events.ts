@@ -1,6 +1,6 @@
 /*
  * Reads one version's `verified` events, and writes an added one's fields,
- * for `merge-verified.ts`.
+ * for `merge-verified.ts`, and names an event, for `signed-stamps.ts` too.
  *
  * - An event is read as its fields, each key's text or null, and its
  *   identity: its `by`, normalized, and its `at` as an instant.
@@ -92,6 +92,26 @@ export type Side = {
    */
   field: string | undefined;
 };
+
+/**
+ * Name an event by who and when, the same for the same event on every side:
+ * its `by`, normalized, and its `at` as an instant, or as written when it
+ * can't be read.
+ */
+export function identifyEvent(params: {
+  /** Its `at`, if it has one. @example "2026-10-02T00:00:00Z" */
+  at: null | string;
+
+  /** Its `by`, if it has one. @example "human:a" */
+  by: null | string;
+}): string {
+  const { at, by } = params;
+
+  return JSON.stringify([
+    by === null ? null : normalizeActor(by),
+    readMillis(at) ?? at,
+  ]);
+}
 
 /**
  * Read a frontmatter's `verified` events, none when it's absent or null, or
@@ -255,17 +275,19 @@ function readEvent(node: unknown): Event | undefined {
     fields.find(([name]) => name === key)?.[1] ?? null;
   const by = read(ENTRY_KEYS.by);
   const at = read(ENTRY_KEYS.at);
-  const time = at === null ? undefined : readTime(at);
-  const millis = time?.isValid === true ? time.toMillis() : undefined;
 
   return {
     fields,
-    identity: JSON.stringify([
-      by === null ? null : normalizeActor(by),
-      millis ?? at,
-    ]),
-    millis,
+    identity: identifyEvent({ at, by }),
+    millis: readMillis(at),
   };
+}
+
+/** Read an `at` in milliseconds, or nothing when it can't be read. */
+function readMillis(at: null | string): number | undefined {
+  const time = at === null ? undefined : readTime(at);
+
+  return time?.isValid === true ? time.toMillis() : undefined;
 }
 
 /** Find the top-level `verified` pair, if the frontmatter has one. */
