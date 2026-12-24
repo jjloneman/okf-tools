@@ -71,8 +71,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T07:55:06Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T22:53:09Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
   - { by: "human:jjloneman", at: "2026-12-14T18:15:50Z" }
@@ -123,7 +123,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
   - index: `index-entry-missing`, `index-entry-stale` and `index-entry-order`;
   - sources: `source-uncited`, a `sources` entry no footnote cites, and `sources-sorted`, the first entry whose `id` sorts before the one above it, from #150;
   - links: `wikilink`, a `[[wikilink]]`, which §6.1 says isn't a link[^okf-spec], and `issue-links` with its `url`, an issue cited as `#N` that no link points to, from #168, and `link-definitions-sorted`, from [#401];
-  - quoting: `text-quoted`, an unquoted top-level `title` or `description`, and `trust-quoted`, an unquoted `by` or `at` in `generated` or a `verified` event, from [#401];
+  - quoting: `text-quoted`, an unquoted top-level `title` or `description`, or one there or in a `sources` entry that a ` #` cuts short, and `trust-quoted`, an unquoted `by` or `at` in `generated` or a `verified` event, from [#401];
   - sign-offs: `unsigned-not-draft`, a record no current sign-off covers whose `status` isn't `draft` or `deprecated`, from [#491].
 - **`unsigned-not-draft` judges a record as `okf status` does, once for each signer**, as of 2026-12-16 ([#491]), from `src/unsigned-record.ts`[^unsigned-record]. Nothing else fails such a record: the sign-off comment and the `⏳ OKF drafts` status read drafts alone, so a signed-off record edited, re-stamped and left `stable` merged with no current sign-off and no mention.
   - It fails a record that's `stable`, has no `status`, which OKF reads as `stable` (§5.4)[^okf-spec], or has one OKF doesn't define, when it changed since its sign-off, was never signed off by a signer the config names, or has a `generated.at` or a sign-off dated ahead of the clock, or a sign-off whose time can't be read.
@@ -139,6 +139,10 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - **`text-quoted` and `trust-quoted` ask for quotes of either kind**, as of 2026-12-14 ([#401]), from `src/frontmatter/format-quotes.ts`[^format-quotes]:
   - §4 says producers "SHOULD quote values that look like numbers or booleans"[^okf-spec]; read by the YAML 1.2 core schema ([#382]), an unquoted `1.0` or `true` is one, and an unquoted `null`, `~` or nothing is no value at all (§11.2), while a `: ` or ` #` inside a value breaks it. A quoted value always reads as written.
   - A plain scalar is unquoted; a block scalar and either quote style read as written, and a null or empty value reads as absent, so none is reported.
+  - **`text-quoted` reports a `title` or `description` a ` #` cuts short with a message of its own**, as of 2026-12-24 ([#550]), since YAML reads `Fix issue #12 in the parser` as "Fix issue", and the rest as a comment. It says to quote the whole text by hand, or only the value if the rest is a comment.
+    - The ` #` may be on the value's line, start an indented line below it, or stand before text wrapped onto the next line. A comment at the key's own column, or after a flow mapping's comma, cuts nothing.
+    - It covers a `sources` entry's `title` and `description` too, but only when one is cut short: an unquoted source title that reads whole isn't reported.
+    - A value that's only a comment, as in `title: #12`, reads as absent, so it isn't reported here.
   - The fix writes double quotes, or single ones when the text holds a `"` and nothing else needs an escape, the quotes Prettier 3's YAML printer leaves as they are, read from its source on 2026-12-14; every value okf-tools writes quoted goes through the same writer.
   - **Rejected:** requiring double quotes always, as [#401] first said. Prettier rewrites `"A \"word\""` as `'A "word"'`, tried, so a hook running both would flip it forever.
   - **Rejected:** requiring exactly the form Prettier's defaults leave. `okf verify` and `okf touch` would have to write it too, and a repo with Prettier's `singleQuote: true` would fight it forever, tried.
@@ -228,6 +232,7 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 - [#491] — `unsigned-not-draft`, and the `recommended` preset turning it on.
 - [#499] — the `recommended-tags` preset, and this repo's three tag rules.
 - [#500] — this repo's switch to the preset, once 0.9.0 had it.
+- [#550] — text a ` #` cuts short, reported and never quoted by the fix.
 
 [^okf-spec]: The OKF v0.3 text okf-tools follows.
 
@@ -293,3 +298,4 @@ As of 2026-11-26, from `src/house-rules.ts`[^house-rules] (since [#221], with re
 [#491]: https://github.com/jjloneman/okf-tools/issues/491
 [#499]: https://github.com/jjloneman/okf-tools/issues/499
 [#500]: https://github.com/jjloneman/okf-tools/issues/500
+[#550]: https://github.com/jjloneman/okf-tools/issues/550
