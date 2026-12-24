@@ -1,18 +1,13 @@
-import path from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { useCli } from "#test/cli";
+import { turnOnDriver, useMergeDriver } from "#test/merge-driver";
 import { MOVE_FROM } from "#test/records";
-import { OKF_BIN } from "#test/repo";
 
 import { EXIT_CODES } from "./exit-codes.ts";
 import { readStubTarget } from "./mv-stub.ts";
 
-/** One bundle, whose records the driver merges. */
-const CONFIG = JSON.stringify({ okf: { bundles: ["docs/decisions"] } });
-
 /** The current test's scratch repo, the lines each run prints, and `okf`. */
-const { errors, repo, runOkf } = useCli(CONFIG);
+const { errors, merge, repo, runOkf } = useMergeDriver();
 
 /** The body every fabricated record here starts with. */
 const BODY = "\n# A\n\nFirst.\n\nLast.\n";
@@ -22,37 +17,6 @@ const BASE = signed({});
 
 /** The record's stub, as `okf mv --stub` writes one. */
 const STUB = stub("/c.md");
-
-/**
- * Run the driver on three versions, as git passes them.
- *
- * @returns its exit code.
- */
-function merge(params: {
-  /** The common ancestor's text. @example `BASE` */
-  base: string;
-
-  /** The current side's text. @example `STUB` */
-  ours: string;
-
-  /** The other side's text. @example `BASE` */
-  theirs: string;
-}): Promise<number> {
-  const { base, ours, theirs } = params;
-
-  repo.write("base", base);
-  repo.write("ours", ours);
-  repo.write("theirs", theirs);
-
-  return runOkf({
-    args: [
-      "merge-driver",
-      "--",
-      ...["base", "ours", "theirs"].map((name) => path.join(repo.root, name)),
-      MOVE_FROM,
-    ],
-  });
-}
 
 /** A fabricated record, signed off by each signer in turn. */
 function signed(params: {
@@ -215,13 +179,7 @@ describe("okf merge-driver with a stub on one side", () => {
 
 describe("git merge past okf mv --stub", () => {
   beforeEach(() => {
-    repo.git(
-      "config",
-      "merge.okf.driver",
-      `node ${JSON.stringify(OKF_BIN)} merge-driver --marker-size=%L --base-label=%S --ours-label=%X --theirs-label=%Y -- %O %A %B %P`
-    );
-
-    repo.write(".gitattributes", "docs/decisions/*.md merge=okf\n");
+    turnOnDriver(repo);
     repo.write("docs/decisions/index.md", '---\nokf_version: "0.3"\n---\n');
     repo.write(MOVE_FROM, BASE);
     repo.commitAll("add the record");
