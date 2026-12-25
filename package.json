@@ -150,7 +150,7 @@
     "okf:check": "node src/okf-bin.ts check --strict",
     "okf:index": "node src/okf-bin.ts index",
     "okf:verify": "node src/bin.ts",
-    "prepare": "git config core.hooksPath .githooks || true; node src/okf-bin.ts init --git-config-only || true",
+    "prepare": "git config core.hooksPath .githooks || true; git config extensions.worktreeConfig true && git config --worktree core.hooksPath .githooks || true; node src/okf-bin.ts init --git-config-only || true",
     "prune-branches": "git fetch --prune && git-removed-branches",
     "prune-branches:force": "git fetch --prune && git-removed-branches --force --prune",
     "schema": "node --input-type=module -e \"import('./src/config-schema.ts').then((schema) => process.stdout.write(schema.formatConfigSchema()))\" > schema.json",
