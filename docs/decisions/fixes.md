@@ -38,7 +38,7 @@ sources:
   - id: link-definitions
     resource: ../../src/link-definitions.ts
     title: src/link-definitions.ts, the link-definitions-sorted rule and its fix
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T22:53:09Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
@@ -46,6 +46,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T18:59:11Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:56Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T01:38:00Z" }
 ---
 
 # What okf check --fix fixes, and how it writes

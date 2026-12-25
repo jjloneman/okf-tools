@@ -26,7 +26,7 @@ sources:
     title: src/tag-rules.ts, how an agent chooses a record's tags
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-17T06:22:18Z" }
-verified: { by: "human:jjloneman", at: "2026-12-18T21:22:54Z" }
+verified: { by: "human:jjloneman", at: "2026-12-25T01:38:00Z" }
 ---
 
 # How many tags a record should have
