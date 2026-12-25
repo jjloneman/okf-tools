@@ -39,13 +39,14 @@ sources:
     resource: ../../src/link-definitions.ts
     title: src/link-definitions.ts, the link-definitions-sorted rule and its fix
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T17:37:57Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T22:53:09Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
   - { by: "human:jjloneman", at: "2026-12-14T20:03:29Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T18:59:11Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:56Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T01:38:00Z" }
 ---
 
 # What okf check --fix fixes, and how it writes
@@ -90,6 +91,9 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
   - `text-quoted`, `H015`, and `trust-quoted`, `H016`, quote an unquoted `title` or `description`, and an unquoted `by` or `at` in `generated` or a `verified` event, as of 2026-12-14, from `src/frontmatter/format-quotes.ts`[^frontmatter-format-quotes] ([#401]).
     - It runs after the other frontmatter fixes, one value at a time, so a value it refuses never holds back another fix, and each is checked alone to mean the same by the YAML 1.2 core schema and as text.
     - It refuses a value carrying an anchor or a tag, and one that would read as something else quoted, such as `title: 1.0` or `description: true`, which the core schema reads as a number or a boolean; the finding says to quote it by hand if text was meant, as §4 asks.
+    - It refuses a `title` or `description` that a ` #` cuts short, in the record or in a `sources` entry, and leaves its line byte for byte, as of 2026-12-24 ([#550]), since it can't tell a comment from text the writer meant to keep. Until then it quoted the short value, which made the loss look intended.
+      - **Rejected:** quoting the whole line, comment included. It would turn a real comment into part of the title.
+      - `trust-quoted` still quotes a `by` or `at` with a comment after it, and keeps the comment.
     - It writes double quotes, or single ones when the text holds a `"` and nothing else needs an escape, as Prettier's YAML printer leaves them (see [Which house rules okf check runs, and how a repo turns them on](house-rules.md)).
 - **An unlinked issue is linked reference-style, as this repo's `AGENTS.md` asks of every issue number in Markdown**, since `[#N]` needs no words only the author can write.
   - Every bare mention of the issue is wrapped, not only the first, so the record reads the same way throughout; a `#N` already in brackets, `[#N]`, gets only its definition.
@@ -150,6 +154,7 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 - [#401] — quoting values, sorting the link definitions, and quoting `by` and `at` in `generated` and `verified`.
 - [#436] — the old path rewritten in a renamed source's footnote definition.
 - [#490] — `T006` comparing the frontmatter, which each fix still passes.
+- [#550] — leaving text a ` #` cuts short for its writer to quote.
 - [Which house rules okf check runs, and how a repo turns them on](house-rules.md) — the rules these fix.
 
 [^fix]: `src/fix.ts`, which plans and writes the `--fix` fixes.
@@ -183,3 +188,4 @@ As of 2026-11-27, from `src/fix.ts`[^fix], `src/frontmatter/format.ts`[^frontmat
 [#401]: https://github.com/jjloneman/okf-tools/issues/401
 [#436]: https://github.com/jjloneman/okf-tools/issues/436
 [#490]: https://github.com/jjloneman/okf-tools/issues/490
+[#550]: https://github.com/jjloneman/okf-tools/issues/550

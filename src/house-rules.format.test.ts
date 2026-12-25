@@ -25,6 +25,11 @@ describe("H015 text-quoted", () => {
       expected: [],
       text: concept(["title: [A"]),
     },
+    {
+      description: "a source's title only when a hash cuts it short",
+      expected: ["kb/a.md:5 H015"],
+      text: concept(["sources:", "  - title: A", "  - title: B #12"]),
+    },
     { description: "a file that isn't a concept", expected: [], text: "# A\n" },
   ])("checks $description", ({ expected, text }) => {
     // When/Then - what it reports
@@ -53,6 +58,28 @@ describe("H015 text-quoted", () => {
       {
         message:
           '`title` is written unquoted; quote it, such as `title: "…"`, so it always reads as the text written (§4)',
+        severity: "error",
+      },
+    ]);
+  });
+
+  test("says how to quote text a hash cuts short", () => {
+    // Given - a title holding an issue number, and nothing after it
+    const text = concept(["title: Fix issue #12 in the parser"]);
+
+    // When - checking it
+    const report = checkFiles({
+      files: { "kb/a.md": text },
+      rules: { "text-quoted": "error" },
+    });
+
+    // Then - why part of it is lost, and both ways to quote it
+    expect(
+      report.findings.map(({ message, severity }) => ({ message, severity }))
+    ).toStrictEqual([
+      {
+        message:
+          'a ` #` cuts `title` short, since YAML reads what follows as a comment; quote the whole text by hand, such as `title: "…"`, or only the value if the rest is a comment (§4)',
         severity: "error",
       },
     ]);

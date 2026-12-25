@@ -159,7 +159,8 @@ export type HouseRules = {
   };
 
   /**
-   * A top-level `title` or `description` written unquoted.
+   * A top-level `title` or `description` written unquoted, or one there or
+   * in a `sources` entry that a ` #` cuts short.
    *
    * @example "error"
    */
