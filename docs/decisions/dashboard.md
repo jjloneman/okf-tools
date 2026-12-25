@@ -30,14 +30,23 @@ sources:
   - id: dashboard-text
     resource: ../../src/dashboard-text.ts
     title: src/dashboard-text.ts, the issue's text
+  - id: file-commits
+    resource: ../../src/file-commits.ts
+    title: src/file-commits.ts, the commits that changed several files
+  - id: files-diff
+    resource: ../../src/files-diff.ts
+    title: src/files-diff.ts, several files' diffs in one git call
   - id: github-issues
     resource: ../../src/github-issues.ts
     title: src/github-issues.ts, the calls to GitHub's issues API
   - id: okf-dashboard-workflow
     resource: ../../.github/workflows/okf-dashboard.yml
     title: .github/workflows/okf-dashboard.yml, the reusable workflow
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T04:41:08Z" }
+  - id: sign-off-diffs
+    resource: ../../src/sign-off-diffs.ts
+    title: src/sign-off-diffs.ts, what changed in each record since its sign-off
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T13:06:17Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:49Z" }
@@ -61,6 +70,15 @@ As of 2026-12-15, from `src/dashboard.ts`[^dashboard], `src/dashboard-records.ts
   - **Rejected:** adding every signer's state to that report, which bumps its `schemaVersion` and breaks its readers.
   - A record a sign-off would refuse as it stands is listed with the reason, and one that can't be read is named apart from the rows; while any is unread, the issue stays open.
   - A bundle with uncommitted changes, or a shallow clone, fails the run, since a row names a blob and a commit, and the cited files need the history.
+- **What changed in the listed records is read for all of them at once**, as of 2026-12-25 ([#563]): their histories in one `git log`, the versions their commits hold in one `git diff-tree` and one `git cat-file --batch`, and their diffs in one `git diff`.[^sign-off-diffs] With 100 records edited since their sign-offs, a run starts 20 git processes where it started 1,110.
+  - Each record's diff, or why it has none, is the one `okf diff` gives (see [What a re-verification shows as changed](sign-off-diff.md)). A record these calls can't answer for, such as one whose moved path git may quote, or every one when git's config changes a diff's prefixes, is read alone, as before.
+  - The one `git diff` starts from a scratch index in the system's temporary folder, which holds each record as its own sign-off left it, since `git diff` compares every file with one commit. It touches neither the repo's index nor its files, and turns off the `post-index-change` hook, which git would run for an index that isn't the repo's.[^files-diff]
+    - A git that runs hooks set in its config but has no `hook.<event>.enabled`, such as Apple's 2.54.0, still runs one set there (probed on 2026-12-25).
+  - A moved record's diff then names its new path on both sides, so the old one is written into its two header lines, for paths of plain ASCII only.
+  - **In a history with a merge, each listed record still adds one `git log`,** and one for each move it made, where it added about eleven git processes before. Git simplifies history at a merge by every pathspec at once, so one `git log` for all could list other commits than each record's own (see [How okf check judges whether a sign-off still holds](trust-rules.md)).[^file-commits]
+    - **Rejected:** `git log --full-history` for them all, with git's simplification redone here, since a slip there would move where a diff starts, unseen.
+  - **Rejected:** `formatDiff` from `src/text-diff.ts` on the texts already read, whose diff isn't the one `okf diff` shows.
+  - **Rejected:** one `git diff` for each commit that signed records off, which still grows with the sign-offs.
 - **Rows have a box only with `--checkbox`**, as of 2026-12-16 ([#438]), which the workflow passes for its `checkbox` input, off by default. A run keeps a box checked while a person's check of it stands and its row's hidden line is the same.
   - Records verified from their boxes are listed apart, as waiting to merge, with their own hidden lines.
 - **When the list empties, the issue closes, and the same one reopens next time**, the owner's pick on [#208]; its text and its state change in one call.
@@ -102,6 +120,9 @@ As of 2026-12-15, from `src/dashboard.ts`[^dashboard], `src/dashboard-records.ts
 - [Issue #433][#433], the throwaway issue the edit history was probed on
 - [Issue #437][#437], which made `okf status` list a record whose cited file changed
 - [Issue #438][#438], which signs a record off from a box on its row
+- [Issue #563][#563], which asked for the listed records' changes in a few git calls
+- [What a re-verification shows as changed](sign-off-diff.md)
+- [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [How a record is signed off from the dashboard](dashboard-sign-off.md)
 - [How okf status reports a bundle's trust state](status-report.md)
 - [How okf-check.yml keeps a sign-off comment on the pull request](sign-off-comment.md)
@@ -124,7 +145,14 @@ As of 2026-12-15, from `src/dashboard.ts`[^dashboard], `src/dashboard-records.ts
 
 [^okf-dashboard-workflow]: `.github/workflows/okf-dashboard.yml`, the job, its permissions and its inputs.
 
+[^sign-off-diffs]: `src/sign-off-diffs.ts`, which reads the records' histories, versions and diffs together.
+
+[^file-commits]: `src/file-commits.ts`, one `git log` for several files, or one each with a merge.
+
+[^files-diff]: `src/files-diff.ts`, the scratch index and the one diff from it.
+
 [#208]: https://github.com/jjloneman/okf-tools/issues/208
 [#433]: https://github.com/jjloneman/okf-tools/issues/433
 [#437]: https://github.com/jjloneman/okf-tools/issues/437
 [#438]: https://github.com/jjloneman/okf-tools/issues/438
+[#563]: https://github.com/jjloneman/okf-tools/issues/563

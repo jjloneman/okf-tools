@@ -36,11 +36,14 @@ sources:
   - id: record-origin
     resource: ../../src/record-origin.ts
     title: src/record-origin.ts, which record one that a commit moved came from
+  - id: sign-off-commit
+    resource: ../../src/sign-off-commit.ts
+    title: src/sign-off-commit.ts, which commit set a record's sign-off
   - id: sign-off-diff
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T20:30:52Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T13:06:17Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
@@ -53,7 +56,7 @@ A record that was signed off and then regenerated needs a fresh sign-off, but th
 
 ## Decision
 
-As of 2026-12-15, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-diff], `readRecordLineages` in `src/record-lineage.ts`[^record-lineage], `findRecordOrigin` in `src/record-origin.ts`[^record-origin], `listPathChanges` in `src/git-history.ts`[^git-history], `readWorkingTree` in `src/git-renames.ts`[^git-renames], `readTextAt` and `diffSince` in `src/git-blobs.ts`[^git-blobs], `isShallowRepo` in `src/git.ts`[^git], `src/interactive.ts`[^interactive], and `src/diff.ts`[^diff]:
+As of 2026-12-15, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-diff], `findSignOffCommit` in `src/sign-off-commit.ts`[^sign-off-commit], `readRecordLineages` in `src/record-lineage.ts`[^record-lineage], `findRecordOrigin` in `src/record-origin.ts`[^record-origin], `listPathChanges` in `src/git-history.ts`[^git-history], `readWorkingTree` in `src/git-renames.ts`[^git-renames], `readTextAt` and `diffSince` in `src/git-blobs.ts`[^git-blobs], `isShallowRepo` in `src/git.ts`[^git], `src/interactive.ts`[^interactive], and `src/diff.ts`[^diff]:
 
 - **The diff starts at the commit that set the signer's current sign-off.** Of the record's commits, followed back across each move it made, as `okf check` follows them (see [How okf check judges whether a sign-off still holds](trust-rules.md)), it is the newest that:
   - holds the same `verified.at` for the signer as the disk, compared to the second;
@@ -80,6 +83,7 @@ As of 2026-12-15, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-dif
 - **The interactive mode shows it for each chosen record**, after the checklist and before the files and the confirm, colored by line in a terminal; a diff git can't produce is a warning, and the confirm is still asked.
 - **`okf diff <record>...` prints the same,** for records named as `okf verify --yes` names them, with `--bundle` and `--by`, and changes nothing. Every line carries the `[okf]` prefix, as all its output does, and it exits `0` worked, `1` failed.
   - The non-interactive verify shows no diff.
+- **`okf dashboard` shows the same diff for each record on its list,** as of 2026-12-25, but reads them all together, to `HEAD` rather than to the disk, which it has checked are the same ([#563]; see [How okf dashboard lists the records to verify](dashboard.md)).
 
 ## Why
 
@@ -96,11 +100,15 @@ As of 2026-12-15, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-dif
 - [#435] — following a record past the stub `okf mv --stub` leaves.
 - [#448] — following a record moved and edited in one commit, which this diff read as unchanged.
 - [#508] — reading a signer written with a display name after the actor as its plain actor.
+- [#563] — reading the diffs `okf dashboard` shows together.
+- [How okf dashboard lists the records to verify](dashboard.md)
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What a record counts as changed against](base-ref.md)
 
 [^sign-off-diff]: `src/sign-off-diff.ts`, what changed since a sign-off.
+
+[^sign-off-commit]: `src/sign-off-commit.ts`, which commit set a record's sign-off.
 
 [^git]: `src/git.ts`, running git, its config and base ref, and commits.
 
@@ -124,3 +132,4 @@ As of 2026-12-15, from `readSignOffDiff` in `src/sign-off-diff.ts`[^sign-off-dif
 [#435]: https://github.com/jjloneman/okf-tools/issues/435
 [#448]: https://github.com/jjloneman/okf-tools/issues/448
 [#508]: https://github.com/jjloneman/okf-tools/issues/508
+[#563]: https://github.com/jjloneman/okf-tools/issues/563
