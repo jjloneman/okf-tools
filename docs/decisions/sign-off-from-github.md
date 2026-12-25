@@ -85,7 +85,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T01:33:50Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
-  - { by: "human:jjloneman", at: "2026-12-25T06:06:04Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T06:16:16Z" }
 ---
 
 # How a record is signed off from GitHub
