@@ -1,2 +1,2 @@
 #!/bin/sh
-exec pnpm exec jj-kit-pre-commit
+exec pnpm exec jj-kit-pre-commit --okf src/okf-bin.ts
