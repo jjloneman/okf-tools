@@ -36,6 +36,25 @@ const UNSIGNED = concept([
   `verified: { by: ${VERIFIED_BY}, at: 2026-10-02T10:00:00Z }`,
 ]);
 
+/**
+ * Every `status` a record can have, as frontmatter lines, in pairs that each
+ * hold one the rule reports.
+ *
+ * - `okf dashboard` starts about eight git processes for each record edited
+ *   since its sign-off, so its test takes one pair at a time (#562).
+ */
+const STATUS_PAIRS = [
+  { description: "no status or draft", statuses: [[], ["status: draft"]] },
+  {
+    description: "an empty status or deprecated",
+    statuses: [["status:"], ["status: deprecated"]],
+  },
+  {
+    description: "stable or an unknown status",
+    statuses: [["status: stable"], ["status: published"]],
+  },
+];
+
 beforeEach(() => {
   vi.stubEnv("GITHUB_ACTIONS", "");
   repo.write("docs/decisions/index.md", ROOT_INDEX);
@@ -44,6 +63,48 @@ beforeEach(() => {
     vi.unstubAllEnvs();
   };
 });
+
+/**
+ * Commit a record for each mix of `status`, `generated` and `verified`.
+ *
+ * - Left uncommitted, each one is a change since the base commit, so
+ *   `okf check` and `okf status` would each start a git process per record to
+ *   read it there, 192 in all (#562).
+ *
+ * @param statuses - The `status` lines to mix, every one when left out.
+ */
+function commitEveryMix(
+  statuses: readonly (readonly string[])[] = STATUS_PAIRS.flatMap(
+    (pair) => pair.statuses
+  )
+): void {
+  const stamps = [
+    [],
+    [GENERATED],
+    ["generated: { by: a/1, at: 2026-10-05T10:00:00Z }"],
+    ["generated: { by: a/1, at: 2999-01-01T00:00:00Z }"],
+  ];
+  const signed = "2026-10-02T10:00:00Z";
+  const signOffs = [
+    [],
+    [`verified: { by: ${VERIFIED_BY}, at: ${signed} }`],
+    [`verified: { by: ${SECOND_SIGNER}, at: ${signed} }`],
+    [`verified: { by: ${VERIFIED_BY}, at: 2999-01-01T00:00:00Z }`],
+  ];
+
+  for (const [s, status] of statuses.entries()) {
+    for (const [g, stamp] of stamps.entries()) {
+      for (const [v, signOff] of signOffs.entries()) {
+        repo.write(
+          `docs/decisions/r-${s}-${g}-${v}.md`,
+          concept([...status, ...stamp, ...signOff])
+        );
+      }
+    }
+  }
+
+  repo.commitAll("add records");
+}
 
 /** List the paths a rule reports, by its code, sorted. */
 function listPaths(params: {
@@ -77,51 +138,15 @@ function writeConfig(okf: Record<string, unknown>): void {
   );
 }
 
-/** Write a record for each mix of `status`, `generated` and `verified`. */
-function writeEveryMix(): void {
-  const statuses = [
-    [],
-    ["status:"],
-    ["status: draft"],
-    ["status: stable"],
-    ["status: deprecated"],
-    ["status: published"],
-  ];
-  const stamps = [
-    [],
-    [GENERATED],
-    ["generated: { by: a/1, at: 2026-10-05T10:00:00Z }"],
-    ["generated: { by: a/1, at: 2999-01-01T00:00:00Z }"],
-  ];
-  const signed = "2026-10-02T10:00:00Z";
-  const signOffs = [
-    [],
-    [`verified: { by: ${VERIFIED_BY}, at: ${signed} }`],
-    [`verified: { by: ${SECOND_SIGNER}, at: ${signed} }`],
-    [`verified: { by: ${VERIFIED_BY}, at: 2999-01-01T00:00:00Z }`],
-  ];
-
-  for (const [s, status] of statuses.entries()) {
-    for (const [g, stamp] of stamps.entries()) {
-      for (const [v, signOff] of signOffs.entries()) {
-        repo.write(
-          `docs/decisions/r-${s}-${g}-${v}.md`,
-          concept([...status, ...stamp, ...signOff])
-        );
-      }
-    }
-  }
-}
-
 describe("unsigned-not-draft beside the other commands", () => {
   test("picks the records okf status says need a sign-off and aren't drafts", async () => {
-    // Given - a record in every mix, and one signer
+    // Given - a committed record in every mix, and one signer
     writeConfig({
       rules: { "unsigned-not-draft": "error" },
       verifiedBy: VERIFIED_BY,
     });
 
-    writeEveryMix();
+    commitEveryMix();
 
     // When - checking them, and asking okf status
     const report = await readReport();
@@ -155,8 +180,8 @@ describe("unsigned-not-draft beside the other commands", () => {
   });
 
   test("hides I204 only on the records it reports", async () => {
-    // Given - a record in every mix
-    writeEveryMix();
+    // Given - a committed record in every mix
+    commitEveryMix();
 
     // When - checking them with the rule off, then on
     writeConfig({ verifiedBy: VERIFIED_BY });
@@ -181,47 +206,49 @@ describe("unsigned-not-draft beside the other commands", () => {
     expect(listPaths({ code: "H018", report: off })).toStrictEqual([]);
   });
 
-  test("picks the records okf dashboard lists, for two signers", async () => {
-    // Given - a committed record in every mix, and two signers
-    writeConfig({
-      rules: { "unsigned-not-draft": "error" },
-      signers: { ann: SECOND_SIGNER, jj: VERIFIED_BY },
-      verifiedBy: VERIFIED_BY,
-    });
+  test.each(STATUS_PAIRS)(
+    "picks the records okf dashboard lists, for two signers: $description",
+    async ({ statuses }) => {
+      // Given - a committed record in every mix of the pair, and two signers
+      writeConfig({
+        rules: { "unsigned-not-draft": "error" },
+        signers: { ann: SECOND_SIGNER, jj: VERIFIED_BY },
+        verifiedBy: VERIFIED_BY,
+      });
 
-    writeEveryMix();
-    repo.commitAll("add records");
+      commitEveryMix(statuses);
 
-    // When - checking them, and reading the dashboard's list
-    const report = await readReport();
-    const { waiting } = unwrap(
-      readDashboardRecords({
-        context: unwrap(
-          buildBundleContext({
-            bundles: [],
-            cwd: repo.root,
-            output: createOutput("okf"),
-          })
-        ),
-        displayNames: {},
-        signers: SIGNERS,
-      })
-    );
+      // When - checking them, and reading the dashboard's list
+      const report = await readReport();
+      const { waiting } = unwrap(
+        readDashboardRecords({
+          context: unwrap(
+            buildBundleContext({
+              bundles: [],
+              cwd: repo.root,
+              output: createOutput("okf"),
+            })
+          ),
+          displayNames: {},
+          signers: SIGNERS,
+        })
+      );
 
-    // Then - the same records, less the drafts and the retired ones
-    const reported = listPaths({ code: "H018", report });
+      // Then - the same records, less the drafts and the retired ones
+      const reported = listPaths({ code: "H018", report });
 
-    expect(reported.length).toBeGreaterThan(0);
+      expect(reported.length).toBeGreaterThan(0);
 
-    expect(reported).toStrictEqual(
-      waiting
-        .map(({ path }) => path)
-        .filter(
-          (path) => !/^status: (?:deprecated|draft)$/mu.test(repo.read(path))
-        )
-        .sort()
-    );
-  });
+      expect(reported).toStrictEqual(
+        waiting
+          .map(({ path }) => path)
+          .filter(
+            (path) => !/^status: (?:deprecated|draft)$/mu.test(repo.read(path))
+          )
+          .sort()
+      );
+    }
+  );
 });
 
 describe("unsigned-not-draft in the config", () => {
