@@ -142,7 +142,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
     - **Rejected:** no flag, which would fail `okf init --check` in every CI clone, and leave an install script rewriting the repo's files.
 - **okf-tools sets its own clones up on `pnpm install`**: its `prepare` script runs `node src/okf-bin.ts init --git-config-only || true` after it sets `core.hooksPath`, so the source runs before `dist/` exists, and an install never fails for it. Its `.gitattributes` names `docs/decisions` and `docs/references`.
   - **Rejected:** the two `git config` lines written into `package.json` by hand, which would drift from what `okf init` sets and `--check` expects.
-- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; when a workflow caller it checks isn't current, as [How okf init writes the workflow callers](workflow-callers.md) says; or when the clone's git config doesn't turn the driver on. A part `okf.skip` lists isn't checked. It doesn't check the `okf` config, though it reads `okf.bundles` and `okf.skip`. `--check` takes no `--bundle`, `--by`, `--sign-off-environment` or `--skip`.
+- **`okf init --check` writes nothing,** and exits `1` when a target is missing, has no block, has a stale one, or has malformed markers; when a skill is missing, stale, or not its own; when `.gitattributes` doesn't hold the current okf lines; when the settings it checks don't hold the current okf hook; when a workflow caller it checks isn't current, as [How okf init writes the workflow callers](workflow-callers.md) says; or when the clone's git config doesn't turn the driver on. A part `okf.skip` lists isn't checked. Of the `okf` config, it reads `okf.bundles` and `okf.skip`, and checks one thing: as of 2026-12-25 ([#555]), it exits `1` when `okf.config.json`'s `$schema`, in the form `okf init` writes, names an earlier release than the one running, as [Where okf-tools reads its settings](config-file.md) says; until then it checked nothing of the config. `--check` takes no `--bundle`, `--by`, `--sign-off-environment` or `--skip`.
   - For `.gitattributes`, that's a missing file, no okf lines, stale ones, malformed markers, or a line naming another driver for the same records; it reads `okf.bundles` to know the lines, and fails when there are none.
   - **A clone missing only the git config fails too**, naming each setting unset or out of date, the owner's call on #198: that clone merges the records as text. `--no-git-config` skips the git config, since a CI clone never has it, and `--git-config-only` checks only it.
 - **As of 2026-12-15, `okf init --list` reports every part okf-tools offers, whether the repo uses it, and the next step for each gap** ([#469]). Until then, nothing showed a repo what it could still turn on: `--check` names an optional part only when it's asked for or already there, and the guide reads nothing from the repo.[^init-list]
@@ -191,6 +191,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #476][#476], which cut the block down and compared it with whitespace collapsed
 - [Issue #505][#505], where `okf init` came to write `okf.config.json`, and a repo with no `package.json` came to be set up
 - [Issue #517][#517], where `okf init` came to write one setting inside `package.json`'s `okf` member
+- [Issue #555][#555], where `okf init --check` came to fail on an `okf.config.json` whose `$schema` is behind the running release
 - [How okf init writes the workflow callers](workflow-callers.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
@@ -245,3 +246,4 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#476]: https://github.com/jjloneman/okf-tools/issues/476
 [#505]: https://github.com/jjloneman/okf-tools/issues/505
 [#517]: https://github.com/jjloneman/okf-tools/issues/517
+[#555]: https://github.com/jjloneman/okf-tools/issues/555
