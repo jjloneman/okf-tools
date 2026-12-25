@@ -2,8 +2,9 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { turnOnDriver } from "#test/merge-driver";
 import { useClock, useOutput } from "#test/output";
-import { isRoot, OKF_BIN, useTestRepo } from "#test/repo";
+import { isRoot, useTestRepo } from "#test/repo";
 
 import type * as Git from "./git.ts";
 import type { MergeDriverOptions } from "./options/merge-driver.ts";
@@ -1177,13 +1178,7 @@ describe("okf merge-driver under git", () => {
   const RECORD = "docs/decisions/a.md";
 
   beforeEach(() => {
-    repo.git(
-      "config",
-      "merge.okf.driver",
-      `node ${JSON.stringify(OKF_BIN)} merge-driver --marker-size=%L --base-label=%S --ours-label=%X --theirs-label=%Y -- %O %A %B %P`
-    );
-
-    repo.write(".gitattributes", "docs/decisions/*.md merge=okf\n");
+    turnOnDriver(repo);
     repo.write(RECORD, BASE);
     repo.commitAll("add the draft");
   });

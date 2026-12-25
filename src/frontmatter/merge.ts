@@ -119,7 +119,8 @@ export type RestoreStampsParams = {
   base: Stamps;
 
   /**
-   * The current side's stamps, whose text wins.
+   * The current side's stamps, whose text wins; `signed-stamps.ts` passes
+   * the signed-off side's `status` here when a sign-off covers the merge.
    *
    * @example
    * ```ts
