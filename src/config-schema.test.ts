@@ -21,17 +21,22 @@ describe("sortKeys", () => {
 });
 
 describe("buildConfigSchema", () => {
-  test("describes every setting, and $schema", () => {
+  test("describes every setting, and $schema, and refuses any other key", () => {
     // When - building it
-    const { properties } = buildConfigSchema() as {
+    const { additionalProperties, properties } = buildConfigSchema() as {
+      /** Whether a key it doesn't list is allowed. @example false */
+      additionalProperties: unknown;
+
       /** The schema of each key. @example `{ bundles: {} }` */
       properties: Record<string, unknown>;
     };
 
-    // Then - one per setting, and the editor's key
+    // Then - one per setting, and the editor's key, and no other
     expect(Object.keys(properties).sort()).toStrictEqual(
       ["$schema", ...OKF_SETTINGS].sort()
     );
+
+    expect(additionalProperties).toBe(false);
   });
 });
 

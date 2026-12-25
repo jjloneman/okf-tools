@@ -36,6 +36,9 @@ sources:
   - id: okf-block
     resource: ../../src/okf-block.ts
     title: src/okf-block.ts, the one rule for which file holds the settings
+  - id: unknown-settings
+    resource: ../../src/unknown-settings.ts
+    title: src/unknown-settings.ts, which finds each key that isn't a setting
 status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
 verified: { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
@@ -84,8 +87,26 @@ As of 2026-12-18:
   - `okf init --check` and `--list` report both defined as they report any config they can't read: `--check` fails, and `--list` names it as its `problem`, with no change to the report's shape.
 - **`schema.json`, a JSON Schema of every setting, ships in the package**, built from the constants the reader checks against, the settings' list, the house rules and their options, the draft policies, the entry styles and the `okf init` parts, so the two can't drift; a test fails when the committed file differs[^config-schema].
   - It sets `allowComments` and `allowTrailingCommas`, so an editor doesn't flag them, and allows `$schema`, which okf-tools ignores.
-  - Its top level is open, as the reader ignores an unknown key.
+  - As of 2026-12-25, its top level is closed, `additionalProperties: false`, with `$schema` still listed, so an editor flags a key that isn't a setting as it's typed ([#546]); before, it was open, as the reader ignored an unknown key.
   - **Rejected:** a validator such as ajv as a dev dependency to check the schema against the parser, which the 7-day floor delays; one table of the reader's own constants serves.
+- **A key that isn't a setting is ignored, and `okf check` warns about it**, as of 2026-12-25, settled with the owner in [#546], which reversed [#505]'s choice to ignore one without a word[^unknown-settings].
+  - With `"rulez": "recommended"` and `"verifiedby": "human:o"`, `okf check` printed `0 errors, 0 warnings` with no house rule on, and only `okf config list`, which marks such a key `(not an okf setting)`, showed why.
+  - The finding is `C001`, `unknown-setting`, a warning, the first of a `C` family for the config, as `T` is the trust rules' and `H` the house rules' ([How okf check numbers, ranks and reports its rules](check-rules.md)); so `--strict` fails on it, and a plain run doesn't.
+  - Its path is the file that holds the config, and its line the key's own, found on the tokenizer the reader uses, each key decoded as JSON, so an escaped key and a `package.json` that gives `okf` twice read as the reader reads them. It comes before the bundles' findings, in the text, the annotations and the JSON report, whose shape doesn't change; `filesChecked` still counts Markdown files alone.
+  - It's reported on every `okf check` run that reads a config, under `--changed` and `--bundle` too, since the key is ignored whatever the run checks; `--fix` leaves it, since the closest setting is a guess.
+  - **It names the closest setting only when the key is close enough to be a misspelling**: the fewest edits away, compared without case, when that's at most a quarter of the setting's length, never under one edit nor over two. So `rulez` names `rules` and `verifiedby` names `verifiedBy`, and `include` never names `exclude`, its opposite.
+    - **Rejected:** a flat limit of two edits, which names `exclude` for `include` and `style` for `type`.
+  - `$schema` is no finding in `okf.config.json`, where the reader drops it; under `package.json`'s `okf` key it is one, since no editor reads it there.
+  - **A command that stops with `No bundles` names each key that isn't a setting**, after the refusal, since a misspelled `bundles` leaves the run nothing to check, so it would stop before any finding: `okf check`, and every other command run in a checkout that needs a bundle, such as `okf status` and `okf verify`, but `okf init`, which [#555] changes; the GitHub sign-off, which reads the config through the API, words its own refusal and names none.
+    - **Rejected:** naming only a key whose closest setting is `bundles`: a swapped pair of letters, such as `bundels`, is two edits away, so it named nothing.
+  - Beyond that refusal, only `okf check` warns: `okf verify`, `okf status`, `okf hook`, `okf init` and the GitHub sign-off read the same config as before, and `okf config list` keeps its mark.
+  - **Rejected:** keep ignoring an unknown key, as [#505] chose, so a later release's setting never trips an older okf-tools: a misspelled `rules` then turns every house rule off without a word.
+  - **Rejected:** an error, which refuses the config: a repo on an older okf-tools whose config names a newer setting would stop working, where a warning only fails `--strict`.
+  - **Rejected:** warn in `okf check` and leave the schema's top level open: an editor would accept a name `okf check` warns about.
+  - **Rejected:** print the warning on stderr, outside the report: a JSON reader would never see it, and `--strict` would fail with `0 warnings` in the summary.
+  - **Rejected:** warn from every command that reads the config: `okf verify` and the sign-off would print a line no one can act on there.
+- **For settings under `package.json`'s `okf` key, the README points to `okf.config.json` as the way to get checks in an editor**, settled with the owner in [#546]; `okf check` warns about a misspelled key in either file.
+  - **Rejected:** listing the `okf` key with SchemaStore, whose `package.json` schema editors already load: it's a pull request to another project, which then holds a copy of the settings that every later setting must be sent to again.
 - **A workflow caller pinned to an older release needs no version check**: `okf init --check` already fails a caller whose pin differs from the installed release, and an older release finds no settings in `okf.config.json` and refuses rather than reading stale ones. The README says to bump the callers before moving the config.
   - Adapted from the issue, which asked `--check` and `--list` to fail that pairing: the first release that reads the file isn't known when the check is written, and a caller someone wrote by hand can't be checked.
 
@@ -101,11 +122,15 @@ As of 2026-12-18:
 - The merge driver, the Claude Code hook and the reusable workflows still run okf-tools as a repo installs it, so a repo without a package manager gets the config but not those.
 - Changing the shipped text that named `package.json`, in the agent block and the skills, makes every repo's `okf init --check` report them stale until `okf init` runs again.
 - A setting added later goes in `OKF_SETTINGS` and in `config-schema.ts`, and `pnpm run schema` rewrites `schema.json`.
+- A repo that runs `okf check --strict`, as a caller of `okf-check.yml` with `strict: true` does, fails on a stray key once it moves to the release with `C001`, until the key is fixed or removed.
+- With the schema's top level closed, a `$schema` URL left at an older minor version flags a setting a later one adds, until the URL moves; how `okf init` keeps that URL current is [#555]'s.
 
 ## Links
 
 - [Issue #505][#505], which added `okf.config.json`
 - [Issue #504][#504], whose `okf.displayNames` lives in either place
+- [Issue #546][#546], which made a key that isn't a setting a warning, closed the schema's top level, and chose the README's pointer over SchemaStore
+- [Issue #555][#555], which keeps a config's `$schema` URL current
 
 [^okf-block]: `src/okf-block.ts`, `readOkfBlock`, the one rule for which file holds the settings, and `describeSetting`, which names a setting as its file spells it.
 
@@ -123,5 +148,9 @@ As of 2026-12-18:
 
 [^config-schema]: `src/config-schema.ts`, `buildConfigSchema`, and its test against `schema.json`.
 
+[^unknown-settings]: `src/unknown-settings.ts`, `findUnknownSettings`, `findClosestSetting` and `listConfigFindings`.
+
 [#504]: https://github.com/jjloneman/okf-tools/issues/504
 [#505]: https://github.com/jjloneman/okf-tools/issues/505
+[#546]: https://github.com/jjloneman/okf-tools/issues/546
+[#555]: https://github.com/jjloneman/okf-tools/issues/555

@@ -1,5 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
   "allowComments": true,
   "allowTrailingCommas": true,
   "description": "The settings okf-tools reads, in okf.config.json at the repo root, or under the okf key of package.json.",

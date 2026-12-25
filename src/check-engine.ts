@@ -138,6 +138,15 @@ export function buildCheckReport(params: {
   bundles: readonly CheckedBundle[];
 
   /**
+   * What was found in the okf config itself, such as a key that isn't a
+   * setting, reported before the bundles' findings whatever the scope, since
+   * the config counts in every run; none unless given.
+   *
+   * @example `[{ code: "C001", path: "okf.config.json", … }]`
+   */
+  configFindings?: readonly CheckFinding[] | undefined;
+
+  /**
    * Whether a file is one to report on; every file is, unless given.
    *
    * - A bundle-wide rule still sees every file, so only its findings are
@@ -161,8 +170,14 @@ export function buildCheckReport(params: {
    */
   skipped: readonly CheckSkipped[];
 }): CheckReport {
-  const { bundles, isInScope = () => true, rules, skipped } = params;
-  const findings: CheckFinding[] = [];
+  const {
+    bundles,
+    configFindings = [],
+    isInScope = () => true,
+    rules,
+    skipped,
+  } = params;
+  const findings: CheckFinding[] = [...configFindings];
   let filesChecked = 0;
 
   for (const bundle of bundles) {

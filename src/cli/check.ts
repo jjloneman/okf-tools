@@ -10,6 +10,7 @@ import {
   parseFormatArgs,
 } from "../options/check.ts";
 import { readReviewHead } from "../review-head.ts";
+import { listConfigFindings } from "../unknown-settings.ts";
 import {
   buildBundleContext,
   type CommandParams,
@@ -19,8 +20,9 @@ import { runParsedCommand } from "./run-command.ts";
 
 /**
  * Run `okf check`, or `okf format` as `okf check --fix`: read its arguments
- * and config, then report what the rules find in the bundles, fixing first
- * what has one obvious fix when asked.
+ * and config, then report what the rules find in the bundles, and each key of
+ * the config that isn't a setting, fixing first what has one obvious fix when
+ * asked.
  */
 export function runCheckCommand(
   params: {
@@ -53,6 +55,7 @@ export function runCheckCommand(
     parse: isFormat ? parseFormatArgs : parseCheckArgs,
     run: ({ context, options }) =>
       runCheck({
+        configFindings: listConfigFindings(context.files),
         context,
         drafts: context.drafts,
         format: options.format,

@@ -77,6 +77,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
   - [📏 Rules](#-rules)
   - [🔏 Trust rules](#-trust-rules)
   - [🏠 House rules](#-house-rules)
+  - [⚙️ Config rules](#️-config-rules)
   - [🧹 Fixes](#-fixes)
 - [🧭 Agents](#-agents)
   - [🧩 Skills](#-skills)
@@ -188,6 +189,9 @@ Or in `okf.config.json` at the repo root, the same settings at its top level, as
   - It must be a regular file, not a symlink, of 1 megabyte or less, in UTF-8, so the GitHub sign-off reads it as a local run does.
   - okf-tools ignores its `$schema`, which an editor reads for completion and checks.
 - **`schema.json` ships in the package**, a JSON Schema of every setting; `okf init` names it in a new `okf.config.json`, by its release's major and minor version, so a patch release keeps the URL.
+  - It refuses a key that isn't a setting, apart from `$schema`, so an editor flags a misspelled one as you type it.
+- **A key that isn't a setting is ignored, and `okf check` warns about it** (`C001`), in either file, naming the closest setting when one is close, such as `okf.rules` for `okf.rulez`; `--strict` fails on it (see [Config rules](#️-config-rules)).
+- **To have an editor check the settings, keep them in `okf.config.json`**: no editor checks the `okf` key of `package.json`, where only `okf check` catches a misspelled setting.
 - **Before moving the config to `okf.config.json`, bump each workflow caller** to a release that reads it: an older `okf-check.yml`, `okf-sign-off.yml` or `okf-dashboard.yml` reads only `package.json`, and finds no config.
 
 - **`okf.bundles`** lists the bundle directories, relative to the repo root.
@@ -264,7 +268,7 @@ okf config rules set tags-sorted warn
 ```
 
 - **`okf config list` prints every setting, in order, and the file it came from**, `not set` for one that isn't, and writes nothing.
-  - It prints a config `okf verify` would refuse as it is, so you can see what to fix, and a key okf-tools doesn't read is marked `(not an okf setting)`.
+  - It prints a config `okf verify` would refuse as it is, so you can see what to fix, and a key okf-tools doesn't read is marked `(not an okf setting)`, which `okf check` warns about.
   - A character that could change how the terminal shows the line, such as a bidirectional override, is printed as a `\u` escape.
   - With no config, it says to run `okf init --bundle <dir>`, and exits `0`.
 - **`okf config displayNames set <name>` gives an actor its display name**, and `set --none` records `null`, for an actor shown by username only; `remove` takes its entry out.
@@ -1091,6 +1095,7 @@ pnpm okf format
 
 - **`okf check` reads every Markdown file in the bundles that git would track**, records, `index.md` and `log.md` alike.
   - It reports what breaks the [spec](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)'s rules, and whether each record's sign-off still holds.
+  - It also warns about a key of the okf config that isn't a setting, on every run, `--changed` included (see [Config rules](#️-config-rules)).
 - **It writes nothing unless `--fix`** (see [Fixes](#-fixes)).
 
 ```text
@@ -1193,6 +1198,7 @@ pnpm okf format
 - **In GitHub Actions, text findings print as annotations too**, on the files they name, so they show on a pull request's diff.
   - Each still prints as a line, since GitHub shows only so many annotations.
 - **`--format json` prints the report for a program**, with `schemaVersion`, `filesChecked`, `counts`, `findings`, and `skipped`.
+  - A finding about the okf config, `C001`, comes first, and its `path` is the file that holds the config, not a Markdown file; `filesChecked` doesn't count that file.
   - A finding that names cited sources, as `T001` can, lists them in `sources`, each with its `path` from the repo root and its `resource` as written.
     - `schemaVersion` 2 added it.
   - A `T001` on a draft signed off before gives why in `draft`: `signedOffBy`, `signedOffAt` and `changedAt`, and, when it can tell, `changedBy`, `reason`, `change`, one of `text`, `sources` or `frontmatter`, and `changedKeys`, the frontmatter keys that changed, sorted.
@@ -1810,6 +1816,26 @@ okf-tools' own rules, whose `T` codes upstream doesn't use:
   - An okf-tools older than the rule refuses a config that names it. So in a repo whose workflow runs another version than its `package.json`, update both before you name the rule.
 - **A footnote with no source and a broken link are spec rules**, `W108` and `W115`, since upstream checks both, so both tools warn on the same files.
   - The spec doesn't call either malformed: a footnote's label is only the join key into `sources` (§5.1), and a consumer must accept a broken link (§6.1, §11.2). A warning never rejects the bundle, so neither rule breaks that.
+
+### ⚙️ Config rules
+
+okf-tools' rule about the okf config itself, whose `C` code upstream doesn't use:
+
+| Code | Rule              | Severity | Finds                                                                                                                |
+| ---- | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| C001 | `unknown-setting` | warning  | A key of the okf config that isn't a setting, which okf-tools ignores, naming the closest setting when one is close. |
+
+```text
+[okf] package.json:12: warning C001 unknown-setting: "rulez" in the `okf` key isn't an okf setting, so okf-tools ignores it. The closest setting is `okf.rules`.
+```
+
+- **The finding is on the key's own line, in the file that holds the config**, `okf.config.json` or `package.json`, so its `path` is the one finding outside the bundles.
+  - It's reported before the bundles' findings, on every run, under `--changed` and `--bundle` too, since the key is ignored whatever the run checks.
+  - `--fix` leaves it, since the closest setting is a guess.
+- **It names a setting only when the key is close enough to be a misspelling**: `rulez`, `bundle` and `verifiedby` each name one, and `include` doesn't name `exclude`.
+- **`$schema` is no finding in `okf.config.json`**, where an editor reads it; under `package.json`'s `okf` key it is one.
+- **A run that stops because the config names no bundle names each key that isn't a setting**, such as a misspelled `bundles`, since it stops before it checks anything; so does every other command you run in a checkout that needs a bundle, `okf init` apart, though not the GitHub sign-off.
+- **It's a warning, not an error**, so a config that names a setting a later release adds still works on an older one, and only `--strict` fails.
 
 ### 🧹 Fixes
 
