@@ -54,7 +54,7 @@ sources:
   - id: verified-events
     resource: ../../src/frontmatter/verified-events.ts
     title: src/frontmatter/verified-events.ts, which reads each version's verified events
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T23:26:14Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
@@ -66,6 +66,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-18T21:22:16Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:00:18Z" }
   - { by: "human:jjloneman", at: "2026-12-19T08:25:54Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T01:38:00Z" }
 ---
 
 # How okf merge-driver merges a record whose only conflict is its stamps
