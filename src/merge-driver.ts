@@ -8,11 +8,12 @@
  *   re-stamps.
  *
  * - On a conflict, it masks each side's stamps with `maskStamps` and merges
- *   again; when that's clean, it puts the stamps back with `restoreStamps`,
- *   the current side's first, merges the `verified` events three ways
- *   with `mergeVerified`, and re-stamps the record with `touchRecord`, a
- *   `stable` one as a draft, unless both sides hold the merged text, up to
- *   a trivial edit, and a `generated` that means the same.
+ *   again; when that's clean, it puts the stamps back with `putBackStamps`,
+ *   the current side's first, with the `verified` events merged three ways,
+ *   and re-stamps the record with `touchRecord`, a `stable` one as a draft,
+ *   unless both sides hold the merged text, up to a trivial edit, and a
+ *   `generated` that means the same; then a sign-off it keeps brings its own
+ *   side's `status`.
  *
  * - A trivial edit is formatting, whitespace or link repair, which OKF v0.3
  *   §5.2 says keeps `generated.at`, as `isTrivialRecordEdit` judges it; a
@@ -41,14 +42,10 @@ import type { Outcome } from "./outcome.ts";
 
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
 import { isSameMeaning } from "./frontmatter/meaning.ts";
-import { mergeVerified } from "./frontmatter/merge-verified.ts";
-import {
-  type MaskedRecord,
-  maskStamps,
-  restoreStamps,
-} from "./frontmatter/merge.ts";
+import { type MaskedRecord, maskStamps } from "./frontmatter/merge.ts";
 import { getTrustTier, readRecordSummary } from "./frontmatter/read.ts";
 import { FRONTMATTER_KEYS } from "./frontmatter/shared.ts";
+import { ANY_SIGNER, putBackStamps } from "./frontmatter/signed-stamps.ts";
 import { touchRecord } from "./frontmatter/touch.ts";
 import { TRUST_TIERS } from "./frontmatter/types.ts";
 import { type MergedFile, mergeFile } from "./git.ts";
@@ -66,9 +63,6 @@ import { readPackageVersion } from "./version.ts";
  */
 export const MERGE_REASON =
   "a merge combined two versions, so no sign-off covers the merged text";
-
-/** An actor no record names, since every side's sign-offs are read alike. */
-const ANY_SIGNER = "okf:merge-driver";
 
 /** A stamp merge's record, and whether it was re-stamped. */
 type MergedStamps = {
@@ -286,7 +280,8 @@ function mergeInScratch(params: MergeParams): Outcome<MergedFile> {
  * - When both sides hold the merged text, up to a trivial edit, and the same
  *   `generated`, such as two sign-offs of the same text, it keeps the
  *   stamps, both sides' `verified` events included, since a sign-off on
- *   either side covers that text.
+ *   either side covers that text, and takes `status` from the side that
+ *   signed it off.
  *
  * @returns the merged record, or why only git's own merge will do.
  */
@@ -331,35 +326,6 @@ function mergeStamps(params: MergeParams): Outcome<MergedStamps> {
   }
 
   const mergedText = merged.value.merged.toString("utf8");
-  const restored = restoreStamps({
-    base: base.stamps,
-    ours: ours.stamps,
-    text: mergedText,
-    theirs: theirs.stamps,
-    token,
-  });
-
-  if (restored === undefined) {
-    return {
-      isOk: false,
-      reason: "the merge kept no place for its sign-off stamps",
-    };
-  }
-
-  const withHistory = mergeVerified({
-    base: inputs.base.toString("utf8"),
-    ours: inputs.ours.toString("utf8"),
-    text: restored,
-    theirs: inputs.theirs.toString("utf8"),
-  });
-
-  if (!withHistory.isOk) {
-    return {
-      isOk: false,
-      reason: `its \`verified\` events can't be merged one by one, since ${withHistory.reason}`,
-    };
-  }
-
   const generated = FRONTMATTER_KEYS.generated;
   const ourGenerated = ours.stamps.get(generated)?.text;
   const theirGenerated = theirs.stamps.get(generated)?.text;
@@ -373,14 +339,24 @@ function mergeStamps(params: MergeParams): Outcome<MergedStamps> {
       isTrivialRecordEdit({ after: mergedText, before: side })
     );
 
-  if (isCovered) {
-    return {
-      isOk: true,
-      value: { isRestamped: false, text: withHistory.value },
-    };
+  const stamped = putBackStamps({
+    base: { stamps: base.stamps, text: inputs.base.toString("utf8") },
+    isCovered,
+    ours: { stamps: ours.stamps, text: inputs.ours.toString("utf8") },
+    text: mergedText,
+    theirs: { stamps: theirs.stamps, text: inputs.theirs.toString("utf8") },
+    token,
+  });
+
+  if (!stamped.isOk) {
+    return stamped;
   }
 
-  const restamped = restamp(withHistory.value);
+  if (isCovered) {
+    return { isOk: true, value: { isRestamped: false, text: stamped.value } };
+  }
+
+  const restamped = restamp(stamped.value);
 
   return restamped.isOk
     ? { isOk: true, value: { isRestamped: true, text: restamped.value } }

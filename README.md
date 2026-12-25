@@ -938,6 +938,8 @@ docs/decisions/**/*.md merge=okf
     - one the common ancestor had and one side renewed or revoked stays out;
     - an event is the same on both sides when it names the same actor and the same instant.
   - When both sides hold the merged text, up to a trivial edit, and the same `generated`, such as two branches that each signed off the same text, it stops there, and the record stays signed off.
+    - `status` and `x-okf-restamp-reason` then come from the side that signed it off, so a record signed off on one side and still a draft on the other comes out `stable`.
+    - A sign-off that isn't current never brings its side's `stable` over the current side's `draft`.
   - Otherwise it re-stamps the record as `okf touch --draft` would, with a reason:
     - `generated.by` is `okf-tools/<version>`;
     - `generated.at` the clock;
