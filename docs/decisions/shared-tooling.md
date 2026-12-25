@@ -51,12 +51,13 @@ sources:
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T18:03:49Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T10:37:19Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T10:59:00Z" }
 ---
 
 # How okf-tools takes its tooling from jj-kit
@@ -74,6 +75,11 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
   - `prettier.config.ts` re-exports `@jjloneman/jj-kit-prettier-config`[^prettier-config];
   - `tsconfig.json` extends `@jjloneman/jj-kit-tsconfig`'s `lib.json`, then `node.json`[^tsconfig], since the package is published and `pnpm okf:verify` also runs `src/bin.ts` under Node's type stripping, which needs `.ts` imports;
   - each git hook is one line, `jj-kit-pre-commit`[^pre-commit] and `jj-kit-pre-push`[^pre-push], from `@jjloneman/jj-kit-git-hooks`;
+    - The pre-commit line passes `--okf src/okf-bin.ts`, since okf-tools doesn't install itself, so the hook runs `okf check --fix` from this repo's source over the staged records and adds an `index.md` they made out of date to the commit ([#551]).
+    - It covers less than `pnpm okf:check`, which stays out of the hook (see [How the repo's own checks catch problems before CI](tooling.md)): only an error in a staged file, or in an index it adds, stops the commit, never a warning or a `T` finding, such as a sign-off to renew. A commit that only deletes a record leaves its line in `index.md`, which `pnpm okf:check` then fails.
+    - The source on disk runs, unstaged edits included, so a commit of a Markdown file stops while that source is broken. On 2026-12-25 the step added about 7 seconds to such a commit on a busy Mac, and other commits skip it.
+    - **Rejected:** `--no-okf`, which would leave an unsorted tag or a stale index line for `pnpm check` or CI to find.
+    - **Rejected:** `--okf` with the built file in `dist/`, which needs a build first and runs old code after an edit.
   - changelog lines come from `@jjloneman/jj-kit-changesets-changelog`, named in `.changeset/config.json`[^changeset-config], a port of the `scripts/changelog.ts` it replaced;
   - `pnpm agents:size` runs `jj-kit-agents-size` from `@jjloneman/jj-kit-agents-size`, in place of a test of this repo's own (see [How AGENTS.md stays under 24 KiB](agent-docs.md));
   - `pnpm badges` runs `jj-kit-readme-badges` from `@jjloneman/jj-kit-readme-badges`, which writes the README's badge row between its markers from `package.json`, and `pnpm badges:check` fails a stale one in CI's `🧹 Lint & format` job[^ci-workflow].
@@ -134,6 +140,7 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 - [#443] — the Scorecard workflow, and the lint bump its pin needed.
 - [#458] — the size check, the badges, the owner approval and the version bumps.
 - [#462] — the last four badges, and the owner approval's 0.1.1.
+- [#551] — the pre-commit hook running this repo's own `okf` on its staged records.
 - [jj-kit#122] — `jj-kit/pinned-uses` accepting the kit's own pin comment.
 - [jj-kit#136] — the kit's `lines-around-comment` fix that stops it fighting Prettier over a union member's doc comment.
 
@@ -168,5 +175,6 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 [#443]: https://github.com/jjloneman/okf-tools/issues/443
 [#458]: https://github.com/jjloneman/okf-tools/issues/458
 [#462]: https://github.com/jjloneman/okf-tools/issues/462
+[#551]: https://github.com/jjloneman/okf-tools/issues/551
 [jj-kit#122]: https://github.com/jjloneman/jj-kit/issues/122
 [jj-kit#136]: https://github.com/jjloneman/jj-kit/pull/136
