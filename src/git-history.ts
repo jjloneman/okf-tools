@@ -462,38 +462,13 @@ export function listUnseenFileCommits(params: {
 }
 
 /**
- * Read the commits `git log --format=%H %h %P` printed, one a line.
- *
- * @param output - What it printed.
- */
-function readFileCommits(output: string): FileCommit[] {
-  return output
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      // `%P` is empty for a root commit, but the space before it stays.
-      const hashEnd = line.indexOf(" ");
-      const shortHashEnd = line.indexOf(" ", hashEnd + 1);
-
-      return {
-        hash: line.slice(0, hashEnd),
-        parents: line
-          .slice(shortHashEnd + 1)
-          .split(" ")
-          .filter(Boolean),
-        shortHash: line.slice(hashEnd + 1, shortHashEnd),
-      };
-    });
-}
-
-/**
  * Read `git log -z --name-only --format=%x00%H %h %ct %P` into each commit and
  * the keys of the paths it changed.
  *
  * - Each commit's line follows an empty field, and its first path follows a
  *   newline, which a name of its own may also start with.
  */
-function readNamedCommits(output: string): {
+export function readNamedCommits(output: string): {
   /** The commit, as its line reads. @example `{ hash: "1a2b…", … }` */
   commit: PathCommit;
 
@@ -526,6 +501,31 @@ function readNamedCommits(output: string): {
   }
 
   return commits;
+}
+
+/**
+ * Read the commits `git log --format=%H %h %P` printed, one a line.
+ *
+ * @param output - What it printed.
+ */
+function readFileCommits(output: string): FileCommit[] {
+  return output
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      // `%P` is empty for a root commit, but the space before it stays.
+      const hashEnd = line.indexOf(" ");
+      const shortHashEnd = line.indexOf(" ", hashEnd + 1);
+
+      return {
+        hash: line.slice(0, hashEnd),
+        parents: line
+          .slice(shortHashEnd + 1)
+          .split(" ")
+          .filter(Boolean),
+        shortHash: line.slice(hashEnd + 1, shortHashEnd),
+      };
+    });
 }
 
 /**
