@@ -116,6 +116,14 @@ export type DraftAnchor = {
   shownAt: string | undefined;
 } & DraftLine;
 
+/**
+ * Reads the lines ready to sign off that one revision holds, by path, and
+ * keeps them, so a revision is scanned once however many records ask.
+ */
+type LineScanner = (
+  revision: TrustedRevision
+) => ReadonlyMap<string, DraftLine>;
+
 /** A comment no one but the bot ever wrote, each revision's text there. */
 type TrustedHistory = {
   /**
@@ -265,6 +273,9 @@ export function readAnchorLines(comment: CommentHistory): Outcome<{
 
   const anchors = new Map<string, DraftAnchor>();
 
+  // One for this read alone, so every record's walk shares each scan.
+  const scan = createLineScanner();
+
   for (const [path, line] of read.value.lines) {
     anchors.set(path, {
       ...line,
@@ -281,11 +292,13 @@ export function readAnchorLines(comment: CommentHistory): Outcome<{
                 held.left?.login === line.left?.login &&
                 held.left?.commentId === line.left?.commentId,
               path,
+              scan,
             }),
       shownAt: findShownAt({
         comment,
         isHeld: (held) => isSameLine({ held, line }),
         path,
+        scan,
       }),
     });
   }
@@ -306,6 +319,35 @@ export function readAnchors(
 }
 
 /**
+ * Make a scanner that keeps each revision's lines once read, by the revision
+ * itself, since two may share a time or a text.
+ *
+ * - It lasts one read of a comment: each record's walk back through the
+ *   revisions asks it, where scanning every revision again for every record
+ *   took about ten times as long on 100 boxes checked one by one (#545).
+ */
+function createLineScanner(): LineScanner {
+  const scans = new Map<TrustedRevision, ReadonlyMap<string, DraftLine>>();
+
+  return (revision) => {
+    const known = scans.get(revision);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    const { lines } = scanLines({
+      body: revision.body,
+      kinds: ["draft", "renew"],
+    });
+
+    scans.set(revision, lines);
+
+    return lines;
+  };
+}
+
+/**
  * When the comment first showed a record's line, in the newest unbroken run
  * of revisions whose line for it passes the test: the oldest such
  * revision's time, or the comment's own when it was never edited.
@@ -322,15 +364,15 @@ function findShownAt(params: {
 
   /** The record, from the repo root. @example "docs/decisions/a.md" */
   path: string;
+
+  /** Reads a revision's lines, once. @example `createLineScanner()` */
+  scan: LineScanner;
 }): string | undefined {
-  const { comment, isHeld, path } = params;
+  const { comment, isHeld, path, scan } = params;
   let shownAt = comment.revisions.length === 0 ? comment.createdAt : undefined;
 
   for (const revision of comment.revisions) {
-    const held = scanLines({
-      body: revision.body,
-      kinds: ["draft", "renew"],
-    }).lines.get(path);
+    const held = scan(revision).get(path);
 
     if (held === undefined || !isHeld(held)) {
       break;

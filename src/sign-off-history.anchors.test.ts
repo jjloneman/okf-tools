@@ -101,6 +101,81 @@ describe("readAnchors", () => {
     });
   });
 
+  test("dates each record from its own run when their runs end apart", () => {
+    // Given - three records: one held since 11:00, one whose blob changed
+    // at 13:00, and one that came back at 12:00
+    const b = formatDraftLine({
+      blob: "aaaa",
+      commit: EARLIER,
+      path: "kb/b.md",
+    });
+    const earlierB = formatDraftLine({
+      blob: "bbbb",
+      commit: EARLIER,
+      path: "kb/b.md",
+    });
+    const c = formatDraftLine({
+      blob: "aaaa",
+      commit: EARLIER,
+      path: "kb/c.md",
+    });
+    const now = [A_LINE, b, c, HEAD_LINE];
+    const comment = history({
+      body: bodyOf(now),
+      revisions: [
+        revision({ at: "2026-12-10T13:00:00Z", lines: now }),
+        revision({
+          at: "2026-12-10T12:00:00Z",
+          lines: [A_LINE, earlierB, c, HEAD_LINE],
+        }),
+        revision({
+          at: "2026-12-10T11:00:00Z",
+          lines: [A_LINE, earlierB, HEAD_LINE],
+        }),
+        revision({
+          at: "2026-12-10T10:00:00Z",
+          lines: [earlierB, c, HEAD_LINE],
+        }),
+      ],
+    });
+
+    // When - reading its lines
+    const read = readAnchors(comment);
+
+    // Then - each from its own run, whatever the others' runs hold
+    expect(
+      read.isOk && [...read.value].map(([path, { shownAt }]) => [path, shownAt])
+    ).toStrictEqual([
+      ["kb/a.md", "2026-12-10T11:00:00Z"],
+      ["kb/b.md", "2026-12-10T13:00:00Z"],
+      ["kb/c.md", "2026-12-10T12:00:00Z"],
+    ]);
+  });
+
+  test("dates a line across a revision the history holds twice", () => {
+    // Given - the same revision twice, after the one that first showed it
+    const twice = revision({
+      at: "2026-12-10T12:00:00Z",
+      lines: [A_LINE, HEAD_LINE],
+    });
+    const comment = history({
+      revisions: [
+        twice,
+        twice,
+        revision({ at: "2026-12-10T11:00:00Z", lines: [A_LINE, HEAD_LINE] }),
+        revision({ at: "2026-12-10T10:00:00Z", lines: [HEAD_LINE] }),
+      ],
+    });
+
+    // When - reading its lines
+    const read = readAnchors(comment);
+
+    // Then - shown from the oldest of the run
+    expect(read.isOk && read.value.get("kb/a.md")?.shownAt).toBe(
+      "2026-12-10T11:00:00Z"
+    );
+  });
+
   test("refuses a comment someone else edited", () => {
     // When/Then - why
     expect(readAnchors(history({ author: "ann" }))).toStrictEqual({
@@ -225,6 +300,54 @@ describe("readAnchorLines", () => {
       leftAt: "2026-12-10T11:00:00Z",
       shownAt: "2026-12-10T12:00:00Z",
     });
+  });
+
+  test("dates a left line apart from another record's in the same history", () => {
+    // Given - kb/a.md shown at 10:00 and left at 12:00, beside kb/b.md,
+    // shown from 11:00
+    const other = formatDraftLine({
+      blob: "bbbb",
+      commit: EARLIER,
+      path: "kb/b.md",
+    });
+    const comment = history({
+      body: bodyOf([LEFT_LINE, other, HEAD_LINE]),
+      revisions: [
+        revision({
+          at: "2026-12-10T12:00:00Z",
+          lines: [LEFT_LINE, other, HEAD_LINE],
+        }),
+        revision({
+          at: "2026-12-10T11:00:00Z",
+          lines: [A_LINE, other, HEAD_LINE],
+        }),
+        revision({ at: "2026-12-10T10:00:00Z", lines: [A_LINE, HEAD_LINE] }),
+      ],
+    });
+
+    // When - reading its lines
+    const read = readAnchorLines(comment);
+
+    // Then - each time from its own run of the same revisions
+    expect(
+      read.isOk &&
+        [...read.value.anchors.values()].map(({ leftAt, path, shownAt }) => ({
+          leftAt,
+          path,
+          shownAt,
+        }))
+    ).toStrictEqual([
+      {
+        leftAt: "2026-12-10T12:00:00Z",
+        path: "kb/a.md",
+        shownAt: "2026-12-10T10:00:00Z",
+      },
+      {
+        leftAt: undefined,
+        path: "kb/b.md",
+        shownAt: "2026-12-10T11:00:00Z",
+      },
+    ]);
   });
 
   test("refuses a comment someone else edited", () => {
