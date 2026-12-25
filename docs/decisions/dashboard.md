@@ -45,11 +45,12 @@ sources:
   - id: sign-off-diffs
     resource: ../../src/sign-off-diffs.ts
     title: src/sign-off-diffs.ts, what changed in each record since its sign-off
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T13:06:17Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:49Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T13:20:46Z" }
 ---
 
 # How okf dashboard lists the records to verify

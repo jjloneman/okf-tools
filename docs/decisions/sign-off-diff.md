@@ -42,12 +42,13 @@ sources:
   - id: sign-off-diff
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T13:06:17Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-16T18:45:57Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:22:38Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T13:20:46Z" }
 ---
 
 # What a re-verification shows as changed
