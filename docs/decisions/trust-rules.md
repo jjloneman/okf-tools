@@ -38,6 +38,9 @@ sources:
   - id: content-values
     resource: ../../src/content-values.ts
     title: src/content-values.ts, a record's frontmatter as the values it says
+  - id: file-commits
+    resource: ../../src/file-commits.ts
+    title: src/file-commits.ts, the commits that changed several files
   - id: footnote-follow
     resource: ../../src/footnote-follow.ts
     title: src/footnote-follow.ts, whether a body's footnotes only follow their sources
@@ -177,7 +180,7 @@ sources:
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T05:18:26Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T13:06:17Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -202,6 +205,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-17T03:30:52Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:22:59Z" }
   - { by: "human:jjloneman", at: "2026-12-25T06:06:04Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T13:20:46Z" }
 ---
 
 # How okf check judges whether a sign-off still holds
@@ -542,7 +546,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - `okf check` reads every cited path's history, and each citing record's, in one `git status` and one `git log`, which name each commit's changed files, with a `git rev-list` to rule out a merge first, and one `git cat-file --batch` that reads each citing record's frontmatter at its commits and their parents: four git calls however many files a bundle cites, and a fifth, a `git rev-list` on a branch with a base, listing the branch's commits for `T001` and `--changed`, as of 2026-11-27.
   - As of 2026-12-03, a record that cites a path gone from the working tree, or one with a change that's unseen or uncommitted, adds one `git cat-file --batch`, shared by every such record, that reads each at its newest re-stamp or sign-off with those cited files; a record citing a gone path, or one with no file there then, as a rename's new path has, adds one `git rev-parse` and one `git diff` from `HEAD` to the working tree, shared by every record, and one `git diff` from each such newest re-stamp to `HEAD` but `HEAD` itself, shared by the records it re-stamped, as of 2026-12-06 ([#260]).[^renamed-sources]
   - As of 2026-12-09, a record left with a cited module unexplained by the exact diffs adds one `git diff` by similarity from its newest re-stamp to `HEAD`, shared by the records it re-stamped, and every such record one `git cat-file --batch` of the modules paired, only when there's a pair ([#263]).[^moved-sources]
-  - As of 2026-12-08, one more `git log --no-walk` lists what the commits of every citing record's history changed, with the renames with no change paired, and each move found adds one `git log` of the path it came from and one more `git log --no-walk` for that round; a record with uncommitted changes reads the diff from `HEAD` to the working tree the renamed sources share, once a check ([#274]).[^record-lineage]
+  - As of 2026-12-08, one more `git log --no-walk` lists what the commits of every citing record's history changed, with the renames with no change paired, and each round of moves found adds one more `git log --no-walk` and, as of 2026-12-25, one `git log` of every path they came from, with a `git rev-list` to rule out a merge first when there are two or more; in a history with a merge, it's one `git log` for each move ([#563])[^file-commits]; a record with uncommitted changes reads the diff from `HEAD` to the working tree the renamed sources share, once a check ([#274]).[^record-lineage]
   - As of 2026-12-15, each such round adds up to two `git cat-file --batch` calls: one that reads each record on both sides of the commits that touched another record too, and one that reads those other files for each record a commit brought to its path ([#435], [#448]). On this repo, `okf check` took 2.0 seconds with them and 1.7 without.[^record-arrivals]
   - As of 2026-12-02, one more `git cat-file --batch` reads each cited JavaScript or TypeScript file an unseen commit changed, at the record's newest re-stamp or sign-off and at `HEAD`, or with a merge at each such commit and its parents, and only when there is one, and another a round reads the modules a name moved between, only when one did; as of 2026-12-14, a file that comparison doesn't clear, in a history with no merge, is read again at each commit since that changed it and its parent.[^import-only]
   - With no merge, that `git log` lists every commit in the history's own order, so a source's commit is in a record's history when it comes no earlier than the record's newest commit, and placing it needs no more git.[^check-history]
@@ -609,6 +613,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#496] — following renamed, moved and split files in a history with a merge, and a merge that only combined two sides' stamps no longer counting as a check.
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [#508] — reading an actor written with a name after it as its plain actor when `T006` and `T007` pair a sign-off, so `okf migrate-names` signs off and re-stamps nothing.
+- [#563] — reading the paths a round of moves came from in one `git log`.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^branch-moves]: `src/branch-moves.ts`, where the files a changed record names went on the branch.
@@ -634,6 +639,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [^record-arrivals]: `src/record-arrivals.ts`, the commits that brought a record to its path, read for where it came from.
 
 [^record-bases]: `src/record-bases.ts`, the base record each changed record's sign-off came from.
+
+[^file-commits]: `src/file-commits.ts`, one `git log` for several files, or one each with a merge.
 
 [^record-lineage]: `src/record-lineage.ts`, a record's commits followed back across its moves.
 
@@ -773,3 +780,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#491]: https://github.com/jjloneman/okf-tools/issues/491
 [#496]: https://github.com/jjloneman/okf-tools/issues/496
 [#508]: https://github.com/jjloneman/okf-tools/issues/508
+[#563]: https://github.com/jjloneman/okf-tools/issues/563

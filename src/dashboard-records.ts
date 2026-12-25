@@ -31,7 +31,8 @@ import { readStatusPaths } from "./git-paths.ts";
 import { isShallowRepo, runGit, toPathKey } from "./git.ts";
 import { checkRecordText } from "./record-text.ts";
 import { loadCandidates, type LoadedRecords } from "./repo.ts";
-import { describeSignOffDiff, readSignOffDiff } from "./sign-off-diff.ts";
+import { describeSignOffDiff, type SignOffDiff } from "./sign-off-diff.ts";
+import { readSignOffDiffs } from "./sign-off-diffs.ts";
 import { readRenewals } from "./status-renewal.ts";
 
 /** What `okf dashboard` read of the records. */
@@ -252,17 +253,37 @@ export function readDashboardRecords(params: {
   const unread = [...skipped.map(({ reason }) => reason), ...renewals.failures];
   const waiting: WaitingRecord[] = [];
 
-  for (const record of judged) {
+  // A file git ignores is loaded too, but no commit holds it.
+  const held = judged.flatMap((record) => {
+    const blob = blobs.get(`${head}:${record.candidate.filePath}`);
+
+    return blob === undefined ? [] : [{ blob, record }];
+  });
+  const diffs = readSignOffDiffs({
+    head,
+    records: held.flatMap(({ record: { candidate, signOff } }) =>
+      signOff !== undefined && isChanged(candidate)
+        ? [
+            {
+              filePath: candidate.filePath,
+              text: candidate.text,
+              verifiedBy: signOff.by,
+            },
+          ]
+        : []
+    ),
+    repoRoot,
+  });
+
+  for (const { blob, record } of held) {
     const { filePath, summary, text } = record.candidate;
-    const blob = blobs.get(`${head}:${filePath}`);
     const why = readWhy({
       cited: renewals.changedSources.get(toPathKey(filePath)),
+      diff: diffs.get(filePath),
       record,
-      repoRoot,
     });
 
-    // A file git ignores is loaded too, but no commit holds it.
-    if (blob === undefined || why === undefined) {
+    if (why === undefined) {
       continue;
     }
 
@@ -312,6 +333,14 @@ function findRefusal(params: {
   });
 
   return problems.length === signers.length ? problems[0] : undefined;
+}
+
+/**
+ * Whether a signed record changed since its sign-off, rather than being
+ * settled by it, or signed off ahead of the clock.
+ */
+function isChanged(candidate: Candidate): boolean {
+  return candidate.state !== "verified" && !isVerifiedAhead(candidate.summary);
 }
 
 /**
@@ -414,11 +443,16 @@ function readWhy(params: {
   /** The cited files that changed, if any. @example ["src/a.ts"] */
   cited: readonly string[] | undefined;
 
+  /**
+   * What changed in it since its sign-off, or `undefined` for a record that
+   * didn't change since.
+   *
+   * @example `{ isOk: true, value: { kind: "diff", … } }`
+   */
+  diff: Outcome<SignOffDiff> | undefined;
+
   /** The record and its sign-off. @example `{ candidate, signOff }` */
   record: JudgedRecord;
-
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
 }):
   | {
       /** Why its diff couldn't be read, if so. @example [] */
@@ -428,7 +462,7 @@ function readWhy(params: {
       reason: WaitingReason;
     }
   | undefined {
-  const { cited, record, repoRoot } = params;
+  const { cited, diff, record } = params;
   const { candidate, signOff } = record;
 
   if (signOff === undefined) {
@@ -441,35 +475,28 @@ function readWhy(params: {
       : { failures: [], reason: { cited, kind: "renew", signOff } };
   }
 
-  const { filePath, summary, text } = candidate;
-
-  if (isVerifiedAhead(summary)) {
+  if (diff === undefined) {
     return { failures: [], reason: { kind: "ahead", signOff } };
   }
 
-  const read = readSignOffDiff({
-    filePath,
-    repoRoot,
-    text,
-    verifiedBy: signOff.by,
-  });
+  const { filePath } = candidate;
 
-  if (!read.isOk) {
+  if (!diff.isOk) {
     return {
-      failures: [`${filePath}: ${read.reason}`],
+      failures: [`${filePath}: ${diff.reason}`],
       reason: { diff: undefined, kind: "changed", signOff },
     };
   }
 
   // Any other kind holds the whole record, which its row links to.
-  const diff =
-    read.value.kind === "diff"
+  const body =
+    diff.value.kind === "diff"
       ? describeSignOffDiff({
-          diff: read.value,
+          diff: diff.value,
           filePath,
           verifiedBy: signOff.by,
         }).body
       : undefined;
 
-  return { failures: [], reason: { diff, kind: "changed", signOff } };
+  return { failures: [], reason: { diff: body, kind: "changed", signOff } };
 }

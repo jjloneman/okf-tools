@@ -3,22 +3,16 @@
  * person to review before signing it again.
  */
 
-import type { Timestamp } from "./frontmatter/types.ts";
 import type { Outcome } from "./outcome.ts";
 
-import {
-  getRecordState,
-  readRecordSummary,
-  type RecordSummary,
-} from "./frontmatter/read.ts";
-import { toSeconds } from "./frontmatter/shared.ts";
-import { readTime } from "./frontmatter/timestamps.ts";
+import { readRecordSummary } from "./frontmatter/read.ts";
 import { diffSince, readTextAt } from "./git-blobs.ts";
 import { listPathChanges } from "./git-history.ts";
 import { readWorkingTree } from "./git-renames.ts";
 import { isShallowRepo } from "./git.ts";
 import { readPlainActor } from "./named-actor.ts";
 import { type LineageCommit, readRecordLineages } from "./record-lineage.ts";
+import { findSignOffCommit } from "./sign-off-commit.ts";
 
 /** How a line of `git diff` that starts a hunk starts. */
 const HUNK_LINE = "@@";
@@ -167,17 +161,9 @@ export function describeSignOffDiff(params: {
 /**
  * Find what changed in a record since `verifiedBy` last signed it off.
  *
- * - The sign-off commit is the newest of the record's commits that holds the
- *   disk's sign-off when none of its parents does, and whose record is
- *   verified, not generated again after it. A merge, or a branch whose
- *   commits interleave with it by date, never ends the search early, and a
- *   commit that adds the record already signed, as `okf verify` or a squash
- *   does, counts when what it adds is what was signed.
- *
- * - The record's commits are followed back across its moves, as
- *   `record-lineage.ts` reads them for `okf check`, and each commit and its
- *   parents are read at the path the record had there, so a move is never
- *   taken for the sign-off.
+ * - The sign-off commit is the one `findSignOffCommit` finds among the
+ *   record's commits, followed back across its moves, as `record-lineage.ts`
+ *   reads them for `okf check`.
  *
  * - The diff runs from there to the disk, uncommitted changes included, from
  *   the path the record had there.
@@ -217,83 +203,33 @@ export function readSignOffDiff(params: {
     return commits;
   }
 
-  // A commit is read again as the next one's parent, so each is read once.
-  const cache = new Map<string, Outcome<RecordSummary | undefined>>();
-  const readAt = (where: {
-    /** The path the record had there. @example "docs/decisions/a.md" */
-    at: string;
+  const signed = findSignOffCommit({
+    commits: commits.value,
+    isShallow: () => isShallowRepo(repoRoot),
+    readText: ({ at, ref }) => readTextAt({ filePath: at, ref, repoRoot }),
+    signedAt,
+    verifiedBy,
+  });
 
-    /** The commit to read it at. @example "1a2b3c4d…" */
-    ref: string;
-  }): Outcome<RecordSummary | undefined> => {
-    const { at, ref } = where;
-    const key = `${ref}:${at}`;
-    const cached =
-      cache.get(key) ??
-      readCommittedSummary({ filePath: at, ref, repoRoot, verifiedBy });
-    cache.set(key, cached);
-
-    return cached;
-  };
-
-  for (const commit of commits.value) {
-    const { hash, isOriginUnclear, parentPath, parents, path, shortHash } =
-      commit;
-    const committed = readAt({ at: path, ref: hash });
-
-    if (!committed.isOk) {
-      return committed;
-    }
-
-    if (
-      committed.value === undefined ||
-      !isSameTime({ committedAt: committed.value.verifiedAt, signedAt }) ||
-      getRecordState(committed.value) !== "verified"
-    ) {
-      continue;
-    }
-
-    let isInherited = false;
-
-    for (const parent of parents) {
-      const inParent = readAt({ at: parentPath, ref: parent });
-
-      if (!inParent.isOk) {
-        return inParent;
-      }
-
-      isInherited = isSameTime({
-        committedAt: inParent.value?.verifiedAt,
-        signedAt,
-      });
-
-      if (isInherited) {
-        break;
-      }
-    }
-
-    if (isInherited) {
-      continue;
-    }
-
-    // A shallow clone lists its oldest commits with no parents, so one of
-    // them can't be told from the commit that added the record.
-    if (isOriginUnclear || (parents.length === 0 && isShallowRepo(repoRoot))) {
-      break;
-    }
-
-    return path === filePath
-      ? diffFromCommit({ commit: hash, filePath, repoRoot, shortHash })
-      : diffFromMove({
-          commit: hash,
-          filePath,
-          movedFrom: path,
-          repoRoot,
-          shortHash,
-        });
+  if (!signed.isOk) {
+    return signed;
   }
 
-  return { isOk: true, value: { kind: "noCommit", text } };
+  if (signed.value === undefined) {
+    return { isOk: true, value: { kind: "noCommit", text } };
+  }
+
+  const { hash, path, shortHash } = signed.value;
+
+  return path === filePath
+    ? diffFromCommit({ commit: hash, filePath, repoRoot, shortHash })
+    : diffFromMove({
+        commit: hash,
+        filePath,
+        movedFrom: path,
+        repoRoot,
+        shortHash,
+      });
 }
 
 /** Diff a record from the commit that signed it off at the path it has now. */
@@ -397,84 +333,6 @@ function escapeControlCharacters(text: string): string {
   }
 
   return escaped;
-}
-
-/**
- * Whether a committed sign-off is the one on disk: written the same, or the
- * same time to the second, however it's written.
- */
-function isSameTime(params: {
-  /**
-   * The time the commit's sign-off holds, when it holds one.
-   *
-   * @example "2026-10-02T13:30:00Z"
-   */
-  committedAt: Timestamp | undefined;
-
-  /** The time of the sign-off on disk. @example "2026-10-02T13:30:00Z" */
-  signedAt: Timestamp;
-}): boolean {
-  const { committedAt, signedAt } = params;
-
-  if (committedAt === undefined) {
-    return false;
-  }
-
-  if (committedAt === signedAt) {
-    return true;
-  }
-
-  const committedTime = readTime(committedAt);
-  const signedTime = readTime(signedAt);
-
-  return (
-    committedTime.isValid &&
-    signedTime.isValid &&
-    toSeconds(committedTime) === toSeconds(signedTime)
-  );
-}
-
-/**
- * Read the record's summary as a commit holds it, for `verifiedBy`.
- *
- * @returns the summary, or `undefined` when the commit doesn't hold the
- * record, or holds it with no frontmatter.
- */
-function readCommittedSummary(params: {
-  /**
-   * The record's path at the commit, from the repo root.
-   *
-   * @example "docs/decisions/a.md"
-   */
-  filePath: string;
-
-  /** The commit to read the record at. @example "1a2b3c4" */
-  ref: string;
-
-  /** The repo's root, as an absolute path. @example "/repo" */
-  repoRoot: string;
-
-  /** Who signed, as `<kind>:<name>`. @example "human:jjloneman" */
-  verifiedBy: string;
-}): Outcome<RecordSummary | undefined> {
-  const { filePath, ref, repoRoot, verifiedBy } = params;
-  const committed = readTextAt({ filePath, ref, repoRoot });
-
-  if (!committed.isOk) {
-    return committed;
-  }
-
-  return {
-    isOk: true,
-    value:
-      committed.value === undefined
-        ? undefined
-        : readRecordSummary({
-            readActor: readPlainActor,
-            text: committed.value,
-            verifiedBy,
-          }),
-  };
 }
 
 /**

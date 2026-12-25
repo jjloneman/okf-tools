@@ -1,6 +1,6 @@
 /*
  * The commits that changed each record, followed back across its moves, for
- * `restamp-commits.ts` and `sign-off-diff.ts`.
+ * `restamp-commits.ts`, `sign-off-diff.ts` and `sign-off-diffs.ts`.
  *
  * - A record's history at its path is followed through each commit that
  *   moved it there, on to the path it had in that commit's parent, read from
@@ -20,14 +20,11 @@
  *   commit that added the record counts.
  */
 
+import type { FileCommit, PathChanges } from "./git-history.ts";
 import type { Outcome } from "./outcome.ts";
 import type { RecordOrigin } from "./record-origin.ts";
 
-import {
-  type FileCommit,
-  listFileCommits,
-  type PathChanges,
-} from "./git-history.ts";
+import { type FileHistory, listFileCommitsTogether } from "./file-commits.ts";
 import { type HeadChanges, listCommitChanges } from "./git-renames.ts";
 import { type Arrival, readRecordOrigins } from "./record-arrivals.ts";
 
@@ -58,6 +55,15 @@ export type LineageCommit = {
   path: string;
 } & FileCommit;
 
+/** A move of a record, whose history to follow on at the path it came from. */
+type Move = {
+  /** Where the record's commits go. @example `[]` */
+  lineage: LineageCommit[];
+
+  /** The record's path now, from the repo root. @example "kb/a.md" */
+  record: string;
+} & FileHistory;
+
 /** A stretch of a record's history at one path, still to follow back. */
 type Segment = {
   /**
@@ -82,8 +88,9 @@ type Segment = {
  * every move it made, each with its path there and in its parents.
  *
  * - Each round of moves is read in one `git log --no-walk` for every
- *   record, with what `readRecordOrigins` reads, and each move found adds one
- *   `git log` of the path it came from.
+ *   record, with what `readRecordOrigins` reads, and the paths the moves
+ *   found came from in one more `git log`, or one each in a history with a
+ *   merge, as `file-commits.ts` says.
  *
  * - The working tree is read through `readSinceHead`, and only for a record
  *   with uncommitted changes, which may replace a stub or another record at
@@ -116,7 +123,10 @@ export function readRecordLineages(params: {
    */
   records: readonly {
     /** What git read of its path. @example `{ commits: [], … }` */
-    changes: PathChanges;
+    changes: {
+      /** The commits that changed it, newest first. @example `[]` */
+      commits: readonly FileCommit[];
+    } & Pick<PathChanges, "isAdded" | "isDirty">;
 
     /** Its path now, from the repo root. @example "kb/a.md" */
     filePath: string;
@@ -152,36 +162,30 @@ export function readRecordLineages(params: {
 
     lineages.delete(record);
   };
-  const follow = (where: {
-    /** The commit to read the path's history from. @example "HEAD" */
-    from: string;
+  let head = "HEAD";
+  const follow = (moves: readonly Move[]): Segment[] => {
+    const named = moves.filter(({ filePath, record }) => {
+      const canBeNamed = !filePath.includes("\n");
 
-    /** Where the record's commits go. @example `[]` */
-    lineage: LineageCommit[];
+      if (!canBeNamed) {
+        fail(record, `git cat-file can't read its earlier path ${filePath}`);
+      }
 
-    /** The path it came from. @example "kb/old/a.md" */
-    path: string;
+      return canBeNamed;
+    });
+    const histories = listFileCommitsTogether({ files: named, head, repoRoot });
 
-    /** The record's path now. @example "kb/a.md" */
-    record: string;
-  }): Segment[] => {
-    const { from, lineage, path, record } = where;
+    return histories.flatMap(({ commits, file }) => {
+      const { filePath, lineage, record } = file;
 
-    if (path.includes("\n")) {
-      fail(record, `git cat-file can't read its earlier path ${path}`);
+      if (!commits.isOk) {
+        fail(record, commits.reason);
 
-      return [];
-    }
+        return [];
+      }
 
-    const commits = listFileCommits({ filePath: path, from, repoRoot });
-
-    if (!commits.isOk) {
-      fail(record, commits.reason);
-
-      return [];
-    }
-
-    return [{ commits: commits.value, lineage, path, record }];
+      return [{ commits: commits.value, lineage, path: filePath, record }];
+    });
   };
   const uncommitted: Arrival[] = [];
   let segments: Segment[] = [];
@@ -199,6 +203,8 @@ export function readRecordLineages(params: {
 
         continue;
       }
+
+      head = sinceHead.value.head;
 
       if (sinceHead.value.changes.touched.has(filePath)) {
         uncommitted.push({
@@ -219,6 +225,7 @@ export function readRecordLineages(params: {
   }
 
   const staged = findMoves({ arrivals: uncommitted, repoRoot });
+  const stagedMoves: Move[] = [];
 
   segments = segments.flatMap((segment) => {
     const { lineage, record } = segment;
@@ -236,10 +243,21 @@ export function readRecordLineages(params: {
 
     const origin = staged.value.get(toMoveKey(arrival));
 
-    return origin?.kind === "found"
-      ? follow({ from: arrival.before, lineage, path: origin.path, record })
-      : [segment];
+    if (origin?.kind !== "found") {
+      return [segment];
+    }
+
+    stagedMoves.push({
+      after: undefined,
+      filePath: origin.path,
+      lineage,
+      record,
+    });
+
+    return [];
   });
+
+  segments.push(...follow(stagedMoves));
 
   while (segments.length > 0) {
     const moves = findCommitMoves({ repoRoot, segments });
@@ -252,7 +270,9 @@ export function readRecordLineages(params: {
       break;
     }
 
-    segments = segments.flatMap(({ commits, lineage, path, record }) => {
+    const found: Move[] = [];
+
+    for (const { commits, lineage, path, record } of segments) {
       for (const commit of commits) {
         const origin = moves.value.get(
           toMoveKey({ after: commit.hash, filePath: path })
@@ -267,17 +287,14 @@ export function readRecordLineages(params: {
         });
 
         if (from !== undefined) {
-          return follow({
-            from: `${commit.hash}^`,
-            lineage,
-            path: from,
-            record,
-          });
+          found.push({ after: commit.hash, filePath: from, lineage, record });
+
+          break;
         }
       }
+    }
 
-      return [];
-    });
+    segments = follow(found);
   }
 
   return { failures, lineages };
