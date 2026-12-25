@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf merge-driver merges a record whose only conflict is its stamps"
-description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the stamps when both sides hold the same text, up to a trivial edit, and a `generated` that means the same, taking `status` from the side that signed it off, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record, or one with no `status`, back to `status: draft`; a stub `okf mv --stub` left on one side stops the merge, and any other conflict keeps git's markers."
+description: "`okf merge-driver`, a git merge driver `okf init` turns on through `.gitattributes` and each clone's git config, masks each run of sign-off stamp fields, merges the rest with git's own three-way merge, and keeps the stamps when both sides hold the same text, up to a trivial edit, and a `generated` that means the same, taking `status` from the side that signed it off, or a `draft` from either side once they revoked every sign-off, or else re-stamps the merge from the clock as `okf-tools/<version>`, a `stable` record, or one with no `status`, back to `status: draft`; a stub `okf mv --stub` left on one side stops the merge, and any other conflict keeps git's markers."
 tags:
   - frontmatter
   - git
@@ -45,17 +45,20 @@ sources:
   - id: order-events
     resource: ../../src/frontmatter/order-events.ts
     title: src/frontmatter/order-events.ts, which places each added event by its time
+  - id: revoke
+    resource: ../../src/frontmatter/revoke.ts
+    title: src/frontmatter/revoke.ts, whose isRevocable tells a revoked sign-off from history
   - id: signed-stamps
     resource: ../../src/frontmatter/signed-stamps.ts
-    title: src/frontmatter/signed-stamps.ts, which takes a kept sign-off's status from its own side
+    title: src/frontmatter/signed-stamps.ts, which takes a kept sign-off's status from its own side, and keeps a draft once every sign-off is revoked
   - id: trivial-edit
     resource: ../../src/trivial-edit.ts
     title: src/trivial-edit.ts, whether two versions differ only by a trivial edit
   - id: verified-events
     resource: ../../src/frontmatter/verified-events.ts
     title: src/frontmatter/verified-events.ts, which reads each version's verified events
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T23:26:14Z" }
+status: draft
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T05:32:02Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
@@ -133,12 +136,21 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
   - **A sign-off it keeps brings its own side's `status` and `x-okf-restamp-reason`**, as of 2026-12-24 ([#549]), since `okf verify` sets the one and takes out the other as it signs. Before, both came from the current side, so a record signed off on the other side, and still a draft on this one, landed as a `draft` with a current sign-off, which `T002` flags.[^signed-stamps]
     - The side is the first, the current side before the other, that isn't a `draft` and holds a sign-off that's still in the merged record and counts there as `T002` counts one: at or after `generated.at` (OKF v0.3 §5.3), and not ahead of the clock.
     - A field that side lacks is left out, since `okf verify` never adds a `status`, so one signed off with none doesn't gain the other side's `draft`.
-    - With no such side, both fields go back as any stamp does, above, so a sign-off that's old, or that one side revoked, never brings its side's `stable` over the current side's `draft`, and a `stable` current side stays `stable` beside the other side's draft, as before.
+    - With no such side, both fields go back as any stamp does, above, so a sign-off that's old, or that one side revoked, never brings its side's `stable` over the current side's `draft`, and a `stable` current side stays `stable` beside the other side's draft, as before, unless the sides revoked every sign-off, below.
     - A sign-off dated ahead of the clock leaves this side's draft a draft too, so `T002` flags it once the clock passes that date; signing it off again settles it.
     - A `draft` one side set by hand under a current sign-off gives way to the other side's `stable`, whichever side is current, since `okf verify` would have set it.
     - **Rejected:** writing `stable` whenever a kept sign-off is current, which would add a `status` that neither side had.
     - **Rejected:** merging `status` three ways against the common ancestor, which has none when both sides added the record, the case [#549] reports.
     - **Rejected:** judging the sign-off by the trust tier, which reads no clock, so one dated years ahead by a wrong time zone would turn a draft `stable`.
+  - **Once the sides between them revoked every sign-off that held the record, it's a `draft` when either side is**, whichever side is current, as of 2026-12-25, the owner's call on [#553]. Before, the current side's `stable` won, so a record one side had revoked and set back to `draft` came out `stable` with no sign-off.[^signed-stamps]
+    - It applies when the sides took out an event the common ancestor had, one `okf verify --revoke` would take out: at or after `generated.at`, or with an `at` that's missing or can't be read.[^revoke] An event older than `generated.at` that a side only took out of the history isn't a revocation.
+    - It also needs no event left in the merged record that still holds it `stable`, as `--revoke` judges that: at or after `generated.at`, or dated ahead of the clock. An older event left as history holds nothing.
+    - `status` is written as the first side that's a `draft` wrote it, the current side before the other, also when the other side took `status` out, which OKF v0.3 §5.4 reads as `stable`.
+    - `x-okf-restamp-reason` goes back as any stamp does, since a revocation writes none.
+    - When neither side is a `draft`, the record stays as the current side has it, `stable` with no sign-off, which the `unsigned-not-draft` house rule (`H018`) reports where a repo turns it on. That's what two signers get who each ran `okf verify --revoke` on their own branch: each revocation leaves the record `stable`, since the other's sign-off still holds it there, so neither side is a `draft`. The decision on [#553] covers a `draft` on either side, and leaves this case as it was.
+    - A record no one ever signed off merges as before, the current side's `status` winning: no one revoked anything, so a `status` one side set by hand is that side's own edit.
+    - **Rejected:** merging `status` three ways against the common ancestor, which keeps a one-sided change, but has no ancestor to read when both sides added the record, as above.
+    - **Rejected:** leaving it as it was, the current side's `status` winning, which leaves a record no one has signed off reading as settled.
   - Two different `generated` stamps mean one side re-stamped the text as changed, so the merge is re-stamped, below, rather than keep a sign-off from before that change.
   - **Rejected:** re-stamping every stamp-only merge, the owner's call on #163, reversed on #387 by §5.2's text: it sent a record two branches had each signed off, unchanged, back for a third sign-off.
 - **Otherwise it re-stamps the record as `okf touch --draft` would, with a reason**, so the merge comes out to be signed off again.[^frontmatter-touch]
@@ -182,6 +194,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - [Issue #503][#503], which lays out an added event as `okf.style`'s `match` does
 - [Issue #537][#537], which places each added event by its time
 - [Issue #549][#549], which takes `status` from the side whose sign-off a merge keeps
+- [Issue #553][#553], which keeps a `draft` once the sides revoked every sign-off
 - [How okf mv moves a record and fixes the links to it](mv.md)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
@@ -210,7 +223,9 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 
 [^order-events]: `src/frontmatter/order-events.ts`, which places each added event by its time, and moves it there.
 
-[^signed-stamps]: `src/frontmatter/signed-stamps.ts`, which puts the stamps back, and takes a kept sign-off's `status` from its own side.
+[^revoke]: `src/frontmatter/revoke.ts`, whose `isRevocable` says which events `okf verify --revoke` takes out.
+
+[^signed-stamps]: `src/frontmatter/signed-stamps.ts`, which puts the stamps back, takes a kept sign-off's `status` from its own side, and keeps a `draft` once the sides revoked every sign-off.
 
 [^trivial-edit]: `src/trivial-edit.ts`, whether two versions differ only by a trivial edit.
 
@@ -227,3 +242,4 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [#503]: https://github.com/jjloneman/okf-tools/issues/503
 [#537]: https://github.com/jjloneman/okf-tools/issues/537
 [#549]: https://github.com/jjloneman/okf-tools/issues/549
+[#553]: https://github.com/jjloneman/okf-tools/issues/553
