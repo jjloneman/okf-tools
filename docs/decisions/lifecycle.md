@@ -51,7 +51,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
-  - { by: "human:jjloneman", at: "2026-12-18T21:22:14Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T05:49:35Z" }
 ---
 
 # How okf deprecate, --stale-in and --revoke write a record's lifecycle
