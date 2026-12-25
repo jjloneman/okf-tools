@@ -57,8 +57,8 @@ sources:
   - id: verified-events
     resource: ../../src/frontmatter/verified-events.ts
     title: src/frontmatter/verified-events.ts, which reads each version's verified events
-status: stable
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T05:32:02Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T10:24:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T06:05:40Z" }
@@ -134,6 +134,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - **When both sides hold the merged text, up to a trivial edit, and a `generated` that means the same, it keeps those stamps**, as of [#387], such as two branches that each signed off the same text: a sign-off on either side covers that text, as §5.2 reads, so the record stays signed off.[^merge-driver]
   - Since [#401], `generated` is read by what it means, so one quoted on one side only, as `okf format` quotes it, is the same.
   - It keeps the current side's other stamps, except those that go with a sign-off, below, and merges both sides' `verified` events, as above, so the note says it kept both sides' sign-offs.
+    - As of 2026-12-25 ([#556]), when the merged record holds no `verified` event, such as after the sides revoked the only one, or when no one ever signed it off, the note says it has no sign-off instead. An event older than `generated.at` still counts as one kept, and one without both a `by` and an `at` doesn't, since OKF v0.3 §5.2 has readers ignore it.
   - **A sign-off it keeps brings its own side's `status` and `x-okf-restamp-reason`**, as of 2026-12-24 ([#549]), since `okf verify` sets the one and takes out the other as it signs. Before, both came from the current side, so a record signed off on the other side, and still a draft on this one, landed as a `draft` with a current sign-off, which `T002` flags.[^signed-stamps]
     - The side is the first, the current side before the other, that isn't a `draft` and holds a sign-off that's still in the merged record and counts there as `T002` counts one: at or after `generated.at` (OKF v0.3 §5.3), and not ahead of the clock.
     - A field that side lacks is left out, since `okf verify` never adds a `status`, so one signed off with none doesn't gain the other side's `draft`.
@@ -196,6 +197,7 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 - [Issue #537][#537], which places each added event by its time
 - [Issue #549][#549], which takes `status` from the side whose sign-off a merge keeps
 - [Issue #553][#553], which keeps a `draft` once the sides revoked every sign-off
+- [Issue #556][#556], which stopped the note claiming sign-offs the merged record doesn't hold
 - [How okf mv moves a record and fixes the links to it](mv.md)
 - [How okf new and okf touch stamp generated](new-and-touch.md)
 - [What `okf init` writes, and how it keeps the agent block current](init.md)
@@ -244,3 +246,4 @@ Every `okf verify` rewrites a record's `verified` and `status`, and every `okf t
 [#537]: https://github.com/jjloneman/okf-tools/issues/537
 [#549]: https://github.com/jjloneman/okf-tools/issues/549
 [#553]: https://github.com/jjloneman/okf-tools/issues/553
+[#556]: https://github.com/jjloneman/okf-tools/issues/556
