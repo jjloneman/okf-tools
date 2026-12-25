@@ -1,6 +1,9 @@
 /*
  * `okf init --check`: say whether each file `okf init` writes, and the
  * clone's git config, is current, writing nothing.
+ *
+ * - Of the okf config it checks only `okf.config.json`'s `$schema`, which
+ *   `okf init` keeps on the running release.
  */
 
 import type { MergeSetting } from "./merge-config.ts";
@@ -8,6 +11,7 @@ import type { Output } from "./output.ts";
 
 import { findBlock, writeBlock } from "./agent-block.ts";
 import { EXIT_CODES, type ExitCode } from "./exit-codes.ts";
+import { checkSchema } from "./init-config.ts";
 import { checkClaudeHook, type HookPlan } from "./init-hook.ts";
 import { checkGitattributes, checkSettings } from "./init-merge.ts";
 import { reportSkipped, type RunSkips } from "./init-skip.ts";
@@ -16,6 +20,7 @@ import {
   checkCallers,
   type WorkflowsAsk,
 } from "./init-workflows.ts";
+import { readReleaseStamp } from "./release-stamp.ts";
 import { judgeSkill, type Skill } from "./skills.ts";
 
 /** How an instruction file stands against the current okf block. */
@@ -102,7 +107,8 @@ export const SKILL_PROBLEMS = {
 } as const;
 
 /**
- * Say whether each target holds the current block, each skill is current,
+ * Say whether `okf.config.json`'s `$schema` is current, when it's one
+ * okf-tools wrote, each target holds the current block, each skill is current,
  * `.gitattributes` holds the current lines, the settings hold the current
  * okf hook when they're checked, each workflow caller asked for or written
  * is current, and the clone's git config turns the driver on, writing
@@ -168,9 +174,14 @@ export function checkAll(params: {
     skips,
     targets,
   } = params;
-  let isCurrent = true;
-
   reportSkipped({ output, repoRoot, skips });
+
+  // First, as `okf init` writes the config first.
+  let isCurrent = checkSchema({
+    output,
+    readStamp: readReleaseStamp,
+    repoRoot,
+  });
 
   for (const { filePath, text } of targets) {
     const problem = findCheckProblem(text);

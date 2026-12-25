@@ -5,7 +5,8 @@
  * states and passes them here, so they all give one verdict.
  *
  * - Only `okf.config.json`: its top-level keys are the settings, and its
- *   `$schema` key, which an editor reads, is ignored.
+ *   `$schema` key, which an editor reads, is no setting; only `okf init`
+ *   reads it, to keep it on the running release.
  *
  * - Only an `okf` key in `package.json`: that object is the settings. A
  *   `package.json` whose top level isn't an object holds none, as before.
@@ -98,7 +99,7 @@ export const CONFIG_FILE = "okf.config.json";
 /** The manifest whose `okf` key holds the settings otherwise. */
 export const PACKAGE_JSON = "package.json";
 
-/** The key an editor reads a JSON Schema from, which okf-tools ignores. */
+/** The key an editor reads a JSON Schema from, which is no setting. */
 export const SCHEMA_KEY = "$schema";
 
 /** Joins setting names as a list in English, with "and" or with "or". */

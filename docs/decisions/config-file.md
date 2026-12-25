@@ -40,10 +40,11 @@ sources:
     resource: ../../src/unknown-settings.ts
     title: src/unknown-settings.ts, which finds each key that isn't a setting
 status: stable
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T05:52:35Z" }
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T07:53:50Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
   - { by: "human:jjloneman", at: "2026-12-25T06:06:04Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T08:02:19Z" }
 ---
 
 # Where okf-tools reads its settings: okf.config.json or package.json
@@ -82,13 +83,26 @@ As of 2026-12-18:
 - **A message names a setting as the repo's own file spells it**, such as `` `bundles` in okf.config.json `` or `` `okf.bundles` in package.json ``, and both when neither file holds settings yet. Text that ships the same to every repo, such as `--help`, the guide, the agent block and the skills, says `` `bundles` in the okf config ``.
 - **`okf init` writes the config where the repo keeps it**[^init-config]: `okf.config.json` when there is one, else the `okf` key of `package.json`, else a new `okf.config.json` in a repo with no `package.json`.
   - Its edit is by position, as before, on the tokenizer the reader uses[^json-member], so every comment, escape and blank line around the setting it changes is kept, and a comment can never move a member's bounds.
-  - A new `okf.config.json` names its JSON Schema first, in `$schema`, at jsDelivr by the running release's major and minor version, so a patch release keeps the URL; a build that isn't a published release, such as one run from source, writes none, since its version may not be on npm.
+  - A new `okf.config.json` names its JSON Schema first, in `$schema`, at jsDelivr by the running release's major and minor version, so a patch release keeps the URL; a build that isn't a published release, such as one run from source, writes none, since its version may not be on npm, and, as of 2026-12-25, neither does a prerelease, such as `1.0.0-rc.1`, which jsDelivr's `@1.0` doesn't resolve to ([#555]).
     - Adapted from the issue, which also gave a `./node_modules/@jjloneman/okf-tools/schema.json` path when `package.json` lists okf-tools: `okf init` creates `okf.config.json` only in a repo with no `package.json`, so that case never arises.
     - **Rejected:** a URL pinned to the exact version, which `--check` would call stale after every release.
+  - **As of 2026-12-25, `okf init` moves an existing `okf.config.json`'s `$schema` to the running release's major and minor version, and `okf init --check` fails on one that's behind** ([#555]); until then it never touched the URL after writing it, so a repo that updated okf-tools kept the old minor version's schema until someone edited it by hand, and no check said so.
+    - Only that member's value changes, by position, with any flag's setting in the same write; one function, `readSchemaState`, judges the URL for both, so `--check` fails on the `$schema` exactly when `okf init` would move it. `okf init` says so in a line of its own, naming both releases, before the file's `Updated` line, which says only that the file changed.
+    - **It moves only a URL in the exact form `okf init` writes**: jsDelivr's, for `@jjloneman/okf-tools@<major>.<minor>/schema.json`, the two numbers without leading zeros and nothing before or after, judged on the value as JSON reads it. Any other `$schema` was chosen by the owner and is left alone: a local path, another host, a tag such as `@latest`, a major version alone, a query string, or a value that isn't a string.
+    - **An exact version, such as `@0.9.0`, counts as chosen by the owner and is left alone**, settled with the owner on 2026-12-25: `okf init` never writes one, so one in a file was typed by hand, to hold the editor to one release's schema.
+      - **Rejected:** moving it to the running release's exact version: `--check` would then call it stale after every patch release, the reason a new file gets no exact version, and it overwrites a version someone typed on purpose.
+      - **Rejected:** moving it to the major-and-minor form, which silently drops the pin the owner chose.
+    - **It moves forward only: an older okf-tools never moves a newer `$schema` back**, settled with the owner on 2026-12-25. The versions are compared as whole numbers, major then minor, so `0.10` is later than `0.9`; a URL for a later release than the one running is kept, and `--check` passes it without a line.
+      - **Rejected:** any okf-tools setting `$schema` to its own version, an older one included: a machine with an old install would move the line back and the next one forward again, and each one's `okf init --check` would fail on the other's file.
+      - **Rejected:** `--check` failing on a newer `$schema`: the fix is to update okf-tools, which `--check` already asks through the workflow callers' pins, and the editor's checks are right for the newer release.
+    - A build that isn't a published release, or a prerelease, moves nothing and checks nothing, as it writes no `$schema` in a new file: both read the running release's URL from `describeSchemaUrl`, so a move and a new file never differ.
+    - A major-and-minor URL typed by hand, to stay on an earlier release, can't be told from one `okf init` wrote, so it's moved too; an exact version is the way to hold one release's schema.
+    - A config with no `$schema` gets none, since the owner may have left it out, and settings under `package.json`'s `okf` key have none to move.
+    - `okf init --list` has no part for `$schema`, so `--check` alone reports one that's behind; whether `--list` should is [#560]'s.
   - **`okf init --git-config-only`, which an install runs, never fails it**: with both files defined or either unreadable, it says why, sets nothing, and exits 0[^init-skip].
   - `okf init --check` and `--list` report both defined as they report any config they can't read: `--check` fails, and `--list` names it as its `problem`, with no change to the report's shape.
 - **`schema.json`, a JSON Schema of every setting, ships in the package**, built from the constants the reader checks against, the settings' list, the house rules and their options, the draft policies, the entry styles and the `okf init` parts, so the two can't drift; a test fails when the committed file differs[^config-schema].
-  - It sets `allowComments` and `allowTrailingCommas`, so an editor doesn't flag them, and allows `$schema`, which okf-tools ignores.
+  - It sets `allowComments` and `allowTrailingCommas`, so an editor doesn't flag them, and allows `$schema`, which is no setting: every reader ignores it, and only `okf init` reads it, to keep it current.
   - As of 2026-12-25, its top level is closed, `additionalProperties: false`, with `$schema` still listed, so an editor flags a key that isn't a setting as it's typed ([#546]); before, it was open, as the reader ignored an unknown key.
   - **Rejected:** a validator such as ajv as a dev dependency to check the schema against the parser, which the 7-day floor delays; one table of the reader's own constants serves.
 - **A key that isn't a setting is ignored, and `okf check` warns about it**, as of 2026-12-25, settled with the owner in [#546], which reversed [#505]'s choice to ignore one without a word[^unknown-settings].
@@ -99,7 +113,7 @@ As of 2026-12-18:
   - **It names the closest setting only when the key is close enough to be a misspelling**: the fewest edits away, compared without case, when that's at most a quarter of the setting's length, never under one edit nor over two. So `rulez` names `rules` and `verifiedby` names `verifiedBy`, and `include` never names `exclude`, its opposite.
     - **Rejected:** a flat limit of two edits, which names `exclude` for `include` and `style` for `type`.
   - `$schema` is no finding in `okf.config.json`, where the reader drops it; under `package.json`'s `okf` key it is one, since no editor reads it there.
-  - **A command that stops with `No bundles` names each key that isn't a setting**, after the refusal, since a misspelled `bundles` leaves the run nothing to check, so it would stop before any finding: `okf check`, and every other command run in a checkout that needs a bundle, such as `okf status` and `okf verify`, but `okf init`, which [#555] changes; the GitHub sign-off, which reads the config through the API, words its own refusal and names none.
+  - **A command that stops with `No bundles` names each key that isn't a setting**, after the refusal, since a misspelled `bundles` leaves the run nothing to check, so it would stop before any finding: `okf check`, and every other command run in a checkout that needs a bundle, such as `okf status` and `okf verify`, and, as of 2026-12-25, `okf init` ([#555]), though not `okf init --check`, which words its own refusal for `.gitattributes`; the GitHub sign-off, which reads the config through the API, words its own refusal and names none.
     - **Rejected:** naming only a key whose closest setting is `bundles`: a swapped pair of letters, such as `bundels`, is two edits away, so it named nothing.
   - Beyond that refusal, only `okf check` warns: `okf verify`, `okf status`, `okf hook`, `okf init` and the GitHub sign-off read the same config as before, and `okf config list` keeps its mark.
   - **Rejected:** keep ignoring an unknown key, as [#505] chose, so a later release's setting never trips an older okf-tools: a misspelled `rules` then turns every house rule off without a word.
@@ -125,14 +139,16 @@ As of 2026-12-18:
 - Changing the shipped text that named `package.json`, in the agent block and the skills, makes every repo's `okf init --check` report them stale until `okf init` runs again.
 - A setting added later goes in `OKF_SETTINGS` and in `config-schema.ts`, and `pnpm run schema` rewrites `schema.json`.
 - A repo that runs `okf check --strict`, as a caller of `okf-check.yml` with `strict: true` does, fails on a stray key once it moves to the release with `C001`, until the key is fixed or removed.
-- With the schema's top level closed, a `$schema` URL left at an older minor version flags a setting a later one adds, until the URL moves; how `okf init` keeps that URL current is [#555]'s.
+- With the schema's top level closed, a `$schema` URL left at an older minor version flags a setting a later one adds, until the URL moves, which `okf init` does after an upgrade.
+- A repo whose CI runs `okf init --check` fails after it updates okf-tools across a minor version until `okf init` runs, for the `$schema` as for the agent block and the callers.
 
 ## Links
 
 - [Issue #505][#505], which added `okf.config.json`
 - [Issue #504][#504], whose `okf.displayNames` lives in either place
 - [Issue #546][#546], which made a key that isn't a setting a warning, closed the schema's top level, and chose the README's pointer over SchemaStore
-- [Issue #555][#555], which keeps a config's `$schema` URL current
+- [Issue #555][#555], where `okf init` came to move a config's `$schema` to the running release, forward only and never an exact version, and to name a key that isn't a setting when it finds no bundles
+- [Issue #560][#560], which asks whether `okf init --list` should report a `$schema` that's behind
 
 [^okf-block]: `src/okf-block.ts`, `readOkfBlock`, the one rule for which file holds the settings, and `describeSetting`, which names a setting as its file spells it.
 
@@ -142,7 +158,7 @@ As of 2026-12-18:
 
 [^github-config]: `src/github-config.ts`, `readConfigFilesAt`, both files at a ref.
 
-[^init-config]: `src/init-config.ts`, `planConfig` and `describeSchemaUrl`.
+[^init-config]: `src/init-config.ts`, `planConfig`, `describeSchemaUrl`, `readSchemaState` and `checkSchema`.
 
 [^json-member]: `src/json-member.ts`, `writeJsonMember`, on the shared tokenizer.
 
@@ -156,3 +172,4 @@ As of 2026-12-18:
 [#505]: https://github.com/jjloneman/okf-tools/issues/505
 [#546]: https://github.com/jjloneman/okf-tools/issues/546
 [#555]: https://github.com/jjloneman/okf-tools/issues/555
+[#560]: https://github.com/jjloneman/okf-tools/issues/560

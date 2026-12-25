@@ -1,0 +1,5 @@
+---
+"@jjloneman/okf-tools": patch
+---
+
+`okf init` now moves the `$schema` of an existing `okf.config.json` to the release that's running, by its major and minor version, changing nothing else in the file, and says so in a line of its own. Before, it named the schema only when it created the file, so after an upgrade an editor kept checking the config against the old release's settings until someone edited the URL by hand. `okf init --check` now fails on a `$schema` that's behind, so a repo whose CI runs it fails after an upgrade across a minor version until `okf init` runs. Only a URL in the form `okf init` writes moves, and only forward: a `$schema` you chose, such as a local path or an exact version like `@0.9.0`, is left alone, and so is one for a later release than the one running. A prerelease moves nothing, and no longer writes a `$schema` in a new `okf.config.json`, since the URL wouldn't resolve to it. `okf init` that stops because the config names no bundle, such as with `bundles` misspelled, now names each key that isn't a setting, as the other commands do.

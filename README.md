@@ -187,8 +187,10 @@ Or in `okf.config.json` at the repo root, the same settings at its top level, as
 - **This README names each setting as `package.json` spells it**, such as `okf.bundles`; in `okf.config.json` it's `bundles`. A message names it as the repo's own file spells it.
 - **`okf.config.json` allows `//` and `/* */` comments and trailing commas**, and a byte order mark.
   - It must be a regular file, not a symlink, of 1 megabyte or less, in UTF-8, so the GitHub sign-off reads it as a local run does.
-  - okf-tools ignores its `$schema`, which an editor reads for completion and checks.
+  - Its `$schema`, which an editor reads for completion and checks, is no setting: every command but `okf init` ignores it.
 - **`schema.json` ships in the package**, a JSON Schema of every setting; `okf init` names it in a new `okf.config.json`, by its release's major and minor version, so a patch release keeps the URL.
+  - After an upgrade, `okf init` moves that URL to the release that's running, and `okf init --check` fails until it does, so the editor never checks against an older release's settings.
+  - Any other `$schema` is yours and is left alone, such as a local path or an exact version, `@0.9.0`, and so is one for a later release than the one running. To hold the editor to one release's schema, name its exact version.
   - It refuses a key that isn't a setting, apart from `$schema`, so an editor flags a misspelled one as you type it.
 - **A key that isn't a setting is ignored, and `okf check` warns about it** (`C001`), in either file, naming the closest setting when one is close, such as `okf.rules` for `okf.rulez`; `--strict` fails on it (see [Config rules](#️-config-rules)).
 - **To have an editor check the settings, keep them in `okf.config.json`**: no editor checks the `okf` key of `package.json`, where only `okf check` catches a misspelled setting.
@@ -346,6 +348,7 @@ pnpm exec okf init --list
 
 - **It writes the okf config, where the repo keeps it**: `okf.config.json` when there is one, and otherwise the `okf` key of `package.json`.
   - With neither, it writes the `okf` key of `package.json`, or a new `okf.config.json`, starting with its `$schema`, in a repo with no `package.json`.
+  - In an `okf.config.json` that's there, it moves a `$schema` it wrote for an earlier release to the release that's running; one you chose, or one for a later release, is kept (see [Install](#-install)).
   - `--bundle` replaces `okf.bundles`, relative to where you run it, and stored from the repo root.
   - `--by` sets `okf.verifiedBy`.
   - Every other key, and the rest of the file, comments included, is kept.
@@ -412,6 +415,7 @@ pnpm exec okf init --list
     - When `okf.skip` lists `merge-driver`, it says so, sets nothing and exits `0`.
 - **`--check` writes nothing.**
   - It exits `1` when:
+    - `okf.config.json` names the JSON Schema of an earlier release than the one running, in a `$schema` that `okf init` wrote;
     - a block, a skill, the `.gitattributes` lines, or under `--claude-hook` the hook, are missing or out of date;
     - a block's markers are malformed;
     - a skill there isn't its own;

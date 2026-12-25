@@ -116,6 +116,9 @@ Sets a repo up for okf-tools, writing only what's out of date.
 
   - A new okf.config.json names the release's JSON schema in \`$schema\`.
 
+  - After an upgrade, it moves that \`$schema\` to the release that's running.
+    One you chose, or one for a later release, is kept.
+
 - It writes a block of agent instructions between \`<!-- okf:start -->\` and
   \`<!-- okf:end -->\` in AGENTS.md, and the okf-architecture, okf-record,
   and okf-review skills in .claude/skills.
