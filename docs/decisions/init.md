@@ -56,8 +56,8 @@ sources:
   - id: options-init
     resource: ../../src/options/init.ts
     title: src/options/init.ts, okf init's flags and usage
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T04:42:19Z" }
+status: draft
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T07:53:50Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
