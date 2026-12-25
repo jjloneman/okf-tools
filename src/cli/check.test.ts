@@ -176,6 +176,174 @@ describe("run as okf check", () => {
     ]);
   });
 
+  test.each([
+    {
+      closest: ["`rules`", "`verifiedBy`"],
+      description: "okf.config.json",
+      file: "okf.config.json",
+      place: "",
+      write: (settings: string) => {
+        repo.write("package.json", "{}\n");
+        repo.write("okf.config.json", `{\n  "$schema": "s",\n${settings}\n}\n`);
+      },
+    },
+    {
+      closest: ["`okf.rules`", "`okf.verifiedBy`"],
+      description: "package.json's okf key",
+      file: "package.json",
+      place: " in the `okf` key",
+      write: (settings: string) => {
+        repo.write("package.json", `{\n  "okf": {\n${settings}\n}\n}\n`);
+      },
+    },
+  ])(
+    "warns about a key $description holds that isn't a setting, and fails --strict",
+    async ({ closest, file, place, write }) => {
+      // Given - the bundle named, and two misspelled settings
+      write(
+        '"bundles": ["kb"],\n"rulez": "recommended",\n"verifiedby": "human:o"'
+      );
+
+      repo.write("kb/index.md", rootIndex);
+
+      // When - checking, then checking strictly
+      const code = await runCheck([]);
+      const lines = [...infos];
+      const strictCode = await runCheck(["--strict"]);
+
+      // Then - a warning for each on its line, which only --strict fails on
+      expect(code).toBe(EXIT_CODES.ok);
+      expect(strictCode).toBe(EXIT_CODES.failure);
+      expect(errors).toStrictEqual([]);
+
+      expect(lines).toStrictEqual([
+        `[okf] ${file}:4: warning C001 unknown-setting: "rulez"${place} isn't an okf setting, so okf-tools ignores it. The closest setting is ${String(closest[0])}.`,
+        `[okf] ${file}:5: warning C001 unknown-setting: "verifiedby"${place} isn't an okf setting, so okf-tools ignores it. The closest setting is ${String(closest[1])}.`,
+        "[okf] 1 file checked: 0 errors, 2 warnings, 0 info.",
+      ]);
+    }
+  );
+
+  test("warns about the config before the bundles, under --changed and --fix, in JSON too", async () => {
+    // Given - a stray key, committed, and a record the fix sorts
+    repo.write(
+      "package.json",
+      `${JSON.stringify({
+        okf: { bundles: ["kb"], extra: 1, rules: { "tags-sorted": "warn" } },
+      })}\n`
+    );
+
+    repo.write("kb/index.md", rootIndex);
+    repo.commitAll("add the config");
+    repo.write("kb/a.md", record(["type: Decision", "tags: [b, a]"]));
+
+    // When - checking what changed as JSON, then fixing
+    const code = await runCheck(["--changed", "--format", "json"]);
+    const report = JSON.parse(infos.join("\n")) as {
+      /**
+       * How many findings there are at each severity.
+       *
+       * @example `{ error: 0 }`
+       */
+      counts: unknown;
+
+      /** How many Markdown files were checked. @example 1 */
+      filesChecked: number;
+
+      /** Every finding's code and path. @example [] */
+      findings: {
+        /** The rule's code. @example "C001" */
+        code: string;
+
+        /** The file's path. @example "package.json" */
+        path: string;
+      }[];
+    };
+
+    infos.length = 0;
+
+    const fixCode = await runCheck(["--fix", "--strict"]);
+
+    // Then - the config's finding first and counted, and left by the fix
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(report.counts).toStrictEqual({ error: 0, info: 0, warning: 2 });
+    expect(report.filesChecked).toBe(1);
+
+    expect(
+      report.findings.map((finding) => [finding.code, finding.path])
+    ).toStrictEqual([
+      ["C001", "package.json"],
+      ["H002", "kb/a.md"],
+    ]);
+
+    expect(fixCode).toBe(EXIT_CODES.failure);
+
+    expect(infos).toStrictEqual([
+      "[okf] Fixed kb/a.md.",
+      '[okf] package.json:1: warning C001 unknown-setting: "extra" in the `okf` key isn\'t an okf setting, so okf-tools ignores it.',
+      "[okf] 2 files checked: 0 errors, 1 warning, 0 info.",
+    ]);
+  });
+
+  test("annotates the config's key in GitHub Actions", async () => {
+    // Given - a stray key on the config's second line
+    repo.write("package.json", "{}\n");
+    repo.write("okf.config.json", '{\n  "foo": 1,\n  "bundles": ["kb"]\n}\n');
+    repo.write("kb/index.md", rootIndex);
+    vi.stubEnv("GITHUB_ACTIONS", "true");
+
+    // When - checking
+    const code = await runCheck([]);
+
+    // Then - a warning annotation on that line of the config
+    expect(code).toBe(EXIT_CODES.ok);
+
+    expect(infos[0]).toBe(
+      '::warning file=okf.config.json,line=2,title=C001 unknown-setting::"foo" isn\'t an okf setting, so okf-tools ignores it.'
+    );
+  });
+
+  test.each([
+    {
+      args: ["check"],
+      description: "okf check, which takes --bundle",
+      opening: "No bundles: pass --bundle <dir>, or set `okf.bundles` in ",
+    },
+    {
+      args: ["migrate-names"],
+      description: "okf migrate-names, which doesn't",
+      opening: "No bundles: set `okf.bundles` in ",
+    },
+    {
+      args: ["status"],
+      description: "okf status, which reads its own settings",
+      opening: "No bundles: pass --bundle <dir>, or set `okf.bundles` in ",
+    },
+  ])(
+    "names each key that isn't a setting when the config names no bundle, for $description",
+    async ({ args, opening }) => {
+      // Given - `bundles` misspelled twice, one too far to name a setting
+      repo.write(
+        "package.json",
+        '{ "okf": { "bundle": ["kb"], "bundels": ["kb"] } }\n'
+      );
+
+      repo.write("kb/index.md", rootIndex);
+
+      // When - running the command
+      const code = await runOkf({ args });
+
+      // Then - the refusal, then both keys
+      expect(code).toBe(EXIT_CODES.failure);
+      expect(infos).toStrictEqual([]);
+      expect(errors.join("\n")).toContain(opening);
+
+      expect(errors.join("\n")).toContain(
+        'package.json. "bundle" in the `okf` key isn\'t an okf setting, so okf-tools ignores it. The closest setting is `okf.bundles`. "bundels" in the `okf` key isn\'t an okf setting, so okf-tools ignores it.'
+      );
+    }
+  );
+
   test("fails when no bundles are configured", async () => {
     // Given - a config naming no bundles
     repo.write("package.json", "{}\n");

@@ -35,7 +35,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T04:42:19Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-18T21:21:51Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
-  - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T06:06:04Z" }
 ---
 
 # How okf verify asks for a missing display name

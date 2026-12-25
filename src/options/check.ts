@@ -89,6 +89,10 @@ a sign-off but isn't a draft, and says what to run or write.
 "recommended-tags" also requires 5 to 10 kebab-case tags on each record,
 which --fix can't choose for you.
 
+A key of the okf config that isn't a setting, such as a misspelled one, is
+ignored, so every run warns about it, under --changed too, naming the
+closest setting when one is close.
+
 --fix, or \`okf format\`, first fixes the house-rule findings that have
 one obvious fix: unsorted tags, a flow tags list under tags-layout block,
 sources out of order by id, keys out of key-order's order, index lines

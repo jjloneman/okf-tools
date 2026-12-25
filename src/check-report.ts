@@ -38,7 +38,8 @@ export type CheckFinding = {
   message: string;
 
   /**
-   * The file's path from the repo root.
+   * The file's path from the repo root: a Markdown file in a bundle, or,
+   * for a finding about the okf config (`C001`), the file that holds it.
    *
    * @example "docs/decisions/log.md"
    */
@@ -96,7 +97,8 @@ export type CheckReport = {
   filesChecked: number;
 
   /**
-   * Every finding, by bundle, then path, then line.
+   * Every finding: the okf config's first, then the rest by bundle, then
+   * path, then line.
    *
    * @example `[{ code: "E005", line: 3, … }]`
    */

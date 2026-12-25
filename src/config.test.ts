@@ -355,6 +355,22 @@ describe("describeNoBundles", () => {
     // When/Then - the setting, where the repo keeps it
     expect(describeNoBundles({ repoRoot: REPO_ROOT, source })).toBe(expected);
   });
+
+  test("names each key of the config that isn't a setting, given the files", () => {
+    // Given - a config whose `bundles` is misspelled
+    const files = inConfigFile('{ "bundle": ["docs"] }');
+
+    // When/Then - the refusal, then the key and the setting it's close to
+    expect(
+      describeNoBundles({
+        files,
+        repoRoot: REPO_ROOT,
+        source: "okf.config.json",
+      })
+    ).toBe(
+      'No bundles: pass --bundle <dir>, or set `bundles` in /repo/okf.config.json. "bundle" isn\'t an okf setting, so okf-tools ignores it. The closest setting is `bundles`.'
+    );
+  });
 });
 
 describe("resolveSettings", () => {

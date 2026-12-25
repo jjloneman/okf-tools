@@ -33,7 +33,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:31:39Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
-  - { by: "human:jjloneman", at: "2026-12-25T01:38:00Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T06:06:04Z" }
 ---
 
 # Which skills okf-tools ships, and how okf init installs them
