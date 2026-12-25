@@ -39,11 +39,12 @@ sources:
   - id: unknown-settings
     resource: ../../src/unknown-settings.ts
     title: src/unknown-settings.ts, which finds each key that isn't a setting
-status: draft
+status: stable
 generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T07:53:50Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
   - { by: "human:jjloneman", at: "2026-12-25T06:06:04Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T08:02:19Z" }
 ---
 
 # Where okf-tools reads its settings: okf.config.json or package.json
