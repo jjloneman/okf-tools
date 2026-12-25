@@ -281,7 +281,8 @@ function mergeInScratch(params: MergeParams): Outcome<MergedFile> {
  *   `generated`, such as two sign-offs of the same text, it keeps the
  *   stamps, both sides' `verified` events included, since a sign-off on
  *   either side covers that text, and takes `status` from the side that
- *   signed it off.
+ *   signed it off, or from a side that's a `draft` once the sides revoked
+ *   every sign-off that held it.
  *
  * @returns the merged record, or why only git's own merge will do.
  */

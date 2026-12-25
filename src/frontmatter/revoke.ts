@@ -135,6 +135,34 @@ type OwnEventsParams = {
 };
 
 /**
+ * Whether an event of the signer's is taken out by a revocation: current as
+ * OKF v0.3 counts one, or with no `at`, or one that can't be read, which
+ * `okf verify` would renew rather than keep.
+ *
+ * - The merge driver judges by it too, whoever's the event is, to tell a
+ *   revocation from a sign-off pruned out of the history.
+ */
+export function isRevocable(params: {
+  /** The event's `at`, if it has one. @example "2026-10-02T13:30:00Z" */
+  at: Timestamp | undefined;
+
+  /**
+   * The record's `generated.at`, if it says.
+   *
+   * @example "2026-10-01T15:00:00Z"
+   */
+  generatedAt: Timestamp | undefined;
+}): boolean {
+  const { at, generatedAt } = params;
+
+  return (
+    at === undefined ||
+    !readTime(at).isValid ||
+    isCurrentVerification({ at, generatedAt })
+  );
+}
+
+/**
  * Plan the edits that take the signer's items out of a `verified` list that
  * keeps someone else's.
  *
@@ -457,31 +485,6 @@ function buildIntended(params: {
   }
 
   return intended;
-}
-
-/**
- * Whether an event of the signer's is taken out by a revocation: current as
- * OKF v0.3 counts one, or with no `at`, or one that can't be read, which
- * `okf verify` would renew rather than keep.
- */
-function isRevocable(params: {
-  /** The event's `at`, if it has one. @example "2026-10-02T13:30:00Z" */
-  at: Timestamp | undefined;
-
-  /**
-   * The record's `generated.at`, if it says.
-   *
-   * @example "2026-10-01T15:00:00Z"
-   */
-  generatedAt: Timestamp | undefined;
-}): boolean {
-  const { at, generatedAt } = params;
-
-  return (
-    at === undefined ||
-    !readTime(at).isValid ||
-    isCurrentVerification({ at, generatedAt })
-  );
 }
 
 /**
