@@ -220,6 +220,18 @@ function findStubbedMove(inputs: MergeInputs): string | undefined {
 }
 
 /**
+ * Whether a record holds a `verified` event, by anyone and however old; one
+ * without both a `by` and an `at` doesn't count, since OKF v0.3 §5.2 has
+ * readers ignore it.
+ */
+function hasSignOff(text: string): boolean {
+  const count = readRecordSummary({ text, verifiedBy: ANY_SIGNER })
+    ?.verifications?.length;
+
+  return count !== undefined && count > 0;
+}
+
+/**
  * Mask one version's stamps, refusing bytes that aren't UTF-8 text, so a
  * file that isn't text is never rewritten.
  */
@@ -517,13 +529,17 @@ function planStampMerge(params: {
     };
   }
 
-  return {
-    code: EXIT_CODES.ok,
-    note: stamped.value.isRestamped
-      ? `Merged ${name}, whose only conflict was its sign-off stamps, and re-stamped it as changed; sign it off again.`
-      : `Merged ${name}, whose only conflict was its sign-off stamps, keeping both sides' sign-offs, since both sides hold the same text.`,
-    text: Buffer.from(stamped.value.text, "utf8"),
-  };
+  const { isRestamped, text } = stamped.value;
+  const lead = `Merged ${name}, whose only conflict was its sign-off stamps`;
+  let note = `${lead}. Both sides hold the same text, and the merged record has no sign-off.`;
+
+  if (isRestamped) {
+    note = `${lead}, and re-stamped it as changed; sign it off again.`;
+  } else if (hasSignOff(text)) {
+    note = `${lead}, keeping both sides' sign-offs, since both sides hold the same text.`;
+  }
+
+  return { code: EXIT_CODES.ok, note, text: Buffer.from(text, "utf8") };
 }
 
 /**
