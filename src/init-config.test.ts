@@ -7,14 +7,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { useOutput } from "#test/output";
 import { unwrap, useTestRepo } from "#test/repo";
 
 import type { InitOptions } from "./options/init.ts";
+import type { Outcome } from "./outcome.ts";
+import type { ReleaseStamp } from "./release-stamp.ts";
 
-import { planConfig } from "./init-config.ts";
+import { planConfig, readSchemaState } from "./init-config.ts";
 import { createOutput } from "./output.ts";
 
 /** The current test's scratch repo, fresh for each test. */
@@ -252,6 +254,22 @@ describe("planConfig", () => {
       ].join("\n"),
       stamp: { isOk: false as const, reason: "no stamp" },
     },
+    {
+      description: "no schema, from a prerelease, whose URL wouldn't resolve",
+      expected: [
+        "{",
+        '  "bundles": [',
+        '    "kb"',
+        "  ],",
+        '  "verifiedBy": "human:jj"',
+        "}",
+        "",
+      ].join("\n"),
+      stamp: {
+        isOk: true as const,
+        value: { commit: "a".repeat(40), version: "1.0.0-rc.1" },
+      },
+    },
   ])(
     "starts okf.config.json in a repo with no package.json, naming $description",
     ({ expected, stamp }) => {
@@ -404,5 +422,74 @@ describe("planConfig", () => {
     expect(readFileSync(outside, "utf8")).toBe("{}\n");
 
     rmSync(path.dirname(outside), { force: true, recursive: true });
+  });
+
+  test("names a key that isn't a setting when it finds no bundles", () => {
+    // Given - a misspelled bundles, so no bundle is configured
+    repo.write("package.json", '{ "okf": { "bundels": ["kb"] } }\n');
+
+    // When - planning with no flags
+    const planned = planConfig({
+      cwd: repo.root,
+      options: OPTIONS,
+      output: createOutput("okf"),
+      repoRoot: repo.root,
+    });
+
+    // Then - refused, naming the key after how to set the bundles
+    expect(planned).toStrictEqual({
+      isOk: false,
+      reason: `No bundles: pass --bundle <dir>, or set \`okf.bundles\` in ${path.join(repo.root, "package.json")}. "bundels" in the \`okf\` key isn't an okf setting, so okf-tools ignores it.`,
+    });
+  });
+});
+
+describe("readSchemaState", () => {
+  test.each([
+    { description: "text that isn't JSON", text: "{" },
+    { description: "a list", text: "[]\n" },
+  ])("judges nothing in $description", ({ text }) => {
+    // Given - a file okf init would have refused before
+    const readStamp = vi.fn<() => Outcome<ReleaseStamp>>();
+
+    // When - reading its schema's state
+    const state = readSchemaState({
+      files: {
+        configFile: { kind: "text", text },
+        packageJson: { kind: "absent" },
+      },
+      readStamp,
+    });
+
+    // Then - none, without reading the stamp
+    expect(state).toBeUndefined();
+    expect(readStamp).not.toHaveBeenCalled();
+  });
+
+  test("gives both URLs and release lines for one that's behind", () => {
+    // Given - an earlier release's schema
+    const held =
+      "https://cdn.jsdelivr.net/npm/@jjloneman/okf-tools@0.8/schema.json";
+
+    // When - reading its state under a later release
+    const state = readSchemaState({
+      files: {
+        configFile: { kind: "text", text: JSON.stringify({ $schema: held }) },
+        packageJson: { kind: "absent" },
+      },
+      readStamp: () => ({
+        isOk: true,
+        value: { commit: "a".repeat(40), version: "0.9.3" },
+      }),
+    });
+
+    // Then - the URL a new file would name, as describeSchemaUrl writes it
+    expect(state).toStrictEqual({
+      heldLine: "0.8",
+      order: "behind",
+      running:
+        "https://cdn.jsdelivr.net/npm/@jjloneman/okf-tools@0.9/schema.json",
+      runningLine: "0.9",
+    });
   });
 });

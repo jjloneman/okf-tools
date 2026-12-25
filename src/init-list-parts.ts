@@ -7,6 +7,9 @@
  *
  * - A part `okf init --check` checks is judged by the same functions, so the
  *   two never disagree.
+ *
+ * - `okf.config.json`'s `$schema` is no part, so `--check` alone reports one
+ *   that's behind the running release.
  */
 
 import type { PartReading } from "./init-list-types.ts";
