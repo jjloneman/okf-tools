@@ -944,6 +944,8 @@ docs/decisions/**/*.md merge=okf
   - When both sides hold the merged text, up to a trivial edit, and the same `generated`, such as two branches that each signed off the same text, it stops there, and the record stays signed off.
     - `status` and `x-okf-restamp-reason` then come from the side that signed it off, so a record signed off on one side and still a draft on the other comes out `stable`.
     - A sign-off that isn't current never brings its side's `stable` over the current side's `draft`.
+    - When the two sides between them revoked every sign-off that held the record, it comes out `status: draft` when either side is a `draft`, whichever side is current.
+      - When neither side is a `draft`, it stays as the current side has it. Two signers who each ran `okf verify --revoke` on their own branch get that: each branch stays `stable` on the other's sign-off, so the merged record is `stable` with no sign-off.
   - Otherwise it re-stamps the record as `okf touch --draft` would, with a reason:
     - `generated.by` is `okf-tools/<version>`;
     - `generated.at` the clock;

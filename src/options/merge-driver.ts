@@ -84,7 +84,9 @@ A git merge driver for records, which git runs, writing the merge over
     side has;
 
   - when both sides hold the same text and \`generated\`, it stops there,
-    with \`status\` from the side that signed the record off;
+    with \`status\` from the side that signed the record off, or
+    \`status: draft\` when the sides revoked every sign-off that held it
+    and either side is a \`draft\`;
 
   - otherwise it re-stamps \`generated\` from the clock and sets a
     \`stable\` record, or one with no \`status\`, back to

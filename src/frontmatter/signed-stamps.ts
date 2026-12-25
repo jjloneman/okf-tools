@@ -11,6 +11,11 @@
  *   at or after `generated.at` (OKF v0.3 §5.3), and not ahead of the clock,
  *   which `isStandingSignOff` reads.
  *
+ * - A revocation sets a `stable` status back to `draft`, so when the sides
+ *   between them revoked every sign-off that held the record, a `draft` on
+ *   either side is kept, as the owner chose on issue 553. Before, the current
+ *   side's `stable` won, and a record no one had signed off read as settled.
+ *
  * - Nothing here touches the file system or git.
  */
 
@@ -19,13 +24,18 @@ import type { Outcome } from "../outcome.ts";
 import { mergeVerified } from "./merge-verified.ts";
 import { restoreStamps, type Stamps } from "./merge.ts";
 import {
+  isHeldSignOff,
   isStandingSignOff,
   readRecordSummary,
   type RecordSummary,
 } from "./read.ts";
-import { FRONTMATTER_KEYS } from "./shared.ts";
+import { isRevocable } from "./revoke.ts";
+import { ENTRY_KEYS, FRONTMATTER_KEYS } from "./shared.ts";
 import { RECORD_STATUSES } from "./types.ts";
-import { identifyEvent } from "./verified-events.ts";
+import { type Event, identifyEvent, readSide } from "./verified-events.ts";
+
+/** The field a revocation writes as it takes its `verified` event out. */
+const REVOCATION_KEYS = [FRONTMATTER_KEYS.status] as const;
 
 /** The fields a sign-off writes beside its `verified` event. */
 const SIGN_OFF_KEYS = [
@@ -94,29 +104,91 @@ export type StampedSide = {
  *   `x-okf-restamp-reason` come from the side it was made on, as
  *   `findSignedSide` finds it, a field that side lacks left out.
  *
+ * - With no such side, when the sides revoked every sign-off that held the
+ *   merged text, `status` comes from a side that's a `draft`, as
+ *   `findRevokedDraft` finds it.
+ *
  * @returns the record, or why its stamps can't be put back.
  */
 export function putBackStamps(params: PutBackStampsParams): Outcome<string> {
-  const { isCovered, ours, theirs } = params;
+  const { base, isCovered, ours, theirs } = params;
   const merged = restoreSides(params);
 
   if (!merged.isOk || !isCovered) {
     return merged;
   }
 
-  const signed = findSignedSide({
-    merged: merged.value,
-    ours,
-    theirs,
-  });
+  const signed = findSignedSide({ merged: merged.value, ours, theirs });
 
-  return signed === undefined
-    ? merged
-    : restoreSides({
-        ...params,
-        ours: takeSignOffFields({ side: ours, signed }),
-        theirs: takeSignOffFields({ side: theirs, signed }),
-      });
+  const from =
+    signed ?? findRevokedDraft({ base, merged: merged.value, ours, theirs });
+
+  if (from === undefined) {
+    return merged;
+  }
+
+  const keys = signed === undefined ? REVOCATION_KEYS : SIGN_OFF_KEYS;
+
+  return restoreSides({
+    ...params,
+    ours: takeFields({ from, keys, side: ours }),
+    theirs: takeFields({ from, keys, side: theirs }),
+  });
+}
+
+/**
+ * Find the side whose `draft` a merge keeps once no sign-off holds the
+ * merged record: the first, the current side before the other, that's a
+ * `draft`, when the sides took out a sign-off the common ancestor had.
+ *
+ * - A sign-off counts as taken out, and one still in the record as holding
+ *   it, as `okf verify --revoke` judges both, so the merge leaves the status
+ *   the revocation wrote: `isRevocable` for the first, which leaves out one
+ *   older than `generated.at`, and `isHeldSignOff` for the second.
+ *
+ * - The ancestor's events are read as the merge reads them, so one with no
+ *   `at` counts, as it does for a revocation.
+ *
+ * @returns the side, or `undefined` when neither is a `draft`, no sign-off
+ * was revoked, such as in a record no one signed off, or one still holds.
+ */
+function findRevokedDraft(params: {
+  /** The common ancestor. @example `{ stamps, text: "---\n…" }` */
+  base: StampedSide;
+
+  /** The merged record. @example `"---\ntype: Decision\n…"` */
+  merged: string;
+
+  /** The current side. @example `{ stamps, text: "---\n…" }` */
+  ours: StampedSide;
+
+  /** The other side. @example `{ stamps, text: "---\n…" }` */
+  theirs: StampedSide;
+}): StampedSide | undefined {
+  const { base, merged, ours, theirs } = params;
+  const summary = summarize(merged);
+  const generatedAt = summary?.generatedAt;
+  const kept = new Set(readEvents(merged).map(({ identity }) => identity));
+
+  const isHeld =
+    summary?.verifications?.some(({ at }) =>
+      isHeldSignOff({ at, generatedAt })
+    ) === true;
+
+  const wasRevoked = readEvents(base.text).some(
+    ({ fields, identity }) =>
+      !kept.has(identity) &&
+      isRevocable({
+        at: new Map(fields).get(ENTRY_KEYS.at) ?? undefined,
+        generatedAt,
+      })
+  );
+
+  return isHeld || !wasRevoked
+    ? undefined
+    : [ours, theirs].find(
+        ({ text }) => summarize(text)?.status === RECORD_STATUSES.draft
+      );
 }
 
 /**
@@ -162,6 +234,17 @@ function findSignedSide(params: {
   });
 }
 
+/**
+ * Read a version's `verified` events as the merge reads them, none for a
+ * `verified` it can't carry across, which every version then writes the
+ * same, so no side took an event out of it.
+ */
+function readEvents(text: string): readonly Event[] {
+  const side = readSide(text);
+
+  return side.isOk && side.value.events.isOk ? side.value.events.value : [];
+}
+
 /** Put the sides' stamps back as given, then merge the `verified` events. */
 function restoreSides(params: PutBackStampsParams): Outcome<string> {
   const { base, ours, text, theirs, token } = params;
@@ -201,21 +284,25 @@ function summarize(text: string): RecordSummary | undefined {
 }
 
 /**
- * Give a side the signed-off side's `status` and re-stamp reason, each where
- * the side wrote its own, or none where the signed-off side has none.
+ * Give a side another side's fields, such as the signed-off side's `status`
+ * and re-stamp reason, each where the side wrote its own, or none where the
+ * other side has none.
  */
-function takeSignOffFields(params: {
+function takeFields(params: {
+  /** The side whose fields win. @example `{ stamps, text: "---\n…" }` */
+  from: StampedSide;
+
+  /** The fields to take. @example `["status"]` */
+  keys: readonly (typeof SIGN_OFF_KEYS)[number][];
+
   /** The side to change. @example `{ stamps, text: "---\n…" }` */
   side: StampedSide;
-
-  /** The signed-off side. @example `{ stamps, text: "---\n…" }` */
-  signed: StampedSide;
 }): StampedSide {
-  const { side, signed } = params;
+  const { from, keys, side } = params;
   const stamps = new Map(side.stamps);
 
-  for (const key of SIGN_OFF_KEYS) {
-    const stamp = signed.stamps.get(key);
+  for (const key of keys) {
+    const stamp = from.stamps.get(key);
 
     if (stamp === undefined) {
       stamps.delete(key);
