@@ -652,6 +652,71 @@ describe("runMergeDriver", () => {
     ]);
   });
 
+  test.each([
+    {
+      description: "the sides revoked the only one",
+      signed: "verified: { by: human:a, at: 2026-10-02T00:00:00Z }\n",
+      theirs: "",
+    },
+    {
+      description: "a revocation left an empty list",
+      signed: "verified: { by: human:a, at: 2026-10-02T00:00:00Z }\n",
+      theirs: "verified: []\n",
+    },
+    { description: "no one ever signed it off", signed: "", theirs: "" },
+    {
+      description: "its only event has no time, which OKF ignores",
+      signed: "verified: { by: human:a }\n",
+      theirs: "verified: { by: human:a }\n",
+    },
+  ])(
+    "says the merged record has no sign-off when $description",
+    ({ signed, theirs: left }) => {
+      // Given - a stable record; we only quoted its generated.by, and they
+      // set it to draft
+      const [stable, revoked] = [signed, left].map((verified) =>
+        BASE.replace("15:00:00Z }\n", `15:00:00Z }\n${verified}`)
+      ) as [string, string];
+      const base = stable.replace("status: draft", "status: stable");
+      const ours = base.replace("claude-code/2.1.316", '"claude-code/2.1.316"');
+
+      // When - merging
+      const { code } = merge({ base, ours, theirs: revoked });
+
+      // Then - merged, and the note claims no sign-off
+      expect(code).toBe(EXIT_CODES.ok);
+
+      expect(errors).toStrictEqual([
+        "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps. Both sides hold the same text, and the merged record has no sign-off.",
+      ]);
+    }
+  );
+
+  test("says it kept the sign-offs when only an old one is left", () => {
+    // Given - a record signed off before its last change and after it; we only
+    // quoted its generated.by, and they revoked the later sign-off
+    const old = "  - { by: human:a, at: 2026-09-01T00:00:00Z }\n";
+    const revoked = BASE.replace(
+      "15:00:00Z }\n",
+      `15:00:00Z }\nverified:\n${old}`
+    );
+    const base = revoked
+      .replace("status: draft", "status: stable")
+      .replace(old, `${old}  - { by: human:a, at: 2026-10-02T00:00:00Z }\n`);
+    const ours = base.replace("claude-code/2.1.316", '"claude-code/2.1.316"');
+
+    // When - merging
+    const { code, merged } = merge({ base, ours, theirs: revoked });
+
+    // Then - the old sign-off stays as history, so the note still names it
+    expect(code).toBe(EXIT_CODES.ok);
+    expect(merged).toContain(old);
+
+    expect(errors).toStrictEqual([
+      "Merged docs/decisions/a.md, whose only conflict was its sign-off stamps, keeping both sides' sign-offs, since both sides hold the same text.",
+    ]);
+  });
+
   test("re-stamps a stamp merge when neither side has generated", () => {
     // Given - a record with no generated, signed off on both sides
     const base = BASE.replace(
