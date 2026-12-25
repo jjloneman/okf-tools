@@ -48,7 +48,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T22:07:28Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:29Z" }
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
-  - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
+  - { by: "human:jjloneman", at: "2026-12-25T06:06:04Z" }
 ---
 
 # Which actors can sign a record

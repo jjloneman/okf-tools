@@ -84,4 +84,34 @@ describe("buildCheckReport", () => {
       skipped: [],
     });
   });
+
+  test("reports the config's findings first, counted, whatever the scope", () => {
+    // Given - a finding about the config, and a scope that holds no file
+    const finding = {
+      code: "C001",
+      line: 2,
+      message: '"foo" isn\'t an okf setting, so okf-tools ignores it.',
+      path: "okf.config.json",
+      rule: "unknown-setting",
+      severity: "warning",
+    } as const;
+
+    // When - building the report
+    const report = buildCheckReport({
+      bundles: [],
+      configFindings: [finding],
+      isInScope: () => false,
+      rules: [],
+      skipped: [],
+    });
+
+    // Then - the finding, as a warning, with no file counted
+    expect(report).toStrictEqual({
+      counts: { error: 0, info: 0, warning: 1 },
+      filesChecked: 0,
+      findings: [finding],
+      schemaVersion: CHECK_SCHEMA_VERSION,
+      skipped: [],
+    });
+  });
 });

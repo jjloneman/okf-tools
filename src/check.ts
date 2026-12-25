@@ -8,6 +8,11 @@
  *   Markdown alike, but none `okf.exclude` matches and none in a folder
  *   starting with `.`.
  *
+ * - It also reports what its caller found in the okf config itself, such as
+ *   a key that isn't a setting (`C001`), before the bundles' findings and
+ *   under `--changed` too, since the config counts in every run; no fix
+ *   touches the config.
+ *
  * - Each file changed since the base branch is also read as the branch's
  *   merge base holds it, for the rule that fails a record changed without
  *   a new `generated.at`. `--changed` reports on those files alone, and on
@@ -158,6 +163,14 @@ export function listCheckRules(params: {
  */
 export function runCheck(params: {
   /**
+   * What was found in the okf config itself, from `listConfigFindings`,
+   * reported with the bundles' findings; none unless given.
+   *
+   * @example `[{ code: "C001", path: "okf.config.json", … }]`
+   */
+  configFindings?: readonly CheckFinding[] | undefined;
+
+  /**
    * The repo and bundles to check.
    *
    * @example `buildBundleContext(…)`
@@ -249,6 +262,7 @@ export function runCheck(params: {
   signers: readonly string[];
 }): ExitCode {
   const {
+    configFindings,
     context,
     drafts,
     format,
@@ -296,6 +310,7 @@ export function runCheck(params: {
   const buildReport = (checked: ReadBundles): CheckReport =>
     buildCheckReport({
       bundles: checked.bundles,
+      configFindings,
       isInScope: isChanged
         ? (filePath) =>
             checked.changedKeys.has(toPathKey(filePath)) ||

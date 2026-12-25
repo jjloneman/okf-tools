@@ -27,6 +27,7 @@ import {
   readOkfBlock,
 } from "./okf-block.ts";
 import { describeBadSigners, isSignerMap } from "./signing-actors.ts";
+import { describeUnknownSettings } from "./unknown-settings.ts";
 
 /**
  * How `okf check` reports a draft record: not at all, as a warning, or as an
@@ -225,15 +226,29 @@ export type SettingsResult =
 /** The values `okf.drafts` takes. */
 export const DRAFT_POLICIES = ["allow", "block", "warn"] as const;
 
-/** Say that no bundles are configured, and how to name one. */
+/**
+ * Say that no bundles are configured, and how to name one, then each key of
+ * the config that isn't a setting, since a misspelled `bundles` is one.
+ */
 export function describeNoBundles(params: {
+  /**
+   * The repo's config files, to name each key that isn't a setting; none is
+   * named unless given.
+   *
+   * @example `{ configFile, packageJson }`
+   */
+  files?: ConfigFiles | undefined;
+
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 
   /** The file the settings came from, if any. @example "package.json" */
   source: ConfigSource | undefined;
 }): string {
-  return `No bundles: pass --bundle <dir>, or set ${describeSetting({ key: "bundles", ...params })}.`;
+  const { files, repoRoot, source } = params;
+  const strays = files === undefined ? "" : describeUnknownSettings(files);
+
+  return `No bundles: pass --bundle <dir>, or set ${describeSetting({ key: "bundles", repoRoot, source })}.${strays}`;
 }
 
 /**
@@ -415,6 +430,14 @@ export function resolveSettings(params: {
   cwd: string;
 
   /**
+   * The repo's config files, for `describeNoBundles`; unless given, a
+   * refusal names no key.
+   *
+   * @example `{ configFile, packageJson }`
+   */
+  files?: ConfigFiles | undefined;
+
+  /**
    * The flags that override the config: `--bundle` and `--by`.
    *
    * @example `{ bundles: ["decisions"], by: "human:jjloneman" }`
@@ -424,12 +447,15 @@ export function resolveSettings(params: {
   /** The repo's root, as an absolute path. @example "/repo" */
   repoRoot: string;
 }): SettingsResult {
-  const { config, cwd, options, repoRoot } = params;
+  const { config, cwd, files, options, repoRoot } = params;
   const { source } = config;
   const bundleDirs = selectBundleDirs({ config, cwd, options, repoRoot });
 
   if (bundleDirs.length === 0) {
-    return { isOk: false, reason: describeNoBundles({ repoRoot, source }) };
+    return {
+      isOk: false,
+      reason: describeNoBundles({ files, repoRoot, source }),
+    };
   }
 
   const verifiedBy = options.by ?? config.verifiedBy;

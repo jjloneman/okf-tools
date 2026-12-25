@@ -19,6 +19,7 @@ import {
 } from "../okf-block.ts";
 import { resolveBundleDirs } from "../repo-paths.ts";
 import { listSigningActors } from "../signing-actors.ts";
+import { describeUnknownSettings } from "../unknown-settings.ts";
 import { spellLikeRepoRoot } from "../working-directory.ts";
 
 /**
@@ -131,11 +132,12 @@ export function buildContext(params: {
     return repo;
   }
 
-  const { config, cwd, repoRoot } = repo.value;
+  const { config, cwd, files, repoRoot } = repo.value;
 
   const settings = resolveSettings({
     config,
     cwd,
+    files,
     options,
     repoRoot,
   });
@@ -268,8 +270,8 @@ export function resolveBundleContext(params: {
       isOk: false,
       reason:
         bundles === undefined
-          ? `No bundles: set ${describeSetting({ key: "bundles", repoRoot, source })}.`
-          : describeNoBundles({ repoRoot, source }),
+          ? `No bundles: set ${describeSetting({ key: "bundles", repoRoot, source })}.${describeUnknownSettings(files)}`
+          : describeNoBundles({ files, repoRoot, source }),
     };
   }
 

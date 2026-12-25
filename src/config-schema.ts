@@ -6,9 +6,10 @@
  * - `schema.json` is this module's output, committed and published; a test
  *   fails when the two differ, and `pnpm run schema` writes it again.
  *
- * - A setting it doesn't list is allowed, since okf-tools ignores one it
- *   doesn't read, and a later release may add one; a house rule or an option
- *   it doesn't list is refused, as the parser refuses one.
+ * - A key it doesn't list is refused, apart from `$schema`, as `okf check`
+ *   warns about one (`unknown-settings.ts`), so a misspelled setting shows
+ *   as it's typed; a house rule or an option it doesn't list is refused
+ *   too, as the parser refuses one.
  *
  * - The value checks a schema can't say, such as a login's shape or a
  *   display name's characters, are left to `okf check` and the commands.
@@ -67,6 +68,7 @@ export function buildConfigSchema(): Record<string, unknown> {
 
   return {
     $schema: SCHEMA_DRAFT,
+    additionalProperties: false,
     allowComments: true,
     allowTrailingCommas: true,
     description:
