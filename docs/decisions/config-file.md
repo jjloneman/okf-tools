@@ -39,8 +39,8 @@ sources:
   - id: unknown-settings
     resource: ../../src/unknown-settings.ts
     title: src/unknown-settings.ts, which finds each key that isn't a setting
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-18T13:10:00Z" }
+status: draft
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T05:52:35Z" }
 verified: { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
 ---
 
