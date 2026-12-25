@@ -89,7 +89,7 @@ Conventions for any AI agent (or human) working in this repo. Read top to bottom
 
 - Run `pnpm check` before committing; it rewrites files, so read the diff after.
   - It ends with `pnpm okf:check`, `okf check --strict` on both bundles, the check CI runs, though against `origin/HEAD` rather than the pull request's base. A record whose cited file changed shows as `T007`, which doesn't fail it: never re-stamp it for that; name it for the owner to verify again.
-- `pnpm install` points `core.hooksPath` at `.githooks/`: `pre-commit` lints and formats the staged files, and `pre-push` typechecks the project.
+- `pnpm install` points `core.hooksPath` at `.githooks/`: `pre-commit` fixes the staged records with `okf check --fix`, then lints and formats the staged files, and `pre-push` typechecks the project.
   - Its `prepare` script also runs `okf init --git-config-only` from source, so git merges both bundles' records with `okf merge-driver`.
 - Don't bypass the hooks (`--no-verify`) without the owner's approval.
 - **`AGENTS.md`, with any nested ones down to a folder, stays under 24 KiB in bytes**, since Codex stops reading them at 32 KiB: `pnpm check` and CI run `pnpm agents:size`, which fails past it (see [How AGENTS.md stays under 24 KiB](docs/decisions/agent-docs.md)).

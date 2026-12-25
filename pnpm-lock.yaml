@@ -228,8 +228,8 @@ importers:
         specifier: 0.5.0
         version: 0.5.0(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.0.4)
       '@jjloneman/jj-kit-git-hooks':
-        specifier: 0.3.0
-        version: 0.3.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)
+        specifier: 0.4.0
+        version: 0.4.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)
       '@jjloneman/jj-kit-prettier-config':
         specifier: 0.1.2
         version: 0.1.2(prettier@3.9.10)
@@ -576,8 +576,8 @@ packages:
       eslint-plugin-yml:
         optional: true
 
-  '@jjloneman/jj-kit-git-hooks@0.3.0':
-    resolution: {integrity: sha512-kplxgmwmM2lhrq6OawFBjGbQ2dQzud1YI0KGqcDRU6R34/aipCyHw3W/aEaQqtOpRHnztR9L0mqKwq1sWKGVew==}
+  '@jjloneman/jj-kit-git-hooks@0.4.0':
+    resolution: {integrity: sha512-aYso/+bgcPxYOtB/nowkkU49WuxA7MZi5aZIoN6GqQg/LkYt13qM24iceGzjNMgW3guAB7e+Z5LgUqOafgc2SQ==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
@@ -2715,7 +2715,7 @@ snapshots:
       eslint-plugin-perfectionist: 5.14.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       eslint-plugin-yml: 3.10.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
 
-  '@jjloneman/jj-kit-git-hooks@0.3.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)':
+  '@jjloneman/jj-kit-git-hooks@0.4.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.9.10)':
     dependencies:
       jsonc-parser: 3.3.1
       prettier: 3.9.10
