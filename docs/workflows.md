@@ -5,6 +5,11 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
 ## 🤖 CI
 
 - **The three reusable workflows read the caller's okf config as `okf` reads it**, from `okf.config.json` or the `okf` key of `package.json`, never both; one pinned to a release older than `okf.config.json` reads only `package.json`, so the README says to bump a caller before moving its config.
+- **Every job in them that runs okf-tools from npm installs it with the same commands**, which hold every package but okf-tools itself to a 7-day release-age floor; a test finds every such job and checks its step word for word (see [How a record is signed off from GitHub](decisions/sign-off-from-github.md)).
+  - They install a pinned npm first and call it by its path, since the npm in Node 22 ignores the floor's options and exits `0`, and `npm exec` holds okf-tools itself to the floor in every version that knows it, as tried up to 12.2.3.
+  - Bump that pin by hand, in all three workflows and the test, to a version at least 7 days old that is 11.17 or later, the first with `--min-release-age-exclude`, and whose `engines` cover Node 22.
+    - No pull request's checks run these installs, so first try the new version on a scratch branch, on Node `22.9.0`, `22` and `lts/*`: run the install step of `okf-sign-off.yml`, whose signature checks the jobs without the app's key leave out.
+  - A runtime dependency on another `@jjloneman/*` package would fail every caller's install for its first 7 days, so a test fails on one.
 - **`okf-check.yml` is a reusable workflow** that other repos call, pinned by commit SHA, to run `okf check` on their bundles (see the README's "In GitHub Actions").
   - It runs against the caller's checkout, so it sets up pnpm and Node itself rather than through jj-kit's `setup` action, which needs the caller's `packageManager` and lockfile.
   - Every action it uses, like every action in every workflow here, is pinned by full commit SHA with its tag in a comment, since a caller's run never reads this repo's settings (see [How okf-tools pins its actions](decisions/action-pins.md)).
