@@ -119,6 +119,20 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # The floor and the pinned npm are okf-sign-off.yml's, which says why.
+      # Not `npm exec`, which holds okf-tools itself to the floor too.
+      - if: ${{ inputs.okf-version != '' }}
+        env:
+          OKF_VERSION: ${{ inputs.okf-version }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/npm" npm@11.21.3
+          npm="$RUNNER_TEMP/npm/node_modules/.bin/npm"
+          "$npm" install --ignore-scripts --min-release-age=7 \
+            --min-release-age-exclude=@jjloneman/okf-tools \
+            --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
+
       # It writes the issue as `github-actions[bot]`, since `okf dashboard`
       # keeps an issue only while that bot alone ever edited it, but for
       # people checking its boxes. `sign-off`'s outputs say what waits to
@@ -136,8 +150,7 @@ jobs:
             args+=(--checkbox)
           fi
           if [[ -n "$OKF_VERSION" ]]; then
-            package="@jjloneman/okf-tools@$OKF_VERSION"
-            npm exec --yes --package="$package" -- okf dashboard "${args[@]}"
+            "$RUNNER_TEMP/okf/node_modules/.bin/okf" dashboard "${args[@]}"
           else
             pnpm okf dashboard "${args[@]}"
           fi
@@ -203,14 +216,21 @@ jobs:
       # Installed in the runner's temp folder, with no install scripts, then
       # checked against npm's registry signatures, and against provenance
       # where a package has it.
+      #
+      # - The 7-day floor and the pinned npm are okf-sign-off.yml's, which
+      #   says why.
       - env:
           OKF_VERSION: ${{ inputs.okf-version }}
         shell: bash
         working-directory: ${{ runner.temp }}
         run: |
-          npm install --ignore-scripts \
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/npm" npm@11.21.3
+          npm audit signatures --prefix "$RUNNER_TEMP/npm"
+          npm="$RUNNER_TEMP/npm/node_modules/.bin/npm"
+          "$npm" install --ignore-scripts --min-release-age=7 \
+            --min-release-age-exclude=@jjloneman/okf-tools \
             --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
-          npm audit signatures --prefix "$RUNNER_TEMP/okf"
+          "$npm" audit signatures --prefix "$RUNNER_TEMP/okf"
 
       - id: sign-off
         env:

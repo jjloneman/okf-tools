@@ -112,6 +112,20 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
+      # The floor and the pinned npm are okf-sign-off.yml's, which says why.
+      # Not `npm exec`, which holds okf-tools itself to the floor too.
+      - if: ${{ inputs.okf-version != '' }}
+        env:
+          OKF_VERSION: ${{ inputs.okf-version }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/npm" npm@11.21.3
+          npm="$RUNNER_TEMP/npm/node_modules/.bin/npm"
+          "$npm" install --ignore-scripts --min-release-age=7 \
+            --min-release-age-exclude=@jjloneman/okf-tools \
+            --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
+
       # Point `origin/HEAD`, the base `okf check` diffs against first, at the
       # branch a pull request targets, or the default branch otherwise.
       #
@@ -173,9 +187,7 @@ jobs:
           status=0
 
           if [[ -n "$OKF_VERSION" ]]; then
-            package="@jjloneman/okf-tools@$OKF_VERSION"
-            npm exec --yes --package="$package" -- okf "${args[@]}" \
-              || status=$?
+            "$RUNNER_TEMP/okf/node_modules/.bin/okf" "${args[@]}" || status=$?
           else
             pnpm okf "${args[@]}" || status=$?
           fi
@@ -242,6 +254,20 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # The floor and the pinned npm are okf-sign-off.yml's, which says why.
+      # Not `npm exec`, which holds okf-tools itself to the floor too.
+      - if: ${{ inputs.okf-version != '' }}
+        env:
+          OKF_VERSION: ${{ inputs.okf-version }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/npm" npm@11.21.3
+          npm="$RUNNER_TEMP/npm/node_modules/.bin/npm"
+          "$npm" install --ignore-scripts --min-release-age=7 \
+            --min-release-age-exclude=@jjloneman/okf-tools \
+            --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
+
       - env:
           DRAFTS: ${{ needs.check.outputs.drafts }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -260,8 +286,7 @@ jobs:
           args+=("$drafts_file")
 
           if [[ -n "$OKF_VERSION" ]]; then
-            package="@jjloneman/okf-tools@$OKF_VERSION"
-            npm exec --yes --package="$package" -- okf "${args[@]}"
+            "$RUNNER_TEMP/okf/node_modules/.bin/okf" "${args[@]}"
           else
             pnpm okf "${args[@]}"
           fi

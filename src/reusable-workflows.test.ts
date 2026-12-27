@@ -24,6 +24,46 @@ import {
   renderCaller,
 } from "./workflow-callers.ts";
 
+/** The version every job that runs okf-tools from npm is given. */
+const INSTALL_ENV = { OKF_VERSION: "${{ inputs.okf-version }}" };
+
+/**
+ * How every job installs okf-tools from npm, once it has the pinned npm.
+ *
+ * - The pinned npm is called by its path, so a missing one fails the job
+ *   instead of falling back to Node's own, which may ignore the floor.
+ *
+ * - `--prefix` also keeps npm from reading the checkout's `.npmrc`.
+ */
+const INSTALL_OKF = `npm="$RUNNER_TEMP/npm/node_modules/.bin/npm"
+"$npm" install --ignore-scripts --min-release-age=7 \\
+  --min-release-age-exclude=@jjloneman/okf-tools \\
+  --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
+`;
+
+/** How every job that runs okf-tools from npm gets the pinned npm. */
+const INSTALL_PINNED_NPM =
+  'npm install --ignore-scripts --prefix "$RUNNER_TEMP/npm" npm@11.21.3\n';
+
+/** The step of a job that holds the app's key, which checks both installs. */
+const AUDITED_INSTALL_STEP = {
+  env: INSTALL_ENV,
+  run: `${INSTALL_PINNED_NPM}npm audit signatures --prefix "$RUNNER_TEMP/npm"
+${INSTALL_OKF}"$npm" audit signatures --prefix "$RUNNER_TEMP/okf"
+`,
+  shell: "bash",
+  "working-directory": "${{ runner.temp }}",
+};
+
+/** The step of a job that runs the repo's own okf without `okf-version`. */
+const OPTIONAL_INSTALL_STEP = {
+  env: INSTALL_ENV,
+  if: "${{ inputs.okf-version != '' }}",
+  run: `${INSTALL_PINNED_NPM}${INSTALL_OKF}`,
+  shell: "bash",
+  "working-directory": "${{ runner.temp }}",
+};
+
 /** Every reusable workflow, each named for the table tests. */
 const WORKFLOWS = REUSABLE_WORKFLOWS.map((workflow) => ({
   description: workflow.file,
@@ -183,6 +223,53 @@ describe("the reusable workflows' constants", () => {
       ["permission-contents", "write"],
       ["permission-pull-requests", "write"],
     ]);
+  });
+
+  test("hold back the newest indirect packages wherever okf-tools comes from npm", () => {
+    // Given - every job of every reusable workflow
+    const jobs = REUSABLE_WORKFLOWS.flatMap(({ file }) =>
+      Object.entries(readMap(readWorkflowFile(file).jobs)).map(
+        ([name, job]) => ({
+          name: `${file} ${name}`,
+          steps: readMap(job).steps as Record<string, unknown>[],
+        })
+      )
+    );
+
+    // When - finding each step that runs npm, on any path
+    const installs = jobs.flatMap(({ name, steps }) =>
+      steps
+        .filter(
+          ({ run }) => typeof run === "string" && /\bnp[mx]"? [a-z-]/u.test(run)
+        )
+        .map((step) => ({ name, step }))
+    );
+
+    // Then - one in each job, the same but for the checks beside the app's key
+    expect(installs).toStrictEqual([
+      { name: "okf-check.yml check", step: OPTIONAL_INSTALL_STEP },
+      { name: "okf-check.yml comments", step: OPTIONAL_INSTALL_STEP },
+      { name: "okf-dashboard.yml refresh", step: OPTIONAL_INSTALL_STEP },
+      { name: "okf-dashboard.yml sign-off", step: AUDITED_INSTALL_STEP },
+      { name: "okf-sign-off.yml sign-off", step: AUDITED_INSTALL_STEP },
+    ]);
+  });
+
+  test("depends on no package of the owner's own, which the workflows' release-age floor would hold back", () => {
+    // Given - the package's own dependencies
+    const { dependencies } = readMap(
+      JSON.parse(
+        readFileSync(new URL("../package.json", import.meta.url), "utf8")
+      )
+    );
+
+    // When - keeping those pnpm lets in the day they're published
+    const own = Object.keys(readMap(dependencies)).filter((name) =>
+      name.startsWith("@jjloneman/")
+    );
+
+    // Then - none, since a caller's install would fail for 7 days
+    expect(own).toStrictEqual([]);
   });
 
   test("starts a dashboard sign-off from an edit only when it may be a check", () => {
