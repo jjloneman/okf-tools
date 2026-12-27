@@ -36,9 +36,15 @@ sources:
   - id: options-migrate-names
     resource: ../../src/options/migrate-names.ts
     title: src/options/migrate-names.ts, the command's flags and usage
+  - id: sign-off-commit
+    resource: ../../src/sign-off-commit.ts
+    title: src/sign-off-commit.ts, which commit set a record's sign-off
   - id: sign-off-diff
     resource: ../../src/sign-off-diff.ts
     title: src/sign-off-diff.ts, what changed since a sign-off
+  - id: sign-off-diffs
+    resource: ../../src/sign-off-diffs.ts
+    title: src/sign-off-diffs.ts, what changed in each record since its sign-off
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, T007's sign-off pairs
@@ -49,11 +55,12 @@ sources:
     resource: ../../src/uncommitted-sign-offs.ts
     title: src/uncommitted-sign-offs.ts, a sign-off on disk HEAD lacks
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T02:35:26Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T18:52:47Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-18T21:22:18Z" }
   - { by: "human:jjloneman", at: "2026-12-25T13:20:46Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:34:19Z" }
+  - { by: "human:jjloneman", at: "2026-12-27T19:14:33Z" }
 ---
 
 # How okf migrate-names moves a signer's name out of their actor
@@ -103,7 +110,7 @@ As of 2026-12-18, from `src/migrate-names.ts`[^migrate-names], `src/migrate-name
 - **Wherever they pair a sign-off across two copies of a record, they read the old form as its plain actor**, through `readPlainActor`[^named-actor], as the owner chose on 2026-12-18:
   - `T006`'s base match, `holdsEvent`, and the signer's latest current sign-off it judges by, read by plain actor[^trust-events];
   - `T007`'s `[by, at]` pairs, read composed, which every re-stamp and moved-record reader shares[^source-rules];
-  - `okf diff` and `okf verify`'s sign-off diff, for the signer's own actor and each copy's events[^sign-off-diff];
+  - `okf diff` and `okf verify`'s sign-off diff, for the signer's own actor and each copy's events[^sign-off-diff][^sign-off-commit], and, as of 2026-12-25, the same diff `okf dashboard` reads for all its records together[^sign-off-diffs];
   - `okf verify`'s check for a sign-off on disk that `HEAD` lacks[^uncommitted-sign-offs].
 - So the commit that moves the names re-stamps and signs off nothing: a record whose cited file changed still shows `T007`, a later edit under the moved sign-off still fails `T006`, and `okf diff` still diffs from the commit that made the sign-off.
   - **Rejected:** refusing a record with any other change against the base, the issue's first plan. A first run showed that reading the moved `by` as new cleared every pending `T007`, and that a body edit committed after the move passed `T006`; the refusal stopped neither.
@@ -154,6 +161,10 @@ As of 2026-12-18, from `src/migrate-names.ts`[^migrate-names], `src/migrate-name
 [^source-rules]: `src/source-rules.ts`, `readSignOffPairs`, behind `readStamp`.
 
 [^sign-off-diff]: `src/sign-off-diff.ts`, `readSignOffDiff`.
+
+[^sign-off-commit]: `src/sign-off-commit.ts`, `findSignOffCommit`.
+
+[^sign-off-diffs]: `src/sign-off-diffs.ts`, `readSignOffDiffs`.
 
 [^uncommitted-sign-offs]: `src/uncommitted-sign-offs.ts`, `findUncommittedSignOffs`.
 
