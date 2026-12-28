@@ -1,5 +1,13 @@
 # @jjloneman/okf-tools
 
+## 0.9.2
+
+### Patch Changes
+
+- 🔧 **merge-driver:** When `okf merge-driver` merges a record whose two sides hold the same text, and the merged record has no sign-off, its note now says so. Before, the note always said the merge kept both sides' sign-offs, also when the sides had revoked the only one, or no one had ever signed the record off. (d47605b)
+- ⚡️ **dashboard:** `okf dashboard` now reads what changed in all the records on its list in a few git calls, instead of about eleven for each record edited since its sign-off. With 100 such records, a run starts 20 git processes where it started 1,110. In a history with a merge, each listed record still adds one. The list, its reasons and its diffs are the same. (a4eb6a5)
+- 🔧 **sign-off:** The reusable workflows no longer install a package published in the last 7 days when they run okf-tools from npm, except okf-tools itself. Before, okf-tools' indirect dependencies came in at their newest versions, also in the two jobs that hold the sign-off app's private key. `okf-check.yml` and `okf-dashboard.yml` also stop reading the repo's `.npmrc` for that install, so with `okf-version` set, okf-tools now always comes from npm's public registry. With `okf-version` set, all three workflows need Node 22.9 or later. (e1758b5)
+
 ## 0.9.1
 
 ### Patch Changes
