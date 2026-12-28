@@ -35,6 +35,7 @@ const SETTINGS = ".claude/settings.json";
 const CHECKED: ReadonlySet<string> = new Set([
   "agent-block",
   "claude-hook",
+  "config-schema",
   "copilot",
   "merge-driver",
   "skills",

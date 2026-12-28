@@ -189,7 +189,7 @@ Or in `okf.config.json` at the repo root, the same settings at its top level, as
   - It must be a regular file, not a symlink, of 1 megabyte or less, in UTF-8, so the GitHub sign-off reads it as a local run does.
   - Its `$schema`, which an editor reads for completion and checks, is no setting: every command but `okf init` ignores it.
 - **`schema.json` ships in the package**, a JSON Schema of every setting; `okf init` names it in a new `okf.config.json`, by its release's major and minor version, so a patch release keeps the URL.
-  - After an upgrade, `okf init` moves that URL to the release that's running, and `okf init --check` fails until it does, so the editor never checks against an older release's settings.
+  - After an upgrade, `okf init` moves that URL to the release that's running, and until it does, `okf init --check` fails and `okf init --list` shows it as outdated, so the editor never checks against an older release's settings.
   - Any other `$schema` is yours and is left alone, such as a local path or an exact version, `@0.9.0`, and so is one for a later release than the one running. To hold the editor to one release's schema, name its exact version.
   - It refuses a key that isn't a setting, apart from `$schema`, so an editor flags a misspelled one as you type it.
 - **A key that isn't a setting is ignored, and `okf check` warns about it** (`C001`), in either file, naming the closest setting when one is close, such as `okf.rules` for `okf.rulez`; `--strict` fails on it (see [Config rules](#️-config-rules)).
@@ -430,7 +430,10 @@ pnpm exec okf init --list
     - `outdated`: there, but old, broken or incomplete;
     - `missing`: not there, which may be the repo's choice;
     - `not applicable`: one the repo can't use, or lists in `okf.skip`.
-  - It covers the installed version, the bundles and their OKF version, the house rules, every file `okf init` writes, the check in CI, the sign-off comment, the sign-off from GitHub and the dashboard issue.
+  - It covers the installed version, the bundles and their OKF version, the `$schema` of `okf.config.json`, the house rules, every file `okf init` writes, the check in CI, the sign-off comment, the sign-off from GitHub and the dashboard issue.
+  - **The `$schema` is judged as `--check` judges it**: `outdated` when it names an earlier release than the one running, until `okf init` moves it.
+    - With no `okf.config.json`, no `$schema`, or one you chose, it's `not applicable`, since `okf init` leaves those alone.
+    - An okf config that can't be read is `problem`'s to report: fix that first, since `okf init` moves nothing until then.
   - **A step is a command to run, or an edit to make** where no command makes it. It runs none of them.
   - **It works in a repo without okf-tools**, through the `npx` command in [Install](#-install): it finds folders whose `index.md` declares an `okf_version`, and names them in the steps.
   - **It covers the version that runs it.** After that `npx` command, update okf-tools first, since the other steps run the repo's own copy.
