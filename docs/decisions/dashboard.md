@@ -50,7 +50,7 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T13:06:17Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-16T01:00:11Z" }
   - { by: "human:jjloneman", at: "2026-12-18T21:21:49Z" }
-  - { by: "human:jjloneman", at: "2026-12-25T13:20:46Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T00:25:25Z" }
 ---
 
 # How okf dashboard lists the records to verify
