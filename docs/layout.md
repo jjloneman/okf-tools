@@ -345,6 +345,7 @@ It ships one binary, `okf`, whose first argument names a command: `okf verify`, 
 - `.claude/skills/product-review/` — the product review skill (see [Product review](../AGENTS.md#-product-review)).
 - `eslint.config.ts`, `prettier.config.ts`, `tsconfig.json` and `.githooks/` — each takes jj-kit's shared config or command (`@jjloneman/jj-kit-eslint-config`, `-prettier-config`, `-tsconfig`, `-git-hooks`), keeping only what this repo needs beyond it (see [How okf-tools takes its tooling from jj-kit](decisions/shared-tooling.md)).
 - `package.json`'s `agents:size`, `badges` and `badges:check` scripts — jj-kit's `jj-kit-agents-size`, which fails once `AGENTS.md`, with any nested one on its path, reaches 24 KiB (see [How AGENTS.md stays under 24 KiB](decisions/agent-docs.md)), and `jj-kit-readme-badges`, which writes or checks the README's badges between its markers from `package.json`, its `jj-kit.badges` included, whose `custom` list holds the spec version's badge and its link to the pinned spec.
+- `renovate.json5` — okf-tools' own Renovate rules, which the owner's central runner merges over its shared defaults: only what this repo needs beyond them (see [Renovate](workflows.md#️-renovate)).
 - `schema.json` — the okf config's JSON Schema, which `pnpm run schema` writes from `config-schema.ts`, published beside `dist` for an editor to read from `okf.config.json`'s `$schema`; Prettier leaves it as written.
 - `dist/` — build output (gitignored), the only directory published; `CHANGELOG.md` and `schema.json` are published beside it.
 

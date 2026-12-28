@@ -53,6 +53,26 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
 - `product-review-reminder.yml` runs weekly and on demand, never on a PR (see [Product review](#-product-review)).
 - `scorecard.yml` calls jj-kit's reusable Scorecard workflow on pushes to `main` and weekly, never on a PR, so it isn't a required check, and publishes the score the README's badge shows; change the job's steps in jj-kit, where the publish API's rules hold, and only the triggers, the two permissions and the pin here, with no `concurrency` group, since jj-kit's workflow sets its own. CodeQL runs beside it through GitHub's default setup, with no workflow file (see [How okf-tools scans its own security](decisions/security-scanning.md)).
 
+## ⬆️ Renovate
+
+The owner's central Renovate runner updates this repo once it lists it, so there is no Renovate workflow or secret here. `renovate.json5` holds only what okf-tools needs beyond the runner's defaults (see [How Renovate updates okf-tools](decisions/renovate.md)).
+
+- **A PR that ships nothing needs no changeset:** `🦋 Changeset` skips one that changes only dev dependencies, the lockfile or workflow pins.
+- **A `🚀 runtime` PR, or a runtime major, needs a `patch` changeset.** Push it right before merging, since Renovate stops updating a branch someone else has pushed to.
+- **Any other file you change on a Renovate branch needs a changeset too**, such as a source file a new lint rule fails: `pnpm changeset --empty` when nothing ships.
+- **A Prettier PR needs its bundled packages moved, a changeset and one record edited**, as its note says: a `patch` changeset when a bundled package moved, else an empty one, and `okf touch --draft --by <you>` on `docs/decisions/writes.md` after its edit. Verify that record on the PR, since `⏳ OKF drafts` blocks the merge until then.
+- **A `🔁 reusable workflows` PR, or an action major that changes an `okf-*.yml` file, needs a `patch` changeset**, though no check asks for it, since callers get those workflows with a release. No PR check runs `okf-dashboard.yml` or `okf-sign-off.yml`, so read each action's release notes first.
+- **Verify the records a pin bump lists after its PR merges, never on it.** A pin bump changes files that records cite, so its sign-off comment may list them as "verify again", and a sign-off commit on its branch fails `🦋 Changeset` and stops Renovate updating it.
+- **These move by hand:**
+  - the `npm` version the reusable workflows install (see [CI](#-ci));
+  - `emoji-regex`, `get-east-asian-width` and `narrow-emojis`, with Prettier;
+  - the `@typescript-eslint/utils` override in `pnpm-workspace.yaml`, with `@jjloneman/jj-kit-eslint-config`;
+  - the `@types/node` major, with the `engines.node` floor;
+  - the Node major in the workflows, with `devEngines`, the test matrix and the ruleset;
+  - TypeScript past 6.0, once `typescript-eslint` supports 7: raise `allowedVersions` in `renovate.json5`;
+  - a package only another dependency brings, such as one a Dependabot alert names.
+- **Check a change to `renovate.json5`** with `renovate-config-validator --strict renovate.json5`, from a `renovate` release at least 7 days old installed outside the repo.
+
 ## 🔭 Spec watch
 
 The OKF spec has no releases or tags, so `spec-watch.yml` checks it daily against the pin in `spec/upstream.json`: the watched `repo`, the spec's `path`, the `sha` of the last commit to it that okf-tools follows, its `version`, and the `candidates` that may become its next home. The pin's `blob`, the git blob SHA of the copy in `spec/SPEC.md`, isn't watched: `src/spec.test.ts` checks the copy against it, offline.
