@@ -1,0 +1,142 @@
+/*
+ * okf-tools' own Renovate config, which the owner's central Renovate runner
+ * merges over its shared defaults; see docs/decisions/renovate.md.
+ *
+ * - It holds only what okf-tools needs beyond those defaults, which already
+ *   extend `config:recommended` and jj-kit's `renovate/actions` preset, so it
+ *   extends neither again.
+ *
+ * - The runner enforces the 7-day wait, so setting one here does nothing.
+ */
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  // This repo's labels carry an emoji; `labels` replaces the default list.
+  labels: ["📦 dependencies"],
+
+  packageRules: [
+    /*
+     * Runtime dependencies ship, so `🦋 Changeset` fails their PR until someone
+     * adds a changeset; a group of their own keeps that off the weekly PR for
+     * everything else in `package.json`.
+     *
+     * - Majors stay out of it, so each gets its own review.
+     */
+    {
+      groupName: "🚀 runtime patch and minor",
+      groupSlug: "runtime-patch-and-minor",
+      matchDepTypes: [
+        "dependencies",
+        "optionalDependencies",
+        "peerDependencies",
+      ],
+      matchManagers: ["npm"],
+      matchUpdateTypes: ["minor", "patch"],
+    },
+    {
+      matchDepTypes: [
+        "dependencies",
+        "optionalDependencies",
+        "peerDependencies",
+      ],
+      matchManagers: ["npm"],
+      prBodyNotes: [
+        "This changes what okf-tools ships, so it needs a changeset: push one with `pnpm changeset` right before merging, since Renovate stops updating a branch someone else has pushed to.",
+      ],
+    },
+
+    /*
+     * The packages Prettier bundles to measure a line, kept at the versions it
+     * bundles, so okf-tools wraps where Prettier does; see
+     * docs/decisions/writes.md.
+     *
+     * - Prettier gets a PR of its own, since moving them with it ships a
+     *   change, which the weekly PR shouldn't wait on.
+     */
+    {
+      enabled: false,
+      matchManagers: ["npm"],
+      matchPackageNames: [
+        "emoji-regex",
+        "get-east-asian-width",
+        "narrow-emojis",
+      ],
+    },
+    {
+      groupName: null,
+      matchManagers: ["npm"],
+      matchPackageNames: ["prettier"],
+      prBodyNotes: [
+        "Move `emoji-regex`, `get-east-asian-width` and `narrow-emojis` by hand to the versions this Prettier bundles, and add a `patch` changeset if one changed, or `pnpm changeset --empty` if none did. Update the Prettier version in `docs/decisions/writes.md` too, re-stamp it with `okf touch --draft --by <you>`, and verify it on this PR, since `⏳ OKF drafts` blocks the merge until then.",
+      ],
+    },
+
+    // `@types/node` stays on the `engines.node` floor's major, so a major moves
+    // by hand, with the floor.
+    {
+      enabled: false,
+      matchManagers: ["npm"],
+      matchPackageNames: ["@types/node"],
+      matchUpdateTypes: ["major"],
+    },
+
+    // typescript-eslint peers on `typescript <6.1.0`; raise this once it takes
+    // TypeScript 7.
+    {
+      allowedVersions: "<6.1.0",
+      matchManagers: ["npm"],
+      matchPackageNames: ["typescript"],
+    },
+
+    /*
+     * `pnpm-workspace.yaml`'s typescript-eslint override follows a package
+     * jj-kit's ESLint config brings, so it moves by hand with the kit, never to
+     * the newest release.
+     */
+    {
+      enabled: false,
+      matchDepTypes: ["pnpm-workspace.overrides"],
+      matchManagers: ["npm"],
+      matchPackageNames: ["@typescript-eslint/utils"],
+    },
+    {
+      matchManagers: ["npm"],
+      matchPackageNames: ["@jjloneman/jj-kit-eslint-config"],
+      prBodyNotes: [
+        "Move the `@typescript-eslint/utils` override in `pnpm-workspace.yaml` by hand to the typescript-eslint version this kit brings, if it changed.",
+      ],
+    },
+
+    /*
+     * The reusable workflows other repos call, apart from this repo's own
+     * workflows, since no PR check runs `okf-dashboard.yml` or
+     * `okf-sign-off.yml`, and callers get them with a release.
+     */
+    {
+      groupName: "🔁 reusable workflows patch and minor",
+      groupSlug: "reusable-workflows-patch-and-minor",
+      matchFileNames: [".github/workflows/okf-*.yml"],
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["minor", "patch"],
+    },
+    {
+      matchFileNames: [".github/workflows/okf-*.yml"],
+      matchManagers: ["github-actions"],
+      prBodyNotes: [
+        "No check here runs `okf-dashboard.yml` or `okf-sign-off.yml`, so read each action's release notes before merging. Add a `patch` changeset right before merging, so the next release brings the change to callers.",
+      ],
+    },
+
+    /*
+     * The Node major in a workflow moves by hand, with `devEngines`, the test
+     * matrix and the ruleset's check names, since Renovate reads only some of
+     * the places that name it.
+     */
+    {
+      enabled: false,
+      matchDepNames: ["node"],
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["major"],
+    },
+  ],
+}

@@ -44,6 +44,9 @@ sources:
   - id: release-workflow
     resource: ../../.github/workflows/release.yml
     title: .github/workflows/release.yml, the release workflow
+  - id: renovate-config
+    resource: ../../renovate.json5
+    title: renovate.json5, okf-tools' own Renovate rules
   - id: scorecard-workflow
     resource: ../../.github/workflows/scorecard.yml
     title: .github/workflows/scorecard.yml, the caller of jj-kit's Scorecard workflow
@@ -51,13 +54,14 @@ sources:
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T10:37:19Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T16:08:44Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-25T10:59:00Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
 ---
 
 # How okf-tools takes its tooling from jj-kit
@@ -98,13 +102,13 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
   - The `release` script, which ran `changeset publish` on a local build, is gone with the step that called it.
   - Every job keeps its name, so the ruleset's required checks are unchanged.
 - **The Scorecard job comes from a jj-kit reusable workflow**, which `scorecard.yml` calls by commit SHA[^scorecard-workflow] (see [How okf-tools scans its own security](security-scanning.md)).
+- **jj-kit's `renovate/actions` preset**, which updates the kit's action pins, comes through the owner's central Renovate runner, whose defaults extend it, so `renovate.json5`[^renovate-config] doesn't name it, as of 2026-12-28 (see [How Renovate updates okf-tools](renovate.md)).
 - **What stays local:**
   - the `jsdoc/require-jsdoc` block, since the kit doesn't bring `eslint-plugin-jsdoc` (see [How the repo's own checks catch problems before CI](tooling.md)), and `vitest/expect-expect` taking `fc.assert` and `expectTypeOf` as assertions[^eslint-config];
   - `lib` and `target` at `ES2022` in `tsconfig.json`, for the `engines.node` floor of 22, below the kit's `es2025`[^tsconfig];
   - the `eslint-plugin-tsdoc>@typescript-eslint/utils` override in `pnpm-workspace.yaml`, since pnpm reads overrides only from the root project[^pnpm-workspace];
   - `package.json`'s `okf` block, `engines`, `files`, `imports` and `publishConfig`, and `.changeset/config.json`'s `access: "public"`[^changeset-config].
 - **What jj-kit offers that this repo doesn't take**, as of 2026-12-15:
-  - its Renovate presets, which wait for Renovate itself ([#68]);
   - the workflow lockfile, with its Renovate preset and `jj-kit/pinned-uses`' `lockfile` option, which [How okf-tools pins its actions](action-pins.md) rejects;
   - the badges `codeql`, `dependencies`, `lastCommit`, `prettier`, `release`, `stars` and `vscode` add, which the README never had; `codeql` also needs a `codeql.yml`, which GitHub's default setup doesn't have;
   - `jj-kit-pre-push --test`, since CI runs the suite and the hook only typechecks;
@@ -135,7 +139,7 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 
 - [#69] — the issue that moved this repo onto jj-kit.
 - [#324] — the jj-kit bump that dropped the two disable comments.
-- [#68] — Renovate for this repo, which would take the kit's presets.
+- [#68] — Renovate for this repo, whose runner brings the kit's `renovate/actions` preset.
 - [#418] — adopting the header-comment rule.
 - [#443] — the Scorecard workflow, and the lint bump its pin needed.
 - [#458] — the size check, the badges, the owner approval and the version bumps.
@@ -161,6 +165,8 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
 [^release-workflow]: `.github/workflows/release.yml`, the release workflow.
+
+[^renovate-config]: `renovate.json5`, okf-tools' own Renovate rules.
 
 [^owner-approval-workflow]: `.github/workflows/owner-approval.yml`, the caller of jj-kit's `owner-approval` action.
 
