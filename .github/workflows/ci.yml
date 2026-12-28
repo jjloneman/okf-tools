@@ -51,8 +51,12 @@ jobs:
       # `pnpm changeset --empty`. Skips a Renovate PR that ships nothing, and
       # the dashboard's standing PR, whose branch `okf sign-off --dashboard`
       # rebuilds whole, so a changeset added to it would be lost.
+      #
+      # The owner's central Renovate runner opens its PRs as this App, not the
+      # action's default `renovate[bot]`.
       - uses: jjloneman/jj-kit/actions/require-changeset@d1066d7f9cbe06b0eacd9bebcee9fed941403251 # require-changeset@0.3.0
         with:
+          renovate-authors: jjloneman-renovate[bot]
           skip-branches: okf-sign-off/dashboard
 
   lint:
