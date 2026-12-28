@@ -37,8 +37,9 @@ sources:
   - id: spec-watch-workflow
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the daily spec check
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T16:08:44Z" }
+verified: { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
 ---
 
 # How Renovate updates okf-tools

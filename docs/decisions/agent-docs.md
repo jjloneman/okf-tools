@@ -23,7 +23,7 @@ status: stable
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T06:57:06Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-10T15:53:51Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
 ---
 
 # How AGENTS.md stays under 24 KiB

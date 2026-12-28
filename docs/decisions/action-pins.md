@@ -45,7 +45,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:24:21Z" }
-  - { by: "human:jjloneman", at: "2026-12-28T00:25:25Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
 ---
 
 # How okf-tools pins its actions

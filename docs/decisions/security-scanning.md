@@ -44,7 +44,7 @@ sources:
   - id: security-md
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T15:53:39Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
@@ -53,6 +53,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T19:00:37Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-28T00:25:25Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
 ---
 
 # How okf-tools scans its own security

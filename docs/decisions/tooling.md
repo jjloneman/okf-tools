@@ -31,7 +31,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-15T17:58:37Z" }
   - { by: "human:jjloneman", at: "2026-12-15T23:24:21Z" }
-  - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
 ---
 
 # How the repo's own checks catch problems before CI
