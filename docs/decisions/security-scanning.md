@@ -44,8 +44,8 @@ sources:
   - id: security-md
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:06:33Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T15:53:39Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -138,7 +138,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 | Code-Review            | 0      | 0         | 0         | accept: a solo maintainer                                                           |
 | Contributors           | 0      | 0         | 0         | accept                                                                              |
 | Dangerous-Workflow     | 10     | 10        | 10        | —                                                                                   |
-| Dependency-Update-Tool | 0      | 0         | 0         | leave: Renovate runs from a central runner, which the check can't see ([#68])       |
+| Dependency-Update-Tool | 0      | 0         | 0         | likely fixed by `renovate.json5` ([#68]), as of 2026-12-28; not scored yet          |
 | Fuzzing                | 0      | 10        | 10        | — (the `fast-check` property tests count)                                           |
 | License                | 10     | 10        | 10        | —                                                                                   |
 | Maintained             | 0      | 0         | 0         | leave: the repo is under 90 days old until 2027-02-02                               |
@@ -166,7 +166,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 - CodeQL analyzes the code and the workflows, which Scorecard doesn't, and is what Scorecard's `SAST` check looks for.
 - Default setup needs no file to pin or maintain.
 - A public package a solo maintainer keeps needs a private way in for a vulnerability report, and GitHub's form keeps the report, the fix and the advisory in one place.
-- The checks a solo maintainer can't pass, such as Code-Review, stay failing rather than being gamed, and so does Dependency-Update-Tool, rather than adding a Renovate config only for the detector.
+- The checks a solo maintainer can't pass, such as Code-Review, stay failing rather than being gamed. Dependency-Update-Tool failed until [#68] for the same reason: no Renovate config was added only for the detector, and the one there now holds rules this repo needs. Scorecard v5.7.0 looks for a file of that name, `renovate.json5`, whether or not Renovate runs[^scorecard-source].
 - At the plan gate, the owner picked fixing none of the failing checks in [#336]: Token-Permissions needs the reusable workflows another change was editing, and Security-Policy is a policy and a setting of its own.
 
 ## Consequences
@@ -186,7 +186,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 - [#341], which fixed the open Dependabot alerts.
 - [#443], which replaced this repo's copy of the Scorecard workflow with a call of jj-kit's, and records its first run.
 - [#329], which dropped `contents: write` from the comments job's permissions, unblocking [#338].
-- [#68], which adds Renovate.
+- [#68], which adds Renovate, and the `renovate.json5` Dependency-Update-Tool looks for.
 
 [^codeql-default-setup]: GitHub's default setup picks the languages and runs on pushes, PRs and a weekly schedule, with no workflow file in the repo.
 
@@ -200,7 +200,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 
 [^scorecard-checks]: Each check's docs say what it looks for and how it scores; read 2026-12-11.
 
-[^scorecard-source]: Read at tag `v5.7.0` on 2026-12-11: `checks/evaluation/permissions.go`, `checks/raw/shell_download_validate.go`, `checks/raw/fuzzing.go`, `checks/raw/sast.go`, `checks/raw/security_policy.go`, `checks/evaluation/security_policy.go`, and `probes/securityPolicyContainsText/impl.go` and `probes/securityPolicyContainsVulnerabilityDisclosure/impl.go`.
+[^scorecard-source]: Read at tag `v5.7.0` on 2026-12-11: `checks/evaluation/permissions.go`, `checks/raw/shell_download_validate.go`, `checks/raw/fuzzing.go`, `checks/raw/sast.go`, `checks/raw/security_policy.go`, `checks/evaluation/security_policy.go`, and `probes/securityPolicyContainsText/impl.go` and `probes/securityPolicyContainsVulnerabilityDisclosure/impl.go`; and `checks/raw/dependency_update_tool.go`, read on 2026-12-28.
 
 [^scorecard-verifier]: Read at commit `0e16c86` on 2026-12-11: `imposterCommitError`, "does not belong to", is the only check it runs on a SHA. `getAndVerifyWorkflowContent`, in `post_results.go` beside it, fetches the workflow file the signing certificate names, "(possibly)" a reusable one, as jj-kit read on 2026-12-13 at commit `6cbe75a`.
 
