@@ -35,6 +35,9 @@ sources:
   - id: init-list-ci
     resource: ../../src/init-list-ci.ts
     title: src/init-list-ci.ts, the workflow files that run okf check
+  - id: init-list-files
+    resource: ../../src/init-list-files.ts
+    title: src/init-list-files.ts, the parts about the files okf init writes
   - id: init-list-parts
     resource: ../../src/init-list-parts.ts
     title: src/init-list-parts.ts, the parts okf init --list reports
@@ -57,7 +60,7 @@ sources:
     resource: ../../src/options/init.ts
     title: src/options/init.ts, okf init's flags and usage
 status: stable
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T07:53:50Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T08:42:45Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T17:10:21Z" }
   - { by: "human:jjloneman", at: "2026-12-15T22:28:46Z" }
@@ -68,6 +71,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-19T03:06:53Z" }
   - { by: "human:jjloneman", at: "2026-12-19T23:18:44Z" }
   - { by: "human:jjloneman", at: "2026-12-25T08:02:19Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T09:55:04Z" }
 ---
 
 # What `okf init` writes, and how it keeps the agent block current
@@ -151,6 +155,12 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
   - **Each part is `in use`, `outdated`, `missing` or `not applicable`,** the last for one the repo can't use or lists in `okf.skip`. One that's there but broken or incomplete is `outdated`, with the reason.
   - **The parts are one table, `LISTED_PARTS`,** and a test fails when an `okf init` flag, an `okf.*` setting or a reusable workflow has neither a part there nor a stated reason to have none.[^init-list-parts]
   - **The files `--check` checks are judged by the same functions,** and a test compares the two, so they can't disagree.
+  - **As of 2026-12-28, `okf.config.json`'s `$schema` is a part of its own, `config-schema`** ([#560]), settled with the owner on that date; until then `--check` failed on one that was behind and `--list` showed no gap.[^init-list-files]
+    - It's `outdated` when it's behind, with `okf init` as the next step: `readSchemaState` judges it for `--check` too, from the same files, so the two can't disagree.
+    - A config with another setting it can't read still shows the gap, though `okf init` moves nothing until that's fixed. `--check` names the gap there too, unless it stops first, at a bad `skip` or settings in both files.
+    - One for a later release is `in use`. With no `okf.config.json`, no `$schema`, one okf-tools didn't write, or a build that isn't a published release, there's nothing to move, so it's `not applicable`; so is a config that can't be read and shows no gap.
+    - The report's `schemaVersion` stays `1`: a new part adds an entry to `parts`, not a change to its shape.
+    - **Rejected:** a note on another part's row, such as the bundles': the row would be `outdated` for something its title doesn't name, and a program reading the JSON couldn't tell the two gaps apart.
   - **It runs in a repo without okf-tools,** through `npx -p @jjloneman/okf-tools@latest`, and has no network code: it reports the parts of the version running, and compares that version with the repo's. There it finds each folder whose `index.md` declares an `okf_version`, unless git ignores it, and names it in the steps.
     - **Rejected:** suggesting `pnpm dlx`, which, in a repo with a 7-day release floor, ran 0.2.0 when 0.6.0 was the newest, even with `@latest`.
   - **A repo's own check in CI counts** when a file in `.github/workflows` runs `okf check`, or runs a `package.json` script whose own text does. Anything less direct isn't guessed at, so the row says no check was found, not that the repo has none.[^init-list-ci]
@@ -193,6 +203,7 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 - [Issue #505][#505], where `okf init` came to write `okf.config.json`, and a repo with no `package.json` came to be set up
 - [Issue #517][#517], where `okf init` came to write one setting inside `package.json`'s `okf` member
 - [Issue #555][#555], where `okf init --check` came to fail on an `okf.config.json` whose `$schema` is behind the running release
+- [Issue #560][#560], where `okf init --list` came to report that `$schema` as a part of its own
 - [How okf init writes the workflow callers](workflow-callers.md)
 - [How okf-tools lays out its commands](command-layout.md)
 - [What `okf guide` prints](guide.md)
@@ -211,6 +222,8 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [^init-list]: `src/init-list.ts`, which builds and prints the report.
 
 [^init-list-ci]: `src/init-list-ci.ts`, which finds the workflow files that run `okf check`.
+
+[^init-list-files]: `src/init-list-files.ts`, `readConfigSchema` and the readers of the other files `okf init` writes.
 
 [^init-list-parts]: `src/init-list-parts.ts`, the one table of the parts `okf init --list` reports.
 
@@ -248,3 +261,4 @@ As of 2026-11-25, from `src/init.ts`[^init], `src/agent-block.ts`[^agent-block],
 [#505]: https://github.com/jjloneman/okf-tools/issues/505
 [#517]: https://github.com/jjloneman/okf-tools/issues/517
 [#555]: https://github.com/jjloneman/okf-tools/issues/555
+[#560]: https://github.com/jjloneman/okf-tools/issues/560

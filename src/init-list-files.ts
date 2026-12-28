@@ -1,13 +1,15 @@
 /*
  * The rows of `okf init --list` about the files `okf init` writes: the
- * agent block, the skills, the merge driver and the Claude Code hook, each
- * judged by the functions `okf init --check` judges it with.
+ * config's `$schema`, the agent block, the skills, the merge driver and the
+ * Claude Code hook, each judged by the functions `okf init --check` judges
+ * it with.
  */
 
 import type { PartReading } from "./init-list-types.ts";
 
 import { GITATTRIBUTES_PATH, judgeGitattributes } from "./gitattributes.ts";
 import { judgeBlock } from "./init-check.ts";
+import { describeSchemaUrl } from "./init-config.ts";
 import {
   buildHookCommand,
   CLAUDE_SETTINGS_PATH,
@@ -15,6 +17,7 @@ import {
 } from "./init-hook.ts";
 import { describeInit, type RepoFacts } from "./init-list-facts.ts";
 import { planMergeSettings } from "./merge-config.ts";
+import { CONFIG_FILE, SCHEMA_KEY } from "./okf-block.ts";
 import { readRepoFile } from "./repo-file.ts";
 import { judgeSkill, skillFilePath, SKILLS } from "./skills.ts";
 
@@ -117,6 +120,52 @@ export function readClaudeHook(facts: RepoFacts): PartReading {
         next: [describeInit({ facts })],
         state: "outdated",
       };
+}
+
+/**
+ * Judge `okf.config.json`'s `$schema`, by the function `okf init --check`
+ * judges it by, even in a config with another problem.
+ *
+ * - `--check` stops before it when it can't read what the repo skips, so
+ *   there only this row shows the gap.
+ *
+ * - One `okf init` leaves alone isn't applicable, since there's no gap to
+ *   close.
+ */
+export function readConfigSchema(facts: RepoFacts): PartReading {
+  const { schema } = facts;
+
+  if (schema === undefined) {
+    return {
+      detail: describeUnjudgedSchema(facts),
+      next: [],
+      state: "not-applicable",
+    };
+  }
+
+  const held = `${CONFIG_FILE} names okf-tools ${schema.heldLine}'s schema`;
+
+  switch (schema.order) {
+    case "ahead": {
+      return {
+        detail: `${held}, newer than the ${schema.runningLine} reporting`,
+        next: [],
+        state: "in-use",
+      };
+    }
+
+    case "behind": {
+      return {
+        detail: `${held}, older than ${schema.runningLine}`,
+        next: [describeInit({ facts })],
+        state: "outdated",
+      };
+    }
+
+    case "current": {
+      return { detail: held, next: [], state: "in-use" };
+    }
+  }
 }
 
 /**
@@ -234,4 +283,21 @@ export function readSkills(facts: RepoFacts): PartReading {
         next: [describeInit({ facts })],
         state: "outdated",
       };
+}
+
+/** Say why there's no `$schema` to judge, for a row with nothing to do. */
+function describeUnjudgedSchema(facts: RepoFacts): string {
+  const { config, stamp } = facts;
+
+  if (!config.isOk) {
+    return `no \`${SCHEMA_KEY}\` to judge while the okf config can't be read`;
+  }
+
+  if (config.value.source !== CONFIG_FILE) {
+    return `no ${CONFIG_FILE}`;
+  }
+
+  return describeSchemaUrl(stamp) === undefined
+    ? "not checked, since this okf-tools isn't a published release"
+    : `no \`${SCHEMA_KEY}\` in ${CONFIG_FILE} that okf init keeps current`;
 }

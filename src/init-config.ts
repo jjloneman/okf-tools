@@ -9,7 +9,7 @@
  *
  * - An `okf.config.json` that's there keeps its `$schema` on the running
  *   release: `okf init` moves one it wrote for an earlier release, and
- *   `okf init --check` reports it.
+ *   `okf init --check` and `--list` report it.
  */
 
 import path from "node:path";
@@ -329,7 +329,7 @@ export function planConfig(params: {
 /**
  * Read how an existing `okf.config.json`'s `$schema` stands against the
  * running release, for `okf init`, which moves one that's behind, and
- * `okf init --check`, which reports it, so the two never disagree.
+ * `okf init --check` and `--list`, which report it, so they never disagree.
  *
  * - Only a URL in the exact form `describeSchemaUrl` writes is judged, on
  *   its value as JSON reads it; any other was chosen by the owner, an exact

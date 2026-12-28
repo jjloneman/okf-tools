@@ -15,7 +15,7 @@ import type { OkfSetting } from "./okf-settings.ts";
 import type { Outcome } from "./outcome.ts";
 import type { ReleaseStamp } from "./release-stamp.ts";
 
-import { readConfigFilesToWrite } from "./config-files.ts";
+import { readConfigFiles, readConfigFilesToWrite } from "./config-files.ts";
 import {
   type OkfConfig,
   readOkfConfig,
@@ -25,6 +25,7 @@ import {
 import { readWorkingPaths } from "./git-paths.ts";
 import { expandPreset } from "./house-rules-preset.ts";
 import { INDEX_FILE } from "./index-links.ts";
+import { readSchemaState, type SchemaState } from "./init-config.ts";
 import { type CiFacts, readCi } from "./init-list-ci.ts";
 import {
   type OkfInstall,
@@ -160,6 +161,14 @@ export type RepoFacts = {
   /** The running version of okf-tools. @example "0.7.0" */
   running: string;
 
+  /**
+   * How `okf.config.json`'s `$schema` stands against the running release, or
+   * `undefined` when there's none to judge.
+   *
+   * @example `{ heldLine: "0.8", order: "behind", runningLine: "0.9", … }`
+   */
+  schema: SchemaState | undefined;
+
   /** The GitHub logins `okf.signers` lists. @example `["jjloneman"]` */
   signers: readonly string[];
 
@@ -273,6 +282,7 @@ export function readRepoFacts(params: {
   const signers = listSigners(files);
   const skippedParts = readSkippedParts(files);
   const manager = readPackageManager({ manifest, repoRoot });
+  const stamp = readStamp();
 
   const bundles: Outcome<readonly string[]> = config.isOk
     ? attempt(() =>
@@ -314,9 +324,16 @@ export function readRepoFacts(params: {
     okf: isSource ? `node ${quoteForShell(entry)}` : manager.okf,
     repoRoot,
     running,
+
+    // From the files as `okf init --check` reads them, not `files`, which is
+    // empty when package.json is refused, so the two judge the same text.
+    schema: readSchemaState({
+      files: readConfigFiles(repoRoot),
+      readStamp: () => stamp,
+    }),
     signers: signers.isOk ? signers.value : [],
     skippedParts: skippedParts.isOk ? skippedParts.value : [],
-    stamp: readStamp(),
+    stamp,
   };
 }
 

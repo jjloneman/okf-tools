@@ -40,11 +40,12 @@ sources:
     resource: ../../src/unknown-settings.ts
     title: src/unknown-settings.ts, which finds each key that isn't a setting
 status: stable
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-25T07:53:50Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T08:42:45Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-19T04:48:18Z" }
   - { by: "human:jjloneman", at: "2026-12-25T06:06:04Z" }
   - { by: "human:jjloneman", at: "2026-12-25T08:02:19Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T09:55:04Z" }
 ---
 
 # Where okf-tools reads its settings: okf.config.json or package.json
@@ -98,7 +99,7 @@ As of 2026-12-18:
     - A build that isn't a published release, or a prerelease, moves nothing and checks nothing, as it writes no `$schema` in a new file: both read the running release's URL from `describeSchemaUrl`, so a move and a new file never differ.
     - A major-and-minor URL typed by hand, to stay on an earlier release, can't be told from one `okf init` wrote, so it's moved too; an exact version is the way to hold one release's schema.
     - A config with no `$schema` gets none, since the owner may have left it out, and settings under `package.json`'s `okf` key have none to move.
-    - `okf init --list` has no part for `$schema`, so `--check` alone reports one that's behind; whether `--list` should is [#560]'s.
+    - As of 2026-12-28, `okf init --list` reports a `$schema` that's behind too, judged by `readSchemaState` as well ([#560]); until then `--check` alone did. See [What `okf init` writes](init.md) for the part it has there.
   - **`okf init --git-config-only`, which an install runs, never fails it**: with both files defined or either unreadable, it says why, sets nothing, and exits 0[^init-skip].
   - `okf init --check` and `--list` report both defined as they report any config they can't read: `--check` fails, and `--list` names it as its `problem`, with no change to the report's shape.
 - **`schema.json`, a JSON Schema of every setting, ships in the package**, built from the constants the reader checks against, the settings' list, the house rules and their options, the draft policies, the entry styles and the `okf init` parts, so the two can't drift; a test fails when the committed file differs[^config-schema].
@@ -148,7 +149,7 @@ As of 2026-12-18:
 - [Issue #504][#504], whose `okf.displayNames` lives in either place
 - [Issue #546][#546], which made a key that isn't a setting a warning, closed the schema's top level, and chose the README's pointer over SchemaStore
 - [Issue #555][#555], where `okf init` came to move a config's `$schema` to the running release, forward only and never an exact version, and to name a key that isn't a setting when it finds no bundles
-- [Issue #560][#560], which asks whether `okf init --list` should report a `$schema` that's behind
+- [Issue #560][#560], where `okf init --list` came to report a `$schema` that's behind
 
 [^okf-block]: `src/okf-block.ts`, `readOkfBlock`, the one rule for which file holds the settings, and `describeSetting`, which names a setting as its file spells it.
 
