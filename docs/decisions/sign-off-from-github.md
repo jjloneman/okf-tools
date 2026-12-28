@@ -75,7 +75,7 @@ sources:
     resource: ../../.github/workflows/sign-off.yml
     title: .github/workflows/sign-off.yml, this repo's caller
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-19T23:09:27Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:06:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T18:58:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T03:55:38Z" }
@@ -86,6 +86,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:35:58Z" }
   - { by: "human:jjloneman", at: "2026-12-25T06:16:16Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T00:25:25Z" }
 ---
 
 # How a record is signed off from GitHub
@@ -211,7 +212,15 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
   - **Rejected:** `secrets: inherit`, which hands the called workflow every secret the caller can read, repository and organization ones included, such as this repo's `NTFY_TOPIC`, and works only across repos in one organization or enterprise, so a caller in another account couldn't use it.
   - **Rejected:** repository secrets, which a run from any branch can read, so a branch's copy of the workflow would get the key.
 - **It never runs the pull request's code**: nothing is checked out, and okf-tools is installed from npm at the required `okf-version`, with no install scripts, in the runner's temp folder, so neither the branch's scripts nor its `.npmrc` take part.
-  - `npm audit signatures` then checks each package's registry signature, and its provenance where it has one. It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow, so it guards against a tampered download, not a bad publish.
+  - `npm audit signatures` then checks each package's registry signature, and its provenance where it has one. It doesn't require provenance, so it guards against a tampered download, not a bad publish.
+  - **A 7-day release-age floor guards against a bad publish**, as of 2026-12-27 ([#572]): okf-tools pins its own dependencies, but theirs are ranges, so without it npm took the newest match on the day, beside a token that can write to the caller's contents and pull requests. npm's `--min-release-age=7` holds every package back but okf-tools itself, which `--min-release-age-exclude` names, so a caller can take a new release the day it ships[^okf-sign-off-yml].
+    - A security fix to an indirect package reaches these jobs 7 days late too, accepted, since a caller that needs one sooner can move to an okf-tools release that pins it, or stop the workflow.
+    - **A pinned npm runs the install**, 11.21.3, installed first and called by its path. Tried on 2026-12-27: Node 22's npm, 10.9.9, ignores both options and exits `0`, which would leave the gap open while looking fixed; npm 11.12.1 and 11.16.0 know the floor but not the exclude, so they refuse a new okf-tools; 11.17.0 to 12.2.3 honor both. With the pinned npm, a runner installed 0.9.1, two days old, on Node 22.9.0, 22.24.0 and 26.15.0, and refused its dependencies under a floor of 10,000 days; the extra install took 2 to 3 seconds.
+    - The pinned npm is itself installed by Node's own npm with no floor, accepted since its version is exact and it bundles every package it depends on. In the two jobs that hold the app's key, Node's own npm checks its signatures before it runs, which passed on a runner on the same three Node versions on 2026-12-27.
+    - **`okf-dashboard.yml`'s sign-off job installs okf-tools with the same commands, and so do its other job and `okf-check.yml`'s two** when they run it from npm, without the signature checks. Those three ran `npm exec` before, which holds okf-tools itself to the floor even when it's excluded, in every version tried that knows the exclude, 11.17.0 to 12.2.3.
+    - **Rejected:** failing on an npm too old for the options, which breaks every caller on Node 22.
+    - **Rejected:** publishing an `npm-shrinkwrap.json`, which would pin the indirect packages for everyone who installs okf-tools, not only these jobs.
+    - **Rejected:** npm's older `--before`, which has no exclude in those versions: okf-tools would have to be installed from a downloaded file, which `npm audit signatures` left out when tried on 2026-12-27.
   - **Rejected:** running the default branch's own okf, as `okf-check.yml` runs the repo's own, since a second checkout's `okf` is found differently in each repo.
 - **Forks are refused**: the app can't commit to a fork's branch, and the run won't write to one.
 - **One run at a time for each person on each pull request**; the commit goes only over the head the run read, by `expectedHeadOid`, so a branch moved on or force-pushed meanwhile fails the run, which says so on the pull request, listing the records it would have refused anyway, rather than being rewound[^sign-off-command].
@@ -275,6 +284,7 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 - [#383] — reading every timestamp strictly, which added the refusal of a `generated.at` OKF v0.3 can't read.
 - [#386] — keeping each sign-off in a record's history; a renewal still renews the signer's event in place, since a renewal leaves `generated` as it was, so `src/sign-off-renewal.ts` didn't change.
 - [#505] — reading the okf config from `okf.config.json` or `package.json`, both at once, at the default branch and the head.
+- [#572] — the release-age floor on the installs from npm, found while another repo adopted 0.9.1.
 
 [^cited-objects]: `src/cited-objects.ts`, the comparison of a record's cited files.
 
@@ -347,5 +357,6 @@ As of 2026-12-03, from `.github/workflows/okf-sign-off.yml`[^okf-sign-off-yml], 
 [#386]: https://github.com/jjloneman/okf-tools/issues/386
 [#438]: https://github.com/jjloneman/okf-tools/issues/438
 [#505]: https://github.com/jjloneman/okf-tools/issues/505
+[#572]: https://github.com/jjloneman/okf-tools/issues/572
 [probe run]: https://github.com/jjloneman/okf-tools/actions/runs/46830375716
 [Reuse workflows]: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows

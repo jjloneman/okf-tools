@@ -45,13 +45,14 @@ sources:
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:36:52Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:06:33Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
   - { by: "human:jjloneman", at: "2026-12-15T07:16:49Z" }
   - { by: "human:jjloneman", at: "2026-12-15T19:00:37Z" }
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T00:25:25Z" }
 ---
 
 # How okf-tools scans its own security
@@ -142,7 +143,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 | License                | 10     | 10        | 10        | —                                                                                   |
 | Maintained             | 0      | 0         | 0         | leave: the repo is under 90 days old until 2027-02-02                               |
 | Packaging              | -1     | -1        | -1        | leave: publishing runs inside jj-kit's `version-or-release` action                  |
-| Pinned-Dependencies    | 0      | 9         | 9         | accept: only `okf-sign-off.yml`'s `npm install` counts, an exact version it audits  |
+| Pinned-Dependencies    | 0      | 9         | 9         | accept: as of 2026-12-27, the reusable workflows' `npm install`s, each versioned    |
 | SAST                   | 0      | 0, rising | 5         | fixed by CodeQL default setup, rising as PRs run it                                 |
 | Security-Policy        | 0      | 0         | 10        | fixed by `SECURITY.md` ([#339])                                                     |
 | Signed-Releases        | -1     | -1        | -1        | leave: the provenance is on npm, not the GitHub releases                            |

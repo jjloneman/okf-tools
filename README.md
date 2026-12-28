@@ -1268,6 +1268,8 @@ jobs:
 - **By default it runs the `okf` the repo's own pnpm lockfile installs**, so the version that checks CI is the one that signs records off locally.
   - It reads the pnpm version from `packageManager` in `package.json`, which that path needs.
   - Set `okf-version` to run a version from npm instead, for a repo without pnpm or without okf-tools in its dependencies.
+    - That install takes no package published in the last 7 days, except okf-tools itself, and doesn't read the repo's `.npmrc`.
+    - It needs Node 22.9 or later.
 - **Declare `contents: read`, `pull-requests: write` and `statuses: write` on the calling job**, as the example does, even without `review-comments`.
   - GitHub fails the whole run before it starts when a called job asks for more than its caller grants, even a job that would be skipped.
   - The check job reads only. The comment's job, `💬 OKF sign-off comment`, asks for all three, and runs only with `review-comments`, on a same-repo pull request, so anywhere else no job gets the writes.
@@ -1494,7 +1496,8 @@ jobs:
   - The commit is the app's bot user's, and GitHub signs it, so it shows as verified; the record's `verified` entry names the person.
 - **It runs okf-tools from npm at `okf-version`**, and never the pull request's own code.
   - Then it checks it with `npm audit signatures`, which fails on a package whose registry signature, or provenance where it has one, doesn't verify.
-  - It doesn't require provenance, and okf-tools' own dependencies install at the newest versions their ranges allow.
+  - It doesn't require provenance, so the install also takes no package published in the last 7 days, except okf-tools itself, which leaves time for a bad release to be found.
+  - The install needs Node 22.9 or later.
   - `okf-version` is required, and should be the release the workflow's commit is tagged with, since the workflow and `okf sign-off` change together.
 - **Only a run of `workflow_dispatch` or `issue_comment` signs anything**; every input is off by default.
   - `issue_comment` always runs the default branch's copy of the caller.
@@ -1643,7 +1646,7 @@ jobs:
   - When a run fails, the box stays checked, and the next run tries again.
 - **A check from a page that was out of date may not count**, when that page also changes other boxes: check the box again.
 - **At most 100 records wait at once.** Merge the pull request, then check the rest.
-- **The job that holds the app's key never checks the repo out.** It runs okf-tools from npm at `okf-version`, checked with `npm audit signatures`.
+- **The job that holds the app's key never checks the repo out.** It runs okf-tools from npm at `okf-version`, checked with `npm audit signatures`, and takes no other package published in the last 7 days. With `okf-version` set, the job that writes the issue installs okf-tools with the same 7-day limit. Installing from npm needs Node 22.9 or later.
   - The app needs read and write access to contents and pull requests, and no access to issues: the job's own `GITHUB_TOKEN` reads the issue and comments on it.
 - **If CI requires a changeset or the like on every pull request**, skip the branch `okf-sign-off/dashboard` there, since a file you add to it is lost.
 

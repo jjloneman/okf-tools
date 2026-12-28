@@ -162,15 +162,28 @@ jobs:
       # Installed in the runner's temp folder, with no install scripts, then
       # checked against npm's registry signatures, and against provenance
       # where a package has it.
+      #
+      # - No package but okf-tools may be younger than 7 days, since its
+      #   dependencies' own are ranges, which leaves time for a bad release
+      #   to be found.
+      #
+      # - A pinned npm does it, called by its path, since the one Node 22
+      #   brings ignores both release-age options and exits 0. Each option
+      #   keeps its `=`, or such an npm installs its value as a package.
+      #   Node's own npm checks the pinned one's signatures first.
       - env:
           OKF_VERSION: ${{ inputs.okf-version }}
         shell: bash
         working-directory: ${{ runner.temp }}
 
         run: |
-          npm install --ignore-scripts \
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/npm" npm@11.21.3
+          npm audit signatures --prefix "$RUNNER_TEMP/npm"
+          npm="$RUNNER_TEMP/npm/node_modules/.bin/npm"
+          "$npm" install --ignore-scripts --min-release-age=7 \
+            --min-release-age-exclude=@jjloneman/okf-tools \
             --prefix "$RUNNER_TEMP/okf" "@jjloneman/okf-tools@$OKF_VERSION"
-          npm audit signatures --prefix "$RUNNER_TEMP/okf"
+          "$npm" audit signatures --prefix "$RUNNER_TEMP/okf"
 
       # It commits only over the head it read the records at, so a branch
       # that moved on meanwhile refuses the commit.
