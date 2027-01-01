@@ -11,8 +11,8 @@
  *   follows.
  *
  * - Which cited paths the record's unseen commits changed only in their
- *   layout and where their named imports come from is read by
- *   `import-only.ts`.
+ *   layout and where their named imports come from, or only in their action
+ *   pins, is read by `import-only.ts`.
  *
  * - Which re-stamp or sign-off the cited files are compared with, in a
  *   history with a merge, is read by `last-stamp.ts`.
@@ -80,8 +80,8 @@ type CommitOrder = readonly string[] | undefined;
  * Read the history the source rules judge each file that cites a path by: each
  * path's changes into `history`, and each record's unseen commits into
  * `unseen`, with the cited paths that changed only in their layout and where
- * their named imports come from in its unseen commits, those renamed with no
- * change, and those a split changed.
+ * their named imports come from, or only in their action pins, in its unseen
+ * commits, those renamed with no change, and those a split changed.
  *
  * @returns why git couldn't read a path's history, or say which commits
  *   re-stamped or signed off a record, or which are in its history, or read

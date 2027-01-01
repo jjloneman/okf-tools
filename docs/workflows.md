@@ -62,7 +62,7 @@ The owner's central Renovate runner updates this repo once it lists it, so there
 - **Any other file you change on a Renovate branch needs a changeset too**, such as a source file a new lint rule fails: `pnpm changeset --empty` when nothing ships.
 - **A Prettier PR needs its bundled packages moved, a changeset and one record edited**, as its note says: a `patch` changeset when a bundled package moved, else an empty one, and `okf touch --draft --by <you>` on `docs/decisions/writes.md` after its edit. Verify that record on the PR, since `⏳ OKF drafts` blocks the merge until then.
 - **A `🔁 reusable workflows` PR, or an action major that changes an `okf-*.yml` file, needs a `patch` changeset**, though no check asks for it, since callers get those workflows with a release. No PR check runs `okf-dashboard.yml` or `okf-sign-off.yml`, so read each action's release notes first.
-- **Verify the records a pin bump lists after its PR merges, never on it.** A pin bump changes files that records cite, so its sign-off comment may list them as "verify again", and a sign-off commit on its branch fails `🦋 Changeset` and stops Renovate updating it.
+- **Verify the records a pin bump lists after its PR merges, never on it.** A pin bump changes files that records cite, so its sign-off comment may list them as "verify again", unless each pin only moved within its action's major version, or within its minor for a 0.x action, and nothing else in the file changed. A sign-off commit on its branch fails `🦋 Changeset` and stops Renovate updating it.
 - **These move by hand:**
   - the `npm` version the reusable workflows install (see [CI](#-ci));
   - `emoji-regex`, `get-east-asian-width` and `narrow-emojis`, with Prettier;
