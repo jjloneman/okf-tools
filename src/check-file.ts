@@ -299,7 +299,8 @@ export type UnseenCommits = {
   /**
    * The cited paths, from the repo root, whose text at `HEAD` differs from the
    * record's newest re-stamp or sign-off only in its layout and where its named
-   * imports come from, with no uncommitted changes, unless those don't count,
+   * imports come from, or, for a workflow, only in action pins that stay in the
+   * same major version, with no uncommitted changes, unless those don't count,
    * as for `okf verify`, so `T007` doesn't report about them.
    *
    * @example `new Set(["src/a.ts"])`

@@ -10,11 +10,13 @@
  *
  * - A path may leave the bundle, since a record written from code cites the
  *   code. Its history and whether it exists are read, and, for a JavaScript
- *   or TypeScript file, its text before and after, by `import-only.ts`.
+ *   or TypeScript file or a workflow, its text before and after, by
+ *   `import-only.ts`.
  *
  * - They work at file level, so a change that leaves the record true is
  *   still reported, apart from a module's named imports moving to another
- *   module; judging the prose is the review skill's audit mode.
+ *   module and an action's pin moving within its major version; judging the
+ *   prose is the review skill's audit mode.
  *
  * - `T007` is a notice, not a warning, so `--strict` doesn't fail on it: a
  *   cited file's change leaves the record's content as it was, so OKF v0.3
@@ -203,7 +205,8 @@ export function readStamp(text: string | undefined): RecordStamp | undefined {
  * - A JavaScript or TypeScript file that, with no uncommitted changes,
  *   differs from what the record's newest re-stamp or sign-off held only in
  *   its layout and where its named imports come from doesn't count, as
- *   `UnseenCommits.importOnlyPaths` says.
+ *   `UnseenCommits.importOnlyPaths` says, and neither does a workflow that
+ *   differs only in action pins that stay in the same major version.
  *
  * - A file renamed with no change, or a module with none but where its
  *   imports come from, from a path the record cited at its

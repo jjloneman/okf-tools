@@ -1,7 +1,8 @@
 /*
  * Which cited files changed only in their layout and where their named
- * imports come from in a record's unseen commits, so `T007` doesn't report
- * about a reformat or a module move that can't make a record's claim wrong.
+ * imports come from in a record's unseen commits, or, for a workflow, in its
+ * action pins, so `T007` doesn't report about a reformat, a module move or an
+ * action bump that can't make a record's claim wrong.
  *
  * - In a history with no merge, the file at the record's newest re-stamp or
  *   sign-off is compared with the file at `HEAD`, so a squash merge or a
@@ -31,48 +32,31 @@
  *
  * - A name whose module changed counts unless it still names the code it
  *   did, by `judgeMoves`: its module moved whole, or split.
+ *
+ * - A workflow or an action's metadata file is judged at the same commits, by
+ *   `isPinOnlyChange`, and has no imports to follow.
  */
 
 import type { UnseenCommits } from "./check-file.ts";
 import type { CitingFile } from "./check-history.ts";
+import type { Comparison } from "./module-loads.ts";
 
+import { isPinOnlyChange, isWorkflowPath } from "./action-pins.ts";
 import { readTextsAt } from "./git-blobs.ts";
 import {
   listUnseenFileCommits,
   type PathChanges,
   type PathCommit,
 } from "./git-history.ts";
+import { type ImportChange, isOrderKept } from "./import-order.ts";
 import {
   haveSameCode,
   type ImportSplit,
   readBinding,
   splitImports,
 } from "./import-split.ts";
-import { type Comparison, comparisonKey } from "./module-loads.ts";
-import {
-  isModulePath,
-  listModulePaths,
-  MODULE_KEY_SEPARATOR,
-  readModuleKey,
-} from "./moved-code.ts";
+import { isModulePath, listModulePaths, readModuleKey } from "./moved-code.ts";
 import { judgeMoves, type Move, type MoveVerdicts } from "./moved-groups.ts";
-
-/** A cited file's change between two commits, but for its named imports. */
-type ImportChange = {
-  /** The two commits. @example `{ after: "HEAD", before: "5e6f7a8b…" }` */
-  comparison: Comparison;
-
-  /** The names whose module changed. @example `[{ from, imported, to, … }]` */
-  moves: readonly Move[];
-
-  /**
-   * The files the modules it loads name, in the order they run, at each
-   * commit, by `readModuleKey`.
-   *
-   * @example `{ after: ["src/b.ts"], before: ["src/a.ts"] }`
-   */
-  order: ModuleOrder;
-};
 
 /** What judging a set of records found. */
 type Judged = {
@@ -80,8 +64,8 @@ type Judged = {
   failures: string[];
 
   /**
-   * Each record's paths that changed only in layout and imports, by its
-   * path.
+   * Each record's paths that changed only in layout and imports, or in
+   * action pins, by its path.
    *
    * @example `new Map([["kb/a.md", new Set(["src/a.ts"])]])`
    */
@@ -95,15 +79,6 @@ type Judged = {
    * @example `new Map([["kb/a.md", ["src/a.ts"]]])`
    */
   retry: Map<string, string[]>;
-};
-
-/** The files the modules a cited file loads name, at each commit. */
-type ModuleOrder = {
-  /** At the later commit. @example `["src/b.ts"]` */
-  after: readonly string[];
-
-  /** At the earlier commit. @example `["src/a.ts"]` */
-  before: readonly string[];
 };
 
 /** A cited path and the commits it's compared at. */
@@ -137,11 +112,11 @@ type RecordCheck = {
 
 /**
  * Mark the cited paths of each record in `unseen` that its unseen commits
- * changed only in their layout and where their named imports come from, as
- * `UnseenCommits.importOnlyPaths`.
+ * changed only in their layout and where their named imports come from, or
+ * only in their action pins, as `UnseenCommits.importOnlyPaths`.
  *
- * - Only a path some unseen commit changed, with no uncommitted changes and
- *   one of `MODULE_EXTENSIONS`, is read, so the rest are reported as before.
+ * - Only a module's or a workflow's path that some unseen commit changed,
+ *   with no uncommitted changes, is read, so the rest are reported as before.
  *
  * - A record no commit re-stamped or signed off has nothing to compare with,
  *   and a path with a line break can't be named to git, so neither is read.
@@ -204,7 +179,7 @@ export function markImportOnlyPaths(params: {
       if (
         changes === undefined ||
         changes.isDirty ||
-        !isModulePath(filePath) ||
+        !(isModulePath(filePath) || isWorkflowPath(filePath)) ||
         filePath.includes("\n")
       ) {
         return [];
@@ -276,85 +251,7 @@ function describeFailure(params: {
 }): string {
   const { filePath, reason } = params;
 
-  return `Couldn't tell which sources of ${filePath} changed only in their layout and imports: ${reason}; T007 reports them as before.`;
-}
-
-/**
- * Read the modules a file loads, in the order they first run, reading each
- * module of inert declarations as the modules it loads in turn.
- */
-function expandLoads(params: {
-  /** The modules it loads, by `readModuleKey`. @example `["src/b.ts"]` */
-  keys: readonly string[];
-
-  /**
-   * What each module of inert declarations loads, by its path.
-   *
-   * @example `new Map([["src/b.ts", ["src/c.ts"]]])`
-   */
-  loads: ReadonlyMap<string, readonly string[]>;
-}): string[] {
-  const { keys, loads } = params;
-  const seen = new Set<string>();
-  const order: string[] = [];
-  const visit = (key: string): void => {
-    const [inert] = key.split(MODULE_KEY_SEPARATOR).flatMap((filePath) => {
-      const next = loads.get(filePath);
-
-      return next === undefined ? [] : [{ filePath, next }];
-    });
-
-    if (inert === undefined) {
-      order.push(key);
-    } else if (!seen.has(inert.filePath)) {
-      seen.add(inert.filePath);
-
-      for (const next of inert.next) {
-        visit(next);
-      }
-    }
-  };
-
-  for (const key of keys) {
-    visit(key);
-  }
-
-  return [...new Set(order)];
-}
-
-/**
- * Say whether a cited file's change keeps the modules it loads running in
- * the same order: a module of inert declarations, which runs nothing as it
- * loads, is read as the modules it loads in turn, and each module moved
- * whole stands where the old one stood.
- */
-function isOrderKept(params: {
-  /** The change. @example `{ comparison, moves, order }` */
-  change: ImportChange;
-
-  /** Which moved names were followed. @example `{ kept, loads }` */
-  verdicts: MoveVerdicts;
-}): boolean {
-  const { change, verdicts } = params;
-  const loads = verdicts.loads.get(comparisonKey(change.comparison));
-  const renames = new Map(
-    change.moves.map((move) => [
-      move.from.join(MODULE_KEY_SEPARATOR),
-      move.to.join(MODULE_KEY_SEPARATOR),
-    ])
-  );
-  const before = expandLoads({
-    keys: change.order.before,
-    loads: loads?.before ?? new Map(),
-  });
-  const after = expandLoads({
-    keys: change.order.after,
-    loads: loads?.after ?? new Map(),
-  });
-
-  return (
-    before.map((key) => renames.get(key) ?? key).join("\n") === after.join("\n")
-  );
+  return `Couldn't tell which sources of ${filePath} changed only in their layout, imports or action pins: ${reason}; T007 reports them as before.`;
 }
 
 /**
@@ -393,20 +290,31 @@ function judgeRecords(params: {
   const splits = new Map(
     [...versions.value].map(([name, text]) => [
       name,
-      text === undefined ? undefined : splitImports(text),
+      text === undefined || !isModulePath(name)
+        ? undefined
+        : splitImports(text),
     ])
   );
   const changed = records.map((record) => ({
     ...record,
     checks: record.checks.map(({ comparisons, filePath }) => ({
-      changes: comparisons.map((comparison) =>
-        listChange({
-          after: splits.get(`${comparison.after}:${filePath}`),
-          before: splits.get(`${comparison.before}:${filePath}`),
-          comparison,
-          filePath,
-        })
-      ),
+      changes: comparisons.map((comparison) => {
+        const after = `${comparison.after}:${filePath}`;
+        const before = `${comparison.before}:${filePath}`;
+
+        return isWorkflowPath(filePath)
+          ? readPinChange({
+              after: versions.value.get(after),
+              before: versions.value.get(before),
+              comparison,
+            })
+          : listChange({
+              after: splits.get(after),
+              before: splits.get(before),
+              comparison,
+              filePath,
+            });
+      }),
       filePath,
     })),
   }));
@@ -573,6 +481,34 @@ function listComparisons(
       before: parent,
     }))
   );
+}
+
+/**
+ * Read a workflow's change between two commits as one with no imports to
+ * follow, or `undefined` when it changed in more than its action pins, or
+ * can't be read.
+ */
+function readPinChange(params: {
+  /** Its text at the later commit. @example "on: push …" */
+  after: string | undefined;
+
+  /** Its text at the earlier commit, or `undefined`. @example undefined */
+  before: string | undefined;
+
+  /** The two commits. @example `{ after: "HEAD", before: "5e6f7a8b…" }` */
+  comparison: Comparison;
+}): ImportChange | undefined {
+  const { after, before, comparison } = params;
+
+  if (
+    after === undefined ||
+    before === undefined ||
+    !isPinOnlyChange({ after, before })
+  ) {
+    return undefined;
+  }
+
+  return { comparison, moves: [], order: { after: [], before: [] } };
 }
 
 /**

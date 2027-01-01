@@ -523,10 +523,10 @@ describe("markImportOnlyPaths", () => {
 
     // Then - it says so, and marks nothing
     const question = String.raw`^Couldn't tell which sources of kb\/a\.md`;
-    const change = String.raw` changed only in their layout and imports: `;
+    const change = " changed only in their layout, imports or action pins: ";
 
     expect(failures).toStrictEqual([
-      expect.stringMatching(new RegExp(String.raw`${question}${change}`, "u")),
+      expect.stringMatching(new RegExp(`${question}${change}`, "u")),
     ]);
 
     expect(unseen.get("kb/a.md")?.importOnlyPaths).toStrictEqual(new Set());
