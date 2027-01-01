@@ -60,7 +60,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-18T21:22:18Z" }
   - { by: "human:jjloneman", at: "2026-12-25T13:20:46Z" }
   - { by: "human:jjloneman", at: "2026-12-19T05:34:19Z" }
-  - { by: "human:jjloneman", at: "2026-12-27T19:14:33Z" }
+  - { by: "human:jjloneman", at: "2027-01-01T06:09:21Z" }
 ---
 
 # How okf migrate-names moves a signer's name out of their actor
