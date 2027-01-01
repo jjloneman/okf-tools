@@ -37,8 +37,8 @@ sources:
   - id: spec-watch-workflow
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the daily spec check
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T16:08:44Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T05:50:38Z" }
 verified: { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
 ---
 
@@ -78,13 +78,14 @@ As of 2026-12-28, from `renovate.json5`[^renovate-config], and a dry run of it o
 
 ## Consequences
 
-- A Renovate PR that moves a pin changes workflow files that records cite, so `okf check` can list those records to verify again. Verify them after the merge: a sign-off commit on Renovate's branch fails `🦋 Changeset`, and Renovate stops updating the branch.
+- A Renovate PR that moves a pin changes workflow files that records cite. As of 2027-01-01, `okf check` lists those records to verify again unless each pin only moved within its action's major version, or within its minor for a 0.x action, as jj-kit's are, and nothing else in the file changed ([#577]; see [How okf check judges whether a sign-off still holds](trust-rules.md)). Verify them after the merge: a sign-off commit on Renovate's branch fails `🦋 Changeset`, and Renovate stops updating the branch.
 - Nothing updates until the runner lists this repo, which happens there, after this config merges.
 - The rules for a person merging these PRs are in [docs/workflows.md](../workflows.md#️-renovate).
 
 ## Links
 
 - [#68] — the issue that adds Renovate, where the owner chose a config here with no workflow or secrets.
+- [#577] — `okf check` no longer listing a record when a cited workflow's pin moves within its major version.
 
 [^ci-workflow]: `.github/workflows/ci.yml`, the CI workflow.
 
@@ -105,3 +106,4 @@ As of 2026-12-28, from `renovate.json5`[^renovate-config], and a dry run of it o
 [^spec-watch-workflow]: `.github/workflows/spec-watch.yml`, the daily spec check.
 
 [#68]: https://github.com/jjloneman/okf-tools/issues/68
+[#577]: https://github.com/jjloneman/okf-tools/issues/577

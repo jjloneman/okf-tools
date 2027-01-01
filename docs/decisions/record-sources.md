@@ -19,8 +19,8 @@ sources:
   - id: source-rules
     resource: ../../src/source-rules.ts
     title: src/source-rules.ts, the rules on a record's sources
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-15T03:15:07Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T05:40:27Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-14T22:00:28Z" }
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
@@ -66,6 +66,7 @@ As of 2026-11-26:
     - As of 2026-12-10, a change to its layout alone doesn't warn either ([#311]), so a formatter's change keeps a record signed off, as long as each line break between two tokens stays (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
   - As of 2026-12-03, a cited file git renamed with no change doesn't send the record back for sign-off either ([#242]): `T008` names the new path, and `okf format` cites it there, keeping `generated` and `status`, so a file stays cited when it may be renamed.
   - As of 2026-12-14, a cited JavaScript or TypeScript module a split moved declarations out of doesn't send the record back for sign-off either, once the record cites the modules its code went to ([#428]): `T007` and `T008` name them, and which one a claim rests on is the author's call, so a module stays cited when it may be split (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
+  - As of 2027-01-01, a cited workflow whose only change is an action's pin moved within its major version doesn't send the record back for sign-off either ([#577]), so a workflow stays cited when Renovate bumps its actions every week (see [How okf check judges whether a sign-off still holds](trust-rules.md)).
 
 ## Links
 
@@ -81,6 +82,7 @@ As of 2026-11-26:
 - [#311], which stopped `T007` warning when only a module's layout changed
 - [#389], whose v0.3 doc audit squared citing repo files with §6
 - [#428], which kept a sign-off when `sources` follow a module split
+- [#577], which stopped `T007` noting an action's pin moved within its major version
 - [How okf check judges whether a sign-off still holds](trust-rules.md)
 - [Which skills okf-tools ships, and how okf init installs them](skills.md)
 
@@ -102,3 +104,4 @@ As of 2026-11-26:
 [#311]: https://github.com/jjloneman/okf-tools/issues/311
 [#389]: https://github.com/jjloneman/okf-tools/issues/389
 [#428]: https://github.com/jjloneman/okf-tools/issues/428
+[#577]: https://github.com/jjloneman/okf-tools/issues/577

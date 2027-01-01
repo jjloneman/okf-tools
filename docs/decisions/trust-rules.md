@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "How okf check judges whether a sign-off still holds"
-description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body or frontmatter changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from, a rename with no change but a module's layout and where its imports come from, or a module split the record's `sources` follow, and fails when it's gone, naming where git renamed it or a split moved its code; `--changed` reports only on what the branch changed."
+description: "`okf check` runs okf-tools' own `T` trust rules beside the spec rules: a draft is a notice unless `okf.drafts` says allow, warn or block, a sign-off counts only while current as OKF v0.3 defines it, a body or frontmatter changed since the base branch, beyond formatting, whitespace and link repair, under a sign-off the base already held that still counts is an error, and a file in the repo that a record's `sources` cite is noted, never failing `--strict`, when a commit outside the history of the record's re-stamps and sign-offs changed it beyond its layout and where its named imports come from, an action pin moved within its major version, a rename with no change but a module's layout and where its imports come from, or a module split the record's `sources` follow, and fails when it's gone, naming where git renamed it or a split moved its code; `--changed` reports only on what the branch changed."
 tags:
   - change-detection
   - ci
@@ -14,6 +14,9 @@ tags:
   - timestamps
   - verification
 sources:
+  - id: action-pins
+    resource: ../../src/action-pins.ts
+    title: src/action-pins.ts, whether two versions of a workflow differ only in action pins within a major version
   - id: branch-moves
     resource: ../../src/branch-moves.ts
     title: src/branch-moves.ts, where the files a changed record names went on the branch
@@ -64,7 +67,10 @@ sources:
     title: src/group-closure.ts, the modules a split's group takes in before it's judged
   - id: import-only
     resource: ../../src/import-only.ts
-    title: src/import-only.ts, which cited files changed only in where their named imports come from
+    title: src/import-only.ts, which cited files changed only in where their named imports come from, or in action pins
+  - id: import-order
+    resource: ../../src/import-order.ts
+    title: src/import-order.ts, whether the modules a file loads still run in the same order
   - id: import-split
     resource: ../../src/import-split.ts
     title: src/import-split.ts, a module's named imports split from the rest of its text
@@ -179,8 +185,8 @@ sources:
   - id: validate-py
     resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py
     title: Upstream's validate.py, at the pinned commit
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T13:06:17Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T05:50:38Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-13T22:46:12Z" }
   - { by: "human:jjloneman", at: "2026-12-14T01:49:20Z" }
@@ -337,7 +343,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** dropping every whitespace character, which would read `no thing` and `nothing` alike.
     - **Rejected:** dropping every `*` and `_`, and every line that looks like a link reference definition, which read `snake_case` and `snakecase` alike, and dropped a re-wrapped line such as `[#92]: no` mid-paragraph.
 - **`T007 source-changed` notes when a file in the repo that `sources` cites changed since the record was last written or signed off**, as [#52] asked, so a record written from code shows when the code moved on.
-  - A `resource` counts when it resolves by §6's rules[^okf-spec] to a path in the repo, a folder included, even outside the bundle: a record about code cites the code. Only the path's git history, whether it exists, and, for a module an unseen commit changed, its text at two commits and the text of the modules a name it imports moved between are read, the text from git's objects, never the file on disk, which §6 keeps a consumer from reading outside the bundle.[^import-only]
+  - A `resource` counts when it resolves by §6's rules[^okf-spec] to a path in the repo, a folder included, even outside the bundle: a record about code cites the code. Only the path's git history, whether it exists, and, for a module or a workflow an unseen commit changed, its text at two commits, and the text of the modules a name a module imports moved between, are read, the text from git's objects, never the file on disk, which §6 keeps a consumer from reading outside the bundle.[^import-only]
     - Whether the path exists, for `T008`, and whether it has uncommitted changes, for `T007`, are read from the working tree, as of 2026-12-14: a deliberate difference from §6, since `okf check` checks records against the code beside them as the repo's own tool, not as a consumer of a bundle it was handed (see [Which repo files a decision record cites in sources](record-sources.md), [#389]).
   - A URL is skipped, and so is a value with a space, which §6 has a path percent-encode, so it's a scope descriptor.
   - A commit counts when it isn't in the history of any commit that re-stamped or signed off the record, changing its `generated` or adding or renewing a `verified` entry, being neither one of them nor an ancestor of one[^check-history], as [#140] and [#144] asked: what the record was built on, not when either commit landed.
@@ -416,7 +422,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - The names those imports bind must match too, each local name to the same imported name, as a type or a value, with the same import attributes, so only the module a name comes from may change. An import line alone can point a name at other code, such as `import { sortDesc as sort }` in place of `import { sortAsc as sort }`, or a new import that hides a global the code already calls; both still count.
     - Kept, so they still count: a side-effect import, which runs code; an `export … from` re-export, which changes what the module exports; and a dynamic `import()`, which is code.
     - Each run of imports leaves a placeholder in what's compared, so an import moved into the code counts, since it can change where a semicolon is inserted, while imports moved or split within a run don't.
-    - The modules imported must run in the same order, side-effect imports, re-exports and phase imports included, once each moved module takes the old one's place, since a module's top-level code runs when it's first imported, so a module dropped or reordered counts. A module of inert declarations, by the rule below, runs nothing as it loads, so the order reads through it, as the modules it loads in turn, at each commit: a split's new module stands where the old one stood, and a package the split leaves where nothing loads it counts, as the owner chose in [#411]'s review.
+    - The modules imported must run in the same order, side-effect imports, re-exports and phase imports included, once each moved module takes the old one's place, since a module's top-level code runs when it's first imported, so a module dropped or reordered counts.[^import-order] A module of inert declarations, by the rule below, runs nothing as it loads, so the order reads through it, as the modules it loads in turn, at each commit: a split's new module stands where the old one stood, and a package the split leaves where nothing loads it counts, as the owner chose in [#411]'s review.
     - A name marked `type` in braces and one in an `import type` count as the same, as of 2026-12-10, as [#311] asked: whether the module loads is read from the order above, which leaves out an `import type` whose names are read, since it's erased. So merging an `import type` into a value import from the same module skips, which [#69]'s lint rules did in most of its files, while an `import type` made `import { type X }` alone, which now loads its module, counts.
       - A type-only line kept in what's compared, such as `export type … from`, `import type x = require()` or one with a comment among its names, keeps its module in the order, so a change to it counts.
       - Before [#311], an `import type` set where its module ran in the order, so merging it into a later value import read as a reorder; with layout alone, 1 of [#69]'s 32 records would have skipped, and with both import changes, 14.
@@ -439,7 +445,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** comparing the modules a line at a time as a set. The fresh review on PR [#239] showed it passed a line dropped, such as a guard, and lines recombined into other code, and ignored the moved module's own imports.
     - An import whose names it can't read, such as one with a comment among them, stays in what's compared, so a change to it counts.
     - It still counts for any file that isn't `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, a file the lexer can't parse in either version, a record no commit re-stamped or signed off, and a file with uncommitted changes, so `okf check` on a reformat not yet committed reports it until it is.
-      - YAML, Markdown, JSON and every other file keep the exact rule, since indentation and blank lines carry meaning in YAML and Markdown.
+      - YAML, Markdown, JSON and every other file keep the exact rule, since indentation and blank lines carry meaning in YAML and Markdown, apart from the action pins of a workflow, as below.
     - The versions are read in one `git cat-file --batch`, and only for a path an unseen commit changed[^git-blobs]; with no uncommitted changes, `HEAD` holds what the working tree does. The modules a name moved between are read in one more `git cat-file --batch` a round, only when a name moved, and so, at both commits, is each module an inert one loads, up to 8 rounds, so both sides' orders are read through the same modules; as of 2026-12-14, [#407]'s split needed one.[^module-loads]
     - It skips the finding entirely, rather than reporting it at a lower severity: a finding only a sign-off clears would show on every run until the record's next real change, and teach people to stop reading the output. Gerrit carries a vote forward on a trivial rebase, and GitHub keeps an approval while the diff is unchanged, each by proving a narrow kind of change mechanically.
     - **Known limitation:** JSX in a `.js`, `.mjs` or `.cjs` file is read as code, so a change to the whitespace in its text, which renders, reads as layout.
@@ -449,6 +455,22 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
     - **Rejected:** a list of commits to ignore, like `.git-blame-ignore-revs`. A squash merge gives every commit a new hash on the default branch, so a list written on the branch names commits that never land.
     - **Rejected:** `git diff -I '<regex>'`. It ships nothing, but a pattern such as `from "` matches ordinary code too, and each import form needs its own pattern.
     - **Rejected:** a lower-severity finding, for the reason above.
+  - A workflow under `.github/workflows/`, or an `action.yml` or `action.yaml` in any folder, whose only change is an action's pin moved within its major version doesn't count either, as of 2027-01-01, as [#577] asked: Renovate ([#68]) can move the pins every week, and as of 2026-12-28, 18 of the 58 decision records cited a workflow file.[^action-pins]
+    - It's always on, with no setting, and holds for every record, one about the pins themselves included, such as [How okf-tools pins its actions](action-pins.md), as the owner chose on [#577].
+    - The two texts compared are the ones a module's are, above, so a bump made and reverted doesn't count, and neither do two bumps in a row, while a major bump under a later minor one does.[^import-only]
+    - Every line that differs must be a job's or a step's own `uses`, found by parsing both versions as YAML, with the same action, quotes and text before it, and nothing after it but a comment. Any other change to the file counts, one in the same commit included: an action added, removed or swapped, an input, or a `uses:` line in a script's text. So does a pin moved but not yet committed, as for a module.
+    - **A new major still counts**, as the owner chose on [#577]. The major is read from the pin, never guessed, so a pin it can't be read from on either side counts:
+      - a full commit SHA's version is its comment, which must be a version alone, `# vX.Y.Z`, or `# <name>@<version>` with the same name on both sides, the two forms in [How okf-tools pins its actions](action-pins.md);
+      - a tag such as `@v7` or `@v7.0.1` is its own version, and its comment must stay the same, since it says something else, such as a linter's directive;
+      - a branch, a short SHA, an image's digest, a prerelease, or a SHA with no comment or a longer one gives no version;
+      - another SHA under the same `X.Y.Z` counts, since the tag was moved or the comment wasn't updated.
+    - **A 0.x minor bump counts**, as a new major does, by the rule npm's caret range uses, the left-most number that isn't zero: `0.2.0` to `0.2.1` doesn't count, and `0.2.0` to `0.3.0` and `0.0.3` to `0.0.4` do. SemVer promises nothing within 0.x, and a 0.x package puts a breaking change in a minor, as this repo does. A comment of `v0` or `v0.0` alone counts, since it leaves the number that matters out.
+    - A change in how the action is pinned counts: a SHA changed to a tag or back, since a tag can be moved, and a tag changed to one with more or fewer numbers, such as `@v7.0.1` to `@v7`, since a major's tag moves with each release.
+    - **Known limitation:** the comment is trusted, so a SHA that isn't the version its comment gives passes, as it does in review. Checking it would need the network.
+    - **Known limitation:** a record citing a folder, such as `.github/workflows`, and a workflow renamed with its pin moved are still noted.
+    - **Rejected:** a setting to turn it off, which a repo would need only for records about its pins, and those say how actions are pinned, not which patch each is on.
+    - **Rejected:** comparing the parsed YAML alone. It leaves comments out, which is where a SHA's version is.
+    - **Rejected:** comparing the lines alone. A `uses:` line in a script that writes a workflow would pass.
   - A file git renamed with no change, from a path the record cited at its newest re-stamp or sign-off, doesn't count either, as [#242] asked, so a rename doesn't send a record back for sign-off once `sources` names the new path.[^renamed-sources]
     - The newest re-stamp or sign-off is diffed against `HEAD`, and `HEAD` against the working tree, each with `git diff --find-renames=100%`, which pairs a deleted file with an added one only when their content is the same, and the two are chained, so the file at the new path holds what the record last saw at the old one, whichever commits moved it.[^git-renames]
       - A rename to `HEAD` counts when the working tree touches neither path, or renamed the new path again whole; one in the working tree counts when nothing to `HEAD` touched either path; anything else counts as before.
@@ -548,7 +570,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
   - As of 2026-12-09, a record left with a cited module unexplained by the exact diffs adds one `git diff` by similarity from its newest re-stamp to `HEAD`, shared by the records it re-stamped, and every such record one `git cat-file --batch` of the modules paired, only when there's a pair ([#263]).[^moved-sources]
   - As of 2026-12-08, one more `git log --no-walk` lists what the commits of every citing record's history changed, with the renames with no change paired, and each round of moves found adds one more `git log --no-walk` and, as of 2026-12-25, one `git log` of every path they came from, with a `git rev-list` to rule out a merge first when there are two or more; in a history with a merge, it's one `git log` for each move ([#563])[^file-commits]; a record with uncommitted changes reads the diff from `HEAD` to the working tree the renamed sources share, once a check ([#274]).[^record-lineage]
   - As of 2026-12-15, each such round adds up to two `git cat-file --batch` calls: one that reads each record on both sides of the commits that touched another record too, and one that reads those other files for each record a commit brought to its path ([#435], [#448]). On this repo, `okf check` took 2.0 seconds with them and 1.7 without.[^record-arrivals]
-  - As of 2026-12-02, one more `git cat-file --batch` reads each cited JavaScript or TypeScript file an unseen commit changed, at the record's newest re-stamp or sign-off and at `HEAD`, or with a merge at each such commit and its parents, and only when there is one, and another a round reads the modules a name moved between, only when one did; as of 2026-12-14, a file that comparison doesn't clear, in a history with no merge, is read again at each commit since that changed it and its parent.[^import-only]
+  - As of 2026-12-02, one more `git cat-file --batch` reads each cited JavaScript or TypeScript file, and as of 2027-01-01 each cited workflow, an unseen commit changed, at the record's newest re-stamp or sign-off and at `HEAD`, or with a merge at each such commit and its parents, and only when there is one, and another a round reads the modules a name moved between, only when one did; as of 2026-12-14, a file that comparison doesn't clear, in a history with no merge, is read again at each commit since that changed it and its parent.[^import-only]
   - With no merge, that `git log` lists every commit in the history's own order, so a source's commit is in a record's history when it comes no earlier than the record's newest commit, and placing it needs no more git.[^check-history]
   - In a history with a merge, it reads one `git status` and one `git log` for each path instead, since git simplifies history at a merge by every pathspec at once, and so could follow a parent that the path's own `git log` wouldn't.
     - It then places a source's commits with one `git rev-list` for each set of records re-stamped or signed off in the same commits, which reads about as many commits as landed since they last changed and takes the hashes on stdin, so no list of them outgrows a command line.[^check-history]
@@ -614,6 +636,8 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 - [#389] — the v0.3 doc audit, which recorded the working-tree reads as a deliberate difference from §6.
 - [#508] — reading an actor written with a name after it as its plain actor when `T006` and `T007` pair a sign-off, so `okf migrate-names` signs off and re-stamps nothing.
 - [#563] — reading the paths a round of moves came from in one `git log`.
+- [#577] — an action's pin moved within its major version not counting, with the owner's answers on a setting, records about pins and majors.
+- [#68] — Renovate for this repo, whose weekly pin bumps would have noted every record citing a workflow.
 - [How okf-check.yml shows drafts on a pull request](review-comments.md) — the reusable workflow's annotations, and its opt-in sign-off comment.
 
 [^branch-moves]: `src/branch-moves.ts`, where the files a changed record names went on the branch.
@@ -634,7 +658,11 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 
 [^code-layout]: `src/code-layout.ts`, whether two versions of a module differ only in layout.
 
-[^import-only]: `src/import-only.ts`, which cited files changed only in their layout and where their named imports come from.
+[^import-only]: `src/import-only.ts`, which cited files changed only in their layout and where their named imports come from, or only in action pins.
+
+[^import-order]: `src/import-order.ts`, whether the modules a file loads still run in the same order.
+
+[^action-pins]: `src/action-pins.ts`, whether two versions of a workflow differ only in action pins within a major version.
 
 [^record-arrivals]: `src/record-arrivals.ts`, the commits that brought a record to its path, read for where it came from.
 
@@ -729,6 +757,7 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#44]: https://github.com/jjloneman/okf-tools/issues/44
 [#45]: https://github.com/jjloneman/okf-tools/issues/45
 [#52]: https://github.com/jjloneman/okf-tools/issues/52
+[#68]: https://github.com/jjloneman/okf-tools/issues/68
 [#69]: https://github.com/jjloneman/okf-tools/issues/69
 [#77]: https://github.com/jjloneman/okf-tools/issues/77
 [#92]: https://github.com/jjloneman/okf-tools/issues/92
@@ -781,3 +810,4 @@ As of 2026-11-27, from `src/trust-rules.ts`[^trust-rules], `src/source-rules.ts`
 [#496]: https://github.com/jjloneman/okf-tools/issues/496
 [#508]: https://github.com/jjloneman/okf-tools/issues/508
 [#563]: https://github.com/jjloneman/okf-tools/issues/563
+[#577]: https://github.com/jjloneman/okf-tools/issues/577
