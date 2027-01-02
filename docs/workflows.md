@@ -55,18 +55,30 @@ What each GitHub Actions workflow in okf-tools does, and the rules for changing 
 
 ## ⬆️ Renovate
 
-The owner's central Renovate runner updates this repo once it lists it, so there is no Renovate workflow or secret here. `renovate.json5` holds only what okf-tools needs beyond the runner's defaults (see [How Renovate updates okf-tools](decisions/renovate.md)).
+The owner's central Renovate runner updates this repo, as of 2026-12-31, so there is no Renovate workflow or secret here. `renovate.json5` holds only what okf-tools needs beyond the runner's defaults (see [How Renovate updates okf-tools](decisions/renovate.md)).
 
+- **A patch or minor PR merges by itself once its checks pass**, from Monday to Saturday, New York time, with no one reading it first.
+- **These wait for you:**
+  - a PR with a failing check, such as a `🚀 runtime` one with no changeset;
+  - a major, even when its checks pass. jj-kit's packages and actions share one PR, majors included, so that PR also waits when it holds a major;
+  - a branch someone else pushed to: Renovate neither updates nor merges it, so once you push a commit, merge the PR yourself.
 - **A PR that ships nothing needs no changeset:** `🦋 Changeset` skips one that changes only dev dependencies, the lockfile or workflow pins.
-- **A `🚀 runtime` PR, or a runtime major, needs a `patch` changeset.** Push it right before merging, since Renovate stops updating a branch someone else has pushed to.
+- **A `🚀 runtime` PR, or a runtime major, needs a `patch` changeset**, and `🦋 Changeset` fails it until then. Push the changeset right before you merge it.
 - **Any other file you change on a Renovate branch needs a changeset too**, such as a source file a new lint rule fails: `pnpm changeset --empty` when nothing ships.
-- **A Prettier PR needs its bundled packages moved, a changeset and one record edited**, as its note says: a `patch` changeset when a bundled package moved, else an empty one, and `okf touch --draft --by <you>` on `docs/decisions/writes.md` after its edit. Verify that record on the PR, since `⏳ OKF drafts` blocks the merge until then.
-- **A `🔁 reusable workflows` PR, or an action major that changes an `okf-*.yml` file, needs a `patch` changeset**, though no check asks for it, since callers get those workflows with a release. No PR check runs `okf-dashboard.yml` or `okf-sign-off.yml`, so read each action's release notes first.
-- **Verify the records a pin bump lists after its PR merges, never on it.** A pin bump changes files that records cite, so its sign-off comment may list them as "verify again", unless each pin only moved within its action's major version, or within its minor for a 0.x action, and nothing else in the file changed. A sign-off commit on its branch fails `🦋 Changeset` and stops Renovate updating it.
+- **After a Prettier PR merges, open a PR of your own**, since no check asks for these steps:
+  - Move `emoji-regex`, `get-east-asian-width` and `narrow-emojis` to the versions the new Prettier bundles. Add a `patch` changeset if one moved, else an empty one.
+  - Update the Prettier version in `docs/decisions/writes.md`, run `okf touch --draft --by <you>` on it, and verify it on that PR.
+  - If you skip this, okf-tools may wrap a sign-off where Prettier doesn't, and the record names an old version.
+- **Before a `🔁 reusable workflows` PR merges, read each action's release notes**, since no PR check runs `okf-dashboard.yml` or `okf-sign-off.yml`. A patch or minor PR opens on a Sunday and can merge from Monday. Do the same before you merge an action major that changes an `okf-*.yml` file.
+  - Reading them later is too late for this repo, which runs both workflows from `main` with the sign-off App's private key: `dashboard.yml` on the merge itself, and `sign-off.yml` at the next sign-off.
+- **After a `🔁 reusable workflows` PR merges, add a `patch` changeset in a PR of your own**, before the version PR merges. Do the same after an action major that changes an `okf-*.yml` file.
+  - No check asks for it. If you skip it, callers get the update only when okf-tools next releases for another reason, and the changelog never lists it.
+- **After a jj-kit PR that moves `@jjloneman/jj-kit-eslint-config` merges, check the `@typescript-eslint/utils` override** in `pnpm-workspace.yaml`. If the kit brings another typescript-eslint version, move the override to it in a PR of your own, with an empty changeset. Skipping it affects only linting.
+- **After a pin bump merges, verify the records it lists, never on its PR.** It may have merged before anyone read its sign-off comment, so run `pnpm okf status` on `main`, or read the dashboard issue that `dashboard.yml` keeps. A pin bump changes files that records cite, so they may need verifying again, unless each pin only moved within its action's major version, or within its minor for a 0.x action, and nothing else in the file changed. A sign-off commit on its branch fails `🦋 Changeset` and stops Renovate updating and merging it.
 - **These move by hand:**
   - the `npm` version the reusable workflows install (see [CI](#-ci));
-  - `emoji-regex`, `get-east-asian-width` and `narrow-emojis`, with Prettier;
-  - the `@typescript-eslint/utils` override in `pnpm-workspace.yaml`, with `@jjloneman/jj-kit-eslint-config`;
+  - `emoji-regex`, `get-east-asian-width` and `narrow-emojis`, after Prettier;
+  - the `@typescript-eslint/utils` override in `pnpm-workspace.yaml`, after `@jjloneman/jj-kit-eslint-config`;
   - the `@types/node` major, with the `engines.node` floor;
   - the Node major in the workflows, with `devEngines`, the test matrix and the ruleset;
   - TypeScript past 6.0, once `typescript-eslint` supports 7: raise `allowedVersions` in `renovate.json5`;

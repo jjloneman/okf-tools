@@ -7,6 +7,11 @@
  *   extends neither again.
  *
  * - The runner enforces the 7-day wait, so setting one here does nothing.
+ *
+ * - It merges a patch or minor PR by itself once its checks pass, and nothing
+ *   here holds one back, so a note asks for what no check does as a step for
+ *   after the merge, but for reading the reusable workflows' release notes,
+ *   which is too late by then.
  */
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
@@ -41,7 +46,7 @@
       ],
       matchManagers: ["npm"],
       prBodyNotes: [
-        "This changes what okf-tools ships, so it needs a changeset: push one with `pnpm changeset` right before merging, since Renovate stops updating a branch someone else has pushed to.",
+        "This changes what okf-tools ships, so it needs a changeset: push one with `pnpm changeset` right before merging, then merge it yourself, since Renovate neither updates nor merges a branch someone else has pushed to.",
       ],
     },
 
@@ -50,8 +55,8 @@
      * bundles, so okf-tools wraps where Prettier does; see
      * docs/decisions/writes.md.
      *
-     * - Prettier gets a PR of its own, since moving them with it ships a
-     *   change, which the weekly PR shouldn't wait on.
+     * - Prettier gets a PR of its own, so its note stands alone: they move by
+     *   hand after it merges, which no check asks for.
      */
     {
       enabled: false,
@@ -67,7 +72,7 @@
       matchManagers: ["npm"],
       matchPackageNames: ["prettier"],
       prBodyNotes: [
-        "Move `emoji-regex`, `get-east-asian-width` and `narrow-emojis` by hand to the versions this Prettier bundles, and add a `patch` changeset if one changed, or `pnpm changeset --empty` if none did. Update the Prettier version in `docs/decisions/writes.md` too, re-stamp it with `okf touch --draft --by <you>`, and verify it on this PR, since `⏳ OKF drafts` blocks the merge until then.",
+        "After this merges, open a PR that moves `emoji-regex`, `get-east-asian-width` and `narrow-emojis` to the versions this Prettier bundles, with a `patch` changeset if one changed, or `pnpm changeset --empty` if none did. In it, update the Prettier version in `docs/decisions/writes.md`, run `okf touch --draft --by <you>` on that record, and verify it. No check asks for this; until it's done, okf-tools may wrap a sign-off where Prettier doesn't.",
       ],
     },
 
@@ -90,8 +95,8 @@
 
     /*
      * `pnpm-workspace.yaml`'s typescript-eslint override follows a package
-     * jj-kit's ESLint config brings, so it moves by hand with the kit, never to
-     * the newest release.
+     * jj-kit's ESLint config brings, so it moves by hand after the kit, never
+     * to the newest release.
      */
     {
       enabled: false,
@@ -103,7 +108,7 @@
       matchManagers: ["npm"],
       matchPackageNames: ["@jjloneman/jj-kit-eslint-config"],
       prBodyNotes: [
-        "Move the `@typescript-eslint/utils` override in `pnpm-workspace.yaml` by hand to the typescript-eslint version this kit brings, if it changed.",
+        "After this merges, if this kit brings another typescript-eslint version, move the `@typescript-eslint/utils` override in `pnpm-workspace.yaml` to it, in a PR with an empty changeset. No check asks for this, and skipping it affects only linting.",
       ],
     },
 
@@ -111,6 +116,9 @@
      * The reusable workflows other repos call, apart from this repo's own
      * workflows, since no PR check runs `okf-dashboard.yml` or
      * `okf-sign-off.yml`, and callers get them with a release.
+     *
+     * - The patch and minor PR merges by itself all the same; its changeset
+     *   comes after, and without one the update only reaches callers later.
      */
     {
       groupName: "🔁 reusable workflows patch and minor",
@@ -123,7 +131,7 @@
       matchFileNames: [".github/workflows/okf-*.yml"],
       matchManagers: ["github-actions"],
       prBodyNotes: [
-        "No check here runs `okf-dashboard.yml` or `okf-sign-off.yml`, so read each action's release notes before merging. Add a `patch` changeset right before merging, so the next release brings the change to callers.",
+        "No check here runs `okf-dashboard.yml` or `okf-sign-off.yml`, so read each action's release notes before this merges; a patch or minor can merge by itself from Monday. This repo runs both from `main` with the sign-off App's private key, `okf-dashboard.yml` on the merge itself. After this merges, add a `patch` changeset in a PR of its own. No check asks for it; without it, callers get the change only when okf-tools next releases for another reason, and the changelog never lists it.",
       ],
     },
 

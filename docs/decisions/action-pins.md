@@ -39,8 +39,8 @@ sources:
   - id: spec-watch-workflow
     resource: ../../.github/workflows/spec-watch.yml
     title: .github/workflows/spec-watch.yml, the spec watch
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-16T00:36:52Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T10:53:47Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -78,13 +78,13 @@ As of 2026-12-10, from `ci.yml`[^ci-workflow], `release.yml`[^release-workflow],
 
 ## Consequences
 
-- Each action bump edits the SHA and its comment together, by hand until Renovate ([#68]) runs here with jj-kit's preset.
+- Each action bump edits the SHA and its comment together. Renovate ([#68]), with jj-kit's preset, has covered this repo since 2026-12-31.
 - A wrong SHA fails only when its job runs, so a bump resolves each tag with `gh api` rather than copying a SHA.
 
 ## Links
 
 - [#69] — the issue that moved this repo onto jj-kit and asked whether to pin by SHA or adopt the lockfile.
-- [#68] — Renovate for this repo, which will update the pins.
+- [#68] — Renovate for this repo, which updates the pins.
 - [#208] — the third reusable workflow, `okf-dashboard.yml`.
 - [#324] — the jj-kit bump that dropped the `pinned-uses` disables above the kit pins.
 - [#443] — the first call of a jj-kit reusable workflow.
