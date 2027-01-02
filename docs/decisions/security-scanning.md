@@ -45,7 +45,7 @@ sources:
     resource: ../../SECURITY.md
     title: SECURITY.md, the security policy
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T15:53:39Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:08:07Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-12T19:48:35Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -54,6 +54,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-28T00:25:25Z" }
   - { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T11:22:44Z" }
 ---
 
 # How okf-tools scans its own security
@@ -175,7 +176,7 @@ As of 2026-12-11, from `SECURITY.md`[^security-md], the README and the repositor
 - A rejected publish fails the run on `main`, and fixing it takes a PR; the badge reads "invalid repo path" meanwhile.
 - When a later run's per-check scores differ from the table, update this record.
 - A report reaches the owner only while private vulnerability reporting stays on; turning it off leaves `SECURITY.md` pointing at a form reporters aren't offered.
-- A change to the Scorecard job is made in jj-kit and arrives by a pin bump, by hand until Renovate runs here ([#68]); the job there must keep within the publish rules, or the badge stops updating.
+- A change to the Scorecard job is made in jj-kit and arrives by a pin bump, from Renovate ([#68]), which has covered this repo since 2026-12-31; the job there must keep within the publish rules, or the badge stops updating.
 
 ## Links
 
