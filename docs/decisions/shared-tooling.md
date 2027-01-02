@@ -20,6 +20,9 @@ sources:
   - id: ci-workflow
     resource: ../../.github/workflows/ci.yml
     title: .github/workflows/ci.yml, the CI workflow
+  - id: commit-msg
+    resource: ../../.githooks/commit-msg
+    title: .githooks/commit-msg, the commit-msg hook
   - id: eslint-config
     resource: ../../eslint.config.ts
     title: eslint.config.ts, the lint config
@@ -53,8 +56,8 @@ sources:
   - id: tsconfig
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T16:08:44Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T07:35:50Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
   - { by: "human:jjloneman", at: "2026-12-15T05:59:02Z" }
@@ -78,7 +81,11 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
     - **Rejected:** turning `jj-kit/max-comment-length` off until its comments were wrapped; its fixer wrapped most, and the other 40 were wrapped by hand in the same PR.
   - `prettier.config.ts` re-exports `@jjloneman/jj-kit-prettier-config`[^prettier-config];
   - `tsconfig.json` extends `@jjloneman/jj-kit-tsconfig`'s `lib.json`, then `node.json`[^tsconfig], since the package is published and `pnpm okf:verify` also runs `src/bin.ts` under Node's type stripping, which needs `.ts` imports;
-  - each git hook is one line, `jj-kit-pre-commit`[^pre-commit] and `jj-kit-pre-push`[^pre-push], from `@jjloneman/jj-kit-git-hooks`;
+  - each git hook is one line, `jj-kit-pre-commit`[^pre-commit], `jj-kit-commit-msg`[^commit-msg] and `jj-kit-pre-push`[^pre-push], from `@jjloneman/jj-kit-git-hooks`;
+    - The commit-msg one, added in [#582], stops a commit whose message breaks the repo's format. `package.json`'s `jj-kit.commits.types` gives the emojis that differ from the kit's, and the `config` type the kit doesn't have.
+      - The kit's own `perf`, `revert` and `style` pass too, though `AGENTS.md`'s table leaves them out.
+      - It lists no scopes, so a mistyped one passes.
+      - **Rejected:** listing them in `jj-kit.commits.scopes`, since each new area would then need a config change first.
     - The pre-commit line passes `--okf src/okf-bin.ts`, since okf-tools doesn't install itself, so the hook runs `okf check --fix` from this repo's source over the staged records and adds an `index.md` they made out of date to the commit ([#551]).
     - It covers less than `pnpm okf:check`, which stays out of the hook (see [How the repo's own checks catch problems before CI](tooling.md)): only an error in a staged file, or in an index it adds, stops the commit, never a warning or a `T` finding, such as a sign-off to renew. A commit that only deletes a record leaves its line in `index.md`, which `pnpm okf:check` then fails.
     - The source on disk runs, unstaged edits included, so a commit of a Markdown file stops while that source is broken. On 2026-12-25 the step added about 7 seconds to such a commit on a busy Mac, and other commits skip it.
@@ -145,6 +152,7 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 - [#458] — the size check, the badges, the owner approval and the version bumps.
 - [#462] — the last four badges, and the owner approval's 0.1.1.
 - [#551] — the pre-commit hook running this repo's own `okf` on its staged records.
+- [#582] — the commit-msg hook.
 - [jj-kit#122] — `jj-kit/pinned-uses` accepting the kit's own pin comment.
 - [jj-kit#136] — the kit's `lines-around-comment` fix that stops it fighting Prettier over a union member's doc comment.
 
@@ -155,6 +163,8 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 [^prettier-config]: `prettier.config.ts`, the format config.
 
 [^tsconfig]: `tsconfig.json`, the TypeScript config.
+
+[^commit-msg]: `.githooks/commit-msg`, the commit-msg hook.
 
 [^pre-commit]: `.githooks/pre-commit`, the pre-commit hook.
 
@@ -182,5 +192,6 @@ As of 2026-12-10, from the configs, hooks and workflows this record cites, follo
 [#458]: https://github.com/jjloneman/okf-tools/issues/458
 [#462]: https://github.com/jjloneman/okf-tools/issues/462
 [#551]: https://github.com/jjloneman/okf-tools/issues/551
+[#582]: https://github.com/jjloneman/okf-tools/issues/582
 [jj-kit#122]: https://github.com/jjloneman/jj-kit/issues/122
 [jj-kit#136]: https://github.com/jjloneman/jj-kit/pull/136
