@@ -1,5 +1,12 @@
 # @jjloneman/okf-tools
 
+## 0.9.3
+
+### Patch Changes
+
+- ✨ **init:** `okf init --list` now reports the `$schema` of `okf.config.json`, as a part of its own named `config-schema`. When it names an earlier release than the one running, the part is `outdated` and gives `okf init` as the next step, judged as `okf init --check` judges it. Before, `--check` failed and `--list` showed no gap. With no `okf.config.json`, no `$schema`, or one you chose, the part is `not-applicable`, since `okf init` leaves those alone. The JSON report's shape and its `schemaVersion` don't change. (a06970d)
+- ✨ **check:** A record that cites a workflow no longer needs verifying again when only an action's pin moved within its major version. `okf check` skips `T007` for it, and `okf status`, `okf verify` and the sign-off comment follow. The version is read from a commit SHA's comment, `# v7.0.1` or `# setup@1.2.0`, or from the tag. A new major still counts, and so do a new 0.x minor, a version that can't be read, and any other change to the file. (1237d65)
+
 ## 0.9.2
 
 ### Patch Changes
