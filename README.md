@@ -2173,7 +2173,7 @@ import {
 | `pnpm changeset --empty` | Add an empty changeset, for a PR that releases nothing.                                           |
 
 - **`pnpm install` sets this clone up:** its `prepare` script
-  - points `core.hooksPath` at `.githooks/`, for the clone and again in the worktree it runs in, so each worktree runs its own hooks;
+  - points `core.hooksPath` at `.githooks/`, for the clone, and for the worktree it runs in where worktrees keep git settings of their own, so each worktree runs its own hooks;
   - and runs `okf init --git-config-only` from source, so git merges both bundles' records with the merge driver.
 
 - **This repo dogfoods the tool**, each of its bundles signed off with `pnpm okf:verify`:
