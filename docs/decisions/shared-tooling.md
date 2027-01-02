@@ -56,7 +56,7 @@ sources:
   - id: tsconfig
     resource: ../../tsconfig.json
     title: tsconfig.json, the TypeScript config
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T07:35:50Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-15T00:16:23Z" }
@@ -65,6 +65,7 @@ verified:
   - { by: "human:jjloneman", at: "2026-12-16T06:36:35Z" }
   - { by: "human:jjloneman", at: "2026-12-25T10:59:00Z" }
   - { by: "human:jjloneman", at: "2026-12-28T16:37:44Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T10:20:10Z" }
 ---
 
 # How okf-tools takes its tooling from jj-kit
